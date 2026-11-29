@@ -23,7 +23,9 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
     {
         await EnsureInitializedAsync(cancellationToken);
         var templates = await _database.ReadAsync(connection => connection.Table<EntityTemplate>()
-            .Where(template => template.WorkspaceId == _workspaceContext.WorkspaceId)
+            .Where(template => template.WorkspaceId == _workspaceContext.WorkspaceId &&
+                               template.IsReusable &&
+                               template.OwnerClientId == null)
             .OrderBy(template => template.Name)
             .ToListAsync(), cancellationToken);
         var result = new List<TemplateDefinition>(templates.Count);
@@ -70,6 +72,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
             Id = Guid.NewGuid(),
             WorkspaceId = _workspaceContext.WorkspaceId,
             OwnerClientId = ownerClientId,
+            IsReusable = ownerClientId is null,
             Name = name.Trim(),
             EntityType = source.Template.EntityType,
             CreatedAt = DateTime.UtcNow,
@@ -124,6 +127,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
             Id = Guid.NewGuid(),
             WorkspaceId = _workspaceContext.WorkspaceId,
             OwnerClientId = externalEntityId,
+            IsReusable = false,
             Name = $"Fiche de {externalEntityId:N}",
             EntityType = source?.Template.EntityType ?? "Client",
             CreatedAt = now,
@@ -190,6 +194,33 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                     }
                 }
             }
+            else
+            {
+                var addressBlock = new BlockDefinition
+                {
+                    Id = Guid.NewGuid(),
+                    TemplateId = clientTemplate.Id,
+                    Name = "Adresse",
+                    DisplayOrder = 0
+                };
+                connection.Insert(addressBlock);
+                instances.Add(new BlockInstance
+                {
+                    Id = Guid.NewGuid(),
+                    EntityRecordId = record.Id,
+                    BlockDefinitionId = addressBlock.Id,
+                    Name = addressBlock.Name,
+                    DisplayOrder = addressBlock.DisplayOrder
+                });
+                connection.Insert(new FieldDefinition
+                {
+                    Id = Guid.NewGuid(),
+                    BlockDefinitionId = addressBlock.Id,
+                    Label = "Adresse",
+                    FieldType = FieldType.Address,
+                    DisplayOrder = 0
+                });
+            }
 
             connection.Insert(record);
             foreach (var instance in instances)
@@ -248,6 +279,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                 OwnerClientId = currentRecord.ExternalEntityId == Guid.Empty
                     ? null
                     : currentRecord.ExternalEntityId,
+                IsReusable = false,
                 Name = $"Fiche de {currentRecord.ExternalEntityId:N}",
                 EntityType = string.IsNullOrWhiteSpace(currentRecord.EntityType)
                     ? "Client"
@@ -286,6 +318,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
             Id = Guid.NewGuid(),
             WorkspaceId = _workspaceContext.WorkspaceId,
             OwnerClientId = client.Id,
+            IsReusable = false,
             Name = $"Fiche de {client.Id:N}",
             EntityType = string.IsNullOrWhiteSpace(draft.Template.EntityType) ? "Client" : draft.Template.EntityType,
             CreatedAt = now,
@@ -386,125 +419,67 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         return await LoadTemplateAsync(template, cancellationToken);
     }
 
-    public async Task<TemplateDefinition> EnsureDefaultClientTemplateAsync(CancellationToken cancellationToken = default)
+    public async Task<TemplateDefinition> SaveClientTemplateAsync(
+        Guid clientTemplateId,
+        string name,
+        CancellationToken cancellationToken = default)
     {
         await EnsureInitializedAsync(cancellationToken);
-        var existing = await _database.ReadAsync(connection => connection.Table<EntityTemplate>()
-            .Where(template => template.WorkspaceId == _workspaceContext.WorkspaceId &&
-                               template.EntityType == "Client" &&
-                               template.Name == "Fiche client")
-            .FirstOrDefaultAsync(), cancellationToken);
-        if (existing is not null)
+        if (string.IsNullOrWhiteSpace(name))
         {
-            await SetDefaultTemplateIfEmptyAsync(existing.Id);
-            return await LoadTemplateAsync(existing, cancellationToken);
+            throw new ArgumentException("Le nom du modèle est requis.", nameof(name));
         }
 
-        var blocks = new[]
+        var source = await GetTemplateAsync(clientTemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("La structure du contact n’existe pas dans cet espace de travail.");
+        if (source.Template.OwnerClientId is null)
         {
-            (Name: "Informations personnelles", Fields: new[]
-            {
-                ("Prénom", FieldType.ShortText), ("Nom", FieldType.ShortText)
-            }),
-            (Name: "Coordonnées", Fields: new[]
-            {
-                ("Téléphone", FieldType.Phone), ("Email", FieldType.Email), ("Adresse", FieldType.Address)
-            }),
-            (Name: "Informations complémentaires", Fields: new[]
-            {
-                ("Commentaire", FieldType.Comment)
-            })
-        };
+            throw new InvalidOperationException("Seule la structure privée d’un contact peut être sauvegardée comme modèle.");
+        }
 
-        var template = new EntityTemplate
+        var now = DateTime.UtcNow;
+        var reusable = new EntityTemplate
         {
             Id = Guid.NewGuid(),
             WorkspaceId = _workspaceContext.WorkspaceId,
-            Name = "Fiche client",
-            EntityType = "Client",
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
+            OwnerClientId = null,
+            IsReusable = true,
+            Name = name.Trim(),
+            EntityType = source.Template.EntityType,
+            CreatedAt = now,
+            UpdatedAt = now
         };
         await _database.ExecuteTransactionAsync(connection =>
         {
-            connection.Insert(template);
-            var blockOrder = 0;
-            foreach (var blockDefinition in blocks)
+            connection.Insert(reusable);
+            foreach (var sourceBlock in source.Blocks)
             {
                 var block = new BlockDefinition
                 {
                     Id = Guid.NewGuid(),
-                    TemplateId = template.Id,
-                    Name = blockDefinition.Name,
-                    DisplayOrder = blockOrder++
+                    TemplateId = reusable.Id,
+                    Name = sourceBlock.Block.Name,
+                    DisplayOrder = sourceBlock.Block.DisplayOrder
                 };
                 connection.Insert(block);
-                var fieldOrder = 0;
-                foreach (var fieldDefinition in blockDefinition.Fields)
+                foreach (var sourceField in sourceBlock.Fields)
                 {
                     connection.Insert(new FieldDefinition
                     {
                         Id = Guid.NewGuid(),
                         BlockDefinitionId = block.Id,
-                        Label = fieldDefinition.Item1,
-                        FieldType = fieldDefinition.Item2,
-                        DisplayOrder = fieldOrder++
+                        Label = sourceField.Label,
+                        FieldType = sourceField.FieldType,
+                        DisplayOrder = sourceField.DisplayOrder,
+                        IsRequired = sourceField.IsRequired,
+                        OptionsJson = sourceField.OptionsJson
                     });
                 }
             }
-            var workspace = connection.Find<Workspace>(_workspaceContext.WorkspaceId)
-                ?? throw new InvalidOperationException("L’espace de travail est introuvable.");
-            if (workspace.DefaultTemplateId == Guid.Empty)
-            {
-                workspace.DefaultTemplateId = template.Id;
-                connection.Update(workspace);
-            }
         }, cancellationToken);
-        return await LoadTemplateAsync(template, cancellationToken);
-    }
 
-    public async Task<TemplateDefinition> GetDefaultClientTemplateAsync(CancellationToken cancellationToken = default)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        var workspace = await _database.ReadAsync(connection => connection.FindAsync<Workspace>(_workspaceContext.WorkspaceId), cancellationToken);
-        if (workspace is not null && workspace.DefaultTemplateId != Guid.Empty)
-        {
-            var template = await GetTemplateAsync(workspace.DefaultTemplateId, cancellationToken);
-            if (template?.Template.EntityType == "Client")
-            {
-                return template;
-            }
-        }
-
-        return await EnsureDefaultClientTemplateAsync(cancellationToken);
-    }
-
-    public async Task SetDefaultTemplateAsync(Guid templateId, CancellationToken cancellationToken = default)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        var template = await GetTemplateAsync(templateId, cancellationToken)
-            ?? throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
-        if (template.Template.EntityType != "Client")
-        {
-            throw new InvalidOperationException("Seuls les modèles Client peuvent être définis par défaut pour les clients.");
-        }
-
-        var workspace = await _database.ReadAsync(connection => connection.FindAsync<Workspace>(_workspaceContext.WorkspaceId), cancellationToken)
-            ?? throw new InvalidOperationException("L’espace de travail est introuvable.");
-        workspace.DefaultTemplateId = templateId;
-        await _database.ExecuteWriteAsync(connection => connection.UpdateAsync(workspace), cancellationToken);
-    }
-
-    private async Task SetDefaultTemplateIfEmptyAsync(Guid templateId)
-    {
-        var workspace = await _database.ReadAsync(connection => connection.FindAsync<Workspace>(_workspaceContext.WorkspaceId));
-        if (workspace is null || workspace.DefaultTemplateId != Guid.Empty)
-        {
-            return;
-        }
-
-        workspace.DefaultTemplateId = templateId;
-        await _database.ExecuteWriteAsync(connection => connection.UpdateAsync(workspace));
+        return await GetTemplateAsync(reusable.Id, cancellationToken)
+            ?? throw new InvalidOperationException("Le modèle sauvegardé est introuvable.");
     }
 
     public async Task DeleteTemplateAsync(Guid templateId, CancellationToken cancellationToken = default)
@@ -516,12 +491,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
             if (template is null || template.WorkspaceId != _workspaceContext.WorkspaceId)
             {
                 throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
-            }
-
-            var workspace = connection.Find<Workspace>(_workspaceContext.WorkspaceId);
-            if (workspace?.DefaultTemplateId == templateId)
-            {
-                throw new InvalidOperationException("Le modèle par défaut ne peut pas être supprimé.");
             }
 
             if (connection.Table<EntityRecord>().Any(record => record.TemplateId == templateId))
@@ -745,9 +714,17 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                 }
                 else
                 {
-                    value.ValueJson = valueJson;
-                    value.UpdatedAt = DateTime.UtcNow;
-                    connection.Update(value);
+                    var updated = connection.Execute(
+                        "UPDATE FieldValues SET ValueJson = ?, UpdatedAt = ? WHERE Id = ? AND EntityRecordId = ? AND FieldDefinitionId = ?",
+                        valueJson,
+                        DateTime.UtcNow,
+                        value.Id,
+                        recordId,
+                        fieldDefinitionId);
+                    if (updated != 1)
+                    {
+                        throw new InvalidOperationException("La mise à jour de la valeur du champ n’a modifié aucune ligne SQLite.");
+                    }
                 }
             }
 
@@ -1093,8 +1070,28 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                 "ALTER TABLE EntityTemplates ADD COLUMN OwnerClientId TEXT NULL"));
         }
 
+        var reusableColumnAdded = templateColumns.All(column => column.Name != nameof(EntityTemplate.IsReusable));
+        if (reusableColumnAdded)
+        {
+            await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
+                "ALTER TABLE EntityTemplates ADD COLUMN IsReusable INTEGER NOT NULL DEFAULT 1"));
+        }
+
         await _database.ExecuteTransactionAsync(connection =>
         {
+            if (reusableColumnAdded)
+            {
+                foreach (var template in connection.Table<EntityTemplate>().ToList())
+                {
+                    if (template.OwnerClientId is not null ||
+                        template.Name == "Fiche client")
+                    {
+                        template.IsReusable = false;
+                        connection.Update(template);
+                    }
+                }
+            }
+
             var records = connection.Table<EntityRecord>()
                 .Where(record => record.ExternalEntityId != Guid.Empty)
                 .ToList();
@@ -1108,6 +1105,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                 }
 
                 template.OwnerClientId = record.ExternalEntityId;
+                template.IsReusable = false;
                 connection.Update(template);
             }
         });

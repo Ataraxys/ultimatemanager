@@ -7,7 +7,7 @@
              Title="Personnaliser le modèle">
     <ContentPage.ToolbarItems>
         <ToolbarItem Text="+ Bloc" Clicked="OnAddBlockClicked" />
-        <ToolbarItem Text="Sauvegarder comme modèle" Clicked="OnSaveAsTemplateClicked" />
+        <ToolbarItem Text="Sauvegarder comme modèle" Clicked="OnSaveAsTemplateClicked" IsEnabled="{Binding CanSaveAsTemplate}" />
     </ContentPage.ToolbarItems>
     <ScrollView>
         <VerticalStackLayout Padding="20,16,20,28" Spacing="16">

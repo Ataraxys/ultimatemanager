@@ -9,6 +9,7 @@
 - Les valeurs de champs personnalisés sont stockées séparément de la configuration de structure.
 - Les templates et les fiches doivent être indépendants.
 - L’édition des données et l’édition de la structure sont deux responsabilités distinctes.
+- Chaque contact possède un template privé; aucun template global n’est appliqué automatiquement. La structure de départ contient uniquement le champ Adresse (prénom/nom sont des propriétés Client). Tous les blocs sont supprimables. Un template n’est réutilisable par un autre contact et visible dans Templates qu’après sauvegarde explicite.
 - OpenStreetMap est le fournisseur cartographique de départ préféré, derrière une abstraction remplaçable.
 - Les objets métier standards ne doivent pas tous être transformés en records dynamiques.
 - Aucune suppression automatique de donnée métier ne doit être introduite sans règle de conservation explicite.

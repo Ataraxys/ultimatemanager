@@ -43,7 +43,6 @@ public partial class TemplatesViewModel(IDynamicFormService formService, IAutoma
         try
         {
             IsBusy = true;
-            await _formService.EnsureDefaultClientTemplateAsync(cancellationToken);
             Templates.Clear();
             foreach (var template in await _formService.GetTemplatesAsync(cancellationToken))
             {

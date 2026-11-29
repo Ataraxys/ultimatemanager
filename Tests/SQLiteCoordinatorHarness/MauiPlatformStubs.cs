@@ -27,4 +27,14 @@ namespace Microsoft.Maui.ApplicationModel
     {
         public Task<bool> OpenAsync(string uri) => Task.FromResult(true);
     }
+
+    public static class Clipboard
+    {
+        public static ClipboardDefault Default { get; } = new();
+    }
+
+    public sealed class ClipboardDefault
+    {
+        public Task SetTextAsync(string text) => Task.CompletedTask;
+    }
 }

@@ -25,6 +25,8 @@ public sealed class EntityTemplate
 
     public Guid? OwnerClientId { get; set; }
 
+    public bool IsReusable { get; set; } = true;
+
     public string Name { get; set; } = string.Empty;
     public string EntityType { get; set; } = "Client";
     public DateTime CreatedAt { get; set; }

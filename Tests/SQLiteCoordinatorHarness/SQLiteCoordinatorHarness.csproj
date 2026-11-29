@@ -20,6 +20,8 @@
 	<Compile Include="..\..\Services\CompleteBackupService.cs" Link="Production\CompleteBackupService.cs" />
 	<Compile Include="..\..\Services\ICompleteBackupService.cs" Link="Production\ICompleteBackupService.cs" />
 	<Compile Include="..\..\Services\SqliteClientService.cs" Link="Production\SqliteClientService.cs" />
+	<Compile Include="..\..\Services\IClientDetailsPersistenceService.cs" Link="Production\IClientDetailsPersistenceService.cs" />
+	<Compile Include="..\..\Services\SqliteClientDetailsPersistenceService.cs" Link="Production\SqliteClientDetailsPersistenceService.cs" />
 	<Compile Include="..\..\Models\Client.cs" Link="Production\Client.cs" />
 	<Compile Include="..\..\Models\DynamicForms\FieldType.cs" Link="Production\FieldType.cs" />
 	<Compile Include="..\..\Models\DynamicForms\ValueObjects.cs" Link="Production\ValueObjects.cs" />
@@ -33,6 +35,7 @@
 	<Compile Include="..\..\Services\DynamicFieldValueSerializer.cs" Link="Production\DynamicFieldValueSerializer.cs" />
 	<Compile Include="..\..\Services\SqliteDynamicFormService.cs" Link="Production\SqliteDynamicFormService.cs" />
 	<Compile Include="..\..\ViewModels\ClientDynamicRecordViewModel.cs" Link="Production\ClientDynamicRecordViewModel.cs" />
+	<Compile Include="..\..\ViewModels\ClientDetailsViewModel.cs" Link="Production\ClientDetailsViewModel.cs" />
 	<Compile Include="..\..\ViewModels\ClientEditViewModel.cs" Link="Production\ClientEditViewModel.cs" />
   </ItemGroup>
 </Project>

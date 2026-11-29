@@ -29,14 +29,31 @@ public sealed class ClientDynamicRecordViewModel(
 
     public Guid TemplateId => _templateId;
 
+    public Guid RecordId => _recordId;
+
+    public bool IsDraft => _isDraft;
+
     public bool IsBusy { get; private set; }
+
+    public IReadOnlyDictionary<Guid, string> CaptureFieldValues() => Blocks
+        .SelectMany(block => block.Fields)
+        .ToDictionary(field => field.Id, field => field.SerializeValue());
 
     public void BeginEditing()
     {
         _initialFieldValues.Clear();
         foreach (var field in Blocks.SelectMany(block => block.Fields))
         {
+            field.IsEditing = true;
             _initialFieldValues[field.Id] = field.SerializeValue();
+        }
+    }
+
+    public void EndEditing()
+    {
+        foreach (var field in Blocks.SelectMany(block => block.Fields))
+        {
+            field.IsEditing = false;
         }
     }
 
@@ -90,6 +107,7 @@ public sealed class ClientDynamicRecordViewModel(
                 Blocks.Add(blockItem);
                 foreach (var field in blockItem.Fields)
                 {
+                    field.IsEditing = false;
                     _initialFieldValues[field.Id] = field.SerializeValue();
                 }
             }
@@ -222,7 +240,9 @@ public sealed class ClientDynamicRecordViewModel(
         _draftValuesByField.Clear();
     }
 
-    public async Task<bool> SaveAsync(CancellationToken cancellationToken = default)
+    public async Task<bool> SaveAsync(
+        CancellationToken cancellationToken = default,
+        bool persistAllValues = false)
     {
         if (IsBusy)
         {
@@ -247,7 +267,8 @@ public sealed class ClientDynamicRecordViewModel(
             foreach (var field in Blocks.SelectMany(block => block.Fields))
             {
                 var serializedValue = field.SerializeValue();
-                if (_initialFieldValues.TryGetValue(field.Id, out var initialValue) &&
+                if (!persistAllValues &&
+                    _initialFieldValues.TryGetValue(field.Id, out var initialValue) &&
                     string.Equals(initialValue, serializedValue, StringComparison.Ordinal))
                 {
                     continue;
@@ -289,9 +310,19 @@ public sealed class ClientDynamicRecordViewModel(
             return;
         }
 
-        field.Latitude = result.Latitude.ToString(CultureInfo.InvariantCulture);
-        field.Longitude = result.Longitude.ToString(CultureInfo.InvariantCulture);
-        field.Address = result.Address ?? field.Address;
+        await MainThread.InvokeOnMainThreadAsync(() =>
+        {
+            field.Latitude = result.Latitude.ToString(CultureInfo.InvariantCulture);
+            field.Longitude = result.Longitude.ToString(CultureInfo.InvariantCulture);
+            if (!string.IsNullOrWhiteSpace(result.Address))
+            {
+                field.Address = result.Address;
+                field.AddressNumber = string.Empty;
+                field.PostalCode = string.Empty;
+                field.City = string.Empty;
+                field.Country = string.Empty;
+            }
+        });
     }
 
     public async Task OpenInMapAsync(DynamicRecordFieldItem field)
@@ -320,7 +351,7 @@ public sealed class ClientDynamicRecordViewModel(
             {
                 Id = Guid.NewGuid(),
                 BlockDefinitionId = block.BlockDefinitionId,
-                Label = string.IsNullOrWhiteSpace(label) ? GetDefaultLabel(fieldType) : label.Trim(),
+                Label = label?.Trim() ?? string.Empty,
                 FieldType = fieldType,
                 DisplayOrder = block.Fields.Count
             };
@@ -330,7 +361,7 @@ public sealed class ClientDynamicRecordViewModel(
 
         var field = await _formService.AddFieldAsync(
             block.BlockDefinitionId,
-            string.IsNullOrWhiteSpace(label) ? GetDefaultLabel(fieldType) : label.Trim(),
+            label?.Trim() ?? string.Empty,
             fieldType,
             cancellationToken);
         block.Fields.Add(new DynamicRecordFieldItem(field, null, _serializer));
@@ -493,24 +524,6 @@ public sealed class ClientDynamicRecordViewModel(
         }
     }
 
-    private static string GetDefaultLabel(FieldType fieldType) => fieldType switch
-    {
-        FieldType.ShortText => "Texte",
-        FieldType.LongText => "Texte long",
-        FieldType.Number => "Nombre",
-        FieldType.Date => "Date",
-        FieldType.Phone => "Téléphone",
-        FieldType.Address => "Adresse",
-        FieldType.GeoPoint => "Coordonnées GPS",
-        FieldType.Email => "Email",
-        FieldType.Url => "URL",
-        FieldType.Checkbox => "Case à cocher",
-        FieldType.Dropdown => "Liste déroulante",
-        FieldType.Comment => "Commentaire",
-        FieldType.Document => "Document",
-        _ => "Nouveau champ"
-    };
-
     private static (FieldType Type, string Label) GetDraftFieldKey(DynamicRecordFieldItem field) =>
         GetDraftFieldKey(field.FieldType, field.Label);
 
@@ -550,6 +563,8 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     private string longitude = string.Empty;
     private string documentPath = string.Empty;
     private string label;
+    private bool isEditing;
+    private bool hasSavedValue;
 
     public DynamicRecordFieldItem(FieldDefinition definition, FieldValue? savedValue, DynamicFieldValueSerializer serializer)
     {
@@ -567,23 +582,114 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         get => label;
         set => SetProperty(ref label, value);
     }
+    public bool IsEditing
+    {
+        get => isEditing;
+        set
+        {
+            if (SetProperty(ref isEditing, value))
+            {
+                OnPropertyChanged(nameof(IsLongTextEditing));
+                OnPropertyChanged(nameof(IsSimpleEditing));
+                OnPropertyChanged(nameof(IsCheckboxEditing));
+                OnPropertyChanged(nameof(IsDateEditing));
+                OnPropertyChanged(nameof(IsDropdownEditing));
+                OnPropertyChanged(nameof(IsAddressEditing));
+                OnPropertyChanged(nameof(IsGeoPointEditing));
+                OnPropertyChanged(nameof(IsDocumentEditing));
+                OnPropertyChanged(nameof(IsValueReadOnly));
+            }
+        }
+    }
     public FieldType FieldType => Definition.FieldType;
     public IReadOnlyList<string> Options { get; }
     public bool IsLongText => FieldType is FieldType.LongText or FieldType.Comment;
+    public bool IsLongTextEditing => IsLongText && IsEditing;
     public bool IsSimple => !IsLongText && !IsCheckbox && !IsDate && !IsDropdown && !IsPhone && !IsAddress && !IsGeoPoint && !IsDocument;
+    public bool IsSimpleEditing => IsSimple && IsEditing;
     public bool IsCheckbox => FieldType == FieldType.Checkbox;
+    public bool IsCheckboxEditing => IsCheckbox && IsEditing;
     public bool IsDate => FieldType == FieldType.Date;
+    public bool IsDateEditing => IsDate && IsEditing;
     public bool IsDropdown => FieldType == FieldType.Dropdown;
+    public bool IsDropdownEditing => IsDropdown && IsEditing;
     public bool IsPhone => FieldType == FieldType.Phone;
     public bool IsAddress => FieldType == FieldType.Address;
+    public bool IsAddressEditing => IsAddress && IsEditing;
     public bool IsGeoPoint => FieldType == FieldType.GeoPoint;
+    public bool IsGeoPointEditing => IsGeoPoint && IsEditing;
     public bool IsDocument => FieldType == FieldType.Document;
+    public bool IsDocumentEditing => IsDocument && IsEditing;
     public bool HasMapAction => IsAddress || IsGeoPoint;
     public bool HasPhoneValue => IsPhone && !string.IsNullOrWhiteSpace(PhoneNumber);
+    public string DisplayValue => FieldType switch
+    {
+        FieldType.ShortText or FieldType.LongText or FieldType.Email or FieldType.Url => Value,
+        FieldType.Phone => string.Join(" ", new[] { CountryCode, PhoneNumber }.Where(item => !string.IsNullOrWhiteSpace(item))),
+        FieldType.Address => string.IsNullOrWhiteSpace(Address)
+            ? string.Join(", ", new[] { Latitude, Longitude }.Where(item => !string.IsNullOrWhiteSpace(item)))
+            : Address,
+        FieldType.GeoPoint => string.Join(", ", new[] { Latitude, Longitude }.Where(item => !string.IsNullOrWhiteSpace(item))),
+        FieldType.Document => Path.GetFileName(DocumentPath),
+        FieldType.Checkbox => hasSavedValue ? BooleanValue ? "Oui" : "Non" : string.Empty,
+        FieldType.Date => hasSavedValue ? DateValue.ToString("d", CultureInfo.CurrentCulture) : string.Empty,
+        _ => Value
+    };
+    public bool HasDisplayValue => !string.IsNullOrWhiteSpace(DisplayValue);
+    public bool IsValueReadOnly => !IsEditing && HasDisplayValue;
 
-    public string Value { get => value; set => SetProperty(ref this.value, value); }
-    public bool BooleanValue { get => booleanValue; set => SetProperty(ref booleanValue, value); }
-    public DateTime DateValue { get => dateValue; set => SetProperty(ref dateValue, value); }
+    public string Value
+    {
+        get => value;
+        set
+        {
+            if (SetProperty(ref this.value, value))
+            {
+                hasSavedValue = !string.IsNullOrWhiteSpace(value);
+                OnPropertyChanged(nameof(DropdownValue));
+                NotifyDisplayValueChanged();
+            }
+        }
+    }
+
+    public string? DropdownValue
+    {
+        get => IsDropdown ? Value : null;
+        set
+        {
+            if (IsDropdown)
+            {
+                Value = value ?? string.Empty;
+            }
+        }
+    }
+
+    public void UpdateTextValue(string? text) => Value = text ?? string.Empty;
+
+    public bool BooleanValue
+    {
+        get => booleanValue;
+        set
+        {
+            if (SetProperty(ref booleanValue, value))
+            {
+                hasSavedValue = true;
+                NotifyDisplayValueChanged();
+            }
+        }
+    }
+    public DateTime DateValue
+    {
+        get => dateValue;
+        set
+        {
+            if (SetProperty(ref dateValue, value))
+            {
+                hasSavedValue = true;
+                NotifyDisplayValueChanged();
+            }
+        }
+    }
     public string PhoneNumber
     {
         get => phoneNumber;
@@ -592,6 +698,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
             if (SetProperty(ref phoneNumber, value))
             {
                 OnPropertyChanged(nameof(HasPhoneValue));
+                NotifyDisplayValueChanged();
             }
         }
     }
@@ -603,21 +710,64 @@ public sealed class DynamicRecordFieldItem : ObservableObject
             if (SetProperty(ref countryCode, value))
             {
                 OnPropertyChanged(nameof(HasPhoneValue));
+                NotifyDisplayValueChanged();
             }
         }
     }
     public bool IsPrimaryPhone { get => isPrimaryPhone; set => SetProperty(ref isPrimaryPhone, value); }
-    public string Address { get => address; set => SetProperty(ref address, value); }
+    public string Address
+    {
+        get => address;
+        set
+        {
+            if (SetProperty(ref address, value))
+            {
+                NotifyDisplayValueChanged();
+            }
+        }
+    }
     public string AddressNumber { get => addressNumber; set => SetProperty(ref addressNumber, value); }
     public string PostalCode { get => postalCode; set => SetProperty(ref postalCode, value); }
     public string City { get => city; set => SetProperty(ref city, value); }
     public string Country { get => country; set => SetProperty(ref country, value); }
-    public string Latitude { get => latitude; set => SetProperty(ref latitude, value); }
-    public string Longitude { get => longitude; set => SetProperty(ref longitude, value); }
-    public string DocumentPath { get => documentPath; set => SetProperty(ref documentPath, value); }
+    public string Latitude
+    {
+        get => latitude;
+        set
+        {
+            if (SetProperty(ref latitude, value))
+            {
+                NotifyDisplayValueChanged();
+            }
+        }
+    }
+    public string Longitude
+    {
+        get => longitude;
+        set
+        {
+            if (SetProperty(ref longitude, value))
+            {
+                NotifyDisplayValueChanged();
+            }
+        }
+    }
+    public string DocumentPath
+    {
+        get => documentPath;
+        set
+        {
+            if (SetProperty(ref documentPath, value))
+            {
+                NotifyDisplayValueChanged();
+            }
+        }
+    }
 
     public string SerializeValue() => FieldType switch
     {
+        FieldType.ShortText or FieldType.LongText or FieldType.Email or FieldType.Url =>
+            _serializer.Serialize(new TextValue { Text = Value }),
         FieldType.Phone => _serializer.Serialize(new PhoneNumberValue { CountryCode = CountryCode, Number = PhoneNumber, IsPrimary = IsPrimaryPhone }),
         FieldType.Address => _serializer.Serialize(new AddressValue
         {
@@ -649,10 +799,17 @@ public sealed class DynamicRecordFieldItem : ObservableObject
             return;
         }
 
+        hasSavedValue = true;
         try
         {
             switch (FieldType)
             {
+                case FieldType.ShortText:
+                case FieldType.LongText:
+                case FieldType.Email:
+                case FieldType.Url:
+                    Value = _serializer.DeserializeTextValue(json);
+                    break;
                 case FieldType.Phone:
                     var phone = _serializer.Deserialize<PhoneNumberValue>(json);
                     CountryCode = phone?.CountryCode ?? string.Empty;
@@ -696,6 +853,13 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         {
             Value = json;
         }
+    }
+
+    private void NotifyDisplayValueChanged()
+    {
+        OnPropertyChanged(nameof(DisplayValue));
+        OnPropertyChanged(nameof(HasDisplayValue));
+        OnPropertyChanged(nameof(IsValueReadOnly));
     }
 
     public bool TryGetCoordinates(out double latitude, out double longitude)

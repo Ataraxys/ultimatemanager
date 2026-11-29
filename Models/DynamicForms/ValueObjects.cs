@@ -1,5 +1,12 @@
 namespace UltimateManager.Models.DynamicForms;
 
+public sealed class TextValue
+{
+    public string Text { get; set; } = string.Empty;
+
+    public string ToDisplayString() => Text;
+}
+
 public sealed class AddressValue
 {
     public string Street { get; set; } = string.Empty;

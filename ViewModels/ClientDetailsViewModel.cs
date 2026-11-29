@@ -10,13 +10,19 @@ namespace UltimateManager.ViewModels;
 public partial class ClientDetailsViewModel(
     IClientService clientService,
     IDynamicFormService dynamicFormService,
-    ClientDynamicRecordViewModel dynamicRecordViewModel) : ObservableObject
+    ClientDynamicRecordViewModel dynamicRecordViewModel,
+    IMapProvider mapProvider,
+    IClientDetailsPersistenceService detailsPersistenceService) : ObservableObject
 {
     private readonly IClientService _clientService = clientService;
     private readonly IDynamicFormService _dynamicFormService = dynamicFormService;
     private readonly ClientDynamicRecordViewModel _dynamicRecordViewModel = dynamicRecordViewModel;
+    private readonly IMapProvider _mapProvider = mapProvider;
+    private readonly IClientDetailsPersistenceService _detailsPersistenceService = detailsPersistenceService;
 
     public ObservableCollection<DynamicRecordBlockItem> EditableDynamicBlocks => _dynamicRecordViewModel.Blocks;
+
+    public bool HasDynamicBlocks => EditableDynamicBlocks.Count > 0;
 
     public string TemplateName => _dynamicRecordViewModel.TemplateName;
 
@@ -94,6 +100,7 @@ public partial class ClientDetailsViewModel(
             CurrentClient = await _clientService.GetByIdAsync(id);
             LoadEditableClientFields();
             await EnsureDynamicRecordLoadedAsync();
+            OnPropertyChanged(nameof(HasDynamicBlocks));
             NotifyComputedProperties();
         }
         finally
@@ -133,7 +140,14 @@ public partial class ClientDetailsViewModel(
 
     public async Task<bool> SaveEditingAsync(CancellationToken cancellationToken = default)
     {
-        if (CurrentClient is null || !IsEditing || IsSaving)
+        var client = CurrentClient;
+        if (client is null || !IsEditing || IsSaving)
+        {
+            return false;
+        }
+
+        var recordId = _dynamicRecordViewModel.RecordId;
+        if (_dynamicRecordViewModel.IsDraft || recordId == Guid.Empty)
         {
             return false;
         }
@@ -141,17 +155,11 @@ public partial class ClientDetailsViewModel(
         try
         {
             IsSaving = true;
-            ApplyEditableClientFields(out var clientChanged);
-            if (clientChanged)
-            {
-                await _clientService.UpdateAsync(CurrentClient, cancellationToken);
-            }
+            ApplyEditableClientFields(client);
+            var fieldValues = _dynamicRecordViewModel.CaptureFieldValues();
+            await _detailsPersistenceService.SaveAsync(client, recordId, fieldValues, cancellationToken);
 
-            if (!await _dynamicRecordViewModel.SaveAsync(cancellationToken))
-            {
-                return false;
-            }
-
+            _dynamicRecordViewModel.EndEditing();
             IsEditing = false;
             NotifyComputedProperties();
             return true;
@@ -170,6 +178,7 @@ public partial class ClientDetailsViewModel(
         }
 
         IsEditing = false;
+        _dynamicRecordViewModel.EndEditing();
         await LoadAsync(CurrentClient.Id);
     }
 
@@ -190,6 +199,45 @@ public partial class ClientDetailsViewModel(
     public Task OpenInMapAsync(DynamicRecordFieldItem field) =>
         _dynamicRecordViewModel.OpenInMapAsync(field);
 
+    public async Task PickClientLocationAsync(CancellationToken cancellationToken = default)
+    {
+        var latitude = 0d;
+        var longitude = 0d;
+        var hasCoordinates = double.TryParse(Latitude, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out latitude) &&
+                             double.TryParse(Longitude, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out longitude);
+        var initialLocation = hasCoordinates
+            ? new LocationResult(latitude, longitude, Address)
+            : null;
+        var result = await _mapProvider.PickAsync(initialLocation, cancellationToken);
+        if (result is null)
+        {
+            return;
+        }
+
+        await MainThread.InvokeOnMainThreadAsync(() =>
+        {
+            if (!string.IsNullOrWhiteSpace(result.Address))
+            {
+                Address = result.Address;
+                PostalCode = string.Empty;
+                City = string.Empty;
+                Country = string.Empty;
+            }
+
+            Latitude = result.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            Longitude = result.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (CurrentClient is not null)
+            {
+                CurrentClient.Address = Address;
+                CurrentClient.PostalCode = PostalCode;
+                CurrentClient.City = City;
+                CurrentClient.Country = Country;
+                CurrentClient.Latitude = result.Latitude;
+                CurrentClient.Longitude = result.Longitude;
+            }
+        });
+    }
+
     private void LoadEditableClientFields()
     {
         FirstName = CurrentClient?.FirstName ?? string.Empty;
@@ -205,14 +253,8 @@ public partial class ClientDetailsViewModel(
         Longitude = CurrentClient?.Longitude?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
     }
 
-    private void ApplyEditableClientFields(out bool changed)
+    private void ApplyEditableClientFields(Client client)
     {
-        changed = false;
-        if (CurrentClient is null)
-        {
-            return;
-        }
-
         var firstName = FirstName.Trim();
         var lastName = LastName.Trim();
         var phoneNumber = PhoneNumber.Trim();
@@ -230,34 +272,17 @@ public partial class ClientDetailsViewModel(
             ? (double?)parsedLongitude
             : null;
 
-        changed = CurrentClient.FirstName != firstName ||
-                  CurrentClient.LastName != lastName ||
-                  CurrentClient.PhoneNumber != phoneNumber ||
-                  CurrentClient.Email != email ||
-                  CurrentClient.Address != address ||
-                  CurrentClient.PostalCode != postalCode ||
-                  CurrentClient.City != city ||
-                  CurrentClient.Country != country ||
-                  CurrentClient.Comment != comment ||
-                  CurrentClient.Latitude != latitude ||
-                  CurrentClient.Longitude != longitude;
-
-        if (!changed)
-        {
-            return;
-        }
-
-        CurrentClient.FirstName = firstName;
-        CurrentClient.LastName = lastName;
-        CurrentClient.PhoneNumber = phoneNumber;
-        CurrentClient.Email = email;
-        CurrentClient.Address = address;
-        CurrentClient.PostalCode = postalCode;
-        CurrentClient.City = city;
-        CurrentClient.Country = country;
-        CurrentClient.Comment = comment;
-        CurrentClient.Latitude = latitude;
-        CurrentClient.Longitude = longitude;
+        client.FirstName = firstName;
+        client.LastName = lastName;
+        client.PhoneNumber = phoneNumber;
+        client.Email = email;
+        client.Address = address;
+        client.PostalCode = postalCode;
+        client.City = city;
+        client.Country = country;
+        client.Comment = comment;
+        client.Latitude = latitude;
+        client.Longitude = longitude;
     }
 
     [RelayCommand]
@@ -320,8 +345,7 @@ public partial class ClientDetailsViewModel(
         var record = await _dynamicFormService.GetRecordForExternalEntityAsync(CurrentClient.Id, cancellationToken);
         if (record is null)
         {
-            var defaultTemplate = await _dynamicFormService.GetDefaultClientTemplateAsync(cancellationToken);
-            await _dynamicFormService.EnsureClientTemplateAsync(CurrentClient.Id, defaultTemplate.Template.Id, cancellationToken);
+            await _dynamicFormService.EnsureClientTemplateAsync(CurrentClient.Id, Guid.Empty, cancellationToken);
             record = await _dynamicFormService.GetRecordForExternalEntityAsync(CurrentClient.Id, cancellationToken);
         }
 

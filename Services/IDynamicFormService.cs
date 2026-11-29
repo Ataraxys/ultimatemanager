@@ -23,11 +23,8 @@ public interface IDynamicFormService
 
     Task<TemplateDefinition> CreateTemplateAsync(string name, string entityType = "Client", CancellationToken cancellationToken = default);
 
-    Task<TemplateDefinition> EnsureDefaultClientTemplateAsync(CancellationToken cancellationToken = default);
-
-    Task<TemplateDefinition> GetDefaultClientTemplateAsync(CancellationToken cancellationToken = default);
-
-    Task SetDefaultTemplateAsync(Guid templateId, CancellationToken cancellationToken = default);
+    Task<TemplateDefinition> SaveClientTemplateAsync(Guid clientTemplateId, string name, CancellationToken cancellationToken = default) =>
+        CloneTemplateAsync(clientTemplateId, name, cancellationToken);
 
     Task DeleteTemplateAsync(Guid templateId, CancellationToken cancellationToken = default);
 

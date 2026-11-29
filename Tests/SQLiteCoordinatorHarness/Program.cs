@@ -62,7 +62,13 @@ var tests = new (string Name, Func<Task> Test)[]
     ("51_CROSS_WORKSPACE_TEMPLATE_REFERENCE_REJECTED", TestCrossWorkspaceTemplateReferenceRejectedAsync),
     ("52_MISSING_CLIENT_RECORD_CREATES_CLIENT_TEMPLATE", TestMissingClientRecordCreatesClientTemplateAsync),
     ("53_CONCURRENT_CLIENT_TEMPLATE_CREATION_SINGLE_RECORD", TestConcurrentClientTemplateCreationSingleRecordAsync),
-    ("54_EXISTING_CLIENT_DYNAMIC_RECORD_LOADS_AND_SAVES", TestExistingClientDynamicRecordLoadsAndSavesAsync)
+    ("54_EXISTING_CLIENT_DYNAMIC_RECORD_LOADS_AND_SAVES", TestExistingClientDynamicRecordLoadsAndSavesAsync),
+    ("55_CLIENT_DETAILS_MAP_LOCATION_SAVES_TO_CLIENT", TestClientDetailsMapLocationSavesToClientAsync),
+    ("56_CLIENT_DETAILS_DYNAMIC_FIELD_TYPES_ROUND_TRIP", TestClientDetailsDynamicFieldTypesRoundTripAsync),
+    ("57_CLIENT_DETAILS_COMMENT_TEST_REOPEN", TestClientDetailsCommentTestReopenAsync),
+    ("58_CLIENT_ADDED_BLOCK_FIELDS_SAVE_AND_REOPEN", TestClientAddedBlockFieldsSaveAndReopenAsync),
+    ("59_CLIENT_STARTER_TEMPLATE_ADDRESS_AND_DELETE", TestClientStarterTemplateAddressAndDeleteAsync),
+    ("60_DELETE_BLOCK_REMOVES_FIELD_VALUES_BY_ID", TestDeleteBlockRemovesFieldValuesByIdAsync)
 };
 
 var failed = 0;
@@ -634,14 +640,21 @@ static async Task TestClientDraftCreationAtomicAndRemapsValuesAsync()
         Assert(persistedField.FieldDefinitionId != fieldId, "L'identifiant temporaire du champ n'a pas été remappé.");
         Assert(persistedField.ValueJson == "\"qa@example.test\"", "La valeur du brouillon n'a pas été conservée.");
         var templatesAfter = await service.GetTemplatesAsync();
-        Assert(templatesAfter.Count == templatesBefore.Count + 1, "La création doit ajouter exactement un template privé.");
+        Assert(templatesAfter.Count == templatesBefore.Count,
+            "Un template privé de contact ne doit pas apparaître dans le catalogue des modèles réutilisables.");
+        using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
+        {
+            var privateTemplate = raw.Find<EntityTemplate>(created.Record.TemplateId);
+            Assert(privateTemplate is not null && privateTemplate.OwnerClientId == client.Id && !privateTemplate.IsReusable,
+                "La création doit persister un template privé, distinct du catalogue réutilisable.");
+        }
 
         await AssertThrowsAsync<InvalidOperationException>(() => service.CreateClientWithDraftAsync(
             client,
             draft,
             new Dictionary<Guid, string> { [fieldId] = "\"ne pas enregistrer\"" }));
         var templatesAfterDuplicate = await service.GetTemplatesAsync();
-        Assert(templatesAfterDuplicate.Count == templatesAfter.Count, "L'échec d'une création dupliquée a laissé un template orphelin.");
+        Assert(templatesAfterDuplicate.Count == templatesAfter.Count, "L'échec d'une création dupliquée a laissé un modèle réutilisable orphelin.");
         var existing = await service.GetRecordForExternalEntityAsync(client.Id)
             ?? throw new InvalidOperationException("Le record initial a disparu après le rejet du doublon.");
         Assert(existing.Record.Id == created.Record.Id, "Le rejet du doublon a modifié le record existant.");
@@ -661,7 +674,8 @@ static async Task TestClientDraftCreationAtomicAndRemapsValuesAsync()
                 Record = await connection.Table<EntityRecord>().Where(record => record.ExternalEntityId == rollbackClient.Id).FirstOrDefaultAsync()
             });
         Assert(rollbackArtifacts.Client is null, "Le rollback a laissé le client inséré.");
-        Assert(rollbackArtifacts.TemplateCount == templatesAfter.Count, "Le rollback a laissé le template inséré.");
+        Assert(rollbackArtifacts.TemplateCount == templatesAfter.Count + 1,
+            "Le rollback a laissé le template privé inséré.");
         Assert(rollbackArtifacts.Record is null, "Le rollback a laissé le record inséré.");
     }
     finally
@@ -813,14 +827,701 @@ static async Task TestExistingClientDynamicRecordLoadsAndSavesAsync()
 
     Assert(formService.GetOrCreateCalls == 0,
         "Le chargement d’une fiche existante ne doit pas refaire une sélection get-or-create.");
-    editRecordViewModel.BeginEditing();
     editRecordViewModel.Blocks.Single().Fields.Single().Value = "modifiée depuis l’édition";
-    Assert(await editRecordViewModel.SaveAsync(), "La fiche existante n’a pas pu être sauvegardée depuis l’édition.");
+    Assert(await editViewModel.SaveDynamicAsync(), "La fiche existante n’a pas pu être sauvegardée depuis l’édition.");
     Assert(formService.LastSavedRecordId == recordId,
         "L’édition doit sauvegarder le record déjà sélectionné.");
     var savedValueJson = formService.LastSavedFieldValues?.GetValueOrDefault(fieldDefinition.Id);
-    Assert(savedValueJson is not null && JsonSerializer.Deserialize<string>(savedValueJson) == "modifiée depuis l’édition",
+    Assert(savedValueJson is not null && new DynamicFieldValueSerializer().DeserializeTextValue(savedValueJson) == "modifiée depuis l’édition",
         "La valeur modifiée n’a pas été transmise au stockage.");
+}
+
+static async Task TestClientDetailsMapLocationSavesToClientAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var previous = FileSystem.AppDataDirectory;
+    SQLiteDatabaseCoordinator? coordinator = null;
+    SqliteDynamicFormService? formService = null;
+    try
+    {
+        FileSystem.AppDataDirectory = root;
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        coordinator = CreateTestCoordinator(root);
+        formService = new SqliteDynamicFormService(coordinator, workspace);
+        var clientService = new SqliteClientService(coordinator, workspace, new ClientBackupStub());
+        var serializer = new DynamicFieldValueSerializer();
+        var detailsPersistenceService = new SqliteClientDetailsPersistenceService(
+            coordinator,
+            workspace,
+            new ClientBackupStub(),
+            new AutomaticBackupStub());
+        var client = CreateClient("Client", "Carte");
+        client.Address = "Ancienne adresse";
+        client.Latitude = 48.1;
+        client.Longitude = 2.1;
+        await clientService.CreateAsync(client);
+
+        var template = await formService.CreateTemplateAsync("Localisation client");
+        var block = await formService.AddBlockAsync(template.Template.Id, "Adresse");
+        var addressDefinition = await formService.AddFieldAsync(block.Id, "Adresse", FieldType.Address);
+        var noteDefinition = await formService.AddFieldAsync(block.Id, "Note", FieldType.ShortText);
+        var emptyDefinition = await formService.AddFieldAsync(block.Id, "Champ vide", FieldType.ShortText);
+        var record = await formService.GetOrCreateRecordAsync(client.Id, template.Template.Id);
+        await formService.SaveFieldValueAsync(record.Record.Id, addressDefinition.Id, serializer.Serialize(new AddressValue
+        {
+            Street = "Ancienne adresse dynamique",
+            Number = "12",
+            PostalCode = "75001",
+            City = "Ancienne ville",
+            Country = "Ancien pays",
+            Location = new GeoPointValue { Latitude = 48.1, Longitude = 2.1 }
+        }));
+        await formService.SaveFieldValueAsync(record.Record.Id, noteDefinition.Id, "\"Ancienne note\"");
+
+        var failedUpdate = await clientService.GetByIdAsync(client.Id)
+            ?? throw new InvalidOperationException("Le client de test est introuvable.");
+        failedUpdate.City = "Ville qui ne doit pas être enregistrée";
+        await AssertThrowsAsync<InvalidOperationException>(() => detailsPersistenceService.SaveAsync(
+            failedUpdate,
+            record.Record.Id,
+            new Dictionary<Guid, string> { [Guid.NewGuid()] = "\"champ invalide\"" }));
+        var clientAfterRollback = await clientService.GetByIdAsync(client.Id)
+            ?? throw new InvalidOperationException("Le client a disparu après le rollback.");
+        Assert(clientAfterRollback.City == client.City,
+            "L’échec d’un champ dynamique doit annuler aussi la mise à jour du Client.");
+
+        var mapProvider = new MapProviderStub
+        {
+            Result = new LocationResult(48.2, 2.2, "Nouvelle adresse")
+        };
+        var recordViewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+            formService,
+            serializer,
+            mapProvider,
+            new AutomaticBackupStub());
+        var viewModel = new UltimateManager.ViewModels.ClientDetailsViewModel(
+            clientService,
+            formService,
+            recordViewModel,
+            mapProvider,
+            detailsPersistenceService);
+
+        await viewModel.LoadAsync(client.Id);
+        Assert(viewModel.Address == "Ancienne adresse" && viewModel.Latitude == "48.1" && viewModel.Longitude == "2.1",
+            "Les données de localisation du client n’ont pas été chargées dans la fiche.");
+        var initialFields = viewModel.EditableDynamicBlocks.SelectMany(item => item.Fields).ToList();
+        var dynamicAddress = initialFields.Single(field => field.Id == addressDefinition.Id);
+        var dynamicNote = initialFields.Single(field => field.Id == noteDefinition.Id);
+        Assert(dynamicAddress.Address == "12 Ancienne adresse dynamique, 75001, Ancienne ville, Ancien pays",
+            "L’adresse du record dynamique n’a pas été chargée dans la fiche.");
+        Assert(dynamicNote.Value == "Ancienne note", "La valeur textuelle du record dynamique n’a pas été chargée.");
+
+        await viewModel.BeginEditingAsync();
+        await viewModel.PickClientLocationAsync();
+        Assert(viewModel.Address == "Nouvelle adresse" && viewModel.Latitude == "48.2" && viewModel.Longitude == "2.2",
+            "La sélection cartographique du client doit mettre à jour immédiatement le brouillon affiché.");
+        await viewModel.PickLocationAsync(dynamicAddress);
+        Assert(dynamicAddress.Address == "Nouvelle adresse" && dynamicAddress.Latitude == "48.2" && dynamicAddress.Longitude == "2.2",
+            "La sélection cartographique dynamique doit mettre à jour immédiatement le champ du brouillon.");
+        dynamicNote.Value = "Nouvelle note";
+        Assert(await viewModel.SaveEditingAsync(), "Les modifications de localisation n’ont pas été enregistrées.");
+        var savedFields = viewModel.EditableDynamicBlocks.SelectMany(item => item.Fields).ToList();
+        Assert(!viewModel.IsEditing &&
+               viewModel.Address == "Nouvelle adresse" &&
+               viewModel.Latitude == "48.2" &&
+               viewModel.Longitude == "2.2" &&
+               savedFields.Single(field => field.Id == addressDefinition.Id).Address == "Nouvelle adresse" &&
+               savedFields.Single(field => field.Id == addressDefinition.Id).Latitude == "48.2" &&
+               savedFields.Single(field => field.Id == addressDefinition.Id).Longitude == "2.2" &&
+               savedFields.Single(field => field.Id == noteDefinition.Id).Value == "Nouvelle note",
+            "Après Enregistrer, la fiche doit quitter l’édition tout en conservant les coordonnées du brouillon affiché.");
+
+        var reloadedClient = await clientService.GetByIdAsync(client.Id)
+            ?? throw new InvalidOperationException("Le client a disparu après la sauvegarde.");
+        Assert(reloadedClient.Address == "Nouvelle adresse" && reloadedClient.Latitude == 48.2 && reloadedClient.Longitude == 2.2,
+            "Les coordonnées sélectionnées n’ont pas été conservées dans SQLite.");
+
+        var reloadedRecord = await formService.GetRecordForExternalEntityAsync(client.Id)
+            ?? throw new InvalidOperationException("Le record dynamique a disparu après la sauvegarde.");
+        var savedAddress = serializer.Deserialize<AddressValue>(
+            reloadedRecord.Blocks.SelectMany(item => item.Values)
+                .Single(item => item.FieldDefinitionId == addressDefinition.Id).ValueJson);
+        Assert(savedAddress is not null && savedAddress.Street == "Nouvelle adresse" &&
+               savedAddress.Number == string.Empty && savedAddress.PostalCode == string.Empty &&
+               savedAddress.City == string.Empty && savedAddress.Country == string.Empty &&
+               savedAddress.Location?.Latitude == 48.2 && savedAddress.Location.Longitude == 2.2,
+            "La nouvelle localisation n’a pas remplacé l’ancienne adresse et ses composants obsolètes dans SQLite.");
+        var savedValues = reloadedRecord.Blocks.SelectMany(item => item.Values)
+            .ToDictionary(item => item.FieldDefinitionId, item => item.ValueJson);
+        Assert(serializer.DeserializeTextValue(savedValues[noteDefinition.Id]) == "Nouvelle note" &&
+               serializer.DeserializeTextValue(savedValues[emptyDefinition.Id]) == string.Empty,
+            "La sauvegarde n’a pas persisté toutes les valeurs du record chargé.");
+
+        var reopenedRecordViewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+            formService,
+            serializer,
+            mapProvider,
+            new AutomaticBackupStub());
+        var reopenedViewModel = new UltimateManager.ViewModels.ClientDetailsViewModel(
+            clientService,
+            formService,
+            reopenedRecordViewModel,
+            mapProvider,
+            detailsPersistenceService);
+        await reopenedViewModel.LoadAsync(client.Id);
+        var reopenedFields = reopenedViewModel.EditableDynamicBlocks.SelectMany(item => item.Fields).ToList();
+        var reopenedAddress = reopenedFields.Single(field => field.Id == addressDefinition.Id);
+        var reopenedNote = reopenedFields.Single(field => field.Id == noteDefinition.Id);
+        Assert(reopenedViewModel.Address == "Nouvelle adresse" && reopenedAddress.Address == "Nouvelle adresse" &&
+               reopenedAddress.Latitude == "48.2" && reopenedAddress.Longitude == "2.2" &&
+               reopenedNote.Value == "Nouvelle note",
+            "Les données sauvegardées ne sont pas réapparues après réouverture de la fiche.");
+
+        mapProvider.Result = new LocationResult(48.3, 2.3, string.Empty);
+        await reopenedViewModel.BeginEditingAsync();
+        await reopenedViewModel.PickLocationAsync(reopenedAddress);
+        Assert(reopenedAddress.Address == "Nouvelle adresse" &&
+               reopenedAddress.Latitude == "48.3" && reopenedAddress.Longitude == "2.3",
+            "Une adresse de géocodage vide ne doit pas effacer l’adresse dynamique existante.");
+        Assert(await reopenedViewModel.SaveEditingAsync(), "La localisation dynamique sans adresse géocodée n’a pas été enregistrée.");
+
+        await reopenedViewModel.BeginEditingAsync();
+        await reopenedViewModel.PickClientLocationAsync();
+        Assert(reopenedViewModel.Address == "Nouvelle adresse" &&
+               reopenedViewModel.Latitude == "48.3" && reopenedViewModel.Longitude == "2.3" &&
+               reloadedClient.Latitude == 48.2 && reloadedClient.Longitude == 2.2,
+            "Une adresse de géocodage vide ne doit pas effacer l’adresse, et la sélection doit mettre à jour les coordonnées affichées.");
+        Assert(await reopenedViewModel.SaveEditingAsync(), "La localisation sans adresse géocodée n’a pas été enregistrée.");
+        var clientAfterEmptyAddressResult = await clientService.GetByIdAsync(client.Id)
+            ?? throw new InvalidOperationException("Le client a disparu après la seconde sauvegarde.");
+        Assert(clientAfterEmptyAddressResult.Address == "Nouvelle adresse" &&
+               clientAfterEmptyAddressResult.Latitude == 48.3 && clientAfterEmptyAddressResult.Longitude == 2.3,
+            "La sélection carte sans résultat d’adresse n’a pas conservé les coordonnées après relecture SQLite.");
+    }
+    finally
+    {
+        if (formService is not null)
+        {
+            await formService.DisposeAsync();
+        }
+
+        if (coordinator is not null)
+        {
+            await coordinator.DisposeAsync();
+            TestCoordinatorRegistry.Remove(coordinator);
+        }
+
+        FileSystem.AppDataDirectory = previous;
+        DeleteTemporaryDirectory(root);
+    }
+}
+
+static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var previous = FileSystem.AppDataDirectory;
+    SQLiteDatabaseCoordinator? coordinator = null;
+    SqliteDynamicFormService? formService = null;
+    try
+    {
+        FileSystem.AppDataDirectory = root;
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        coordinator = CreateTestCoordinator(root);
+        formService = new SqliteDynamicFormService(coordinator, workspace);
+        var clientService = new SqliteClientService(coordinator, workspace, new ClientBackupStub());
+        var serializer = new DynamicFieldValueSerializer();
+        var backup = new ClientBackupStub();
+        var automaticBackup = new AutomaticBackupStub();
+        var detailsPersistence = new SqliteClientDetailsPersistenceService(coordinator, workspace, backup, automaticBackup);
+        var client = CreateClient("Client", "Informations");
+        await clientService.CreateAsync(client);
+
+        var template = await formService.CreateTemplateAsync("Types dynamiques");
+        var block = await formService.AddBlockAsync(template.Template.Id, "Compléments");
+        var geoBlock = await formService.AddBlockAsync(template.Template.Id, "Coordonnées GPS");
+        var definitions = new Dictionary<FieldType, FieldDefinition>();
+        foreach (var type in new[]
+                 {
+                     FieldType.ShortText, FieldType.LongText, FieldType.Number, FieldType.Date,
+                     FieldType.Phone, FieldType.Address, FieldType.Checkbox,
+                     FieldType.Comment, FieldType.Document, FieldType.Email, FieldType.Url
+                 })
+        {
+            definitions[type] = await formService.AddFieldAsync(block.Id, type.ToString(), type);
+        }
+        definitions[FieldType.GeoPoint] = await formService.AddFieldAsync(geoBlock.Id, FieldType.GeoPoint.ToString(), FieldType.GeoPoint);
+
+        var legacyShortTextField = new UltimateManager.ViewModels.DynamicRecordFieldItem(
+            definitions[FieldType.ShortText],
+            new FieldValue { ValueJson = "\"ancienne chaîne JSON\"" },
+            serializer);
+        var legacyLongTextField = new UltimateManager.ViewModels.DynamicRecordFieldItem(
+            definitions[FieldType.LongText],
+            new FieldValue { ValueJson = "ancien texte brut" },
+            serializer);
+        Assert(legacyShortTextField.Value == "ancienne chaîne JSON" && legacyLongTextField.Value == "ancien texte brut",
+            "Les valeurs texte historiques doivent rester lisibles sans migration destructive.");
+
+        var record = await formService.GetOrCreateRecordAsync(client.Id, template.Template.Id);
+        var mapProvider = new MapProviderStub();
+        var initialRecordViewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+            formService, serializer, mapProvider, automaticBackup);
+        var initialViewModel = new UltimateManager.ViewModels.ClientDetailsViewModel(
+            clientService, formService, initialRecordViewModel, mapProvider, detailsPersistence);
+        await initialViewModel.LoadAsync(client.Id);
+        await initialViewModel.BeginEditingAsync();
+
+        var fields = initialViewModel.EditableDynamicBlocks.SelectMany(item => item.Fields).ToDictionary(field => field.FieldType);
+        Assert(fields[FieldType.ShortText].IsSimpleEditing &&
+               !fields[FieldType.ShortText].IsLongTextEditing &&
+               fields[FieldType.LongText].IsLongTextEditing &&
+               !fields[FieldType.LongText].IsSimpleEditing,
+            "En mode édition, ShortText doit sélectionner Entry et LongText doit sélectionner Editor.");
+        fields[FieldType.ShortText].UpdateTextValue("texte");
+        fields[FieldType.LongText].UpdateTextValue("texte long");
+        fields[FieldType.Number].UpdateTextValue("123.45");
+        fields[FieldType.Date].DateValue = new DateTime(2024, 5, 6);
+        fields[FieldType.Phone].CountryCode = "+33";
+        fields[FieldType.Phone].PhoneNumber = "612345678";
+        fields[FieldType.Phone].IsPrimaryPhone = true;
+        fields[FieldType.Address].Address = "1 rue du Test";
+        fields[FieldType.Address].PostalCode = "75001";
+        fields[FieldType.Address].City = "Paris";
+        fields[FieldType.Address].Latitude = "48.8566";
+        fields[FieldType.Address].Longitude = "2.3522";
+        fields[FieldType.GeoPoint].Latitude = "48.8566";
+        fields[FieldType.GeoPoint].Longitude = "2.3522";
+        fields[FieldType.Checkbox].BooleanValue = true;
+        fields[FieldType.Comment].UpdateTextValue("commentaire");
+        fields[FieldType.Document].DocumentPath = Path.Combine(root, "document.pdf");
+        fields[FieldType.Email].UpdateTextValue("test@example.com");
+        fields[FieldType.Url].UpdateTextValue("https://example.com");
+
+        Assert(await initialViewModel.SaveEditingAsync(), "La sauvegarde des champs dynamiques typés a échoué.");
+        var persistedRecord = await formService.GetRecordAsync(record.Record.Id)
+            ?? throw new InvalidOperationException("La fiche dynamique n’a pas été relue.");
+        var persistedValues = persistedRecord.Blocks.SelectMany(item => item.Values)
+            .ToDictionary(item => item.FieldDefinitionId, item => item.ValueJson);
+        Assert(definitions.Values.All(definition => persistedValues.ContainsKey(definition.Id)),
+            "Tous les IDs de champs complémentaires doivent avoir une valeur SQLite.");
+        foreach (var (type, expectedText) in new Dictionary<FieldType, string>
+                 {
+                     [FieldType.ShortText] = "texte",
+                     [FieldType.LongText] = "texte long",
+                     [FieldType.Email] = "test@example.com",
+                     [FieldType.Url] = "https://example.com"
+                 })
+        {
+            Assert(serializer.Deserialize<TextValue>(persistedValues[definitions[type].Id])?.Text == expectedText,
+                $"Le champ {type} doit être stocké sous forme d’objet TextValue.");
+        }
+
+        var reopenedRecordViewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+            formService, serializer, mapProvider, automaticBackup);
+        var reopenedViewModel = new UltimateManager.ViewModels.ClientDetailsViewModel(
+            clientService, formService, reopenedRecordViewModel, mapProvider, detailsPersistence);
+        await reopenedViewModel.LoadAsync(client.Id);
+        var reopened = reopenedViewModel.EditableDynamicBlocks.SelectMany(item => item.Fields).ToDictionary(field => field.FieldType);
+        Assert(reopened[FieldType.ShortText].Value == "texte" &&
+               reopened[FieldType.LongText].Value == "texte long" &&
+               reopened[FieldType.Number].Value == "123.45" &&
+               reopened[FieldType.Date].DateValue == new DateTime(2024, 5, 6) &&
+               reopened[FieldType.Phone].CountryCode == "+33" &&
+               reopened[FieldType.Phone].PhoneNumber == "612345678" &&
+               reopened[FieldType.Phone].IsPrimaryPhone &&
+               reopened[FieldType.Address].PostalCode == "75001" &&
+               reopened[FieldType.Address].City == "Paris" &&
+               reopened[FieldType.Address].Latitude == "48.8566" &&
+               reopened[FieldType.Address].Longitude == "2.3522" &&
+               reopened[FieldType.GeoPoint].Latitude == "48.8566" &&
+               reopened[FieldType.GeoPoint].Longitude == "2.3522" &&
+               reopened[FieldType.Checkbox].BooleanValue &&
+               reopened[FieldType.Comment].Value == "commentaire" &&
+               reopened[FieldType.Document].DocumentPath == Path.Combine(root, "document.pdf") &&
+               reopened[FieldType.Email].Value == "test@example.com" &&
+               reopened[FieldType.Url].Value == "https://example.com",
+            "Au moins un type de champ complémentaire n’a pas résisté au cycle sauvegarde/réouverture.");
+        Assert(reopened[FieldType.LongText].DisplayValue == "texte long" &&
+               reopened[FieldType.LongText].IsValueReadOnly &&
+               reopened[FieldType.ShortText].IsValueReadOnly &&
+               !reopened[FieldType.ShortText].IsSimpleEditing &&
+               !reopened[FieldType.LongText].IsLongTextEditing &&
+               reopened[FieldType.Address].DisplayValue == "1 rue du Test, 75001, Paris" &&
+               reopened[FieldType.Address].IsValueReadOnly,
+            "ShortText, LongText et Adresse doivent partager le même rendu de lecture basé sur leur valeur associée.");
+        Assert(reopened.Values.All(field => field.HasDisplayValue && field.IsValueReadOnly) &&
+               reopened[FieldType.Phone].DisplayValue == "+33 612345678" &&
+               reopened[FieldType.GeoPoint].DisplayValue == "48.8566, 2.3522" &&
+               reopened[FieldType.Checkbox].DisplayValue == "Oui" &&
+               reopened[FieldType.Comment].DisplayValue == "commentaire" &&
+               reopened[FieldType.Document].DisplayValue == "document.pdf",
+            "Chaque type de champ renseigné doit exposer sa valeur dans le rendu commun en lecture seule.");
+    }
+    finally
+    {
+        if (formService is not null)
+        {
+            await formService.DisposeAsync();
+        }
+
+        if (coordinator is not null)
+        {
+            await coordinator.DisposeAsync();
+            TestCoordinatorRegistry.Remove(coordinator);
+        }
+
+        FileSystem.AppDataDirectory = previous;
+        DeleteTemporaryDirectory(root);
+    }
+}
+
+static async Task TestClientDetailsCommentTestReopenAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var previous = FileSystem.AppDataDirectory;
+    SQLiteDatabaseCoordinator? coordinator = null;
+    SqliteDynamicFormService? formService = null;
+    try
+    {
+        FileSystem.AppDataDirectory = root;
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        coordinator = CreateTestCoordinator(root);
+        formService = new SqliteDynamicFormService(coordinator, workspace);
+        var clientService = new SqliteClientService(coordinator, workspace, new ClientBackupStub());
+        var serializer = new DynamicFieldValueSerializer();
+        var automaticBackup = new AutomaticBackupStub();
+        var detailsPersistence = new SqliteClientDetailsPersistenceService(
+            coordinator, workspace, new ClientBackupStub(), automaticBackup);
+        var client = CreateClient("Client", "Commentaire");
+        await clientService.CreateAsync(client);
+
+        var template = await formService.CreateTemplateAsync("Commentaire complémentaire");
+        var block = await formService.AddBlockAsync(template.Template.Id, "Informations");
+        var commentDefinition = await formService.AddFieldAsync(block.Id, "Commentaire", FieldType.Comment);
+        var record = await formService.GetOrCreateRecordAsync(client.Id, template.Template.Id);
+        var oldCommentJson = serializer.Serialize(new CommentValue { Text = "ancien" });
+        await formService.SaveFieldValueAsync(record.Record.Id, commentDefinition.Id, oldCommentJson);
+        var originalFieldValue = (await formService.GetRecordAsync(record.Record.Id))!
+            .Blocks.SelectMany(item => item.Values)
+            .Single(value => value.FieldDefinitionId == commentDefinition.Id);
+        var originalFieldValueId = originalFieldValue.Id;
+        Assert(originalFieldValue.EntityRecordId == record.Record.Id,
+            "La ligne initiale du commentaire ne référence pas le RecordId chargé.");
+
+        var mapProvider = new MapProviderStub();
+        var firstRecordVm = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+            formService, serializer, mapProvider, automaticBackup);
+        var firstVm = new UltimateManager.ViewModels.ClientDetailsViewModel(
+            clientService, formService, firstRecordVm, mapProvider, detailsPersistence);
+        await firstVm.LoadAsync(client.Id);
+        await firstVm.BeginEditingAsync();
+        var commentField = firstVm.EditableDynamicBlocks.SelectMany(item => item.Fields)
+            .Single(field => field.Id == commentDefinition.Id);
+        Assert(firstRecordVm.RecordId == record.Record.Id && commentField.Id == commentDefinition.Id,
+            "Les IDs chargés dans l’écran ne correspondent pas au record/champ préexistants.");
+        Assert(commentField.Value == "ancien", "La valeur initiale du commentaire n’a pas été chargée.");
+        commentField.Value = "test";
+
+        var captured = firstRecordVm.CaptureFieldValues();
+        Assert(captured.TryGetValue(commentDefinition.Id, out var capturedJson),
+            "CaptureFieldValues n’a pas inclus l’identifiant du champ Commentaire.");
+        var capturedComment = serializer.Deserialize<CommentValue>(capturedJson);
+        Assert(capturedComment?.Text == "test", $"Le JSON capturé n’est pas le texte attendu : {capturedJson}");
+
+        Assert(await firstVm.SaveEditingAsync(), "SaveEditingAsync a refusé la sauvegarde du commentaire.");
+        var savedRecord = await formService.GetRecordAsync(record.Record.Id)
+            ?? throw new InvalidOperationException("La fiche n’a pas pu être relue après sauvegarde.");
+        var savedFieldValue = savedRecord.Blocks.SelectMany(item => item.Values)
+            .Single(value => value.FieldDefinitionId == commentDefinition.Id);
+        Assert(savedFieldValue.Id == originalFieldValueId &&
+               savedFieldValue.EntityRecordId == record.Record.Id &&
+               savedFieldValue.FieldDefinitionId == commentDefinition.Id,
+            "La sauvegarde n’a pas modifié la ligne FieldValue existante avec les mêmes IDs.");
+        var savedJson = savedFieldValue.ValueJson;
+        var savedComment = serializer.Deserialize<CommentValue>(savedJson);
+        Assert(savedComment?.Text == "test", $"SQLite contient un JSON commentaire inattendu : {savedJson}");
+
+        var reopenedRecordVm = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+            formService, serializer, mapProvider, automaticBackup);
+        var reopenedVm = new UltimateManager.ViewModels.ClientDetailsViewModel(
+            clientService, formService, reopenedRecordVm, mapProvider, detailsPersistence);
+        await reopenedVm.LoadAsync(client.Id);
+        Assert(reopenedRecordVm.RecordId == record.Record.Id,
+            "La réouverture n’a pas sélectionné le même RecordId que la sauvegarde.");
+        var reopenedCommentField = reopenedVm.EditableDynamicBlocks.SelectMany(item => item.Fields)
+            .Single(field => field.Id == commentDefinition.Id);
+        Assert(reopenedCommentField.Value == "test",
+            $"Le texte commentaire a disparu à la réouverture : '{reopenedCommentField.Value}'.");
+    }
+    finally
+    {
+        if (formService is not null)
+        {
+            await formService.DisposeAsync();
+        }
+
+        if (coordinator is not null)
+        {
+            await coordinator.DisposeAsync();
+            TestCoordinatorRegistry.Remove(coordinator);
+        }
+
+        FileSystem.AppDataDirectory = previous;
+        DeleteTemporaryDirectory(root);
+    }
+}
+
+static async Task TestClientAddedBlockFieldsSaveAndReopenAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var previous = FileSystem.AppDataDirectory;
+    SQLiteDatabaseCoordinator? coordinator = null;
+    SqliteDynamicFormService? formService = null;
+    try
+    {
+        FileSystem.AppDataDirectory = root;
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        coordinator = CreateTestCoordinator(root);
+        formService = new SqliteDynamicFormService(coordinator, workspace);
+        var clientService = new SqliteClientService(coordinator, workspace, new ClientBackupStub());
+        var serializer = new DynamicFieldValueSerializer();
+        var backup = new ClientBackupStub();
+        var automaticBackup = new AutomaticBackupStub();
+        var detailsPersistence = new SqliteClientDetailsPersistenceService(coordinator, workspace, backup, automaticBackup);
+        var client = CreateClient("Client", "Blocs");
+        await clientService.CreateAsync(client);
+
+        var defaultTemplate = await formService.CreateTemplateAsync("Modèle par défaut");
+        var defaultBlock = await formService.AddBlockAsync(defaultTemplate.Template.Id, "Bloc du modèle");
+        _ = await formService.AddFieldAsync(defaultBlock.Id, "Valeur du modèle", FieldType.ShortText);
+        var clientTemplate = await formService.EnsureClientTemplateAsync(client.Id, defaultTemplate.Template.Id);
+        var record = await formService.GetRecordForExternalEntityAsync(client.Id)
+            ?? throw new InvalidOperationException("Le record client n’a pas été créé.");
+        var clientTemplateId = record.Record.TemplateId;
+        Assert(clientTemplate.Template.Id == clientTemplateId && clientTemplateId != defaultTemplate.Template.Id,
+            "Le client doit posséder son template isolé, distinct du modèle par défaut.");
+        var clientDefaultBlock = clientTemplate.Blocks.Single();
+        var clientDefaultField = clientDefaultBlock.Fields.Single();
+        var sourceTemplate = await formService.GetTemplateAsync(defaultTemplate.Template.Id)
+            ?? throw new InvalidOperationException("Le template source n’a pas été relu.");
+        var sourceDefaultField = sourceTemplate.Blocks.Single().Fields.Single();
+        Assert(clientDefaultBlock.Block.Id != defaultBlock.Id && clientDefaultField.Id != sourceDefaultField.Id,
+            "Le template client doit utiliser ses propres IDs de bloc et de champ, pas ceux du modèle source.");
+
+        var structureRecordVm = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+            formService, serializer, new MapProviderStub(), automaticBackup);
+        var structureVm = new UltimateManager.ViewModels.ClientEditViewModel(
+            clientService, new MapProviderStub(), formService, structureRecordVm);
+        structureVm.Load(client, structureEditing: true);
+        await structureVm.LoadTemplateSelectionAsync(client.Id);
+        Assert(structureRecordVm.RecordId == record.Record.Id && structureRecordVm.TemplateId == clientTemplateId,
+            "L’éditeur de structure a chargé un record ou template différent de celui du client.");
+
+        var addedBlock = await structureRecordVm.AddBlockAsync("Bloc ajouté après création");
+        await structureRecordVm.AddFieldAsync(addedBlock, FieldType.Comment, "Commentaire ajouté");
+        await structureRecordVm.AddFieldAsync(addedBlock, FieldType.LongText, string.Empty);
+        var addedField = addedBlock.Fields.Single(field => field.FieldType == FieldType.Comment);
+        var addedLongTextField = addedBlock.Fields.Single(field => field.FieldType == FieldType.LongText);
+        Assert(addedLongTextField.Label == string.Empty,
+            "Un libellé facultatif vide doit rester vide et ne pas être remplacé par le type du champ.");
+        await structureVm.SaveStructureAsync();
+        Assert(addedBlock.BlockDefinitionId != clientDefaultBlock.Block.Id,
+            "Le bloc ajouté réutilise l’ID du bloc du modèle par défaut.");
+        Assert(addedField.Id != clientDefaultField.Id && addedField.Definition.BlockDefinitionId == addedBlock.BlockDefinitionId,
+            "Le champ ajouté n’est pas lié à sa nouvelle définition de bloc.");
+
+        var persistedTemplate = await formService.GetTemplateAsync(clientTemplateId)
+            ?? throw new InvalidOperationException("Le template propre au client n’a pas été relu.");
+        var persistedAddedBlock = persistedTemplate.Blocks.SingleOrDefault(item => item.Block.Id == addedBlock.BlockDefinitionId);
+        Assert(persistedAddedBlock is not null && persistedAddedBlock.Fields.Any(field => field.Id == addedField.Id),
+            "Le bloc/champ ajouté n’est pas dans le template du record en SQLite.");
+        Assert(!persistedTemplate.Blocks.Any(item => item.Block.Id == defaultBlock.Id),
+            "L’ID de bloc source du template global ne doit pas être réutilisé dans le template client isolé.");
+
+        addedLongTextField.Value = "texte long enregistré depuis l’éditeur de structure";
+        Assert(await structureVm.SaveDynamicAsync(),
+            "L’enregistrement de la valeur texte long depuis l’éditeur de structure a échoué.");
+        var savedFromStructureEditor = await formService.GetRecordAsync(record.Record.Id)
+            ?? throw new InvalidOperationException("Le record n’a pas été relu après l’éditeur de structure.");
+        var longTextValueFromStructureEditor = savedFromStructureEditor.Blocks.SelectMany(item => item.Values)
+            .SingleOrDefault(value => value.FieldDefinitionId == addedLongTextField.Id);
+        Assert(savedFromStructureEditor.Record.Id == record.Record.Id &&
+               savedFromStructureEditor.Record.TemplateId == clientTemplateId &&
+               longTextValueFromStructureEditor is not null &&
+               serializer.DeserializeTextValue(longTextValueFromStructureEditor.ValueJson) == "texte long enregistré depuis l’éditeur de structure",
+            "La valeur du champ ajouté doit être persistée sous le même FieldDefinitionId et RecordId.");
+
+        var detailsRecordVm = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+            formService, serializer, new MapProviderStub(), automaticBackup);
+        var detailsVm = new UltimateManager.ViewModels.ClientDetailsViewModel(
+            clientService, formService, detailsRecordVm, new MapProviderStub(), detailsPersistence);
+        await detailsVm.LoadAsync(client.Id);
+        Assert(detailsRecordVm.RecordId == record.Record.Id && detailsRecordVm.TemplateId == clientTemplateId,
+            "La fiche après retour de l’éditeur ne charge pas les mêmes IDs de record/template.");
+        var longTextFieldAfterFirstDetailsSave = detailsVm.EditableDynamicBlocks.SelectMany(item => item.Fields)
+            .Single(field => field.Id == addedLongTextField.Id);
+        Assert(longTextFieldAfterFirstDetailsSave.Value == "texte long enregistré depuis l’éditeur de structure",
+            "La fiche détail doit charger la valeur LongText depuis le FieldValue avant toute édition.");
+        await detailsVm.BeginEditingAsync();
+        longTextFieldAfterFirstDetailsSave.Value = "texte long modifié avec le binding du champ";
+        Assert(await detailsVm.SaveEditingAsync(),
+            "La fiche détail doit sauvegarder la valeur du LongText issue du modèle lié.");
+        var recordAfterDetailsEdit = await formService.GetRecordAsync(record.Record.Id)
+            ?? throw new InvalidOperationException("Le record n’a pas été relu après l’édition détail.");
+        var valueAfterDetailsEdit = recordAfterDetailsEdit.Blocks.SelectMany(item => item.Values)
+            .Single(value => value.FieldDefinitionId == addedLongTextField.Id);
+        Assert(serializer.DeserializeTextValue(valueAfterDetailsEdit.ValueJson) == "texte long modifié avec le binding du champ",
+            "La sauvegarde détail ne doit pas remplacer Value par une lecture indépendante du contrôle UI.");
+
+        await detailsVm.LoadAsync(client.Id);
+        var loadedAddedField = detailsVm.EditableDynamicBlocks.SelectMany(item => item.Fields)
+            .SingleOrDefault(field => field.Id == addedField.Id);
+        Assert(loadedAddedField is not null,
+            $"Le champ ajouté {addedField.Id} n’est pas affiché après rechargement du template client.");
+
+        var loadedLongTextField = detailsVm.EditableDynamicBlocks.SelectMany(item => item.Fields)
+            .Single(field => field.Id == addedLongTextField.Id);
+        Assert(loadedLongTextField.Value == "texte long modifié avec le binding du champ",
+            "La fiche détail doit recharger la dernière valeur modifiée via Value.");
+        Assert(loadedLongTextField.IsValueReadOnly &&
+               !loadedLongTextField.IsLongTextEditing,
+            "À l’ouverture, le LongText chargé doit exposer sa valeur dans le rendu commun en lecture seule.");
+        Assert(loadedLongTextField.DisplayValue == "texte long modifié avec le binding du champ",
+            "La valeur affichée du LongText doit être celle liée à son FieldDefinitionId.");
+
+        await detailsVm.BeginEditingAsync();
+        Assert(loadedLongTextField.IsLongTextEditing && !loadedLongTextField.IsValueReadOnly,
+            "Le LongText doit exposer l’état de rendu éditeur pendant l’édition.");
+        detailsVm.EditableDynamicBlocks.SelectMany(item => item.Fields)
+            .Single(field => field.Id == clientDefaultField.Id).Value = "valeur modèle modifiée";
+        loadedAddedField!.Value = "valeur bloc ajouté";
+        loadedLongTextField.Value = "texte long modifié depuis la fiche";
+        var capturedValues = detailsRecordVm.CaptureFieldValues();
+        Assert(capturedValues.ContainsKey(clientDefaultField.Id) && capturedValues.ContainsKey(addedField.Id),
+            "La capture omet le champ du bloc par défaut ou le nouveau champ.");
+        Assert(await detailsVm.SaveEditingAsync(), "L’enregistrement des champs des deux blocs a échoué.");
+        Assert(loadedLongTextField.IsValueReadOnly && !loadedLongTextField.IsLongTextEditing,
+            "Après sauvegarde, le LongText doit revenir au rendu commun en lecture seule.");
+
+        await detailsVm.LoadAsync(client.Id);
+        Assert(detailsRecordVm.RecordId == record.Record.Id &&
+               detailsRecordVm.TemplateId == clientTemplateId &&
+               detailsVm.EditableDynamicBlocks.SelectMany(item => item.Fields)
+                   .Single(field => field.Id == addedLongTextField.Id).Value == "texte long modifié depuis la fiche",
+            "Le rechargement du même ViewModel après fermeture/réouverture doit relire la valeur persistée du LongText.");
+
+        var secondUpdateLongTextField = detailsVm.EditableDynamicBlocks.SelectMany(item => item.Fields)
+            .Single(field => field.Id == addedLongTextField.Id);
+        await detailsVm.BeginEditingAsync();
+        secondUpdateLongTextField.Value = "texte long mis à jour une seconde fois";
+        Assert(await detailsVm.SaveEditingAsync(), "La seconde mise à jour SQL du LongText a échoué.");
+        var afterSecondUpdate = await formService.GetRecordAsync(record.Record.Id)
+            ?? throw new InvalidOperationException("Le record n’a pas été relu après la seconde mise à jour.");
+        var secondUpdateValue = afterSecondUpdate.Blocks.SelectMany(item => item.Values)
+            .SingleOrDefault(value => value.FieldDefinitionId == addedLongTextField.Id);
+        Assert(secondUpdateValue is not null &&
+               serializer.DeserializeTextValue(secondUpdateValue.ValueJson) == "texte long mis à jour une seconde fois" &&
+               afterSecondUpdate.Blocks.SelectMany(item => item.Values)
+                   .Count(value => value.FieldDefinitionId == addedLongTextField.Id) == 1,
+            "L’UPDATE SQL doit remplacer l’unique FieldValue existante pour le même RecordId et FieldDefinitionId.");
+
+        var savedRecord = await formService.GetRecordAsync(record.Record.Id)
+            ?? throw new InvalidOperationException("Le record n’a pas été relu après sauvegarde.");
+        var savedByFieldId = savedRecord.Blocks.SelectMany(item => item.Values)
+            .ToDictionary(item => item.FieldDefinitionId, item => item.ValueJson);
+        Assert(serializer.DeserializeTextValue(savedByFieldId[clientDefaultField.Id]) == "valeur modèle modifiée" &&
+               serializer.Deserialize<CommentValue>(savedByFieldId[addedField.Id])?.Text == "valeur bloc ajouté" &&
+               serializer.DeserializeTextValue(savedByFieldId[addedLongTextField.Id]) == "texte long mis à jour une seconde fois",
+            "Les valeurs finales attendues (dont LongText après seconde mise à jour) ne sont pas dans les FieldValues du même record.");
+
+        var reopenedRecordVm = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+            formService, serializer, new MapProviderStub(), automaticBackup);
+        var reopenedDetailsVm = new UltimateManager.ViewModels.ClientDetailsViewModel(
+            clientService, formService, reopenedRecordVm, new MapProviderStub(), detailsPersistence);
+        await reopenedDetailsVm.LoadAsync(client.Id);
+        Assert(reopenedRecordVm.RecordId == record.Record.Id &&
+               reopenedRecordVm.TemplateId == clientTemplateId &&
+               reopenedDetailsVm.EditableDynamicBlocks.SelectMany(item => item.Fields)
+                   .Single(field => field.Id == clientDefaultField.Id).Value == "valeur modèle modifiée" &&
+               reopenedDetailsVm.EditableDynamicBlocks.SelectMany(item => item.Fields)
+                    .Single(field => field.Id == addedField.Id).Value == "valeur bloc ajouté" &&
+               reopenedDetailsVm.EditableDynamicBlocks.SelectMany(item => item.Fields)
+                     .Single(field => field.Id == addedLongTextField.Id).Value == "texte long mis à jour une seconde fois" &&
+               reopenedDetailsVm.EditableDynamicBlocks.SelectMany(item => item.Fields)
+                    .Single(field => field.Id == addedLongTextField.Id).Label == string.Empty,
+            "Le rechargement n’a pas restauré les valeurs des deux blocs depuis le même record/template.");
+
+        await structureRecordVm.DeleteBlockAsync(addedBlock);
+        await structureVm.SaveStructureAsync();
+        var templateAfterDelete = await formService.GetTemplateAsync(clientTemplateId)
+            ?? throw new InvalidOperationException("Le template client a disparu après suppression d’un bloc.");
+        var recordAfterDelete = await formService.GetRecordAsync(record.Record.Id)
+            ?? throw new InvalidOperationException("Le record client a disparu après suppression d’un bloc.");
+        Assert(templateAfterDelete.Template.Id == clientTemplateId && templateAfterDelete.Blocks.Count == 1 &&
+               templateAfterDelete.Blocks.Single().Fields.Single().Id == clientDefaultField.Id,
+            "La suppression doit modifier uniquement le template privé du client.");
+        Assert(recordAfterDelete.Record.Id == record.Record.Id &&
+               recordAfterDelete.Record.TemplateId == clientTemplateId &&
+               recordAfterDelete.Blocks.SelectMany(item => item.Values)
+                   .All(value => value.FieldDefinitionId != addedField.Id) &&
+               serializer.DeserializeTextValue(recordAfterDelete.Blocks.SelectMany(item => item.Values)
+                   .Single(value => value.FieldDefinitionId == clientDefaultField.Id).ValueJson) == "valeur modèle modifiée",
+            "La suppression du bloc doit retirer ses valeurs et préserver le record, son template et les autres données.");
+        var reopenedAfterDeleteVm = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+            formService, serializer, new MapProviderStub(), automaticBackup);
+        var reopenedAfterDeleteDetailsVm = new UltimateManager.ViewModels.ClientDetailsViewModel(
+            clientService, formService, reopenedAfterDeleteVm, new MapProviderStub(), detailsPersistence);
+        await reopenedAfterDeleteDetailsVm.LoadAsync(client.Id);
+        Assert(reopenedAfterDeleteVm.RecordId == record.Record.Id &&
+               reopenedAfterDeleteVm.TemplateId == clientTemplateId &&
+               reopenedAfterDeleteDetailsVm.EditableDynamicBlocks.Count == 1 &&
+               reopenedAfterDeleteDetailsVm.EditableDynamicBlocks.Single().Fields.Single().Id == clientDefaultField.Id,
+            "Après réouverture, l’affichage doit refléter la structure modifiée du template associé au même record.");
+        var sourceTemplateAfterDelete = await formService.GetTemplateAsync(defaultTemplate.Template.Id)
+            ?? throw new InvalidOperationException("Le template source a disparu après la suppression client.");
+        Assert(sourceTemplateAfterDelete.Blocks.Single().Block.Id == defaultBlock.Id &&
+               sourceTemplateAfterDelete.Blocks.Single().Fields.Single().Id == sourceDefaultField.Id,
+            "La suppression d’un bloc privé ne doit pas modifier le modèle source partagé.");
+
+        var clientDefaultBlockItem = structureRecordVm.Blocks.Single();
+        await structureRecordVm.DeleteBlockAsync(clientDefaultBlockItem);
+        await structureVm.SaveStructureAsync();
+        var emptyClientTemplate = await formService.GetTemplateAsync(clientTemplateId)
+            ?? throw new InvalidOperationException("Le template client a disparu après suppression de son dernier bloc.");
+        var emptyClientRecord = await formService.GetRecordAsync(record.Record.Id)
+            ?? throw new InvalidOperationException("Le record client a disparu après suppression de son dernier bloc.");
+        Assert(emptyClientTemplate.Template.Id == clientTemplateId && emptyClientTemplate.Blocks.Count == 0 &&
+               emptyClientRecord.Record.Id == record.Record.Id && emptyClientRecord.Record.TemplateId == clientTemplateId &&
+               emptyClientRecord.Blocks.Count == 0 && emptyClientRecord.Blocks.SelectMany(item => item.Values).Count() == 0,
+            "La suppression du dernier bloc doit laisser un template et un record valides, sans contenu résiduel.");
+
+        var reopenedEmptyRecordVm = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+            formService, serializer, new MapProviderStub(), automaticBackup);
+        var reopenedEmptyDetailsVm = new UltimateManager.ViewModels.ClientDetailsViewModel(
+            clientService, formService, reopenedEmptyRecordVm, new MapProviderStub(), detailsPersistence);
+        await reopenedEmptyDetailsVm.LoadAsync(client.Id);
+        Assert(reopenedEmptyRecordVm.RecordId == record.Record.Id &&
+               reopenedEmptyRecordVm.TemplateId == clientTemplateId &&
+               reopenedEmptyDetailsVm.EditableDynamicBlocks.Count == 0 &&
+               !reopenedEmptyDetailsVm.HasDynamicBlocks,
+            "À la réouverture, aucun bloc ne doit être affiché si le template associé n’en contient plus.");
+    }
+    finally
+    {
+        if (formService is not null)
+        {
+            await formService.DisposeAsync();
+        }
+
+        if (coordinator is not null)
+        {
+            await coordinator.DisposeAsync();
+            TestCoordinatorRegistry.Remove(coordinator);
+        }
+
+        FileSystem.AppDataDirectory = previous;
+        DeleteTemporaryDirectory(root);
+    }
 }
 
 static Task TestDynamicBlockFieldDeleteCascadeAsync() => WithDynamicServiceAsync(async service =>
@@ -849,6 +1550,82 @@ static Task TestDynamicBlockFieldDeleteCascadeAsync() => WithDynamicServiceAsync
     Assert(afterBlockDelete.Blocks.Count == 0, "L'instance du bloc supprimé reste présente.");
     Assert(afterBlockDelete.Blocks.SelectMany(item => item.Values).All(value => value.FieldDefinitionId != retainedField.Id),
         "La suppression du bloc a laissé des valeurs orphelines.");
+});
+
+static Task TestDeleteBlockRemovesFieldValuesByIdAsync() => WithDynamicServiceAndDatabaseAsync(async (service, database) =>
+{
+    var template = await service.CreateTemplateAsync("Suppression de bloc");
+    var blockToDelete = await service.AddBlockAsync(template.Template.Id, "À supprimer");
+    var longTextField = await service.AddFieldAsync(blockToDelete.Id, "Note longue", FieldType.LongText);
+    var fieldToDelete = await service.AddFieldAsync(blockToDelete.Id, "Objet supprimé", FieldType.ShortText);
+    var retainedBlock = await service.AddBlockAsync(template.Template.Id, "À conserver");
+    var retainedField = await service.AddFieldAsync(retainedBlock.Id, "Note conservée", FieldType.LongText);
+    var record = await service.CreateRecordAsync(template.Template.Id);
+    await service.SaveFieldValuesAsync(record.Record.Id, new Dictionary<Guid, string>
+    {
+        [longTextField.Id] = "\"texte long du bloc\"",
+        [fieldToDelete.Id] = "\"objet du bloc\"",
+        [retainedField.Id] = "\"texte du bloc conservé\""
+    });
+
+    await service.DeleteFieldAsync(fieldToDelete.Id);
+    var afterFieldDelete = await database.ReadAsync(connection => connection.Table<FieldValue>()
+        .Where(value => value.EntityRecordId == record.Record.Id)
+        .ToListAsync());
+    Assert(afterFieldDelete.All(value => value.FieldDefinitionId != fieldToDelete.Id) &&
+           afterFieldDelete.Any(value => value.FieldDefinitionId == longTextField.Id) &&
+           afterFieldDelete.Any(value => value.FieldDefinitionId == retainedField.Id),
+        "La suppression d’un champ doit supprimer uniquement sa valeur associée par ID.");
+
+    await service.DeleteBlockAsync(blockToDelete.Id);
+    var remainingValues = await database.ReadAsync(connection => connection.Table<FieldValue>()
+        .Where(value => value.EntityRecordId == record.Record.Id)
+        .ToListAsync());
+    var remainingFields = await database.ReadAsync(connection => connection.Table<FieldDefinition>().ToListAsync());
+    var remainingBlocks = await database.ReadAsync(connection => connection.Table<BlockDefinition>().ToListAsync());
+    Assert(remainingValues.Count == 1 && remainingValues[0].FieldDefinitionId == retainedField.Id &&
+           remainingFields.All(field => field.Id != longTextField.Id && field.Id != fieldToDelete.Id) &&
+           remainingFields.Any(field => field.Id == retainedField.Id) &&
+           remainingBlocks.All(block => block.Id != blockToDelete.Id) &&
+           remainingBlocks.Any(block => block.Id == retainedBlock.Id),
+        "La suppression du bloc doit effacer ses valeurs et IDs tout en conservant ceux des autres blocs.");
+});
+
+static Task TestClientStarterTemplateAddressAndDeleteAsync() => WithDynamicServiceAsync(async service =>
+{
+    var clientId = Guid.NewGuid();
+    var starterTemplate = await service.EnsureClientTemplateAsync(clientId, Guid.Empty);
+    var record = await service.GetRecordForExternalEntityAsync(clientId)
+        ?? throw new InvalidOperationException("Le record du nouveau contact n’a pas été créé.");
+
+    Assert(starterTemplate.Template.OwnerClientId == clientId &&
+           !starterTemplate.Template.IsReusable &&
+           record.Record.TemplateId == starterTemplate.Template.Id,
+        "La structure de départ doit être privée au contact et référencée par son record.");
+    var addressBlock = starterTemplate.Blocks.Single();
+    var addressField = addressBlock.Fields.Single();
+    Assert(addressBlock.Block.Name == "Adresse" && addressField.Label == "Adresse" &&
+           addressField.FieldType == FieldType.Address,
+        "La structure initiale doit contenir uniquement le champ Adresse.");
+    Assert((await service.GetTemplatesAsync()).Count == 0,
+        "Le template privé de départ ne doit pas apparaître dans les modèles réutilisables.");
+
+    var savedTemplate = await service.SaveClientTemplateAsync(starterTemplate.Template.Id, "Adresse réutilisable");
+    Assert(savedTemplate.Template.IsReusable && savedTemplate.Template.OwnerClientId is null &&
+           (await service.GetTemplatesAsync()).Single().Template.Id == savedTemplate.Template.Id,
+        "Seule l’action explicite Sauvegarder comme modèle doit publier une copie indépendante.");
+
+    await service.DeleteBlockAsync(addressBlock.Block.Id);
+    var afterDelete = await service.GetRecordForExternalEntityAsync(clientId)
+        ?? throw new InvalidOperationException("Le record a disparu après suppression de son bloc Adresse.");
+    var privateTemplateAfterDelete = await service.GetTemplateAsync(starterTemplate.Template.Id)
+        ?? throw new InvalidOperationException("Le template privé a disparu après suppression de son bloc.");
+    Assert(afterDelete.Record.Id == record.Record.Id &&
+           afterDelete.Record.TemplateId == starterTemplate.Template.Id &&
+           afterDelete.Blocks.Count == 0 && privateTemplateAfterDelete.Blocks.Count == 0,
+        "La suppression du bloc Adresse doit mettre à jour le template privé sans changer le record.");
+    Assert((await service.GetTemplateAsync(savedTemplate.Template.Id))?.Blocks.Count == 1,
+        "La suppression du bloc du contact ne doit pas affecter la copie publiée.");
 });
 
 static async Task TestCompleteBackupFailureCleansTempAsync()
@@ -1180,6 +1957,38 @@ static async Task WithDynamicServiceAsync(Func<SqliteDynamicFormService, Task> t
         coordinator = CreateTestCoordinator(root);
         service = new SqliteDynamicFormService(coordinator, new WorkspaceContextStub(Guid.NewGuid()));
         await test(service);
+    }
+    finally
+    {
+        if (service is not null)
+        {
+            await service.DisposeAsync();
+        }
+
+        if (coordinator is not null)
+        {
+            await coordinator.DisposeAsync();
+            TestCoordinatorRegistry.Remove(coordinator);
+        }
+
+        FileSystem.AppDataDirectory = previous;
+        DeleteTemporaryDirectory(root);
+    }
+}
+
+static async Task WithDynamicServiceAndDatabaseAsync(
+    Func<SqliteDynamicFormService, SQLiteDatabaseCoordinator, Task> test)
+{
+    var root = CreateTemporaryDirectory();
+    var previous = FileSystem.AppDataDirectory;
+    SqliteDynamicFormService? service = null;
+    SQLiteDatabaseCoordinator? coordinator = null;
+    try
+    {
+        FileSystem.AppDataDirectory = root;
+        coordinator = CreateTestCoordinator(root);
+        service = new SqliteDynamicFormService(coordinator, new WorkspaceContextStub(Guid.NewGuid()));
+        await test(service, coordinator);
     }
     finally
     {

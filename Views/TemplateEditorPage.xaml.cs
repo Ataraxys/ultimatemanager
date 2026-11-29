@@ -65,7 +65,15 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
             defaultName);
         if (!string.IsNullOrWhiteSpace(name))
         {
-            await _viewModel.SaveAsTemplateAsync(name.Trim());
+            try
+            {
+                await _viewModel.SaveAsTemplateAsync(name.Trim());
+                await DisplayAlertAsync("Modèle sauvegardé", "Le modèle est maintenant disponible pour les autres contacts.", "OK");
+            }
+            catch (Exception exception)
+            {
+                await DisplayAlertAsync("Sauvegarde impossible", exception.Message, "OK");
+            }
         }
     }
 

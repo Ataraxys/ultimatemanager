@@ -79,7 +79,6 @@ public partial class ClientsViewModel(IClientService clientService, IDynamicForm
         try
         {
             IsLoading = true;
-            await _dynamicFormService.EnsureDefaultClientTemplateAsync();
             var clients = await _clientService.GetAllAsync();
             ReplaceClients(clients);
         }

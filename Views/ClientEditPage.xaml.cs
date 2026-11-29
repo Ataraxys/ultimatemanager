@@ -8,6 +8,7 @@ namespace UltimateManager.Views;
 public partial class ClientEditPage : ContentPage, IQueryAttributable
 {
     private readonly ClientEditViewModel _viewModel;
+    private bool _hasClientQuery;
 
     public ClientEditPage()
     {
@@ -20,7 +21,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        if (!_viewModel.IsTemplateSelectionLoaded)
+        if (!_hasClientQuery && !_viewModel.IsTemplateSelectionLoaded)
         {
             await _viewModel.LoadTemplateSelectionAsync(Guid.Empty);
         }
@@ -30,12 +31,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         try
         {
+            _hasClientQuery = false;
             if (!query.TryGetValue("id", out var value) || !Guid.TryParse(value?.ToString(), out var id))
             {
                 _viewModel.Load(null);
                 return;
             }
 
+            _hasClientQuery = true;
             var modeValue = query.TryGetValue("mode", out var mode) ? mode?.ToString() : "content";
             var structureEditing = string.Equals(modeValue, "structure", StringComparison.OrdinalIgnoreCase);
             if (!structureEditing && !string.Equals(modeValue, "content", StringComparison.OrdinalIgnoreCase))
@@ -81,6 +84,30 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         await _viewModel.DeleteBlockAsync(block);
+    }
+
+    private async void OnSaveStructureAsTemplateClicked(object? sender, EventArgs e)
+    {
+        var name = await DisplayPromptAsync(
+            "Sauvegarder comme modèle",
+            "Nom du modèle réutilisable",
+            "Sauvegarder",
+            "Annuler",
+            $"Fiche de {_viewModel.FirstName} {_viewModel.LastName}".Trim());
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
+
+        try
+        {
+            await _viewModel.SaveCurrentStructureAsTemplateAsync(name.Trim());
+            await DisplayAlertAsync("Modèle sauvegardé", "Il est maintenant disponible lors de la création d’un autre contact.", "OK");
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Sauvegarde impossible", exception.Message, "OK");
+        }
     }
 
     private async void OnMoveBlockUpClicked(object? sender, EventArgs e) => await MoveBlockAsync(sender, -1);
@@ -222,6 +249,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                     return;
                 }
             }
+
             else
             {
                 await _viewModel.SaveStructureAsync();

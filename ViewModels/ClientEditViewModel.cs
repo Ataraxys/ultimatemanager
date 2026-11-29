@@ -41,7 +41,7 @@ public partial class ClientEditViewModel(
     public EntityTemplate EmptyTemplate { get; } = new()
     {
         Id = Guid.Empty,
-        Name = "Fiche vide"
+        Name = "Fiche de départ"
     };
 
     private readonly Dictionary<Guid, string> _templatePreviews = [];
@@ -163,16 +163,10 @@ public partial class ClientEditViewModel(
     public async Task LoadTemplateSelectionAsync(Guid clientId, CancellationToken cancellationToken = default)
     {
         var templates = await _dynamicFormService.GetTemplatesAsync(cancellationToken);
-        if (templates.Count == 0)
-        {
-            await _dynamicFormService.EnsureDefaultClientTemplateAsync(cancellationToken);
-            templates = await _dynamicFormService.GetTemplatesAsync(cancellationToken);
-        }
-
         Templates.Clear();
         Templates.Add(EmptyTemplate);
         _templatePreviews.Clear();
-        _templatePreviews[EmptyTemplate.Id] = "Aucun bloc ni champ — vous pourrez les ajouter depuis la fiche client.";
+        _templatePreviews[EmptyTemplate.Id] = "Adresse — prénom et nom sont gérés en haut du contact.";
         foreach (var template in templates)
         {
             Templates.Add(template.Template);
@@ -187,10 +181,9 @@ public partial class ClientEditViewModel(
             existingRecord = await _dynamicFormService.GetRecordForExternalEntityAsync(clientId, cancellationToken);
             if (existingRecord is null)
             {
-                var defaultTemplate = await _dynamicFormService.GetDefaultClientTemplateAsync(cancellationToken);
                 await _dynamicFormService.EnsureClientTemplateAsync(
                     clientId,
-                    defaultTemplate.Template.Id,
+                    Guid.Empty,
                     cancellationToken);
                 existingRecord = await _dynamicFormService.GetRecordForExternalEntityAsync(clientId, cancellationToken);
             }
@@ -210,12 +203,12 @@ public partial class ClientEditViewModel(
 
             _workingTemplateId = existingRecord.Record.TemplateId;
             await _dynamicRecordViewModel.LoadAsync(existingRecord, cancellationToken);
+            _dynamicRecordViewModel.BeginEditing();
             SelectedTemplate = selected;
         }
         else
         {
-            var defaultTemplate = (await _dynamicFormService.GetDefaultClientTemplateAsync(cancellationToken)).Template;
-            SelectedTemplate = Templates.FirstOrDefault(template => template.Id == defaultTemplate.Id) ?? EmptyTemplate;
+            SelectedTemplate = EmptyTemplate;
             await PrepareWorkingTemplateAsync(SelectedTemplate, cancellationToken);
         }
         OnPropertyChanged(nameof(SelectedTemplateId));
@@ -235,13 +228,40 @@ public partial class ClientEditViewModel(
     private async Task PrepareWorkingTemplateAsync(EntityTemplate template, CancellationToken cancellationToken)
     {
         var source = template.Id == Guid.Empty
-            ? new TemplateDefinition { Template = new EntityTemplate { Id = Guid.Empty, Name = "Fiche vide", EntityType = "Client" } }
+            ? CreateStarterTemplate()
             : await _dynamicFormService.GetTemplateAsync(template.Id, cancellationToken)
                 ?? throw new InvalidOperationException("Le template sélectionné n’existe plus.");
         _sourceTemplateId = template.Id;
         _workingTemplateId = template.Id;
         await _dynamicRecordViewModel.LoadDraftAsync(source, cancellationToken);
         OnPropertyChanged(nameof(SelectedTemplateId));
+    }
+
+    private static TemplateDefinition CreateStarterTemplate()
+    {
+        var blockId = Guid.NewGuid();
+        return new TemplateDefinition
+        {
+            Template = new EntityTemplate { Id = Guid.Empty, Name = "Fiche de départ", EntityType = "Client" },
+            Blocks =
+            [
+                new BlockDefinitionModel
+                {
+                    Block = new BlockDefinition { Id = blockId, Name = "Adresse", DisplayOrder = 0 },
+                    Fields =
+                    [
+                        new FieldDefinition
+                        {
+                            Id = Guid.NewGuid(),
+                            BlockDefinitionId = blockId,
+                            Label = "Adresse",
+                            FieldType = FieldType.Address,
+                            DisplayOrder = 0
+                        }
+                    ]
+                }
+            ]
+        };
     }
 
     public async Task<bool> SaveNewClientAsync(CancellationToken cancellationToken = default)
@@ -304,18 +324,23 @@ public partial class ClientEditViewModel(
     public Task OpenDynamicMapAsync(DynamicRecordFieldItem field) =>
         _dynamicRecordViewModel.OpenInMapAsync(field);
 
-    public async Task<bool> SaveDynamicAsync(CancellationToken cancellationToken = default)
-    {
-        if (!_isExistingClient)
-        {
-            return await _dynamicRecordViewModel.SaveAsync(cancellationToken);
-        }
-
-        return await _dynamicRecordViewModel.SaveAsync(cancellationToken);
-    }
+    public Task<bool> SaveDynamicAsync(CancellationToken cancellationToken = default) =>
+        _dynamicRecordViewModel.SaveAsync(cancellationToken, persistAllValues: true);
 
     public Task SaveStructureAsync(CancellationToken cancellationToken = default) =>
         IsStructureEditing ? _dynamicRecordViewModel.SaveTemplateChangesAsync(cancellationToken) : Task.CompletedTask;
+
+    public async Task<TemplateDefinition> SaveCurrentStructureAsTemplateAsync(
+        string name,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_isExistingClient || _workingTemplateId == Guid.Empty)
+        {
+            throw new InvalidOperationException("Enregistrez d’abord le contact pour sauvegarder sa structure comme modèle.");
+        }
+
+        return await _dynamicFormService.SaveClientTemplateAsync(_workingTemplateId, name, cancellationToken);
+    }
 
     public bool ValidateForSave()
     {

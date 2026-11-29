@@ -11,6 +11,7 @@ public sealed class TemplateEditorViewModel(
 {
     private readonly IDynamicFormService _formService = formService;
     private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
+    private bool _isContactTemplate;
 
     public ObservableCollection<TemplateBlockEditorItem> Blocks { get; } = [];
 
@@ -18,10 +19,18 @@ public sealed class TemplateEditorViewModel(
 
     public string TemplateName { get; private set; } = string.Empty;
 
-    public Task<TemplateDefinition> SaveAsTemplateAsync(
+    public bool CanSaveAsTemplate => _isContactTemplate;
+
+    public async Task<TemplateDefinition> SaveAsTemplateAsync(
         string name,
-        CancellationToken cancellationToken = default) =>
-        _formService.CloneTemplateAsync(TemplateId, name, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        var template = _isContactTemplate
+            ? await _formService.SaveClientTemplateAsync(TemplateId, name, cancellationToken)
+            : await _formService.CloneTemplateAsync(TemplateId, name, cancellationToken);
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+        return template;
+    }
 
     public async Task LoadAsync(Guid templateId, CancellationToken cancellationToken = default)
     {
@@ -29,12 +38,14 @@ public sealed class TemplateEditorViewModel(
             ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
         TemplateId = template.Template.Id;
         TemplateName = template.Template.Name;
+        _isContactTemplate = template.Template.OwnerClientId is not null;
         Blocks.Clear();
         foreach (var block in template.Blocks)
         {
             Blocks.Add(new TemplateBlockEditorItem(block));
         }
         OnPropertyChanged(nameof(TemplateName));
+        OnPropertyChanged(nameof(CanSaveAsTemplate));
     }
 
     public async Task AddBlockAsync(string name, CancellationToken cancellationToken = default)

@@ -8,6 +8,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
 {
     private readonly ClientDetailsViewModel _viewModel;
     private Guid _clientId;
+    private Guid _loadedClientId;
     private bool _reloadOnAppearing;
 
     public ClientDetailsPage()
@@ -19,13 +20,17 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
 
     private async void OnModifyClicked(object? sender, EventArgs e)
     {
-        if (_clientId == Guid.Empty)
+        await _viewModel.BeginEditingAsync();
+    }
+
+    private void OnDynamicTextChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (sender is not BindableObject { BindingContext: DynamicRecordFieldItem field } || !field.IsEditing)
         {
             return;
         }
 
-        _reloadOnAppearing = true;
-        await Shell.Current.GoToAsync($"ClientEditPage?id={_clientId}&mode=content");
+        field.UpdateTextValue(e.NewTextValue);
     }
 
     public void ApplyQueryAttributes(IDictionary<string, object> query)
@@ -33,29 +38,37 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         if (query.TryGetValue("id", out var value) && Guid.TryParse(value?.ToString(), out var id))
         {
             _clientId = id;
-            _ = LoadAsync();
+            if (_loadedClientId != id)
+            {
+                _reloadOnAppearing = false;
+            }
         }
     }
 
-    private async Task LoadAsync()
+    private async Task<bool> LoadAsync()
     {
         try
         {
             await _viewModel.LoadAsync(_clientId);
+            _loadedClientId = _clientId;
+            return true;
         }
         catch (Exception exception)
         {
             await DisplayAlertAsync("Chargement impossible", exception.Message, "OK");
+            return false;
         }
     }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        if (_reloadOnAppearing && _clientId != Guid.Empty)
+        if (_clientId != Guid.Empty && (_reloadOnAppearing || _loadedClientId != _clientId))
         {
-            _reloadOnAppearing = false;
-            await LoadAsync();
+            if (await LoadAsync())
+            {
+                _reloadOnAppearing = false;
+            }
         }
     }
 
@@ -72,7 +85,36 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
 
     private async void OnSaveEditClicked(object? sender, EventArgs e)
     {
-        await _viewModel.SaveEditingAsync();
+        try
+        {
+            var saved = await _viewModel.SaveEditingAsync();
+            if (!saved)
+            {
+                await DisplayAlertAsync("Enregistrement impossible", "Les modifications n’ont pas pu être enregistrées.", "OK");
+                return;
+            }
+
+            // La route Shell peut conserver cette page et son ViewModel en mémoire.
+            // Forcer une relecture SQLite au prochain retour sur la fiche évite d’afficher
+            // un état ancien après fermeture puis réouverture du même contact.
+            _reloadOnAppearing = true;
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Enregistrement impossible", exception.Message, "OK");
+        }
+    }
+
+    private async void OnPickClientLocationClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            await _viewModel.PickClientLocationAsync();
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Localisation impossible", exception.Message, "OK");
+        }
     }
 
     private async void OnCallDynamicFieldClicked(object? sender, EventArgs e)
@@ -87,7 +129,14 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
     {
         if (sender is Button { BindingContext: DynamicRecordFieldItem field })
         {
-            await _viewModel.PickLocationAsync(field);
+            try
+            {
+                await _viewModel.PickLocationAsync(field);
+            }
+            catch (Exception exception)
+            {
+                await DisplayAlertAsync("Localisation impossible", exception.Message, "OK");
+            }
         }
     }
 

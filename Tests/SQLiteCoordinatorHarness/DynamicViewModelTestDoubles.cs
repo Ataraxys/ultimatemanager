@@ -89,18 +89,32 @@ internal sealed class DynamicFormServiceStub : IDynamicFormService
 
 internal sealed class ClientServiceStub : IClientService
 {
+    public Client? ExistingClient { get; set; }
+    public Client? UpdatedClient { get; private set; }
+
     public Task<IReadOnlyList<Client>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<Client>>([]);
-    public Task<Client?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult<Client?>(null);
+    public Task<Client?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Task.FromResult(ExistingClient?.Id == id ? ExistingClient : null);
     public Task<Client> CreateAsync(Client client, CancellationToken cancellationToken = default) => Task.FromResult(client);
-    public Task<Client> UpdateAsync(Client client, CancellationToken cancellationToken = default) => Task.FromResult(client);
+    public Task<Client> UpdateAsync(Client client, CancellationToken cancellationToken = default)
+    {
+        UpdatedClient = client;
+        return Task.FromResult(client);
+    }
     public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task<IReadOnlyList<Client>> SearchAsync(string searchText, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<Client>>([]);
 }
 
 internal sealed class MapProviderStub : IMapProvider
 {
-    public Task<LocationResult?> PickAsync(LocationResult? initialLocation = null, CancellationToken cancellationToken = default) =>
-        Task.FromResult<LocationResult?>(null);
+    public LocationResult? Result { get; set; }
+    public LocationResult? InitialLocation { get; private set; }
+
+    public Task<LocationResult?> PickAsync(LocationResult? initialLocation = null, CancellationToken cancellationToken = default)
+    {
+        InitialLocation = initialLocation;
+        return Task.FromResult(Result);
+    }
 }
 
 internal sealed class AutomaticBackupStub : IAutomaticBackupService

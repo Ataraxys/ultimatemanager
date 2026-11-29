@@ -84,6 +84,8 @@ Les champs personnalisés sont stockés dans des lignes séparées. Les valeurs 
 
 Les modifications de structure ne doivent pas détruire automatiquement les valeurs existantes.
 
+Un `EntityTemplate` lié à un contact via `OwnerClientId` est privé et exclu du catalogue réutilisable. Un modèle réutilisable est publié explicitement. Les nouveaux contacts clonant un modèle ou utilisant la structure initiale reçoivent chacun leur propre template/record.
+
 ## Références
 
 - [Architecture](ARCHITECTURE.md)
