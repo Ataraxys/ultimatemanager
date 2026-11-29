@@ -11,9 +11,16 @@
 - L’édition des données et l’édition de la structure sont deux responsabilités distinctes.
 - Chaque contact possède un template privé; aucun template global n’est appliqué automatiquement. La structure de départ contient uniquement le champ Adresse (prénom/nom sont des propriétés Client). Tous les blocs sont supprimables. Un template n’est réutilisable par un autre contact et visible dans Templates qu’après sauvegarde explicite.
 - OpenStreetMap est le fournisseur cartographique de départ préféré, derrière une abstraction remplaçable.
+- Toute clé d’API doit être fournie à la compilation depuis un secret d’environnement et ne doit pas être versionnée. Une clé Google Maps utilisée par une application mobile reste extractible du binaire; elle doit être restreinte par application et révoquée/renouvelée si elle a été publiée.
 - Les objets métier standards ne doivent pas tous être transformés en records dynamiques.
 - Aucune suppression automatique de donnée métier ne doit être introduite sans règle de conservation explicite.
 - La restauration SQLite et la restauration des fichiers physiques doivent être coordonnées par une stratégie temporaire, réversible et journalisée ; elles ne peuvent pas être rendues atomiques par une transaction SQLite seule.
+
+## Clé Google Maps (Android)
+
+En local, copier `GoogleMaps.Local.props.example` en `GoogleMaps.Local.props` à la racine du projet, puis renseigner `GoogleMapsApiKey` dans ce fichier. Le fichier réel est ignoré par Git. Compiler ensuite avec `dotnet build UltimateManager.csproj -f net10.0-android`. En CI, ne pas créer ni versionner ce fichier : mapper le secret du gestionnaire de secrets vers la variable d’environnement `GOOGLE_MAPS_API_KEY` uniquement dans l’étape de build et ne pas l’écrire dans les journaux. La variable d’environnement est aussi une solution de repli locale si le fichier n’est pas utilisé.
+
+La ressource Android est générée dans le répertoire intermédiaire et incluse dans l’application. Une clé mobile peut donc être extraite du binaire : la variable d’environnement empêche sa publication dans les sources, mais ne la rend pas confidentielle à l’exécution. Restreindre la clé dans Google Cloud à l’API nécessaire, au nom de package Android et aux empreintes de certificats de signature, et appliquer des quotas. Toute clé déjà publiée doit être révoquée et remplacée; retirer le fichier du dépôt ne supprime pas ses anciennes versions de l’historique Git.
 
 ## État observé à ne pas confondre avec une décision cible
 

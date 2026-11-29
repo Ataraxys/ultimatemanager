@@ -1,5 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+	<Import Project="GoogleMaps.Local.props" Condition="Exists('GoogleMaps.Local.props')" />
+
 	<PropertyGroup>
 		<TargetFrameworks>net10.0-android</TargetFrameworks>
 		<TargetFrameworks Condition="!$([MSBuild]::IsOSPlatform('linux'))">$(TargetFrameworks);net10.0-ios;net10.0-maccatalyst</TargetFrameworks>
@@ -47,6 +49,7 @@
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">23.0</SupportedOSPlatformVersion>
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
 		<TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
+		<GoogleMapsApiKey Condition="'$(GoogleMapsApiKey)' == ''">$(GOOGLE_MAPS_API_KEY)</GoogleMapsApiKey>
 	</PropertyGroup>
 
 	<ItemGroup>
@@ -99,5 +102,16 @@
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>
 	</ItemGroup>
+
+	<Target Name="GenerateGoogleMapsApiKeyResource" BeforeTargets="PrepareForBuild" Condition="'$(TargetFramework)' == 'net10.0-android'">
+		<PropertyGroup>
+			<_GoogleMapsApiKeyResource>$(IntermediateOutputPath)Platforms\Android\Resources\values\google_maps.xml</_GoogleMapsApiKeyResource>
+		</PropertyGroup>
+		<MakeDir Directories="$(IntermediateOutputPath)Platforms\Android\Resources\values" />
+		<WriteLinesToFile File="$(_GoogleMapsApiKeyResource)" Lines="&lt;resources&gt;&lt;string name=&quot;google_maps_api_key&quot; translatable=&quot;false&quot;&gt;$(GoogleMapsApiKey)&lt;/string&gt;&lt;/resources&gt;" Overwrite="true" Encoding="UTF-8" />
+		<ItemGroup>
+			<AndroidResource Include="$(_GoogleMapsApiKeyResource)" />
+		</ItemGroup>
+	</Target>
 
 </Project>
