@@ -32,6 +32,18 @@ Adaptateurs externes :
 
 Les flèches représentent les dépendances de compilation. Les adaptateurs dépendent des contrats du cœur ; le Domain ne dépend d'aucune couche externe.
 
+## État de la première tranche
+
+- Les projets Domain, Application et Infrastructure sont créés et référencés par la solution.
+- Les Value Objects `TextValue`, `AddressValue`, `PhoneNumberValue`, `GeoPointValue`, `CommentValue` et `DocumentValue` ont été extraits vers Domain.
+- Les noms et types de propriétés sérialisées ont été conservés pour préserver le JSON historique.
+- Les services SQLite, les modèles de tables, les cas d'utilisation et les ViewModels restent à migrer. Les projets Application et Infrastructure sont donc des frontières initiales, pas une séparation achevée.
+- Aucun schéma SQLite ni donnée utilisateur n'a été modifié dans cette tranche.
+
+## Choix technologique des bases
+
+Le client MAUI conserve SQLite avec son adaptateur local. Le serveur distant, lorsqu'il sera construit, sera responsable de sa propre persistance. Si le backend est développé en .NET, Entity Framework Core et ses fournisseurs seront évalués à ce moment-là selon la base retenue, leur compatibilité de version, leur maintenance et leurs contraintes de déploiement. EF Core n'est pas ajouté au client MAUI dans cette étape.
+
 ## Responsabilités
 
 ### Domain
