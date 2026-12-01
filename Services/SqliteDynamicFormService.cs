@@ -484,7 +484,22 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
             ?? throw new InvalidOperationException("Le modèle sauvegardé est introuvable.");
     }
 
-    public async Task<int> ApplyTemplateToAllClientsAsync(Guid templateId, CancellationToken cancellationToken = default)
+    public Task<int> ApplyTemplateToAllClientsAsync(Guid templateId, CancellationToken cancellationToken = default) =>
+        ApplyTemplateToClientsCoreAsync(templateId, null, cancellationToken);
+
+    public Task<int> ApplyTemplateToClientsAsync(
+        Guid templateId,
+        IReadOnlyCollection<Guid> clientIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(clientIds);
+        return ApplyTemplateToClientsCoreAsync(templateId, clientIds, cancellationToken);
+    }
+
+    private async Task<int> ApplyTemplateToClientsCoreAsync(
+        Guid templateId,
+        IReadOnlyCollection<Guid>? clientIds,
+        CancellationToken cancellationToken)
     {
         var source = await GetTemplateAsync(templateId, cancellationToken)
             ?? throw new InvalidOperationException("Le modèle sélectionné est introuvable.");
@@ -495,12 +510,16 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
         await EnsureInitializedAsync(cancellationToken);
         await EnsureClientTableAsync(cancellationToken);
+        var targetIds = clientIds?.Where(id => id != Guid.Empty).ToHashSet();
+        if (targetIds is { Count: 0 }) return 0;
         var updatedCount = 0;
         await _database.ExecuteTransactionAsync(connection =>
         {
             // Include legacy clients that have not yet opened their dynamic record.
             var clients = connection.Table<Client>()
                 .Where(client => client.WorkspaceId == _workspaceContext.WorkspaceId)
+                .ToList()
+                .Where(client => targetIds is null || targetIds.Contains(client.Id))
                 .ToList();
             foreach (var client in clients)
             {
@@ -536,6 +555,8 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
             var records = connection.Table<EntityRecord>()
                 .Where(record => record.WorkspaceId == _workspaceContext.WorkspaceId && record.EntityType == "Client")
+                .ToList()
+                .Where(record => targetIds is null || targetIds.Contains(record.ExternalEntityId))
                 .ToList();
             var uniqueSourceKeys = source.Blocks.SelectMany(block => block.Fields)
                 .GroupBy(field => (field.FieldType, Label: field.Label.Trim().ToUpperInvariant()))
