@@ -318,6 +318,9 @@ public partial class ClientEditViewModel(
         }
     }
 
+    public Task RefreshMeetingsAsync(CancellationToken cancellationToken = default) =>
+        _dynamicRecordViewModel.RefreshMeetingsAsync(cancellationToken);
+
     public Task AddBlockAsync(string? name, CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.AddBlockAsync(name, cancellationToken);
 
