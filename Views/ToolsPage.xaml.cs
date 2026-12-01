@@ -26,10 +26,10 @@ public partial class ToolsPage : ContentPage
 
     private async void OnToolTapped(object? sender, TappedEventArgs e)
     {
-        if (sender is not Border { AutomationId: { } action })
+        if (sender is not Border border || string.IsNullOrWhiteSpace(border.AutomationId))
             return;
 
-        switch (action)
+        switch (border.AutomationId)
         {
             case "phone-import":
                 await Shell.Current.GoToAsync("ContactImportPage");
