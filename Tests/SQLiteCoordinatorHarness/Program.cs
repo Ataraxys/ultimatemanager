@@ -2189,12 +2189,12 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAsy
         ?? throw new InvalidOperationException("Le modèle de propagation est introuvable.");
     var first = CreateClient("Premier", "Propagation");
     var second = CreateClient("Second", "Propagation");
-    await service.CreateClientWithDraftAsync(first, draft, new Dictionary<Guid, string> { [field.Id] = "\\\"first@example.test\\\"" });
-    await service.CreateClientWithDraftAsync(second, draft, new Dictionary<Guid, string> { [field.Id] = "\\\"second@example.test\\\"" });
+    await service.CreateClientWithDraftAsync(first, draft, new Dictionary<Guid, string> { [field.Id] = "\"first@example.test\"" });
+    await service.CreateClientWithDraftAsync(second, draft, new Dictionary<Guid, string> { [field.Id] = "\"second@example.test\"" });
 
     var updated = await service.ApplyTemplateToAllClientsAsync(reusable.Template.Id);
     Assert(updated == 2, $"Deux fiches devaient être propagées, obtenu {updated}.");
-    foreach (var (client, expected) in new[] { (first, "\\\"first@example.test\\\""), (second, "\\\"second@example.test\\\"") })
+    foreach (var (client, expected) in new[] { (first, "\"first@example.test\""), (second, "\"second@example.test\"") })
     {
         var record = await service.GetRecordForExternalEntityAsync(client.Id)
             ?? throw new InvalidOperationException("Le record client a disparu après propagation.");
