@@ -99,6 +99,10 @@
                                                     <Entry Grid.Column="1" Text="{Binding PhoneNumber}" Keyboard="Telephone" Placeholder="Téléphone" />
                                                     <Button Grid.Column="2" Text="Appeler" Clicked="OnCallDynamicFieldClicked" IsVisible="{Binding HasPhoneValue}" Padding="8,3" />
                                                 </Grid>
+                                                <HorizontalStackLayout IsVisible="{Binding IsPhone}" Spacing="8">
+                                                    <CheckBox IsChecked="{Binding IsPrimaryPhone}" />
+                                                    <Label Text="Téléphone principal" VerticalOptions="Center" />
+                                                </HorizontalStackLayout>
                                                 <VerticalStackLayout IsVisible="{Binding IsAddress}" Spacing="6">
                                                     <Entry Text="{Binding Address}" Placeholder="Adresse" />
                                                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
