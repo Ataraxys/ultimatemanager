@@ -33,6 +33,9 @@ public partial class AgendaPage : ContentPage
         catch (Exception exception) { await DisplayAlertAsync("Agenda indisponible", exception.Message, "OK"); }
     }
 
+    private async void OnViewModeChanged(object? sender, EventArgs e) =>
+        await RefreshAgendaAsync();
+
     private async void OnDateSelected(object? sender, DateChangedEventArgs e)
     {
         _viewModel.SelectedDate = e.NewDate;
