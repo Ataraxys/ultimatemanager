@@ -68,10 +68,62 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnAddBlockClicked(object? sender, EventArgs e)
     {
-        var name = await DisplayPromptAsync("Nouveau bloc", "Nom du bloc", "Ajouter", "Annuler");
-        if (name is not null)
+        var action = await DisplayActionSheetAsync(
+            "Ajouter un bloc",
+            "Annuler",
+            null,
+            "Créer de zéro",
+            "Depuis un modèle");
+
+        if (action == "Créer de zéro")
         {
-            await _viewModel.AddBlockAsync(name);
+            var name = await DisplayPromptAsync("Nouveau bloc", "Nom du bloc", "Ajouter", "Annuler");
+            if (!string.IsNullOrWhiteSpace(name))
+                await _viewModel.AddBlockAsync(name);
+            return;
+        }
+
+        if (action != "Depuis un modèle") return;
+
+        var templates = await _viewModel.GetBlockTemplatesAsync();
+        if (templates.Count == 0)
+        {
+            await DisplayAlertAsync("Aucun modèle de bloc", "Créez d’abord un modèle depuis le bouton « Modèle » d’un bloc existant.", "OK");
+            return;
+        }
+
+        var choices = templates.ToDictionary(
+            template => $"{template.Template.Name} — {template.Template.BlockName}",
+            template => template);
+        var selected = await DisplayActionSheetAsync(
+            "Choisir un modèle de bloc",
+            "Annuler",
+            null,
+            choices.Keys.ToArray());
+        if (selected is not null && choices.TryGetValue(selected, out var blockTemplate))
+            await _viewModel.AddBlockFromTemplateAsync(blockTemplate.Template.Id);
+    }
+
+    private async void OnSaveBlockAsTemplateClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: DynamicRecordBlockItem block }) return;
+
+        var name = await DisplayPromptAsync(
+            "Enregistrer le modèle de bloc",
+            "Nom du modèle réutilisable",
+            "Enregistrer",
+            "Annuler",
+            block.Name);
+        if (string.IsNullOrWhiteSpace(name)) return;
+
+        try
+        {
+            await _viewModel.SaveBlockAsTemplateAsync(block, name.Trim());
+            await DisplayAlertAsync("Modèle enregistré", "Ce bloc est maintenant disponible dans « Depuis un modèle ».", "OK");
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Enregistrement impossible", exception.Message, "OK");
         }
     }
 
