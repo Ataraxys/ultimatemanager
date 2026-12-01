@@ -193,6 +193,9 @@ public partial class ClientDetailsViewModel(
         return Launcher.Default.OpenAsync($"tel:{number}");
     }
 
+    public Task OpenExternalFieldAsync(DynamicRecordFieldItem field) =>
+        _dynamicRecordViewModel.OpenExternalFieldAsync(field);
+
     public Task PickLocationAsync(DynamicRecordFieldItem field) =>
         _dynamicRecordViewModel.PickLocationAsync(field);
 
