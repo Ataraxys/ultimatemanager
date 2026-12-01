@@ -500,7 +500,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var oldTemplate = connection.Find<EntityTemplate>(record.TemplateId);
-                if (oldTemplate is null || oldTemplate.IsSystem || oldTemplate.OwnerClientId is null) continue;
+                if (oldTemplate is null || oldTemplate.IsSystem) continue;
                 var oldBlocks = connection.Table<BlockDefinition>().Where(block => block.TemplateId == oldTemplate.Id).ToList();
                 var oldFields = oldBlocks.SelectMany(block => connection.Table<FieldDefinition>().Where(field => field.BlockDefinitionId == block.Id).ToList()).ToList();
                 var oldValues = connection.Table<FieldValue>().Where(value => value.EntityRecordId == record.Id).ToList();
@@ -537,8 +537,12 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                 record.EntityType = replacement.EntityType;
                 record.UpdatedAt = now;
                 connection.Update(record);
-                DeleteTemplateDefinitions(connection, oldTemplate.Id);
-                connection.Delete(oldTemplate);
+                if (oldTemplate.OwnerClientId is not null &&
+                    !connection.Table<EntityRecord>().Any(item => item.TemplateId == oldTemplate.Id))
+                {
+                    DeleteTemplateDefinitions(connection, oldTemplate.Id);
+                    connection.Delete(oldTemplate);
+                }
                 updatedCount++;
             }
         }, cancellationToken);
