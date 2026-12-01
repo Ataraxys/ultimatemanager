@@ -150,8 +150,15 @@ public partial class MeetingEditorViewModel(
                 Status = Status
             }, cancellationToken);
             _meetingId = meeting.Id;
-            await _backupService.SaveAfterChangeAsync(cancellationToken);
             IsExistingMeeting = true;
+            try
+            {
+                await _backupService.SaveAfterChangeAsync(cancellationToken);
+            }
+            catch (Exception backupException)
+            {
+                ErrorMessage = $"Le rendez-vous est enregistré, mais la sauvegarde automatique a échoué : {backupException.Message}";
+            }
             return true;
         }
         catch (Exception exception)
@@ -168,7 +175,15 @@ public partial class MeetingEditorViewModel(
     public async Task DeleteAsync(CancellationToken cancellationToken = default)
     {
         if (_meetingId == Guid.Empty) return;
+        ErrorMessage = string.Empty;
         await _meetingService.DeleteAsync(_meetingId, cancellationToken);
-        await _backupService.SaveAfterChangeAsync(cancellationToken);
+        try
+        {
+            await _backupService.SaveAfterChangeAsync(cancellationToken);
+        }
+        catch (Exception backupException)
+        {
+            ErrorMessage = $"Le rendez-vous est supprimé, mais la sauvegarde automatique a échoué : {backupException.Message}";
+        }
     }
 }
