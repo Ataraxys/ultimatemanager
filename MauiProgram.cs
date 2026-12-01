@@ -35,6 +35,7 @@ namespace UltimateManager
             builder.Services.AddSingleton<AppShell>();
 
             builder.Services.AddTransient<ClientsPage>();
+            builder.Services.AddTransient<ToolsPage>();
             builder.Services.AddTransient<ClientDetailsPage>();
             builder.Services.AddTransient<ClientEditPage>();
             builder.Services.AddTransient<ContactImportPage>();
