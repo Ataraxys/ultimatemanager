@@ -1606,7 +1606,7 @@ static Task TestClientStarterTemplateAddressAndDeleteAsync() => WithDynamicServi
            !starterTemplate.Template.IsReusable &&
            record.Record.TemplateId == starterTemplate.Template.Id,
         "La structure de départ doit être privée au contact et référencée par son record.");
-    var addressBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Adresse");
+    var addressBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Coordonnées");
     var addressField = addressBlock.Fields.Single();
     var meetingsBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Rendez-vous");
     Assert(addressField.Label == "Adresse" && addressField.FieldType == FieldType.Address &&
@@ -1628,10 +1628,11 @@ static Task TestClientStarterTemplateAddressAndDeleteAsync() => WithDynamicServi
         ?? throw new InvalidOperationException("Le template privé a disparu après suppression de son bloc.");
     Assert(afterDelete.Record.Id == record.Record.Id &&
            afterDelete.Record.TemplateId == starterTemplate.Template.Id &&
-           afterDelete.Blocks.Count == 1 && privateTemplateAfterDelete.Blocks.Count == 1 &&
-           afterDelete.Blocks.Single().Block.Name == "Rendez-vous",
+           afterDelete.Blocks.Count == 2 && privateTemplateAfterDelete.Blocks.Count == 2 &&
+           afterDelete.Blocks.Any(item => item.Block.Name == "Rendez-vous") &&
+           afterDelete.Blocks.Any(item => item.Block.Name == "Notes"),
         "La suppression du bloc Adresse doit mettre à jour le template privé sans changer le record.");
-    Assert((await service.GetTemplateAsync(savedTemplate.Template.Id))?.Blocks.Count == 2,
+    Assert((await service.GetTemplateAsync(savedTemplate.Template.Id))?.Blocks.Count == 3,
         "La suppression du bloc du contact ne doit pas affecter la copie publiée.");
 });
 
