@@ -214,6 +214,25 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
+    private async void OnFieldOptionsUnfocused(object? sender, FocusEventArgs e)
+    {
+        if (sender is not Entry { BindingContext: DynamicRecordFieldItem field }) return;
+        try
+        {
+            await _viewModel.UpdateFieldOptionsAsync(field, field.OptionsText);
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Options invalides", exception.Message, "OK");
+        }
+    }
+
+    private async void OnFieldRequiredToggled(object? sender, ToggledEventArgs e)
+    {
+        if (sender is Switch { BindingContext: DynamicRecordFieldItem field })
+            await _viewModel.UpdateFieldRequiredAsync(field, e.Value);
+    }
+
     private async void OnDeleteFieldClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
