@@ -28,6 +28,8 @@
                     ItemsSource="{Binding Contacts}"
                     ItemDisplayBinding="{Binding FullName}"
                     SelectedItem="{Binding SelectedContact}" />
+            <Button Text="Retirer le contact" Clicked="OnClearContactClicked" IsVisible="{Binding HasSelectedContact}"
+                    BackgroundColor="Transparent" TextColor="{StaticResource Primary}" HorizontalOptions="Start" />
             <Entry Text="{Binding Location}" Placeholder="Lieu (facultatif)" />
             <Editor Text="{Binding Notes}" Placeholder="Notes" AutoSize="TextChanges" MinimumHeightRequest="100" />
             <Picker Title="Statut" ItemsSource="{Binding StatusOptions}" SelectedItem="{Binding StatusLabel}" />
