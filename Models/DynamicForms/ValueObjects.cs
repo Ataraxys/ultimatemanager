@@ -29,7 +29,26 @@ public sealed class AddressValue
             return Address;
         }
 
-        var street = string.Join(" ", new[] { Number, Street }
+        var legacyStreet = Street;
+        var suffix = string.Join(", ", new[] { PostalCode, City, Country }
+            .Where(part => !string.IsNullOrWhiteSpace(part)));
+        if (!string.IsNullOrWhiteSpace(suffix))
+        {
+            var fullSuffix = ", " + suffix;
+            if (legacyStreet.EndsWith(fullSuffix, StringComparison.OrdinalIgnoreCase))
+            {
+                legacyStreet = legacyStreet[..^fullSuffix.Length];
+            }
+        }
+
+        var numberPrefix = string.IsNullOrWhiteSpace(Number) ? string.Empty : Number + " ";
+        if (!string.IsNullOrWhiteSpace(numberPrefix) &&
+            legacyStreet.StartsWith(numberPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            legacyStreet = legacyStreet[numberPrefix.Length..];
+        }
+
+        var street = string.Join(" ", new[] { Number, legacyStreet }
             .Where(part => !string.IsNullOrWhiteSpace(part)));
         return string.Join(", ", new[] { street, PostalCode, City, Country }
             .Where(part => !string.IsNullOrWhiteSpace(part)));
