@@ -189,7 +189,15 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         await _initializationTask.Value.WaitAsync(cancellationToken);
     }
 
-    private async Task InitializeAsync() => await _database.InitializeAsync();
+    private async Task InitializeAsync()
+    {
+        await _database.InitializeAsync();
+        await _database.ExecuteWriteAsync(async connection =>
+        {
+            await connection.CreateTableAsync<BlockTemplate>();
+            await connection.CreateTableAsync<BlockTemplateField>();
+        });
+    }
 
     private static async Task WriteJsonAsync<T>(ZipArchive archive, string name, T value, CancellationToken cancellationToken)
     {
