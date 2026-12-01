@@ -24,7 +24,7 @@
     <DataTemplate x:DataType="models:EntityTemplate">
      <SwipeView Margin="0,0,0,10">
       <SwipeView.RightItems>
-       <SwipeItems><SwipeItem Text="Supprimer" BackgroundColor="#B84C4C" Invoked="OnDeleteClicked" IsVisible="{Binding IsSystem, Converter={StaticResource InverseBooleanConverter}}"/></SwipeItems>
+       <SwipeItems><SwipeItem Text="Supprimer" BackgroundColor="#B84C4C" Invoked="OnDeleteClicked" IsEnabled="{Binding IsSystem, Converter={StaticResource InverseBooleanConverter}}"/></SwipeItems>
       </SwipeView.RightItems>
       <Border Style="{StaticResource CardBorder}" Padding="16">
        <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnTemplateTapped"/></Border.GestureRecognizers>
