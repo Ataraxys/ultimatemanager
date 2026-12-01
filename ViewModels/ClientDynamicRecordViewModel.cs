@@ -1064,6 +1064,8 @@ public sealed class DynamicRecordFieldItem : ObservableObject
                 case FieldType.LongText:
                 case FieldType.Email:
                 case FieldType.Url:
+                case FieldType.Number:
+                case FieldType.Dropdown:
                     Value = _serializer.DeserializeTextValue(json);
                     break;
                 case FieldType.Phone:
