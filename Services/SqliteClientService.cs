@@ -82,6 +82,14 @@ public sealed class SqliteClientService : IClientService
                 return;
             }
 
+            var meetingsTableExists = connection.ExecuteScalar<int>(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Meetings'") > 0;
+            if (meetingsTableExists)
+            {
+                connection.Execute("UPDATE Meetings SET ContactId = NULL WHERE WorkspaceId = ? AND ContactId = ?",
+                    _workspaceContext.WorkspaceId, client.Id);
+            }
+
             var records = connection.Table<EntityRecord>()
                 .Where(record => record.WorkspaceId == _workspaceContext.WorkspaceId &&
                                  record.ExternalEntityId == client.Id)
