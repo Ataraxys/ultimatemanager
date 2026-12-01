@@ -1049,7 +1049,7 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
         }
         definitions[FieldType.GeoPoint] = await formService.AddFieldAsync(geoBlock.Id, FieldType.GeoPoint.ToString(), FieldType.GeoPoint);
 
-        definitions[FieldType.Dropdown].OptionsJson = "[\\"Particulier\\",\\"Professionnel\\"]";
+        definitions[FieldType.Dropdown].OptionsJson = "[\"Particulier\",\"Professionnel\"]";
         definitions[FieldType.Dropdown].IsRequired = true;
         await formService.UpdateFieldAsync(definitions[FieldType.Dropdown]);
 
@@ -2265,7 +2265,7 @@ static Task TestDynamicFieldTypeChangePreservesValueAsync() => WithDynamicServic
         ?? throw new InvalidOperationException("Le modèle de conversion est introuvable.");
     var client = CreateClient("Test", "Conversion");
     await service.CreateClientWithDraftAsync(client, draft,
-        new Dictionary<Guid, string> { [sourceField.Id] = "\\"123456789\\"" });
+        new Dictionary<Guid, string> { [sourceField.Id] = "\"123456789\"" });
 
     var record = await service.GetRecordForExternalEntityAsync(client.Id)
         ?? throw new InvalidOperationException("La fiche de conversion est introuvable.");
@@ -2274,7 +2274,7 @@ static Task TestDynamicFieldTypeChangePreservesValueAsync() => WithDynamicServic
     var field = privateTemplate.Blocks.SelectMany(item => item.Fields).Single();
 
     field.FieldType = FieldType.Dropdown;
-    field.OptionsJson = "[\\"123456789\\",\\"Autre\\"]";
+    field.OptionsJson = "[\"123456789\",\"Autre\"]";
     await service.UpdateFieldAsync(field);
     var dropdownRecord = await service.GetRecordForExternalEntityAsync(client.Id)
         ?? throw new InvalidOperationException("La fiche liste déroulante est introuvable.");
