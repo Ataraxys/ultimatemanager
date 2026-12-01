@@ -153,6 +153,7 @@ public partial class ContactImportPage : ContentPage
                     continue;
                 }
 
+                duplicate.Identity = importedClient.FullName;
                 duplicate.FirstName = importedClient.FirstName;
                 duplicate.LastName = importedClient.LastName;
                 if (!string.IsNullOrWhiteSpace(importedClient.PhoneNumber))
