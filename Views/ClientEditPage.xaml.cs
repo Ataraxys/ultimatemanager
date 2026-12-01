@@ -191,6 +191,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
+    private async void OnCallDynamicFieldClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: DynamicRecordFieldItem field })
+            await _viewModel.CallDynamicFieldAsync(field);
+    }
+
+    private async void OnOpenDynamicFieldClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: DynamicRecordFieldItem field })
+            await _viewModel.OpenExternalFieldAsync(field);
+    }
+
     private async void OnPickLocationClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: DynamicRecordFieldItem field })
