@@ -319,6 +319,15 @@ public partial class ClientEditViewModel(
     public Task AddBlockAsync(string? name, CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.AddBlockAsync(name, cancellationToken);
 
+    public Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(CancellationToken cancellationToken = default) =>
+        _dynamicRecordViewModel.GetBlockTemplatesAsync(cancellationToken);
+
+    public Task<DynamicRecordBlockItem> AddBlockFromTemplateAsync(Guid blockTemplateId, CancellationToken cancellationToken = default) =>
+        _dynamicRecordViewModel.AddBlockFromTemplateAsync(blockTemplateId, cancellationToken);
+
+    public Task SaveBlockAsTemplateAsync(DynamicRecordBlockItem block, string name, CancellationToken cancellationToken = default) =>
+        _dynamicRecordViewModel.SaveBlockAsTemplateAsync(block, name, cancellationToken);
+
     public Task AddFieldAsync(DynamicRecordBlockItem block, FieldType fieldType, string? label, CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.AddFieldAsync(block, fieldType, label, cancellationToken);
 
