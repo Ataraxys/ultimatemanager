@@ -1605,11 +1605,12 @@ static Task TestClientStarterTemplateAddressAndDeleteAsync() => WithDynamicServi
            !starterTemplate.Template.IsReusable &&
            record.Record.TemplateId == starterTemplate.Template.Id,
         "La structure de départ doit être privée au contact et référencée par son record.");
-    var addressBlock = starterTemplate.Blocks.Single();
+    var addressBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Adresse");
     var addressField = addressBlock.Fields.Single();
-    Assert(addressBlock.Block.Name == "Adresse" && addressField.Label == "Adresse" &&
-           addressField.FieldType == FieldType.Address,
-        "La structure initiale doit contenir uniquement le champ Adresse.");
+    var meetingsBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Rendez-vous");
+    Assert(addressField.Label == "Adresse" && addressField.FieldType == FieldType.Address &&
+           meetingsBlock.Fields.Single().FieldType == FieldType.Meetings,
+        "La structure initiale doit contenir l’adresse et l’objet agenda.");
     var catalogAfterStarter = await service.GetTemplatesAsync();
     Assert(catalogAfterStarter.Count == 1 && catalogAfterStarter[0].Template.IsSystem,
         "Seul le modèle système doit apparaître avant publication explicite d’un modèle privé.");
