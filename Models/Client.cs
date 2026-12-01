@@ -1,3 +1,4 @@
+using System.Text.Json;
 using SQLite;
 
 namespace UltimateManager.Models;
@@ -11,12 +12,36 @@ public sealed class Client
     [Indexed]
     public Guid WorkspaceId { get; set; }
 
+    // Identity is the user-facing name. Legacy name fields remain for old backups/imports.
+    public string Identity { get; set; } = string.Empty;
+
     public string FirstName { get; set; } = string.Empty;
 
     public string LastName { get; set; } = string.Empty;
 
+    public string TagsJson { get; set; } = "[]";
+
     [Ignore]
-    public string FullName => $"{FirstName} {LastName}".Trim();
+    public string FullName => !string.IsNullOrWhiteSpace(Identity)
+        ? Identity.Trim()
+        : $"{FirstName} {LastName}".Trim();
+
+    [Ignore]
+    public string TagsDisplay
+    {
+        get
+        {
+            try
+            {
+                var tags = JsonSerializer.Deserialize<List<string>>(TagsJson) ?? [];
+                return string.Join(" · ", tags.Where(tag => !string.IsNullOrWhiteSpace(tag)));
+            }
+            catch (JsonException)
+            {
+                return string.Empty;
+            }
+        }
+    }
 
     public string PhoneNumber { get; set; } = string.Empty;
 
