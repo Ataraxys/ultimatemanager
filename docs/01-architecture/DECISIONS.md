@@ -7,6 +7,7 @@
 - Les identifiants métier sont des Guid.
 - Les données doivent être isolées par Workspace.
 - Les valeurs de champs personnalisés sont stockées séparément de la configuration de structure.
+- Un champ dynamique de type Adresse reste un Value Object fortement typé, mais son interface de saisie comporte une seule adresse complète et deux coordonnées (latitude/longitude) alimentées par la carte. Les nouvelles écritures sérialisent l'adresse complète dans `AddressValue.Address` et les coordonnées dans `AddressValue.Location`; les anciennes propriétés séparées restent lisibles pour assurer la compatibilité des données existantes. L'affichage présente explicitement « Adresse : », « Latitude : » et « Longitude : ».
 - Les templates et les fiches doivent être indépendants.
 - L’édition des données et l’édition de la structure sont deux responsabilités distinctes.
 - Chaque contact possède un template privé; aucun template global n’est appliqué automatiquement. La structure de départ contient uniquement le champ Adresse (prénom/nom sont des propriétés Client). Tous les blocs sont supprimables. Un template n’est réutilisable par un autre contact et visible dans Templates qu’après sauvegarde explicite.
