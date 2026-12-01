@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
+using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
 using UltimateManager.Services;
 
@@ -11,12 +12,14 @@ public sealed class ClientDynamicRecordViewModel(
     IDynamicFormService formService,
     DynamicFieldValueSerializer serializer,
     IMapProvider mapProvider,
-    IAutomaticBackupService automaticBackupService) : ObservableObject
+    IAutomaticBackupService automaticBackupService,
+    IMeetingService? meetingService = null) : ObservableObject
 {
     private readonly IDynamicFormService _formService = formService;
     private readonly DynamicFieldValueSerializer _serializer = serializer;
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
+    private readonly IMeetingService? _meetingService = meetingService;
     private Guid _recordId;
     private Guid _templateId;
     private bool _isDraft;
@@ -37,6 +40,7 @@ public sealed class ClientDynamicRecordViewModel(
 
     public IReadOnlyDictionary<Guid, string> CaptureFieldValues() => Blocks
         .SelectMany(block => block.Fields)
+        .Where(field => !field.IsMeetings)
         .ToDictionary(field => field.Id, field => field.SerializeValue());
 
     public void BeginEditing()
@@ -111,6 +115,8 @@ public sealed class ClientDynamicRecordViewModel(
                     _initialFieldValues[field.Id] = field.SerializeValue();
                 }
             }
+
+            await RefreshMeetingsAsync(record.Record.ExternalEntityId, cancellationToken);
         }
         finally
         {
@@ -222,7 +228,7 @@ public sealed class ClientDynamicRecordViewModel(
     }
 
     public IReadOnlyDictionary<Guid, string> CaptureDraftValues() => _isDraft
-        ? Blocks.SelectMany(block => block.Fields).ToDictionary(field => field.Id, field => field.SerializeValue())
+        ? Blocks.SelectMany(block => block.Fields).Where(field => !field.IsMeetings).ToDictionary(field => field.Id, field => field.SerializeValue())
         : throw new InvalidOperationException("La fiche affichée n’est pas un brouillon.");
 
     public void ResetDraft()
@@ -238,6 +244,29 @@ public sealed class ClientDynamicRecordViewModel(
         Blocks.Clear();
         _initialFieldValues.Clear();
         _draftValuesByField.Clear();
+    }
+
+    public async Task RefreshMeetingsAsync(CancellationToken cancellationToken = default) =>
+        await RefreshMeetingsAsync(Blocks.SelectMany(block => block.Fields)
+            .Select(field => field.MeetingsContactId)
+            .FirstOrDefault(id => id != Guid.Empty), cancellationToken);
+
+    private async Task RefreshMeetingsAsync(Guid contactId, CancellationToken cancellationToken)
+    {
+        var fields = Blocks.SelectMany(block => block.Fields).Where(field => field.IsMeetings).ToList();
+        if (fields.Count == 0) return;
+
+        IReadOnlyList<Meeting> meetings = _meetingService is null || contactId == Guid.Empty
+            ? []
+            : await _meetingService.GetForContactAsync(contactId, cancellationToken);
+        foreach (var field in fields)
+        {
+            field.MeetingsContactId = contactId;
+            field.Meetings.Clear();
+            foreach (var meeting in meetings.OrderBy(item => item.StartAt))
+                field.Meetings.Add(meeting);
+            field.OnMeetingsChanged();
+        }
     }
 
     public async Task<bool> SaveAsync(
@@ -266,6 +295,7 @@ public sealed class ClientDynamicRecordViewModel(
             var pendingValues = new Dictionary<Guid, string>();
             foreach (var field in Blocks.SelectMany(block => block.Fields))
             {
+                if (field.IsMeetings) continue;
                 var serializedValue = field.SerializeValue();
                 if (!persistAllValues &&
                     _initialFieldValues.TryGetValue(field.Id, out var initialValue) &&
@@ -635,6 +665,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     private string latitude = string.Empty;
     private string longitude = string.Empty;
     private string documentPath = string.Empty;
+    private Guid meetingsContactId;
     private string label;
     private bool isEditing;
     private bool hasSavedValue;
@@ -680,7 +711,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     public IReadOnlyList<string> Options { get; }
     public bool IsLongText => FieldType is FieldType.LongText or FieldType.Comment;
     public bool IsLongTextEditing => IsLongText && IsEditing;
-    public bool IsSimple => !IsLongText && !IsCheckbox && !IsDate && !IsDropdown && !IsPhone && !IsAddress && !IsGeoPoint && !IsDocument;
+    public bool IsSimple => !IsLongText && !IsCheckbox && !IsDate && !IsDropdown && !IsPhone && !IsAddress && !IsGeoPoint && !IsDocument && !IsMeetings;
     public bool IsSimpleEditing => IsSimple && IsEditing;
     public bool IsCheckbox => FieldType == FieldType.Checkbox;
     public bool IsCheckboxEditing => IsCheckbox && IsEditing;
@@ -700,6 +731,11 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     public bool IsGeoPoint => FieldType == FieldType.GeoPoint;
     public bool IsGeoPointEditing => IsGeoPoint && IsEditing;
     public bool IsDocument => FieldType == FieldType.Document;
+    public bool IsMeetings => FieldType == FieldType.Meetings;
+    public bool HasMeetings => Meetings.Count > 0;
+    public ObservableCollection<Meeting> Meetings { get; } = [];
+    public Guid MeetingsContactId { get => meetingsContactId; set => SetProperty(ref meetingsContactId, value); }
+    public void OnMeetingsChanged() => OnPropertyChanged(nameof(HasMeetings));
     public bool IsDocumentEditing => IsDocument && IsEditing;
     public bool HasMapAction => IsAddress || IsGeoPoint;
     public bool HasPhoneValue => IsPhone && !string.IsNullOrWhiteSpace(PhoneNumber);
@@ -710,6 +746,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         FieldType.Address => BuildAddressDisplayValue(),
         FieldType.GeoPoint => BuildGeoPointDisplayValue(),
         FieldType.Document => Path.GetFileName(DocumentPath),
+        FieldType.Meetings => HasMeetings ? $\"{Meetings.Count} rendez-vous\" : string.Empty,
         FieldType.Checkbox => hasSavedValue ? BooleanValue ? "Oui" : "Non" : string.Empty,
         FieldType.Date => hasSavedValue ? DateValue.ToString("d", CultureInfo.CurrentCulture) : string.Empty,
         _ => Value
@@ -861,6 +898,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         }),
         FieldType.Comment => _serializer.Serialize(new CommentValue { Text = Value }),
         FieldType.Document => _serializer.Serialize(new DocumentValue { FilePath = DocumentPath, FileName = Path.GetFileName(DocumentPath) }),
+        FieldType.Meetings => string.Empty,
         FieldType.Checkbox => JsonSerializer.Serialize(BooleanValue),
         FieldType.Date => JsonSerializer.Serialize(DateValue),
         _ => JsonSerializer.Serialize(Value)
@@ -906,6 +944,8 @@ public sealed class DynamicRecordFieldItem : ObservableObject
                     break;
                 case FieldType.Document:
                     DocumentPath = _serializer.Deserialize<DocumentValue>(json)?.FilePath ?? string.Empty;
+                    break;
+                case FieldType.Meetings:
                     break;
                 case FieldType.Checkbox:
                     BooleanValue = JsonSerializer.Deserialize<bool>(json);
