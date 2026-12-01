@@ -41,10 +41,10 @@ public partial class ClientDetailsViewModel(
     private bool isSaving;
 
     [ObservableProperty]
-    private string firstName = string.Empty;
+    private string identity = string.Empty;
 
     [ObservableProperty]
-    private string lastName = string.Empty;
+    private string tagsText = string.Empty;
 
     [ObservableProperty]
     private string phoneNumber = string.Empty;
@@ -243,8 +243,8 @@ public partial class ClientDetailsViewModel(
 
     private void LoadEditableClientFields()
     {
-        FirstName = CurrentClient?.FirstName ?? string.Empty;
-        LastName = CurrentClient?.LastName ?? string.Empty;
+        Identity = CurrentClient?.FullName ?? string.Empty;
+        TagsText = string.Join(", ", ParseTags(CurrentClient?.TagsJson));
         PhoneNumber = CurrentClient?.PhoneNumber ?? string.Empty;
         Email = CurrentClient?.Email ?? string.Empty;
         Address = CurrentClient?.Address ?? string.Empty;
@@ -258,8 +258,8 @@ public partial class ClientDetailsViewModel(
 
     private void ApplyEditableClientFields(Client client)
     {
-        var firstName = FirstName.Trim();
-        var lastName = LastName.Trim();
+        var identity = Identity.Trim();
+        var tags = ParseTags(TagsText);
         var phoneNumber = PhoneNumber.Trim();
         var email = string.IsNullOrWhiteSpace(Email) ? null : Email.Trim();
         var address = Address.Trim();
@@ -275,8 +275,10 @@ public partial class ClientDetailsViewModel(
             ? (double?)parsedLongitude
             : null;
 
-        client.FirstName = firstName;
-        client.LastName = lastName;
+        client.Identity = identity;
+        client.FirstName = identity;
+        client.LastName = string.Empty;
+        client.TagsJson = System.Text.Json.JsonSerializer.Serialize(tags);
         client.PhoneNumber = phoneNumber;
         client.Email = email;
         client.Address = address;
@@ -327,6 +329,30 @@ public partial class ClientDetailsViewModel(
         {
             await Clipboard.Default.SetTextAsync(FullAddress);
         }
+    }
+
+    private static List<string> ParseTags(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return [];
+        try
+        {
+            if (value.TrimStart().StartsWith("[", StringComparison.Ordinal))
+            {
+                return (System.Text.Json.JsonSerializer.Deserialize<List<string>>(value) ?? [])
+                    .Where(tag => !string.IsNullOrWhiteSpace(tag))
+                    .Select(tag => tag.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+            }
+        }
+        catch (System.Text.Json.JsonException)
+        {
+        }
+
+        return value.Split([',', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(tag => !string.IsNullOrWhiteSpace(tag))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     private void NotifyComputedProperties()
