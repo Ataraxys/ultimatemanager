@@ -1,133 +1,37 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             xmlns:models="clr-namespace:UltimateManager.Models"
-             xmlns:viewModels="clr-namespace:UltimateManager.ViewModels"
-             x:Class="UltimateManager.Views.ClientsPage"
-             x:DataType="viewModels:ClientsViewModel"
-             Title="Clients">
-    <Grid Padding="20,16"
-          RowDefinitions="Auto,Auto,Auto,*"
-          RowSpacing="14">
-        <VerticalStackLayout Spacing="4">
-            <Label Text="UltimateManager"
-                   FontFamily="OpenSansSemibold"
-                   FontSize="28"
-                   TextColor="{StaticResource Gray900}" />
-            <Label Text="Votre répertoire clients"
-                   FontSize="14"
-                   TextColor="{StaticResource Gray500}" />
-        </VerticalStackLayout>
-
-        <Grid Grid.Row="1" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="10">
-            <Button Text="Importer du téléphone"
-                    Command="{Binding ImportCommand}"
-                    Grid.ColumnSpan="2"
-                    HeightRequest="48" />
-            <Button Text="Importer une sauvegarde"
-                    Grid.Row="1"
-                    Grid.Column="0"
-                    Clicked="OnImportBackupClicked"
-                    FontSize="13"
-                    HeightRequest="44" />
-            <Button Text="Créer une sauvegarde"
-                    Grid.Row="1"
-                    Grid.Column="1"
-                    Clicked="OnShareBackupClicked"
-                    FontSize="13"
-                    HeightRequest="44" />
-        </Grid>
-
-        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="10">
-            <SearchBar Placeholder="Rechercher un client"
-                       Text="{Binding SearchText}"
-                       SearchCommand="{Binding SearchCommand}"
-                       CancelButtonColor="{StaticResource Primary}" />
-            <Button Grid.Column="1"
-                    Text="Modèles"
-                    Clicked="OnTemplatesClicked"
-                    VerticalOptions="Center"
-                    Padding="12,8" />
-        </Grid>
-
-        <Grid Grid.Row="3">
-            <CollectionView ItemsSource="{Binding Clients}"
-                            SelectionMode="None">
-                <CollectionView.ItemTemplate>
-                    <DataTemplate x:DataType="models:Client">
-                        <SwipeView Margin="0,0,0,12">
-                            <SwipeView.RightItems>
-                                <SwipeItems>
-                                    <SwipeItem Text="Supprimer"
-                                               BackgroundColor="#C62828"
-                                               Invoked="OnDeleteInvoked" />
-                                </SwipeItems>
-                            </SwipeView.RightItems>
-                            <Border Padding="16"
-                                    BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray900}}"
-                                    Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}"
-                                    StrokeShape="RoundRectangle 16"
-                                    StrokeThickness="1">
-                                <Border.GestureRecognizers>
-                                    <TapGestureRecognizer Tapped="OnClientTapped" />
-                                </Border.GestureRecognizers>
-                                <Grid ColumnDefinitions="*,Auto"
-                                      RowDefinitions="Auto,Auto"
-                                      RowSpacing="6">
-                                    <Label Text="{Binding FullName}"
-                                           FontFamily="OpenSansSemibold"
-                                           FontSize="17"
-                                           TextColor="{AppThemeBinding Light={StaticResource Gray900}, Dark={StaticResource White}}" />
-                                    <Label Grid.Row="1"
-                                           Text="{Binding City}"
-                                           FontSize="14"
-                                           TextColor="{StaticResource Gray500}" />
-                                    <Label Grid.Column="1"
-                                           Grid.RowSpan="2"
-                                           Text="{Binding PhoneNumber}"
-                                           FontSize="14"
-                                           VerticalOptions="Center"
-                                           TextColor="{StaticResource Primary}" />
-                                </Grid>
-                            </Border>
-                        </SwipeView>
-                    </DataTemplate>
-                </CollectionView.ItemTemplate>
-            </CollectionView>
-
-            <VerticalStackLayout IsVisible="{Binding HasNoClients}"
-                                 Spacing="8"
-                                 HorizontalOptions="Center"
-                                 VerticalOptions="Center">
-                <Label Text="Aucun client"
-                       FontFamily="OpenSansSemibold"
-                       FontSize="20"
-                       HorizontalTextAlignment="Center"
-                       TextColor="{StaticResource Gray900}" />
-                <Label Text="Ajoutez votre premier client pour commencer."
-                       FontSize="14"
-                       HorizontalTextAlignment="Center"
-                       TextColor="{StaticResource Gray500}" />
-            </VerticalStackLayout>
-
-            <ActivityIndicator IsRunning="{Binding IsLoading}"
-                               IsVisible="{Binding IsLoading}"
-                               Color="{StaticResource Primary}"
-                               HorizontalOptions="Center"
-                               VerticalOptions="Center" />
-
-            <Button Text="+"
-                    Command="{Binding AddCommand}"
-                    FontFamily="OpenSansSemibold"
-                    FontSize="28"
-                    CornerRadius="30"
-                    WidthRequest="60"
-                    HeightRequest="60"
-                    Padding="0"
-                    HorizontalOptions="End"
-                    VerticalOptions="End"
-                    Margin="0,0,4,4"
-                    SemanticProperties.Description="Ajouter un client" />
-        </Grid>
-    </Grid>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+ xmlns:models="clr-namespace:UltimateManager.Models" xmlns:viewModels="clr-namespace:UltimateManager.ViewModels"
+ x:Class="UltimateManager.Views.ClientsPage" x:DataType="viewModels:ClientsViewModel" Title="Contacts"
+ BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource OffBlack}}">
+ <ContentPage.ToolbarItems><ToolbarItem Text="Outils" Clicked="OnToolsClicked" Order="Primary" Priority="0"/></ContentPage.ToolbarItems>
+ <Grid Padding="22,18,22,24" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="18">
+  <VerticalStackLayout Spacing="6"><Label Text="ULTIMATEMANAGER" Style="{StaticResource Eyebrow}"/><Label Text="Vos contacts" Style="{StaticResource PageTitle}"/><Label Text="Toutes vos relations professionnelles, au même endroit." Style="{StaticResource MutedText}"/></VerticalStackLayout>
+  <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="4"><SearchBar Placeholder="Rechercher un contact" Text="{Binding SearchText}" SearchCommand="{Binding SearchCommand}" CancelButtonColor="{StaticResource Primary}" BackgroundColor="Transparent"/></Border>
+  <Grid Grid.Row="2" ColumnDefinitions="*,Auto" VerticalOptions="Center"><Label Text="RÉPERTOIRE" Style="{StaticResource Eyebrow}" VerticalOptions="Center"/><Label Grid.Column="1" Text="{Binding Clients.Count, StringFormat='{0} contacts'}" Style="{StaticResource MutedText}" VerticalOptions="Center"/></Grid>
+  <Grid Grid.Row="3">
+   <CollectionView ItemsSource="{Binding Clients}" SelectionMode="None" Margin="0,2,0,76">
+    <CollectionView.EmptyView><VerticalStackLayout Spacing="10" HorizontalOptions="Center" VerticalOptions="Center">
+     <Border WidthRequest="64" HeightRequest="64" BackgroundColor="{StaticResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 22" HorizontalOptions="Center"><Label Text="＋" FontSize="32" TextColor="{StaticResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/></Border>
+     <Label Text="Votre répertoire commence ici" FontFamily="OpenSansSemibold" FontSize="17" HorizontalTextAlignment="Center"/>
+     <Label Text="Ajoutez un contact pour créer votre première fiche." Style="{StaticResource MutedText}" HorizontalTextAlignment="Center"/>
+    </VerticalStackLayout></CollectionView.EmptyView>
+    <CollectionView.ItemTemplate><DataTemplate x:DataType="models:Client">
+     <SwipeView Margin="0,0,0,10"><SwipeView.RightItems><SwipeItems><SwipeItem Text="Supprimer" BackgroundColor="#B84C4C" Invoked="OnDeleteInvoked"/></SwipeItems></SwipeView.RightItems>
+      <Border Style="{StaticResource CardBorder}" Padding="15"><Border.GestureRecognizers><TapGestureRecognizer Tapped="OnClientTapped"/></Border.GestureRecognizers>
+       <Grid ColumnDefinitions="46,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="13" RowSpacing="4">
+        <Border Grid.RowSpan="2" WidthRequest="46" HeightRequest="46" BackgroundColor="{StaticResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 16" VerticalOptions="Center">
+         <Label Text="●" FontSize="16" TextColor="{StaticResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/>
+        </Border>
+        <Label Grid.Column="1" Text="{Binding FullName}" FontFamily="OpenSansSemibold" FontSize="16" TextColor="{AppThemeBinding Light={StaticResource Gray900}, Dark={StaticResource White}}" VerticalOptions="End"/>
+        <Label Grid.Column="1" Grid.Row="1" Text="{Binding City}" FontSize="13" TextColor="{StaticResource Gray500}" VerticalOptions="Start"/>
+        <Label Grid.Column="2" Grid.RowSpan="2" Text="›" FontSize="28" TextColor="{StaticResource Gray400}" VerticalOptions="Center"/>
+       </Grid>
+      </Border>
+     </SwipeView>
+    </DataTemplate></CollectionView.ItemTemplate>
+   </CollectionView>
+   <ActivityIndicator IsRunning="{Binding IsLoading}" IsVisible="{Binding IsLoading}" Color="{StaticResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/>
+   <Button Text="+" Command="{Binding AddCommand}" FontFamily="OpenSansSemibold" FontSize="28" CornerRadius="22" WidthRequest="58" HeightRequest="58" Padding="0" HorizontalOptions="End" VerticalOptions="End" Margin="0,0,2,4" SemanticProperties.Description="Ajouter un contact"/>
+  </Grid>
+ </Grid>
 </ContentPage>
