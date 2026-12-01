@@ -1,3 +1,6 @@
 <Solution>
+  <Project Path="src/UltimateManager.Domain/UltimateManager.Domain.csproj" />
+  <Project Path="src/UltimateManager.Application/UltimateManager.Application.csproj" />
+  <Project Path="src/UltimateManager.Infrastructure/UltimateManager.Infrastructure.csproj" />
   <Project Path="UltimateManager.csproj" />
 </Solution>
