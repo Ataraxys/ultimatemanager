@@ -504,9 +504,13 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                 var oldBlocks = connection.Table<BlockDefinition>().Where(block => block.TemplateId == oldTemplate.Id).ToList();
                 var oldFields = oldBlocks.SelectMany(block => connection.Table<FieldDefinition>().Where(field => field.BlockDefinitionId == block.Id).ToList()).ToList();
                 var oldValues = connection.Table<FieldValue>().Where(value => value.EntityRecordId == record.Id).ToList();
-                var oldValueByKey = oldFields
+                var uniqueOldFields = oldFields
+                    .GroupBy(field => (field.FieldType, Label: field.Label.Trim().ToUpperInvariant()))
+                    .Where(group => group.Count() == 1)
+                    .Select(group => group.Single());
+                var oldValueByKey = uniqueOldFields
                     .Join(oldValues, field => field.Id, value => value.FieldDefinitionId, (field, value) => new { Key = (field.FieldType, Label = field.Label.Trim().ToUpperInvariant()), value.ValueJson })
-                    .GroupBy(item => item.Key).ToDictionary(group => group.Key, group => group.First().ValueJson);
+                    .ToDictionary(item => item.Key, item => item.ValueJson);
 
                 var now = DateTime.UtcNow;
                 var replacement = new EntityTemplate { Id = Guid.NewGuid(), WorkspaceId = _workspaceContext.WorkspaceId, OwnerClientId = record.ExternalEntityId, IsReusable = false, Name = oldTemplate.Name, EntityType = source.Template.EntityType, CreatedAt = now, UpdatedAt = now };
@@ -526,7 +530,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                 }
 
                 connection.Execute("DELETE FROM BlockInstances WHERE EntityRecordId = ?", record.Id);
-                // The new block instances were inserted above; recreate them after removing the old ones.
                 foreach (var block in connection.Table<BlockDefinition>().Where(item => item.TemplateId == replacement.Id).ToList())
                     connection.Insert(new BlockInstance { Id = Guid.NewGuid(), EntityRecordId = record.Id, BlockDefinitionId = block.Id, Name = block.Name, DisplayOrder = block.DisplayOrder });
                 connection.Execute("DELETE FROM FieldValues WHERE EntityRecordId = ? AND FieldDefinitionId IN (SELECT Id FROM FieldDefinitions WHERE BlockDefinitionId IN (SELECT Id FROM BlockDefinitions WHERE TemplateId = ?))", record.Id, oldTemplate.Id);
@@ -552,6 +555,8 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
             {
                 throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
             }
+
+            if (template.IsSystem) throw new InvalidOperationException("Un modèle intégré ne peut pas être supprimé.");
 
             if (connection.Table<EntityRecord>().Any(record => record.TemplateId == templateId))
             {
