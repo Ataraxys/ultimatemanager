@@ -37,6 +37,21 @@ public interface IDynamicFormService
 
     Task<BlockDefinition> AddBlockAsync(Guid templateId, string name, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(CancellationToken cancellationToken = default);
+
+    Task<BlockTemplateDefinition?> GetBlockTemplateAsync(Guid blockTemplateId, CancellationToken cancellationToken = default);
+
+    Task<BlockTemplateDefinition> SaveBlockTemplateAsync(
+        string name,
+        string blockName,
+        IReadOnlyList<FieldDefinition> fields,
+        CancellationToken cancellationToken = default);
+
+    Task<BlockDefinitionModel> AddBlockFromTemplateAsync(
+        Guid templateId,
+        Guid blockTemplateId,
+        CancellationToken cancellationToken = default);
+
     Task<FieldDefinition> AddFieldAsync(Guid blockId, string label, FieldType fieldType, CancellationToken cancellationToken = default);
 
     Task UpdateBlockAsync(BlockDefinition block, CancellationToken cancellationToken = default);
