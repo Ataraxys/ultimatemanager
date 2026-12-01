@@ -321,6 +321,24 @@ public sealed class ClientDynamicRecordViewModel(
         });
     }
 
+    public async Task OpenExternalFieldAsync(DynamicRecordFieldItem field)
+    {
+        if (field.IsEmail && !string.IsNullOrWhiteSpace(field.Value))
+        {
+            await Launcher.Default.OpenAsync(new Uri($"mailto:{field.Value.Trim()}"));
+            return;
+        }
+
+        if (field.IsUrl && !string.IsNullOrWhiteSpace(field.Value))
+        {
+            var value = field.Value.Trim();
+            if (!value.Contains("://", StringComparison.Ordinal)) value = $"https://{value}";
+            if (Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+                (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+                await Launcher.Default.OpenAsync(uri);
+        }
+    }
+
     public async Task OpenInMapAsync(DynamicRecordFieldItem field)
     {
         var query = field.TryGetCoordinates(out var latitude, out var longitude)
@@ -606,6 +624,10 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     public bool IsDropdown => FieldType == FieldType.Dropdown;
     public bool IsDropdownEditing => IsDropdown && IsEditing;
     public bool IsPhone => FieldType == FieldType.Phone;
+    public bool IsEmail => FieldType == FieldType.Email;
+    public bool IsUrl => FieldType == FieldType.Url;
+    public bool HasEmailValue => IsEmail && !string.IsNullOrWhiteSpace(Value);
+    public bool HasUrlValue => IsUrl && !string.IsNullOrWhiteSpace(Value);
     public bool IsAddress => FieldType == FieldType.Address;
     public bool IsAddressEditing => IsAddress && IsEditing;
     public bool IsGeoPoint => FieldType == FieldType.GeoPoint;
@@ -638,6 +660,8 @@ public sealed class DynamicRecordFieldItem : ObservableObject
             {
                 hasSavedValue = !string.IsNullOrWhiteSpace(value);
                 OnPropertyChanged(nameof(DropdownValue));
+                OnPropertyChanged(nameof(HasEmailValue));
+                OnPropertyChanged(nameof(HasUrlValue));
                 NotifyDisplayValueChanged();
             }
         }
