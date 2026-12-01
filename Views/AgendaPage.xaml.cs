@@ -27,9 +27,11 @@ public partial class AgendaPage : ContentPage
     private async void OnNextDayClicked(object? sender, EventArgs e) =>
         await MoveDayAsync(1);
 
-    private async void OnTodayClicked(object? sender, EventArgs e) =>
+    private async void OnTodayClicked(object? sender, EventArgs e)
+    {
         try { await _viewModel.GoToTodayAsync(); }
         catch (Exception exception) { await DisplayAlertAsync("Agenda indisponible", exception.Message, "OK"); }
+    }
 
     private async void OnDateSelected(object? sender, DateChangedEventArgs e)
     {
@@ -63,7 +65,7 @@ public partial class AgendaPage : ContentPage
         try
         {
             var viewModel = App.Services.GetRequiredService<MeetingEditorViewModel>();
-            var page = new MeetingEditorPage(viewModel, () => _viewModel.LoadAsync());
+            var page = new MeetingEditorPage(viewModel, () => RefreshAgendaAsync());
             await viewModel.LoadAsync(meetingId, contactId);
             await Navigation.PushModalAsync(new NavigationPage(page));
         }
