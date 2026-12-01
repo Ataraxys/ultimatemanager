@@ -83,9 +83,12 @@
                                                               IsChecked="{Binding BooleanValue, Mode=TwoWay}"
                                                               HorizontalOptions="Start"
                                                               IsEnabled="{Binding IsEditing}" />
-                                                    <DatePicker IsVisible="{Binding IsDateEditing}"
-                                                                Date="{Binding DateValue, Mode=TwoWay}"
-                                                                 IsEnabled="{Binding IsEditing}" />
+                                                    <HorizontalStackLayout IsVisible="{Binding IsDateEditing}" Spacing="8">
+                                                        <CheckBox IsChecked="{Binding IsDateSet, Mode=TwoWay}" IsEnabled="{Binding IsEditing}" />
+                                                        <Label Text="Date renseignée" VerticalOptions="Center" />
+                                                        <DatePicker Date="{Binding DateValue, Mode=TwoWay}" IsVisible="{Binding IsDateSet}"
+                                                                    IsEnabled="{Binding IsEditing}" />
+                                                    </HorizontalStackLayout>
                                                     <Picker IsVisible="{Binding IsDropdownEditing}"
                                                             ItemsSource="{Binding Options}"
                                                             SelectedItem="{Binding DropdownValue, Mode=TwoWay}"
