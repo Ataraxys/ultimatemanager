@@ -19,6 +19,7 @@
       <Label Grid.Column="2" Text="›" FontSize="26" TextColor="{StaticResource Gray400}" VerticalOptions="Center"/>
      </Grid>
     </Border>
+    </SwipeView>
    </DataTemplate></CollectionView.ItemTemplate>
   </CollectionView>
   <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" HorizontalOptions="Center" VerticalOptions="Center"/>
