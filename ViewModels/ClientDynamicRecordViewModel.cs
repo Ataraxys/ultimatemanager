@@ -888,7 +888,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         return string.Join(", ", new[] { Latitude, Longitude }.Where(item => !string.IsNullOrWhiteSpace(item)));
     }
 
-    private static AddressValue DeserializeAddressValue(string json)
+    private AddressValue DeserializeAddressValue(string json)
     {
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
