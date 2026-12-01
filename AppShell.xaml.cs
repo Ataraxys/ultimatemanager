@@ -20,7 +20,7 @@ namespace UltimateManager
             Routing.RegisterRoute("TemplateEditorPage", typeof(TemplateEditorPage));
             Items.Add(new ShellContent
             {
-                Title = "Clients",
+                Title = "Contacts",
                 Route = "ClientsPage",
                 Content = clientsPage
             });
