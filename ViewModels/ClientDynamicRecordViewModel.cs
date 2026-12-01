@@ -626,7 +626,8 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         _ => Value
     };
     public bool HasDisplayValue => !string.IsNullOrWhiteSpace(DisplayValue);
-    public bool IsValueReadOnly => !IsEditing && HasDisplayValue;
+    // Address has a dedicated three-property view/edit renderer in XAML.
+    public bool IsValueReadOnly => !IsAddress && !IsEditing && HasDisplayValue;
 
     public string Value
     {
