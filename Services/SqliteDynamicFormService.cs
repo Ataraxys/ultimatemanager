@@ -119,10 +119,21 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         CancellationToken cancellationToken = default)
     {
         await EnsureInitializedAsync(cancellationToken);
-        var source = sourceTemplateId == Guid.Empty
-            ? null
-            : await GetTemplateAsync(sourceTemplateId, cancellationToken)
+        TemplateDefinition? source;
+        if (sourceTemplateId == Guid.Empty)
+        {
+            var defaultTemplate = await _database.ReadAsync(connection => connection.Table<EntityTemplate>()
+                .Where(template => template.WorkspaceId == _workspaceContext.WorkspaceId && template.IsSystem)
+                .FirstOrDefaultAsync(), cancellationToken);
+            source = defaultTemplate is null
+                ? null
+                : await GetTemplateAsync(defaultTemplate.Id, cancellationToken);
+        }
+        else
+        {
+            source = await GetTemplateAsync(sourceTemplateId, cancellationToken)
                 ?? throw new InvalidOperationException("Le template source est introuvable.");
+        }
         var now = DateTime.UtcNow;
         var clientTemplate = new EntityTemplate
         {
@@ -1454,7 +1465,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
     {
         var templateIds = await _database.ReadAsync(connection => connection.Table<EntityTemplate>()
             .Where(template => template.WorkspaceId == _workspaceContext.WorkspaceId &&
-                               template.OwnerClientId != null && template.EntityType == "Client")
+                               (template.OwnerClientId != null || !template.IsReusable) && template.EntityType == "Client")
             .ToListAsync());
         foreach (var template in templateIds)
             await EnsureMeetingsObjectAsync(template.Id);
