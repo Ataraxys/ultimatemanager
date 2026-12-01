@@ -30,7 +30,7 @@
                     SelectedItem="{Binding SelectedContact}" />
             <Entry Text="{Binding Location}" Placeholder="Lieu (facultatif)" />
             <Editor Text="{Binding Notes}" Placeholder="Notes" AutoSize="TextChanges" MinimumHeightRequest="100" />
-            <Picker Title="Statut" ItemsSource="{Binding Statuses}" SelectedItem="{Binding Status}" />
+            <Picker Title="Statut" ItemsSource="{Binding StatusOptions}" SelectedItem="{Binding StatusLabel}" />
             <Label Text="{Binding ErrorMessage}" TextColor="#C62828" IsVisible="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyConverter}}" />
             <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
             <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
