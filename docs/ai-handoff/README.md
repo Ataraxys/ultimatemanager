@@ -1,62 +1,31 @@
-# AI Handoff — ChatGPT × Codex
+# AI Handoff — ChatGPT × Copilot
 
-This folder is the shared, Git-backed handoff point between ChatGPT (product/architecture/QA direction) and Codex/GitHub Copilot (repository execution).
+Ce dossier conserve le contexte et les décisions utiles aux travaux assistés par IA. Il ne constitue pas un canal d'exécution Git partagé.
 
-## Universal agent rule — mandatory
+## Règle universelle
+Tous les agents personnalisés et outils IA travaillant sur ce dépôt doivent suivre `AGENT_PROTOCOL.md`.
+L'utilisateur garde le contrôle exclusif de Git et de GitHub : les agents ne créent pas de branches, ne commit/push/merge/rebase pas, n'ouvrent pas de PR et ne publient aucun rapport ou commentaire. Les comptes rendus sont fournis dans la conversation. Un document de mission ou rapport dans le dépôt n'est créé que sur demande explicite de l'utilisateur.
 
-Every AI agent and automation working on this repository must follow [`AGENT_PROTOCOL.md`](AGENT_PROTOCOL.md), without exception. This includes Copilot, Codex, ChatGPT-connected agents, and future agents. Every task must produce and publish a unique handoff report in `inbox/`, including compile fixes, small corrections, audits, and blocked tasks. The protocol defines the required report contents, branch handling, verification evidence, and final response.
+## État et documentation
+- `AGENT_PROTOCOL.md` : règles actuelles de permissions et de travail.
+- `AGENT_EVALUATION.md` : scénarios et grille d'évaluation des profils.
+- `AGENT_INSTALLATION.md` : activation et vérification des profils Visual Studio.
+- `SESSION_STATE.md` : contexte historique et état des travaux ; les anciennes consignes Git/reporting ne prévalent pas sur le protocole actuel.
+- `outbox/` et `inbox/` : archives de missions et de rapports existants. Leur présence ne demande pas aux agents de créer de nouveaux fichiers.
+- `AGENT_REPORT_TEMPLATE.txt` : modèle de compte rendu réutilisable dans la conversation ou dans un fichier seulement si l'utilisateur le demande.
 
-## Branch model — mandatory
+## Cycle de travail recommandé
+1. Qualifier la demande et lire uniquement le contexte nécessaire.
+2. Définir les critères d'acceptation et les risques.
+3. Demander l'autorisation avant toute implémentation non explicitement demandée ou action à risque.
+4. Implémenter uniquement le périmètre validé.
+5. Faire une revue indépendante si le risque le justifie.
+6. Donner à l'utilisateur un compte rendu factuel avec les fichiers concernés et les tests réellement exécutés ou restant à exécuter.
+7. L'utilisateur décide des commandes Git, de l'intégration, des commits et des PR.
 
-- `develop` is the canonical application integration branch. It must contain the latest accepted, buildable application state, not merely agent reports or planning documents.
-- `feature/*` branches are temporary implementation branches. Every mission starts from the current `develop` unless its brief explicitly names another approved base.
-- A feature branch is not considered integrated or globally complete until its changes are reviewed, tested, and merged into `develop`.
-- `ai-handoff/report-*` branches are report-only. They must never contain application code and must never be used as a base for implementation.
-- Do not start a dependent implementation mission while its prerequisites exist only on an unmerged feature branch.
-- Before each mission, record the exact base SHA and branch. Before integration, refresh refs and compare the exact current SHAs.
-
-## Standard implementation cycle
-
-1. ChatGPT writes a uniquely named mission in `outbox/` and identifies the required base branch/SHA policy.
-2. Codex fetches the latest remote refs and verifies that the required prerequisites exist on the named base. If not, stop and report the mismatch; do not improvise by switching bases or copying files.
-3. Codex creates a dedicated `feature/<mission>` branch from the current approved `develop` SHA (unless the brief explicitly authorizes a different base).
-4. Codex implements only the mission scope, tests using isolated temporary data, and records exact commands/results.
-5. Codex publishes the feature branch and opens a PR targeting `develop` only when the brief authorizes PR creation. No automatic merge.
-6. ChatGPT reviews the report and relevant diff. The user approves integration. After merge, verify the resulting `develop` SHA and confirm prerequisites are actually present there.
-7. Only then may the next dependent mission begin.
-
-## Reporting cycle
-
-1. ChatGPT writes mission/decision files in `outbox/`.
-2. Codex reads the applicable brief and repository instructions before acting.
-3. Codex publishes a complete Markdown-formatted `.txt` report under `inbox/` on a dedicated `ai-handoff/report-*` branch based on current `develop`.
-4. The report branch must contain only handoff/report files. Never put product code on it.
-5. Codex includes the complete report in its final response, directly copyable into the conversation.
-6. ChatGPT reviews the report and updates `SESSION_STATE.md` and/or issues the next mission.
-7. Reports are evidence, not approvals. A report's existence does not authorize implementation, integration, or merge.
-
-## Integration of existing divergent branches
-
-If an existing feature branch is significantly behind/diverged from `develop`, do not blindly merge it and do not continue stacking dependent missions on it. First run a read-only integration audit. Then choose an explicit strategy: merge as a whole after corrections, split into smaller coherent PRs, or rebuild selected changes in controlled batches from `develop`. The choice must be documented before any rebase, cherry-pick, merge, or code transfer.
-
-## Safety and quality guardrails
-
-- No merge, rebase, cherry-pick, force-push, reset, or destructive Git operation without explicit user approval.
-- Never modify the user's real SQLite database during tests.
-- Never commit secrets, tokens, passwords, private keys, customer data, or production database contents.
-- Do not let multiple agents write the same handoff file concurrently.
-- Do not treat static analysis as runtime proof.
-- Do not claim a test/build passed without actual command output.
-- Do not silently change a mission's base branch or copy partial files from another branch.
-- Preserve the product rule: “Modifier” edits content only; pencil “✎” edits full structure/template.
-
-## Shared folders
-
-- `outbox/`: instructions and decisions written by ChatGPT.
-- `inbox/`: reports and deliverables written by Codex.
-- `SESSION_STATE.md`: authoritative project status and next approved work.
-- `AGENT_REPORT_TEMPLATE.txt`: required report structure.
-
-## Important limitations
-
-This is Git-based synchronization, not a live shared folder. ChatGPT cannot see uncommitted local files. A file becomes available only after it is pushed to GitHub and the GitHub connector can read the branch.
+## Qualité et sécurité
+- Ne jamais modifier la vraie base SQLite pendant les tests.
+- Ne pas confondre analyse statique, harness, tests automatisés, build et test manuel.
+- Ne pas affirmer qu'un test/build a réussi sans preuve.
+- Préserver les règles produit : « Modifier » édite le contenu ; « ✎ » édite la structure/template.
+- Ne pas laisser plusieurs agents modifier simultanément les mêmes fichiers.

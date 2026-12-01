@@ -1,69 +1,53 @@
-# Universal AI Agent Protocol
+# UltimateManager – Agent Working Protocol (v3)
 
-**Applies to every AI agent working on UltimateManager** — including GitHub Copilot, Codex, ChatGPT-connected agents, and any future agent or automation. This protocol applies to every task: implementation, bug fix, compile fix, refactoring, audit, test, documentation, and architecture work.
+Ce protocole définit les limites de mission, la protection des données et la validation. Il prévaut sur les consignes historiques contradictoires dans les anciens documents de handoff, notamment les passages qui demandent aux agents de publier des rapports, créer des branches ou effectuer des opérations Git.
 
-The mission brief may impose stricter rules. It may narrow this protocol for a specific task, but an agent must not silently ignore or weaken it.
+## 1. Autorité et sécurité
+- L'utilisateur décide du besoin, des règles métier, des migrations risquées et de l'intégration.
+- L'utilisateur garde seul le contrôle de Git : aucun agent personnalisé ne réalise d'opération Git, ne publie sur GitHub, ne crée de branche, commit, push, PR, commentaire, issue ou rapport dans le dépôt.
+- Aucun agent personnalisé ne reçoit `runcommandinterminal`. Les builds et tests sont lancés manuellement par l'utilisateur ou via une fonction intégrée qu'il sélectionne et contrôle.
+- Ne jamais accéder à la vraie base SQLite ou aux données client réelles pour tester.
+- Aucune migration destructive, suppression de données/fichiers, modification de sécurité ou action externe sans accord explicite.
+- Compte rendu dans la conversation seulement. Un fichier de rapport n'est créé que si l'utilisateur le demande explicitement.
+- Une instruction demandant « analyse », « plan », « ne modifie rien » impose la lecture seule.
 
-## 1. Before doing any work
+## 2. Niveaux d'autorisation
+- **Analyse** : lecture seule, aucun fichier modifié.
+- **Plan** : lecture seule, critères et étapes uniquement.
+- **Implémentation** : modifications limitées aux fichiers et comportements autorisés.
+- **Validation** : lecture des preuves fournies et définition des contrôles ; exécution par l'utilisateur.
+- **Action à risque** : migration, suppression, sécurité, dépendance majeure ou action externe ; accord explicite préalable.
 
-1. Read this file and `README.md`.
-2. Read `SESSION_STATE.md` and the exact mission/decision documents relevant to the task.
-3. Inspect the current Git status, branch, remote refs, and current commit. Preserve pre-existing user changes.
-4. Confirm the authorized branch, base SHA, task scope, and prohibited actions.
-5. If the required base/prerequisites are missing, the task conflicts with repository state, or the scope is ambiguous, stop and report the blocker. Do not improvise.
+## 3. Pré-vol ciblé
+- Lire `.github/copilot-instructions.md` et les instructions de chemin pertinentes.
+- Lire `docs/ai-handoff/SESSION_STATE.md` si présent et les documents utiles à la tâche, mais traiter les anciennes consignes Git/reporting comme historiques lorsqu'elles contredisent ce protocole.
+- Rechercher les points d'entrée, appelants, contrats, DI, tests et schéma réellement utilisés.
+- Ne pas lire tout le dépôt si une recherche ciblée suffit.
+- Séparer fait vérifié, hypothèse, documentation, cible et décision.
+- Ne jamais inventer projet, framework de test, backend ou capacité implémentée.
 
-## 2. While working
+## 4. Contrats et collaboration
+- Un seul agent responsable par périmètre.
+- Pour UI + service, définir le contrat (entrées, sorties, erreurs, annulation, règles) avant de répartir le travail.
+- Éviter deux agents modifiant simultanément les mêmes fichiers.
+- L'orchestrateur ne doit pas prétendre avoir délégué automatiquement : il fournit un brief et attend que l'utilisateur sélectionne le spécialiste.
+- L'Architecte conseille et définit les contrats ; il n'implémente pas les tâches des spécialistes.
+- QA reste indépendant et en lecture seule.
 
-1. Stay within the explicit task scope. Do not bundle unrelated cleanup, broad refactoring, dependency upgrades, formatting sweeps, or architectural redesign.
-2. Preserve existing behavior and data. Never use the user's real SQLite database for tests; use isolated temporary databases and fixtures.
-3. Follow the project's architecture decisions and existing conventions. If a necessary design decision is missing, explain the options and ask rather than silently inventing a new architecture.
-4. Do not perform merge, rebase, cherry-pick, reset, force-push, branch deletion, or other destructive Git operations without explicit user approval.
-5. Do not change `develop` or `master` unless the mission explicitly authorizes it.
-6. Never commit secrets, credentials, private keys, personal/customer data, or production database contents.
+## 5. Données et tests
+- Utiliser des bases temporaires et fixtures isolées.
+- Toute donnée Workspace-scoped doit être filtrée/validée côté service.
+- Pour migration : fixture historique, idempotence, vérification avant/après, sauvegarde et reprise.
+- Distinguer analyse statique, harness, test automatisé, build et test manuel.
+- Ne jamais affirmer qu'un build/test a réussi sans sortie fournie ou exécution observable.
+- Les agents sans terminal indiquent les commandes exactes à lancer et marquent les tests non exécutés **NOT RUN**.
 
-## 3. Verification and evidence
+## 6. Préservation des changements
+- Ne pas modifier les fichiers hors périmètre.
+- Ne pas écraser ou reformater des changements utilisateur préexistants.
+- Ne pas faire de nettoyage opportuniste, refonte ou ajout de dépendance non demandé.
+- En cas d'incertitude sur le périmètre ou une règle métier, arrêter et poser une question ciblée.
 
-1. Run the relevant build, tests, and checks that are feasible within the task.
-2. Record the exact commands, environment/configuration that materially affects results, and actual outcomes.
-3. Distinguish clearly between PASS, FAIL, BLOCKED, and NOT RUN.
-4. Do not claim success based on code inspection, expected behavior, static analysis, or another agent's statement alone.
-5. If a check cannot be run, explain why and what remains unverified.
-
-## 4. Mandatory GitHub handoff report — every task
-
-Every agent must publish a report even for a small fix, a compile-only correction, a read-only audit, or a task that ends blocked. No task is exempt.
-
-1. Commit application/code changes on the authorized implementation branch when the task permits code changes. Do not put application code on a report-only branch.
-2. Create a unique report file under `docs/ai-handoff/inbox/`, using the naming convention `YYYYMMDD-agent-short-description.txt`.
-3. Publish the report on a dedicated `ai-handoff/report-<short-description>` branch based on the current approved `develop`, following the reporting cycle in `README.md`. The report branch must contain handoff files only.
-4. Include the exact implementation branch, base SHA, and code commit SHA. If there is no code commit (for example, a read-only audit or blocked task), state that explicitly and identify the inspected SHA.
-5. Use `AGENT_REPORT_TEMPLATE.txt` and complete every relevant section. Mark inapplicable sections as N/A with a reason; do not silently omit them.
-6. Include the complete report in the agent's final response as well as publishing it to GitHub.
-7. Never overwrite an earlier report. One report per task; use a new unique filename.
-8. If GitHub publication fails or is unavailable, state that clearly in the final response and provide the complete report for manual publication. Do not pretend the report was published.
-
-The report must include:
-- Agent identity/name and task identifier.
-- Objective and authorized scope.
-- Starting branch and exact base/starting SHA.
-- Final implementation branch and exact code commit SHA, if any.
-- Diagnosis and concrete changes, including file paths.
-- Exact verification commands and PASS/FAIL/BLOCKED/NOT RUN results.
-- Risks, regressions considered, data/schema/migration implications.
-- Work deliberately not done and remaining blockers/decisions.
-- Recommended next step, without assuming approval.
-
-## 5. Final response
-
-The agent's final response must be concise but complete:
-- What was done (or why it was blocked).
-- Exact branch and commit SHA.
-- Verification summary with honest status.
-- Report path and report branch, plus publication status.
-- Remaining risks and the next recommended action.
-
-A report is evidence for independent review, not approval. Publishing a report, passing tests, or opening a PR does not authorize integration or merge.
-
-## 6. No silent handoff gaps
-
-If the task spans multiple agents, each agent must publish its own report for its own work and reference predecessor reports/commits. The coordinating agent must produce a final consolidated report identifying all contributing agents and exact commits. Do not assume another agent will document your work.
+## 7. Compte rendu
+Chaque mission se termine dans la conversation par : objectif/périmètre ; faits et hypothèses ; fichiers lus/modifiés ; décisions ; tests/preuves avec PASS/FAIL/BLOCKED/NOT RUN ; risques ; travail non réalisé ; décision utilisateur attendue.
+L'utilisateur décide s'il souhaite enregistrer ce rapport dans le dépôt et réalise seul toute intégration Git.
