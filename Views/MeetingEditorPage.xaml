@@ -10,7 +10,7 @@
             <Label Text="RENDEZ-VOUS" Style="{StaticResource SectionTitle}" />
             <Entry Text="{Binding Title}" Placeholder="Objet du rendez-vous" FontSize="20" />
             <DatePicker Date="{Binding MeetingDate}" />
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding IsAllDay, Converter={StaticResource InverseBooleanConverter}}">
                 <VerticalStackLayout Spacing="4">
                     <Label Text="Début" FontSize="12" TextColor="{StaticResource Gray500}" />
                     <TimePicker Time="{Binding StartTime}" />
