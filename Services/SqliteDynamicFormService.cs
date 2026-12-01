@@ -1353,6 +1353,8 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
             await connection.CreateTableAsync<EntityRecord>();
             await connection.CreateTableAsync<BlockInstance>();
             await connection.CreateTableAsync<FieldValue>();
+            await connection.CreateTableAsync<BlockTemplate>();
+            await connection.CreateTableAsync<BlockTemplateField>();
         });
 
         var templateColumns = await _database.ReadAsync(connection => connection.GetTableInfoAsync("EntityTemplates"));
