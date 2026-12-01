@@ -2181,6 +2181,8 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAsy
     var system = catalog.Single(item => item.Template.IsSystem);
     Assert(system.Template.Name == "Contact téléphone" && system.Blocks.SelectMany(block => block.Fields).Any(field => field.FieldType == FieldType.Phone),
         "Le modèle système de contact doit être présent avec un champ téléphone.");
+    await AssertThrowsAsync<InvalidOperationException>(() => service.DeleteTemplateAsync(system.Template.Id));
+    await AssertThrowsAsync<InvalidOperationException>(() => service.AddBlockAsync(system.Template.Id, "Interdit"));
 
     var reusable = await service.CreateTemplateAsync("Modèle propagation");
     var block = await service.AddBlockAsync(reusable.Template.Id, "Coordonnées");
