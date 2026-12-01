@@ -1146,7 +1146,7 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
                reopened[FieldType.ShortText].IsValueReadOnly &&
                !reopened[FieldType.ShortText].IsSimpleEditing &&
                !reopened[FieldType.LongText].IsLongTextEditing &&
-               reopened[FieldType.Address].DisplayValue == "1 rue du Test, 75001, Paris" &&
+               reopened[FieldType.Address].DisplayValue == "1 rue du Test, 75001, Paris, GPS : 48.8566, 2.3522" &&
                reopened[FieldType.Address].IsValueReadOnly,
             "ShortText, LongText et Adresse doivent partager le même rendu de lecture basé sur leur valeur associée.");
         Assert(reopened.Values.All(field => field.HasDisplayValue && field.IsValueReadOnly) &&
