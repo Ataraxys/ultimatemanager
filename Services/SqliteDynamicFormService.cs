@@ -1,4 +1,6 @@
+using System.Text.Json;
 using SQLite;
+using UltimateManager.Domain.ValueObjects;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
 
@@ -529,7 +531,37 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                         var newField = new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = newBlock.Id, Label = sourceField.Label, FieldType = sourceField.FieldType, DisplayOrder = sourceField.DisplayOrder, IsRequired = sourceField.IsRequired, OptionsJson = sourceField.OptionsJson };
                         connection.Insert(newField);
                         var key = (sourceField.FieldType, Label: sourceField.Label.Trim().ToUpperInvariant());
-                        if (uniqueSourceKeys.Contains(key) && oldValueByKey.TryGetValue(key, out var valueJson))
+                        string? valueJson = null;
+                        if (uniqueSourceKeys.Contains(key))
+                            oldValueByKey.TryGetValue(key, out valueJson);
+                        if (valueJson is null)
+                        {
+                            var legacyClient = connection.Find<Client>(record.ExternalEntityId);
+                            if (legacyClient is not null)
+                            {
+                                valueJson = sourceField.FieldType switch
+                                {
+                                    FieldType.Phone when !string.IsNullOrWhiteSpace(legacyClient.PhoneNumber) =>
+                                        JsonSerializer.Serialize(new PhoneNumberValue { Number = legacyClient.PhoneNumber, IsPrimary = true }, new JsonSerializerOptions(JsonSerializerDefaults.Web)),
+                                    FieldType.Email when !string.IsNullOrWhiteSpace(legacyClient.Email) =>
+                                        JsonSerializer.Serialize(new TextValue { Text = legacyClient.Email }, new JsonSerializerOptions(JsonSerializerDefaults.Web)),
+                                    FieldType.Address when !string.IsNullOrWhiteSpace(legacyClient.Address) ||
+                                                           !string.IsNullOrWhiteSpace(legacyClient.City) ||
+                                                           !string.IsNullOrWhiteSpace(legacyClient.PostalCode) =>
+                                        JsonSerializer.Serialize(new AddressValue
+                                        {
+                                            Address = string.Join(", ", new[]
+                                            {
+                                                legacyClient.Address,
+                                                string.Join(" ", new[] { legacyClient.PostalCode, legacyClient.City }.Where(item => !string.IsNullOrWhiteSpace(item))),
+                                                legacyClient.Country
+                                            }.Where(item => !string.IsNullOrWhiteSpace(item)))
+                                        }, new JsonSerializerOptions(JsonSerializerDefaults.Web)),
+                                    _ => null
+                                };
+                            }
+                        }
+                        if (!string.IsNullOrWhiteSpace(valueJson))
                             connection.Insert(new FieldValue { Id = Guid.NewGuid(), EntityRecordId = record.Id, FieldDefinitionId = newField.Id, ValueJson = valueJson, UpdatedAt = now });
                     }
                 }
