@@ -27,6 +27,7 @@ namespace UltimateManager
             builder.Services.AddSingleton<IAutomaticBackupService, AutomaticBackupService>();
             builder.Services.AddSingleton<IWorkspaceContext, LocalWorkspaceContext>();
             builder.Services.AddSingleton<IDynamicFormService, SqliteDynamicFormService>();
+            builder.Services.AddSingleton<IMeetingService, SqliteMeetingService>();
             builder.Services.AddSingleton<DynamicFieldValueSerializer>();
             builder.Services.AddSingleton<HttpClient>();
             builder.Services.AddSingleton<IMapProvider, GoogleMapProvider>();
@@ -35,6 +36,8 @@ namespace UltimateManager
             builder.Services.AddSingleton<AppShell>();
 
             builder.Services.AddTransient<ClientsPage>();
+            builder.Services.AddTransient<AgendaPage>();
+            builder.Services.AddTransient<MeetingEditorPage>();
             builder.Services.AddTransient<ToolsPage>();
             builder.Services.AddTransient<ClientDetailsPage>();
             builder.Services.AddTransient<ClientEditPage>();
@@ -43,6 +46,8 @@ namespace UltimateManager
             builder.Services.AddTransient<TemplateEditorPage>();
 
             builder.Services.AddTransient<ClientsViewModel>();
+            builder.Services.AddTransient<AgendaViewModel>();
+            builder.Services.AddTransient<MeetingEditorViewModel>();
             builder.Services.AddTransient<ClientDetailsViewModel>();
             builder.Services.AddTransient<ClientEditViewModel>();
             builder.Services.AddTransient<TemplatesViewModel>();
