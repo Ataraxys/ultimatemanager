@@ -1412,13 +1412,18 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         });
 
         await EnsureBuiltInContactTemplateAsync();
+        await EnsurePrivateContactTemplatesHaveMeetingsAsync();
     }
 
     private async Task EnsureBuiltInContactTemplateAsync()
     {
         var existing = await _database.ReadAsync(connection => connection.Table<EntityTemplate>()
             .Where(template => template.WorkspaceId == _workspaceContext.WorkspaceId && template.IsSystem).FirstOrDefaultAsync());
-        if (existing is not null) return;
+        if (existing is not null)
+        {
+            await EnsureMeetingsObjectAsync(existing.Id);
+            return;
+        }
 
         var now = DateTime.UtcNow;
         var template = new EntityTemplate
@@ -1429,16 +1434,88 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         };
         var contactBlock = new BlockDefinition { Id = Guid.NewGuid(), TemplateId = template.Id, Name = "Coordonnées", DisplayOrder = 0 };
         var notesBlock = new BlockDefinition { Id = Guid.NewGuid(), TemplateId = template.Id, Name = "Notes", DisplayOrder = 1 };
+        var meetingsBlock = new BlockDefinition { Id = Guid.NewGuid(), TemplateId = template.Id, Name = "Rendez-vous", DisplayOrder = 2 };
         await _database.ExecuteTransactionAsync(connection =>
         {
             if (connection.Table<EntityTemplate>().Any(item => item.WorkspaceId == _workspaceContext.WorkspaceId && item.IsSystem)) return;
             connection.Insert(template);
             connection.Insert(contactBlock);
             connection.Insert(notesBlock);
+            connection.Insert(meetingsBlock);
             connection.Insert(new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = contactBlock.Id, Label = "Adresse", FieldType = FieldType.Address, DisplayOrder = 0 });
             connection.Insert(new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = contactBlock.Id, Label = "Téléphone", FieldType = FieldType.Phone, DisplayOrder = 1 });
             connection.Insert(new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = contactBlock.Id, Label = "Email", FieldType = FieldType.Email, DisplayOrder = 2 });
             connection.Insert(new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = notesBlock.Id, Label = "Commentaire", FieldType = FieldType.Comment, DisplayOrder = 0 });
+            connection.Insert(new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = meetingsBlock.Id, Label = "Agenda", FieldType = FieldType.Meetings, DisplayOrder = 0 });
+        });
+    }
+
+    private async Task EnsurePrivateContactTemplatesHaveMeetingsAsync()
+    {
+        var templateIds = await _database.ReadAsync(connection => connection.Table<EntityTemplate>()
+            .Where(template => template.WorkspaceId == _workspaceContext.WorkspaceId &&
+                               template.OwnerClientId != null && template.EntityType == "Client")
+            .ToListAsync());
+        foreach (var template in templateIds)
+            await EnsureMeetingsObjectAsync(template.Id);
+    }
+
+    private async Task EnsureMeetingsObjectAsync(Guid templateId)
+    {
+        await _database.ExecuteTransactionAsync(connection =>
+        {
+            var template = connection.Find<EntityTemplate>(templateId);
+            if (template is null || template.WorkspaceId != _workspaceContext.WorkspaceId) return;
+
+            var blocks = connection.Table<BlockDefinition>()
+                .Where(block => block.TemplateId == templateId).ToList();
+            var meetingsBlock = blocks.FirstOrDefault(block =>
+                string.Equals(block.Name, "Rendez-vous", StringComparison.OrdinalIgnoreCase));
+            if (meetingsBlock is null)
+            {
+                meetingsBlock = new BlockDefinition
+                {
+                    Id = Guid.NewGuid(),
+                    TemplateId = templateId,
+                    Name = "Rendez-vous",
+                    DisplayOrder = blocks.Count == 0 ? 0 : blocks.Max(block => block.DisplayOrder) + 1
+                };
+                connection.Insert(meetingsBlock);
+            }
+
+            var fields = connection.Table<FieldDefinition>()
+                .Where(field => field.BlockDefinitionId == meetingsBlock.Id).ToList();
+            if (!fields.Any(field => field.FieldType == FieldType.Meetings))
+            {
+                connection.Insert(new FieldDefinition
+                {
+                    Id = Guid.NewGuid(),
+                    BlockDefinitionId = meetingsBlock.Id,
+                    Label = "Agenda",
+                    FieldType = FieldType.Meetings,
+                    DisplayOrder = fields.Count == 0 ? 0 : fields.Max(field => field.DisplayOrder) + 1
+                });
+            }
+
+            var records = connection.Table<EntityRecord>()
+                .Where(record => record.WorkspaceId == _workspaceContext.WorkspaceId && record.TemplateId == templateId)
+                .ToList();
+            foreach (var record in records)
+            {
+                var hasInstance = connection.Table<BlockInstance>()
+                    .Any(instance => instance.EntityRecordId == record.Id && instance.BlockDefinitionId == meetingsBlock.Id);
+                if (!hasInstance)
+                {
+                    connection.Insert(new BlockInstance
+                    {
+                        Id = Guid.NewGuid(),
+                        EntityRecordId = record.Id,
+                        BlockDefinitionId = meetingsBlock.Id,
+                        Name = meetingsBlock.Name,
+                        DisplayOrder = meetingsBlock.DisplayOrder
+                    });
+                }
+            }
         });
     }
 
