@@ -16,6 +16,16 @@ public partial class ContactImportPage : ContentPage
 
     public ObservableCollection<ImportContactItem> Contacts { get; } = [];
 
+    public ObservableCollection<EntityTemplate> AvailableTemplates { get; } = [];
+
+    private EntityTemplate? _selectedTemplate;
+    private bool _templatesLoaded;
+    public EntityTemplate? SelectedTemplate
+    {
+        get => _selectedTemplate;
+        set { _selectedTemplate = value; OnPropertyChanged(); }
+    }
+
     public bool IsImporting { get; private set; }
 
     public bool IsNotBusy => !IsImporting;
@@ -39,13 +49,17 @@ public partial class ContactImportPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        if (Contacts.Count > 0 || IsImporting)
-        {
-            return;
-        }
-
         try
         {
+            if (!_templatesLoaded)
+            {
+                var templates = await _dynamicFormService.GetTemplatesAsync();
+                foreach (var template in templates) AvailableTemplates.Add(template.Template);
+                SelectedTemplate = AvailableTemplates.FirstOrDefault(template => template.IsSystem) ?? AvailableTemplates.FirstOrDefault();
+                _templatesLoaded = true;
+            }
+            if (Contacts.Count > 0 || IsImporting) return;
+
             IsImporting = true;
             OnPropertyChanged(nameof(IsNotBusy));
             var contacts = await _importer.ImportAsync();
@@ -95,6 +109,10 @@ public partial class ContactImportPage : ContentPage
             IsImporting = true;
             OnPropertyChanged(nameof(IsNotBusy));
             var existingClients = await _clientService.GetAllAsync();
+            var selectedTemplate = SelectedTemplate is null
+                ? throw new InvalidOperationException("Sélectionnez un modèle de fiche avant l’importation.")
+                : await _dynamicFormService.GetTemplateAsync(SelectedTemplate.Id)
+                    ?? throw new InvalidOperationException("Le modèle sélectionné n’est plus disponible.");
             var importedCount = 0;
 
             foreach (var importedClient in selectedContacts)
@@ -102,17 +120,18 @@ public partial class ContactImportPage : ContentPage
                 var duplicate = FindDuplicate(existingClients, importedClient);
                 if (duplicate is null)
                 {
-                    var draft = CreatePhoneContactTemplate();
-                    var addressField = draft.Blocks
-                        .SelectMany(block => block.Fields)
-                        .Single(field => field.FieldType == FieldType.Address);
-                    var values = new Dictionary<Guid, string>
-                    {
-                        [addressField.Id] = _serializer.Serialize(new AddressValue
-                        {
-                            Address = BuildAddress(importedClient)
-                        })
-                    };
+                    var draft = selectedTemplate;
+                    var values = new Dictionary<Guid, string>();
+                    var fields = draft.Blocks.SelectMany(block => block.Fields).ToList();
+                    var addressField = fields.FirstOrDefault(field => field.FieldType == FieldType.Address);
+                    if (addressField is not null)
+                        values[addressField.Id] = _serializer.Serialize(new AddressValue { Address = BuildAddress(importedClient) });
+                    var phoneField = fields.FirstOrDefault(field => field.FieldType == FieldType.Phone);
+                    if (phoneField is not null && !string.IsNullOrWhiteSpace(importedClient.PhoneNumber))
+                        values[phoneField.Id] = _serializer.Serialize(new PhoneNumberValue { Number = importedClient.PhoneNumber, IsPrimary = true });
+                    var emailField = fields.FirstOrDefault(field => field.FieldType == FieldType.Email);
+                    if (emailField is not null && !string.IsNullOrWhiteSpace(importedClient.Email))
+                        values[emailField.Id] = _serializer.Serialize(new TextValue { Text = importedClient.Email });
 
                     await _dynamicFormService.CreateClientWithDraftAsync(
                         importedClient,
@@ -167,65 +186,6 @@ public partial class ContactImportPage : ContentPage
             IsImporting = false;
             OnPropertyChanged(nameof(IsNotBusy));
         }
-    }
-
-    private static TemplateDefinition CreatePhoneContactTemplate()
-    {
-        var addressBlockId = Guid.NewGuid();
-        var notesBlockId = Guid.NewGuid();
-
-        return new TemplateDefinition
-        {
-            Template = new EntityTemplate
-            {
-                Id = Guid.Empty,
-                Name = "Contact téléphone",
-                EntityType = "Client"
-            },
-            Blocks =
-            [
-                new BlockDefinitionModel
-                {
-                    Block = new BlockDefinition
-                    {
-                        Id = addressBlockId,
-                        Name = "Point de départ",
-                        DisplayOrder = 0
-                    },
-                    Fields =
-                    [
-                        new FieldDefinition
-                        {
-                            Id = Guid.NewGuid(),
-                            BlockDefinitionId = addressBlockId,
-                            Label = "Adresse",
-                            FieldType = FieldType.Address,
-                            DisplayOrder = 0
-                        }
-                    ]
-                },
-                new BlockDefinitionModel
-                {
-                    Block = new BlockDefinition
-                    {
-                        Id = notesBlockId,
-                        Name = "Notes",
-                        DisplayOrder = 1
-                    },
-                    Fields =
-                    [
-                        new FieldDefinition
-                        {
-                            Id = Guid.NewGuid(),
-                            BlockDefinitionId = notesBlockId,
-                            Label = "Commentaire",
-                            FieldType = FieldType.Comment,
-                            DisplayOrder = 0
-                        }
-                    ]
-                }
-            ]
-        };
     }
 
     private static string BuildAddress(Client client) =>
