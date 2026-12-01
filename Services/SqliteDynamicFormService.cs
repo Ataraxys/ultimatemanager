@@ -490,6 +490,8 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
             ?? throw new InvalidOperationException("Le modèle sélectionné est introuvable.");
         if (source.Template.OwnerClientId is not null)
             throw new InvalidOperationException("Seuls les modèles réutilisables peuvent être propagés.");
+        if (!string.Equals(source.Template.EntityType, "Client", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Seuls les modèles de type Client peuvent être propagés aux clients.");
 
         await EnsureInitializedAsync(cancellationToken);
         var updatedCount = 0;
