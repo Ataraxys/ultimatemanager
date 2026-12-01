@@ -1,51 +1,48 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             xmlns:viewModels="clr-namespace:UltimateManager.ViewModels"
-             x:Class="UltimateManager.Views.MeetingEditorPage"
-             x:DataType="viewModels:MeetingEditorViewModel"
-             Title="Rendez-vous">
-    <ScrollView>
-        <VerticalStackLayout Padding="20" Spacing="14">
-            <Label Text="RENDEZ-VOUS" Style="{StaticResource SectionTitle}" />
-            <Entry Text="{Binding Title}" Placeholder="Objet du rendez-vous" FontSize="20" />
-            <DatePicker Date="{Binding MeetingDate}" />
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding IsAllDay, Converter={StaticResource InverseBooleanConverter}}">
-                <VerticalStackLayout Spacing="4">
-                    <Label Text="Début" FontSize="12" TextColor="{StaticResource Gray500}" />
-                    <TimePicker Time="{Binding StartTime}" />
-                </VerticalStackLayout>
-                <VerticalStackLayout Grid.Column="1" Spacing="4">
-                    <Label Text="Fin" FontSize="12" TextColor="{StaticResource Gray500}" />
-                    <TimePicker Time="{Binding EndTime}" />
-                </VerticalStackLayout>
-            </Grid>
-            <HorizontalStackLayout Spacing="10">
-                <CheckBox IsChecked="{Binding IsAllDay}" />
-                <Label Text="Toute la journée" VerticalOptions="Center" />
-            </HorizontalStackLayout>
-            <Picker Title="Associer à un contact (facultatif)"
-                    ItemsSource="{Binding Contacts}"
-                    ItemDisplayBinding="{Binding FullName}"
-                    SelectedItem="{Binding SelectedContact}" />
-            <Button Text="Retirer le contact" Clicked="OnClearContactClicked" IsVisible="{Binding HasSelectedContact}"
-                    BackgroundColor="Transparent" TextColor="{StaticResource Primary}" HorizontalOptions="Start" />
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <Entry Text="{Binding Location}" Placeholder="Lieu (facultatif)" />
-                <Button Grid.Column="1" Text="Carte" Clicked="OnOpenLocationClicked"
-                        IsVisible="{Binding Location, Converter={StaticResource StringNotEmptyConverter}}" />
-            </Grid>
-            <Editor Text="{Binding Notes}" Placeholder="Notes" AutoSize="TextChanges" MinimumHeightRequest="100" />
-            <Picker Title="Statut" ItemsSource="{Binding StatusOptions}" SelectedItem="{Binding StatusLabel}" />
-            <Label Text="{Binding ErrorMessage}" TextColor="#C62828" IsVisible="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyConverter}}" />
-            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                <Button Text="Annuler" Clicked="OnCancelClicked" BackgroundColor="{StaticResource Gray200}"
-                        TextColor="{StaticResource Gray900}" />
-                <Button Grid.Column="1" Text="Enregistrer" Clicked="OnSaveClicked" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}" />
-            </Grid>
-            <Button Text="Supprimer le rendez-vous" Clicked="OnDeleteClicked" TextColor="#C62828"
-                    BackgroundColor="Transparent" IsVisible="{Binding IsExistingMeeting}" />
-        </VerticalStackLayout>
-    </ScrollView>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:viewModels="clr-namespace:UltimateManager.ViewModels" x:Class="UltimateManager.Views.MeetingEditorPage"
+             x:DataType="viewModels:MeetingEditorViewModel" Title="Rendez-vous">
+    <ScrollView><VerticalStackLayout Padding="20" Spacing="14">
+        <Label Text="RENDEZ-VOUS" Style="{StaticResource SectionTitle}" />
+        <Entry Text="{Binding Title}" Placeholder="Objet du rendez-vous" FontSize="20" />
+        <DatePicker Date="{Binding MeetingDate}" />
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="14" IsVisible="{Binding IsAllDay, Converter={StaticResource InverseBooleanConverter}}">
+            <VerticalStackLayout Spacing="6"><Label Text="Début" FontAttributes="Bold" FontSize="13" />
+                <Grid ColumnDefinitions="52,Auto,52,Auto,Auto" ColumnSpacing="3">
+                    <Entry Text="{Binding StartHourText}" Keyboard="Numeric" MaxLength="2" WidthRequest="52" FontSize="21" HorizontalTextAlignment="Center" Placeholder="09" />
+                    <Label Grid.Column="1" Text=":" FontSize="22" VerticalOptions="Center" />
+                    <Entry Grid.Column="2" Text="{Binding StartMinuteText}" Keyboard="Numeric" MaxLength="2" WidthRequest="52" FontSize="21" HorizontalTextAlignment="Center" Placeholder="00" />
+                    <Button Grid.Column="3" Text="−5" Clicked="OnStartMinusFiveClicked" Padding="5,2" FontSize="11" BackgroundColor="{StaticResource Gray200}" TextColor="{StaticResource Gray900}" />
+                    <Button Grid.Column="4" Text="+5" Clicked="OnStartPlusFiveClicked" Padding="5,2" FontSize="11" BackgroundColor="{StaticResource Gray200}" TextColor="{StaticResource Gray900}" />
+                </Grid>
+            </VerticalStackLayout>
+            <VerticalStackLayout Grid.Column="1" Spacing="6"><Label Text="Fin" FontAttributes="Bold" FontSize="13" />
+                <Grid ColumnDefinitions="52,Auto,52,Auto,Auto" ColumnSpacing="3">
+                    <Entry Text="{Binding EndHourText}" Keyboard="Numeric" MaxLength="2" WidthRequest="52" FontSize="21" HorizontalTextAlignment="Center" Placeholder="10" />
+                    <Label Grid.Column="1" Text=":" FontSize="22" VerticalOptions="Center" />
+                    <Entry Grid.Column="2" Text="{Binding EndMinuteText}" Keyboard="Numeric" MaxLength="2" WidthRequest="52" FontSize="21" HorizontalTextAlignment="Center" Placeholder="00" />
+                    <Button Grid.Column="3" Text="−5" Clicked="OnEndMinusFiveClicked" Padding="5,2" FontSize="11" BackgroundColor="{StaticResource Gray200}" TextColor="{StaticResource Gray900}" />
+                    <Button Grid.Column="4" Text="+5" Clicked="OnEndPlusFiveClicked" Padding="5,2" FontSize="11" BackgroundColor="{StaticResource Gray200}" TextColor="{StaticResource Gray900}" />
+                </Grid>
+            </VerticalStackLayout>
+        </Grid>
+        <Label Text="Heure au format 24 h · saisie directe ou ajustement par pas de 5 minutes." FontSize="11" TextColor="{StaticResource Gray500}" IsVisible="{Binding IsAllDay, Converter={StaticResource InverseBooleanConverter}}" />
+        <HorizontalStackLayout Spacing="10"><CheckBox IsChecked="{Binding IsAllDay}" /><Label Text="Toute la journée" VerticalOptions="Center" /></HorizontalStackLayout>
+        <Border Padding="12" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 12"><VerticalStackLayout Spacing="8">
+            <HorizontalStackLayout Spacing="10"><CheckBox IsChecked="{Binding ReminderEnabled}" /><VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                <Label Text="Me notifier avant le rendez-vous" FontAttributes="Bold" />
+                <Label Text="Activé par défaut pour chaque nouveau rendez-vous." FontSize="11" TextColor="{StaticResource Gray500}" />
+            </VerticalStackLayout></HorizontalStackLayout>
+            <Picker Title="Délai du rappel" ItemsSource="{Binding ReminderOptions}" SelectedItem="{Binding ReminderLeadTimeLabel}" IsVisible="{Binding IsReminderDelayVisible}" />
+        </VerticalStackLayout></Border>
+        <Picker Title="Associer à un contact (facultatif)" ItemsSource="{Binding Contacts}" ItemDisplayBinding="{Binding FullName}" SelectedItem="{Binding SelectedContact}" />
+        <Button Text="Retirer le contact" Clicked="OnClearContactClicked" IsVisible="{Binding HasSelectedContact}" BackgroundColor="Transparent" TextColor="{StaticResource Primary}" HorizontalOptions="Start" />
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8"><Entry Text="{Binding Location}" Placeholder="Lieu (facultatif)" /><Button Grid.Column="1" Text="Carte" Clicked="OnOpenLocationClicked" IsVisible="{Binding Location, Converter={StaticResource StringNotEmptyConverter}}" /></Grid>
+        <Editor Text="{Binding Notes}" Placeholder="Notes" AutoSize="TextChanges" MinimumHeightRequest="100" />
+        <Picker Title="Statut" ItemsSource="{Binding StatusOptions}" SelectedItem="{Binding StatusLabel}" />
+        <Label Text="{Binding ErrorMessage}" TextColor="#C62828" IsVisible="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyConverter}}" />
+        <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="10"><Button Text="Annuler" Clicked="OnCancelClicked" BackgroundColor="{StaticResource Gray200}" TextColor="{StaticResource Gray900}" /><Button Grid.Column="1" Text="Enregistrer" Clicked="OnSaveClicked" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}" /></Grid>
+        <Button Text="Supprimer le rendez-vous" Clicked="OnDeleteClicked" TextColor="#C62828" BackgroundColor="Transparent" IsVisible="{Binding IsExistingMeeting}" />
+    </VerticalStackLayout></ScrollView>
 </ContentPage>

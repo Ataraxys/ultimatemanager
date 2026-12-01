@@ -49,6 +49,11 @@ public partial class MeetingEditorPage : ContentPage
         }
     }
 
+    private void OnStartMinusFiveClicked(object? sender, EventArgs e) => _viewModel.AdjustStartMinutes(-5);
+    private void OnStartPlusFiveClicked(object? sender, EventArgs e) => _viewModel.AdjustStartMinutes(5);
+    private void OnEndMinusFiveClicked(object? sender, EventArgs e) => _viewModel.AdjustEndMinutes(-5);
+    private void OnEndPlusFiveClicked(object? sender, EventArgs e) => _viewModel.AdjustEndMinutes(5);
+
     private void OnClearContactClicked(object? sender, EventArgs e) =>
         _viewModel.SelectedContact = null;
 
