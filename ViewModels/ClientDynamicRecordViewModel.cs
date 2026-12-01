@@ -707,6 +707,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
                 OnPropertyChanged(nameof(IsSimpleEditing));
                 OnPropertyChanged(nameof(IsCheckboxEditing));
                 OnPropertyChanged(nameof(IsDateEditing));
+                OnPropertyChanged(nameof(IsDateSet));
                 OnPropertyChanged(nameof(IsDropdownEditing));
                 OnPropertyChanged(nameof(IsAddressEditing));
                 OnPropertyChanged(nameof(IsGeoPointEditing));
@@ -833,6 +834,19 @@ public sealed class DynamicRecordFieldItem : ObservableObject
             }
         }
     }
+    public bool IsDateSet
+    {
+        get => IsDate && hasSavedValue;
+        set
+        {
+            if (IsDate && hasSavedValue != value)
+            {
+                hasSavedValue = value;
+                OnPropertyChanged();
+                NotifyDisplayValueChanged();
+            }
+        }
+    }
     public DateTime DateValue
     {
         get => dateValue;
@@ -841,6 +855,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
             if (SetProperty(ref dateValue, value))
             {
                 hasSavedValue = true;
+                OnPropertyChanged(nameof(IsDateSet));
                 NotifyDisplayValueChanged();
             }
         }
@@ -928,16 +943,15 @@ public sealed class DynamicRecordFieldItem : ObservableObject
                 ? new GeoPointValue { Latitude = latitude, Longitude = longitude }
                 : null
         }),
-        FieldType.GeoPoint => _serializer.Serialize(new GeoPointValue
-        {
-            Latitude = ParseCoordinate(Latitude),
-            Longitude = ParseCoordinate(Longitude)
-        }),
+        FieldType.GeoPoint => TryGetCoordinates(out var geoLatitude, out var geoLongitude) &&
+                              geoLatitude is >= -90 and <= 90 && geoLongitude is >= -180 and <= 180
+            ? _serializer.Serialize(new GeoPointValue { Latitude = geoLatitude, Longitude = geoLongitude })
+            : string.Empty,
         FieldType.Comment => _serializer.Serialize(new CommentValue { Text = Value }),
         FieldType.Document => _serializer.Serialize(new DocumentValue { FilePath = DocumentPath, FileName = Path.GetFileName(DocumentPath) }),
         FieldType.Meetings => string.Empty,
         FieldType.Checkbox => JsonSerializer.Serialize(BooleanValue),
-        FieldType.Date => JsonSerializer.Serialize(DateValue),
+        FieldType.Date => hasSavedValue ? JsonSerializer.Serialize(DateValue) : string.Empty,
         _ => JsonSerializer.Serialize(Value)
     };
 
