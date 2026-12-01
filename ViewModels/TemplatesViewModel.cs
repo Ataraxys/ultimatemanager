@@ -63,6 +63,15 @@ public partial class TemplatesViewModel(IDynamicFormService formService, IAutoma
         return template.Template;
     }
 
+    public async Task<int> ApplyTemplateToAllClientsAsync(EntityTemplate template, CancellationToken cancellationToken = default)
+    {
+        if (template.OwnerClientId is not null)
+            throw new InvalidOperationException("Un modèle privé ne peut pas être propagé.");
+        var count = await _formService.ApplyTemplateToAllClientsAsync(template.Id, cancellationToken);
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+        return count;
+    }
+
     public async Task DeleteAsync(EntityTemplate template, CancellationToken cancellationToken = default)
     {
         await _formService.DeleteTemplateAsync(template.Id, cancellationToken);
