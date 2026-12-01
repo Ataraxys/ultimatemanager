@@ -90,7 +90,11 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
             var saved = await _viewModel.SaveEditingAsync();
             if (!saved)
             {
-                await DisplayAlertAsync("Enregistrement impossible", "Les modifications n’ont pas pu être enregistrées.", "OK");
+                await DisplayAlertAsync("Enregistrement impossible",
+                    string.IsNullOrWhiteSpace(_viewModel.ValidationError)
+                        ? "Les modifications n’ont pas pu être enregistrées."
+                        : _viewModel.ValidationError,
+                    "OK");
                 return;
             }
 
