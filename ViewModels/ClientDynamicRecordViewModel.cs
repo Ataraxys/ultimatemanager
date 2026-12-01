@@ -894,10 +894,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
 
     private string BuildGeoPointDisplayValue()
     {
-        var coordinates = new List<string>();
-        if (!string.IsNullOrWhiteSpace(Latitude)) coordinates.Add($"Latitude : {Latitude}");
-        if (!string.IsNullOrWhiteSpace(Longitude)) coordinates.Add($"Longitude : {Longitude}");
-        return string.Join(" | ", coordinates);
+        return string.Join(", ", new[] { Latitude, Longitude }.Where(item => !string.IsNullOrWhiteSpace(item)));
     }
 
     private static string GetStreetForEditing(AddressValue? value)
