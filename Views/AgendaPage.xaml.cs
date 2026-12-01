@@ -50,7 +50,7 @@ public partial class AgendaPage : ContentPage
         try
         {
             var viewModel = App.Services.GetRequiredService<MeetingEditorViewModel>();
-            var page = new MeetingEditorPage(viewModel, _viewModel.LoadAsync);
+            var page = new MeetingEditorPage(viewModel, () => _viewModel.LoadAsync());
             await viewModel.LoadAsync(meetingId, contactId);
             await Navigation.PushModalAsync(new NavigationPage(page));
         }
