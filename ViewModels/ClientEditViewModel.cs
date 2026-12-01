@@ -318,6 +318,16 @@ public partial class ClientEditViewModel(
     public DynamicRecordBlockItem? FindBlock(DynamicRecordFieldItem field) =>
         EditableDynamicBlocks.FirstOrDefault(block => block.Fields.Contains(field));
 
+    public Task CallDynamicFieldAsync(DynamicRecordFieldItem field)
+    {
+        if (!field.IsPhone || string.IsNullOrWhiteSpace(field.PhoneNumber)) return Task.CompletedTask;
+        var number = $"{field.CountryCode}{field.PhoneNumber}".Replace(" ", string.Empty);
+        return Launcher.Default.OpenAsync($"tel:{number}");
+    }
+
+    public Task OpenExternalFieldAsync(DynamicRecordFieldItem field) =>
+        _dynamicRecordViewModel.OpenExternalFieldAsync(field);
+
     public Task PickDynamicLocationAsync(DynamicRecordFieldItem field) =>
         _dynamicRecordViewModel.PickLocationAsync(field);
 
