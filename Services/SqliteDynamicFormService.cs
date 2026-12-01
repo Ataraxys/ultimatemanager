@@ -246,6 +246,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         if (existingRecord is not null)
         {
             await EnsureExistingRecordTemplateAsync(existingRecord, cancellationToken);
+            await EnsureMeetingsObjectAsync(existingRecord.TemplateId);
             return await GetTemplateAsync(existingRecord.TemplateId, cancellationToken)
                 ?? throw new InvalidOperationException("Le template de la fiche client n’a pas pu être restauré.");
         }
@@ -904,6 +905,33 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
     {
         if (string.IsNullOrWhiteSpace(json) || targetType == FieldType.Meetings)
             return string.Empty;
+
+        if (sourceType == FieldType.Address && targetType == FieldType.GeoPoint)
+        {
+            try
+            {
+                using var addressDocument = JsonDocument.Parse(json);
+                var location = addressDocument.RootElement.EnumerateObject()
+                    .FirstOrDefault(property => string.Equals(property.Name, "Location", StringComparison.OrdinalIgnoreCase));
+                if (location.Value.ValueKind == JsonValueKind.Object)
+                {
+                    var point = JsonSerializer.Deserialize<GeoPointValue>(location.Value.GetRawText(), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+                    return point is null ? string.Empty : JsonSerializer.Serialize(point, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+                }
+            }
+            catch (JsonException) { }
+            return string.Empty;
+        }
+
+        if (sourceType == FieldType.GeoPoint && targetType == FieldType.Address)
+        {
+            try
+            {
+                var point = JsonSerializer.Deserialize<GeoPointValue>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+                return point is null ? string.Empty : JsonSerializer.Serialize(new AddressValue { Location = point }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            }
+            catch (JsonException) { return string.Empty; }
+        }
 
         string text;
         try
