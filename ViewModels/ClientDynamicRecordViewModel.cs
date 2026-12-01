@@ -325,7 +325,7 @@ public sealed class ClientDynamicRecordViewModel(
     {
         if (field.IsEmail && !string.IsNullOrWhiteSpace(field.Value))
         {
-            await Launcher.Default.OpenAsync(new Uri($"mailto:{field.Value.Trim()}"));
+            await Launcher.Default.OpenAsync($"mailto:{field.Value.Trim()}");
             return;
         }
 
