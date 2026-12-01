@@ -573,6 +573,8 @@ public sealed class ClientDynamicRecordViewModel(
                     MeetingsContactId = _externalEntityId
                 }));
         Blocks.Add(item);
+        if (item.Fields.Any(field => field.IsMeetings))
+            await RefreshMeetingsAsync(_externalEntityId, cancellationToken);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
         return item;
     }
