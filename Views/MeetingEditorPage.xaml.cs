@@ -50,6 +50,14 @@ public partial class MeetingEditorPage : ContentPage
     private void OnClearContactClicked(object? sender, EventArgs e) =>
         _viewModel.SelectedContact = null;
 
+    private async void OnOpenLocationClicked(object? sender, EventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_viewModel.Location)) return;
+        var url = $"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString(_viewModel.Location)}";
+        try { await Launcher.Default.OpenAsync(url); }
+        catch (Exception exception) { await DisplayAlertAsync("Ouverture de la carte impossible", exception.Message, "OK"); }
+    }
+
     private async void OnDeleteClicked(object? sender, EventArgs e)
     {
         if (!await DisplayAlertAsync("Supprimer le rendez-vous", "Cette action est définitive.", "Supprimer", "Annuler"))
