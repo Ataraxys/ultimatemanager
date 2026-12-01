@@ -92,6 +92,9 @@ public partial class ClientDetailsViewModel(
         CurrentClient?.Country
     }.Where(value => !string.IsNullOrWhiteSpace(value)));
 
+    public Task RefreshMeetingsAsync(CancellationToken cancellationToken = default) =>
+        _dynamicRecordViewModel.RefreshMeetingsAsync(cancellationToken);
+
     public async Task LoadAsync(Guid id)
     {
         try
