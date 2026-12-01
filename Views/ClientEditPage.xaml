@@ -108,9 +108,10 @@
                                                         <Button Text="Ouvrir dans Google Maps" Clicked="OnOpenMapClicked" Padding="10,4" />
                                                     </HorizontalStackLayout>
                                                 </VerticalStackLayout>
-                                                <Grid IsVisible="{Binding IsDocument}" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                                    <Entry Text="{Binding DocumentPath}" IsReadOnly="True" Placeholder="Aucun document" />
+                                                <Grid IsVisible="{Binding IsDocument}" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                                                    <Entry Text="{Binding DisplayValue}" IsReadOnly="True" Placeholder="Aucun document" />
                                                     <Button Grid.Column="1" Text="Choisir" Clicked="OnPickDocumentClicked" />
+                                                    <Button Grid.Column="2" Text="Ouvrir" Clicked="OnOpenDocumentClicked" IsVisible="{Binding HasDocumentValue}" />
                                                 </Grid>
                                                 <VerticalStackLayout IsVisible="{Binding IsMeetings}" Spacing="8">
                                                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Meetings}" Spacing="6">
