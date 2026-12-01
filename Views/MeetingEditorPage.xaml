@@ -7,7 +7,7 @@
              Title="Rendez-vous">
     <ScrollView>
         <VerticalStackLayout Padding="20" Spacing="14">
-            <Label Text="RENDEZ-VOUS" Style="{StaticResource Eyebrow}" />
+            <Label Text="RENDEZ-VOUS" Style="{StaticResource SectionTitle}" />
             <Entry Text="{Binding Title}" Placeholder="Objet du rendez-vous" FontSize="20" />
             <DatePicker Date="{Binding MeetingDate}" />
             <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
