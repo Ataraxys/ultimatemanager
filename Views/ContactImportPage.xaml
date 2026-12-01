@@ -8,7 +8,7 @@
             <Label Text="Importer depuis le téléphone"
                    FontFamily="OpenSansSemibold"
                    FontSize="24" />
-            <Label Text="Choisissez les contacts à ajouter. Les noms, téléphones, emails et adresses disponibles seront repris."
+            <Label Text="Choisissez les contacts à ajouter. Les noms, numéros et emails disponibles seront repris dans la fiche."
                    FontSize="14"
                    TextColor="{StaticResource Gray500}" />
             <Button Text="Tout sélectionner / désélectionner"
@@ -23,7 +23,7 @@
                     <Label Text="Aucun contact importable trouvé."
                            HorizontalTextAlignment="Center"
                            TextColor="{StaticResource Gray500}" />
-                    <Label Text="Vérifiez l’autorisation d’accès aux contacts et la présence d’un numéro ou d’un email."
+                    <Label Text="Vérifiez l’autorisation d’accès aux contacts et la présence d’un nom."
                            FontSize="12"
                            HorizontalTextAlignment="Center"
                            TextColor="{StaticResource Gray500}" />
