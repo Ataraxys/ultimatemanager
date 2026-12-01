@@ -2,10 +2,11 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
  x:Class="UltimateManager.Views.ContactImportPage" Title="Importer des contacts"
  BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource OffBlack}}">
- <Grid Padding="22,18,22,24" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="16">
+ <Grid Padding="22,18,22,24" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="16">
   <VerticalStackLayout Spacing="6"><Label Text="IMPORTATION" Style="{StaticResource Eyebrow}"/><Label Text="Depuis votre téléphone" Style="{StaticResource PageTitle}"/><Label Text="Sélectionnez les personnes à ajouter à votre répertoire. Les informations disponibles seront reprises dans leur fiche." Style="{StaticResource MutedText}"/></VerticalStackLayout>
-  <Grid Grid.Row="1" ColumnDefinitions="*,Auto" VerticalOptions="Center"><Label Text="CONTACTS DISPONIBLES" Style="{StaticResource Eyebrow}" VerticalOptions="Center"/><Button Grid.Column="1" Text="Tout sélectionner" Clicked="OnToggleAllClicked" Style="{StaticResource QuietButton}"/></Grid>
-  <CollectionView x:Name="ContactsView" Grid.Row="2" ItemsSource="{Binding Contacts}">
+  <VerticalStackLayout Grid.Row="1" Spacing="6"><Label Text="MODÈLE DE FICHE" Style="{StaticResource Eyebrow}"/><Picker ItemsSource="{Binding AvailableTemplates}" ItemDisplayBinding="{Binding Name}" SelectedItem="{Binding SelectedTemplate, Mode=TwoWay}" Title="Choisir un modèle"/></VerticalStackLayout>
+  <Grid Grid.Row="2" ColumnDefinitions="*,Auto" VerticalOptions="Center"><Label Text="CONTACTS DISPONIBLES" Style="{StaticResource Eyebrow}" VerticalOptions="Center"/><Button Grid.Column="1" Text="Tout sélectionner" Clicked="OnToggleAllClicked" Style="{StaticResource QuietButton}"/></Grid>
+  <CollectionView x:Name="ContactsView" Grid.Row="3" ItemsSource="{Binding Contacts}">
    <CollectionView.EmptyView><VerticalStackLayout Spacing="8" HorizontalOptions="Center" VerticalOptions="Center">
     <Label Text="Aucun contact importable trouvé." FontFamily="OpenSansSemibold" FontSize="17" HorizontalTextAlignment="Center"/>
     <Label Text="Vérifiez l’autorisation d’accès aux contacts." Style="{StaticResource MutedText}" HorizontalTextAlignment="Center"/>
@@ -17,6 +18,6 @@
     </Grid></Border>
    </DataTemplate></CollectionView.ItemTemplate>
   </CollectionView>
-  <Button Grid.Row="3" Text="Importer la sélection" Clicked="OnImportClicked" IsEnabled="{Binding IsNotBusy}"/>
+  <Button Grid.Row="4" Text="Importer la sélection" Clicked="OnImportClicked" IsEnabled="{Binding IsNotBusy}"/>
  </Grid>
 </ContentPage>
