@@ -64,9 +64,19 @@ internal sealed class DynamicFormServiceStub : IDynamicFormService
     public Task SetDefaultTemplateAsync(Guid templateId, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task DeleteTemplateAsync(Guid templateId, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task<int> ApplyTemplateToAllClientsAsync(Guid templateId, CancellationToken cancellationToken = default) => Task.FromResult(0);
+    public Task<int> ApplyTemplateToClientsAsync(Guid templateId, IReadOnlyCollection<Guid> clientIds, CancellationToken cancellationToken = default) => Task.FromResult(clientIds.Count);
 
     public Task<BlockDefinition> AddBlockAsync(Guid templateId, string name, CancellationToken cancellationToken = default) =>
         Task.FromResult(new BlockDefinition());
+
+    public Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<BlockTemplateDefinition>>([]);
+    public Task<BlockTemplateDefinition?> GetBlockTemplateAsync(Guid blockTemplateId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<BlockTemplateDefinition?>(null);
+    public Task<BlockTemplateDefinition> SaveBlockTemplateAsync(string name, string blockName, IReadOnlyList<FieldDefinition> fields, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new BlockTemplateDefinition());
+    public Task<BlockDefinitionModel> AddBlockFromTemplateAsync(Guid templateId, Guid blockTemplateId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new BlockDefinitionModel { Block = new BlockDefinition(), Fields = [] });
 
     public Task<FieldDefinition> AddFieldAsync(Guid blockId, string label, FieldType fieldType, CancellationToken cancellationToken = default) =>
         Task.FromResult(new FieldDefinition());
