@@ -63,6 +63,7 @@ internal sealed class DynamicFormServiceStub : IDynamicFormService
 
     public Task SetDefaultTemplateAsync(Guid templateId, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task DeleteTemplateAsync(Guid templateId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task<int> ApplyTemplateToAllClientsAsync(Guid templateId, CancellationToken cancellationToken = default) => Task.FromResult(0);
 
     public Task<BlockDefinition> AddBlockAsync(Guid templateId, string name, CancellationToken cancellationToken = default) =>
         Task.FromResult(new BlockDefinition());
