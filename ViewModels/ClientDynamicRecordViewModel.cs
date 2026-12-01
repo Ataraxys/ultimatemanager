@@ -269,6 +269,16 @@ public sealed class ClientDynamicRecordViewModel(
         }
     }
 
+    public string ValidateRequiredFields()
+    {
+        foreach (var field in Blocks.SelectMany(block => block.Fields))
+        {
+            if (field.IsRequired && !field.HasRequiredValue)
+                return $"Le champ « {field.Label} » est obligatoire.";
+        }
+        return string.Empty;
+    }
+
     public async Task<bool> SaveAsync(
         CancellationToken cancellationToken = default,
         bool persistAllValues = false)
@@ -732,10 +742,35 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     public bool IsGeoPointEditing => IsGeoPoint && IsEditing;
     public bool IsDocument => FieldType == FieldType.Document;
     public bool IsMeetings => FieldType == FieldType.Meetings;
+    public bool IsRequired => Definition.IsRequired;
+    public Keyboard InputKeyboard => FieldType switch
+    {
+        FieldType.Number => Keyboard.Numeric,
+        FieldType.Email => Keyboard.Email,
+        FieldType.Url => Keyboard.Url,
+        _ => Keyboard.Default
+    };
+    public bool HasDocumentValue => IsDocument && !string.IsNullOrWhiteSpace(DocumentPath);
+    public bool IsDocumentReadOnly => IsDocument && !IsEditing;
     public bool HasMeetings => Meetings.Count > 0;
     public ObservableCollection<Meeting> Meetings { get; } = [];
     public Guid MeetingsContactId { get => meetingsContactId; set => SetProperty(ref meetingsContactId, value); }
     public void OnMeetingsChanged() => OnPropertyChanged(nameof(HasMeetings));
+
+    public bool HasRequiredValue => FieldType switch
+    {
+        FieldType.ShortText or FieldType.LongText or FieldType.Email or FieldType.Url or FieldType.Dropdown or FieldType.Comment =>
+            !string.IsNullOrWhiteSpace(Value),
+        FieldType.Number => decimal.TryParse(Value, NumberStyles.Number, CultureInfo.CurrentCulture, out _) ||
+                            decimal.TryParse(Value, NumberStyles.Number, CultureInfo.InvariantCulture, out _),
+        FieldType.Phone => !string.IsNullOrWhiteSpace(PhoneNumber),
+        FieldType.Address => !string.IsNullOrWhiteSpace(Address),
+        FieldType.GeoPoint => TryGetCoordinates(out var lat, out var lon) && lat is >= -90 and <= 90 && lon is >= -180 and <= 180,
+        FieldType.Document => HasDocumentValue,
+        FieldType.Meetings => HasMeetings,
+        FieldType.Date or FieldType.Checkbox => hasSavedValue,
+        _ => false
+    };
     public bool IsDocumentEditing => IsDocument && IsEditing;
     public bool HasMapAction => IsAddress || IsGeoPoint;
     public bool HasPhoneValue => IsPhone && !string.IsNullOrWhiteSpace(PhoneNumber);
@@ -746,7 +781,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         FieldType.Address => BuildAddressDisplayValue(),
         FieldType.GeoPoint => BuildGeoPointDisplayValue(),
         FieldType.Document => Path.GetFileName(DocumentPath),
-        FieldType.Meetings => HasMeetings ? $\"{Meetings.Count} rendez-vous\" : string.Empty,
+        FieldType.Meetings => HasMeetings ? $"{Meetings.Count} rendez-vous" : string.Empty,
         FieldType.Checkbox => hasSavedValue ? BooleanValue ? "Oui" : "Non" : string.Empty,
         FieldType.Date => hasSavedValue ? DateValue.ToString("d", CultureInfo.CurrentCulture) : string.Empty,
         _ => Value
