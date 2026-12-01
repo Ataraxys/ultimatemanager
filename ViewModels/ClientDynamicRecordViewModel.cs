@@ -946,7 +946,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
             if (string.Equals(property.Name, "Location", StringComparison.OrdinalIgnoreCase) &&
                 property.Value.ValueKind == JsonValueKind.Object)
             {
-                location = JsonSerializer.Deserialize<GeoPointValue>(property.Value.GetRawText());
+                location = _serializer.Deserialize<GeoPointValue>(property.Value.GetRawText());
                 break;
             }
         }
