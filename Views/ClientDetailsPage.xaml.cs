@@ -70,7 +70,8 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         }
         else if (_loadedClientId != Guid.Empty)
         {
-            await _viewModel.RefreshMeetingsAsync();
+            try { await _viewModel.RefreshMeetingsAsync(); }
+            catch (Exception exception) { await DisplayAlertAsync("Actualisation impossible", exception.Message, "OK"); }
         }
     }
 
