@@ -16,7 +16,7 @@ public sealed class LocalMeetingReminderService : IMeetingReminderService
 
         var notificationId = GetNotificationId(meeting.Id);
         await LocalNotificationCenter.Current.Cancel(notificationId);
-        if (!meeting.ReminderEnabled || meeting.Status == MeetingStatus.Cancelled)
+        if (!meeting.ReminderEnabled || meeting.Status != MeetingStatus.Planned)
             return true;
 
         var reminderAt = meeting.StartAt.AddMinutes(-Math.Max(1, meeting.ReminderMinutesBefore));

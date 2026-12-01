@@ -150,9 +150,10 @@ public partial class MeetingEditorViewModel(
         if (_meetingId == Guid.Empty) return;
         ErrorMessage = string.Empty;
         await _meetingService.DeleteAsync(_meetingId, cancellationToken);
-        await _reminderService.CancelAsync(_meetingId, cancellationToken);
+        try { await _reminderService.CancelAsync(_meetingId, cancellationToken); }
+        catch (Exception exception) { AppendWarning($"Le rendez-vous est supprimé, mais son rappel n’a pas pu être annulé : {exception.Message}"); }
         try { await _backupService.SaveAfterChangeAsync(cancellationToken); }
-        catch (Exception exception) { ErrorMessage = $"Le rendez-vous est supprimé, mais la sauvegarde automatique a échoué : {exception.Message}"; }
+        catch (Exception exception) { AppendWarning($"Le rendez-vous est supprimé, mais la sauvegarde automatique a échoué : {exception.Message}"); }
     }
 
     private bool TryGetTime(bool isStart, out TimeSpan time)
