@@ -54,7 +54,8 @@ public partial class ContactImportPage : ContentPage
             if (!_templatesLoaded)
             {
                 var templates = await _dynamicFormService.GetTemplatesAsync();
-                foreach (var template in templates) AvailableTemplates.Add(template.Template);
+                foreach (var template in templates.Where(item => string.Equals(item.Template.EntityType, "Client", StringComparison.OrdinalIgnoreCase)))
+                    AvailableTemplates.Add(template.Template);
                 SelectedTemplate = AvailableTemplates.FirstOrDefault(template => template.IsSystem) ?? AvailableTemplates.FirstOrDefault();
                 _templatesLoaded = true;
             }
