@@ -22,21 +22,23 @@
    </CollectionView.EmptyView>
    <CollectionView.ItemTemplate>
     <DataTemplate x:DataType="models:EntityTemplate">
-     <SwipeView Margin="0,0,0,10">
+     <SwipeView Margin="0,0,0,10" IsEnabled="{Binding IsSystem, Converter={StaticResource InverseBooleanConverter}}">
       <SwipeView.RightItems>
        <SwipeItems><SwipeItem Text="Supprimer" BackgroundColor="#B84C4C" Invoked="OnDeleteClicked"/></SwipeItems>
       </SwipeView.RightItems>
       <Border Style="{StaticResource CardBorder}" Padding="16">
        <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnTemplateTapped"/></Border.GestureRecognizers>
-       <Grid ColumnDefinitions="42,*,Auto" ColumnSpacing="12">
+       <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="42,*,Auto" ColumnSpacing="12" RowSpacing="10">
         <Border WidthRequest="42" HeightRequest="42" BackgroundColor="{StaticResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 14">
          <Label Text="▤" FontSize="20" TextColor="{StaticResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/>
         </Border>
         <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
          <Label Text="{Binding Name}" FontFamily="OpenSansSemibold" FontSize="16"/>
          <Label Text="{Binding EntityType}" Style="{StaticResource MutedText}"/>
+         <Label Text="Modèle intégré · Verrouillé" TextColor="{StaticResource Gray500}" FontSize="11" IsVisible="{Binding IsSystem}"/>
         </VerticalStackLayout>
-        <Label Grid.Column="2" Text="›" FontSize="26" TextColor="{StaticResource Gray400}" VerticalOptions="Center"/>
+        <Label Grid.Column="2" Text="{Binding IsSystem, Converter={StaticResource BooleanToStringConverter}, ConverterParameter='🔒'}" FontSize="18" TextColor="{StaticResource Gray400}" VerticalOptions="Center"/>
+        <Button Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="Propager à tous les clients" Clicked="OnApplyToAllClicked" Style="{StaticResource QuietButton}" HorizontalOptions="End"/>
        </Grid>
       </Border>
      </SwipeView>
