@@ -14,13 +14,15 @@
             <Button Grid.Column="2" Text="Aujourd’hui" Clicked="OnTodayClicked" Padding="10,4" />
             <Button Grid.Column="3" Text="›" Clicked="OnNextDayClicked" Padding="12,4" />
         </Grid>
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
             <VerticalStackLayout Spacing="2">
                 <Label Text="{Binding DaySummary}" FontAttributes="Bold" FontSize="18" />
-                <Label Text="Les rendez-vous sont conservés même sans contact associé." FontSize="12"
+                <Label Text="Les rendez-vous restent indépendants des fiches contacts." FontSize="12"
                        TextColor="{StaticResource Gray500}" />
             </VerticalStackLayout>
-            <Button Grid.Column="1" Text="+ Rendez-vous" Clicked="OnAddMeetingClicked" />
+            <Picker Grid.Column="1" Title="Vue" WidthRequest="105" ItemsSource="{Binding ViewModes}"
+                    SelectedItem="{Binding SelectedViewMode}" SelectedIndexChanged="OnViewModeChanged" />
+            <Button Grid.Column="2" Text="+ Rendez-vous" Clicked="OnAddMeetingClicked" />
         </Grid>
         <CollectionView Grid.Row="2" ItemsSource="{Binding Meetings}" SelectionMode="None">
             <CollectionView.EmptyView>
