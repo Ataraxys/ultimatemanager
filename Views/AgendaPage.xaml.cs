@@ -18,22 +18,35 @@ public partial class AgendaPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        await _viewModel.LoadAsync();
+        await RefreshAgendaAsync();
     }
 
     private async void OnPreviousDayClicked(object? sender, EventArgs e) =>
-        await _viewModel.MoveDayAsync(-1);
+        await MoveDayAsync(-1);
 
     private async void OnNextDayClicked(object? sender, EventArgs e) =>
-        await _viewModel.MoveDayAsync(1);
+        await MoveDayAsync(1);
 
     private async void OnTodayClicked(object? sender, EventArgs e) =>
-        await _viewModel.GoToTodayAsync();
+        try { await _viewModel.GoToTodayAsync(); }
+        catch (Exception exception) { await DisplayAlertAsync("Agenda indisponible", exception.Message, "OK"); }
 
     private async void OnDateSelected(object? sender, DateChangedEventArgs e)
     {
         _viewModel.SelectedDate = e.NewDate;
-        await _viewModel.LoadAsync();
+        await RefreshAgendaAsync();
+    }
+
+    private async Task RefreshAgendaAsync()
+    {
+        try { await _viewModel.LoadAsync(); }
+        catch (Exception exception) { await DisplayAlertAsync("Agenda indisponible", exception.Message, "OK"); }
+    }
+
+    private async Task MoveDayAsync(int offset)
+    {
+        try { await _viewModel.MoveDayAsync(offset); }
+        catch (Exception exception) { await DisplayAlertAsync("Agenda indisponible", exception.Message, "OK"); }
     }
 
     private async void OnAddMeetingClicked(object? sender, EventArgs e) =>
