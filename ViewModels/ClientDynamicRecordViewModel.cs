@@ -407,7 +407,8 @@ public sealed class ClientDynamicRecordViewModel(
                 BlockDefinitionId = block.BlockDefinitionId,
                 Label = label?.Trim() ?? string.Empty,
                 FieldType = fieldType,
-                DisplayOrder = block.Fields.Count
+                DisplayOrder = block.Fields.Count,
+                OptionsJson = fieldType == FieldType.Dropdown ? JsonSerializer.Serialize(new[] { "Option 1", "Option 2" }) : "[]"
             };
             block.Fields.Add(new DynamicRecordFieldItem(definition, null, _serializer));
             return;
@@ -418,6 +419,11 @@ public sealed class ClientDynamicRecordViewModel(
             label?.Trim() ?? string.Empty,
             fieldType,
             cancellationToken);
+        if (fieldType == FieldType.Dropdown)
+        {
+            field.OptionsJson = JsonSerializer.Serialize(new[] { "Option 1", "Option 2" });
+            await _formService.UpdateFieldAsync(field, cancellationToken);
+        }
         block.Fields.Add(new DynamicRecordFieldItem(field, null, _serializer));
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
@@ -456,6 +462,36 @@ public sealed class ClientDynamicRecordViewModel(
     public Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(
         CancellationToken cancellationToken = default) =>
         _formService.GetBlockTemplatesAsync(cancellationToken);
+
+    public async Task UpdateFieldOptionsAsync(
+        DynamicRecordFieldItem field,
+        string optionsText,
+        CancellationToken cancellationToken = default)
+    {
+        if (!field.IsDropdown) return;
+        var options = optionsText.Split([';', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(option => !string.IsNullOrWhiteSpace(option))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (options.Count < 2)
+            throw new InvalidOperationException("Une liste déroulante doit contenir au moins deux options.");
+
+        field.SetOptions(options);
+        if (!_isDraft)
+            await _formService.UpdateFieldAsync(field.Definition, cancellationToken);
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
+
+    public async Task UpdateFieldRequiredAsync(
+        DynamicRecordFieldItem field,
+        bool isRequired,
+        CancellationToken cancellationToken = default)
+    {
+        field.IsRequired = isRequired;
+        if (!_isDraft)
+            await _formService.UpdateFieldAsync(field.Definition, cancellationToken);
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
 
     public async Task<DynamicRecordBlockItem> AddBlockFromTemplateAsync(
         Guid blockTemplateId,
@@ -685,7 +721,8 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         Definition = definition;
         _serializer = serializer;
         label = definition.Label;
-        Options = DeserializeOptions(definition.OptionsJson);
+        Options = new ObservableCollection<string>(DeserializeOptions(definition.OptionsJson));
+        optionsText = string.Join("; ", Options);
         LoadValue(savedValue?.ValueJson);
     }
 
@@ -720,7 +757,22 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         }
     }
     public FieldType FieldType => Definition.FieldType;
-    public IReadOnlyList<string> Options { get; }
+    public ObservableCollection<string> Options { get; }
+    private string optionsText = string.Empty;
+    public string OptionsText { get => optionsText; set => SetProperty(ref optionsText, value); }
+    public bool IsRequired
+    {
+        get => Definition.IsRequired;
+        set => SetProperty(Definition.IsRequired, value, Definition, (item, required) => item.IsRequired = required);
+    }
+
+    public void SetOptions(IReadOnlyList<string> options)
+    {
+        Options.Clear();
+        foreach (var option in options) Options.Add(option);
+        Definition.OptionsJson = JsonSerializer.Serialize(options);
+        OptionsText = string.Join("; ", options);
+    }
     public bool IsLongText => FieldType is FieldType.LongText or FieldType.Comment;
     public bool IsLongTextEditing => IsLongText && IsEditing;
     public bool IsSimple => !IsLongText && !IsCheckbox && !IsDate && !IsDropdown && !IsPhone && !IsAddress && !IsGeoPoint && !IsDocument && !IsMeetings;
