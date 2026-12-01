@@ -40,7 +40,10 @@
         </VerticalStackLayout>
         <Label Grid.Column="2" Text="›" FontSize="26" TextColor="{StaticResource Gray400}" VerticalOptions="Center" IsVisible="{Binding IsSystem, Converter={StaticResource InverseBooleanConverter}}"/>
         <Label Grid.Column="2" Text="🔒" FontSize="18" TextColor="{StaticResource Gray400}" VerticalOptions="Center" IsVisible="{Binding IsSystem}"/>
-        <Button Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="Propager à tous les clients" Clicked="OnApplyToAllClicked" Style="{StaticResource QuietButton}" HorizontalOptions="End"/>
+        <HorizontalStackLayout Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Spacing="8" HorizontalOptions="End">
+         <Button Text="Choisir les contacts" Clicked="OnApplyToSelectedClicked" Style="{StaticResource QuietButton}" Padding="10,6"/>
+         <Button Text="Tous les clients" Clicked="OnApplyToAllClicked" Style="{StaticResource QuietButton}" Padding="10,6"/>
+        </HorizontalStackLayout>
        </Grid>
       </Border>
      </SwipeView>
