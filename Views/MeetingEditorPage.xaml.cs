@@ -17,19 +17,33 @@ public partial class MeetingEditorPage : ContentPage
 
     private async void OnSaveClicked(object? sender, EventArgs e)
     {
-        var conflicts = await _viewModel.GetConflictsAsync();
-        if (conflicts.Count > 0)
+        try
         {
-            var details = string.Join("\\n", conflicts.Take(4).Select(item => $"• {item.Title} — {item.DateDisplay} ({item.TimeDisplay})"));
-            var message = $"Ce rendez-vous chevauche {conflicts.Count} autre(s) rendez-vous :\\n{details}\\n\\nSouhaitez-vous l’enregistrer quand même ?";
-            if (!await DisplayAlertAsync("Conflit d’agenda", message, "Enregistrer quand même", "Modifier"))
-                return;
-        }
+            var conflicts = await _viewModel.GetConflictsAsync();
+            if (conflicts.Count > 0)
+            {
+                var details = string.Join("\\n", conflicts.Take(4).Select(item => $"• {item.Title} — {item.DateDisplay} ({item.TimeDisplay})"));
+                var message = $"Ce rendez-vous chevauche {conflicts.Count} autre(s) rendez-vous :\\n{details}\\n\\nSouhaitez-vous l’enregistrer quand même ?";
+                if (!await DisplayAlertAsync("Conflit d’agenda", message, "Enregistrer quand même", "Modifier"))
+                    return;
+            }
 
-        if (await _viewModel.SaveAsync())
+            if (await _viewModel.SaveAsync())
+            {
+                if (_onChanged is not null)
+                {
+                    try { await _onChanged(); }
+                    catch (Exception refreshException)
+                    {
+                        await DisplayAlertAsync("Rendez-vous enregistré", $"L’actualisation de l’affichage a échoué : {refreshException.Message}", "OK");
+                    }
+                }
+                await Navigation.PopModalAsync();
+            }
+        }
+        catch (Exception exception)
         {
-            if (_onChanged is not null) await _onChanged();
-            await Navigation.PopModalAsync();
+            await DisplayAlertAsync("Enregistrement impossible", exception.Message, "OK");
         }
     }
 
