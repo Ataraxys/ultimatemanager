@@ -336,6 +336,12 @@ public partial class ClientEditViewModel(
     public Task SaveBlockAsTemplateAsync(DynamicRecordBlockItem block, string name, CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.SaveBlockAsTemplateAsync(block, name, cancellationToken);
 
+    public Task UpdateFieldOptionsAsync(DynamicRecordFieldItem field, string optionsText, CancellationToken cancellationToken = default) =>
+        _dynamicRecordViewModel.UpdateFieldOptionsAsync(field, optionsText, cancellationToken);
+
+    public Task UpdateFieldRequiredAsync(DynamicRecordFieldItem field, bool isRequired, CancellationToken cancellationToken = default) =>
+        _dynamicRecordViewModel.UpdateFieldRequiredAsync(field, isRequired, cancellationToken);
+
     public Task AddFieldAsync(DynamicRecordBlockItem block, FieldType fieldType, string? label, CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.AddFieldAsync(block, fieldType, label, cancellationToken);
 
