@@ -9,17 +9,13 @@
     <ScrollView>
         <VerticalStackLayout Padding="20,16,20,28" Spacing="16">
             <VerticalStackLayout Spacing="8">
-                <Label Text="Identifier le client" Style="{StaticResource SectionTitle}" />
-                <Entry Text="{Binding FirstName}" Placeholder="Prénom *" ReturnType="Next" />
-                <Label Text="{Binding FirstNameError}"
-                       IsVisible="{Binding FirstNameError, Converter={StaticResource StringNotEmptyConverter}}"
+                <Label Text="Identité" Style="{StaticResource SectionTitle}" />
+                <Entry Text="{Binding Identity}" Placeholder="Nom, prénom, entreprise…" ReturnType="Next" />
+                <Label Text="{Binding IdentityError}"
+                       IsVisible="{Binding IdentityError, Converter={StaticResource StringNotEmptyConverter}}"
                        TextColor="#C62828"
                        FontSize="12" />
-                <Entry Text="{Binding LastName}" Placeholder="Nom (facultatif)" ReturnType="Next" />
-                <Label Text="{Binding LastNameError}"
-                       IsVisible="{Binding LastNameError, Converter={StaticResource StringNotEmptyConverter}}"
-                       TextColor="#C62828"
-                       FontSize="12" />
+                <Entry Text="{Binding TagsText}" Placeholder="Tags (séparés par des virgules)" ReturnType="Done" />
             </VerticalStackLayout>
 
             <VerticalStackLayout IsVisible="{Binding IsNewClient}" Spacing="8">
