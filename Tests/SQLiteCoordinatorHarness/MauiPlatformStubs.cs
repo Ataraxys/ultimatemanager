@@ -38,3 +38,15 @@ namespace Microsoft.Maui.ApplicationModel
         public Task SetTextAsync(string text) => Task.CompletedTask;
     }
 }
+
+
+namespace Microsoft.Maui.Controls
+{
+    public sealed class Keyboard
+    {
+        public static Keyboard Default { get; } = new();
+        public static Keyboard Numeric { get; } = new();
+        public static Keyboard Email { get; } = new();
+        public static Keyboard Url { get; } = new();
+    }
+}
