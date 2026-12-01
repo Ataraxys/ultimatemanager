@@ -505,7 +505,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var oldTemplate = connection.Find<EntityTemplate>(record.TemplateId);
-                if (oldTemplate is null || oldTemplate.IsSystem) continue;
+                if (oldTemplate is null) continue;
                 var oldBlocks = connection.Table<BlockDefinition>().Where(block => block.TemplateId == oldTemplate.Id).ToList();
                 var oldFields = oldBlocks.SelectMany(block => connection.Table<FieldDefinition>().Where(field => field.BlockDefinitionId == block.Id).ToList()).ToList();
                 var oldValues = connection.Table<FieldValue>().Where(value => value.EntityRecordId == record.Id).ToList();
