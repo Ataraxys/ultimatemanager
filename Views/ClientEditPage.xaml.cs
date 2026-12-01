@@ -342,7 +342,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async Task OpenMeetingEditorAsync(Guid? meetingId)
     {
-        if (_viewModel.ClientId == Guid.Empty)
+        if (_viewModel.IsNewClient)
         {
             await DisplayAlertAsync("Contact non enregistré", "Enregistrez d’abord le contact avant de lui ajouter un rendez-vous.", "OK");
             return;
