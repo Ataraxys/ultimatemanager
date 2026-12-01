@@ -87,17 +87,15 @@ public partial class ClientEditViewModel(
         ? string.Empty
         : _templatePreviews.GetValueOrDefault(SelectedTemplate.Id, "Aucun champ défini");
 
-    public string? FirstNameError => GetErrors(nameof(FirstName)).FirstOrDefault()?.ErrorMessage;
-
-    public string? LastNameError => GetErrors(nameof(LastName)).FirstOrDefault()?.ErrorMessage;
+    public string? IdentityError => GetErrors(nameof(Identity)).FirstOrDefault()?.ErrorMessage;
 
     [ObservableProperty]
     [NotifyDataErrorInfo]
-    [Required(ErrorMessage = "Le prénom est obligatoire.")]
-    private string firstName = string.Empty;
+    [Required(ErrorMessage = "L’identité est obligatoire.")]
+    private string identity = string.Empty;
 
     [ObservableProperty]
-    private string lastName = string.Empty;
+    private string tagsText = string.Empty;
 
     [ObservableProperty]
     private string phoneNumber = string.Empty;
@@ -139,8 +137,8 @@ public partial class ClientEditViewModel(
         _sourceTemplateId = Guid.Empty;
         _templateSelectionLoaded = false;
 
-        FirstName = client?.FirstName ?? string.Empty;
-        LastName = client?.LastName ?? string.Empty;
+        Identity = client?.FullName ?? string.Empty;
+        TagsText = string.Join(", ", ParseTags(client?.TagsJson));
         PhoneNumber = client?.PhoneNumber ?? string.Empty;
         Email = client?.Email;
         Address = client?.Address ?? string.Empty;
@@ -155,8 +153,7 @@ public partial class ClientEditViewModel(
         OnPropertyChanged(nameof(IsNewClient));
         OnPropertyChanged(nameof(IsStructureEditing));
         OnPropertyChanged(nameof(ClientId));
-        OnPropertyChanged(nameof(FirstNameError));
-        OnPropertyChanged(nameof(LastNameError));
+        OnPropertyChanged(nameof(IdentityError));
         OnPropertyChanged(nameof(IsTemplateSelectionLoaded));
     }
 
@@ -354,11 +351,10 @@ public partial class ClientEditViewModel(
 
     public bool ValidateForSave()
     {
-        FirstName = FirstName.Trim();
-        LastName = LastName.Trim();
+        Identity = Identity.Trim();
+        TagsText = string.Join(", ", ParseTags(TagsText));
         ValidateAllProperties();
-        OnPropertyChanged(nameof(FirstNameError));
-        OnPropertyChanged(nameof(LastNameError));
+        OnPropertyChanged(nameof(IdentityError));
         return !HasErrors &&
                TryParseCoordinate(Latitude, out _) &&
                TryParseCoordinate(Longitude, out _);
@@ -432,8 +428,10 @@ public partial class ClientEditViewModel(
     private Client CreateClient(double? latitude, double? longitude) => new()
     {
         Id = _clientId,
-        FirstName = FirstName.Trim(),
-        LastName = LastName.Trim(),
+        Identity = Identity.Trim(),
+        FirstName = Identity.Trim(),
+        LastName = string.Empty,
+        TagsJson = System.Text.Json.JsonSerializer.Serialize(ParseTags(TagsText)),
         PhoneNumber = PhoneNumber.Trim(),
         Email = string.IsNullOrWhiteSpace(Email) ? null : Email.Trim(),
         Address = Address.Trim(),
@@ -446,6 +444,30 @@ public partial class ClientEditViewModel(
         CreatedAt = _createdAt,
         UpdatedAt = DateTime.UtcNow
     };
+
+    private static List<string> ParseTags(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return [];
+        try
+        {
+            if (value.TrimStart().StartsWith("[", StringComparison.Ordinal))
+            {
+                return (System.Text.Json.JsonSerializer.Deserialize<List<string>>(value) ?? [])
+                    .Where(tag => !string.IsNullOrWhiteSpace(tag))
+                    .Select(tag => tag.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+            }
+        }
+        catch (System.Text.Json.JsonException)
+        {
+        }
+
+        return value.Split([',', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(tag => !string.IsNullOrWhiteSpace(tag))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
 
     private static bool TryParseCoordinate(string? value, out double? coordinate)
     {
