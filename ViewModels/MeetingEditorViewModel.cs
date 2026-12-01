@@ -17,7 +17,7 @@ public partial class MeetingEditorViewModel(
     private DateTime _createdAt;
 
     public ObservableCollection<Client> Contacts { get; } = [];
-    public IReadOnlyList<MeetingStatus> Statuses { get; } = Enum.GetValues<MeetingStatus>();
+    public IReadOnlyList<string> StatusOptions { get; } = ["Prévu", "Terminé", "Annulé"];
 
     [ObservableProperty] private string title = string.Empty;
     [ObservableProperty] private DateTime meetingDate = DateTime.Today;
@@ -27,7 +27,23 @@ public partial class MeetingEditorViewModel(
     [ObservableProperty] private string location = string.Empty;
     [ObservableProperty] private string notes = string.Empty;
     [ObservableProperty] private Client? selectedContact;
-    [ObservableProperty] private MeetingStatus status = MeetingStatus.Planned;
+    [ObservableProperty] private string statusLabel = "Prévu";
+
+    public MeetingStatus Status
+    {
+        get => StatusLabel switch
+        {
+            "Terminé" => MeetingStatus.Completed,
+            "Annulé" => MeetingStatus.Cancelled,
+            _ => MeetingStatus.Planned
+        };
+        set => StatusLabel = value switch
+        {
+            MeetingStatus.Completed => "Terminé",
+            MeetingStatus.Cancelled => "Annulé",
+            _ => "Prévu"
+        };
+    }
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private string errorMessage = string.Empty;
     [ObservableProperty] private bool isExistingMeeting;
@@ -89,6 +105,7 @@ public partial class MeetingEditorViewModel(
     {
         var start = MeetingDate.Date.Add(IsAllDay ? TimeSpan.Zero : StartTime);
         var end = IsAllDay ? start.AddDays(1) : MeetingDate.Date.Add(EndTime);
+        if (end <= start) return Task.FromResult<IReadOnlyList<Meeting>>([]);
         return _meetingService.GetConflictsAsync(
             start,
             end,
