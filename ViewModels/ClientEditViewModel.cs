@@ -163,7 +163,7 @@ public partial class ClientEditViewModel(
         Templates.Clear();
         Templates.Add(EmptyTemplate);
         _templatePreviews.Clear();
-        _templatePreviews[EmptyTemplate.Id] = "Adresse — prénom et nom sont gérés en haut du contact.";
+        _templatePreviews[EmptyTemplate.Id] = "Les coordonnées et l’identité sont gérées séparément des blocs.";
         foreach (var template in templates)
         {
             Templates.Add(template.Template);
