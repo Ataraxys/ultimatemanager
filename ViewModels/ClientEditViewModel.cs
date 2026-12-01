@@ -233,6 +233,7 @@ public partial class ClientEditViewModel(
             throw new InvalidOperationException("Les valeurs actuelles de la fiche n’ont pas pu être sauvegardées.");
 
         await _dynamicFormService.ApplyTemplateToClientsAsync(template.Id, [_clientId], cancellationToken);
+        await _dynamicRecordViewModel.SaveBackupAfterChangeAsync(cancellationToken);
         var record = await _dynamicFormService.GetRecordForExternalEntityAsync(_clientId, cancellationToken)
             ?? throw new InvalidOperationException("La fiche du contact n’a pas pu être rechargée.");
 
