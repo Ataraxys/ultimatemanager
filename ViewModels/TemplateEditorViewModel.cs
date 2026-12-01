@@ -36,6 +36,8 @@ public sealed class TemplateEditorViewModel(
     {
         var template = await _formService.GetTemplateAsync(templateId, cancellationToken)
             ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
+        if (template.Template.IsSystem)
+            throw new InvalidOperationException("Les modèles intégrés sont verrouillés et ne peuvent pas être modifiés.");
         TemplateId = template.Template.Id;
         TemplateName = template.Template.Name;
         _isContactTemplate = template.Template.OwnerClientId is not null;
