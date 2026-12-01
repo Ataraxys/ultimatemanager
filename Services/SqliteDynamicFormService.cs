@@ -496,6 +496,11 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
             var records = connection.Table<EntityRecord>()
                 .Where(record => record.WorkspaceId == _workspaceContext.WorkspaceId && record.EntityType == "Client")
                 .ToList();
+            var uniqueSourceKeys = source.Blocks.SelectMany(block => block.Fields)
+                .GroupBy(field => (field.FieldType, Label: field.Label.Trim().ToUpperInvariant()))
+                .Where(group => group.Count() == 1)
+                .Select(group => group.Key)
+                .ToHashSet();
             foreach (var record in records)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -513,7 +518,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                     .ToDictionary(item => item.Key, item => item.ValueJson);
 
                 var now = DateTime.UtcNow;
-                var replacement = new EntityTemplate { Id = Guid.NewGuid(), WorkspaceId = _workspaceContext.WorkspaceId, OwnerClientId = record.ExternalEntityId, IsReusable = false, Name = oldTemplate.Name, EntityType = source.Template.EntityType, CreatedAt = now, UpdatedAt = now };
+                var replacement = new EntityTemplate { Id = Guid.NewGuid(), WorkspaceId = _workspaceContext.WorkspaceId, OwnerClientId = record.ExternalEntityId, IsReusable = false, Name = $"Fiche de {record.ExternalEntityId:N}", EntityType = source.Template.EntityType, CreatedAt = now, UpdatedAt = now };
                 connection.Insert(replacement);
                 foreach (var sourceBlock in source.Blocks.OrderBy(item => item.Block.DisplayOrder))
                 {
@@ -524,7 +529,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                         var newField = new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = newBlock.Id, Label = sourceField.Label, FieldType = sourceField.FieldType, DisplayOrder = sourceField.DisplayOrder, IsRequired = sourceField.IsRequired, OptionsJson = sourceField.OptionsJson };
                         connection.Insert(newField);
                         var key = (sourceField.FieldType, Label: sourceField.Label.Trim().ToUpperInvariant());
-                        if (oldValueByKey.TryGetValue(key, out var valueJson))
+                        if (uniqueSourceKeys.Contains(key) && oldValueByKey.TryGetValue(key, out var valueJson))
                             connection.Insert(new FieldValue { Id = Guid.NewGuid(), EntityRecordId = record.Id, FieldDefinitionId = newField.Id, ValueJson = valueJson, UpdatedAt = now });
                     }
                 }
