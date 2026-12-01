@@ -55,6 +55,12 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
                 var templates = await connection.Table<EntityTemplate>()
                     .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
                     .ToListAsync();
+                var blockTemplates = await connection.Table<BlockTemplate>()
+                    .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
+                    .ToListAsync();
+                var blockTemplateIds = blockTemplates.Select(item => item.Id).ToHashSet();
+                var blockTemplateFields = (await connection.Table<BlockTemplateField>().ToListAsync())
+                    .Where(item => blockTemplateIds.Contains(item.BlockTemplateId)).ToList();
                 var templateIds = templates.Select(item => item.Id).ToHashSet();
                 var blocks = (await connection.Table<BlockDefinition>().ToListAsync())
                     .Where(item => templateIds.Contains(item.TemplateId)).ToList();
@@ -70,7 +76,7 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
                     .Where(item => recordIds.Contains(item.EntityRecordId)).ToList();
                 var values = (await connection.Table<FieldValue>().ToListAsync())
                     .Where(item => recordIds.Contains(item.EntityRecordId) && fieldIds.Contains(item.FieldDefinitionId)).ToList();
-                return new BackupSnapshot(workspace, clients, templates, blocks, fields, records, recordBlocks, values);
+                return new BackupSnapshot(workspace, clients, templates, blocks, fields, records, recordBlocks, values, blockTemplates, blockTemplateFields);
             }, cancellationToken);
 
             Directory.CreateDirectory(Path.GetDirectoryName(BackupFilePath)!);
@@ -92,6 +98,8 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
                 await WriteJsonAsync(archive, "clients.json", snapshot.Clients, cancellationToken);
                 await WriteJsonAsync(archive, "templates.json", snapshot.Templates, cancellationToken);
                 await WriteJsonAsync(archive, "blocks.json", snapshot.Blocks, cancellationToken);
+                await WriteJsonAsync(archive, "block-templates.json", snapshot.BlockTemplates, cancellationToken);
+                await WriteJsonAsync(archive, "block-template-fields.json", snapshot.BlockTemplateFields, cancellationToken);
                 await WriteJsonAsync(archive, "fields.json", snapshot.Fields, cancellationToken);
                 await WriteJsonAsync(archive, "records.json", snapshot.Records, cancellationToken);
                 await WriteJsonAsync(archive, "record-blocks.json", snapshot.RecordBlocks, cancellationToken);
@@ -212,5 +220,7 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         List<FieldDefinition> Fields,
         List<EntityRecord> Records,
         List<BlockInstance> RecordBlocks,
-        List<FieldValue> Values);
+        List<FieldValue> Values,
+        List<BlockTemplate> BlockTemplates,
+        List<BlockTemplateField> BlockTemplateFields);
 }
