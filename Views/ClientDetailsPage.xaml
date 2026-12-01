@@ -120,6 +120,12 @@
                                                                 Padding="8,3"
                                                                 IsVisible="{Binding HasPhoneValue}" />
                                                     </Grid>
+                                                    <Label Text="Téléphone principal" FontSize="12" TextColor="{StaticResource Primary}"
+                                                           IsVisible="{Binding IsPrimaryPhone}" />
+                                                    <HorizontalStackLayout IsVisible="{Binding IsPhone}" Spacing="8">
+                                                        <CheckBox IsChecked="{Binding IsPrimaryPhone}" IsVisible="{Binding IsEditing}" />
+                                                        <Label Text="Téléphone principal" VerticalOptions="Center" IsVisible="{Binding IsEditing}" />
+                                                    </HorizontalStackLayout>
                                                     <VerticalStackLayout IsVisible="{Binding IsAddress}" Spacing="8">
                                                         <VerticalStackLayout Spacing="3">
                                                             <Label Text="Adresse :" FontSize="13" FontAttributes="Bold"
