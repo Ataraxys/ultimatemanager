@@ -2368,8 +2368,7 @@ static async Task TestMeetingsObjectLoadsExistingContactMeetingsAsync()
         var workspace = new WorkspaceContextStub(Guid.NewGuid());
         formService = new SqliteDynamicFormService(coordinator, workspace);
         await formService.GetTemplatesAsync();
-        var clientService = new SqliteClientService(coordinator, workspace, new ClientBackupStub());
-        var client = await clientService.CreateAsync(CreateClient("Contact", "Sans agenda"));
+        var client = CreateClient("Contact", "Sans agenda");
         var source = await formService.CreateTemplateAsync("Sans objet agenda");
         var block = await formService.AddBlockAsync(source.Template.Id, "Informations");
         await formService.AddFieldAsync(block.Id, "Note", FieldType.ShortText);
