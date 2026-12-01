@@ -127,7 +127,7 @@ public sealed class TemplateClientSelectionPage : ContentPage
         }
     }
 
-    private sealed class SelectableClient(Client client) : ObservableObject
+    private sealed partial class SelectableClient(Client client) : ObservableObject
     {
         public Client Client { get; } = client;
 
