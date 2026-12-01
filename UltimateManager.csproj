@@ -9,6 +9,7 @@
 		<OutputType>Exe</OutputType>
 		<RootNamespace>UltimateManager</RootNamespace>
 		<UseMaui>true</UseMaui>
+		<UseMaterial3>true</UseMaterial3>
 		<SingleProject>true</SingleProject>
 		<PublishRootPath Condition="'$(PublishRootPath)' == ''">D:\Android\Build\publish</PublishRootPath>
 		<PublishDir>$(PublishRootPath)\$(MSBuildProjectName)\$(Configuration)\$(TargetFramework)\$(RuntimeIdentifier)\</PublishDir>
