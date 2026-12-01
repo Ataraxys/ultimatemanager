@@ -711,6 +711,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
                 OnPropertyChanged(nameof(IsAddressEditing));
                 OnPropertyChanged(nameof(IsGeoPointEditing));
                 OnPropertyChanged(nameof(IsDocumentEditing));
+                OnPropertyChanged(nameof(IsDocumentReadOnly));
                 OnPropertyChanged(nameof(IsValueReadOnly));
                 OnPropertyChanged(nameof(IsEmailReadOnly));
                 OnPropertyChanged(nameof(IsUrlReadOnly));
@@ -909,6 +910,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         {
             if (SetProperty(ref documentPath, value))
             {
+                OnPropertyChanged(nameof(HasDocumentValue));
                 NotifyDisplayValueChanged();
             }
         }
