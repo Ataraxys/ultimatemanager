@@ -1627,9 +1627,10 @@ static Task TestClientStarterTemplateAddressAndDeleteAsync() => WithDynamicServi
         ?? throw new InvalidOperationException("Le template privé a disparu après suppression de son bloc.");
     Assert(afterDelete.Record.Id == record.Record.Id &&
            afterDelete.Record.TemplateId == starterTemplate.Template.Id &&
-           afterDelete.Blocks.Count == 0 && privateTemplateAfterDelete.Blocks.Count == 0,
+           afterDelete.Blocks.Count == 1 && privateTemplateAfterDelete.Blocks.Count == 1 &&
+           afterDelete.Blocks.Single().Block.Name == "Rendez-vous",
         "La suppression du bloc Adresse doit mettre à jour le template privé sans changer le record.");
-    Assert((await service.GetTemplateAsync(savedTemplate.Template.Id))?.Blocks.Count == 1,
+    Assert((await service.GetTemplateAsync(savedTemplate.Template.Id))?.Blocks.Count == 2,
         "La suppression du bloc du contact ne doit pas affecter la copie publiée.");
 });
 
