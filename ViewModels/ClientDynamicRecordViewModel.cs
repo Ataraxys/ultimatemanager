@@ -283,11 +283,12 @@ public sealed class ClientDynamicRecordViewModel(
                 catch (FormatException) { return $"L’adresse email du champ « {field.Label} » est invalide."; }
             }
 
-            if (field.FieldType == FieldType.Url && value.Length > 0 &&
-                !Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
-                field.FieldType == FieldType.Url && value.Length > 0 && uri is not null &&
-                uri.Scheme is not ("http" or "https"))
-                return $"L’URL du champ « {field.Label} » doit commencer par http:// ou https://.";
+            if (field.FieldType == FieldType.Url && value.Length > 0)
+            {
+                if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+                    (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+                    return $"L’URL du champ « {field.Label} » doit commencer par http:// ou https://.";
+            }
 
             if (field.FieldType == FieldType.Dropdown && value.Length > 0 &&
                 !field.Options.Contains(value, StringComparer.OrdinalIgnoreCase))
