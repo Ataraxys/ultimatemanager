@@ -75,7 +75,7 @@
                                                            IsVisible="{Binding IsDropdown}" Unfocused="OnFieldOptionsUnfocused" />
                                                     <HorizontalStackLayout Spacing="8">
                                                         <Label Text="Obligatoire" FontSize="12" VerticalOptions="Center" />
-                                                        <Switch IsToggled="{Binding IsRequired, Mode=TwoWay}" Toggled="OnFieldRequiredToggled" />
+                                                        <Switch IsToggled="{Binding IsRequired, Mode=OneWay}" Toggled="OnFieldRequiredToggled" />
                                                     </HorizontalStackLayout>
                                                 </VerticalStackLayout>
                                                 <Grid IsVisible="{Binding IsSimple}" ColumnDefinitions="*,Auto" ColumnSpacing="6">
