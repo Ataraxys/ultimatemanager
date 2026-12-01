@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using UltimateManager.Models.DynamicForms;
 using UltimateManager.Services;
@@ -81,6 +82,11 @@ public sealed class TemplateEditorViewModel(
     public async Task AddFieldAsync(TemplateBlockEditorItem block, string label, FieldType fieldType, CancellationToken cancellationToken = default)
     {
         var field = await _formService.AddFieldAsync(block.Id, string.IsNullOrWhiteSpace(label) ? GetDefaultLabel(fieldType) : label, fieldType, cancellationToken);
+        if (fieldType == FieldType.Dropdown)
+        {
+            field.OptionsJson = JsonSerializer.Serialize(new[] { "Option 1", "Option 2" });
+            await _formService.UpdateFieldAsync(field, cancellationToken);
+        }
         block.Fields.Add(new TemplateFieldEditorItem(field));
         RefreshFieldOrders(block);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
@@ -89,6 +95,11 @@ public sealed class TemplateEditorViewModel(
     public async Task ChangeFieldTypeAsync(TemplateFieldEditorItem field, FieldType fieldType, CancellationToken cancellationToken = default)
     {
         field.FieldType = fieldType;
+        if (fieldType == FieldType.Dropdown && string.IsNullOrWhiteSpace(field.Model.OptionsJson))
+        {
+            field.Model.OptionsJson = JsonSerializer.Serialize(new[] { "Option 1", "Option 2" });
+            field.OptionsText = "Option 1; Option 2";
+        }
         await _formService.UpdateFieldAsync(field.Model, cancellationToken);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
@@ -108,8 +119,32 @@ public sealed class TemplateEditorViewModel(
         FieldType.Dropdown => "Liste déroulante",
         FieldType.Comment => "Commentaire",
         FieldType.Document => "Document",
+        FieldType.Meetings => "Agenda / rendez-vous",
         _ => "Nouveau champ"
     };
+
+    public async Task UpdateFieldOptionsAsync(TemplateFieldEditorItem field, string optionsText, CancellationToken cancellationToken = default)
+    {
+        if (field.FieldType != FieldType.Dropdown) return;
+        var options = optionsText.Split([';', '\\n', '\\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(option => !string.IsNullOrWhiteSpace(option))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (options.Count < 2)
+            throw new InvalidOperationException("Une liste déroulante doit contenir au moins deux options, séparées par des points-virgules ou des retours à la ligne.");
+
+        field.Model.OptionsJson = JsonSerializer.Serialize(options);
+        field.OptionsText = string.Join("; ", options);
+        await _formService.UpdateFieldAsync(field.Model, cancellationToken);
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
+
+    public async Task UpdateFieldRequiredAsync(TemplateFieldEditorItem field, bool isRequired, CancellationToken cancellationToken = default)
+    {
+        field.IsRequired = isRequired;
+        await _formService.UpdateFieldAsync(field.Model, cancellationToken);
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
 
     public async Task RenameBlockAsync(TemplateBlockEditorItem block, string name, CancellationToken cancellationToken = default)
     {
@@ -211,7 +246,19 @@ public sealed class TemplateBlockEditorItem : ObservableObject
 
 public sealed class TemplateFieldEditorItem : ObservableObject
 {
-    public TemplateFieldEditorItem(FieldDefinition model) => Model = model;
+    private string optionsText;
+    public TemplateFieldEditorItem(FieldDefinition model)
+    {
+        Model = model;
+        try
+        {
+            optionsText = string.Join("; ", JsonSerializer.Deserialize<List<string>>(model.OptionsJson) ?? []);
+        }
+        catch (JsonException)
+        {
+            optionsText = string.Empty;
+        }
+    }
 
     public FieldDefinition Model { get; }
     public Guid Id => Model.Id;
@@ -225,7 +272,27 @@ public sealed class TemplateFieldEditorItem : ObservableObject
     public FieldType FieldType
     {
         get => Model.FieldType;
-        set => SetProperty(Model.FieldType, value, Model, (item, type) => item.FieldType = type);
+        set
+        {
+            if (SetProperty(Model.FieldType, value, Model, (item, type) => item.FieldType = type))
+            {
+                OnPropertyChanged(nameof(IsDropdown));
+            }
+        }
+    }
+
+    public bool IsDropdown => FieldType == FieldType.Dropdown;
+
+    public string OptionsText
+    {
+        get => optionsText;
+        set => SetProperty(ref optionsText, value);
+    }
+
+    public bool IsRequired
+    {
+        get => Model.IsRequired;
+        set => SetProperty(Model.IsRequired, value, Model, (item, required) => item.IsRequired = required);
     }
 
     public int DisplayOrder
