@@ -219,7 +219,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
 
     private async void OnFieldRequiredToggled(object? sender, ToggledEventArgs e)
     {
-        if (sender is Switch { BindingContext: TemplateFieldEditorItem field })
+        if (sender is Switch { BindingContext: TemplateFieldEditorItem field } && field.IsRequired != e.Value)
             await _viewModel.UpdateFieldRequiredAsync(field, e.Value);
     }
 
