@@ -757,8 +757,8 @@ static async Task TestClientEditSaveCreatesDraftOnceAsync()
     await recordViewModel.LoadDraftAsync(template);
     viewModel.Load(null);
     // Load creates the new client state; the form draft is attached as it is in the page workflow.
-    viewModel.FirstName = "Test";
-    viewModel.LastName = "Client";
+    viewModel.Identity = "Test Client";
+    viewModel.TagsText = "prospect, test";
 
     var saved = await viewModel.SaveAsync();
 
