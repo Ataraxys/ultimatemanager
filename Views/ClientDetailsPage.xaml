@@ -70,7 +70,7 @@
                                                     <Label Text="{Binding DisplayValue}"
                                                            IsVisible="{Binding IsValueReadOnly}"
                                                            LineBreakMode="WordWrap" />
-                                                    <Entry Text="{Binding Value, Mode=OneTime}"
+                                                    <Entry Text="{Binding Value, Mode=OneTime}" Keyboard="{Binding InputKeyboard}"
                                                            TextChanged="OnDynamicTextChanged"
                                                            IsVisible="{Binding IsSimpleEditing}"
                                                            Placeholder="Saisir une valeur" />
@@ -228,6 +228,7 @@
                         BackgroundColor="#C62828"
                         HorizontalOptions="Fill" />
             </Grid>
+            <Label Text="{Binding ValidationError}" TextColor="#C62828" IsVisible="{Binding ValidationError, Converter={StaticResource StringNotEmptyConverter}}" />
             <Grid IsVisible="{Binding IsEditing}" ColumnDefinitions="*,*" ColumnSpacing="12">
                 <Button Text="Annuler" Clicked="OnCancelEditClicked" />
                 <Button Grid.Column="1" Text="Enregistrer" Clicked="OnSaveEditClicked" IsEnabled="{Binding IsSaving, Converter={StaticResource InverseBooleanConverter}}" />
