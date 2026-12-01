@@ -85,6 +85,17 @@ public partial class MeetingEditorViewModel(
         }
     }
 
+    public Task<IReadOnlyList<Meeting>> GetConflictsAsync(CancellationToken cancellationToken = default)
+    {
+        var start = MeetingDate.Date.Add(IsAllDay ? TimeSpan.Zero : StartTime);
+        var end = IsAllDay ? start.AddDays(1) : MeetingDate.Date.Add(EndTime);
+        return _meetingService.GetConflictsAsync(
+            start,
+            end,
+            _meetingId == Guid.Empty ? null : _meetingId,
+            cancellationToken);
+    }
+
     public async Task<bool> SaveAsync(CancellationToken cancellationToken = default)
     {
         ErrorMessage = string.Empty;
