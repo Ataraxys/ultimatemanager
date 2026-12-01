@@ -28,6 +28,8 @@ public interface IDynamicFormService
 
     Task DeleteTemplateAsync(Guid templateId, CancellationToken cancellationToken = default);
 
+    Task<int> ApplyTemplateToAllClientsAsync(Guid templateId, CancellationToken cancellationToken = default);
+
     Task<BlockDefinition> AddBlockAsync(Guid templateId, string name, CancellationToken cancellationToken = default);
 
     Task<FieldDefinition> AddFieldAsync(Guid blockId, string label, FieldType fieldType, CancellationToken cancellationToken = default);
