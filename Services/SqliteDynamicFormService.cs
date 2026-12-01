@@ -555,7 +555,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                     .Where(group => group.Count() == 1)
                     .Select(group => group.Single());
                 var oldValueByKey = uniqueOldFields
-                    .Join(oldValues, field => field.Id, value => value.FieldDefinitionId, (field, value) => new { Key = (field.FieldType, Label = field.Label.Trim().ToUpperInvariant()), value.ValueJson })
+                    .Join(oldValues, field => field.Id, value => value.FieldDefinitionId, (field, value) => new { Key = (field.FieldType, Label: field.Label.Trim().ToUpperInvariant()), value.ValueJson })
                     .ToDictionary(item => item.Key, item => item.ValueJson);
 
                 var now = DateTime.UtcNow;
