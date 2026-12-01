@@ -72,7 +72,9 @@ var tests = new (string Name, Func<Task> Test)[]
     ("61_SYSTEM_TEMPLATE_AND_BULK_PROPAGATION", TestSystemTemplateAndBulkPropagationAsync),
     ("62_BLOCK_TEMPLATE_ROUND_TRIP_AND_CLONE", TestBlockTemplateRoundTripAndCloneAsync),
     ("63_TEMPLATE_APPLIES_ONLY_TO_SELECTED_CLIENTS", TestTemplateAppliesOnlyToSelectedClientsAsync),
-    ("64_CLIENT_IDENTITY_AND_TAGS", TestClientIdentityAndTags)
+    ("64_CLIENT_IDENTITY_AND_TAGS", TestClientIdentityAndTags),
+    ("65_DYNAMIC_FIELD_TYPE_CHANGE_PRESERVES_VALUE", TestDynamicFieldTypeChangePreservesValueAsync),
+    ("66_MEETING_CRUD_AND_CONTACT_DETACH", TestMeetingCrudAndContactDetachAsync)
 };
 
 var failed = 0;
@@ -1038,13 +1040,17 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
         foreach (var type in new[]
                  {
                      FieldType.ShortText, FieldType.LongText, FieldType.Number, FieldType.Date,
-                     FieldType.Phone, FieldType.Address, FieldType.Checkbox,
+                     FieldType.Phone, FieldType.Address, FieldType.Checkbox, FieldType.Dropdown,
                      FieldType.Comment, FieldType.Document, FieldType.Email, FieldType.Url
                  })
         {
             definitions[type] = await formService.AddFieldAsync(block.Id, type.ToString(), type);
         }
         definitions[FieldType.GeoPoint] = await formService.AddFieldAsync(geoBlock.Id, FieldType.GeoPoint.ToString(), FieldType.GeoPoint);
+
+        definitions[FieldType.Dropdown].OptionsJson = "[\\"Particulier\\",\\"Professionnel\\"]";
+        definitions[FieldType.Dropdown].IsRequired = true;
+        await formService.UpdateFieldAsync(definitions[FieldType.Dropdown]);
 
         var legacyShortTextField = new UltimateManager.ViewModels.DynamicRecordFieldItem(
             definitions[FieldType.ShortText],
@@ -1076,6 +1082,7 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
         fields[FieldType.LongText].UpdateTextValue("texte long");
         fields[FieldType.Number].UpdateTextValue("123.45");
         fields[FieldType.Date].DateValue = new DateTime(2024, 5, 6);
+        fields[FieldType.Dropdown].DropdownValue = "Professionnel";
         fields[FieldType.Phone].CountryCode = "+33";
         fields[FieldType.Phone].PhoneNumber = "612345678";
         fields[FieldType.Phone].IsPrimaryPhone = true;
@@ -1131,7 +1138,10 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
                reopened[FieldType.Comment].Value == "commentaire" &&
                reopened[FieldType.Document].DocumentPath == Path.Combine(root, "document.pdf") &&
                reopened[FieldType.Email].Value == "test@example.com" &&
-               reopened[FieldType.Url].Value == "https://example.com",
+               reopened[FieldType.Url].Value == "https://example.com" &&
+               reopened[FieldType.Dropdown].DropdownValue == "Professionnel" &&
+               reopened[FieldType.Dropdown].Options.SequenceEqual(new[] { "Particulier", "Professionnel" }) &&
+               reopened[FieldType.Dropdown].IsRequired,
             "Au moins un type de champ complémentaire n’a pas résisté au cycle sauvegarde/réouverture.");
         Assert(reopened[FieldType.LongText].DisplayValue == "texte long" &&
                reopened[FieldType.LongText].IsValueReadOnly &&
@@ -1141,7 +1151,8 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
                reopened[FieldType.Address].DisplayValue == "1 rue du Test, GPS : 48.8566, 2.3522" &&
                reopened[FieldType.Address].IsValueReadOnly,
             "ShortText, LongText et Adresse doivent partager le même rendu de lecture basé sur leur valeur associée.");
-        Assert(reopened.Values.All(field => field.HasDisplayValue && field.IsValueReadOnly) &&
+        Assert(reopened.Values.Where(field => !field.IsDocument).All(field => field.HasDisplayValue && field.IsValueReadOnly) &&
+               reopened[FieldType.Document].IsDocumentReadOnly &&
                reopened[FieldType.Phone].DisplayValue == "+33 612345678" &&
                reopened[FieldType.GeoPoint].DisplayValue == "48.8566, 2.3522" &&
                reopened[FieldType.Checkbox].DisplayValue == "Oui" &&
@@ -2182,7 +2193,9 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAsy
 {
     var catalog = await service.GetTemplatesAsync();
     var system = catalog.Single(item => item.Template.IsSystem);
-    Assert(system.Template.Name == "Contact téléphone" && system.Blocks.SelectMany(block => block.Fields).Any(field => field.FieldType == FieldType.Phone),
+    Assert(system.Template.Name == "Contact téléphone" &&
+           system.Blocks.SelectMany(block => block.Fields).Any(field => field.FieldType == FieldType.Phone) &&
+           system.Blocks.SelectMany(block => block.Fields).Any(field => field.FieldType == FieldType.Meetings),
         "Le modèle système de contact doit être présent avec un champ téléphone.");
     await AssertThrowsAsync<InvalidOperationException>(() => service.DeleteTemplateAsync(system.Template.Id));
     await AssertThrowsAsync<InvalidOperationException>(() => service.AddBlockAsync(system.Template.Id, "Interdit"));
@@ -2223,6 +2236,102 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAsy
     Assert(legacyRecord.Blocks.SelectMany(item => item.Values).Single().ValueJson.Contains("legacy@example.test"),
         "L’email historique du client doit être migré dans le nouveau champ dynamique.");
 });
+
+static Task TestDynamicFieldTypeChangePreservesValueAsync() => WithDynamicServiceAsync(async service =>
+{
+    var template = await service.CreateTemplateAsync("Conversion types");
+    var block = await service.AddBlockAsync(template.Template.Id, "Données");
+    var sourceField = await service.AddFieldAsync(block.Id, "Valeur", FieldType.ShortText);
+    var draft = await service.GetTemplateAsync(template.Template.Id)
+        ?? throw new InvalidOperationException("Le modèle de conversion est introuvable.");
+    var client = CreateClient("Test", "Conversion");
+    await service.CreateClientWithDraftAsync(client, draft,
+        new Dictionary<Guid, string> { [sourceField.Id] = "\\"123456789\\"" });
+
+    var record = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche de conversion est introuvable.");
+    var privateTemplate = await service.GetTemplateAsync(record.Record.TemplateId)
+        ?? throw new InvalidOperationException("Le modèle privé est introuvable.");
+    var field = privateTemplate.Blocks.SelectMany(item => item.Fields).Single();
+
+    field.FieldType = FieldType.Dropdown;
+    field.OptionsJson = "[\\"123456789\\",\\"Autre\\"]";
+    await service.UpdateFieldAsync(field);
+    var dropdownRecord = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche liste déroulante est introuvable.");
+    var dropdownValue = dropdownRecord.Blocks.SelectMany(item => item.Values).Single();
+    var dropdownItem = new UltimateManager.ViewModels.DynamicRecordFieldItem(
+        field, dropdownValue, new DynamicFieldValueSerializer());
+    Assert(dropdownItem.DropdownValue == "123456789" &&
+           dropdownItem.Options.Contains("123456789"),
+        "Le passage de texte vers liste déroulante doit préserver la valeur existante.");
+
+    field.FieldType = FieldType.Phone;
+    await service.UpdateFieldAsync(field);
+    var phoneRecord = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche téléphone est introuvable.");
+    var phoneValue = phoneRecord.Blocks.SelectMany(item => item.Values).Single();
+    var phoneItem = new UltimateManager.ViewModels.DynamicRecordFieldItem(
+        field, phoneValue, new DynamicFieldValueSerializer());
+    Assert(phoneItem.PhoneNumber == "123456789",
+        "Le passage de liste déroulante vers téléphone doit préserver le texte dans le numéro.");
+});
+
+static async Task TestMeetingCrudAndContactDetachAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var previous = FileSystem.AppDataDirectory;
+    SQLiteDatabaseCoordinator? coordinator = null;
+    SqliteDynamicFormService? formService = null;
+    try
+    {
+        FileSystem.AppDataDirectory = root;
+        coordinator = CreateTestCoordinator(root);
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        formService = new SqliteDynamicFormService(coordinator, workspace);
+        await formService.GetTemplatesAsync();
+        var clients = new SqliteClientService(coordinator, workspace, new ClientBackupStub());
+        var client = await clients.CreateAsync(CreateClient("Agenda", "Contact"));
+        var meetings = new SqliteMeetingService(coordinator, workspace);
+        var start = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Unspecified);
+        var linked = await meetings.SaveAsync(new Meeting
+        {
+            Title = "Visite client",
+            StartAt = start,
+            EndAt = start.AddHours(1),
+            ContactId = client.Id
+        });
+        var independent = await meetings.SaveAsync(new Meeting
+        {
+            Title = "Travail administratif",
+            StartAt = start.AddHours(2),
+            EndAt = start.AddHours(3)
+        });
+
+        var contactMeetings = await meetings.GetForContactAsync(client.Id);
+        var dayMeetings = await meetings.GetBetweenAsync(start.Date, start.Date.AddDays(1));
+        Assert(contactMeetings.Count == 1 && contactMeetings[0].Id == linked.Id,
+            "Le rendez-vous associé doit apparaître dans le contact.");
+        Assert(dayMeetings.Count == 2 && dayMeetings.Any(item => item.Id == independent.Id),
+            "L’agenda doit conserver les rendez-vous sans contact associé.");
+
+        await clients.DeleteAsync(client.Id);
+        var preserved = await meetings.GetByIdAsync(linked.Id);
+        Assert(preserved is not null && preserved.ContactId is null,
+            "La suppression d’un contact doit détacher ses rendez-vous sans les supprimer.");
+    }
+    finally
+    {
+        if (formService is not null) await formService.DisposeAsync();
+        if (coordinator is not null)
+        {
+            await coordinator.DisposeAsync();
+            TestCoordinatorRegistry.Remove(coordinator);
+        }
+        FileSystem.AppDataDirectory = previous;
+        DeleteTemporaryDirectory(root);
+    }
+}
 
 static Task TestBlockTemplateRoundTripAndCloneAsync() => WithDynamicServiceAsync(async service =>
 {
