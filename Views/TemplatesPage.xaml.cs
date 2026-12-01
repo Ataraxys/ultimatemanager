@@ -46,7 +46,7 @@ public partial class TemplatesPage : ContentPage
 
     private async void OnDeleteClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: EntityTemplate template } ||
+        if (sender is not SwipeItem { BindingContext: EntityTemplate template } ||
             !await DisplayAlertAsync(
                 "Supprimer le modèle",
                 $"Supprimer « {template.Name} » ? Cette action est irréversible.",
