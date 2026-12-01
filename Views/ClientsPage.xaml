@@ -20,7 +20,7 @@
       <Border Style="{StaticResource CardBorder}" Padding="15"><Border.GestureRecognizers><TapGestureRecognizer Tapped="OnClientTapped"/></Border.GestureRecognizers>
        <Grid ColumnDefinitions="46,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="13" RowSpacing="4">
         <Border Grid.RowSpan="2" WidthRequest="46" HeightRequest="46" BackgroundColor="{StaticResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 16" VerticalOptions="Center">
-         <Label Text="●" FontSize="16" TextColor="{StaticResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/>
+         <Label Text="{Binding FullName, Converter={StaticResource ContactInitialsConverter}}" FontFamily="OpenSansSemibold" FontSize="13" TextColor="{StaticResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/>
         </Border>
         <Label Grid.Column="1" Text="{Binding FullName}" FontFamily="OpenSansSemibold" FontSize="16" TextColor="{AppThemeBinding Light={StaticResource Gray900}, Dark={StaticResource White}}" VerticalOptions="End"/>
         <Label Grid.Column="1" Grid.Row="1" Text="{Binding City}" FontSize="13" TextColor="{StaticResource Gray500}" VerticalOptions="Start"/>
