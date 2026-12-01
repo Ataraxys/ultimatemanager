@@ -11,6 +11,9 @@
             <Label Text="Choisissez les contacts à ajouter. Les noms, numéros et emails disponibles seront repris dans la fiche."
                    FontSize="14"
                    TextColor="{StaticResource Gray500}" />
+            <Label Text="Chaque fiche aura aussi un champ Commentaire et un point de départ à définir sur la carte."
+                   FontSize="13"
+                   TextColor="{StaticResource Gray500}" />
             <Button Text="Tout sélectionner / désélectionner"
                     Clicked="OnToggleAllClicked"
                     HorizontalOptions="Start"
@@ -48,7 +51,7 @@
                                 <Label Text="{Binding Client.Email}"
                                        TextColor="{StaticResource Gray500}"
                                        FontSize="13" />
-                                <Label Text="{Binding Client.Address}"
+                                <Label Text="Point de départ : à définir sur la carte"
                                        TextColor="{StaticResource Gray500}"
                                        FontSize="13" />
                             </VerticalStackLayout>
