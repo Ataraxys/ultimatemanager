@@ -80,7 +80,11 @@
                                                         AutoSize="TextChanges"
                                                         MinimumHeightRequest="90" />
                                                 <CheckBox IsVisible="{Binding IsCheckbox}" IsChecked="{Binding BooleanValue}" HorizontalOptions="Start" />
-                                                <DatePicker IsVisible="{Binding IsDate}" Date="{Binding DateValue}" />
+                                                <HorizontalStackLayout IsVisible="{Binding IsDate}" Spacing="8">
+                                                    <CheckBox IsChecked="{Binding IsDateSet}" />
+                                                    <Label Text="Date renseignée" VerticalOptions="Center" />
+                                                    <DatePicker Date="{Binding DateValue}" IsVisible="{Binding IsDateSet}" />
+                                                </HorizontalStackLayout>
                                                 <Picker IsVisible="{Binding IsDropdown}" ItemsSource="{Binding Options}" SelectedItem="{Binding DropdownValue, Mode=TwoWay}" />
                                                 <Grid IsVisible="{Binding IsPhone}" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                                                     <Entry Text="{Binding CountryCode}" Keyboard="Telephone" Placeholder="+33" WidthRequest="80" />
