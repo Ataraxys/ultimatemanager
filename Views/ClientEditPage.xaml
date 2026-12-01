@@ -18,13 +18,13 @@
                 <Entry Text="{Binding TagsText}" Placeholder="Tags (séparés par des virgules)" ReturnType="Done" />
             </VerticalStackLayout>
 
-            <VerticalStackLayout IsVisible="{Binding IsNewClient}" Spacing="8">
-            <Label Text="Structure de départ" Style="{StaticResource SectionTitle}" />
+            <VerticalStackLayout IsVisible="{Binding IsStructureEditing}" Spacing="8">
+            <Label Text="Modèle de fiche" Style="{StaticResource SectionTitle}" />
             <Picker ItemsSource="{Binding Templates}"
                     ItemDisplayBinding="{Binding Name}"
                     SelectedItem="{Binding SelectedTemplate, Mode=TwoWay}"
                     SelectedIndexChanged="OnTemplateChanged"
-                    Title="Choisir un modèle" />
+                    Title="Choisir un modèle à appliquer" />
             <Border Padding="12"
                     Stroke="{StaticResource Gray200}"
                     StrokeShape="RoundRectangle 12"
