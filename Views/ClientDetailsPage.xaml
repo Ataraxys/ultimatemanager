@@ -107,36 +107,42 @@
                                                                 Padding="8,3"
                                                                 IsVisible="{Binding HasPhoneValue}" />
                                                     </Grid>
-                                                    <VerticalStackLayout IsVisible="{Binding IsAddress}" Spacing="6">
-                                                        <Entry Text="{Binding Address, Mode=TwoWay}"
-                                                               Placeholder="Rue"
-                                                               IsVisible="{Binding IsEditing}" />
-                                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8"
-                                                              IsVisible="{Binding IsEditing}">
-                                                            <Entry Text="{Binding AddressNumber, Mode=TwoWay}" Placeholder="Numéro" />
-                                                            <Entry Grid.Column="1" Text="{Binding PostalCode, Mode=TwoWay}" Placeholder="Code postal" />
-                                                        </Grid>
-                                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8"
-                                                              IsVisible="{Binding IsEditing}">
-                                                            <Entry Text="{Binding City, Mode=TwoWay}" Placeholder="Ville" />
-                                                            <Entry Grid.Column="1" Text="{Binding Country, Mode=TwoWay}" Placeholder="Pays" />
-                                                        </Grid>
-                                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8"
-                                                              IsVisible="{Binding IsEditing}">
+                                                    <VerticalStackLayout IsVisible="{Binding IsAddress}" Spacing="8">
+                                                        <VerticalStackLayout Spacing="3">
+                                                            <Label Text="Adresse :" FontSize="13" FontAttributes="Bold"
+                                                                   TextColor="{StaticResource Gray600}" />
+                                                            <Label Text="{Binding Address}" IsVisible="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}"
+                                                                   LineBreakMode="WordWrap" />
+                                                            <Entry Text="{Binding Address, Mode=TwoWay}"
+                                                                   Placeholder="Adresse complète"
+                                                                   IsVisible="{Binding IsEditing}" />
+                                                        </VerticalStackLayout>
+                                                        <VerticalStackLayout Spacing="3">
+                                                            <Label Text="Latitude :" FontSize="13" FontAttributes="Bold"
+                                                                   TextColor="{StaticResource Gray600}" />
+                                                            <Label Text="{Binding Latitude}" IsVisible="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
                                                             <Entry Text="{Binding Latitude, Mode=TwoWay}"
                                                                    Placeholder="Latitude"
-                                                                   Keyboard="Numeric" />
-                                                            <Entry Grid.Column="1"
-                                                                   Text="{Binding Longitude, Mode=TwoWay}"
+                                                                   Keyboard="Numeric"
+                                                                   IsVisible="{Binding IsEditing}" />
+                                                        </VerticalStackLayout>
+                                                        <VerticalStackLayout Spacing="3">
+                                                            <Label Text="Longitude :" FontSize="13" FontAttributes="Bold"
+                                                                   TextColor="{StaticResource Gray600}" />
+                                                            <Label Text="{Binding Longitude}" IsVisible="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
+                                                            <Entry Text="{Binding Longitude, Mode=TwoWay}"
                                                                    Placeholder="Longitude"
-                                                                   Keyboard="Numeric" />
-                                                        </Grid>
+                                                                   Keyboard="Numeric"
+                                                                   IsVisible="{Binding IsEditing}" />
+                                                        </VerticalStackLayout>
                                                         <HorizontalStackLayout Spacing="8">
                                                             <Button Text="Choisir sur la carte"
                                                                     Clicked="OnPickLocationClicked"
                                                                     Padding="10,4"
-                                                                     IsVisible="{Binding IsEditing}" />
-                                                            <Button Text="Ouvrir dans Google Maps" Clicked="OnOpenMapClicked" Padding="10,4" />
+                                                                    IsVisible="{Binding IsEditing}" />
+                                                            <Button Text="Ouvrir dans Google Maps"
+                                                                    Clicked="OnOpenMapClicked"
+                                                                    Padding="10,4" />
                                                         </HorizontalStackLayout>
                                                     </VerticalStackLayout>
                                                     <VerticalStackLayout IsVisible="{Binding IsGeoPoint}" Spacing="6">
