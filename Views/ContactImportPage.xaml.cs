@@ -12,6 +12,7 @@ public partial class ContactImportPage : ContentPage
     private readonly IClientService _clientService;
     private readonly IDynamicFormService _dynamicFormService;
     private readonly DynamicFieldValueSerializer _serializer;
+    private readonly IAutomaticBackupService _automaticBackupService;
 
     public ObservableCollection<ImportContactItem> Contacts { get; } = [];
 
@@ -23,13 +24,15 @@ public partial class ContactImportPage : ContentPage
         IContactImporter importer,
         IClientService clientService,
         IDynamicFormService dynamicFormService,
-        DynamicFieldValueSerializer serializer)
+        DynamicFieldValueSerializer serializer,
+        IAutomaticBackupService automaticBackupService)
     {
         InitializeComponent();
         _importer = importer;
         _clientService = clientService;
         _dynamicFormService = dynamicFormService;
         _serializer = serializer;
+        _automaticBackupService = automaticBackupService;
         BindingContext = this;
     }
 
@@ -142,17 +145,14 @@ public partial class ContactImportPage : ContentPage
                     duplicate.Email = importedClient.Email;
                 }
 
-                if (!string.IsNullOrWhiteSpace(importedClient.Address))
-                {
-                    duplicate.Address = importedClient.Address;
-                    duplicate.PostalCode = importedClient.PostalCode;
-                    duplicate.City = importedClient.City;
-                    duplicate.Country = importedClient.Country;
-                }
-
                 duplicate.UpdatedAt = DateTime.UtcNow;
                 await _clientService.UpdateAsync(duplicate);
                 importedCount++;
+            }
+
+            if (importedCount > 0)
+            {
+                await _automaticBackupService.SaveAfterChangeAsync();
             }
 
             await DisplayAlertAsync("Importation terminée", $"{importedCount} contact(s) traité(s).", "OK");
