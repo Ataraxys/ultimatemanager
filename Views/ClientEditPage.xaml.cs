@@ -93,7 +93,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             "Nom du modèle réutilisable",
             "Sauvegarder",
             "Annuler",
-            $"Fiche de {_viewModel.FirstName} {_viewModel.LastName}".Trim());
+            $"Fiche de {_viewModel.Identity}".Trim());
         if (string.IsNullOrWhiteSpace(name))
         {
             return;
@@ -248,7 +248,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         {
             if (!_viewModel.ValidateForSave())
             {
-                await DisplayAlertAsync("Vérifier les champs", "Vérifiez le prénom et les coordonnées avant d’enregistrer.", "OK");
+                await DisplayAlertAsync("Vérifier les champs", "Vérifiez l’identité et les coordonnées avant d’enregistrer.", "OK");
                 return;
             }
 
@@ -272,7 +272,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
                 if (!await _viewModel.SaveAsync())
                 {
-                    await DisplayAlertAsync("Vérifier les champs", "Vérifiez le prénom et les coordonnées avant d’enregistrer.", "OK");
+                    await DisplayAlertAsync("Vérifier les champs", "Vérifiez l’identité et les coordonnées avant d’enregistrer.", "OK");
                     return;
                 }
             }
