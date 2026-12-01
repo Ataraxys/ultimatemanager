@@ -130,6 +130,7 @@
                                                     <Button Grid.Column="2" Text="Ouvrir" Clicked="OnOpenDocumentClicked" IsVisible="{Binding HasDocumentValue}" />
                                                 </Grid>
                                                 <VerticalStackLayout IsVisible="{Binding IsMeetings}" Spacing="8">
+                                                    <Label Text="Aucun rendez-vous pour le moment." FontSize="12" TextColor="{StaticResource Gray500}" IsVisible="{Binding HasMeetings, Converter={StaticResource InverseBooleanConverter}}" />
                                                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Meetings}" Spacing="6">
                                                         <BindableLayout.ItemTemplate>
                                                             <DataTemplate x:DataType="models:Meeting">
