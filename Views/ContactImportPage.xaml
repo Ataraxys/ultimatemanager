@@ -1,69 +1,22 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="UltimateManager.Views.ContactImportPage"
-             Title="Importer des contacts">
-    <Grid Padding="20,16,20,28" RowDefinitions="Auto,*,Auto" RowSpacing="16">
-        <VerticalStackLayout Spacing="8">
-            <Label Text="Importer depuis le téléphone"
-                   FontFamily="OpenSansSemibold"
-                   FontSize="24" />
-            <Label Text="Choisissez les contacts à ajouter. Les noms, numéros et emails disponibles seront repris dans la fiche."
-                   FontSize="14"
-                   TextColor="{StaticResource Gray500}" />
-            <Label Text="Chaque fiche aura aussi un champ Commentaire et un point de départ à définir sur la carte."
-                   FontSize="13"
-                   TextColor="{StaticResource Gray500}" />
-            <Button Text="Tout sélectionner / désélectionner"
-                    Clicked="OnToggleAllClicked"
-                    HorizontalOptions="Start"
-                    Padding="14,8" />
-        </VerticalStackLayout>
-
-        <CollectionView x:Name="ContactsView" Grid.Row="1" ItemsSource="{Binding Contacts}">
-            <CollectionView.EmptyView>
-                <VerticalStackLayout Spacing="8" HorizontalOptions="Center" VerticalOptions="Center">
-                    <Label Text="Aucun contact importable trouvé."
-                           HorizontalTextAlignment="Center"
-                           TextColor="{StaticResource Gray500}" />
-                    <Label Text="Vérifiez l’autorisation d’accès aux contacts et la présence d’un nom."
-                           FontSize="12"
-                           HorizontalTextAlignment="Center"
-                           TextColor="{StaticResource Gray500}" />
-                </VerticalStackLayout>
-            </CollectionView.EmptyView>
-            <CollectionView.ItemTemplate>
-                <DataTemplate>
-                    <Border Padding="12"
-                            Margin="0,0,0,8"
-                            Stroke="{StaticResource Gray200}"
-                            StrokeShape="RoundRectangle 12">
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                                      VerticalOptions="Center" />
-                            <VerticalStackLayout Grid.Column="1" Spacing="3">
-                                <Label Text="{Binding Client.FullName}"
-                                       FontFamily="OpenSansSemibold"
-                                       FontSize="16" />
-                                <Label Text="{Binding Client.PhoneNumber}"
-                                       TextColor="{StaticResource Gray500}"
-                                       FontSize="13" />
-                                <Label Text="{Binding Client.Email}"
-                                       TextColor="{StaticResource Gray500}"
-                                       FontSize="13" />
-                                <Label Text="Point de départ : à définir sur la carte"
-                                       TextColor="{StaticResource Gray500}"
-                                       FontSize="13" />
-                            </VerticalStackLayout>
-                        </Grid>
-                    </Border>
-                </DataTemplate>
-            </CollectionView.ItemTemplate>
-        </CollectionView>
-
-        <Button Grid.Row="2"
-                Text="Importer la sélection"
-                Clicked="OnImportClicked"
-                IsEnabled="{Binding IsNotBusy}" />
-    </Grid>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+ x:Class="UltimateManager.Views.ContactImportPage" Title="Importer des contacts"
+ BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource OffBlack}}">
+ <Grid Padding="22,18,22,24" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="16">
+  <VerticalStackLayout Spacing="6"><Label Text="IMPORTATION" Style="{StaticResource Eyebrow}"/><Label Text="Depuis votre téléphone" Style="{StaticResource PageTitle}"/><Label Text="Sélectionnez les personnes à ajouter à votre répertoire. Les informations disponibles seront reprises dans leur fiche." Style="{StaticResource MutedText}"/></VerticalStackLayout>
+  <Grid Grid.Row="1" ColumnDefinitions="*,Auto" VerticalOptions="Center"><Label Text="CONTACTS DISPONIBLES" Style="{StaticResource Eyebrow}" VerticalOptions="Center"/><Button Grid.Column="1" Text="Tout sélectionner" Clicked="OnToggleAllClicked" Style="{StaticResource QuietButton}"/></Grid>
+  <CollectionView x:Name="ContactsView" Grid.Row="2" ItemsSource="{Binding Contacts}">
+   <CollectionView.EmptyView><VerticalStackLayout Spacing="8" HorizontalOptions="Center" VerticalOptions="Center">
+    <Label Text="Aucun contact importable trouvé." FontFamily="OpenSansSemibold" FontSize="17" HorizontalTextAlignment="Center"/>
+    <Label Text="Vérifiez l’autorisation d’accès aux contacts." Style="{StaticResource MutedText}" HorizontalTextAlignment="Center"/>
+   </VerticalStackLayout></CollectionView.EmptyView>
+   <CollectionView.ItemTemplate><DataTemplate>
+    <Border Style="{StaticResource CardBorder}" Padding="13" Margin="0,0,0,9"><Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+     <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalOptions="Center"/>
+     <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center"><Label Text="{Binding Client.FullName}" FontFamily="OpenSansSemibold" FontSize="15"/><Label Text="{Binding Client.PhoneNumber}" Style="{StaticResource MutedText}"/><Label Text="{Binding Client.Email}" Style="{StaticResource MutedText}"/></VerticalStackLayout>
+    </Grid></Border>
+   </DataTemplate></CollectionView.ItemTemplate>
+  </CollectionView>
+  <Button Grid.Row="3" Text="Importer la sélection" Clicked="OnImportClicked" IsEnabled="{Binding IsNotBusy}"/>
+ </Grid>
 </ContentPage>
