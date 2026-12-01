@@ -2263,7 +2263,14 @@ static Task TestTemplateAppliesOnlyToSelectedClientsAsync() => WithDynamicServic
     var third = CreateClient("Troisième", "Ciblé");
     foreach (var client in new[] { first, second, third })
         await service.CreateClientWithDraftAsync(client, previousDefinition,
-            new Dictionary<Guid, string> { [previousField.Id] = "\"valeur\" " });
+            new Dictionary<Guid, string> { [previousField.Id] = "\"valeur\"" });
+
+    var secondOriginalRecord = await service.GetRecordForExternalEntityAsync(second.Id)
+        ?? throw new InvalidOperationException("La fiche initiale du deuxième contact est introuvable.");
+    var firstOriginalRecord = await service.GetRecordForExternalEntityAsync(first.Id)
+        ?? throw new InvalidOperationException("La fiche initiale du premier contact est introuvable.");
+    var thirdOriginalRecord = await service.GetRecordForExternalEntityAsync(third.Id)
+        ?? throw new InvalidOperationException("La fiche initiale du troisième contact est introuvable.");
 
     var updated = await service.ApplyTemplateToClientsAsync(source.Template.Id, [first.Id, third.Id]);
     Assert(updated == 2, $"Deux contacts sélectionnés devaient être modifiés, obtenu {updated}.");
@@ -2274,10 +2281,10 @@ static Task TestTemplateAppliesOnlyToSelectedClientsAsync() => WithDynamicServic
         ?? throw new InvalidOperationException("La deuxième fiche est introuvable.");
     var thirdRecord = await service.GetRecordForExternalEntityAsync(third.Id)
         ?? throw new InvalidOperationException("La troisième fiche est introuvable.");
-    Assert(firstRecord.Record.TemplateId != previous.Template.Id &&
-           thirdRecord.Record.TemplateId != previous.Template.Id,
-        "Les contacts sélectionnés doivent recevoir une structure privée dérivée du modèle.");
-    Assert(secondRecord.Record.TemplateId == previous.Template.Id,
+    Assert(firstRecord.Record.TemplateId != firstOriginalRecord.Record.TemplateId &&
+           thirdRecord.Record.TemplateId != thirdOriginalRecord.Record.TemplateId,
+        "Les contacts sélectionnés doivent recevoir une nouvelle structure privée dérivée du modèle.");
+    Assert(secondRecord.Record.TemplateId == secondOriginalRecord.Record.TemplateId,
         "Un contact non sélectionné ne doit pas être modifié.");
 });
 
