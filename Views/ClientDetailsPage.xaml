@@ -199,6 +199,10 @@
                                                         <Button Text="+ Ajouter un rendez-vous" Clicked="OnAddMeetingClicked"
                                                                 HorizontalOptions="Start" IsVisible="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
                                                     </VerticalStackLayout>
+                                                    <Grid IsVisible="{Binding IsDocumentReadOnly}" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                        <Label Text="{Binding DisplayValue}" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                                                        <Button Grid.Column="1" Text="Ouvrir" Clicked="OnOpenDocumentClicked" IsVisible="{Binding HasDocumentValue}" />
+                                                    </Grid>
                                                     <Grid IsVisible="{Binding IsDocumentEditing}" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                                         <Entry Text="{Binding DocumentPath}" IsReadOnly="True" Placeholder="Aucun document" />
                                                         <Button Grid.Column="1"
