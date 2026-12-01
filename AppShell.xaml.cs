@@ -8,10 +8,12 @@ namespace UltimateManager
     {
         public IServiceProvider Services { get; }
 
-        public AppShell(ClientsPage clientsPage, IServiceProvider services)
+        public AppShell(ClientsPage clientsPage, AgendaPage agendaPage, IServiceProvider services)
         {
             InitializeComponent();
             Services = services;
+            Routing.RegisterRoute("AgendaPage", typeof(AgendaPage));
+            Routing.RegisterRoute("MeetingEditorPage", typeof(MeetingEditorPage));
             Routing.RegisterRoute("ClientDetailsPage", typeof(ClientDetailsPage));
             Routing.RegisterRoute("ClientEditPage", typeof(ClientEditPage));
             Routing.RegisterRoute("ContactImportPage", typeof(ContactImportPage));
@@ -23,6 +25,12 @@ namespace UltimateManager
                 Title = "Contacts",
                 Route = "ClientsPage",
                 Content = clientsPage
+            });
+            Items.Add(new ShellContent
+            {
+                Title = "Agenda",
+                Route = "AgendaPage",
+                Content = agendaPage
             });
         }
     }
