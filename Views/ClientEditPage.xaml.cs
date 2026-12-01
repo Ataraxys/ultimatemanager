@@ -68,10 +68,65 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnAddBlockClicked(object? sender, EventArgs e)
     {
-        var name = await DisplayPromptAsync("Nouveau bloc", "Nom du bloc", "Ajouter", "Annuler");
-        if (name is not null)
+        var action = await DisplayActionSheetAsync(
+            "Ajouter un bloc",
+            "Annuler",
+            null,
+            "Créer de zéro",
+            "Depuis un modèle");
+
+        if (action == "Créer de zéro")
         {
-            await _viewModel.AddBlockAsync(name);
+            var name = await DisplayPromptAsync("Nouveau bloc", "Nom du bloc", "Ajouter", "Annuler");
+            if (!string.IsNullOrWhiteSpace(name))
+                await _viewModel.AddBlockAsync(name);
+            return;
+        }
+
+        if (action != "Depuis un modèle") return;
+
+        var templates = await _viewModel.GetBlockTemplatesAsync();
+        if (templates.Count == 0)
+        {
+            await DisplayAlertAsync("Aucun modèle de bloc", "Créez d’abord un modèle depuis le bouton « Modèle » d’un bloc existant.", "OK");
+            return;
+        }
+
+        var choices = templates.Select((template, index) => new
+        {
+            Label = $"{template.Template.Name} — {template.Template.BlockName} ({index + 1})",
+            Template = template
+        }).ToList();
+        var selected = await DisplayActionSheetAsync(
+            "Choisir un modèle de bloc",
+            "Annuler",
+            null,
+            choices.Select(choice => choice.Label).ToArray());
+        var choice = choices.FirstOrDefault(item => item.Label == selected);
+        if (choice is not null)
+            await _viewModel.AddBlockFromTemplateAsync(choice.Template.Template.Id);
+    }
+
+    private async void OnSaveBlockAsTemplateClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: DynamicRecordBlockItem block }) return;
+
+        var name = await DisplayPromptAsync(
+            "Enregistrer le modèle de bloc",
+            "Nom du modèle réutilisable",
+            "Enregistrer",
+            "Annuler",
+            block.Name);
+        if (string.IsNullOrWhiteSpace(name)) return;
+
+        try
+        {
+            await _viewModel.SaveBlockAsTemplateAsync(block, name.Trim());
+            await DisplayAlertAsync("Modèle enregistré", "Ce bloc est maintenant disponible dans « Depuis un modèle ».", "OK");
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Enregistrement impossible", exception.Message, "OK");
         }
     }
 
@@ -93,7 +148,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             "Nom du modèle réutilisable",
             "Sauvegarder",
             "Annuler",
-            $"Fiche de {_viewModel.FirstName} {_viewModel.LastName}".Trim());
+            $"Fiche de {_viewModel.Identity}".Trim());
         if (string.IsNullOrWhiteSpace(name))
         {
             return;
@@ -137,12 +192,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             ["Date"] = FieldType.Date,
             ["Téléphone"] = FieldType.Phone,
             ["Adresse"] = FieldType.Address,
+            ["Coordonnées GPS"] = FieldType.GeoPoint,
             ["Email"] = FieldType.Email,
             ["URL"] = FieldType.Url,
             ["Case à cocher"] = FieldType.Checkbox,
             ["Liste déroulante"] = FieldType.Dropdown,
             ["Commentaire"] = FieldType.Comment,
-            ["Document"] = FieldType.Document
+            ["Document"] = FieldType.Document,
+            ["Agenda / rendez-vous"] = FieldType.Meetings
         };
         var selectedType = await DisplayActionSheetAsync("Type de l’objet", "Annuler", null, fieldTypes.Keys.ToArray());
         if (selectedType is null || !fieldTypes.TryGetValue(selectedType, out var fieldType))
@@ -155,6 +212,25 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         {
             await _viewModel.AddFieldAsync(block, fieldType, label);
         }
+    }
+
+    private async void OnFieldOptionsUnfocused(object? sender, FocusEventArgs e)
+    {
+        if (sender is not Entry { BindingContext: DynamicRecordFieldItem field }) return;
+        try
+        {
+            await _viewModel.UpdateFieldOptionsAsync(field, field.OptionsText);
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Options invalides", exception.Message, "OK");
+        }
+    }
+
+    private async void OnFieldRequiredToggled(object? sender, ToggledEventArgs e)
+    {
+        if (sender is Switch { BindingContext: DynamicRecordFieldItem field } && field.IsRequired != e.Value)
+            await _viewModel.UpdateFieldRequiredAsync(field, e.Value);
     }
 
     private async void OnDeleteFieldClicked(object? sender, EventArgs e)
@@ -191,6 +267,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
+    private async void OnCallDynamicFieldClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: DynamicRecordFieldItem field })
+            await _viewModel.CallDynamicFieldAsync(field);
+    }
+
+    private async void OnOpenDynamicFieldClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: DynamicRecordFieldItem field })
+            await _viewModel.OpenExternalFieldAsync(field);
+    }
+
     private async void OnPickLocationClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: DynamicRecordFieldItem field })
@@ -204,6 +292,20 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (sender is Button { BindingContext: DynamicRecordFieldItem field })
         {
             await _viewModel.OpenDynamicMapAsync(field);
+        }
+    }
+
+    private async void OnOpenDocumentClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: DynamicRecordFieldItem field } ||
+            string.IsNullOrWhiteSpace(field.DocumentPath)) return;
+        try
+        {
+            await Launcher.Default.OpenAsync(new OpenFileRequest("Ouvrir le document", new ReadOnlyFile(field.DocumentPath)));
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Ouverture impossible", exception.Message, "OK");
         }
     }
 
@@ -229,6 +331,36 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         field.DocumentPath = destination;
     }
 
+    private async void OnAddMeetingClicked(object? sender, EventArgs e) =>
+        await OpenMeetingEditorAsync(null);
+
+    private async void OnMeetingClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: UltimateManager.Models.Meeting meeting })
+            await OpenMeetingEditorAsync(meeting.Id);
+    }
+
+    private async Task OpenMeetingEditorAsync(Guid? meetingId)
+    {
+        if (_viewModel.IsNewClient)
+        {
+            await DisplayAlertAsync("Contact non enregistré", "Enregistrez d’abord le contact avant de lui ajouter un rendez-vous.", "OK");
+            return;
+        }
+
+        try
+        {
+            var viewModel = App.Services.GetRequiredService<MeetingEditorViewModel>();
+            var page = new MeetingEditorPage(viewModel, () => _viewModel.RefreshMeetingsAsync());
+            await viewModel.LoadAsync(meetingId, _viewModel.ClientId);
+            await Navigation.PushModalAsync(new NavigationPage(page));
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Rendez-vous indisponible", exception.Message, "OK");
+        }
+    }
+
     private async void OnSaveClicked(object? sender, EventArgs e)
     {
         var isNewClient = !_viewModel.IsEditing;
@@ -236,7 +368,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         {
             if (!_viewModel.ValidateForSave())
             {
-                await DisplayAlertAsync("Vérifier les champs", "Vérifiez le prénom et les coordonnées avant d’enregistrer.", "OK");
+                await DisplayAlertAsync("Vérifier les champs", "Vérifiez l’identité et les coordonnées avant d’enregistrer.", "OK");
                 return;
             }
 
@@ -260,7 +392,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
                 if (!await _viewModel.SaveAsync())
                 {
-                    await DisplayAlertAsync("Vérifier les champs", "Vérifiez le prénom et les coordonnées avant d’enregistrer.", "OK");
+                    await DisplayAlertAsync("Vérifier les champs", "Vérifiez l’identité et les coordonnées avant d’enregistrer.", "OK");
                     return;
                 }
             }

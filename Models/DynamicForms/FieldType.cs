@@ -14,5 +14,6 @@ public enum FieldType
     Checkbox,
     Dropdown,
     Comment,
-    Document
+    Document,
+    Meetings
 }

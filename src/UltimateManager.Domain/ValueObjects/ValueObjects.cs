@@ -1,5 +1,7 @@
-namespace UltimateManager.Models.DynamicForms;
+namespace UltimateManager.Domain.ValueObjects;
 
+// These value objects intentionally preserve their persisted property names and
+// JSON shape. Do not rename properties without a versioned data migration.
 public sealed class TextValue
 {
     public string Text { get; set; } = string.Empty;

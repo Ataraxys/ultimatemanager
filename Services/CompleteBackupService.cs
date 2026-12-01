@@ -8,7 +8,7 @@ namespace UltimateManager.Services;
 
 public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDisposable
 {
-    private const int CurrentFormatVersion = 1;
+    private const int CurrentFormatVersion = 2;
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = true
@@ -49,12 +49,21 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
             {
                 var workspace = await connection.FindAsync<Workspace>(_workspaceContext.WorkspaceId)
                     ?? throw new InvalidOperationException("L’espace de travail est introuvable.");
+                var meetings = await connection.Table<Meeting>()
+                    .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
+                    .ToListAsync();
                 var clients = await connection.Table<Client>()
                     .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
                     .ToListAsync();
                 var templates = await connection.Table<EntityTemplate>()
                     .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
                     .ToListAsync();
+                var blockTemplates = await connection.Table<BlockTemplate>()
+                    .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
+                    .ToListAsync();
+                var blockTemplateIds = blockTemplates.Select(item => item.Id).ToHashSet();
+                var blockTemplateFields = (await connection.Table<BlockTemplateField>().ToListAsync())
+                    .Where(item => blockTemplateIds.Contains(item.BlockTemplateId)).ToList();
                 var templateIds = templates.Select(item => item.Id).ToHashSet();
                 var blocks = (await connection.Table<BlockDefinition>().ToListAsync())
                     .Where(item => templateIds.Contains(item.TemplateId)).ToList();
@@ -70,7 +79,7 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
                     .Where(item => recordIds.Contains(item.EntityRecordId)).ToList();
                 var values = (await connection.Table<FieldValue>().ToListAsync())
                     .Where(item => recordIds.Contains(item.EntityRecordId) && fieldIds.Contains(item.FieldDefinitionId)).ToList();
-                return new BackupSnapshot(workspace, clients, templates, blocks, fields, records, recordBlocks, values);
+                return new BackupSnapshot(workspace, clients, templates, blocks, fields, records, recordBlocks, values, blockTemplates, blockTemplateFields, meetings);
             }, cancellationToken);
 
             Directory.CreateDirectory(Path.GetDirectoryName(BackupFilePath)!);
@@ -89,9 +98,12 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
                     WorkspaceId = snapshot.Workspace.Id
                 }, cancellationToken);
                 await WriteJsonAsync(archive, "workspace.json", snapshot.Workspace, cancellationToken);
+                await WriteJsonAsync(archive, "meetings.json", snapshot.Meetings, cancellationToken);
                 await WriteJsonAsync(archive, "clients.json", snapshot.Clients, cancellationToken);
                 await WriteJsonAsync(archive, "templates.json", snapshot.Templates, cancellationToken);
                 await WriteJsonAsync(archive, "blocks.json", snapshot.Blocks, cancellationToken);
+                await WriteJsonAsync(archive, "block-templates.json", snapshot.BlockTemplates, cancellationToken);
+                await WriteJsonAsync(archive, "block-template-fields.json", snapshot.BlockTemplateFields, cancellationToken);
                 await WriteJsonAsync(archive, "fields.json", snapshot.Fields, cancellationToken);
                 await WriteJsonAsync(archive, "records.json", snapshot.Records, cancellationToken);
                 await WriteJsonAsync(archive, "record-blocks.json", snapshot.RecordBlocks, cancellationToken);
@@ -181,7 +193,16 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         await _initializationTask.Value.WaitAsync(cancellationToken);
     }
 
-    private async Task InitializeAsync() => await _database.InitializeAsync();
+    private async Task InitializeAsync()
+    {
+        await _database.InitializeAsync();
+        await _database.ExecuteWriteAsync(async connection =>
+        {
+            await connection.CreateTableAsync<BlockTemplate>();
+            await connection.CreateTableAsync<BlockTemplateField>();
+            await connection.CreateTableAsync<Meeting>();
+        });
+    }
 
     private static async Task WriteJsonAsync<T>(ZipArchive archive, string name, T value, CancellationToken cancellationToken)
     {
@@ -212,5 +233,8 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         List<FieldDefinition> Fields,
         List<EntityRecord> Records,
         List<BlockInstance> RecordBlocks,
-        List<FieldValue> Values);
+        List<FieldValue> Values,
+        List<BlockTemplate> BlockTemplates,
+        List<BlockTemplateField> BlockTemplateFields,
+        List<Meeting> Meetings);
 }

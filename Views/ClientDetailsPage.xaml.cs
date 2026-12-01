@@ -66,9 +66,12 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         if (_clientId != Guid.Empty && (_reloadOnAppearing || _loadedClientId != _clientId))
         {
             if (await LoadAsync())
-            {
                 _reloadOnAppearing = false;
-            }
+        }
+        else if (_loadedClientId != Guid.Empty)
+        {
+            try { await _viewModel.RefreshMeetingsAsync(); }
+            catch (Exception exception) { await DisplayAlertAsync("Actualisation impossible", exception.Message, "OK"); }
         }
     }
 
@@ -90,7 +93,11 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
             var saved = await _viewModel.SaveEditingAsync();
             if (!saved)
             {
-                await DisplayAlertAsync("Enregistrement impossible", "Les modifications n’ont pas pu être enregistrées.", "OK");
+                await DisplayAlertAsync("Enregistrement impossible",
+                    string.IsNullOrWhiteSpace(_viewModel.ValidationError)
+                        ? "Les modifications n’ont pas pu être enregistrées."
+                        : _viewModel.ValidationError,
+                    "OK");
                 return;
             }
 
@@ -125,6 +132,12 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         }
     }
 
+    private async void OnOpenDynamicFieldClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: DynamicRecordFieldItem field })
+            await _viewModel.OpenExternalFieldAsync(field);
+    }
+
     private async void OnPickLocationClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: DynamicRecordFieldItem field })
@@ -148,6 +161,20 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         }
     }
 
+    private async void OnOpenDocumentClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: DynamicRecordFieldItem field } ||
+            string.IsNullOrWhiteSpace(field.DocumentPath)) return;
+        try
+        {
+            await Launcher.Default.OpenAsync(new OpenFileRequest("Ouvrir le document", new ReadOnlyFile(field.DocumentPath)));
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Ouverture impossible", exception.Message, "OK");
+        }
+    }
+
     private async void OnPickDocumentClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
@@ -168,6 +195,30 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         await using var target = File.Create(destination);
         await source.CopyToAsync(target);
         field.DocumentPath = destination;
+    }
+
+    private async void OnAddMeetingClicked(object? sender, EventArgs e) =>
+        await OpenMeetingEditorAsync(null);
+
+    private async void OnMeetingClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: UltimateManager.Models.Meeting meeting })
+            await OpenMeetingEditorAsync(meeting.Id);
+    }
+
+    private async Task OpenMeetingEditorAsync(Guid? meetingId)
+    {
+        try
+        {
+            var viewModel = App.Services.GetRequiredService<MeetingEditorViewModel>();
+            var page = new MeetingEditorPage(viewModel, () => _viewModel.RefreshMeetingsAsync());
+            await viewModel.LoadAsync(meetingId, _clientId);
+            await Navigation.PushModalAsync(new NavigationPage(page));
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Rendez-vous indisponible", exception.Message, "OK");
+        }
     }
 
     private async void OnDeleteClicked(object? sender, EventArgs e)

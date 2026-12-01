@@ -87,17 +87,18 @@ public partial class ClientEditViewModel(
         ? string.Empty
         : _templatePreviews.GetValueOrDefault(SelectedTemplate.Id, "Aucun champ défini");
 
-    public string? FirstNameError => GetErrors(nameof(FirstName)).FirstOrDefault()?.ErrorMessage;
+    public string? IdentityError => GetErrors(nameof(Identity)).FirstOrDefault()?.ErrorMessage;
 
-    public string? LastNameError => GetErrors(nameof(LastName)).FirstOrDefault()?.ErrorMessage;
+    [ObservableProperty]
+    private string validationError = string.Empty;
 
     [ObservableProperty]
     [NotifyDataErrorInfo]
-    [Required(ErrorMessage = "Le prénom est obligatoire.")]
-    private string firstName = string.Empty;
+    [Required(ErrorMessage = "L’identité est obligatoire.")]
+    private string identity = string.Empty;
 
     [ObservableProperty]
-    private string lastName = string.Empty;
+    private string tagsText = string.Empty;
 
     [ObservableProperty]
     private string phoneNumber = string.Empty;
@@ -139,8 +140,8 @@ public partial class ClientEditViewModel(
         _sourceTemplateId = Guid.Empty;
         _templateSelectionLoaded = false;
 
-        FirstName = client?.FirstName ?? string.Empty;
-        LastName = client?.LastName ?? string.Empty;
+        Identity = client?.FullName ?? string.Empty;
+        TagsText = string.Join(", ", ParseTags(client?.TagsJson));
         PhoneNumber = client?.PhoneNumber ?? string.Empty;
         Email = client?.Email;
         Address = client?.Address ?? string.Empty;
@@ -155,8 +156,7 @@ public partial class ClientEditViewModel(
         OnPropertyChanged(nameof(IsNewClient));
         OnPropertyChanged(nameof(IsStructureEditing));
         OnPropertyChanged(nameof(ClientId));
-        OnPropertyChanged(nameof(FirstNameError));
-        OnPropertyChanged(nameof(LastNameError));
+        OnPropertyChanged(nameof(IdentityError));
         OnPropertyChanged(nameof(IsTemplateSelectionLoaded));
     }
 
@@ -164,9 +164,10 @@ public partial class ClientEditViewModel(
     {
         var templates = await _dynamicFormService.GetTemplatesAsync(cancellationToken);
         Templates.Clear();
-        Templates.Add(EmptyTemplate);
+        if (!_isExistingClient)
+            Templates.Add(EmptyTemplate);
         _templatePreviews.Clear();
-        _templatePreviews[EmptyTemplate.Id] = "Adresse — prénom et nom sont gérés en haut du contact.";
+        _templatePreviews[EmptyTemplate.Id] = "Les coordonnées et l’identité sont gérées séparément des blocs.";
         foreach (var template in templates)
         {
             Templates.Add(template.Template);
@@ -219,10 +220,33 @@ public partial class ClientEditViewModel(
 
     public async Task SelectTemplateAsync(EntityTemplate? template, CancellationToken cancellationToken = default)
     {
-        if (!_isExistingClient && template is not null)
+        if (template is null) return;
+
+        if (!_isExistingClient)
         {
             await PrepareWorkingTemplateAsync(template, cancellationToken);
+            return;
         }
+
+        if (!_structureEditing || template.Id == Guid.Empty || template.OwnerClientId is not null)
+            return;
+
+        // Persist the current contact values before replacing its private structure.
+        if (!await _dynamicRecordViewModel.SaveAsync(cancellationToken, persistAllValues: true))
+            throw new InvalidOperationException("Les valeurs actuelles de la fiche n’ont pas pu être sauvegardées.");
+
+        await _dynamicFormService.ApplyTemplateToClientsAsync(template.Id, [_clientId], cancellationToken);
+        await _dynamicRecordViewModel.SaveBackupAfterChangeAsync(cancellationToken);
+        var record = await _dynamicFormService.GetRecordForExternalEntityAsync(_clientId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche du contact n’a pas pu être rechargée.");
+
+        _workingTemplateId = record.Record.TemplateId;
+        _sourceTemplateId = template.Id;
+        await _dynamicRecordViewModel.LoadAsync(record, cancellationToken);
+        _dynamicRecordViewModel.BeginEditing();
+        SelectedTemplate = template;
+        OnPropertyChanged(nameof(SelectedTemplateId));
+        OnPropertyChanged(nameof(SelectedTemplatePreview));
     }
 
     private async Task PrepareWorkingTemplateAsync(EntityTemplate template, CancellationToken cancellationToken)
@@ -239,7 +263,8 @@ public partial class ClientEditViewModel(
 
     private static TemplateDefinition CreateStarterTemplate()
     {
-        var blockId = Guid.NewGuid();
+        var addressBlockId = Guid.NewGuid();
+        var meetingsBlockId = Guid.NewGuid();
         return new TemplateDefinition
         {
             Template = new EntityTemplate { Id = Guid.Empty, Name = "Fiche de départ", EntityType = "Client" },
@@ -247,15 +272,30 @@ public partial class ClientEditViewModel(
             [
                 new BlockDefinitionModel
                 {
-                    Block = new BlockDefinition { Id = blockId, Name = "Adresse", DisplayOrder = 0 },
+                    Block = new BlockDefinition { Id = addressBlockId, Name = "Adresse", DisplayOrder = 0 },
                     Fields =
                     [
                         new FieldDefinition
                         {
                             Id = Guid.NewGuid(),
-                            BlockDefinitionId = blockId,
+                            BlockDefinitionId = addressBlockId,
                             Label = "Adresse",
                             FieldType = FieldType.Address,
+                            DisplayOrder = 0
+                        }
+                    ]
+                },
+                new BlockDefinitionModel
+                {
+                    Block = new BlockDefinition { Id = meetingsBlockId, Name = "Rendez-vous", DisplayOrder = 1 },
+                    Fields =
+                    [
+                        new FieldDefinition
+                        {
+                            Id = Guid.NewGuid(),
+                            BlockDefinitionId = meetingsBlockId,
+                            Label = "Agenda",
+                            FieldType = FieldType.Meetings,
                             DisplayOrder = 0
                         }
                     ]
@@ -297,8 +337,26 @@ public partial class ClientEditViewModel(
         }
     }
 
+    public Task RefreshMeetingsAsync(CancellationToken cancellationToken = default) =>
+        _dynamicRecordViewModel.RefreshMeetingsAsync(cancellationToken);
+
     public Task AddBlockAsync(string? name, CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.AddBlockAsync(name, cancellationToken);
+
+    public Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(CancellationToken cancellationToken = default) =>
+        _dynamicRecordViewModel.GetBlockTemplatesAsync(cancellationToken);
+
+    public Task<DynamicRecordBlockItem> AddBlockFromTemplateAsync(Guid blockTemplateId, CancellationToken cancellationToken = default) =>
+        _dynamicRecordViewModel.AddBlockFromTemplateAsync(blockTemplateId, cancellationToken);
+
+    public Task SaveBlockAsTemplateAsync(DynamicRecordBlockItem block, string name, CancellationToken cancellationToken = default) =>
+        _dynamicRecordViewModel.SaveBlockAsTemplateAsync(block, name, cancellationToken);
+
+    public Task UpdateFieldOptionsAsync(DynamicRecordFieldItem field, string optionsText, CancellationToken cancellationToken = default) =>
+        _dynamicRecordViewModel.UpdateFieldOptionsAsync(field, optionsText, cancellationToken);
+
+    public Task UpdateFieldRequiredAsync(DynamicRecordFieldItem field, bool isRequired, CancellationToken cancellationToken = default) =>
+        _dynamicRecordViewModel.UpdateFieldRequiredAsync(field, isRequired, cancellationToken);
 
     public Task AddFieldAsync(DynamicRecordBlockItem block, FieldType fieldType, string? label, CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.AddFieldAsync(block, fieldType, label, cancellationToken);
@@ -317,6 +375,16 @@ public partial class ClientEditViewModel(
 
     public DynamicRecordBlockItem? FindBlock(DynamicRecordFieldItem field) =>
         EditableDynamicBlocks.FirstOrDefault(block => block.Fields.Contains(field));
+
+    public Task CallDynamicFieldAsync(DynamicRecordFieldItem field)
+    {
+        if (!field.IsPhone || string.IsNullOrWhiteSpace(field.PhoneNumber)) return Task.CompletedTask;
+        var number = $"{field.CountryCode}{field.PhoneNumber}".Replace(" ", string.Empty);
+        return Launcher.Default.OpenAsync($"tel:{number}");
+    }
+
+    public Task OpenExternalFieldAsync(DynamicRecordFieldItem field) =>
+        _dynamicRecordViewModel.OpenExternalFieldAsync(field);
 
     public Task PickDynamicLocationAsync(DynamicRecordFieldItem field) =>
         _dynamicRecordViewModel.PickLocationAsync(field);
@@ -344,12 +412,13 @@ public partial class ClientEditViewModel(
 
     public bool ValidateForSave()
     {
-        FirstName = FirstName.Trim();
-        LastName = LastName.Trim();
+        Identity = Identity.Trim();
+        TagsText = string.Join(", ", ParseTags(TagsText));
         ValidateAllProperties();
-        OnPropertyChanged(nameof(FirstNameError));
-        OnPropertyChanged(nameof(LastNameError));
+        OnPropertyChanged(nameof(IdentityError));
+        ValidationError = _dynamicRecordViewModel.ValidateRequiredFields();
         return !HasErrors &&
+               string.IsNullOrWhiteSpace(ValidationError) &&
                TryParseCoordinate(Latitude, out _) &&
                TryParseCoordinate(Longitude, out _);
     }
@@ -422,8 +491,10 @@ public partial class ClientEditViewModel(
     private Client CreateClient(double? latitude, double? longitude) => new()
     {
         Id = _clientId,
-        FirstName = FirstName.Trim(),
-        LastName = LastName.Trim(),
+        Identity = Identity.Trim(),
+        FirstName = Identity.Trim(),
+        LastName = string.Empty,
+        TagsJson = System.Text.Json.JsonSerializer.Serialize(ParseTags(TagsText)),
         PhoneNumber = PhoneNumber.Trim(),
         Email = string.IsNullOrWhiteSpace(Email) ? null : Email.Trim(),
         Address = Address.Trim(),
@@ -436,6 +507,30 @@ public partial class ClientEditViewModel(
         CreatedAt = _createdAt,
         UpdatedAt = DateTime.UtcNow
     };
+
+    private static List<string> ParseTags(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return [];
+        try
+        {
+            if (value.TrimStart().StartsWith("[", StringComparison.Ordinal))
+            {
+                return (System.Text.Json.JsonSerializer.Deserialize<List<string>>(value) ?? [])
+                    .Where(tag => !string.IsNullOrWhiteSpace(tag))
+                    .Select(tag => tag.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+            }
+        }
+        catch (System.Text.Json.JsonException)
+        {
+        }
+
+        return value.Split([',', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(tag => !string.IsNullOrWhiteSpace(tag))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
 
     private static bool TryParseCoordinate(string? value, out double? coordinate)
     {

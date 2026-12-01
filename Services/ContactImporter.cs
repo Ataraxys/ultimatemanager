@@ -21,20 +21,36 @@ public sealed class ContactImporter : IContactImporter
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var phone = contact.Phones.FirstOrDefault()?.PhoneNumber?.Trim() ?? string.Empty;
-            var email = contact.Emails.FirstOrDefault()?.EmailAddress?.Trim();
+            var givenName = contact.GivenName?.Trim() ?? string.Empty;
+            var familyName = contact.FamilyName?.Trim() ?? string.Empty;
             var displayName = contact.DisplayName?.Trim() ?? string.Empty;
-            if (string.IsNullOrWhiteSpace(displayName) || (string.IsNullOrWhiteSpace(phone) && string.IsNullOrWhiteSpace(email)))
+            if (string.IsNullOrWhiteSpace(givenName) && string.IsNullOrWhiteSpace(familyName))
+            {
+                var nameParts = displayName.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+                givenName = nameParts.FirstOrDefault() ?? string.Empty;
+                familyName = nameParts.Length > 1 ? nameParts[1] : string.Empty;
+            }
+
+            var fullName = $"{givenName} {familyName}".Trim();
+            if (string.IsNullOrWhiteSpace(fullName))
+            {
+                fullName = displayName;
+            }
+
+            if (string.IsNullOrWhiteSpace(fullName))
             {
                 continue;
             }
 
-            var nameParts = displayName.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+            var phone = contact.Phones.FirstOrDefault()?.PhoneNumber?.Trim() ?? string.Empty;
+            var email = contact.Emails.FirstOrDefault()?.EmailAddress?.Trim();
+
             imported.Add(new Client
             {
                 Id = Guid.NewGuid(),
-                FirstName = nameParts.FirstOrDefault() ?? displayName,
-                LastName = nameParts.Length > 1 ? nameParts[1] : string.Empty,
+                Identity = fullName,
+                FirstName = string.IsNullOrWhiteSpace(givenName) ? fullName : givenName,
+                LastName = familyName,
                 PhoneNumber = phone,
                 Email = string.IsNullOrWhiteSpace(email) ? null : email,
                 CreatedAt = DateTime.UtcNow,

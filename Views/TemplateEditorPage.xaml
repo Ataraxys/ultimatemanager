@@ -24,7 +24,7 @@
                                 Stroke="{StaticResource Gray200}"
                                 StrokeShape="RoundRectangle 16">
                             <VerticalStackLayout Spacing="10">
-                                <Grid ColumnDefinitions="*,Auto,Auto,Auto"
+                                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto"
                                       ColumnSpacing="6">
                                     <Entry Text="{Binding Name}"
                                            Completed="OnBlockNameCompleted"
@@ -43,6 +43,10 @@
                                             Clicked="OnDeleteBlockClicked"
                                             Padding="8,0"
                                             TextColor="#C62828" />
+                                    <Button Grid.Column="4"
+                                            Text="Modèle"
+                                            Clicked="OnSaveBlockAsTemplateClicked"
+                                            Padding="8,0" />
                                 </Grid>
                                 <Button Text="+ Ajouter un élément"
                                         Clicked="OnAddFieldClicked"
@@ -51,33 +55,23 @@
                                                      Spacing="6">
                                     <BindableLayout.ItemTemplate>
                                         <DataTemplate x:DataType="viewModels:TemplateFieldEditorItem">
-                                            <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto"
-                                                  ColumnSpacing="5">
-                                                <Entry Text="{Binding Label}"
-                                                       Completed="OnFieldNameCompleted"
-                                                       Unfocused="OnFieldNameUnfocused"
-                                                       ReturnType="Done" />
-                                                <Button Grid.Column="1"
-                                                        Text="{Binding FieldType}"
-                                                        Clicked="OnChangeFieldTypeClicked"
-                                                        FontSize="12"
-                                                        Padding="4,0"
-                                                        TextColor="{StaticResource Gray500}"
-                                                        VerticalOptions="Center" />
-                                                <Button Grid.Column="2"
-                                                        Text="↑"
-                                                        Clicked="OnMoveFieldUpClicked"
-                                                        Padding="6,0" />
-                                                <Button Grid.Column="3"
-                                                        Text="↓"
-                                                        Clicked="OnMoveFieldDownClicked"
-                                                        Padding="6,0" />
-                                                <Button Grid.Column="4"
-                                                        Text="Suppr."
-                                                        Clicked="OnDeleteFieldClicked"
-                                                        Padding="6,0"
-                                                        TextColor="#C62828" />
-                                            </Grid>
+                                            <VerticalStackLayout Spacing="4">
+                                                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="5">
+                                                    <Entry Text="{Binding Label}" Completed="OnFieldNameCompleted"
+                                                           Unfocused="OnFieldNameUnfocused" ReturnType="Done" />
+                                                    <Button Grid.Column="1" Text="{Binding FieldType}" Clicked="OnChangeFieldTypeClicked"
+                                                            FontSize="12" Padding="4,0" TextColor="{StaticResource Gray500}" VerticalOptions="Center" />
+                                                    <Button Grid.Column="2" Text="↑" Clicked="OnMoveFieldUpClicked" Padding="6,0" />
+                                                    <Button Grid.Column="3" Text="↓" Clicked="OnMoveFieldDownClicked" Padding="6,0" />
+                                                    <Button Grid.Column="4" Text="Suppr." Clicked="OnDeleteFieldClicked" Padding="6,0" TextColor="#C62828" />
+                                                </Grid>
+                                                <Entry Text="{Binding OptionsText, Mode=TwoWay}" Placeholder="Options : option 1 ; option 2"
+                                                       IsVisible="{Binding IsDropdown}" Unfocused="OnFieldOptionsUnfocused" />
+                                                <HorizontalStackLayout Spacing="8">
+                                                    <Label Text="Obligatoire" FontSize="12" VerticalOptions="Center" />
+                                                    <Switch IsToggled="{Binding IsRequired, Mode=OneWay}" Toggled="OnFieldRequiredToggled" />
+                                                </HorizontalStackLayout>
+                                            </VerticalStackLayout>
                                         </DataTemplate>
                                     </BindableLayout.ItemTemplate>
                                 </VerticalStackLayout>

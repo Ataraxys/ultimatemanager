@@ -8,6 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+	<Using Include="UltimateManager.Domain.ValueObjects" />
 	<PackageReference Include="sqlite-net-pcl" Version="1.11.285" />
 	<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
   </ItemGroup>
@@ -23,8 +24,11 @@
 	<Compile Include="..\..\Services\IClientDetailsPersistenceService.cs" Link="Production\IClientDetailsPersistenceService.cs" />
 	<Compile Include="..\..\Services\SqliteClientDetailsPersistenceService.cs" Link="Production\SqliteClientDetailsPersistenceService.cs" />
 	<Compile Include="..\..\Models\Client.cs" Link="Production\Client.cs" />
+	<Compile Include="..\..\Models\Meeting.cs" Link="Production\Meeting.cs" />
+	<Compile Include="..\..\Services\IMeetingService.cs" Link="Production\IMeetingService.cs" />
+	<Compile Include="..\..\Services\SqliteMeetingService.cs" Link="Production\SqliteMeetingService.cs" />
 	<Compile Include="..\..\Models\DynamicForms\FieldType.cs" Link="Production\FieldType.cs" />
-	<Compile Include="..\..\Models\DynamicForms\ValueObjects.cs" Link="Production\ValueObjects.cs" />
+	<Compile Include="..\..\src\UltimateManager.Domain\ValueObjects\ValueObjects.cs" Link="Production\ValueObjects.cs" />
 	<Compile Include="..\..\Models\DynamicForms\DynamicFormModels.cs" Link="Production\DynamicFormModels.cs" />
 	<Compile Include="..\..\Models\DynamicForms\DynamicFormAggregates.cs" Link="Production\DynamicFormAggregates.cs" />
 	<Compile Include="..\..\Services\IWorkspaceContext.cs" Link="Production\IWorkspaceContext.cs" />

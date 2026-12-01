@@ -2,6 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:viewModels="clr-namespace:UltimateManager.ViewModels"
+             xmlns:models="clr-namespace:UltimateManager.Models"
              x:Class="UltimateManager.Views.ClientDetailsPage"
              x:Name="DetailsPage"
              x:DataType="viewModels:ClientDetailsViewModel"
@@ -25,21 +26,22 @@
                             VerticalOptions="Start"
                             IsEnabled="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}"
                             SemanticProperties.Description="Ouvrir l’éditeur complet de la fiche" />
-                    <Grid Grid.Column="1" ColumnDefinitions="*,*" ColumnSpacing="8">
-                        <Entry Text="{Binding FirstName, Mode=TwoWay}"
+                    <VerticalStackLayout Grid.Column="1" Spacing="4">
+                        <Entry Text="{Binding Identity, Mode=TwoWay}"
                                FontFamily="OpenSansSemibold"
                                FontSize="28"
                                TextColor="{StaticResource Gray900}"
-                               Placeholder="Prénom"
+                               Placeholder="Identité"
                                IsReadOnly="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
-                        <Entry Grid.Column="1"
-                               Text="{Binding LastName, Mode=TwoWay}"
-                               FontFamily="OpenSansSemibold"
-                               FontSize="28"
-                               TextColor="{StaticResource Gray900}"
-                               Placeholder="Nom"
-                               IsReadOnly="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
-                    </Grid>
+                        <Label Text="{Binding TagsText}"
+                               FontSize="12"
+                               TextColor="{StaticResource Primary}"
+                               IsVisible="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
+                        <Entry Text="{Binding TagsText, Mode=TwoWay}"
+                               FontSize="13"
+                               Placeholder="Tags séparés par des virgules"
+                               IsVisible="{Binding IsEditing}" />
+                    </VerticalStackLayout>
                 </Grid>
                 <Label Text="Fiche client"
                        FontSize="14"
@@ -68,7 +70,7 @@
                                                     <Label Text="{Binding DisplayValue}"
                                                            IsVisible="{Binding IsValueReadOnly}"
                                                            LineBreakMode="WordWrap" />
-                                                    <Entry Text="{Binding Value, Mode=OneTime}"
+                                                    <Entry Text="{Binding Value, Mode=OneTime}" Keyboard="{Binding InputKeyboard}"
                                                            TextChanged="OnDynamicTextChanged"
                                                            IsVisible="{Binding IsSimpleEditing}"
                                                            Placeholder="Saisir une valeur" />
@@ -81,13 +83,24 @@
                                                               IsChecked="{Binding BooleanValue, Mode=TwoWay}"
                                                               HorizontalOptions="Start"
                                                               IsEnabled="{Binding IsEditing}" />
-                                                    <DatePicker IsVisible="{Binding IsDateEditing}"
-                                                                Date="{Binding DateValue, Mode=TwoWay}"
-                                                                 IsEnabled="{Binding IsEditing}" />
+                                                    <HorizontalStackLayout IsVisible="{Binding IsDateEditing}" Spacing="8">
+                                                        <CheckBox IsChecked="{Binding IsDateSet, Mode=TwoWay}" IsEnabled="{Binding IsEditing}" />
+                                                        <Label Text="Date renseignée" VerticalOptions="Center" />
+                                                        <DatePicker Date="{Binding DateValue, Mode=TwoWay}" IsVisible="{Binding IsDateSet}"
+                                                                    IsEnabled="{Binding IsEditing}" />
+                                                    </HorizontalStackLayout>
                                                     <Picker IsVisible="{Binding IsDropdownEditing}"
                                                             ItemsSource="{Binding Options}"
                                                             SelectedItem="{Binding DropdownValue, Mode=TwoWay}"
                                                              IsEnabled="{Binding IsEditing}" />
+                                                    <Grid IsVisible="{Binding IsEmailReadOnly}" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                        <Label Text="{Binding Value}" VerticalOptions="Center" LineBreakMode="WordWrap" />
+                                                        <Button Grid.Column="1" Text="Écrire" Clicked="OnOpenDynamicFieldClicked" Padding="8,3" IsVisible="{Binding HasEmailValue}" />
+                                                    </Grid>
+                                                    <Grid IsVisible="{Binding IsUrlReadOnly}" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                        <Label Text="{Binding Value}" VerticalOptions="Center" LineBreakMode="WordWrap" />
+                                                        <Button Grid.Column="1" Text="Ouvrir" Clicked="OnOpenDynamicFieldClicked" Padding="8,3" IsVisible="{Binding HasUrlValue}" />
+                                                    </Grid>
                                                     <Grid IsVisible="{Binding IsPhone}" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                                                         <Entry Text="{Binding CountryCode, Mode=TwoWay}"
                                                                Keyboard="Telephone"
@@ -107,23 +120,32 @@
                                                                 Padding="8,3"
                                                                 IsVisible="{Binding HasPhoneValue}" />
                                                     </Grid>
+                                                    <Label Text="Téléphone principal" FontSize="12" TextColor="{StaticResource Primary}"
+                                                           IsVisible="{Binding IsPrimaryPhone}" />
+                                                    <HorizontalStackLayout IsVisible="{Binding IsPhone}" Spacing="8">
+                                                        <CheckBox IsChecked="{Binding IsPrimaryPhone}" IsVisible="{Binding IsEditing}" />
+                                                        <Label Text="Téléphone principal" VerticalOptions="Center" IsVisible="{Binding IsEditing}" />
+                                                    </HorizontalStackLayout>
                                                     <VerticalStackLayout IsVisible="{Binding IsAddress}" Spacing="8">
                                                         <VerticalStackLayout Spacing="3">
                                                             <Label Text="Adresse :" FontSize="13" FontAttributes="Bold"
-                                                                   TextColor="{StaticResource Gray600}" />
+                                                                   TextColor="{StaticResource Gray600}"
+                                                                   IsVisible="{Binding IsEditing}" />
                                                             <Label Text="{Binding Address}"
-                                                                   IsVisible="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}"
+                                                                   IsVisible="{Binding IsEditing}"
                                                                    LineBreakMode="WordWrap" />
                                                             <Entry Text="{Binding Address, Mode=TwoWay}"
                                                                    Placeholder="Adresse complète"
                                                                    IsVisible="{Binding IsEditing}" />
                                                         </VerticalStackLayout>
-                                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12"
+                                                              IsVisible="{Binding IsEditing}">
                                                             <VerticalStackLayout Spacing="3">
                                                                 <Label Text="Latitude :" FontSize="13" FontAttributes="Bold"
-                                                                       TextColor="{StaticResource Gray600}" />
+                                                                       TextColor="{StaticResource Gray600}"
+                                                                       IsVisible="{Binding IsEditing}" />
                                                                 <Label Text="{Binding Latitude}"
-                                                                       IsVisible="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
+                                                                       IsVisible="{Binding IsEditing}" />
                                                                 <Entry Text="{Binding Latitude, Mode=TwoWay}"
                                                                        Placeholder="Latitude"
                                                                        Keyboard="Numeric"
@@ -131,9 +153,10 @@
                                                             </VerticalStackLayout>
                                                             <VerticalStackLayout Grid.Column="1" Spacing="3">
                                                                 <Label Text="Longitude :" FontSize="13" FontAttributes="Bold"
-                                                                       TextColor="{StaticResource Gray600}" />
+                                                                       TextColor="{StaticResource Gray600}"
+                                                                       IsVisible="{Binding IsEditing}" />
                                                                 <Label Text="{Binding Longitude}"
-                                                                       IsVisible="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
+                                                                       IsVisible="{Binding IsEditing}" />
                                                                 <Entry Text="{Binding Longitude, Mode=TwoWay}"
                                                                        Placeholder="Longitude"
                                                                        Keyboard="Numeric"
@@ -171,6 +194,29 @@
                                                             <Button Text="Ouvrir dans Google Maps" Clicked="OnOpenMapClicked" Padding="10,4" />
                                                         </HorizontalStackLayout>
                                                     </VerticalStackLayout>
+                                                    <VerticalStackLayout IsVisible="{Binding IsMeetings}" Spacing="8">
+                                                    <Label Text="Aucun rendez-vous pour le moment." FontSize="12" TextColor="{StaticResource Gray500}" IsVisible="{Binding HasMeetings, Converter={StaticResource InverseBooleanConverter}}" />
+                                                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Meetings}" Spacing="6">
+                                                            <BindableLayout.ItemTemplate>
+                                                                <DataTemplate x:DataType="models:Meeting">
+                                                                    <Border Padding="10" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 10">
+                                                                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                                                                            <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                                                            <Label Grid.Column="1" Text="{Binding TimeDisplay}" TextColor="{StaticResource Primary}" />
+                                                                            <Label Grid.Row="1" Text="{Binding DateDisplay}" FontSize="12" TextColor="{StaticResource Gray500}" />
+                                                                            <Button Grid.Column="1" Grid.Row="1" Text="Ouvrir" Clicked="OnMeetingClicked" Padding="8,2" />
+                                                                        </Grid>
+                                                                    </Border>
+                                                                </DataTemplate>
+                                                            </BindableLayout.ItemTemplate>
+                                                        </VerticalStackLayout>
+                                                        <Button Text="+ Ajouter un rendez-vous" Clicked="OnAddMeetingClicked"
+                                                                HorizontalOptions="Start" />
+                                                    </VerticalStackLayout>
+                                                    <Grid IsVisible="{Binding IsDocumentReadOnly}" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                        <Label Text="{Binding DisplayValue}" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                                                        <Button Grid.Column="1" Text="Ouvrir" Clicked="OnOpenDocumentClicked" IsVisible="{Binding HasDocumentValue}" />
+                                                    </Grid>
                                                     <Grid IsVisible="{Binding IsDocumentEditing}" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                                         <Entry Text="{Binding DocumentPath}" IsReadOnly="True" Placeholder="Aucun document" />
                                                         <Button Grid.Column="1"
@@ -200,6 +246,7 @@
                         BackgroundColor="#C62828"
                         HorizontalOptions="Fill" />
             </Grid>
+            <Label Text="{Binding ValidationError}" TextColor="#C62828" IsVisible="{Binding ValidationError, Converter={StaticResource StringNotEmptyConverter}}" />
             <Grid IsVisible="{Binding IsEditing}" ColumnDefinitions="*,*" ColumnSpacing="12">
                 <Button Text="Annuler" Clicked="OnCancelEditClicked" />
                 <Button Grid.Column="1" Text="Enregistrer" Clicked="OnSaveEditClicked" IsEnabled="{Binding IsSaving, Converter={StaticResource InverseBooleanConverter}}" />

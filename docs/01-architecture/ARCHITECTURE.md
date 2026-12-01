@@ -1,63 +1,46 @@
 # Architecture — UltimateManager
 
-## Statut
+## Statut de migration
 
-Ce document distingue l’architecture actuellement observée de l’architecture recommandée. Il ne décrit pas une migration déjà réalisée.
+La séparation en projets est engagée, mais la migration des classes métier et des adaptateurs est progressive. Ne pas confondre l'existence des projets avec une séparation déjà achevée.
 
-## Existant vérifié
+## Existant vérifié sur la branche de départ
 
-La solution contient un seul projet MAUI : `UltimateManager.csproj`.
+- Un hôte .NET MAUI .NET 10 dans `UltimateManager.csproj`, contenant encore Views, ViewModels, modèles et services.
+- MVVM avec CommunityToolkit.Mvvm et composition DI dans `MauiProgram.cs`.
+- `SQLiteDatabaseCoordinator` centralise l'accès à la connexion SQLite locale et le verrouillage.
+- `Client` porte déjà un `WorkspaceId`; plusieurs services filtrent par Workspace.
+- Les modèles de tables SQLite et certains modèles métier restent mélangés dans `Models/`.
+- Les interfaces et implémentations de services sont encore principalement dans le projet MAUI.
+- Le moteur dynamique reste principalement regroupé dans `SqliteDynamicFormService`.
+- Les projets Domain, Application et Infrastructure viennent d'être créés ; leur extraction de code est à réaliser.
 
-Dossiers principaux :
+## Projets créés
 
-- `Models/` : modèles annotés SQLite et modèles de formulaires dynamiques.
-- `Services/` : SQLite, sauvegardes, import, cartographie et sérialisation.
-- `ViewModels/` : état et orchestration de l’interface.
-- `Views/` : pages MAUI, navigation et code-behind.
-- `Platforms/` : code spécifique aux plateformes.
+- `src/UltimateManager.Domain` : domaine pur, sans dépendance technique.
+- `src/UltimateManager.Application` : cas d'utilisation et ports, dépend de Domain.
+- `src/UltimateManager.Infrastructure` : adaptateurs techniques, dépend de Application et Domain.
+- `UltimateManager.csproj` : hôte MAUI temporaire (App + Presentation), référence les trois projets.
 
-La composition DI est centralisée dans `MauiProgram.cs`, mais plusieurs pages résolvent directement des services via `App.Services`.
+## Architecture cible détaillée
 
-Les ViewModels ne créent pas directement de connexion SQLite. Les services SQLite construisent toutefois plusieurs connexions vers la même base.
+Voir [ARCHITECTURE_TARGET.md](ARCHITECTURE_TARGET.md), qui fixe les règles de dépendance, la stratégie local-first / API distante et l'ordre de migration.
 
-## Problèmes structurants
+## Règles non négociables
 
-- Pas de projets Domain, Application, Infrastructure et Presentation séparés.
-- `Client` est à la fois modèle métier, modèle SQLite et modèle utilisé par l’interface.
-- `Client` ne contient pas de `WorkspaceId`.
-- Le moteur dynamique mélange initialisation SQLite, templates, records, blocs, champs et valeurs dans `SqliteDynamicFormService`.
-- Les migrations ne sont pas versionnées.
-- Les opérations multi-écritures ne sont pas transactionnelles.
-- La restauration complète effectue des suppressions globales.
-- L’édition de structure apparaît encore dans `ClientEditPage` alors que l’édition de contenu doit en être séparée.
-
-## Architecture cible recommandée
-
-Projets progressifs :
-
-- `UltimateManager.Domain` : agrégats, règles et contrats métier.
-- `UltimateManager.Application` : cas d’utilisation, ports et résultats.
-- `UltimateManager.Infrastructure` : SQLite, repositories, migrations, sauvegardes et fournisseurs externes.
-- `UltimateManager.Presentation` : Views, ViewModels et navigation.
-- `UltimateManager.App` : composition MAUI et plateformes.
-
-La séparation peut commencer à l’intérieur du projet actuel avant extraction en projets distincts.
-
-## Règles de dépendance cible
-
-- Domain ne dépend ni de MAUI ni de SQLite.
-- Application dépend du Domain et de ports abstraits.
-- Infrastructure implémente les ports.
-- Presentation dépend de l’Application.
-- La composition DI reste dans l’application MAUI.
-- Les modules métier ne dépendent pas directement les uns des autres.
-
-## Objets métier
-
-`Contact`, `Task`, `Project`, `Event` et `Document` restent des agrégats spécialisés. `ObjectRecord` est réservé aux types réellement dynamiques ou créés par l’utilisateur.
+- Domain ne dépend ni de MAUI, ni de SQLite, ni de HTTP.
+- Application dépend de Domain et définit les ports nécessaires aux cas d'utilisation.
+- Infrastructure implémente ces ports ; elle ne contient pas les règles métier.
+- Presentation dépend d'Application et ne connaît aucun fournisseur de persistance.
+- L'hôte MAUI compose les implémentations par injection de dépendances.
+- Aucun ViewModel ne choisit un fournisseur de base ou n'accède à SQLite.
+- Pas de service locator `App.Services`.
+- Les objets métier standards restent spécialisés ; le moteur dynamique est réservé aux structures configurables.
+- Toute migration de données doit être rétrocompatible, testée sur copie et réversible autant que possible.
 
 ## Références
 
+- [Architecture cible](ARCHITECTURE_TARGET.md)
 - [Modèle de domaine](DOMAIN_MODEL.md)
 - [Conception SQLite](DATABASE_DESIGN.md)
 - [Décisions](DECISIONS.md)

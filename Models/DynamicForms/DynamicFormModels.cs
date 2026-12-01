@@ -27,6 +27,8 @@ public sealed class EntityTemplate
 
     public bool IsReusable { get; set; } = true;
 
+    public bool IsSystem { get; set; }
+
     public string Name { get; set; } = string.Empty;
     public string EntityType { get; set; } = "Client";
     public DateTime CreatedAt { get; set; }
@@ -60,6 +62,44 @@ public sealed class FieldDefinition
     public int DisplayOrder { get; set; }
     public bool IsRequired { get; set; }
     public string OptionsJson { get; set; } = "[]";
+}
+
+
+[Table("BlockTemplates")]
+public sealed class BlockTemplate
+{
+    [PrimaryKey]
+    public Guid Id { get; set; }
+
+    [Indexed]
+    public Guid WorkspaceId { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+    public string BlockName { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}
+
+[Table("BlockTemplateFields")]
+public sealed class BlockTemplateField
+{
+    [PrimaryKey]
+    public Guid Id { get; set; }
+
+    [Indexed]
+    public Guid BlockTemplateId { get; set; }
+
+    public string Label { get; set; } = string.Empty;
+    public FieldType FieldType { get; set; }
+    public int DisplayOrder { get; set; }
+    public bool IsRequired { get; set; }
+    public string OptionsJson { get; set; } = "[]";
+}
+
+public sealed class BlockTemplateDefinition
+{
+    public BlockTemplate Template { get; set; } = new();
+    public IReadOnlyList<BlockTemplateField> Fields { get; set; } = [];
 }
 
 [Table("EntityRecords")]

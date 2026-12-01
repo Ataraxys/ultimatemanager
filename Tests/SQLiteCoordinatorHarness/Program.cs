@@ -68,7 +68,14 @@ var tests = new (string Name, Func<Task> Test)[]
     ("57_CLIENT_DETAILS_COMMENT_TEST_REOPEN", TestClientDetailsCommentTestReopenAsync),
     ("58_CLIENT_ADDED_BLOCK_FIELDS_SAVE_AND_REOPEN", TestClientAddedBlockFieldsSaveAndReopenAsync),
     ("59_CLIENT_STARTER_TEMPLATE_ADDRESS_AND_DELETE", TestClientStarterTemplateAddressAndDeleteAsync),
-    ("60_DELETE_BLOCK_REMOVES_FIELD_VALUES_BY_ID", TestDeleteBlockRemovesFieldValuesByIdAsync)
+    ("60_DELETE_BLOCK_REMOVES_FIELD_VALUES_BY_ID", TestDeleteBlockRemovesFieldValuesByIdAsync),
+    ("61_SYSTEM_TEMPLATE_AND_BULK_PROPAGATION", TestSystemTemplateAndBulkPropagationAsync),
+    ("62_BLOCK_TEMPLATE_ROUND_TRIP_AND_CLONE", TestBlockTemplateRoundTripAndCloneAsync),
+    ("63_TEMPLATE_APPLIES_ONLY_TO_SELECTED_CLIENTS", TestTemplateAppliesOnlyToSelectedClientsAsync),
+    ("64_CLIENT_IDENTITY_AND_TAGS", TestClientIdentityAndTags),
+    ("65_DYNAMIC_FIELD_TYPE_CHANGE_PRESERVES_VALUE", TestDynamicFieldTypeChangePreservesValueAsync),
+    ("66_MEETING_CRUD_AND_CONTACT_DETACH", TestMeetingCrudAndContactDetachAsync),
+    ("67_MEETING_OBJECT_LOADS_EXISTING_CONTACT_MEETINGS", TestMeetingsObjectLoadsExistingContactMeetingsAsync)
 };
 
 var failed = 0;
@@ -756,8 +763,8 @@ static async Task TestClientEditSaveCreatesDraftOnceAsync()
     await recordViewModel.LoadDraftAsync(template);
     viewModel.Load(null);
     // Load creates the new client state; the form draft is attached as it is in the page workflow.
-    viewModel.FirstName = "Test";
-    viewModel.LastName = "Client";
+    viewModel.Identity = "Test Client";
+    viewModel.TagsText = "prospect, test";
 
     var saved = await viewModel.SaveAsync();
 
@@ -1034,13 +1041,17 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
         foreach (var type in new[]
                  {
                      FieldType.ShortText, FieldType.LongText, FieldType.Number, FieldType.Date,
-                     FieldType.Phone, FieldType.Address, FieldType.Checkbox,
+                     FieldType.Phone, FieldType.Address, FieldType.Checkbox, FieldType.Dropdown,
                      FieldType.Comment, FieldType.Document, FieldType.Email, FieldType.Url
                  })
         {
             definitions[type] = await formService.AddFieldAsync(block.Id, type.ToString(), type);
         }
         definitions[FieldType.GeoPoint] = await formService.AddFieldAsync(geoBlock.Id, FieldType.GeoPoint.ToString(), FieldType.GeoPoint);
+
+        definitions[FieldType.Dropdown].OptionsJson = "[\"Particulier\",\"Professionnel\"]";
+        definitions[FieldType.Dropdown].IsRequired = true;
+        await formService.UpdateFieldAsync(definitions[FieldType.Dropdown]);
 
         var legacyShortTextField = new UltimateManager.ViewModels.DynamicRecordFieldItem(
             definitions[FieldType.ShortText],
@@ -1072,6 +1083,7 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
         fields[FieldType.LongText].UpdateTextValue("texte long");
         fields[FieldType.Number].UpdateTextValue("123.45");
         fields[FieldType.Date].DateValue = new DateTime(2024, 5, 6);
+        fields[FieldType.Dropdown].DropdownValue = "Professionnel";
         fields[FieldType.Phone].CountryCode = "+33";
         fields[FieldType.Phone].PhoneNumber = "612345678";
         fields[FieldType.Phone].IsPrimaryPhone = true;
@@ -1127,7 +1139,10 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
                reopened[FieldType.Comment].Value == "commentaire" &&
                reopened[FieldType.Document].DocumentPath == Path.Combine(root, "document.pdf") &&
                reopened[FieldType.Email].Value == "test@example.com" &&
-               reopened[FieldType.Url].Value == "https://example.com",
+               reopened[FieldType.Url].Value == "https://example.com" &&
+               reopened[FieldType.Dropdown].DropdownValue == "Professionnel" &&
+               reopened[FieldType.Dropdown].Options.SequenceEqual(new[] { "Particulier", "Professionnel" }) &&
+               reopened[FieldType.Dropdown].IsRequired,
             "Au moins un type de champ complémentaire n’a pas résisté au cycle sauvegarde/réouverture.");
         Assert(reopened[FieldType.LongText].DisplayValue == "texte long" &&
                reopened[FieldType.LongText].IsValueReadOnly &&
@@ -1137,7 +1152,8 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
                reopened[FieldType.Address].DisplayValue == "1 rue du Test, GPS : 48.8566, 2.3522" &&
                reopened[FieldType.Address].IsValueReadOnly,
             "ShortText, LongText et Adresse doivent partager le même rendu de lecture basé sur leur valeur associée.");
-        Assert(reopened.Values.All(field => field.HasDisplayValue && field.IsValueReadOnly) &&
+        Assert(reopened.Values.Where(field => !field.IsDocument).All(field => field.HasDisplayValue && field.IsValueReadOnly) &&
+               reopened[FieldType.Document].IsDocumentReadOnly &&
                reopened[FieldType.Phone].DisplayValue == "+33 612345678" &&
                reopened[FieldType.GeoPoint].DisplayValue == "48.8566, 2.3522" &&
                reopened[FieldType.Checkbox].DisplayValue == "Oui" &&
@@ -1590,17 +1606,19 @@ static Task TestClientStarterTemplateAddressAndDeleteAsync() => WithDynamicServi
            !starterTemplate.Template.IsReusable &&
            record.Record.TemplateId == starterTemplate.Template.Id,
         "La structure de départ doit être privée au contact et référencée par son record.");
-    var addressBlock = starterTemplate.Blocks.Single();
-    var addressField = addressBlock.Fields.Single();
-    Assert(addressBlock.Block.Name == "Adresse" && addressField.Label == "Adresse" &&
-           addressField.FieldType == FieldType.Address,
-        "La structure initiale doit contenir uniquement le champ Adresse.");
-    Assert((await service.GetTemplatesAsync()).Count == 0,
-        "Le template privé de départ ne doit pas apparaître dans les modèles réutilisables.");
+    var addressBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Coordonnées");
+    var addressField = addressBlock.Fields.Single(field => field.FieldType == FieldType.Address);
+    var meetingsBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Rendez-vous");
+    Assert(addressField.Label == "Adresse" && addressField.FieldType == FieldType.Address &&
+           meetingsBlock.Fields.Single().FieldType == FieldType.Meetings,
+        "La structure initiale doit contenir l’adresse et l’objet agenda.");
+    var catalogAfterStarter = await service.GetTemplatesAsync();
+    Assert(catalogAfterStarter.Count == 1 && catalogAfterStarter[0].Template.IsSystem,
+        "Seul le modèle système doit apparaître avant publication explicite d’un modèle privé.");
 
     var savedTemplate = await service.SaveClientTemplateAsync(starterTemplate.Template.Id, "Adresse réutilisable");
     Assert(savedTemplate.Template.IsReusable && savedTemplate.Template.OwnerClientId is null &&
-           (await service.GetTemplatesAsync()).Single().Template.Id == savedTemplate.Template.Id,
+           (await service.GetTemplatesAsync()).Single(item => item.Template.Id == savedTemplate.Template.Id).Template.Id == savedTemplate.Template.Id,
         "Seule l’action explicite Sauvegarder comme modèle doit publier une copie indépendante.");
 
     await service.DeleteBlockAsync(addressBlock.Block.Id);
@@ -1610,9 +1628,11 @@ static Task TestClientStarterTemplateAddressAndDeleteAsync() => WithDynamicServi
         ?? throw new InvalidOperationException("Le template privé a disparu après suppression de son bloc.");
     Assert(afterDelete.Record.Id == record.Record.Id &&
            afterDelete.Record.TemplateId == starterTemplate.Template.Id &&
-           afterDelete.Blocks.Count == 0 && privateTemplateAfterDelete.Blocks.Count == 0,
+           afterDelete.Blocks.Count == 2 && privateTemplateAfterDelete.Blocks.Count == 2 &&
+           afterDelete.Blocks.Any(item => item.Block.Name == "Rendez-vous") &&
+           afterDelete.Blocks.Any(item => item.Block.Name == "Notes"),
         "La suppression du bloc Adresse doit mettre à jour le template privé sans changer le record.");
-    Assert((await service.GetTemplateAsync(savedTemplate.Template.Id))?.Blocks.Count == 1,
+    Assert((await service.GetTemplateAsync(savedTemplate.Template.Id))?.Blocks.Count == 3,
         "La suppression du bloc du contact ne doit pas affecter la copie publiée.");
 });
 
@@ -1861,7 +1881,8 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
                      () => seed.CreateTable<Client>(), () => seed.CreateTable<Workspace>(),
                      () => seed.CreateTable<EntityTemplate>(), () => seed.CreateTable<BlockDefinition>(),
                      () => seed.CreateTable<FieldDefinition>(), () => seed.CreateTable<EntityRecord>(),
-                     () => seed.CreateTable<BlockInstance>(), () => seed.CreateTable<FieldValue>()
+                     () => seed.CreateTable<BlockInstance>(), () => seed.CreateTable<FieldValue>(),
+                     () => seed.CreateTable<Meeting>()
                  })
             {
                 table();
@@ -1888,10 +1909,13 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
         var clients = await ReadJsonEntryAsync<List<Client>>(archive, "clients.json");
         var records = await ReadJsonEntryAsync<List<EntityRecord>>(archive, "records.json");
         var templates = await ReadJsonEntryAsync<List<EntityTemplate>>(archive, "templates.json");
+        var meetings = await ReadJsonEntryAsync<List<Meeting>>(archive, "meetings.json");
         Assert(clients.Count == 1 && clients[0].FirstName == "A",
             $"Le backup complet inclut les clients d'un Workspace étranger. Count={clients.Count}; items={string.Join(';', clients.Select(client => $"{client.FirstName}:{client.WorkspaceId}"))}; expectedWorkspace={activeWorkspaceId}.");
         Assert(records.Count == 1 && records[0].WorkspaceId == activeWorkspaceId, "Le backup complet inclut les records d'un Workspace étranger.");
         Assert(templates.All(template => template.WorkspaceId == activeWorkspaceId), "Le backup complet inclut les templates d'un Workspace étranger.");
+        Assert(meetings.Count == 1 && meetings[0].WorkspaceId == activeWorkspaceId,
+            "Le backup complet doit inclure les rendez-vous du Workspace actif uniquement.");
     }
     finally
     {
@@ -1917,6 +1941,17 @@ static void InsertBackupWorkspaceData(SQLite.SQLiteConnection connection, Guid w
     var field = new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = block.Id, Label = "Valeur", FieldType = FieldType.ShortText };
     var record = new EntityRecord { Id = Guid.NewGuid(), WorkspaceId = workspaceId, TemplateId = template.Id, ExternalEntityId = client.Id, CreatedAt = now, UpdatedAt = now };
     connection.Insert(client);
+    connection.Insert(new Meeting
+    {
+        Id = Guid.NewGuid(),
+        WorkspaceId = workspaceId,
+        ContactId = client.Id,
+        Title = name,
+        StartAt = now.AddHours(1),
+        EndAt = now.AddHours(2),
+        CreatedAt = now,
+        UpdatedAt = now
+    });
     connection.Insert(template);
     connection.Insert(block);
     connection.Insert(field);
@@ -2138,7 +2173,7 @@ static async Task TestUsedTemplatesRemainAvailableAsync()
         var record = await service.GetOrCreateRecordAsync(externalId, usedTemplate.Template.Id);
 
         var available = await service.GetTemplatesAsync();
-        Assert(available.Count == 2, $"2 templates attendus dans le Workspace, obtenu {available.Count}.");
+        Assert(available.Count == 3 && available.Count(item => item.Template.IsSystem) == 1, $"Le catalogue doit contenir 2 modèles utilisateur et 1 modèle système, obtenu {available.Count}.");
         Assert(available.Any(item => item.Template.Id == usedTemplate.Template.Id), "Le template associé à une fiche doit rester visible.");
         Assert(available.Any(item => item.Template.Id == unusedTemplate.Template.Id), "Le template non utilisé doit rester visible.");
         var selectedAgain = available.Single(item => item.Template.Id == usedTemplate.Template.Id);
@@ -2152,7 +2187,7 @@ static async Task TestUsedTemplatesRemainAvailableAsync()
         service = new SqliteDynamicFormService(coordinator, new WorkspaceContextStub(Guid.NewGuid()));
         var otherWorkspaceTemplate = await service.CreateTemplateAsync("Autre Workspace");
         var otherWorkspaceTemplates = await service.GetTemplatesAsync();
-        Assert(otherWorkspaceTemplates.Count == 1 && otherWorkspaceTemplates[0].Template.Id == otherWorkspaceTemplate.Template.Id,
+        Assert(otherWorkspaceTemplates.Count == 2 && otherWorkspaceTemplates.Any(item => item.Template.IsSystem) && otherWorkspaceTemplates.Any(item => item.Template.Id == otherWorkspaceTemplate.Template.Id),
             "Les templates d'un autre Workspace ne doivent pas être exposés.");
     }
     finally
@@ -2171,6 +2206,296 @@ static async Task TestUsedTemplatesRemainAvailableAsync()
         FileSystem.AppDataDirectory = previous;
         DeleteTemporaryDirectory(root);
     }
+}
+
+static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAsync(async service =>
+{
+    var catalog = await service.GetTemplatesAsync();
+    var system = catalog.Single(item => item.Template.IsSystem);
+    Assert(system.Template.Name == "Contact téléphone" &&
+           system.Blocks.SelectMany(block => block.Fields).Any(field => field.FieldType == FieldType.Phone) &&
+           system.Blocks.SelectMany(block => block.Fields).Any(field => field.FieldType == FieldType.Meetings),
+        "Le modèle système de contact doit être présent avec un champ téléphone.");
+    await AssertThrowsAsync<InvalidOperationException>(() => service.DeleteTemplateAsync(system.Template.Id));
+    await AssertThrowsAsync<InvalidOperationException>(() => service.AddBlockAsync(system.Template.Id, "Interdit"));
+
+    var reusable = await service.CreateTemplateAsync("Modèle propagation");
+    var block = await service.AddBlockAsync(reusable.Template.Id, "Coordonnées");
+    var field = await service.AddFieldAsync(block.Id, "Email", FieldType.Email);
+    var draft = await service.GetTemplateAsync(reusable.Template.Id)
+        ?? throw new InvalidOperationException("Le modèle de propagation est introuvable.");
+    var first = CreateClient("Premier", "Propagation");
+    var second = CreateClient("Second", "Propagation");
+    var third = CreateClient("Troisième", "Propagation");
+    var legacyClient = CreateClient("Ancien", "SansFiche");
+    await service.CreateClientWithDraftAsync(first, draft, new Dictionary<Guid, string> { [field.Id] = "\"first@example.test\"" });
+    await service.CreateClientWithDraftAsync(second, draft, new Dictionary<Guid, string> { [field.Id] = "\"second@example.test\"" });
+    var sharedRecord = await service.GetOrCreateRecordAsync(third.Id, reusable.Template.Id);
+    await service.SaveFieldValueAsync(sharedRecord.Record.Id, field.Id, "\"third@example.test\"");
+    legacyClient.WorkspaceId = first.WorkspaceId;
+    legacyClient.Email = "legacy@example.test";
+    using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
+        raw.Insert(legacyClient);
+
+    var updated = await service.ApplyTemplateToAllClientsAsync(reusable.Template.Id);
+    Assert(updated == 4, $"Quatre fiches devaient être propagées, obtenu {updated}.");
+    foreach (var (client, expected) in new[] { (first, "\"first@example.test\""), (second, "\"second@example.test\""), (third, "\"third@example.test\"") })
+    {
+        var record = await service.GetRecordForExternalEntityAsync(client.Id)
+            ?? throw new InvalidOperationException("Le record client a disparu après propagation.");
+        var appliedTemplate = await service.GetTemplateAsync(record.Record.TemplateId)
+            ?? throw new InvalidOperationException("Le nouveau template privé est introuvable.");
+        Assert(appliedTemplate.Template.OwnerClientId == client.Id && !appliedTemplate.Template.IsSystem,
+            "La propagation doit conserver un template privé par client.");
+        Assert(record.Blocks.SelectMany(item => item.Values).Single().ValueJson == expected,
+            "La valeur correspondant au même type et libellé doit être conservée.");
+    }
+    var legacyRecord = await service.GetRecordForExternalEntityAsync(legacyClient.Id)
+        ?? throw new InvalidOperationException("La fiche dynamique du client historique n’a pas été créée.");
+    Assert(legacyRecord.Blocks.SelectMany(item => item.Values).Single().ValueJson.Contains("legacy@example.test"),
+        "L’email historique du client doit être migré dans le nouveau champ dynamique.");
+});
+
+static Task TestDynamicFieldTypeChangePreservesValueAsync() => WithDynamicServiceAsync(async service =>
+{
+    var template = await service.CreateTemplateAsync("Conversion types");
+    var block = await service.AddBlockAsync(template.Template.Id, "Données");
+    var sourceField = await service.AddFieldAsync(block.Id, "Valeur", FieldType.ShortText);
+    var draft = await service.GetTemplateAsync(template.Template.Id)
+        ?? throw new InvalidOperationException("Le modèle de conversion est introuvable.");
+    var client = CreateClient("Test", "Conversion");
+    await service.CreateClientWithDraftAsync(client, draft,
+        new Dictionary<Guid, string> { [sourceField.Id] = "\"123456789\"" });
+
+    var record = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche de conversion est introuvable.");
+    var privateTemplate = await service.GetTemplateAsync(record.Record.TemplateId)
+        ?? throw new InvalidOperationException("Le modèle privé est introuvable.");
+    var field = privateTemplate.Blocks.SelectMany(item => item.Fields).Single();
+
+    field.FieldType = FieldType.Dropdown;
+    field.OptionsJson = "[\"123456789\",\"Autre\"]";
+    await service.UpdateFieldAsync(field);
+    var dropdownRecord = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche liste déroulante est introuvable.");
+    var dropdownValue = dropdownRecord.Blocks.SelectMany(item => item.Values).Single();
+    var dropdownItem = new UltimateManager.ViewModels.DynamicRecordFieldItem(
+        field, dropdownValue, new DynamicFieldValueSerializer());
+    Assert(dropdownItem.DropdownValue == "123456789" &&
+           dropdownItem.Options.Contains("123456789"),
+        "Le passage de texte vers liste déroulante doit préserver la valeur existante.");
+
+    field.FieldType = FieldType.Phone;
+    await service.UpdateFieldAsync(field);
+    var phoneRecord = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche téléphone est introuvable.");
+    var phoneValue = phoneRecord.Blocks.SelectMany(item => item.Values).Single();
+    var phoneItem = new UltimateManager.ViewModels.DynamicRecordFieldItem(
+        field, phoneValue, new DynamicFieldValueSerializer());
+    Assert(phoneItem.PhoneNumber == "123456789",
+        "Le passage de liste déroulante vers téléphone doit préserver le texte dans le numéro.");
+});
+
+static async Task TestMeetingCrudAndContactDetachAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var previous = FileSystem.AppDataDirectory;
+    SQLiteDatabaseCoordinator? coordinator = null;
+    SqliteDynamicFormService? formService = null;
+    try
+    {
+        FileSystem.AppDataDirectory = root;
+        coordinator = CreateTestCoordinator(root);
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        formService = new SqliteDynamicFormService(coordinator, workspace);
+        await formService.GetTemplatesAsync();
+        var clients = new SqliteClientService(coordinator, workspace, new ClientBackupStub());
+        var client = await clients.CreateAsync(CreateClient("Agenda", "Contact"));
+        var meetings = new SqliteMeetingService(coordinator, workspace);
+        var start = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Unspecified);
+        var linked = await meetings.SaveAsync(new Meeting
+        {
+            Title = "Visite client",
+            StartAt = start,
+            EndAt = start.AddHours(1),
+            ContactId = client.Id
+        });
+        var independent = await meetings.SaveAsync(new Meeting
+        {
+            Title = "Travail administratif",
+            StartAt = start.AddHours(2),
+            EndAt = start.AddHours(3)
+        });
+
+        var contactMeetings = await meetings.GetForContactAsync(client.Id);
+        var dayMeetings = await meetings.GetBetweenAsync(start.Date, start.Date.AddDays(1));
+        var conflicts = await meetings.GetConflictsAsync(start.AddMinutes(30), start.AddHours(1).AddMinutes(30));
+        Assert(contactMeetings.Count == 1 && contactMeetings[0].Id == linked.Id,
+            "Le rendez-vous associé doit apparaître dans le contact.");
+        Assert(dayMeetings.Count == 2 && dayMeetings.Any(item => item.Id == independent.Id),
+            "L’agenda doit conserver les rendez-vous sans contact associé.");
+        Assert(conflicts.Count == 1 && conflicts[0].Id == linked.Id,
+            "Les chevauchements de rendez-vous doivent être détectés.");
+
+        await clients.DeleteAsync(client.Id);
+        var preserved = await meetings.GetByIdAsync(linked.Id);
+        Assert(preserved is not null && preserved.ContactId is null,
+            "La suppression d’un contact doit détacher ses rendez-vous sans les supprimer.");
+    }
+    finally
+    {
+        if (formService is not null) await formService.DisposeAsync();
+        if (coordinator is not null)
+        {
+            await coordinator.DisposeAsync();
+            TestCoordinatorRegistry.Remove(coordinator);
+        }
+        FileSystem.AppDataDirectory = previous;
+        DeleteTemporaryDirectory(root);
+    }
+}
+
+static async Task TestMeetingsObjectLoadsExistingContactMeetingsAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var previous = FileSystem.AppDataDirectory;
+    SQLiteDatabaseCoordinator? coordinator = null;
+    SqliteDynamicFormService? formService = null;
+    try
+    {
+        FileSystem.AppDataDirectory = root;
+        coordinator = CreateTestCoordinator(root);
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        formService = new SqliteDynamicFormService(coordinator, workspace);
+        await formService.GetTemplatesAsync();
+        var client = CreateClient("Contact", "Sans agenda");
+        var source = await formService.CreateTemplateAsync("Sans objet agenda");
+        var block = await formService.AddBlockAsync(source.Template.Id, "Informations");
+        await formService.AddFieldAsync(block.Id, "Note", FieldType.ShortText);
+        var draft = await formService.GetTemplateAsync(source.Template.Id)
+            ?? throw new InvalidOperationException("Le modèle sans agenda est introuvable.");
+        await formService.CreateClientWithDraftAsync(client, draft, new Dictionary<Guid, string>());
+
+        var meetingService = new SqliteMeetingService(coordinator, workspace);
+        var start = new DateTime(2026, 12, 1, 14, 0, 0, DateTimeKind.Unspecified);
+        var meeting = await meetingService.SaveAsync(new Meeting
+        {
+            Title = "Rendez-vous créé depuis l’agenda",
+            StartAt = start,
+            EndAt = start.AddMinutes(45),
+            ContactId = client.Id
+        });
+
+        var record = await formService.GetRecordForExternalEntityAsync(client.Id)
+            ?? throw new InvalidOperationException("La fiche contact est introuvable.");
+        var viewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+            formService,
+            new DynamicFieldValueSerializer(),
+            new MapProviderStub(),
+            new AutomaticBackupStub(),
+            meetingService);
+        await viewModel.LoadAsync(record);
+        Assert(!viewModel.Blocks.SelectMany(item => item.Fields).Any(field => field.IsMeetings),
+            "Un contact sans objet agenda ne doit pas recevoir artificiellement un champ d’affichage.");
+        Assert((await meetingService.GetForContactAsync(client.Id)).Single().Id == meeting.Id,
+            "Le rendez-vous doit exister même si le contact n’a pas encore d’objet agenda.");
+
+        await viewModel.AddFieldAsync(viewModel.Blocks.Single(), FieldType.Meetings, "Agenda");
+        var meetingsField = viewModel.Blocks.SelectMany(item => item.Fields).Single(field => field.IsMeetings);
+        Assert(meetingsField.Meetings.Count == 1 && meetingsField.Meetings[0].Id == meeting.Id,
+            "L’ajout ultérieur de l’objet agenda doit afficher les rendez-vous déjà associés au contact.");
+        Assert(!viewModel.CaptureFieldValues().ContainsKey(meetingsField.Id),
+            "Les rendez-vous doivent rester des entités indépendantes et ne pas être sérialisés comme une valeur de champ.");
+    }
+    finally
+    {
+        if (formService is not null) await formService.DisposeAsync();
+        if (coordinator is not null)
+        {
+            await coordinator.DisposeAsync();
+            TestCoordinatorRegistry.Remove(coordinator);
+        }
+        FileSystem.AppDataDirectory = previous;
+        DeleteTemporaryDirectory(root);
+    }
+}
+
+static Task TestBlockTemplateRoundTripAndCloneAsync() => WithDynamicServiceAsync(async service =>
+{
+    var source = await service.CreateTemplateAsync("Source");
+    var block = await service.AddBlockAsync(source.Template.Id, "Coordonnées");
+    var field = await service.AddFieldAsync(block.Id, "Téléphone", FieldType.Phone);
+    field.IsRequired = true;
+    field.OptionsJson = "[\"mobile\"]";
+
+    var saved = await service.SaveBlockTemplateAsync("Bloc coordonnées", block.Name, [field]);
+    var reopened = await service.GetBlockTemplateAsync(saved.Template.Id)
+        ?? throw new InvalidOperationException("Le modèle de bloc sauvegardé est introuvable.");
+    Assert(reopened.Fields.Count == 1 && reopened.Fields[0].FieldType == FieldType.Phone &&
+           reopened.Fields[0].IsRequired && reopened.Fields[0].OptionsJson == "[\"mobile\"]",
+        "Le modèle de bloc n’a pas conservé la configuration de ses champs.");
+
+    var target = await service.CreateTemplateAsync("Target");
+    var cloned = await service.AddBlockFromTemplateAsync(target.Template.Id, saved.Template.Id);
+    Assert(cloned.Block.Name == "Coordonnées" && cloned.Fields.Count == 1 &&
+           cloned.Fields[0].FieldType == FieldType.Phone && cloned.Fields[0].Id != field.Id,
+        "Le bloc réutilisé doit être cloné avec de nouveaux identifiants et sa structure.");
+});
+
+static Task TestTemplateAppliesOnlyToSelectedClientsAsync() => WithDynamicServiceAsync(async service =>
+{
+    var source = await service.CreateTemplateAsync("Modèle ciblé");
+    var sourceBlock = await service.AddBlockAsync(source.Template.Id, "Informations");
+    await service.AddFieldAsync(sourceBlock.Id, "Email", FieldType.Email);
+
+    var previous = await service.CreateTemplateAsync("Ancien modèle");
+    var previousBlock = await service.AddBlockAsync(previous.Template.Id, "Anciennes données");
+    var previousField = await service.AddFieldAsync(previousBlock.Id, "Note", FieldType.ShortText);
+    var previousDefinition = await service.GetTemplateAsync(previous.Template.Id)
+        ?? throw new InvalidOperationException("L’ancien modèle est introuvable.");
+
+    var first = CreateClient("Premier", "Ciblé");
+    var second = CreateClient("Deuxième", "Ciblé");
+    var third = CreateClient("Troisième", "Ciblé");
+    foreach (var client in new[] { first, second, third })
+        await service.CreateClientWithDraftAsync(client, previousDefinition,
+            new Dictionary<Guid, string> { [previousField.Id] = "\"valeur\"" });
+
+    var secondOriginalRecord = await service.GetRecordForExternalEntityAsync(second.Id)
+        ?? throw new InvalidOperationException("La fiche initiale du deuxième contact est introuvable.");
+    var firstOriginalRecord = await service.GetRecordForExternalEntityAsync(first.Id)
+        ?? throw new InvalidOperationException("La fiche initiale du premier contact est introuvable.");
+    var thirdOriginalRecord = await service.GetRecordForExternalEntityAsync(third.Id)
+        ?? throw new InvalidOperationException("La fiche initiale du troisième contact est introuvable.");
+
+    var updated = await service.ApplyTemplateToClientsAsync(source.Template.Id, [first.Id, third.Id]);
+    Assert(updated == 2, $"Deux contacts sélectionnés devaient être modifiés, obtenu {updated}.");
+
+    var firstRecord = await service.GetRecordForExternalEntityAsync(first.Id)
+        ?? throw new InvalidOperationException("La première fiche est introuvable.");
+    var secondRecord = await service.GetRecordForExternalEntityAsync(second.Id)
+        ?? throw new InvalidOperationException("La deuxième fiche est introuvable.");
+    var thirdRecord = await service.GetRecordForExternalEntityAsync(third.Id)
+        ?? throw new InvalidOperationException("La troisième fiche est introuvable.");
+    Assert(firstRecord.Record.TemplateId != firstOriginalRecord.Record.TemplateId &&
+           thirdRecord.Record.TemplateId != thirdOriginalRecord.Record.TemplateId,
+        "Les contacts sélectionnés doivent recevoir une nouvelle structure privée dérivée du modèle.");
+    Assert(secondRecord.Record.TemplateId == secondOriginalRecord.Record.TemplateId,
+        "Un contact non sélectionné ne doit pas être modifié.");
+});
+
+static Task TestClientIdentityAndTags()
+{
+    var client = new Client
+    {
+        Identity = "Élevage du Val",
+        FirstName = "Ancien prénom",
+        LastName = "Ancien nom",
+        TagsJson = "[\"client régulier\",\"à rappeler\"]"
+    };
+    Assert(client.FullName == "Élevage du Val", "L’identité doit primer sur les anciens champs nom/prénom.");
+    Assert(client.TagsDisplay == "client régulier · à rappeler", "Les tags doivent être exposés pour l’affichage.");
+    return Task.CompletedTask;
 }
 
 static Task TestMissingClientTemplateRecoveryPreservesDataAsync() => WithDynamicServiceAsync(async service =>
