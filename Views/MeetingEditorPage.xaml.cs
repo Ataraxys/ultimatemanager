@@ -17,6 +17,15 @@ public partial class MeetingEditorPage : ContentPage
 
     private async void OnSaveClicked(object? sender, EventArgs e)
     {
+        var conflicts = await _viewModel.GetConflictsAsync();
+        if (conflicts.Count > 0)
+        {
+            var details = string.Join("\\n", conflicts.Take(4).Select(item => $"• {item.Title} — {item.DateDisplay} ({item.TimeDisplay})"));
+            var message = $"Ce rendez-vous chevauche {conflicts.Count} autre(s) rendez-vous :\\n{details}\\n\\nSouhaitez-vous l’enregistrer quand même ?";
+            if (!await DisplayAlertAsync("Conflit d’agenda", message, "Enregistrer quand même", "Modifier"))
+                return;
+        }
+
         if (await _viewModel.SaveAsync())
         {
             if (_onChanged is not null) await _onChanged();
