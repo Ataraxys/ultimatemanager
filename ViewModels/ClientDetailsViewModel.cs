@@ -41,6 +41,9 @@ public partial class ClientDetailsViewModel(
     private bool isSaving;
 
     [ObservableProperty]
+    private string validationError = string.Empty;
+
+    [ObservableProperty]
     private string identity = string.Empty;
 
     [ObservableProperty]
@@ -154,6 +157,10 @@ public partial class ClientDetailsViewModel(
         {
             return false;
         }
+
+        ValidationError = _dynamicRecordViewModel.ValidateRequiredFields();
+        if (!string.IsNullOrWhiteSpace(ValidationError))
+            return false;
 
         try
         {
