@@ -109,20 +109,27 @@
                                                     </Grid>
                                                     <VerticalStackLayout IsVisible="{Binding IsAddress}" Spacing="6">
                                                         <Entry Text="{Binding Address, Mode=TwoWay}"
-                                                               Placeholder="Adresse"
-                                                               IsVisible="{Binding IsEditing}"
-                                                                IsReadOnly="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
+                                                               Placeholder="Rue"
+                                                               IsVisible="{Binding IsEditing}" />
+                                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8"
+                                                              IsVisible="{Binding IsEditing}">
+                                                            <Entry Text="{Binding AddressNumber, Mode=TwoWay}" Placeholder="Numéro" />
+                                                            <Entry Grid.Column="1" Text="{Binding PostalCode, Mode=TwoWay}" Placeholder="Code postal" />
+                                                        </Grid>
+                                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8"
+                                                              IsVisible="{Binding IsEditing}">
+                                                            <Entry Text="{Binding City, Mode=TwoWay}" Placeholder="Ville" />
+                                                            <Entry Grid.Column="1" Text="{Binding Country, Mode=TwoWay}" Placeholder="Pays" />
+                                                        </Grid>
                                                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8"
                                                               IsVisible="{Binding IsEditing}">
                                                             <Entry Text="{Binding Latitude, Mode=TwoWay}"
                                                                    Placeholder="Latitude"
-                                                                   Keyboard="Numeric"
-                                                                    IsReadOnly="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
+                                                                   Keyboard="Numeric" />
                                                             <Entry Grid.Column="1"
                                                                    Text="{Binding Longitude, Mode=TwoWay}"
                                                                    Placeholder="Longitude"
-                                                                   Keyboard="Numeric"
-                                                                    IsReadOnly="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
+                                                                   Keyboard="Numeric" />
                                                         </Grid>
                                                         <HorizontalStackLayout Spacing="8">
                                                             <Button Text="Choisir sur la carte"
