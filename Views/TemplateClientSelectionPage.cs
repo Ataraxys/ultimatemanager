@@ -6,7 +6,7 @@ using UltimateManager.Services;
 
 namespace UltimateManager.Views;
 
-public sealed class TemplateClientSelectionPage : ContentPage
+public sealed partial class TemplateClientSelectionPage : ContentPage
 {
     private readonly EntityTemplate _template;
     private readonly IClientService _clientService;
