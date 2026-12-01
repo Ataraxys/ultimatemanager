@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
-using Microsoft.Extensions.DependencyInjection;
+using UltimateManager.Domain.ValueObjects;
 using UltimateManager.Models;
+using UltimateManager.Models.DynamicForms;
 using UltimateManager.Services;
 
 namespace UltimateManager.Views;
@@ -9,6 +10,8 @@ public partial class ContactImportPage : ContentPage
 {
     private readonly IContactImporter _importer;
     private readonly IClientService _clientService;
+    private readonly IDynamicFormService _dynamicFormService;
+    private readonly DynamicFieldValueSerializer _serializer;
 
     public ObservableCollection<ImportContactItem> Contacts { get; } = [];
 
@@ -16,18 +19,24 @@ public partial class ContactImportPage : ContentPage
 
     public bool IsNotBusy => !IsImporting;
 
-    public ContactImportPage()
+    public ContactImportPage(
+        IContactImporter importer,
+        IClientService clientService,
+        IDynamicFormService dynamicFormService,
+        DynamicFieldValueSerializer serializer)
     {
         InitializeComponent();
-        _importer = App.Services.GetRequiredService<IContactImporter>();
-        _clientService = App.Services.GetRequiredService<IClientService>();
+        _importer = importer;
+        _clientService = clientService;
+        _dynamicFormService = dynamicFormService;
+        _serializer = serializer;
         BindingContext = this;
     }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        if (Contacts.Count > 0)
+        if (Contacts.Count > 0 || IsImporting)
         {
             return;
         }
@@ -41,6 +50,10 @@ public partial class ContactImportPage : ContentPage
             {
                 Contacts.Add(new ImportContactItem(contact));
             }
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Importation impossible", exception.Message, "OK");
         }
         finally
         {
@@ -80,12 +93,28 @@ public partial class ContactImportPage : ContentPage
             OnPropertyChanged(nameof(IsNotBusy));
             var existingClients = await _clientService.GetAllAsync();
             var importedCount = 0;
+
             foreach (var importedClient in selectedContacts)
             {
                 var duplicate = FindDuplicate(existingClients, importedClient);
                 if (duplicate is null)
                 {
-                    await _clientService.CreateAsync(importedClient);
+                    var draft = CreatePhoneContactTemplate();
+                    var addressField = draft.Blocks
+                        .SelectMany(block => block.Fields)
+                        .Single(field => field.FieldType == FieldType.Address);
+                    var values = new Dictionary<Guid, string>
+                    {
+                        [addressField.Id] = _serializer.Serialize(new AddressValue
+                        {
+                            Address = BuildAddress(importedClient)
+                        })
+                    };
+
+                    await _dynamicFormService.CreateClientWithDraftAsync(
+                        importedClient,
+                        draft,
+                        values);
                     existingClients = existingClients.Append(importedClient).ToList();
                     importedCount++;
                     continue;
@@ -93,7 +122,7 @@ public partial class ContactImportPage : ContentPage
 
                 var update = await DisplayAlertAsync(
                     "Contact déjà présent",
-                    $"{importedClient.FullName} existe déjà. Mettre à jour ses coordonnées ?",
+                    $"{importedClient.FullName} existe déjà. Mettre à jour ses coordonnées principales ?",
                     "Mettre à jour",
                     "Ignorer");
                 if (!update)
@@ -113,6 +142,14 @@ public partial class ContactImportPage : ContentPage
                     duplicate.Email = importedClient.Email;
                 }
 
+                if (!string.IsNullOrWhiteSpace(importedClient.Address))
+                {
+                    duplicate.Address = importedClient.Address;
+                    duplicate.PostalCode = importedClient.PostalCode;
+                    duplicate.City = importedClient.City;
+                    duplicate.Country = importedClient.Country;
+                }
+
                 duplicate.UpdatedAt = DateTime.UtcNow;
                 await _clientService.UpdateAsync(duplicate);
                 importedCount++;
@@ -121,12 +158,83 @@ public partial class ContactImportPage : ContentPage
             await DisplayAlertAsync("Importation terminée", $"{importedCount} contact(s) traité(s).", "OK");
             await Shell.Current.GoToAsync("..");
         }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Importation interrompue", exception.Message, "OK");
+        }
         finally
         {
             IsImporting = false;
             OnPropertyChanged(nameof(IsNotBusy));
         }
     }
+
+    private static TemplateDefinition CreatePhoneContactTemplate()
+    {
+        var addressBlockId = Guid.NewGuid();
+        var notesBlockId = Guid.NewGuid();
+
+        return new TemplateDefinition
+        {
+            Template = new EntityTemplate
+            {
+                Id = Guid.Empty,
+                Name = "Contact téléphone",
+                EntityType = "Client"
+            },
+            Blocks =
+            [
+                new BlockDefinitionModel
+                {
+                    Block = new BlockDefinition
+                    {
+                        Id = addressBlockId,
+                        Name = "Point de départ",
+                        DisplayOrder = 0
+                    },
+                    Fields =
+                    [
+                        new FieldDefinition
+                        {
+                            Id = Guid.NewGuid(),
+                            BlockDefinitionId = addressBlockId,
+                            Label = "Adresse",
+                            FieldType = FieldType.Address,
+                            DisplayOrder = 0
+                        }
+                    ]
+                },
+                new BlockDefinitionModel
+                {
+                    Block = new BlockDefinition
+                    {
+                        Id = notesBlockId,
+                        Name = "Notes",
+                        DisplayOrder = 1
+                    },
+                    Fields =
+                    [
+                        new FieldDefinition
+                        {
+                            Id = Guid.NewGuid(),
+                            BlockDefinitionId = notesBlockId,
+                            Label = "Commentaire",
+                            FieldType = FieldType.Comment,
+                            DisplayOrder = 0
+                        }
+                    ]
+                }
+            ]
+        };
+    }
+
+    private static string BuildAddress(Client client) =>
+        string.Join(", ", new[]
+        {
+            client.Address,
+            string.Join(" ", new[] { client.PostalCode, client.City }.Where(value => !string.IsNullOrWhiteSpace(value))),
+            client.Country
+        }.Where(value => !string.IsNullOrWhiteSpace(value)));
 
     private static Client? FindDuplicate(IEnumerable<Client> clients, Client importedClient)
     {
