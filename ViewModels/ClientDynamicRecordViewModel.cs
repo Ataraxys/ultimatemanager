@@ -317,10 +317,6 @@ public sealed class ClientDynamicRecordViewModel(
             if (!string.IsNullOrWhiteSpace(result.Address))
             {
                 field.Address = result.Address;
-                field.AddressNumber = string.Empty;
-                field.PostalCode = string.Empty;
-                field.City = string.Empty;
-                field.Country = string.Empty;
             }
         });
     }
@@ -555,10 +551,6 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     private string countryCode = string.Empty;
     private bool isPrimaryPhone;
     private string address = string.Empty;
-    private string addressNumber = string.Empty;
-    private string postalCode = string.Empty;
-    private string city = string.Empty;
-    private string country = string.Empty;
     private string latitude = string.Empty;
     private string longitude = string.Empty;
     private string documentPath = string.Empty;
@@ -724,26 +716,6 @@ public sealed class DynamicRecordFieldItem : ObservableObject
             }
         }
     }
-    public string AddressNumber
-    {
-        get => addressNumber;
-        set { if (SetProperty(ref addressNumber, value)) NotifyDisplayValueChanged(); }
-    }
-    public string PostalCode
-    {
-        get => postalCode;
-        set { if (SetProperty(ref postalCode, value)) NotifyDisplayValueChanged(); }
-    }
-    public string City
-    {
-        get => city;
-        set { if (SetProperty(ref city, value)) NotifyDisplayValueChanged(); }
-    }
-    public string Country
-    {
-        get => country;
-        set { if (SetProperty(ref country, value)) NotifyDisplayValueChanged(); }
-    }
     public string Latitude
     {
         get => latitude;
@@ -785,11 +757,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         FieldType.Phone => _serializer.Serialize(new PhoneNumberValue { CountryCode = CountryCode, Number = PhoneNumber, IsPrimary = IsPrimaryPhone }),
         FieldType.Address => _serializer.Serialize(new AddressValue
         {
-            Street = Address,
-            Number = AddressNumber,
-            PostalCode = PostalCode,
-            City = City,
-            Country = Country,
+            Address = Address,
             Location = TryGetCoordinates(out var latitude, out var longitude)
                 ? new GeoPointValue { Latitude = latitude, Longitude = longitude }
                 : null
@@ -831,14 +799,10 @@ public sealed class DynamicRecordFieldItem : ObservableObject
                     IsPrimaryPhone = phone?.IsPrimary ?? false;
                     break;
                 case FieldType.Address:
-                    var addressValue = _serializer.Deserialize<AddressValue>(json);
-                    Address = GetStreetForEditing(addressValue);
-                    AddressNumber = addressValue?.Number ?? string.Empty;
-                    PostalCode = addressValue?.PostalCode ?? string.Empty;
-                    City = addressValue?.City ?? string.Empty;
-                    Country = addressValue?.Country ?? string.Empty;
-                    Latitude = addressValue?.Location?.Latitude.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
-                    Longitude = addressValue?.Location?.Longitude.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+                    var addressValue = DeserializeAddressValue(json);
+                    Address = addressValue.Address;
+                    Latitude = addressValue.Location?.Latitude.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+                    Longitude = addressValue.Location?.Longitude.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
                     break;
                 case FieldType.GeoPoint:
                     var point = _serializer.Deserialize<GeoPointValue>(json);
@@ -871,25 +835,23 @@ public sealed class DynamicRecordFieldItem : ObservableObject
 
     private string BuildAddressDisplayValue()
     {
-        var addressParts = new[]
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(Address))
         {
-            string.Join(" ", new[] { AddressNumber, Address }.Where(item => !string.IsNullOrWhiteSpace(item))),
-            PostalCode,
-            City,
-            Country
-        }.Where(item => !string.IsNullOrWhiteSpace(item)).ToList();
+            parts.Add(Address);
+        }
 
         if (TryGetCoordinates(out var latitude, out var longitude))
         {
-            addressParts.Add($"GPS : {latitude.ToString(CultureInfo.InvariantCulture)}, {longitude.ToString(CultureInfo.InvariantCulture)}");
+            parts.Add($"GPS : {latitude.ToString(CultureInfo.InvariantCulture)}, {longitude.ToString(CultureInfo.InvariantCulture)}");
         }
         else
         {
-            if (!string.IsNullOrWhiteSpace(Latitude)) addressParts.Add($"Latitude : {Latitude}");
-            if (!string.IsNullOrWhiteSpace(Longitude)) addressParts.Add($"Longitude : {Longitude}");
+            if (!string.IsNullOrWhiteSpace(Latitude)) parts.Add($"Latitude : {Latitude}");
+            if (!string.IsNullOrWhiteSpace(Longitude)) parts.Add($"Longitude : {Longitude}");
         }
 
-        return string.Join(", ", addressParts);
+        return string.Join(", ", parts);
     }
 
     private string BuildGeoPointDisplayValue()
@@ -897,35 +859,70 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         return string.Join(", ", new[] { Latitude, Longitude }.Where(item => !string.IsNullOrWhiteSpace(item)));
     }
 
-    private static string GetStreetForEditing(AddressValue? value)
+    private static AddressValue DeserializeAddressValue(string json)
     {
-        var street = value?.Street ?? string.Empty;
-        if (value is null || string.IsNullOrWhiteSpace(street))
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object)
         {
-            return street;
+            return new AddressValue();
         }
 
-        // Les anciennes versions stockaient ToDisplayString() dans Street.
-        // On retire les composants déjà stockés séparément pour éviter les doublons à l'affichage.
-        var suffix = string.Join(", ", new[] { value.PostalCode, value.City, value.Country }
-            .Where(item => !string.IsNullOrWhiteSpace(item)));
-        if (!string.IsNullOrWhiteSpace(suffix))
+        static string ReadString(JsonElement element, string propertyName)
         {
-            var fullSuffix = ", " + suffix;
-            if (street.EndsWith(fullSuffix, StringComparison.OrdinalIgnoreCase))
+            foreach (var property in element.EnumerateObject())
             {
-                street = street[..^fullSuffix.Length];
+                if (string.Equals(property.Name, propertyName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return property.Value.ValueKind == JsonValueKind.String
+                        ? property.Value.GetString() ?? string.Empty
+                        : string.Empty;
+                }
+            }
+
+            return string.Empty;
+        }
+
+        // New format stores one free-text address. Legacy components are
+        // folded into it on read, without keeping obsolete fields in the model.
+        var address = ReadString(root, "Address");
+        if (string.IsNullOrWhiteSpace(address))
+        {
+            var street = ReadString(root, "Street");
+            var number = ReadString(root, "Number");
+            if (!string.IsNullOrWhiteSpace(street))
+            {
+                var streetText = !string.IsNullOrWhiteSpace(number) &&
+                    !street.StartsWith(number, StringComparison.OrdinalIgnoreCase)
+                    ? $"{number} {street}"
+                    : street;
+                var parts = new List<string> { streetText };
+                foreach (var propertyName in new[] { "PostalCode", "City", "Country" })
+                {
+                    var part = ReadString(root, propertyName);
+                    if (!string.IsNullOrWhiteSpace(part) &&
+                        !streetText.Contains(part, StringComparison.OrdinalIgnoreCase))
+                    {
+                        parts.Add(part);
+                    }
+                }
+
+                address = string.Join(", ", parts);
             }
         }
 
-        var numberPrefix = string.IsNullOrWhiteSpace(value.Number) ? string.Empty : value.Number + " ";
-        if (!string.IsNullOrWhiteSpace(numberPrefix) &&
-            street.StartsWith(numberPrefix, StringComparison.OrdinalIgnoreCase))
+        GeoPointValue? location = null;
+        foreach (var property in root.EnumerateObject())
         {
-            street = street[numberPrefix.Length..];
+            if (string.Equals(property.Name, "Location", StringComparison.OrdinalIgnoreCase) &&
+                property.Value.ValueKind == JsonValueKind.Object)
+            {
+                location = JsonSerializer.Deserialize<GeoPointValue>(property.Value.GetRawText());
+                break;
+            }
         }
 
-        return street;
+        return new AddressValue { Address = address, Location = location };
     }
 
     private void NotifyDisplayValueChanged()
