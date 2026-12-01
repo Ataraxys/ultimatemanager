@@ -911,6 +911,8 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
             try
             {
                 using var addressDocument = JsonDocument.Parse(json);
+                if (addressDocument.RootElement.ValueKind != JsonValueKind.Object)
+                    return string.Empty;
                 var location = addressDocument.RootElement.EnumerateObject()
                     .FirstOrDefault(property => string.Equals(property.Name, "Location", StringComparison.OrdinalIgnoreCase));
                 if (location.Value.ValueKind == JsonValueKind.Object)
