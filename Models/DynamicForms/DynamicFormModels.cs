@@ -27,6 +27,8 @@ public sealed class EntityTemplate
 
     public bool IsReusable { get; set; } = true;
 
+    public bool IsSystem { get; set; }
+
     public string Name { get; set; } = string.Empty;
     public string EntityType { get; set; } = "Client";
     public DateTime CreatedAt { get; set; }
