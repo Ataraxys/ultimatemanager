@@ -399,7 +399,7 @@ public sealed class ClientDynamicRecordViewModel(
             if (!value.Contains("://", StringComparison.Ordinal)) value = $"https://{value}";
             if (Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
                 (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
-                await Launcher.Default.OpenAsync(uri);
+                await Launcher.Default.OpenAsync(uri.ToString());
         }
     }
 
