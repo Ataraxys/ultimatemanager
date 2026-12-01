@@ -207,7 +207,7 @@
                                                             </BindableLayout.ItemTemplate>
                                                         </VerticalStackLayout>
                                                         <Button Text="+ Ajouter un rendez-vous" Clicked="OnAddMeetingClicked"
-                                                                HorizontalOptions="Start" IsVisible="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
+                                                                HorizontalOptions="Start" />
                                                     </VerticalStackLayout>
                                                     <Grid IsVisible="{Binding IsDocumentReadOnly}" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                                         <Label Text="{Binding DisplayValue}" VerticalOptions="Center" LineBreakMode="TailTruncation" />
