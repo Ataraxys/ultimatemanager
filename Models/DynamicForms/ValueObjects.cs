@@ -9,20 +9,31 @@ public sealed class TextValue
 
 public sealed class AddressValue
 {
+    // Format canonique utilisé par l'interface : adresse complète dans un seul champ.
+    public string Address { get; set; } = string.Empty;
+
+    public GeoPointValue? Location { get; set; }
+
+    // Propriétés historiques conservées pour lire les valeurs SQLite déjà enregistrées.
+    // Les nouvelles écritures utilisent uniquement Address et Location.
     public string Street { get; set; } = string.Empty;
     public string Number { get; set; } = string.Empty;
     public string PostalCode { get; set; } = string.Empty;
     public string City { get; set; } = string.Empty;
     public string Country { get; set; } = string.Empty;
-    public GeoPointValue? Location { get; set; }
 
-    public string ToDisplayString() => string.Join(", ", new[]
+    public string ToDisplayString()
     {
-        $"{Number} {Street}".Trim(),
-        PostalCode,
-        City,
-        Country
-    }.Where(part => !string.IsNullOrWhiteSpace(part)));
+        if (!string.IsNullOrWhiteSpace(Address))
+        {
+            return Address;
+        }
+
+        var street = string.Join(" ", new[] { Number, Street }
+            .Where(part => !string.IsNullOrWhiteSpace(part)));
+        return string.Join(", ", new[] { street, PostalCode, City, Country }
+            .Where(part => !string.IsNullOrWhiteSpace(part)));
+    }
 }
 
 public sealed class PhoneNumberValue
