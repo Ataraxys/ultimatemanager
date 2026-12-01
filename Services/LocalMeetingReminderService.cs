@@ -15,7 +15,7 @@ public sealed class LocalMeetingReminderService : IMeetingReminderService
             throw new ArgumentException("Le rendez-vous doit être enregistré avant de programmer son rappel.", nameof(meeting));
 
         var notificationId = GetNotificationId(meeting.Id);
-        await LocalNotificationCenter.Current.Cancel(notificationId);
+        LocalNotificationCenter.Current.Cancel(notificationId);
         if (!meeting.ReminderEnabled || meeting.Status != MeetingStatus.Planned)
             return true;
 
@@ -45,11 +45,12 @@ public sealed class LocalMeetingReminderService : IMeetingReminderService
         return true;
     }
 
-    public async Task CancelAsync(Guid meetingId, CancellationToken cancellationToken = default)
+    public Task CancelAsync(Guid meetingId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (meetingId != Guid.Empty)
-            await LocalNotificationCenter.Current.Cancel(GetNotificationId(meetingId));
+            LocalNotificationCenter.Current.Cancel(GetNotificationId(meetingId));
+        return Task.CompletedTask;
     }
 
     private static int GetNotificationId(Guid meetingId)
