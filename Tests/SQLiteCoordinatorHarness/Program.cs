@@ -69,7 +69,10 @@ var tests = new (string Name, Func<Task> Test)[]
     ("58_CLIENT_ADDED_BLOCK_FIELDS_SAVE_AND_REOPEN", TestClientAddedBlockFieldsSaveAndReopenAsync),
     ("59_CLIENT_STARTER_TEMPLATE_ADDRESS_AND_DELETE", TestClientStarterTemplateAddressAndDeleteAsync),
     ("60_DELETE_BLOCK_REMOVES_FIELD_VALUES_BY_ID", TestDeleteBlockRemovesFieldValuesByIdAsync),
-    ("61_SYSTEM_TEMPLATE_AND_BULK_PROPAGATION", TestSystemTemplateAndBulkPropagationAsync)
+    ("61_SYSTEM_TEMPLATE_AND_BULK_PROPAGATION", TestSystemTemplateAndBulkPropagationAsync),
+    ("62_BLOCK_TEMPLATE_ROUND_TRIP_AND_CLONE", TestBlockTemplateRoundTripAndCloneAsync),
+    ("63_TEMPLATE_APPLIES_ONLY_TO_SELECTED_CLIENTS", TestTemplateAppliesOnlyToSelectedClientsAsync),
+    ("64_CLIENT_IDENTITY_AND_TAGS", TestClientIdentityAndTags)
 };
 
 var failed = 0;
@@ -2220,6 +2223,77 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAsy
     Assert(legacyRecord.Blocks.SelectMany(item => item.Values).Single().ValueJson.Contains("legacy@example.test"),
         "L’email historique du client doit être migré dans le nouveau champ dynamique.");
 });
+
+static Task TestBlockTemplateRoundTripAndCloneAsync() => WithDynamicServiceAsync(async service =>
+{
+    var source = await service.CreateTemplateAsync("Source");
+    var block = await service.AddBlockAsync(source.Template.Id, "Coordonnées");
+    var field = await service.AddFieldAsync(block.Id, "Téléphone", FieldType.Phone);
+    field.IsRequired = true;
+    field.OptionsJson = "[\"mobile\"]";
+
+    var saved = await service.SaveBlockTemplateAsync("Bloc coordonnées", block.Name, [field]);
+    var reopened = await service.GetBlockTemplateAsync(saved.Template.Id)
+        ?? throw new InvalidOperationException("Le modèle de bloc sauvegardé est introuvable.");
+    Assert(reopened.Fields.Count == 1 && reopened.Fields[0].FieldType == FieldType.Phone &&
+           reopened.Fields[0].IsRequired && reopened.Fields[0].OptionsJson == "[\"mobile\"]",
+        "Le modèle de bloc n’a pas conservé la configuration de ses champs.");
+
+    var target = await service.CreateTemplateAsync("Target");
+    var cloned = await service.AddBlockFromTemplateAsync(target.Template.Id, saved.Template.Id);
+    Assert(cloned.Block.Name == "Coordonnées" && cloned.Fields.Count == 1 &&
+           cloned.Fields[0].FieldType == FieldType.Phone && cloned.Fields[0].Id != field.Id,
+        "Le bloc réutilisé doit être cloné avec de nouveaux identifiants et sa structure.");
+});
+
+static Task TestTemplateAppliesOnlyToSelectedClientsAsync() => WithDynamicServiceAsync(async service =>
+{
+    var source = await service.CreateTemplateAsync("Modèle ciblé");
+    var sourceBlock = await service.AddBlockAsync(source.Template.Id, "Informations");
+    await service.AddFieldAsync(sourceBlock.Id, "Email", FieldType.Email);
+
+    var previous = await service.CreateTemplateAsync("Ancien modèle");
+    var previousBlock = await service.AddBlockAsync(previous.Template.Id, "Anciennes données");
+    var previousField = await service.AddFieldAsync(previousBlock.Id, "Note", FieldType.ShortText);
+    var previousDefinition = await service.GetTemplateAsync(previous.Template.Id)
+        ?? throw new InvalidOperationException("L’ancien modèle est introuvable.");
+
+    var first = CreateClient("Premier", "Ciblé");
+    var second = CreateClient("Deuxième", "Ciblé");
+    var third = CreateClient("Troisième", "Ciblé");
+    foreach (var client in new[] { first, second, third })
+        await service.CreateClientWithDraftAsync(client, previousDefinition,
+            new Dictionary<Guid, string> { [previousField.Id] = "\"valeur\" " });
+
+    var updated = await service.ApplyTemplateToClientsAsync(source.Template.Id, [first.Id, third.Id]);
+    Assert(updated == 2, $"Deux contacts sélectionnés devaient être modifiés, obtenu {updated}.");
+
+    var firstRecord = await service.GetRecordForExternalEntityAsync(first.Id)
+        ?? throw new InvalidOperationException("La première fiche est introuvable.");
+    var secondRecord = await service.GetRecordForExternalEntityAsync(second.Id)
+        ?? throw new InvalidOperationException("La deuxième fiche est introuvable.");
+    var thirdRecord = await service.GetRecordForExternalEntityAsync(third.Id)
+        ?? throw new InvalidOperationException("La troisième fiche est introuvable.");
+    Assert(firstRecord.Record.TemplateId != previous.Template.Id &&
+           thirdRecord.Record.TemplateId != previous.Template.Id,
+        "Les contacts sélectionnés doivent recevoir une structure privée dérivée du modèle.");
+    Assert(secondRecord.Record.TemplateId == previous.Template.Id,
+        "Un contact non sélectionné ne doit pas être modifié.");
+});
+
+static Task TestClientIdentityAndTags()
+{
+    var client = new Client
+    {
+        Identity = "Élevage du Val",
+        FirstName = "Ancien prénom",
+        LastName = "Ancien nom",
+        TagsJson = "[\"client régulier\",\"à rappeler\"]"
+    };
+    Assert(client.FullName == "Élevage du Val", "L’identité doit primer sur les anciens champs nom/prénom.");
+    Assert(client.TagsDisplay == "client régulier · à rappeler", "Les tags doivent être exposés pour l’affichage.");
+    return Task.CompletedTask;
+}
 
 static Task TestMissingClientTemplateRecoveryPreservesDataAsync() => WithDynamicServiceAsync(async service =>
 {
