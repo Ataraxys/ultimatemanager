@@ -24,12 +24,14 @@ public sealed class ContactImporter : IContactImporter
             var phone = contact.Phones.FirstOrDefault()?.PhoneNumber?.Trim() ?? string.Empty;
             var email = contact.Emails.FirstOrDefault()?.EmailAddress?.Trim();
             var displayName = contact.DisplayName?.Trim() ?? string.Empty;
-            if (string.IsNullOrWhiteSpace(displayName) || (string.IsNullOrWhiteSpace(phone) && string.IsNullOrWhiteSpace(email)))
+            if (string.IsNullOrWhiteSpace(displayName) ||
+                (string.IsNullOrWhiteSpace(phone) && string.IsNullOrWhiteSpace(email)))
             {
                 continue;
             }
 
             var nameParts = displayName.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+            var address = contact.Addresses.FirstOrDefault();
             imported.Add(new Client
             {
                 Id = Guid.NewGuid(),
@@ -37,6 +39,10 @@ public sealed class ContactImporter : IContactImporter
                 LastName = nameParts.Length > 1 ? nameParts[1] : string.Empty,
                 PhoneNumber = phone,
                 Email = string.IsNullOrWhiteSpace(email) ? null : email,
+                Address = address?.Street?.Trim() ?? string.Empty,
+                PostalCode = address?.PostalCode?.Trim() ?? string.Empty,
+                City = address?.Locality?.Trim() ?? string.Empty,
+                Country = address?.CountryName?.Trim() ?? string.Empty,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             });
