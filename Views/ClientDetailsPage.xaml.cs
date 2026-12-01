@@ -176,6 +176,31 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         field.DocumentPath = destination;
     }
 
+    private async void OnAddMeetingClicked(object? sender, EventArgs e) =>
+        await OpenMeetingEditorAsync(null);
+
+    private async void OnMeetingClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: UltimateManager.Models.Meeting meeting })
+            await OpenMeetingEditorAsync(meeting.Id);
+    }
+
+    private async Task OpenMeetingEditorAsync(Guid? meetingId)
+    {
+        try
+        {
+            var viewModel = App.Services.GetRequiredService<MeetingEditorViewModel>();
+            var page = new MeetingEditorPage(viewModel);
+            await viewModel.LoadAsync(meetingId, _clientId);
+            await Navigation.PushModalAsync(new NavigationPage(page));
+            await _viewModel.RefreshMeetingsAsync();
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Rendez-vous indisponible", exception.Message, "OK");
+        }
+    }
+
     private async void OnDeleteClicked(object? sender, EventArgs e)
     {
         if (_viewModel.CurrentClient is null ||
