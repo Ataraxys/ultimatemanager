@@ -50,7 +50,7 @@ public partial class TemplatesPage : ContentPage
     private async void OnApplyToSelectedClicked(object? sender, EventArgs e)
     {
         if (_viewModel.IsBusy || sender is not Button { BindingContext: EntityTemplate template } ||
-            template.IsSystem || template.OwnerClientId is not null)
+            template.OwnerClientId is not null)
             return;
 
         var page = new TemplateClientSelectionPage(
