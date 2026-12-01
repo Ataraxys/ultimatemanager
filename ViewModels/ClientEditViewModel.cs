@@ -216,10 +216,32 @@ public partial class ClientEditViewModel(
 
     public async Task SelectTemplateAsync(EntityTemplate? template, CancellationToken cancellationToken = default)
     {
-        if (!_isExistingClient && template is not null)
+        if (template is null) return;
+
+        if (!_isExistingClient)
         {
             await PrepareWorkingTemplateAsync(template, cancellationToken);
+            return;
         }
+
+        if (!_structureEditing || template.Id == Guid.Empty || template.OwnerClientId is not null)
+            return;
+
+        // Persist the current contact values before replacing its private structure.
+        if (!await _dynamicRecordViewModel.SaveAsync(cancellationToken, persistAllValues: true))
+            throw new InvalidOperationException("Les valeurs actuelles de la fiche n’ont pas pu être sauvegardées.");
+
+        await _dynamicFormService.ApplyTemplateToClientsAsync(template.Id, [_clientId], cancellationToken);
+        var record = await _dynamicFormService.GetRecordForExternalEntityAsync(_clientId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche du contact n’a pas pu être rechargée.");
+
+        _workingTemplateId = record.Record.TemplateId;
+        _sourceTemplateId = template.Id;
+        await _dynamicRecordViewModel.LoadAsync(record, cancellationToken);
+        _dynamicRecordViewModel.BeginEditing();
+        SelectedTemplate = template;
+        OnPropertyChanged(nameof(SelectedTemplateId));
+        OnPropertyChanged(nameof(SelectedTemplatePreview));
     }
 
     private async Task PrepareWorkingTemplateAsync(EntityTemplate template, CancellationToken cancellationToken)
