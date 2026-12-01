@@ -263,7 +263,8 @@ public partial class ClientEditViewModel(
 
     private static TemplateDefinition CreateStarterTemplate()
     {
-        var blockId = Guid.NewGuid();
+        var addressBlockId = Guid.NewGuid();
+        var meetingsBlockId = Guid.NewGuid();
         return new TemplateDefinition
         {
             Template = new EntityTemplate { Id = Guid.Empty, Name = "Fiche de départ", EntityType = "Client" },
@@ -271,15 +272,30 @@ public partial class ClientEditViewModel(
             [
                 new BlockDefinitionModel
                 {
-                    Block = new BlockDefinition { Id = blockId, Name = "Adresse", DisplayOrder = 0 },
+                    Block = new BlockDefinition { Id = addressBlockId, Name = "Adresse", DisplayOrder = 0 },
                     Fields =
                     [
                         new FieldDefinition
                         {
                             Id = Guid.NewGuid(),
-                            BlockDefinitionId = blockId,
+                            BlockDefinitionId = addressBlockId,
                             Label = "Adresse",
                             FieldType = FieldType.Address,
+                            DisplayOrder = 0
+                        }
+                    ]
+                },
+                new BlockDefinitionModel
+                {
+                    Block = new BlockDefinition { Id = meetingsBlockId, Name = "Rendez-vous", DisplayOrder = 1 },
+                    Fields =
+                    [
+                        new FieldDefinition
+                        {
+                            Id = Guid.NewGuid(),
+                            BlockDefinitionId = meetingsBlockId,
+                            Label = "Agenda",
+                            FieldType = FieldType.Meetings,
                             DisplayOrder = 0
                         }
                     ]
