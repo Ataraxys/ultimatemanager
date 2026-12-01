@@ -37,8 +37,7 @@ public sealed class SqliteMeetingService : IMeetingService
         await EnsureInitializedAsync(cancellationToken);
         return await _database.ReadAsync(connection => connection.Table<Meeting>()
             .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId &&
-                           item.StartAt >= startInclusive && item.StartAt < endExclusive &&
-                           item.Status != MeetingStatus.Cancelled)
+                           item.StartAt >= startInclusive && item.StartAt < endExclusive)
             .OrderBy(item => item.StartAt)
             .ToListAsync(), cancellationToken);
     }
