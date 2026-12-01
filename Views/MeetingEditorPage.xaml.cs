@@ -47,6 +47,9 @@ public partial class MeetingEditorPage : ContentPage
         }
     }
 
+    private void OnClearContactClicked(object? sender, EventArgs e) =>
+        _viewModel.SelectedContact = null;
+
     private async void OnDeleteClicked(object? sender, EventArgs e)
     {
         if (!await DisplayAlertAsync("Supprimer le rendez-vous", "Cette action est définitive.", "Supprimer", "Annuler"))
