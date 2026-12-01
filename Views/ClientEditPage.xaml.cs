@@ -296,6 +296,37 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         field.DocumentPath = destination;
     }
 
+    private async void OnAddMeetingClicked(object? sender, EventArgs e) =>
+        await OpenMeetingEditorAsync(null);
+
+    private async void OnMeetingClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: UltimateManager.Models.Meeting meeting })
+            await OpenMeetingEditorAsync(meeting.Id);
+    }
+
+    private async Task OpenMeetingEditorAsync(Guid? meetingId)
+    {
+        if (_viewModel.ClientId == Guid.Empty)
+        {
+            await DisplayAlertAsync("Contact non enregistré", "Enregistrez d’abord le contact avant de lui ajouter un rendez-vous.", "OK");
+            return;
+        }
+
+        try
+        {
+            var viewModel = App.Services.GetRequiredService<MeetingEditorViewModel>();
+            var page = new MeetingEditorPage(viewModel);
+            await viewModel.LoadAsync(meetingId, _viewModel.ClientId);
+            await Navigation.PushModalAsync(new NavigationPage(page));
+            await _viewModel.RefreshMeetingsAsync();
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Rendez-vous indisponible", exception.Message, "OK");
+        }
+    }
+
     private async void OnSaveClicked(object? sender, EventArgs e)
     {
         var isNewClient = !_viewModel.IsEditing;
