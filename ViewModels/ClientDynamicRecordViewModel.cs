@@ -724,10 +724,26 @@ public sealed class DynamicRecordFieldItem : ObservableObject
             }
         }
     }
-    public string AddressNumber { get => addressNumber; set => SetProperty(ref addressNumber, value); }
-    public string PostalCode { get => postalCode; set => SetProperty(ref postalCode, value); }
-    public string City { get => city; set => SetProperty(ref city, value); }
-    public string Country { get => country; set => SetProperty(ref country, value); }
+    public string AddressNumber
+    {
+        get => addressNumber;
+        set { if (SetProperty(ref addressNumber, value)) NotifyDisplayValueChanged(); }
+    }
+    public string PostalCode
+    {
+        get => postalCode;
+        set { if (SetProperty(ref postalCode, value)) NotifyDisplayValueChanged(); }
+    }
+    public string City
+    {
+        get => city;
+        set { if (SetProperty(ref city, value)) NotifyDisplayValueChanged(); }
+    }
+    public string Country
+    {
+        get => country;
+        set { if (SetProperty(ref country, value)) NotifyDisplayValueChanged(); }
+    }
     public string Latitude
     {
         get => latitude;
