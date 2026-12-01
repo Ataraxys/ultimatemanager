@@ -48,6 +48,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<Using Include="UltimateManager.Domain.ValueObjects" />
 		<ProjectReference Include="src\UltimateManager.Domain\UltimateManager.Domain.csproj" />
 		<ProjectReference Include="src\UltimateManager.Application\UltimateManager.Application.csproj" />
 		<ProjectReference Include="src\UltimateManager.Infrastructure\UltimateManager.Infrastructure.csproj" />
