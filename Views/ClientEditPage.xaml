@@ -72,7 +72,11 @@
                                                      <Button Grid.Column="2" Text="↓" Clicked="OnMoveFieldDownClicked" Padding="6,0" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                                      <Button Grid.Column="3" Text="Suppr." Clicked="OnDeleteFieldClicked" Padding="6,0" TextColor="#C62828" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                                 </Grid>
-                                                <Entry Text="{Binding Value}" IsVisible="{Binding IsSimple}" Placeholder="Saisir une valeur" />
+                                                <Grid IsVisible="{Binding IsSimple}" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                                    <Entry Text="{Binding Value}" Placeholder="Saisir une valeur" />
+                                                    <Button Grid.Column="1" Text="Écrire" Clicked="OnOpenDynamicFieldClicked" IsVisible="{Binding IsEmail}" Padding="8,3" />
+                                                    <Button Grid.Column="1" Text="Ouvrir" Clicked="OnOpenDynamicFieldClicked" IsVisible="{Binding IsUrl}" Padding="8,3" />
+                                                </Grid>
                                                 <Editor Text="{Binding Value, Mode=TwoWay}"
                                                         IsVisible="{Binding IsLongText}"
                                                         AutoSize="TextChanges"
@@ -80,9 +84,10 @@
                                                 <CheckBox IsVisible="{Binding IsCheckbox}" IsChecked="{Binding BooleanValue}" HorizontalOptions="Start" />
                                                 <DatePicker IsVisible="{Binding IsDate}" Date="{Binding DateValue}" />
                                                 <Picker IsVisible="{Binding IsDropdown}" ItemsSource="{Binding Options}" SelectedItem="{Binding DropdownValue, Mode=TwoWay}" />
-                                                <Grid IsVisible="{Binding IsPhone}" ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                                <Grid IsVisible="{Binding IsPhone}" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                                                     <Entry Text="{Binding CountryCode}" Keyboard="Telephone" Placeholder="+33" WidthRequest="80" />
                                                     <Entry Grid.Column="1" Text="{Binding PhoneNumber}" Keyboard="Telephone" Placeholder="Téléphone" />
+                                                    <Button Grid.Column="2" Text="Appeler" Clicked="OnCallDynamicFieldClicked" IsVisible="{Binding HasPhoneValue}" Padding="8,3" />
                                                 </Grid>
                                                 <VerticalStackLayout IsVisible="{Binding IsAddress}" Spacing="6">
                                                     <Entry Text="{Binding Address}" Placeholder="Adresse" />
