@@ -8,6 +8,7 @@
         <ResourceDictionary>
             <converters:NullToFalseConverter x:Key="NullToFalseConverter" />
             <converters:StringNotEmptyConverter x:Key="StringNotEmptyConverter" />
+            <converters:ContactInitialsConverter x:Key="ContactInitialsConverter" />
             <converters:InverseBooleanConverter x:Key="InverseBooleanConverter" />
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Resources/Styles/Colors.xaml" />
