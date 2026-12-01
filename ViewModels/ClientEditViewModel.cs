@@ -90,6 +90,9 @@ public partial class ClientEditViewModel(
     public string? IdentityError => GetErrors(nameof(Identity)).FirstOrDefault()?.ErrorMessage;
 
     [ObservableProperty]
+    private string validationError = string.Empty;
+
+    [ObservableProperty]
     [NotifyDataErrorInfo]
     [Required(ErrorMessage = "L’identité est obligatoire.")]
     private string identity = string.Empty;
@@ -391,7 +394,9 @@ public partial class ClientEditViewModel(
         TagsText = string.Join(", ", ParseTags(TagsText));
         ValidateAllProperties();
         OnPropertyChanged(nameof(IdentityError));
+        ValidationError = _dynamicRecordViewModel.ValidateRequiredFields();
         return !HasErrors &&
+               string.IsNullOrWhiteSpace(ValidationError) &&
                TryParseCoordinate(Latitude, out _) &&
                TryParseCoordinate(Longitude, out _);
     }
