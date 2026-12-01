@@ -24,7 +24,7 @@
                                 Stroke="{StaticResource Gray200}"
                                 StrokeShape="RoundRectangle 16">
                             <VerticalStackLayout Spacing="10">
-                                <Grid ColumnDefinitions="*,Auto,Auto,Auto"
+                                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto"
                                       ColumnSpacing="6">
                                     <Entry Text="{Binding Name}"
                                            Completed="OnBlockNameCompleted"
@@ -43,6 +43,10 @@
                                             Clicked="OnDeleteBlockClicked"
                                             Padding="8,0"
                                             TextColor="#C62828" />
+                                    <Button Grid.Column="4"
+                                            Text="Modèle"
+                                            Clicked="OnSaveBlockAsTemplateClicked"
+                                            Padding="8,0" />
                                 </Grid>
                                 <Button Text="+ Ajouter un élément"
                                         Clicked="OnAddFieldClicked"
