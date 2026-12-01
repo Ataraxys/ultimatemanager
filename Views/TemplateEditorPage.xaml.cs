@@ -37,12 +37,14 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
             ["Date"] = FieldType.Date,
             ["Téléphone"] = FieldType.Phone,
             ["Adresse"] = FieldType.Address,
+            ["Coordonnées GPS"] = FieldType.GeoPoint,
             ["Email"] = FieldType.Email,
             ["URL"] = FieldType.Url,
             ["Case à cocher"] = FieldType.Checkbox,
             ["Liste déroulante"] = FieldType.Dropdown,
             ["Commentaire"] = FieldType.Comment,
-            ["Document"] = FieldType.Document
+            ["Document"] = FieldType.Document,
+            ["Agenda / rendez-vous"] = FieldType.Meetings
         };
         var selected = await DisplayActionSheetAsync("Type de l’élément", "Annuler", null, fieldTypes.Keys.ToArray());
         if (selected is not null && fieldTypes.TryGetValue(selected, out var fieldType))
@@ -198,6 +200,25 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         {
             await RenameBlockAsync(block);
         }
+    }
+
+    private async void OnFieldOptionsUnfocused(object? sender, FocusEventArgs e)
+    {
+        if (sender is not Entry { BindingContext: TemplateFieldEditorItem field }) return;
+        try
+        {
+            await _viewModel.UpdateFieldOptionsAsync(field, field.OptionsText);
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Options invalides", exception.Message, "OK");
+        }
+    }
+
+    private async void OnFieldRequiredToggled(object? sender, ToggledEventArgs e)
+    {
+        if (sender is Switch { BindingContext: TemplateFieldEditorItem field })
+            await _viewModel.UpdateFieldRequiredAsync(field, e.Value);
     }
 
     private async void OnFieldNameCompleted(object? sender, EventArgs e)
