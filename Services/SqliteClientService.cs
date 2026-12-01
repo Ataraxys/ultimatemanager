@@ -27,7 +27,8 @@ public sealed class SqliteClientService : IClientService
         await EnsureInitializedAsync(cancellationToken);
         return await _database.ReadAsync(connection => connection.Table<Client>()
             .Where(client => client.WorkspaceId == _workspaceContext.WorkspaceId)
-            .OrderBy(client => client.LastName)
+            .OrderBy(client => client.Identity)
+            .ThenBy(client => client.LastName)
             .ThenBy(client => client.FirstName)
             .ToListAsync(), cancellationToken);
     }
@@ -122,8 +123,10 @@ public sealed class SqliteClientService : IClientService
         var pattern = $"%{searchText.Trim()}%";
 
         return await _database.ReadAsync(connection => connection.QueryAsync<Client>(
-            "SELECT * FROM Clients WHERE WorkspaceId = ? AND (FirstName LIKE ? OR LastName LIKE ? OR City LIKE ? OR PhoneNumber LIKE ?) ORDER BY LastName, FirstName",
+            "SELECT * FROM Clients WHERE WorkspaceId = ? AND (Identity LIKE ? OR FirstName LIKE ? OR LastName LIKE ? OR TagsJson LIKE ? OR City LIKE ? OR PhoneNumber LIKE ?) ORDER BY Identity, LastName, FirstName",
             _workspaceContext.WorkspaceId,
+            pattern,
+            pattern,
             pattern,
             pattern,
             pattern,
@@ -149,6 +152,21 @@ public sealed class SqliteClientService : IClientService
                 await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
                     "ALTER TABLE Clients ADD COLUMN WorkspaceId TEXT NOT NULL DEFAULT ''"));
             }
+
+            if (columns.All(column => column.Name != nameof(Client.Identity)))
+            {
+                await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
+                    "ALTER TABLE Clients ADD COLUMN Identity TEXT NOT NULL DEFAULT ''"));
+            }
+
+            if (columns.All(column => column.Name != nameof(Client.TagsJson)))
+            {
+                await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
+                    "ALTER TABLE Clients ADD COLUMN TagsJson TEXT NOT NULL DEFAULT '[]'"));
+            }
+
+            await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
+                "UPDATE Clients SET Identity = TRIM(COALESCE(FirstName, '') || ' ' || COALESCE(LastName, '')) WHERE Identity IS NULL OR Identity = ''"));
         }
 
         await _database.ExecuteWriteAsync(connection => connection.CreateTableAsync<Client>());
