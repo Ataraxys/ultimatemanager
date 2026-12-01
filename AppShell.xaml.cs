@@ -12,7 +12,6 @@ namespace UltimateManager
         {
             InitializeComponent();
             Services = services;
-            Routing.RegisterRoute("AgendaPage", typeof(AgendaPage));
             Routing.RegisterRoute("MeetingEditorPage", typeof(MeetingEditorPage));
             Routing.RegisterRoute("ClientDetailsPage", typeof(ClientDetailsPage));
             Routing.RegisterRoute("ClientEditPage", typeof(ClientEditPage));
