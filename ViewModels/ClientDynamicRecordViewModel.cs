@@ -873,7 +873,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     {
         var addressParts = new[]
         {
-            string.Join(" ", new[] { Address, AddressNumber }.Where(item => !string.IsNullOrWhiteSpace(item))),
+            string.Join(" ", new[] { AddressNumber, Address }.Where(item => !string.IsNullOrWhiteSpace(item))),
             PostalCode,
             City,
             Country
