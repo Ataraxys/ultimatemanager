@@ -158,6 +158,20 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         }
     }
 
+    private async void OnOpenDocumentClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: DynamicRecordFieldItem field } ||
+            string.IsNullOrWhiteSpace(field.DocumentPath)) return;
+        try
+        {
+            await Launcher.Default.OpenAsync(new OpenFileRequest("Ouvrir le document", new ReadOnlyFile(field.DocumentPath)));
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Ouverture impossible", exception.Message, "OK");
+        }
+    }
+
     private async void OnPickDocumentClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
