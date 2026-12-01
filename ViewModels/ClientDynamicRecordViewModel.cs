@@ -837,7 +837,6 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     public bool IsGeoPointEditing => IsGeoPoint && IsEditing;
     public bool IsDocument => FieldType == FieldType.Document;
     public bool IsMeetings => FieldType == FieldType.Meetings;
-    public bool IsRequired => Definition.IsRequired;
     public Keyboard InputKeyboard => FieldType switch
     {
         FieldType.Number => Keyboard.Numeric,
