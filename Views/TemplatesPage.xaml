@@ -4,23 +4,44 @@
  x:Class="UltimateManager.Views.TemplatesPage" x:DataType="viewModels:TemplatesViewModel" Title="Modèles"
  BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource OffBlack}}">
  <Grid Padding="22,18,22,24" RowDefinitions="Auto,Auto,*" RowSpacing="18">
-  <VerticalStackLayout Spacing="6"><Label Text="PERSONNALISATION" Style="{StaticResource Eyebrow}"/><Label Text="Vos modèles" Style="{StaticResource PageTitle}"/><Label Text="Des structures réutilisables pour créer des fiches adaptées à votre activité." Style="{StaticResource MutedText}"/></VerticalStackLayout>
-  <Grid Grid.Row="1" ColumnDefinitions="*,Auto" VerticalOptions="Center"><Label Text="MODÈLES ENREGISTRÉS" Style="{StaticResource Eyebrow}" VerticalOptions="Center"/><Button Grid.Column="1" Text="+ Nouveau" Command="{Binding AddCommand}" Style="{StaticResource QuietButton}"/></Grid>
+  <VerticalStackLayout Spacing="6">
+   <Label Text="PERSONNALISATION" Style="{StaticResource Eyebrow}"/>
+   <Label Text="Vos modèles" Style="{StaticResource PageTitle}"/>
+   <Label Text="Des structures réutilisables pour créer des fiches adaptées à votre activité." Style="{StaticResource MutedText}"/>
+  </VerticalStackLayout>
+  <Grid Grid.Row="1" ColumnDefinitions="*,Auto" VerticalOptions="Center">
+   <Label Text="MODÈLES ENREGISTRÉS" Style="{StaticResource Eyebrow}" VerticalOptions="Center"/>
+   <Button Grid.Column="1" Text="+ Nouveau" Command="{Binding AddCommand}" Style="{StaticResource QuietButton}"/>
+  </Grid>
   <CollectionView Grid.Row="2" Margin="0,2,0,0" ItemsSource="{Binding Templates}" SelectionMode="None">
-   <CollectionView.EmptyView><VerticalStackLayout Spacing="8" HorizontalOptions="Center" VerticalOptions="Center">
-    <Label Text="Aucun modèle enregistré" FontFamily="OpenSansSemibold" FontSize="17" HorizontalTextAlignment="Center"/>
-    <Label Text="Vous pourrez enregistrer une fiche comme modèle depuis son édition." Style="{StaticResource MutedText}" HorizontalTextAlignment="Center"/>
-   </VerticalStackLayout></CollectionView.EmptyView>
-   <CollectionView.ItemTemplate><DataTemplate x:DataType="models:EntityTemplate">
-    <Border Style="{StaticResource CardBorder}" Padding="16" Margin="0,0,0,10"><Border.GestureRecognizers><TapGestureRecognizer Tapped="OnTemplateTapped"/></Border.GestureRecognizers>
-     <Grid ColumnDefinitions="42,*,Auto" ColumnSpacing="12">
-      <Border WidthRequest="42" HeightRequest="42" BackgroundColor="{StaticResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 14"><Label Text="▤" FontSize="20" TextColor="{StaticResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/></Border>
-      <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center"><Label Text="{Binding Name}" FontFamily="OpenSansSemibold" FontSize="16"/><Label Text="{Binding EntityType}" Style="{StaticResource MutedText}"/></VerticalStackLayout>
-      <Label Grid.Column="2" Text="›" FontSize="26" TextColor="{StaticResource Gray400}" VerticalOptions="Center"/>
-     </Grid>
-    </Border>
-    </SwipeView>
-   </DataTemplate></CollectionView.ItemTemplate>
+   <CollectionView.EmptyView>
+    <VerticalStackLayout Spacing="8" HorizontalOptions="Center" VerticalOptions="Center">
+     <Label Text="Aucun modèle enregistré" FontFamily="OpenSansSemibold" FontSize="17" HorizontalTextAlignment="Center"/>
+     <Label Text="Vous pourrez enregistrer une fiche comme modèle depuis son édition." Style="{StaticResource MutedText}" HorizontalTextAlignment="Center"/>
+    </VerticalStackLayout>
+   </CollectionView.EmptyView>
+   <CollectionView.ItemTemplate>
+    <DataTemplate x:DataType="models:EntityTemplate">
+     <SwipeView Margin="0,0,0,10">
+      <SwipeView.RightItems>
+       <SwipeItems><SwipeItem Text="Supprimer" BackgroundColor="#B84C4C" Invoked="OnDeleteClicked"/></SwipeItems>
+      </SwipeView.RightItems>
+      <Border Style="{StaticResource CardBorder}" Padding="16">
+       <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnTemplateTapped"/></Border.GestureRecognizers>
+       <Grid ColumnDefinitions="42,*,Auto" ColumnSpacing="12">
+        <Border WidthRequest="42" HeightRequest="42" BackgroundColor="{StaticResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 14">
+         <Label Text="▤" FontSize="20" TextColor="{StaticResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/>
+        </Border>
+        <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
+         <Label Text="{Binding Name}" FontFamily="OpenSansSemibold" FontSize="16"/>
+         <Label Text="{Binding EntityType}" Style="{StaticResource MutedText}"/>
+        </VerticalStackLayout>
+        <Label Grid.Column="2" Text="›" FontSize="26" TextColor="{StaticResource Gray400}" VerticalOptions="Center"/>
+       </Grid>
+      </Border>
+     </SwipeView>
+    </DataTemplate>
+   </CollectionView.ItemTemplate>
   </CollectionView>
   <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" HorizontalOptions="Center" VerticalOptions="Center"/>
  </Grid>
