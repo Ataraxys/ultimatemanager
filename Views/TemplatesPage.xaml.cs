@@ -47,7 +47,7 @@ public partial class TemplatesPage : ContentPage
 
     private async void OnApplyToAllClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: EntityTemplate template }) return;
+        if (_viewModel.IsBusy || sender is not Button { BindingContext: EntityTemplate template }) return;
         var confirmed = await DisplayAlertAsync(
             "Propager ce modèle",
             $"Remplacer la structure des fiches de tous les clients par « {template.Name} » ? Les valeurs dont le type et le libellé correspondent seront conservées. Les autres champs et leurs valeurs seront retirés. Cette action est irréversible.",
