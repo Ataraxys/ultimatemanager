@@ -2318,7 +2318,9 @@ static async Task TestMeetingCrudAndContactDetachAsync()
             Title = "Visite client",
             StartAt = start,
             EndAt = start.AddHours(1),
-            ContactId = client.Id
+            ContactId = client.Id,
+            ReminderEnabled = true,
+            ReminderMinutesBefore = 30
         });
         var independent = await meetings.SaveAsync(new Meeting
         {
@@ -2332,6 +2334,10 @@ static async Task TestMeetingCrudAndContactDetachAsync()
         var conflicts = await meetings.GetConflictsAsync(start.AddMinutes(30), start.AddHours(1).AddMinutes(30));
         Assert(contactMeetings.Count == 1 && contactMeetings[0].Id == linked.Id,
             "Le rendez-vous associé doit apparaître dans le contact.");
+        Assert(contactMeetings[0].ReminderEnabled && contactMeetings[0].ReminderMinutesBefore == 30,
+            "Les préférences de rappel doivent être persistées avec le rendez-vous.");
+        Assert(new Meeting().ReminderEnabled && new Meeting().ReminderMinutesBefore == 15,
+            "Un nouveau rendez-vous doit proposer un rappel de 15 minutes par défaut.");
         Assert(dayMeetings.Count == 2 && dayMeetings.Any(item => item.Id == independent.Id),
             "L’agenda doit conserver les rendez-vous sans contact associé.");
         Assert(conflicts.Count == 1 && conflicts[0].Id == linked.Id,
