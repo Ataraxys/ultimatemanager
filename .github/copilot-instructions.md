@@ -3,6 +3,7 @@
 ## General Guidelines
 - Toute décision architecturale importante doit être répercutée dans `docs/01-architecture/DECISIONS.md` ainsi que dans les documents concernés.
 - Ne pas présenter un test de harness comme preuve que le problème rencontré dans l’application réelle est résolu; distinguer clairement validation automatisée et observation du comportement réel/base de données.
+- **Git reste sous le contrôle exclusif de l'utilisateur.** Les agents personnalisés ne doivent exécuter aucune commande Git, créer/modifier des branches, commit, push, merge, rebase, ouvrir des PR, publier des rapports ou écrire dans GitHub. Aucun agent personnalisé ne doit disposer de l'outil terminal.
 
 ## Project-Specific Rules
 - Préférence d’architecture : commencer avec OpenStreetMap pour la carte, permettre à l’utilisateur de toucher un point afin de préremplir latitude/longitude, et isoler le fournisseur cartographique derrière une abstraction facilement remplaçable. L’utilisateur corrige qu’une sélection Google Maps ne doit pas faire quitter immédiatement le mode Modifier; l’édition doit rester ouverte et la sélection doit mettre à jour le brouillon. Ne pas déclencher une sauvegarde/navigation automatique qui ferme le mode d’édition lors de l’ouverture ou du retour de la modale cartographique.

@@ -9,20 +9,8 @@ public sealed class TextValue
 
 public sealed class AddressValue
 {
-    public string Street { get; set; } = string.Empty;
-    public string Number { get; set; } = string.Empty;
-    public string PostalCode { get; set; } = string.Empty;
-    public string City { get; set; } = string.Empty;
-    public string Country { get; set; } = string.Empty;
+    public string Address { get; set; } = string.Empty;
     public GeoPointValue? Location { get; set; }
-
-    public string ToDisplayString() => string.Join(", ", new[]
-    {
-        $"{Number} {Street}".Trim(),
-        PostalCode,
-        City,
-        Country
-    }.Where(part => !string.IsNullOrWhiteSpace(part)));
 }
 
 public sealed class PhoneNumberValue
