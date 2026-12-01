@@ -105,7 +105,8 @@ public partial class MeetingEditorViewModel(
     {
         var start = MeetingDate.Date.Add(IsAllDay ? TimeSpan.Zero : StartTime);
         var end = IsAllDay ? start.AddDays(1) : MeetingDate.Date.Add(EndTime);
-        if (end <= start) return Task.FromResult<IReadOnlyList<Meeting>>([]);
+        if (Status == MeetingStatus.Cancelled || end <= start)
+            return Task.FromResult<IReadOnlyList<Meeting>>([]);
         return _meetingService.GetConflictsAsync(
             start,
             end,
