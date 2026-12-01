@@ -515,7 +515,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                 {
                     var newBlock = new BlockDefinition { Id = Guid.NewGuid(), TemplateId = replacement.Id, Name = sourceBlock.Block.Name, DisplayOrder = sourceBlock.Block.DisplayOrder };
                     connection.Insert(newBlock);
-                    connection.Insert(new BlockInstance { Id = Guid.NewGuid(), EntityRecordId = record.Id, BlockDefinitionId = newBlock.Id, Name = newBlock.Name, DisplayOrder = newBlock.DisplayOrder });
                     foreach (var sourceField in sourceBlock.Fields.OrderBy(item => item.DisplayOrder))
                     {
                         var newField = new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = newBlock.Id, Label = sourceField.Label, FieldType = sourceField.FieldType, DisplayOrder = sourceField.DisplayOrder, IsRequired = sourceField.IsRequired, OptionsJson = sourceField.OptionsJson };
@@ -571,6 +570,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
     {
         var template = await GetTemplateAsync(templateId, cancellationToken)
             ?? throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
+        if (template.Template.IsSystem) throw new InvalidOperationException("Un modèle intégré ne peut pas être modifié.");
         var block = new BlockDefinition
         {
             Id = Guid.NewGuid(),
@@ -1184,7 +1184,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
     private async Task EnsureBuiltInContactTemplateAsync()
     {
         var existing = await _database.ReadAsync(connection => connection.Table<EntityTemplate>()
-            .FirstOrDefaultAsync(template => template.WorkspaceId == _workspaceContext.WorkspaceId && template.IsSystem));
+            .Where(template => template.WorkspaceId == _workspaceContext.WorkspaceId && template.IsSystem).FirstOrDefaultAsync());
         if (existing is not null) return;
 
         var now = DateTime.UtcNow;
