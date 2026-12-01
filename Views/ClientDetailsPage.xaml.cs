@@ -66,9 +66,11 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         if (_clientId != Guid.Empty && (_reloadOnAppearing || _loadedClientId != _clientId))
         {
             if (await LoadAsync())
-            {
                 _reloadOnAppearing = false;
-            }
+        }
+        else if (_loadedClientId != Guid.Empty)
+        {
+            await _viewModel.RefreshMeetingsAsync();
         }
     }
 
