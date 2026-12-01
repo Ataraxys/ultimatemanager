@@ -867,15 +867,8 @@ static async Task TestClientDetailsMapLocationSavesToClientAsync()
         var noteDefinition = await formService.AddFieldAsync(block.Id, "Note", FieldType.ShortText);
         var emptyDefinition = await formService.AddFieldAsync(block.Id, "Champ vide", FieldType.ShortText);
         var record = await formService.GetOrCreateRecordAsync(client.Id, template.Template.Id);
-        await formService.SaveFieldValueAsync(record.Record.Id, addressDefinition.Id, serializer.Serialize(new AddressValue
-        {
-            Street = "Ancienne adresse dynamique",
-            Number = "12",
-            PostalCode = "75001",
-            City = "Ancienne ville",
-            Country = "Ancien pays",
-            Location = new GeoPointValue { Latitude = 48.1, Longitude = 2.1 }
-        }));
+        await formService.SaveFieldValueAsync(record.Record.Id, addressDefinition.Id,
+            "{\"street\":\"Ancienne adresse dynamique\",\"number\":\"12\",\"postalCode\":\"75001\",\"city\":\"Ancienne ville\",\"country\":\"Ancien pays\",\"location\":{\"latitude\":48.1,\"longitude\":2.1}}");
         await formService.SaveFieldValueAsync(record.Record.Id, noteDefinition.Id, "\"Ancienne note\"");
 
         var failedUpdate = await clientService.GetByIdAsync(client.Id)
@@ -946,9 +939,7 @@ static async Task TestClientDetailsMapLocationSavesToClientAsync()
         var savedAddress = serializer.Deserialize<AddressValue>(
             reloadedRecord.Blocks.SelectMany(item => item.Values)
                 .Single(item => item.FieldDefinitionId == addressDefinition.Id).ValueJson);
-        Assert(savedAddress is not null && savedAddress.Street == "Nouvelle adresse" &&
-               savedAddress.Number == string.Empty && savedAddress.PostalCode == string.Empty &&
-               savedAddress.City == string.Empty && savedAddress.Country == string.Empty &&
+        Assert(savedAddress is not null && savedAddress.Address == "Nouvelle adresse" &&
                savedAddress.Location?.Latitude == 48.2 && savedAddress.Location.Longitude == 2.2,
             "La nouvelle localisation n’a pas remplacé l’ancienne adresse et ses composants obsolètes dans SQLite.");
         var savedValues = reloadedRecord.Blocks.SelectMany(item => item.Values)
@@ -1085,8 +1076,6 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
         fields[FieldType.Phone].PhoneNumber = "612345678";
         fields[FieldType.Phone].IsPrimaryPhone = true;
         fields[FieldType.Address].Address = "1 rue du Test";
-        fields[FieldType.Address].PostalCode = "75001";
-        fields[FieldType.Address].City = "Paris";
         fields[FieldType.Address].Latitude = "48.8566";
         fields[FieldType.Address].Longitude = "2.3522";
         fields[FieldType.GeoPoint].Latitude = "48.8566";
@@ -1129,8 +1118,7 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
                reopened[FieldType.Phone].CountryCode == "+33" &&
                reopened[FieldType.Phone].PhoneNumber == "612345678" &&
                reopened[FieldType.Phone].IsPrimaryPhone &&
-               reopened[FieldType.Address].PostalCode == "75001" &&
-               reopened[FieldType.Address].City == "Paris" &&
+               reopened[FieldType.Address].Address == "1 rue du Test" &&
                reopened[FieldType.Address].Latitude == "48.8566" &&
                reopened[FieldType.Address].Longitude == "2.3522" &&
                reopened[FieldType.GeoPoint].Latitude == "48.8566" &&
@@ -1146,7 +1134,7 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
                reopened[FieldType.ShortText].IsValueReadOnly &&
                !reopened[FieldType.ShortText].IsSimpleEditing &&
                !reopened[FieldType.LongText].IsLongTextEditing &&
-               reopened[FieldType.Address].DisplayValue == "1 rue du Test, 75001, Paris, GPS : 48.8566, 2.3522" &&
+               reopened[FieldType.Address].DisplayValue == "1 rue du Test, GPS : 48.8566, 2.3522" &&
                reopened[FieldType.Address].IsValueReadOnly,
             "ShortText, LongText et Adresse doivent partager le même rendu de lecture basé sur leur valeur associée.");
         Assert(reopened.Values.All(field => field.HasDisplayValue && field.IsValueReadOnly) &&
