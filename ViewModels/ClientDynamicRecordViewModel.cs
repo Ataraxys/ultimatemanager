@@ -410,6 +410,66 @@ public sealed class ClientDynamicRecordViewModel(
         return item;
     }
 
+    public Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(
+        CancellationToken cancellationToken = default) =>
+        _formService.GetBlockTemplatesAsync(cancellationToken);
+
+    public async Task<DynamicRecordBlockItem> AddBlockFromTemplateAsync(
+        Guid blockTemplateId,
+        CancellationToken cancellationToken = default)
+    {
+        if (_isDraft)
+        {
+            var source = await _formService.GetBlockTemplateAsync(blockTemplateId, cancellationToken)
+                ?? throw new InvalidOperationException("Le modèle de bloc sélectionné est introuvable.");
+            var block = new BlockDefinition
+            {
+                Id = Guid.NewGuid(),
+                TemplateId = _templateId,
+                Name = source.Template.BlockName,
+                DisplayOrder = Blocks.Count
+            };
+            var fields = source.Fields.OrderBy(field => field.DisplayOrder).Select(field =>
+            {
+                var definition = new FieldDefinition
+                {
+                    Id = Guid.NewGuid(),
+                    BlockDefinitionId = block.Id,
+                    Label = field.Label,
+                    FieldType = field.FieldType,
+                    DisplayOrder = field.DisplayOrder,
+                    IsRequired = field.IsRequired,
+                    OptionsJson = field.OptionsJson
+                };
+                return new DynamicRecordFieldItem(definition, null, _serializer);
+            }).ToList();
+            var draftItem = new DynamicRecordBlockItem(block.Id, block.Name, fields);
+            Blocks.Add(draftItem);
+            return draftItem;
+        }
+
+        var model = await _formService.AddBlockFromTemplateAsync(_templateId, blockTemplateId, cancellationToken);
+        var item = new DynamicRecordBlockItem(
+            model.Block.Id,
+            model.Block.Name,
+            model.Fields.OrderBy(field => field.DisplayOrder)
+                .Select(field => new DynamicRecordFieldItem(field, null, _serializer)));
+        Blocks.Add(item);
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+        return item;
+    }
+
+    public async Task SaveBlockAsTemplateAsync(
+        DynamicRecordBlockItem block,
+        string name,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+        var fields = block.Fields.Select(field => field.Definition).ToList();
+        await _formService.SaveBlockTemplateAsync(name, block.Name, fields, cancellationToken);
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
+
     public async Task MoveBlockAsync(
         DynamicRecordBlockItem block,
         int offset,
