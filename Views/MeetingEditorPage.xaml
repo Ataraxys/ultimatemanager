@@ -8,22 +8,26 @@
         <DatePicker Date="{Binding MeetingDate}" />
         <Grid ColumnDefinitions="*,*" ColumnSpacing="14" IsVisible="{Binding IsAllDay, Converter={StaticResource InverseBooleanConverter}}">
             <VerticalStackLayout Spacing="6"><Label Text="Début" FontAttributes="Bold" FontSize="13" />
-                <Grid ColumnDefinitions="52,Auto,52,Auto,Auto" ColumnSpacing="3">
+                <Grid ColumnDefinitions="52,Auto,52" ColumnSpacing="4">
                     <Entry Text="{Binding StartHourText}" Keyboard="Numeric" MaxLength="2" WidthRequest="52" FontSize="21" HorizontalTextAlignment="Center" Placeholder="09" />
                     <Label Grid.Column="1" Text=":" FontSize="22" VerticalOptions="Center" />
                     <Entry Grid.Column="2" Text="{Binding StartMinuteText}" Keyboard="Numeric" MaxLength="2" WidthRequest="52" FontSize="21" HorizontalTextAlignment="Center" Placeholder="00" />
-                    <Button Grid.Column="3" Text="−5" Clicked="OnStartMinusFiveClicked" Padding="5,2" FontSize="11" BackgroundColor="{StaticResource Gray200}" TextColor="{StaticResource Gray900}" />
-                    <Button Grid.Column="4" Text="+5" Clicked="OnStartPlusFiveClicked" Padding="5,2" FontSize="11" BackgroundColor="{StaticResource Gray200}" TextColor="{StaticResource Gray900}" />
                 </Grid>
+                <HorizontalStackLayout Spacing="6">
+                    <Button Text="−5 min" Clicked="OnStartMinusFiveClicked" Padding="8,3" FontSize="11" BackgroundColor="{StaticResource Gray200}" TextColor="{StaticResource Gray900}" />
+                    <Button Text="+5 min" Clicked="OnStartPlusFiveClicked" Padding="8,3" FontSize="11" BackgroundColor="{StaticResource Gray200}" TextColor="{StaticResource Gray900}" />
+                </HorizontalStackLayout>
             </VerticalStackLayout>
             <VerticalStackLayout Grid.Column="1" Spacing="6"><Label Text="Fin" FontAttributes="Bold" FontSize="13" />
-                <Grid ColumnDefinitions="52,Auto,52,Auto,Auto" ColumnSpacing="3">
+                <Grid ColumnDefinitions="52,Auto,52" ColumnSpacing="4">
                     <Entry Text="{Binding EndHourText}" Keyboard="Numeric" MaxLength="2" WidthRequest="52" FontSize="21" HorizontalTextAlignment="Center" Placeholder="10" />
                     <Label Grid.Column="1" Text=":" FontSize="22" VerticalOptions="Center" />
                     <Entry Grid.Column="2" Text="{Binding EndMinuteText}" Keyboard="Numeric" MaxLength="2" WidthRequest="52" FontSize="21" HorizontalTextAlignment="Center" Placeholder="00" />
-                    <Button Grid.Column="3" Text="−5" Clicked="OnEndMinusFiveClicked" Padding="5,2" FontSize="11" BackgroundColor="{StaticResource Gray200}" TextColor="{StaticResource Gray900}" />
-                    <Button Grid.Column="4" Text="+5" Clicked="OnEndPlusFiveClicked" Padding="5,2" FontSize="11" BackgroundColor="{StaticResource Gray200}" TextColor="{StaticResource Gray900}" />
                 </Grid>
+                <HorizontalStackLayout Spacing="6">
+                    <Button Text="−5 min" Clicked="OnEndMinusFiveClicked" Padding="8,3" FontSize="11" BackgroundColor="{StaticResource Gray200}" TextColor="{StaticResource Gray900}" />
+                    <Button Text="+5 min" Clicked="OnEndPlusFiveClicked" Padding="8,3" FontSize="11" BackgroundColor="{StaticResource Gray200}" TextColor="{StaticResource Gray900}" />
+                </HorizontalStackLayout>
             </VerticalStackLayout>
         </Grid>
         <Label Text="Heure au format 24 h · saisie directe ou ajustement par pas de 5 minutes." FontSize="11" TextColor="{StaticResource Gray500}" IsVisible="{Binding IsAllDay, Converter={StaticResource InverseBooleanConverter}}" />
