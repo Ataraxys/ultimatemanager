@@ -15,6 +15,12 @@ public interface IMeetingService
 
     Task<Meeting?> GetByIdAsync(Guid meetingId, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<Meeting>> GetConflictsAsync(
+        DateTime startInclusive,
+        DateTime endExclusive,
+        Guid? excludeMeetingId = null,
+        CancellationToken cancellationToken = default);
+
     Task<Meeting> SaveAsync(Meeting meeting, CancellationToken cancellationToken = default);
 
     Task DeleteAsync(Guid meetingId, CancellationToken cancellationToken = default);
