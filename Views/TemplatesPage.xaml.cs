@@ -1,4 +1,6 @@
+using Microsoft.Extensions.DependencyInjection;
 using UltimateManager.Models.DynamicForms;
+using UltimateManager.Services;
 using UltimateManager.ViewModels;
 
 namespace UltimateManager.Views;
@@ -43,6 +45,20 @@ public partial class TemplatesPage : ContentPage
         {
             await _viewModel.SelectCommand.ExecuteAsync(template);
         }
+    }
+
+    private async void OnApplyToSelectedClicked(object? sender, EventArgs e)
+    {
+        if (_viewModel.IsBusy || sender is not Button { BindingContext: EntityTemplate template } ||
+            template.IsSystem || template.OwnerClientId is not null)
+            return;
+
+        var page = new TemplateClientSelectionPage(
+            template,
+            App.Services.GetRequiredService<IClientService>(),
+            App.Services.GetRequiredService<IDynamicFormService>(),
+            App.Services.GetRequiredService<IAutomaticBackupService>());
+        await Navigation.PushModalAsync(new NavigationPage(page));
     }
 
     private async void OnApplyToAllClicked(object? sender, EventArgs e)
