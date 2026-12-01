@@ -109,12 +109,19 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
             return;
         }
 
-        var choices = templates.ToDictionary(
-            template => $"{template.Template.Name} — {template.Template.BlockName}",
-            template => template);
-        var selected = await DisplayActionSheetAsync("Choisir un modèle de bloc", "Annuler", null, choices.Keys.ToArray());
-        if (selected is not null && choices.TryGetValue(selected, out var blockTemplate))
-            await _viewModel.AddBlockFromTemplateAsync(blockTemplate.Template.Id);
+        var choices = templates.Select((template, index) => new
+        {
+            Label = $"{template.Template.Name} — {template.Template.BlockName} ({index + 1})",
+            Template = template
+        }).ToList();
+        var selected = await DisplayActionSheetAsync(
+            "Choisir un modèle de bloc",
+            "Annuler",
+            null,
+            choices.Select(choice => choice.Label).ToArray());
+        var choice = choices.FirstOrDefault(item => item.Label == selected);
+        if (choice is not null)
+            await _viewModel.AddBlockFromTemplateAsync(choice.Template.Template.Id);
     }
 
     private async void OnSaveBlockAsTemplateClicked(object? sender, EventArgs e)
