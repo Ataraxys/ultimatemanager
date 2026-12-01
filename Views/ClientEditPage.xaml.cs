@@ -318,10 +318,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         try
         {
             var viewModel = App.Services.GetRequiredService<MeetingEditorViewModel>();
-            var page = new MeetingEditorPage(viewModel);
+            var page = new MeetingEditorPage(viewModel, _viewModel.RefreshMeetingsAsync);
             await viewModel.LoadAsync(meetingId, _viewModel.ClientId);
             await Navigation.PushModalAsync(new NavigationPage(page));
-            await _viewModel.RefreshMeetingsAsync();
         }
         catch (Exception exception)
         {
