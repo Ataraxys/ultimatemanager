@@ -1,0 +1,143 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using UltimateManager.Models;
+using UltimateManager.Services;
+
+namespace UltimateManager.ViewModels;
+
+public partial class MeetingEditorViewModel(
+    IMeetingService meetingService,
+    IClientService clientService,
+    IAutomaticBackupService backupService) : ObservableObject
+{
+    private readonly IMeetingService _meetingService = meetingService;
+    private readonly IClientService _clientService = clientService;
+    private readonly IAutomaticBackupService _backupService = backupService;
+    private Guid _meetingId;
+    private DateTime _createdAt;
+
+    public ObservableCollection<Client> Contacts { get; } = [];
+    public IReadOnlyList<MeetingStatus> Statuses { get; } = Enum.GetValues<MeetingStatus>();
+
+    [ObservableProperty] private string title = string.Empty;
+    [ObservableProperty] private DateTime meetingDate = DateTime.Today;
+    [ObservableProperty] private TimeSpan startTime = new(9, 0, 0);
+    [ObservableProperty] private TimeSpan endTime = new(10, 0, 0);
+    [ObservableProperty] private bool isAllDay;
+    [ObservableProperty] private string location = string.Empty;
+    [ObservableProperty] private string notes = string.Empty;
+    [ObservableProperty] private Client? selectedContact;
+    [ObservableProperty] private MeetingStatus status = MeetingStatus.Planned;
+    [ObservableProperty] private bool isBusy;
+    [ObservableProperty] private string errorMessage = string.Empty;
+    [ObservableProperty] private bool isExistingMeeting;
+
+    public async Task LoadAsync(Guid? meetingId = null, Guid? contactId = null, CancellationToken cancellationToken = default)
+    {
+        IsBusy = true;
+        ErrorMessage = string.Empty;
+        try
+        {
+            Contacts.Clear();
+            foreach (var contact in (await _clientService.GetAllAsync(cancellationToken)).OrderBy(item => item.FullName))
+                Contacts.Add(contact);
+
+            Meeting meeting;
+            if (meetingId is Guid id && id != Guid.Empty)
+            {
+                meeting = await _meetingService.GetByIdAsync(id, cancellationToken)
+                    ?? throw new InvalidOperationException("Ce rendez-vous n’existe plus.");
+                IsExistingMeeting = true;
+            }
+            else
+            {
+                var now = DateTime.Now;
+                var roundedMinutes = ((now.Minute + 29) / 30) * 30;
+                var start = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0).AddMinutes(roundedMinutes);
+                if (start.Date > now.Date) start = now.Date.AddDays(1).AddHours(9);
+                meeting = new Meeting
+                {
+                    Id = Guid.Empty,
+                    StartAt = start,
+                    EndAt = start.AddHours(1),
+                    ContactId = contactId
+                };
+                IsExistingMeeting = false;
+            }
+
+            _meetingId = meeting.Id;
+            _createdAt = meeting.CreatedAt;
+            Title = meeting.Title;
+            MeetingDate = meeting.StartAt.Date;
+            StartTime = meeting.StartAt.TimeOfDay;
+            EndTime = meeting.EndAt.TimeOfDay;
+            IsAllDay = meeting.IsAllDay;
+            Location = meeting.Location;
+            Notes = meeting.Notes;
+            Status = meeting.Status;
+            SelectedContact = meeting.ContactId is Guid selectedId
+                ? Contacts.FirstOrDefault(contact => contact.Id == selectedId)
+                : null;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task<bool> SaveAsync(CancellationToken cancellationToken = default)
+    {
+        ErrorMessage = string.Empty;
+        if (string.IsNullOrWhiteSpace(Title))
+        {
+            ErrorMessage = "Le titre du rendez-vous est obligatoire.";
+            return false;
+        }
+
+        var start = MeetingDate.Date.Add(IsAllDay ? TimeSpan.Zero : StartTime);
+        var end = IsAllDay ? start.AddDays(1) : MeetingDate.Date.Add(EndTime);
+        if (!IsAllDay && end <= start)
+        {
+            ErrorMessage = "L’heure de fin doit être postérieure à l’heure de début.";
+            return false;
+        }
+
+        try
+        {
+            IsBusy = true;
+            var meeting = await _meetingService.SaveAsync(new Meeting
+            {
+                Id = _meetingId,
+                CreatedAt = _createdAt,
+                Title = Title.Trim(),
+                StartAt = start,
+                EndAt = end,
+                IsAllDay = IsAllDay,
+                Location = Location,
+                Notes = Notes,
+                ContactId = SelectedContact?.Id,
+                Status = Status
+            }, cancellationToken);
+            _meetingId = meeting.Id;
+            await _backupService.SaveAfterChangeAsync(cancellationToken);
+            IsExistingMeeting = true;
+            return true;
+        }
+        catch (Exception exception)
+        {
+            ErrorMessage = exception.Message;
+            return false;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task DeleteAsync(CancellationToken cancellationToken = default)
+    {
+        if (_meetingId == Guid.Empty) return;
+        await _meetingService.DeleteAsync(_meetingId, cancellationToken);
+        await _backupService.SaveAfterChangeAsync(cancellationToken);
+    }
+}
