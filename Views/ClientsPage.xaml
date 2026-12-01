@@ -6,16 +6,9 @@
              x:Class="UltimateManager.Views.ClientsPage"
              x:DataType="viewModels:ClientsViewModel"
              Title="Clients">
-    <ContentPage.ToolbarItems>
-        <ToolbarItem Text="Importer" Command="{Binding ImportCommand}" />
-        <ToolbarItem Text="Templates" Clicked="OnTemplatesClicked" />
-        <ToolbarItem Text="Importer une sauvegarde" Clicked="OnImportBackupClicked" />
-        <ToolbarItem Text="Sauvegarder" Clicked="OnShareBackupClicked" />
-        <ToolbarItem Text="Restaurer (indisponible)" IsEnabled="False" />
-    </ContentPage.ToolbarItems>
     <Grid Padding="20,16"
-          RowDefinitions="Auto,Auto,*"
-          RowSpacing="16">
+          RowDefinitions="Auto,Auto,Auto,*"
+          RowSpacing="14">
         <VerticalStackLayout Spacing="4">
             <Label Text="UltimateManager"
                    FontFamily="OpenSansSemibold"
@@ -24,18 +17,40 @@
             <Label Text="Votre répertoire clients"
                    FontSize="14"
                    TextColor="{StaticResource Gray500}" />
-            <Label Text="La restauration d’archives est temporairement désactivée afin de protéger les données existantes. Les sauvegardes restent disponibles."
-                   FontSize="12"
-                   TextColor="{StaticResource Gray500}" />
         </VerticalStackLayout>
 
-        <SearchBar Grid.Row="1"
-                   Placeholder="Rechercher un client"
-                   Text="{Binding SearchText}"
-                   SearchCommand="{Binding SearchCommand}"
-                   CancelButtonColor="{StaticResource Primary}" />
+        <Grid Grid.Row="1" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="10">
+            <Button Text="Importer du téléphone"
+                    Command="{Binding ImportCommand}"
+                    Grid.ColumnSpan="2"
+                    HeightRequest="48" />
+            <Button Text="Importer une sauvegarde"
+                    Grid.Row="1"
+                    Grid.Column="0"
+                    Clicked="OnImportBackupClicked"
+                    FontSize="13"
+                    HeightRequest="44" />
+            <Button Text="Créer une sauvegarde"
+                    Grid.Row="1"
+                    Grid.Column="1"
+                    Clicked="OnShareBackupClicked"
+                    FontSize="13"
+                    HeightRequest="44" />
+        </Grid>
 
-        <Grid Grid.Row="2">
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <SearchBar Placeholder="Rechercher un client"
+                       Text="{Binding SearchText}"
+                       SearchCommand="{Binding SearchCommand}"
+                       CancelButtonColor="{StaticResource Primary}" />
+            <Button Grid.Column="1"
+                    Text="Modèles"
+                    Clicked="OnTemplatesClicked"
+                    VerticalOptions="Center"
+                    Padding="12,8" />
+        </Grid>
+
+        <Grid Grid.Row="3">
             <CollectionView ItemsSource="{Binding Clients}"
                             SelectionMode="None">
                 <CollectionView.ItemTemplate>
