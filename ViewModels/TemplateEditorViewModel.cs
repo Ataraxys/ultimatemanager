@@ -57,6 +57,27 @@ public sealed class TemplateEditorViewModel(
         RefreshBlockOrders();
     }
 
+    public Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(CancellationToken cancellationToken = default) =>
+        _formService.GetBlockTemplatesAsync(cancellationToken);
+
+    public async Task AddBlockFromTemplateAsync(Guid blockTemplateId, CancellationToken cancellationToken = default)
+    {
+        var model = await _formService.AddBlockFromTemplateAsync(TemplateId, blockTemplateId, cancellationToken);
+        Blocks.Add(new TemplateBlockEditorItem(model));
+        RefreshBlockOrders();
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
+
+    public async Task SaveBlockAsTemplateAsync(TemplateBlockEditorItem block, string name, CancellationToken cancellationToken = default)
+    {
+        await _formService.SaveBlockTemplateAsync(
+            name,
+            block.Name,
+            block.Fields.Select(field => field.Model).ToList(),
+            cancellationToken);
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
+
     public async Task AddFieldAsync(TemplateBlockEditorItem block, string label, FieldType fieldType, CancellationToken cancellationToken = default)
     {
         var field = await _formService.AddFieldAsync(block.Id, string.IsNullOrWhiteSpace(label) ? GetDefaultLabel(fieldType) : label, fieldType, cancellationToken);
