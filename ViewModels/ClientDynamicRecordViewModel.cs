@@ -626,10 +626,8 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     {
         FieldType.ShortText or FieldType.LongText or FieldType.Email or FieldType.Url => Value,
         FieldType.Phone => string.Join(" ", new[] { CountryCode, PhoneNumber }.Where(item => !string.IsNullOrWhiteSpace(item))),
-        FieldType.Address => string.IsNullOrWhiteSpace(Address)
-            ? string.Join(", ", new[] { Latitude, Longitude }.Where(item => !string.IsNullOrWhiteSpace(item)))
-            : Address,
-        FieldType.GeoPoint => string.Join(", ", new[] { Latitude, Longitude }.Where(item => !string.IsNullOrWhiteSpace(item))),
+        FieldType.Address => BuildAddressDisplayValue(),
+        FieldType.GeoPoint => BuildGeoPointDisplayValue(),
         FieldType.Document => Path.GetFileName(DocumentPath),
         FieldType.Checkbox => hasSavedValue ? BooleanValue ? "Oui" : "Non" : string.Empty,
         FieldType.Date => hasSavedValue ? DateValue.ToString("d", CultureInfo.CurrentCulture) : string.Empty,
@@ -818,7 +816,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
                     break;
                 case FieldType.Address:
                     var addressValue = _serializer.Deserialize<AddressValue>(json);
-                    Address = addressValue?.ToDisplayString() ?? string.Empty;
+                    Address = GetStreetForEditing(addressValue);
                     AddressNumber = addressValue?.Number ?? string.Empty;
                     PostalCode = addressValue?.PostalCode ?? string.Empty;
                     City = addressValue?.City ?? string.Empty;
@@ -853,6 +851,68 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         {
             Value = json;
         }
+    }
+
+    private string BuildAddressDisplayValue()
+    {
+        var addressParts = new[]
+        {
+            string.Join(" ", new[] { Address, AddressNumber }.Where(item => !string.IsNullOrWhiteSpace(item))),
+            PostalCode,
+            City,
+            Country
+        }.Where(item => !string.IsNullOrWhiteSpace(item)).ToList();
+
+        if (TryGetCoordinates(out var latitude, out var longitude))
+        {
+            addressParts.Add($"GPS : {latitude.ToString(CultureInfo.InvariantCulture)}, {longitude.ToString(CultureInfo.InvariantCulture)}");
+        }
+        else
+        {
+            if (!string.IsNullOrWhiteSpace(Latitude)) addressParts.Add($"Latitude : {Latitude}");
+            if (!string.IsNullOrWhiteSpace(Longitude)) addressParts.Add($"Longitude : {Longitude}");
+        }
+
+        return string.Join(", ", addressParts);
+    }
+
+    private string BuildGeoPointDisplayValue()
+    {
+        var coordinates = new List<string>();
+        if (!string.IsNullOrWhiteSpace(Latitude)) coordinates.Add($"Latitude : {Latitude}");
+        if (!string.IsNullOrWhiteSpace(Longitude)) coordinates.Add($"Longitude : {Longitude}");
+        return string.Join(" | ", coordinates);
+    }
+
+    private static string GetStreetForEditing(AddressValue? value)
+    {
+        var street = value?.Street ?? string.Empty;
+        if (value is null || string.IsNullOrWhiteSpace(street))
+        {
+            return street;
+        }
+
+        // Les anciennes versions stockaient ToDisplayString() dans Street.
+        // On retire les composants déjà stockés séparément pour éviter les doublons à l'affichage.
+        var suffix = string.Join(", ", new[] { value.PostalCode, value.City, value.Country }
+            .Where(item => !string.IsNullOrWhiteSpace(item)));
+        if (!string.IsNullOrWhiteSpace(suffix))
+        {
+            var fullSuffix = ", " + suffix;
+            if (street.EndsWith(fullSuffix, StringComparison.OrdinalIgnoreCase))
+            {
+                street = street[..^fullSuffix.Length];
+            }
+        }
+
+        var numberPrefix = string.IsNullOrWhiteSpace(value.Number) ? string.Empty : value.Number + " ";
+        if (!string.IsNullOrWhiteSpace(numberPrefix) &&
+            street.StartsWith(numberPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            street = street[numberPrefix.Length..];
+        }
+
+        return street;
     }
 
     private void NotifyDisplayValueChanged()
