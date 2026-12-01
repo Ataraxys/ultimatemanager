@@ -2310,10 +2310,13 @@ static async Task TestMeetingCrudAndContactDetachAsync()
 
         var contactMeetings = await meetings.GetForContactAsync(client.Id);
         var dayMeetings = await meetings.GetBetweenAsync(start.Date, start.Date.AddDays(1));
+        var conflicts = await meetings.GetConflictsAsync(start.AddMinutes(30), start.AddHours(1).AddMinutes(30));
         Assert(contactMeetings.Count == 1 && contactMeetings[0].Id == linked.Id,
             "Le rendez-vous associé doit apparaître dans le contact.");
         Assert(dayMeetings.Count == 2 && dayMeetings.Any(item => item.Id == independent.Id),
             "L’agenda doit conserver les rendez-vous sans contact associé.");
+        Assert(conflicts.Count == 1 && conflicts[0].Id == linked.Id,
+            "Les chevauchements de rendez-vous doivent être détectés.");
 
         await clients.DeleteAsync(client.Id);
         var preserved = await meetings.GetByIdAsync(linked.Id);
