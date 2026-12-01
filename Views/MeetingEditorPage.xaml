@@ -30,7 +30,11 @@
                     SelectedItem="{Binding SelectedContact}" />
             <Button Text="Retirer le contact" Clicked="OnClearContactClicked" IsVisible="{Binding HasSelectedContact}"
                     BackgroundColor="Transparent" TextColor="{StaticResource Primary}" HorizontalOptions="Start" />
-            <Entry Text="{Binding Location}" Placeholder="Lieu (facultatif)" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Entry Text="{Binding Location}" Placeholder="Lieu (facultatif)" />
+                <Button Grid.Column="1" Text="Carte" Clicked="OnOpenLocationClicked"
+                        IsVisible="{Binding Location, Converter={StaticResource StringNotEmptyConverter}}" />
+            </Grid>
             <Editor Text="{Binding Notes}" Placeholder="Notes" AutoSize="TextChanges" MinimumHeightRequest="100" />
             <Picker Title="Statut" ItemsSource="{Binding StatusOptions}" SelectedItem="{Binding StatusLabel}" />
             <Label Text="{Binding ErrorMessage}" TextColor="#C62828" IsVisible="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyConverter}}" />
