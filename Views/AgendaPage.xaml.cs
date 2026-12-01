@@ -38,7 +38,9 @@ public partial class AgendaPage : ContentPage
 
     private async void OnDateSelected(object? sender, DateChangedEventArgs e)
     {
-        _viewModel.SelectedDate = e.NewDate;
+        if (e.NewDate is DateTime newDate)
+            _viewModel.SelectedDate = newDate;
+
         await RefreshAgendaAsync();
     }
 
