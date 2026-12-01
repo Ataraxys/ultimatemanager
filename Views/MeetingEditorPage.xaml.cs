@@ -69,7 +69,14 @@ public partial class MeetingEditorPage : ContentPage
             await _viewModel.DeleteAsync();
             if (!string.IsNullOrWhiteSpace(_viewModel.ErrorMessage))
                 await DisplayAlertAsync("Rendez-vous supprimé", _viewModel.ErrorMessage, "OK");
-            if (_onChanged is not null) await _onChanged();
+            if (_onChanged is not null)
+            {
+                try { await _onChanged(); }
+                catch (Exception refreshException)
+                {
+                    await DisplayAlertAsync("Rendez-vous supprimé", $"L’actualisation de l’affichage a échoué : {refreshException.Message}", "OK");
+                }
+            }
             await Navigation.PopModalAsync();
         }
         catch (Exception exception)
