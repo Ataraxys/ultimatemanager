@@ -410,6 +410,9 @@ public sealed class ClientDynamicRecordViewModel(
         return item;
     }
 
+    public Task SaveBackupAfterChangeAsync(CancellationToken cancellationToken = default) =>
+        _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+
     public Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(
         CancellationToken cancellationToken = default) =>
         _formService.GetBlockTemplatesAsync(cancellationToken);
