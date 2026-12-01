@@ -192,12 +192,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             ["Date"] = FieldType.Date,
             ["Téléphone"] = FieldType.Phone,
             ["Adresse"] = FieldType.Address,
+            ["Coordonnées GPS"] = FieldType.GeoPoint,
             ["Email"] = FieldType.Email,
             ["URL"] = FieldType.Url,
             ["Case à cocher"] = FieldType.Checkbox,
             ["Liste déroulante"] = FieldType.Dropdown,
             ["Commentaire"] = FieldType.Comment,
-            ["Document"] = FieldType.Document
+            ["Document"] = FieldType.Document,
+            ["Agenda / rendez-vous"] = FieldType.Meetings
         };
         var selectedType = await DisplayActionSheetAsync("Type de l’objet", "Annuler", null, fieldTypes.Keys.ToArray());
         if (selectedType is null || !fieldTypes.TryGetValue(selectedType, out var fieldType))
