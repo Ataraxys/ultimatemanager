@@ -48,6 +48,7 @@ public sealed class ContactImporter : IContactImporter
             imported.Add(new Client
             {
                 Id = Guid.NewGuid(),
+                Identity = fullName,
                 FirstName = string.IsNullOrWhiteSpace(givenName) ? fullName : givenName,
                 LastName = familyName,
                 PhoneNumber = phone,
