@@ -61,6 +61,23 @@ public sealed class SqliteMeetingService : IMeetingService
         return meeting?.WorkspaceId == _workspaceContext.WorkspaceId ? meeting : null;
     }
 
+    public async Task<IReadOnlyList<Meeting>> GetConflictsAsync(
+        DateTime startInclusive,
+        DateTime endExclusive,
+        Guid? excludeMeetingId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (endExclusive <= startInclusive) throw new ArgumentOutOfRangeException(nameof(endExclusive));
+        await EnsureInitializedAsync(cancellationToken);
+        var meetings = await _database.ReadAsync(connection => connection.Table<Meeting>()
+            .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId &&
+                           item.EndAt > startInclusive && item.StartAt < endExclusive &&
+                           item.Status != MeetingStatus.Cancelled)
+            .OrderBy(item => item.StartAt)
+            .ToListAsync(), cancellationToken);
+        return meetings.Where(item => excludeMeetingId is null || item.Id != excludeMeetingId.Value).ToList();
+    }
+
     public async Task<Meeting> SaveAsync(Meeting meeting, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(meeting);
