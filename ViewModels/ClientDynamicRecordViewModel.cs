@@ -1069,35 +1069,73 @@ public sealed class DynamicRecordFieldItem : ObservableObject
                     Value = _serializer.DeserializeTextValue(json);
                     break;
                 case FieldType.Phone:
-                    var phone = _serializer.Deserialize<PhoneNumberValue>(json);
-                    CountryCode = phone?.CountryCode ?? string.Empty;
-                    PhoneNumber = phone?.Number ?? string.Empty;
-                    IsPrimaryPhone = phone?.IsPrimary ?? false;
+                    if (json.TrimStart().StartsWith("{", StringComparison.Ordinal))
+                    {
+                        var phone = _serializer.Deserialize<PhoneNumberValue>(json);
+                        CountryCode = phone?.CountryCode ?? string.Empty;
+                        PhoneNumber = phone?.Number ?? string.Empty;
+                        IsPrimaryPhone = phone?.IsPrimary ?? false;
+                    }
+                    else
+                    {
+                        PhoneNumber = _serializer.DeserializeTextValue(json);
+                    }
                     break;
                 case FieldType.Address:
-                    var addressValue = DeserializeAddressValue(json);
-                    Address = addressValue.Address;
-                    Latitude = addressValue.Location?.Latitude.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
-                    Longitude = addressValue.Location?.Longitude.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+                    if (json.TrimStart().StartsWith("{", StringComparison.Ordinal))
+                    {
+                        var addressValue = DeserializeAddressValue(json);
+                        Address = addressValue.Address;
+                        Latitude = addressValue.Location?.Latitude.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+                        Longitude = addressValue.Location?.Longitude.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+                    }
+                    else
+                    {
+                        Address = _serializer.DeserializeTextValue(json);
+                    }
                     break;
                 case FieldType.GeoPoint:
-                    var point = _serializer.Deserialize<GeoPointValue>(json);
-                    Latitude = point?.Latitude.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
-                    Longitude = point?.Longitude.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+                    if (json.TrimStart().StartsWith("{", StringComparison.Ordinal))
+                    {
+                        var point = _serializer.Deserialize<GeoPointValue>(json);
+                        Latitude = point?.Latitude.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+                        Longitude = point?.Longitude.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+                    }
+                    else
+                    {
+                        var coordinates = _serializer.DeserializeTextValue(json).Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                        if (coordinates.Length == 2)
+                        {
+                            Latitude = coordinates[0];
+                            Longitude = coordinates[1];
+                        }
+                    }
                     break;
                 case FieldType.Comment:
-                    Value = _serializer.Deserialize<CommentValue>(json)?.Text ?? string.Empty;
+                    Value = json.TrimStart().StartsWith("{", StringComparison.Ordinal)
+                        ? _serializer.Deserialize<CommentValue>(json)?.Text ?? string.Empty
+                        : _serializer.DeserializeTextValue(json);
                     break;
                 case FieldType.Document:
-                    DocumentPath = _serializer.Deserialize<DocumentValue>(json)?.FilePath ?? string.Empty;
+                    DocumentPath = json.TrimStart().StartsWith("{", StringComparison.Ordinal)
+                        ? _serializer.Deserialize<DocumentValue>(json)?.FilePath ?? string.Empty
+                        : _serializer.DeserializeTextValue(json);
                     break;
                 case FieldType.Meetings:
                     break;
                 case FieldType.Checkbox:
-                    BooleanValue = JsonSerializer.Deserialize<bool>(json);
+                    var checkboxText = _serializer.DeserializeTextValue(json);
+                    BooleanValue = bool.TryParse(checkboxText, out var checkboxValue)
+                        ? checkboxValue
+                        : string.Equals(checkboxText, "oui", StringComparison.OrdinalIgnoreCase);
                     break;
                 case FieldType.Date:
-                    DateValue = JsonSerializer.Deserialize<DateTime>(json);
+                    var dateText = _serializer.DeserializeTextValue(json);
+                    if (DateTime.TryParse(dateText, CultureInfo.CurrentCulture, DateTimeStyles.None, out var dateValue) ||
+                        DateTime.TryParse(dateText, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out dateValue))
+                        DateValue = dateValue;
+                    else
+                        DateValue = JsonSerializer.Deserialize<DateTime>(json);
                     break;
                 default:
                     Value = JsonSerializer.Deserialize<string>(json) ?? string.Empty;
