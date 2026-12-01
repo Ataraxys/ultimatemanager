@@ -95,7 +95,7 @@ public sealed class TemplateEditorViewModel(
     public async Task ChangeFieldTypeAsync(TemplateFieldEditorItem field, FieldType fieldType, CancellationToken cancellationToken = default)
     {
         field.FieldType = fieldType;
-        if (fieldType == FieldType.Dropdown && string.IsNullOrWhiteSpace(field.Model.OptionsJson))
+        if (fieldType == FieldType.Dropdown && string.IsNullOrWhiteSpace(field.OptionsText))
         {
             field.Model.OptionsJson = JsonSerializer.Serialize(new[] { "Option 1", "Option 2" });
             field.OptionsText = "Option 1; Option 2";
@@ -246,7 +246,7 @@ public sealed class TemplateBlockEditorItem : ObservableObject
 
 public sealed class TemplateFieldEditorItem : ObservableObject
 {
-    private string optionsText;
+    private string optionsText = string.Empty;
     public TemplateFieldEditorItem(FieldDefinition model)
     {
         Model = model;
