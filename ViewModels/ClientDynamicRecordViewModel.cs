@@ -287,9 +287,10 @@ public sealed class ClientDynamicRecordViewModel(
 
             if (field.FieldType == FieldType.Url && value.Length > 0)
             {
-                if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+                var urlToValidate = value.Contains("://", StringComparison.Ordinal) ? value : $"https://{value}";
+                if (!Uri.TryCreate(urlToValidate, UriKind.Absolute, out var uri) ||
                     (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-                    return $"L’URL du champ « {field.Label} » doit commencer par http:// ou https://.";
+                    return $"L’URL du champ « {field.Label} » est invalide.";
             }
 
             if (field.FieldType == FieldType.Dropdown && value.Length > 0 &&
@@ -858,7 +859,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         FieldType.Number => decimal.TryParse(Value, NumberStyles.Number, CultureInfo.CurrentCulture, out _) ||
                             decimal.TryParse(Value, NumberStyles.Number, CultureInfo.InvariantCulture, out _),
         FieldType.Phone => !string.IsNullOrWhiteSpace(PhoneNumber),
-        FieldType.Address => !string.IsNullOrWhiteSpace(Address),
+        FieldType.Address => !string.IsNullOrWhiteSpace(Address) || TryGetCoordinates(out _, out _),
         FieldType.GeoPoint => TryGetCoordinates(out var lat, out var lon) && lat is >= -90 and <= 90 && lon is >= -180 and <= 180,
         FieldType.Document => HasDocumentValue,
         FieldType.Meetings => HasMeetings,
