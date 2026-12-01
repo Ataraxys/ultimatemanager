@@ -608,6 +608,8 @@ public sealed class DynamicRecordFieldItem : ObservableObject
                 OnPropertyChanged(nameof(IsGeoPointEditing));
                 OnPropertyChanged(nameof(IsDocumentEditing));
                 OnPropertyChanged(nameof(IsValueReadOnly));
+                OnPropertyChanged(nameof(IsEmailReadOnly));
+                OnPropertyChanged(nameof(IsUrlReadOnly));
             }
         }
     }
@@ -628,6 +630,8 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     public bool IsUrl => FieldType == FieldType.Url;
     public bool HasEmailValue => IsEmail && !string.IsNullOrWhiteSpace(Value);
     public bool HasUrlValue => IsUrl && !string.IsNullOrWhiteSpace(Value);
+    public bool IsEmailReadOnly => IsEmail && !IsEditing;
+    public bool IsUrlReadOnly => IsUrl && !IsEditing;
     public bool IsAddress => FieldType == FieldType.Address;
     public bool IsAddressEditing => IsAddress && IsEditing;
     public bool IsGeoPoint => FieldType == FieldType.GeoPoint;
