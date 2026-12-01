@@ -27,6 +27,7 @@
        <SwipeItems><SwipeItem Text="Supprimer" BackgroundColor="#B84C4C" Invoked="OnDeleteClicked" IsEnabled="{Binding IsSystem, Converter={StaticResource InverseBooleanConverter}}"/></SwipeItems>
       </SwipeView.RightItems>
       <Border Style="{StaticResource CardBorder}" Padding="16">
+       <Border.Triggers><DataTrigger TargetType="Border" Binding="{Binding IsSystem}" Value="True"><Setter Property="Opacity" Value="0.62"/></DataTrigger></Border.Triggers>
        <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnTemplateTapped"/></Border.GestureRecognizers>
        <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="42,*,Auto" ColumnSpacing="12" RowSpacing="10">
         <Border WidthRequest="42" HeightRequest="42" BackgroundColor="{StaticResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 14">
