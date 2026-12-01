@@ -494,9 +494,46 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
             throw new InvalidOperationException("Seuls les modèles de type Client peuvent être propagés aux clients.");
 
         await EnsureInitializedAsync(cancellationToken);
+        await EnsureClientTableAsync(cancellationToken);
         var updatedCount = 0;
         await _database.ExecuteTransactionAsync(connection =>
         {
+            // Include legacy clients that have not yet opened their dynamic record.
+            var clients = connection.Table<Client>()
+                .Where(client => client.WorkspaceId == _workspaceContext.WorkspaceId)
+                .ToList();
+            foreach (var client in clients)
+            {
+                if (connection.Table<EntityRecord>().Any(record =>
+                        record.WorkspaceId == _workspaceContext.WorkspaceId &&
+                        record.ExternalEntityId == client.Id))
+                    continue;
+
+                var now = DateTime.UtcNow;
+                var record = new EntityRecord
+                {
+                    Id = Guid.NewGuid(),
+                    WorkspaceId = _workspaceContext.WorkspaceId,
+                    TemplateId = source.Template.Id,
+                    ExternalEntityId = client.Id,
+                    EntityType = "Client",
+                    CreatedAt = now,
+                    UpdatedAt = now
+                };
+                connection.Insert(record);
+                foreach (var block in source.Blocks.OrderBy(item => item.Block.DisplayOrder))
+                {
+                    connection.Insert(new BlockInstance
+                    {
+                        Id = Guid.NewGuid(),
+                        EntityRecordId = record.Id,
+                        BlockDefinitionId = block.Block.Id,
+                        Name = block.Block.Name,
+                        DisplayOrder = block.Block.DisplayOrder
+                    });
+                }
+            }
+
             var records = connection.Table<EntityRecord>()
                 .Where(record => record.WorkspaceId == _workspaceContext.WorkspaceId && record.EntityType == "Client")
                 .ToList();
