@@ -126,7 +126,7 @@ public sealed class TemplateEditorViewModel(
     public async Task UpdateFieldOptionsAsync(TemplateFieldEditorItem field, string optionsText, CancellationToken cancellationToken = default)
     {
         if (field.FieldType != FieldType.Dropdown) return;
-        var options = optionsText.Split([';', '\\n', '\\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        var options = optionsText.Split([';', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Where(option => !string.IsNullOrWhiteSpace(option))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
