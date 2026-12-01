@@ -1881,7 +1881,8 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
                      () => seed.CreateTable<Client>(), () => seed.CreateTable<Workspace>(),
                      () => seed.CreateTable<EntityTemplate>(), () => seed.CreateTable<BlockDefinition>(),
                      () => seed.CreateTable<FieldDefinition>(), () => seed.CreateTable<EntityRecord>(),
-                     () => seed.CreateTable<BlockInstance>(), () => seed.CreateTable<FieldValue>()
+                     () => seed.CreateTable<BlockInstance>(), () => seed.CreateTable<FieldValue>(),
+                     () => seed.CreateTable<Meeting>()
                  })
             {
                 table();
@@ -1908,10 +1909,13 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
         var clients = await ReadJsonEntryAsync<List<Client>>(archive, "clients.json");
         var records = await ReadJsonEntryAsync<List<EntityRecord>>(archive, "records.json");
         var templates = await ReadJsonEntryAsync<List<EntityTemplate>>(archive, "templates.json");
+        var meetings = await ReadJsonEntryAsync<List<Meeting>>(archive, "meetings.json");
         Assert(clients.Count == 1 && clients[0].FirstName == "A",
             $"Le backup complet inclut les clients d'un Workspace étranger. Count={clients.Count}; items={string.Join(';', clients.Select(client => $"{client.FirstName}:{client.WorkspaceId}"))}; expectedWorkspace={activeWorkspaceId}.");
         Assert(records.Count == 1 && records[0].WorkspaceId == activeWorkspaceId, "Le backup complet inclut les records d'un Workspace étranger.");
         Assert(templates.All(template => template.WorkspaceId == activeWorkspaceId), "Le backup complet inclut les templates d'un Workspace étranger.");
+        Assert(meetings.Count == 1 && meetings[0].WorkspaceId == activeWorkspaceId,
+            "Le backup complet doit inclure les rendez-vous du Workspace actif uniquement.");
     }
     finally
     {
@@ -1937,6 +1941,17 @@ static void InsertBackupWorkspaceData(SQLite.SQLiteConnection connection, Guid w
     var field = new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = block.Id, Label = "Valeur", FieldType = FieldType.ShortText };
     var record = new EntityRecord { Id = Guid.NewGuid(), WorkspaceId = workspaceId, TemplateId = template.Id, ExternalEntityId = client.Id, CreatedAt = now, UpdatedAt = now };
     connection.Insert(client);
+    connection.Insert(new Meeting
+    {
+        Id = Guid.NewGuid(),
+        WorkspaceId = workspaceId,
+        ContactId = client.Id,
+        Title = name,
+        StartAt = now.AddHours(1),
+        EndAt = now.AddHours(2),
+        CreatedAt = now,
+        UpdatedAt = now
+    });
     connection.Insert(template);
     connection.Insert(block);
     connection.Insert(field);
