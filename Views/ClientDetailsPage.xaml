@@ -25,21 +25,22 @@
                             VerticalOptions="Start"
                             IsEnabled="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}"
                             SemanticProperties.Description="Ouvrir l’éditeur complet de la fiche" />
-                    <Grid Grid.Column="1" ColumnDefinitions="*,*" ColumnSpacing="8">
-                        <Entry Text="{Binding FirstName, Mode=TwoWay}"
+                    <VerticalStackLayout Grid.Column="1" Spacing="4">
+                        <Entry Text="{Binding Identity, Mode=TwoWay}"
                                FontFamily="OpenSansSemibold"
                                FontSize="28"
                                TextColor="{StaticResource Gray900}"
-                               Placeholder="Prénom"
+                               Placeholder="Identité"
                                IsReadOnly="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
-                        <Entry Grid.Column="1"
-                               Text="{Binding LastName, Mode=TwoWay}"
-                               FontFamily="OpenSansSemibold"
-                               FontSize="28"
-                               TextColor="{StaticResource Gray900}"
-                               Placeholder="Nom"
-                               IsReadOnly="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
-                    </Grid>
+                        <Label Text="{Binding TagsText}"
+                               FontSize="12"
+                               TextColor="{StaticResource Primary}"
+                               IsVisible="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
+                        <Entry Text="{Binding TagsText, Mode=TwoWay}"
+                               FontSize="13"
+                               Placeholder="Tags séparés par des virgules"
+                               IsVisible="{Binding IsEditing}" />
+                    </VerticalStackLayout>
                 </Grid>
                 <Label Text="Fiche client"
                        FontSize="14"
