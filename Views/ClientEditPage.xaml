@@ -71,7 +71,7 @@
                                                      <Button Grid.Column="3" Text="Suppr." Clicked="OnDeleteFieldClicked" Padding="6,0" TextColor="#C62828" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                                 </Grid>
                                                 <Grid IsVisible="{Binding IsSimple}" ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                                    <Entry Text="{Binding Value}" Placeholder="Saisir une valeur" />
+                                                    <Entry Text="{Binding Value}" Placeholder="Saisir une valeur" Keyboard="{Binding InputKeyboard}" />
                                                     <Button Grid.Column="1" Text="Écrire" Clicked="OnOpenDynamicFieldClicked" IsVisible="{Binding IsEmail}" Padding="8,3" />
                                                     <Button Grid.Column="1" Text="Ouvrir" Clicked="OnOpenDynamicFieldClicked" IsVisible="{Binding IsUrl}" Padding="8,3" />
                                                 </Grid>
@@ -139,6 +139,7 @@
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
 
+            <Label Text="{Binding ValidationError}" TextColor="#C62828" IsVisible="{Binding ValidationError, Converter={StaticResource StringNotEmptyConverter}}" />
             <ActivityIndicator IsRunning="{Binding IsBusy}"
                                IsVisible="{Binding IsBusy}"
                                Color="{StaticResource Primary}"
