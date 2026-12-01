@@ -15,20 +15,28 @@
 | MVVM avec CommunityToolkit.Mvvm | Présent |
 | Navigation Shell | Présent |
 | Injection DI dans MauiProgram | Présent |
-| Séparation en projets Domain/Application/Infrastructure | Planifié |
-| Projet de tests automatisés dédié | Bloqué |
+| Projets Domain/Application/Infrastructure dans la solution | Présent (frontières créées) |
+| Extraction effective des responsabilités vers Domain/Application/Infrastructure | Partiel |
+| Projet Presentation séparé | Planifié |
+| Composition dans un projet App dédié | Planifié |
+| Résolution de services sans Service Locator dans toutes les pages | Partiel |
+| Harness SQLite exécutable | Présent (console) |
+| Suite de tests standard intégrée à la solution | Planifié |
 
-## Contacts
+## Domaine et contacts
 
 | Fonction | État |
 |---|---|
-| Modèle Client fixe | Présent |
-| Création, modification et suppression | Présent |
+| Value Objects purs extraits dans Domain | Présent |
+| Modèle Client séparé de son modèle de persistance | Planifié |
+| Création, modification et suppression des clients | Présent |
 | Import depuis les contacts de l’appareil | Présent |
 | Champs personnalisés | Partiel |
 | Relations entre contacts | Planifié |
-| Isolation par Workspace | Planifié |
-| Validation métier centralisée | Planifié |
+| WorkspaceId sur Client | Présent |
+| Filtrage des clients par Workspace dans le service SQLite | Présent |
+| Isolation Workspace couverte par tests de non-régression complets | Partiel |
+| Validation métier centralisée dans Domain/Application | Planifié |
 
 ## Templates et objets dynamiques
 
@@ -42,7 +50,7 @@
 | Relations entre objets | Planifié |
 | Vues configurables | Planifié |
 | Création de types d’objets utilisateur | Partiel; EntityType est une chaîne libre |
-| Conservation des valeurs lors d’un changement de structure | Bloqué; règle métier non définie |
+| Conservation des valeurs lors d’un changement de structure | Partiel; mécanismes existants à formaliser et tester |
 
 ## Persistance
 
@@ -50,30 +58,35 @@
 |---|---|
 | SQLite local | Présent |
 | Identifiants Guid | Présent |
-| Initialisation SQLite unique | Planifié |
-| Propriété centralisée des connexions | Planifié |
-| Sérialisation des écritures | Planifié |
-| Migrations versionnées | Planifié |
-| Transactions multi-écritures | Planifié |
-| Clés étrangères explicites | Planifié |
+| Coordinateur SQLite centralisé | Présent |
+| Chemin SQLite injectable par constructeur | Présent |
+| Initialisation et migrations entièrement centralisées | Partiel |
+| Sérialisation des accès/écritures via coordinateur | Présent |
+| Migrations versionnées et journalisées | Planifié |
+| Transactions multi-écritures | Partiel; plusieurs opérations critiques les utilisent |
+| Clés étrangères explicites et contraintes d'intégrité | Planifié |
 | Suppression logique | Planifié |
-| Politique de conservation avant suppression | Planifié |
+| Politique de conservation avant suppression | Partiel; principe documenté, application à généraliser |
 | Métadonnées de synchronisation | Planifié |
 | Sauvegarde JSON legacy | Présent |
 | Sauvegarde ZIP complète | Présent |
-| Restauration réversible avec staging des pièces jointes | Planifié |
-| Restauration isolée par Workspace | Bloqué pour les contacts tant que Client ne possède pas WorkspaceId |
+| Restauration complète sûre et réversible | Partiel; restauration indisponible/protégée dans le parcours actuel |
+| Adaptateur de persistance distante | Planifié |
+| Mode local-only conservé | Présent |
+| Mode connecté offline-first et synchronisation | Planifié |
 
 ## Tests et validation
 
 | Fonction | État |
 |---|---|
-| Tests unitaires exécutables | Bloqué; framework et projet de test absents |
-| Tests d’intégration SQLite | Bloqué; chemin de base non injectable |
-| Tests de restauration | Bloqué; services couplés à FileSystem et APIs MAUI |
-| Tests d’isolation dynamique | Planifié |
-| Tests d’isolation des contacts | Bloqué jusqu’à WorkspaceId sur Client |
-| Classification passant/échouant/bloqué | Planifié |
+| Harness SQLite avec base temporaire | Présent |
+| Tests unitaires via framework standard | Planifié |
+| Tests d'intégration SQLite reproductibles | Partiel; harness existant à intégrer et compléter |
+| Tests de restauration | Partiel; couverture et restauration à finaliser |
+| Tests d'isolation dynamique | Partiel |
+| Tests d'isolation des contacts | Partiel |
+| Validation des dépendances entre projets | Planifié |
+| Builds MAUI automatisés après refactorisation | Planifié |
 
 ## Collaboration
 
@@ -83,14 +96,16 @@
 | Membres de Workspace | Planifié |
 | Groupes | Planifié |
 | Rôles et permissions | Planifié |
+| API distante | Planifié |
 | Synchronisation cloud | Planifié |
 
 ## Prochaines étapes prioritaires
 
-1. Mission 1 : sécuriser SQLite, les migrations, les transactions, les sauvegardes et les restaurations.
-2. Mission 2 : isoler les données par Workspace, notamment les contacts.
-3. Mission 3 : stabiliser l’édition des contacts et templates.
-4. Séparer progressivement les couches.
-5. Faire évoluer le moteur dynamique vers un moteur d’objets versionné.
+1. Extraire les entités métier de `Models` vers Domain sans dépendance SQLite.
+2. Définir les ports Application par cas d'utilisation et migrer progressivement les ViewModels.
+3. Extraire les modèles de persistance, le coordinateur SQLite et les migrations vers un adaptateur local.
+4. Mettre en place des tests de contrats et d'intégration pour les adaptateurs.
+5. Séparer Presentation et l'hôte MAUI App.
+6. Préparer ensuite l'API distante, l'identité, les permissions et la synchronisation.
 
 Aucune fonctionnalité marquée Planifié ou Bloqué ne doit être présentée comme disponible.
