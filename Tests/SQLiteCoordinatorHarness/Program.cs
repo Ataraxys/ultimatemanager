@@ -68,7 +68,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("57_CLIENT_DETAILS_COMMENT_TEST_REOPEN", TestClientDetailsCommentTestReopenAsync),
     ("58_CLIENT_ADDED_BLOCK_FIELDS_SAVE_AND_REOPEN", TestClientAddedBlockFieldsSaveAndReopenAsync),
     ("59_CLIENT_STARTER_TEMPLATE_ADDRESS_AND_DELETE", TestClientStarterTemplateAddressAndDeleteAsync),
-    ("60_DELETE_BLOCK_REMOVES_FIELD_VALUES_BY_ID", TestDeleteBlockRemovesFieldValuesByIdAsync)
+    ("60_DELETE_BLOCK_REMOVES_FIELD_VALUES_BY_ID", TestDeleteBlockRemovesFieldValuesByIdAsync),
+    ("61_SYSTEM_TEMPLATE_AND_BULK_PROPAGATION", TestSystemTemplateAndBulkPropagationAsync)
 };
 
 var failed = 0;
@@ -1595,12 +1596,13 @@ static Task TestClientStarterTemplateAddressAndDeleteAsync() => WithDynamicServi
     Assert(addressBlock.Block.Name == "Adresse" && addressField.Label == "Adresse" &&
            addressField.FieldType == FieldType.Address,
         "La structure initiale doit contenir uniquement le champ Adresse.");
-    Assert((await service.GetTemplatesAsync()).Count == 0,
-        "Le template privé de départ ne doit pas apparaître dans les modèles réutilisables.");
+    var catalogAfterStarter = await service.GetTemplatesAsync();
+    Assert(catalogAfterStarter.Count == 1 && catalogAfterStarter[0].Template.IsSystem,
+        "Seul le modèle système doit apparaître avant publication explicite d’un modèle privé.");
 
     var savedTemplate = await service.SaveClientTemplateAsync(starterTemplate.Template.Id, "Adresse réutilisable");
     Assert(savedTemplate.Template.IsReusable && savedTemplate.Template.OwnerClientId is null &&
-           (await service.GetTemplatesAsync()).Single().Template.Id == savedTemplate.Template.Id,
+           (await service.GetTemplatesAsync()).Single(item => item.Template.Id == savedTemplate.Template.Id).Template.Id == savedTemplate.Template.Id,
         "Seule l’action explicite Sauvegarder comme modèle doit publier une copie indépendante.");
 
     await service.DeleteBlockAsync(addressBlock.Block.Id);
@@ -2138,7 +2140,7 @@ static async Task TestUsedTemplatesRemainAvailableAsync()
         var record = await service.GetOrCreateRecordAsync(externalId, usedTemplate.Template.Id);
 
         var available = await service.GetTemplatesAsync();
-        Assert(available.Count == 2, $"2 templates attendus dans le Workspace, obtenu {available.Count}.");
+        Assert(available.Count == 3 && available.Count(item => item.Template.IsSystem) == 1, $"Le catalogue doit contenir 2 modèles utilisateur et 1 modèle système, obtenu {available.Count}.");
         Assert(available.Any(item => item.Template.Id == usedTemplate.Template.Id), "Le template associé à une fiche doit rester visible.");
         Assert(available.Any(item => item.Template.Id == unusedTemplate.Template.Id), "Le template non utilisé doit rester visible.");
         var selectedAgain = available.Single(item => item.Template.Id == usedTemplate.Template.Id);
@@ -2152,7 +2154,7 @@ static async Task TestUsedTemplatesRemainAvailableAsync()
         service = new SqliteDynamicFormService(coordinator, new WorkspaceContextStub(Guid.NewGuid()));
         var otherWorkspaceTemplate = await service.CreateTemplateAsync("Autre Workspace");
         var otherWorkspaceTemplates = await service.GetTemplatesAsync();
-        Assert(otherWorkspaceTemplates.Count == 1 && otherWorkspaceTemplates[0].Template.Id == otherWorkspaceTemplate.Template.Id,
+        Assert(otherWorkspaceTemplates.Count == 2 && otherWorkspaceTemplates.Any(item => item.Template.IsSystem) && otherWorkspaceTemplates.Any(item => item.Template.Id == otherWorkspaceTemplate.Template.Id),
             "Les templates d'un autre Workspace ne doivent pas être exposés.");
     }
     finally
@@ -2172,6 +2174,38 @@ static async Task TestUsedTemplatesRemainAvailableAsync()
         DeleteTemporaryDirectory(root);
     }
 }
+
+static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAsync(async service =>
+{
+    var catalog = await service.GetTemplatesAsync();
+    var system = catalog.Single(item => item.Template.IsSystem);
+    Assert(system.Template.Name == "Contact téléphone" && system.Blocks.SelectMany(block => block.Fields).Any(field => field.FieldType == FieldType.Phone),
+        "Le modèle système de contact doit être présent avec un champ téléphone.");
+
+    var reusable = await service.CreateTemplateAsync("Modèle propagation");
+    var block = await service.AddBlockAsync(reusable.Template.Id, "Coordonnées");
+    var field = await service.AddFieldAsync(block.Id, "Email", FieldType.Email);
+    var draft = await service.GetTemplateAsync(reusable.Template.Id)
+        ?? throw new InvalidOperationException("Le modèle de propagation est introuvable.");
+    var first = CreateClient("Premier", "Propagation");
+    var second = CreateClient("Second", "Propagation");
+    await service.CreateClientWithDraftAsync(first, draft, new Dictionary<Guid, string> { [field.Id] = "\\\"first@example.test\\\"" });
+    await service.CreateClientWithDraftAsync(second, draft, new Dictionary<Guid, string> { [field.Id] = "\\\"second@example.test\\\"" });
+
+    var updated = await service.ApplyTemplateToAllClientsAsync(reusable.Template.Id);
+    Assert(updated == 2, $"Deux fiches devaient être propagées, obtenu {updated}.");
+    foreach (var (client, expected) in new[] { (first, "\\\"first@example.test\\\""), (second, "\\\"second@example.test\\\"") })
+    {
+        var record = await service.GetRecordForExternalEntityAsync(client.Id)
+            ?? throw new InvalidOperationException("Le record client a disparu après propagation.");
+        var appliedTemplate = await service.GetTemplateAsync(record.Record.TemplateId)
+            ?? throw new InvalidOperationException("Le nouveau template privé est introuvable.");
+        Assert(appliedTemplate.Template.OwnerClientId == client.Id && !appliedTemplate.Template.IsSystem,
+            "La propagation doit conserver un template privé par client.");
+        Assert(record.Blocks.SelectMany(item => item.Values).Single().ValueJson == expected,
+            "La valeur correspondant au même type et libellé doit être conservée.");
+    }
+});
 
 static Task TestMissingClientTemplateRecoveryPreservesDataAsync() => WithDynamicServiceAsync(async service =>
 {
