@@ -30,6 +30,8 @@ public partial class MeetingEditorPage : ContentPage
 
             if (await _viewModel.SaveAsync())
             {
+                if (!string.IsNullOrWhiteSpace(_viewModel.ErrorMessage))
+                    await DisplayAlertAsync("Rendez-vous enregistré", _viewModel.ErrorMessage, "OK");
                 if (_onChanged is not null)
                 {
                     try { await _onChanged(); }
@@ -65,6 +67,8 @@ public partial class MeetingEditorPage : ContentPage
         try
         {
             await _viewModel.DeleteAsync();
+            if (!string.IsNullOrWhiteSpace(_viewModel.ErrorMessage))
+                await DisplayAlertAsync("Rendez-vous supprimé", _viewModel.ErrorMessage, "OK");
             if (_onChanged is not null) await _onChanged();
             await Navigation.PopModalAsync();
         }
