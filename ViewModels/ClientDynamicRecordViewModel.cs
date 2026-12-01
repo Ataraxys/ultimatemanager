@@ -22,6 +22,7 @@ public sealed class ClientDynamicRecordViewModel(
     private readonly IMeetingService? _meetingService = meetingService;
     private Guid _recordId;
     private Guid _templateId;
+    private Guid _externalEntityId;
     private bool _isDraft;
     private readonly Dictionary<Guid, string> _initialFieldValues = [];
     private readonly Dictionary<(FieldType Type, string Label), string> _draftValuesByField = [];
@@ -77,6 +78,7 @@ public sealed class ClientDynamicRecordViewModel(
             var template = await _formService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
                 ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
             _recordId = record.Record.Id;
+            _externalEntityId = record.Record.ExternalEntityId;
             _isDraft = false;
             _templateId = template.Template.Id;
             TemplateName = template.Template.Name;
@@ -152,6 +154,7 @@ public sealed class ClientDynamicRecordViewModel(
             }
 
             _recordId = Guid.Empty;
+            _externalEntityId = Guid.Empty;
             _isDraft = true;
             _templateId = template.Template.Id;
             TemplateName = template.Template.Name;
@@ -238,16 +241,15 @@ public sealed class ClientDynamicRecordViewModel(
 
         _isDraft = false;
         _recordId = Guid.Empty;
+        _externalEntityId = Guid.Empty;
         _templateId = Guid.Empty;
         Blocks.Clear();
         _initialFieldValues.Clear();
         _draftValuesByField.Clear();
     }
 
-    public async Task RefreshMeetingsAsync(CancellationToken cancellationToken = default) =>
-        await RefreshMeetingsAsync(Blocks.SelectMany(block => block.Fields)
-            .Select(field => field.MeetingsContactId)
-            .FirstOrDefault(id => id != Guid.Empty), cancellationToken);
+    public Task RefreshMeetingsAsync(CancellationToken cancellationToken = default) =>
+        RefreshMeetingsAsync(_externalEntityId, cancellationToken);
 
     private async Task RefreshMeetingsAsync(Guid contactId, CancellationToken cancellationToken)
     {
@@ -431,7 +433,11 @@ public sealed class ClientDynamicRecordViewModel(
                 DisplayOrder = block.Fields.Count,
                 OptionsJson = fieldType == FieldType.Dropdown ? JsonSerializer.Serialize(new[] { "Option 1", "Option 2" }) : "[]"
             };
-            block.Fields.Add(new DynamicRecordFieldItem(definition, null, _serializer));
+            var draftField = new DynamicRecordFieldItem(definition, null, _serializer)
+            {
+                MeetingsContactId = _externalEntityId
+            };
+            block.Fields.Add(draftField);
             return;
         }
 
@@ -445,7 +451,13 @@ public sealed class ClientDynamicRecordViewModel(
             field.OptionsJson = JsonSerializer.Serialize(new[] { "Option 1", "Option 2" });
             await _formService.UpdateFieldAsync(field, cancellationToken);
         }
-        block.Fields.Add(new DynamicRecordFieldItem(field, null, _serializer));
+        var fieldItem = new DynamicRecordFieldItem(field, null, _serializer)
+        {
+            MeetingsContactId = _externalEntityId
+        };
+        block.Fields.Add(fieldItem);
+        if (fieldType == FieldType.Meetings)
+            await RefreshMeetingsAsync(_externalEntityId, cancellationToken);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
@@ -541,7 +553,10 @@ public sealed class ClientDynamicRecordViewModel(
                     IsRequired = field.IsRequired,
                     OptionsJson = field.OptionsJson
                 };
-                return new DynamicRecordFieldItem(definition, null, _serializer);
+                return new DynamicRecordFieldItem(definition, null, _serializer)
+                {
+                    MeetingsContactId = _externalEntityId
+                };
             }).ToList();
             var draftItem = new DynamicRecordBlockItem(block.Id, block.Name, fields);
             Blocks.Add(draftItem);
@@ -553,7 +568,10 @@ public sealed class ClientDynamicRecordViewModel(
             model.Block.Id,
             model.Block.Name,
             model.Fields.OrderBy(field => field.DisplayOrder)
-                .Select(field => new DynamicRecordFieldItem(field, null, _serializer)));
+                .Select(field => new DynamicRecordFieldItem(field, null, _serializer)
+                {
+                    MeetingsContactId = _externalEntityId
+                }));
         Blocks.Add(item);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
         return item;
