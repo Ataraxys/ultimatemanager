@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+ x:Class="UltimateManager.Views.ToolsPage" Title="Outils"
+ BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource OffBlack}}">
+ <ScrollView>
+  <VerticalStackLayout Padding="22,18,22,28" Spacing="22">
+   <VerticalStackLayout Spacing="6"><Label Text="ESPACE DE GESTION" Style="{StaticResource Eyebrow}"/><Label Text="Outils &amp; données" Style="{StaticResource PageTitle}"/><Label Text="Les réglages et opérations ponctuelles de votre répertoire sont regroupés ici." Style="{StaticResource MutedText}"/></VerticalStackLayout>
+
+   <VerticalStackLayout Spacing="10">
+    <Label Text="CONTACTS ET MODÈLES" Style="{StaticResource Eyebrow}"/>
+    <Border Style="{StaticResource CardBorder}" Padding="15" AutomationId="phone-import"><Border.GestureRecognizers><TapGestureRecognizer Tapped="OnToolTapped"/></Border.GestureRecognizers>
+     <Grid ColumnDefinitions="46,*,Auto" ColumnSpacing="13"><Border WidthRequest="44" HeightRequest="44" BackgroundColor="{StaticResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 15"><Label Text="↓" FontSize="23" TextColor="{StaticResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/></Border><VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center"><Label Text="Importer du téléphone" FontFamily="OpenSansSemibold" FontSize="15"/><Label Text="Ajouter des contacts depuis le carnet d’adresses." Style="{StaticResource MutedText}"/></VerticalStackLayout><Label Grid.Column="2" Text="›" FontSize="26" TextColor="{StaticResource Gray400}" VerticalOptions="Center"/></Grid>
+    </Border>
+    <Border Style="{StaticResource CardBorder}" Padding="15" AutomationId="templates"><Border.GestureRecognizers><TapGestureRecognizer Tapped="OnToolTapped"/></Border.GestureRecognizers>
+     <Grid ColumnDefinitions="46,*,Auto" ColumnSpacing="13"><Border WidthRequest="44" HeightRequest="44" BackgroundColor="{StaticResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 15"><Label Text="▤" FontSize="21" TextColor="{StaticResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/></Border><VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center"><Label Text="Modèles de fiches" FontFamily="OpenSansSemibold" FontSize="15"/><Label Text="Créer et organiser vos structures réutilisables." Style="{StaticResource MutedText}"/></VerticalStackLayout><Label Grid.Column="2" Text="›" FontSize="26" TextColor="{StaticResource Gray400}" VerticalOptions="Center"/></Grid>
+    </Border>
+   </VerticalStackLayout>
+
+   <VerticalStackLayout Spacing="10">
+    <Label Text="TRANSFERT ET SAUVEGARDE" Style="{StaticResource Eyebrow}"/>
+    <Border Style="{StaticResource CardBorder}" Padding="15" AutomationId="backup-import"><Border.GestureRecognizers><TapGestureRecognizer Tapped="OnToolTapped"/></Border.GestureRecognizers>
+     <Grid ColumnDefinitions="46,*,Auto" ColumnSpacing="13"><Border WidthRequest="44" HeightRequest="44" BackgroundColor="{StaticResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 15"><Label Text="↙" FontSize="22" TextColor="{StaticResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/></Border><VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center"><Label Text="Importer une sauvegarde" FontFamily="OpenSansSemibold" FontSize="15"/><Label Text="Récupérer un export de votre répertoire." Style="{StaticResource MutedText}"/></VerticalStackLayout><Label Grid.Column="2" Text="›" FontSize="26" TextColor="{StaticResource Gray400}" VerticalOptions="Center"/></Grid>
+    </Border>
+    <Border Style="{StaticResource CardBorder}" Padding="15" AutomationId="backup-create"><Border.GestureRecognizers><TapGestureRecognizer Tapped="OnToolTapped"/></Border.GestureRecognizers>
+     <Grid ColumnDefinitions="46,*,Auto" ColumnSpacing="13"><Border WidthRequest="44" HeightRequest="44" BackgroundColor="{StaticResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 15"><Label Text="↑" FontSize="22" TextColor="{StaticResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/></Border><VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center"><Label Text="Créer une sauvegarde" FontFamily="OpenSansSemibold" FontSize="15"/><Label Text="Exporter vos données pour les conserver ou les transférer." Style="{StaticResource MutedText}"/></VerticalStackLayout><Label Grid.Column="2" Text="›" FontSize="26" TextColor="{StaticResource Gray400}" VerticalOptions="Center"/></Grid>
+    </Border>
+   </VerticalStackLayout>
+   <Label Text="Les sauvegardes sont stockées hors de l’application via le partage de fichiers de votre appareil." Style="{StaticResource MutedText}"/>
+  </VerticalStackLayout>
+ </ScrollView>
+</ContentPage>
