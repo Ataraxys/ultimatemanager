@@ -74,7 +74,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("63_TEMPLATE_APPLIES_ONLY_TO_SELECTED_CLIENTS", TestTemplateAppliesOnlyToSelectedClientsAsync),
     ("64_CLIENT_IDENTITY_AND_TAGS", TestClientIdentityAndTags),
     ("65_DYNAMIC_FIELD_TYPE_CHANGE_PRESERVES_VALUE", TestDynamicFieldTypeChangePreservesValueAsync),
-    ("66_MEETING_CRUD_AND_CONTACT_DETACH", TestMeetingCrudAndContactDetachAsync)
+    ("66_MEETING_CRUD_AND_CONTACT_DETACH", TestMeetingCrudAndContactDetachAsync),
+    ("67_MEETING_OBJECT_LOADS_EXISTING_CONTACT_MEETINGS", TestMeetingsObjectLoadsExistingContactMeetingsAsync)
 };
 
 var failed = 0;
@@ -2324,6 +2325,72 @@ static async Task TestMeetingCrudAndContactDetachAsync()
         var preserved = await meetings.GetByIdAsync(linked.Id);
         Assert(preserved is not null && preserved.ContactId is null,
             "La suppression d’un contact doit détacher ses rendez-vous sans les supprimer.");
+    }
+    finally
+    {
+        if (formService is not null) await formService.DisposeAsync();
+        if (coordinator is not null)
+        {
+            await coordinator.DisposeAsync();
+            TestCoordinatorRegistry.Remove(coordinator);
+        }
+        FileSystem.AppDataDirectory = previous;
+        DeleteTemporaryDirectory(root);
+    }
+}
+
+static async Task TestMeetingsObjectLoadsExistingContactMeetingsAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var previous = FileSystem.AppDataDirectory;
+    SQLiteDatabaseCoordinator? coordinator = null;
+    SqliteDynamicFormService? formService = null;
+    try
+    {
+        FileSystem.AppDataDirectory = root;
+        coordinator = CreateTestCoordinator(root);
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        formService = new SqliteDynamicFormService(coordinator, workspace);
+        await formService.GetTemplatesAsync();
+        var clientService = new SqliteClientService(coordinator, workspace, new ClientBackupStub());
+        var client = await clientService.CreateAsync(CreateClient("Contact", "Sans agenda"));
+        var source = await formService.CreateTemplateAsync("Sans objet agenda");
+        var block = await formService.AddBlockAsync(source.Template.Id, "Informations");
+        await formService.AddFieldAsync(block.Id, "Note", FieldType.ShortText);
+        var draft = await formService.GetTemplateAsync(source.Template.Id)
+            ?? throw new InvalidOperationException("Le modèle sans agenda est introuvable.");
+        await formService.CreateClientWithDraftAsync(client, draft, new Dictionary<Guid, string>());
+
+        var meetingService = new SqliteMeetingService(coordinator, workspace);
+        var start = new DateTime(2026, 12, 1, 14, 0, 0, DateTimeKind.Unspecified);
+        var meeting = await meetingService.SaveAsync(new Meeting
+        {
+            Title = "Rendez-vous créé depuis l’agenda",
+            StartAt = start,
+            EndAt = start.AddMinutes(45),
+            ContactId = client.Id
+        });
+
+        var record = await formService.GetRecordForExternalEntityAsync(client.Id)
+            ?? throw new InvalidOperationException("La fiche contact est introuvable.");
+        var viewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+            formService,
+            new DynamicFieldValueSerializer(),
+            new MapProviderStub(),
+            new AutomaticBackupStub(),
+            meetingService);
+        await viewModel.LoadAsync(record);
+        Assert(!viewModel.Blocks.SelectMany(item => item.Fields).Any(field => field.IsMeetings),
+            "Un contact sans objet agenda ne doit pas recevoir artificiellement un champ d’affichage.");
+        Assert((await meetingService.GetForContactAsync(client.Id)).Single().Id == meeting.Id,
+            "Le rendez-vous doit exister même si le contact n’a pas encore d’objet agenda.");
+
+        await viewModel.AddFieldAsync(viewModel.Blocks.Single(), FieldType.Meetings, "Agenda");
+        var meetingsField = viewModel.Blocks.SelectMany(item => item.Fields).Single(field => field.IsMeetings);
+        Assert(meetingsField.Meetings.Count == 1 && meetingsField.Meetings[0].Id == meeting.Id,
+            "L’ajout ultérieur de l’objet agenda doit afficher les rendez-vous déjà associés au contact.");
+        Assert(!viewModel.CaptureFieldValues().ContainsKey(meetingsField.Id),
+            "Les rendez-vous doivent rester des entités indépendantes et ne pas être sérialisés comme une valeur de champ.");
     }
     finally
     {
