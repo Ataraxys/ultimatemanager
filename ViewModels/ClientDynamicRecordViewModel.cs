@@ -87,9 +87,7 @@ public sealed class ClientDynamicRecordViewModel(
             {
                 var instance = record.Blocks.FirstOrDefault(item => item.Block.BlockDefinitionId == block.Block.Id);
                 var values = instance?.Values.ToDictionary(value => value.FieldDefinitionId) ?? [];
-                var hasAddress = block.Fields.Any(field => field.FieldType == FieldType.Address);
                 var fields = block.Fields
-                    .Where(field => !hasAddress || field.FieldType != FieldType.GeoPoint)
                     .Select(field => new DynamicRecordFieldItem(field, values.GetValueOrDefault(field.Id), _serializer))
                     .ToList();
                 var addressField = fields.FirstOrDefault(field => field.IsAddress);
@@ -273,6 +271,28 @@ public sealed class ClientDynamicRecordViewModel(
     {
         foreach (var field in Blocks.SelectMany(block => block.Fields))
         {
+            var value = field.Value?.Trim() ?? string.Empty;
+            if (field.FieldType == FieldType.Number && value.Length > 0 &&
+                !decimal.TryParse(value, NumberStyles.Number, CultureInfo.CurrentCulture, out _) &&
+                !decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out _))
+                return $"Le champ « {field.Label} » doit contenir un nombre valide.";
+
+            if (field.FieldType == FieldType.Email && value.Length > 0)
+            {
+                try { _ = new System.Net.Mail.MailAddress(value); }
+                catch (FormatException) { return $"L’adresse email du champ « {field.Label} » est invalide."; }
+            }
+
+            if (field.FieldType == FieldType.Url && value.Length > 0 &&
+                !Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+                field.FieldType == FieldType.Url && value.Length > 0 && uri is not null &&
+                uri.Scheme is not ("http" or "https"))
+                return $"L’URL du champ « {field.Label} » doit commencer par http:// ou https://.";
+
+            if (field.FieldType == FieldType.Dropdown && value.Length > 0 &&
+                !field.Options.Contains(value, StringComparer.OrdinalIgnoreCase))
+                return $"La valeur du champ « {field.Label} » ne figure plus dans ses options.";
+
             if (field.IsRequired && !field.HasRequiredValue)
                 return $"Le champ « {field.Label} » est obligatoire.";
         }
@@ -822,7 +842,8 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         FieldType.GeoPoint => TryGetCoordinates(out var lat, out var lon) && lat is >= -90 and <= 90 && lon is >= -180 and <= 180,
         FieldType.Document => HasDocumentValue,
         FieldType.Meetings => HasMeetings,
-        FieldType.Date or FieldType.Checkbox => hasSavedValue,
+        FieldType.Date => hasSavedValue,
+        FieldType.Checkbox => true,
         _ => false
     };
     public bool IsDocumentEditing => IsDocument && IsEditing;
