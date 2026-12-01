@@ -27,6 +27,8 @@ public partial class MeetingEditorViewModel(
     [ObservableProperty] private string location = string.Empty;
     [ObservableProperty] private string notes = string.Empty;
     [ObservableProperty] private Client? selectedContact;
+    public bool HasSelectedContact => SelectedContact is not null;
+    partial void OnSelectedContactChanged(Client? value) => OnPropertyChanged(nameof(HasSelectedContact));
     [ObservableProperty] private string statusLabel = "Prévu";
 
     public MeetingStatus Status
