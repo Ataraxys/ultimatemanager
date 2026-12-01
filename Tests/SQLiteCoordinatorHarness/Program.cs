@@ -2192,13 +2192,18 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAsy
     var first = CreateClient("Premier", "Propagation");
     var second = CreateClient("Second", "Propagation");
     var third = CreateClient("Troisième", "Propagation");
+    var legacyClient = CreateClient("Ancien", "SansFiche");
     await service.CreateClientWithDraftAsync(first, draft, new Dictionary<Guid, string> { [field.Id] = "\"first@example.test\"" });
     await service.CreateClientWithDraftAsync(second, draft, new Dictionary<Guid, string> { [field.Id] = "\"second@example.test\"" });
     var sharedRecord = await service.GetOrCreateRecordAsync(third.Id, reusable.Template.Id);
     await service.SaveFieldValueAsync(sharedRecord.Record.Id, field.Id, "\"third@example.test\"");
+    legacyClient.WorkspaceId = first.WorkspaceId;
+    legacyClient.Email = "legacy@example.test";
+    using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
+        raw.Insert(legacyClient);
 
     var updated = await service.ApplyTemplateToAllClientsAsync(reusable.Template.Id);
-    Assert(updated == 3, $"Trois fiches devaient être propagées, obtenu {updated}.");
+    Assert(updated == 4, $"Quatre fiches devaient être propagées, obtenu {updated}.");
     foreach (var (client, expected) in new[] { (first, "\"first@example.test\""), (second, "\"second@example.test\""), (third, "\"third@example.test\"") })
     {
         var record = await service.GetRecordForExternalEntityAsync(client.Id)
@@ -2210,6 +2215,10 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAsy
         Assert(record.Blocks.SelectMany(item => item.Values).Single().ValueJson == expected,
             "La valeur correspondant au même type et libellé doit être conservée.");
     }
+    var legacyRecord = await service.GetRecordForExternalEntityAsync(legacyClient.Id)
+        ?? throw new InvalidOperationException("La fiche dynamique du client historique n’a pas été créée.");
+    Assert(legacyRecord.Blocks.SelectMany(item => item.Values).Single().ValueJson.Contains("legacy@example.test"),
+        "L’email historique du client doit être migré dans le nouveau champ dynamique.");
 });
 
 static Task TestMissingClientTemplateRecoveryPreservesDataAsync() => WithDynamicServiceAsync(async service =>
