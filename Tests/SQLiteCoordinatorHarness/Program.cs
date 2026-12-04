@@ -1034,7 +1034,7 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
         var serializer = new DynamicFieldValueSerializer();
         var backup = new ClientBackupStub();
         var automaticBackup = new AutomaticBackupStub();
-        var detailsPersistence = new SqliteClientDetailsPersistenceService(coordinator, workspace, backup, automaticBackup);
+        var detailsPersistence = new SqliteClientDetailsPersistenceService(coordinator, workspace, automaticBackup);
         var client = CreateClient("Client", "Informations");
         await clientService.CreateAsync(client);
 
@@ -1199,7 +1199,7 @@ static async Task TestClientDetailsCommentTestReopenAsync()
         var serializer = new DynamicFieldValueSerializer();
         var automaticBackup = new AutomaticBackupStub();
         var detailsPersistence = new SqliteClientDetailsPersistenceService(
-            coordinator, workspace, new ClientBackupStub(), automaticBackup);
+            coordinator, workspace, automaticBackup);
         var client = CreateClient("Client", "Commentaire");
         await clientService.CreateAsync(client);
 
