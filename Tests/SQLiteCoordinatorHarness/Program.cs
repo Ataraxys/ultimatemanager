@@ -2378,8 +2378,8 @@ static Task TestBlankLabelPropagationUsesStableIdsAsync() => WithDynamicServiceA
     var client = CreateClient("Test", "Identité stable");
     var values = new Dictionary<Guid, string>
     {
-        [first.Id] = "\\"première valeur\\"",
-        [second.Id] = "\\"deuxième valeur\\"",
+        [first.Id] = "\"première valeur\"",
+        [second.Id] = "\"deuxième valeur\"",
         [comment.Id] = JsonSerializer.Serialize(new { text = "commentaire indépendant du libellé" })
     };
 
