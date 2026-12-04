@@ -2089,7 +2089,8 @@ static Task TestEmptyAndDuplicateLabelsAsync() => WithDynamicServiceAsync(async 
     var loaded = await service.GetTemplateAsync(template.Template.Id);
     var fields = loaded!.Blocks.Single().Fields;
     Assert(fields.Count == 3, "Un champ à label vide ou dupliqué a été perdu.");
-    Assert(fields.Select(field => field.Id).Distinct().Count() == 3, "Collision d'identifiants.");
+    Assert(fields.Select(field => field.Id).Distinct().Count() == 3, "Collision d'identifiants SQLite.");
+    Assert(fields.Select(field => field.LogicalId).Distinct().Count() == 3, "Chaque champ doit posséder une identité logique indépendante du label.");
     Assert(first.Id != second.Id && empty.Id != first.Id, "Les identifiants doivent être indépendants des labels.");
     Assert(fields.Single(field => field.Id == empty.Id).Label.Length == 0, "Le label vide doit être conservé tel quel.");
     var record = await service.CreateRecordAsync(template.Template.Id);
@@ -2107,6 +2108,7 @@ static Task TestLabelRenameKeepsValuesAsync() => WithDynamicServiceAsync(async s
     var template = await service.CreateTemplateAsync("Fiche");
     var block = await service.AddBlockAsync(template.Template.Id, "Bloc");
     var target = await service.AddFieldAsync(block.Id, "Ancien label", FieldType.ShortText);
+    var targetLogicalId = target.LogicalId;
     var neighbour = await service.AddFieldAsync(block.Id, "Voisin", FieldType.ShortText);
     var externalId = Guid.NewGuid();
     var record = await service.GetOrCreateRecordAsync(externalId, template.Template.Id);
@@ -2123,6 +2125,7 @@ static Task TestLabelRenameKeepsValuesAsync() => WithDynamicServiceAsync(async s
     var fields = (await service.GetTemplateAsync(template.Template.Id))!.Blocks.Single().Fields;
     var renamed = fields.Single(field => field.Id == target.Id);
     Assert(renamed.Label == "Nouveau label", "Le label n'a pas été modifié.");
+    Assert(renamed.LogicalId == targetLogicalId, "Le renommage ne doit pas modifier l'identité logique du champ.");
     Assert(renamed.FieldType == FieldType.ShortText && renamed.DisplayOrder == target.DisplayOrder, "Type/ordre modifiés par le renommage.");
     Assert(fields.Single(field => field.Id == neighbour.Id).Label == "Voisin", "Un autre champ a été affecté.");
     var reloaded = await service.GetOrCreateRecordAsync(externalId, template.Template.Id);
