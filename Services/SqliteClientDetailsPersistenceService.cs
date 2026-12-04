@@ -7,12 +7,10 @@ namespace UltimateManager.Services;
 public sealed class SqliteClientDetailsPersistenceService(
     ISqliteDatabase database,
     IWorkspaceContext workspaceContext,
-    IClientBackupService clientBackupService,
     IAutomaticBackupService automaticBackupService) : IClientDetailsPersistenceService
 {
     private readonly ISqliteDatabase _database = database;
     private readonly IWorkspaceContext _workspaceContext = workspaceContext;
-    private readonly IClientBackupService _clientBackupService = clientBackupService;
     private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
 
     public async Task SaveAsync(
@@ -102,10 +100,9 @@ public sealed class SqliteClientDetailsPersistenceService(
             connection.Update(record);
         }, cancellationToken);
 
-        var workspaceClients = await _database.ReadAsync(connection => connection.Table<Client>()
-            .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
-            .ToListAsync(), cancellationToken);
-        await _clientBackupService.RegenerateAsync(workspaceClients, cancellationToken);
+        // The complete backup includes contacts and dynamic values. Queue it once
+        // after the transaction instead of rewriting the legacy contacts JSON on
+        // every field edit.
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 }
