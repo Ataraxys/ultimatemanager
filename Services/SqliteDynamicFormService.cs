@@ -1181,7 +1181,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
             record.UpdatedAt = DateTime.UtcNow;
             connection.Update(record);
-        });
+        }, cancellationToken);
     }
 
     public async Task<EntityRecordModel> CreateRecordAsync(Guid templateId, CancellationToken cancellationToken = default)
