@@ -75,7 +75,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("64_CLIENT_IDENTITY_AND_TAGS", TestClientIdentityAndTags),
     ("65_DYNAMIC_FIELD_TYPE_CHANGE_PRESERVES_VALUE", TestDynamicFieldTypeChangePreservesValueAsync),
     ("66_MEETING_CRUD_AND_CONTACT_DETACH", TestMeetingCrudAndContactDetachAsync),
-    ("67_MEETING_OBJECT_LOADS_EXISTING_CONTACT_MEETINGS", TestMeetingsObjectLoadsExistingContactMeetingsAsync)
+    ("67_MEETING_OBJECT_LOADS_EXISTING_CONTACT_MEETINGS", TestMeetingsObjectLoadsExistingContactMeetingsAsync),
+    ("68_BLANK_LABEL_FIELDS_KEEP_VALUES_BY_LOGICAL_ID", TestBlankLabelPropagationUsesStableIdsAsync)
 };
 
 var failed = 0;
@@ -2254,6 +2255,54 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAsy
         ?? throw new InvalidOperationException("La fiche dynamique du client historique n’a pas été créée.");
     Assert(legacyRecord.Blocks.SelectMany(item => item.Values).Single().ValueJson.Contains("legacy@example.test"),
         "L’email historique du client doit être migré dans le nouveau champ dynamique.");
+});
+
+static Task TestBlankLabelPropagationUsesStableIdsAsync() => WithDynamicServiceAsync(async service =>
+{
+    var template = await service.CreateTemplateAsync("Modèle champs sans libellé");
+    var block = await service.AddBlockAsync(template.Template.Id, "Bloc");
+    var first = await service.AddFieldAsync(block.Id, "", FieldType.ShortText);
+    var second = await service.AddFieldAsync(block.Id, "", FieldType.ShortText);
+    var comment = await service.AddFieldAsync(block.Id, "", FieldType.Comment);
+    var draft = await service.GetTemplateAsync(template.Template.Id)
+        ?? throw new InvalidOperationException("Le modèle source est introuvable.");
+    var client = CreateClient("Test", "Identité stable");
+    var values = new Dictionary<Guid, string>
+    {
+        [first.Id] = "\\"première valeur\\"",
+        [second.Id] = "\\"deuxième valeur\\"",
+        [comment.Id] = JsonSerializer.Serialize(new { text = "commentaire indépendant du libellé" })
+    };
+
+    await service.CreateClientWithDraftAsync(client, draft, values);
+    var before = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche initiale est introuvable.");
+    var beforeTemplate = await service.GetTemplateAsync(before.Record.TemplateId)
+        ?? throw new InvalidOperationException("Le modèle privé initial est introuvable.");
+    var beforeIds = beforeTemplate.Blocks.SelectMany(item => item.Fields)
+        .Select(field => field.LogicalId).ToList();
+    Assert(beforeIds.Distinct().Count() == 3, "Chaque champ sans libellé doit avoir une identité logique indépendante.");
+
+    var updated = await service.ApplyTemplateToClientsAsync(template.Template.Id, [client.Id]);
+    Assert(updated == 1, "La propagation ciblée doit traiter exactement le contact demandé.");
+
+    var after = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche après propagation est introuvable.");
+    var afterTemplate = await service.GetTemplateAsync(after.Record.TemplateId)
+        ?? throw new InvalidOperationException("Le modèle privé après propagation est introuvable.");
+    var valuesByLogicalId = afterTemplate.Blocks.SelectMany(item => item.Fields)
+        .Join(after.Blocks.SelectMany(item => item.Values),
+            field => field.Id,
+            value => value.FieldDefinitionId,
+            (field, value) => new { field.LogicalId, value.ValueJson })
+        .ToDictionary(item => item.LogicalId, item => item.ValueJson);
+
+    Assert(valuesByLogicalId[first.LogicalId] == values[first.Id],
+        "La première valeur sans libellé doit rester associée à son identité logique.");
+    Assert(valuesByLogicalId[second.LogicalId] == values[second.Id],
+        "La deuxième valeur sans libellé ne doit pas être mélangée avec la première.");
+    Assert(valuesByLogicalId[comment.LogicalId] == values[comment.Id],
+        "La valeur du commentaire sans libellé doit être conservée.");
 });
 
 static Task TestDynamicFieldTypeChangePreservesValueAsync() => WithDynamicServiceAsync(async service =>
