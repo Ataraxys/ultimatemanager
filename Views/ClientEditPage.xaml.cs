@@ -442,7 +442,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             {
                 await DisplayAlertAsync(
                     "Sauvegarde recommandée",
-                    "Une sauvegarde de vos clients a été créée. Utilisez l’action « Sauvegarder » et placez ce fichier sur un drive si possible pour ne pas le perdre.",
+                    "La sauvegarde automatique sera réalisée en arrière-plan. Pour créer et partager une sauvegarde immédiatement, utilisez l’action « Sauvegarder » dans les outils.",
                     "Compris");
             }
 
