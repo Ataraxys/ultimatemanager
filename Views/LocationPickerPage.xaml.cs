@@ -15,6 +15,7 @@ public partial class LocationPickerPage : ContentPage
     private readonly MauiMap _locationMap;
     private CancellationTokenSource? _searchCancellation;
     private long _searchVersion;
+    private bool _suppressSearch;
     private Pin? _selectedPin;
     private LocationResult? _selectedLocation;
     private bool _hasDisplayedInitialRegion;
@@ -70,6 +71,11 @@ public partial class LocationPickerPage : ContentPage
 
     private async void OnSearchTextChanged(object? sender, TextChangedEventArgs e)
     {
+        if (_suppressSearch)
+        {
+            return;
+        }
+
         var searchVersion = Interlocked.Increment(ref _searchVersion);
         var currentSearch = new CancellationTokenSource();
         var previousSearch = Interlocked.Exchange(ref _searchCancellation, currentSearch);
@@ -142,7 +148,9 @@ public partial class LocationPickerPage : ContentPage
         Suggestions.IsVisible = false;
         Interlocked.Increment(ref _searchVersion);
         Interlocked.Exchange(ref _searchCancellation, null)?.Cancel();
+        _suppressSearch = true;
         SearchBar.Text = suggestion.Description;
+        _suppressSearch = false;
 
         try
         {
