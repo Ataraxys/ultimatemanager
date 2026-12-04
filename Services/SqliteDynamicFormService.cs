@@ -25,19 +25,41 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
     public async Task<IReadOnlyList<TemplateDefinition>> GetTemplatesAsync(CancellationToken cancellationToken = default)
     {
         await EnsureInitializedAsync(cancellationToken);
-        var templates = await _database.ReadAsync(connection => connection.Table<EntityTemplate>()
-            .Where(template => template.WorkspaceId == _workspaceContext.WorkspaceId &&
-                               (template.IsReusable || template.IsSystem) &&
-                               template.OwnerClientId == null)
-            .OrderBy(template => template.Name)
-            .ToListAsync(), cancellationToken);
-        var result = new List<TemplateDefinition>(templates.Count);
-        foreach (var template in templates)
+        var snapshot = await _database.ReadAsync(async connection =>
         {
-            result.Add(await LoadTemplateAsync(template, cancellationToken));
-        }
+            var templates = await connection.Table<EntityTemplate>()
+                .Where(template => template.WorkspaceId == _workspaceContext.WorkspaceId &&
+                                   (template.IsReusable || template.IsSystem) &&
+                                   template.OwnerClientId == null)
+                .OrderBy(template => template.Name)
+                .ToListAsync();
+            var blocks = await connection.Table<BlockDefinition>().ToListAsync();
+            var fields = await connection.Table<FieldDefinition>().ToListAsync();
+            return (templates, blocks, fields);
+        }, cancellationToken);
 
-        return result;
+        var templateIds = snapshot.templates.Select(template => template.Id).ToHashSet();
+        var blocksByTemplate = snapshot.blocks
+            .Where(block => templateIds.Contains(block.TemplateId))
+            .GroupBy(block => block.TemplateId)
+            .ToDictionary(group => group.Key, group => group.OrderBy(block => block.DisplayOrder).ToList());
+        var blockIds = blocksByTemplate.Values.SelectMany(blocks => blocks).Select(block => block.Id).ToHashSet();
+        var fieldsByBlock = snapshot.fields
+            .Where(field => blockIds.Contains(field.BlockDefinitionId))
+            .GroupBy(field => field.BlockDefinitionId)
+            .ToDictionary(group => group.Key, group => group.OrderBy(field => field.DisplayOrder).ToList());
+
+        return snapshot.templates.Select(template => new TemplateDefinition
+        {
+            Template = template,
+            Blocks = blocksByTemplate.TryGetValue(template.Id, out var blocks)
+                ? blocks.Select(block => new BlockDefinitionModel
+                {
+                    Block = block,
+                    Fields = fieldsByBlock.GetValueOrDefault(block.Id) ?? []
+                }).ToList()
+                : []
+        }).ToList();
     }
 
     public async Task<TemplateDefinition?> GetTemplateAsync(Guid templateId, CancellationToken cancellationToken = default)
@@ -1448,15 +1470,17 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                 .Where(block => block.TemplateId == current.Id)
                 .OrderBy(block => block.DisplayOrder)
                 .ToListAsync();
-            var models = new List<BlockDefinitionModel>(blocks.Count);
-            foreach (var block in blocks)
+            var blockIds = blocks.Select(block => block.Id).ToHashSet();
+            var fields = await connection.Table<FieldDefinition>().ToListAsync();
+            var fieldsByBlock = fields
+                .Where(field => blockIds.Contains(field.BlockDefinitionId))
+                .GroupBy(field => field.BlockDefinitionId)
+                .ToDictionary(group => group.Key, group => group.OrderBy(field => field.DisplayOrder).ToList());
+            var models = blocks.Select(block => new BlockDefinitionModel
             {
-                var fields = await connection.Table<FieldDefinition>()
-                    .Where(field => field.BlockDefinitionId == block.Id)
-                    .OrderBy(field => field.DisplayOrder)
-                    .ToListAsync();
-                models.Add(new BlockDefinitionModel { Block = block, Fields = fields });
-            }
+                Block = block,
+                Fields = fieldsByBlock.GetValueOrDefault(block.Id) ?? []
+            }).ToList();
 
             return new TemplateDefinition { Template = current, Blocks = models };
         }, cancellationToken) ?? throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
