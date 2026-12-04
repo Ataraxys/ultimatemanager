@@ -109,7 +109,7 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
 
         if (!await DisplayAlertAsync(
                 "Appliquer le modèle",
-                $"Appliquer « {_template.Name} » à {selectedIds.Length} contact(s) ? Les valeurs correspondant au même type et libellé seront conservées. Les autres champs et valeurs seront retirés.",
+                $"Appliquer « {_template.Name} » à {selectedIds.Length} contact(s) ? Les valeurs seront conservées lorsque l’identité des champs peut être reconnue. Si des champs historiques sans libellé sont ambigus, l’opération sera refusée pour protéger les données.",
                 "Appliquer",
                 "Annuler"))
             return;
