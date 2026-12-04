@@ -73,7 +73,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
-    private async void OnAddBlockClicked(object? sender, EventArgs e)
+    private async void OnAddBlockClicked(object? sender, EventArgs e) =>
+        await ExecuteSafelyAsync(AddBlockCoreAsync, "Ajout du bloc impossible");
+
+    private async Task AddBlockCoreAsync()
     {
         var action = await DisplayActionSheetAsync(
             "Ajouter un bloc",
@@ -186,38 +189,45 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnAddFieldClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: DynamicRecordBlockItem block })
+        try
         {
-            return;
-        }
+            if (sender is not Button { BindingContext: DynamicRecordBlockItem block })
+            {
+                return;
+            }
 
-        var fieldTypes = new Dictionary<string, FieldType>
-        {
-            ["Texte court"] = FieldType.ShortText,
-            ["Texte long"] = FieldType.LongText,
-            ["Nombre"] = FieldType.Number,
-            ["Date"] = FieldType.Date,
-            ["Téléphone"] = FieldType.Phone,
-            ["Adresse"] = FieldType.Address,
-            ["Coordonnées GPS"] = FieldType.GeoPoint,
-            ["Email"] = FieldType.Email,
-            ["URL"] = FieldType.Url,
-            ["Case à cocher"] = FieldType.Checkbox,
-            ["Liste déroulante"] = FieldType.Dropdown,
-            ["Commentaire"] = FieldType.Comment,
-            ["Document"] = FieldType.Document,
-            ["Agenda / rendez-vous"] = FieldType.Meetings
-        };
-        var selectedType = await DisplayActionSheetAsync("Type de l’objet", "Annuler", null, fieldTypes.Keys.ToArray());
-        if (selectedType is null || !fieldTypes.TryGetValue(selectedType, out var fieldType))
-        {
-            return;
-        }
+            var fieldTypes = new Dictionary<string, FieldType>
+            {
+                ["Texte court"] = FieldType.ShortText,
+                ["Texte long"] = FieldType.LongText,
+                ["Nombre"] = FieldType.Number,
+                ["Date"] = FieldType.Date,
+                ["Téléphone"] = FieldType.Phone,
+                ["Adresse"] = FieldType.Address,
+                ["Coordonnées GPS"] = FieldType.GeoPoint,
+                ["Email"] = FieldType.Email,
+                ["URL"] = FieldType.Url,
+                ["Case à cocher"] = FieldType.Checkbox,
+                ["Liste déroulante"] = FieldType.Dropdown,
+                ["Commentaire"] = FieldType.Comment,
+                ["Document"] = FieldType.Document,
+                ["Agenda / rendez-vous"] = FieldType.Meetings
+            };
+            var selectedType = await DisplayActionSheetAsync("Type de l’objet", "Annuler", null, fieldTypes.Keys.ToArray());
+            if (selectedType is null || !fieldTypes.TryGetValue(selectedType, out var fieldType))
+            {
+                return;
+            }
 
-        var label = await DisplayPromptAsync("Libellé de l’objet", "Libellé facultatif", "Ajouter", "Annuler");
-        if (label is not null)
+            var label = await DisplayPromptAsync("Libellé de l’objet", "Libellé facultatif", "Ajouter", "Annuler");
+            if (label is not null)
+            {
+                await _viewModel.AddFieldAsync(block, fieldType, label);
+            }
+        }
+        catch (Exception exception)
         {
-            await _viewModel.AddFieldAsync(block, fieldType, label);
+            await DisplayAlertAsync("Ajout impossible", exception.Message, "OK");
         }
     }
 
@@ -365,6 +375,21 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         catch (Exception exception)
         {
             await DisplayAlertAsync("Rendez-vous indisponible", exception.Message, "OK");
+        }
+    }
+
+    private async Task ExecuteSafelyAsync(Func<Task> operation, string title)
+    {
+        try
+        {
+            await operation();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync(title, exception.Message, "OK");
         }
     }
 
