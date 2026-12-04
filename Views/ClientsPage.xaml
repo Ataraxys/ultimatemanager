@@ -4,11 +4,12 @@
  x:Class="UltimateManager.Views.ClientsPage" x:DataType="viewModels:ClientsViewModel" Title="Contacts"
  BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource OffBlack}}">
  <ContentPage.ToolbarItems><ToolbarItem Text="Agenda" Clicked="OnAgendaClicked" Order="Primary" Priority="0"/><ToolbarItem Text="Outils" Clicked="OnToolsClicked" Order="Primary" Priority="1"/></ContentPage.ToolbarItems>
- <Grid Padding="22,18,22,24" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="18">
+ <Grid Padding="22,18,22,24" RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="18">
   <VerticalStackLayout Spacing="6"><Label Text="ULTIMATEMANAGER" Style="{StaticResource Eyebrow}"/><Label Text="Vos contacts" Style="{StaticResource PageTitle}"/><Label Text="Toutes vos relations professionnelles, au même endroit." Style="{StaticResource MutedText}"/></VerticalStackLayout>
   <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="4"><SearchBar Placeholder="Rechercher un contact" Text="{Binding SearchText}" SearchCommand="{Binding SearchCommand}" CancelButtonColor="{StaticResource Primary}" BackgroundColor="Transparent"/></Border>
-  <Grid Grid.Row="2" ColumnDefinitions="*,Auto" VerticalOptions="Center"><Label Text="RÉPERTOIRE" Style="{StaticResource Eyebrow}" VerticalOptions="Center"/><Label Grid.Column="1" Text="{Binding Clients.Count, StringFormat='{0} contacts'}" Style="{StaticResource MutedText}" VerticalOptions="Center"/></Grid>
-  <Grid Grid.Row="3">
+  <Label Grid.Row="2" Text="{Binding SearchError}" TextColor="#B84C4C" FontSize="13" IsVisible="{Binding SearchError, Converter={StaticResource StringNotEmptyConverter}}"/>
+  <Grid Grid.Row="3" ColumnDefinitions="*,Auto" VerticalOptions="Center"><Label Text="RÉPERTOIRE" Style="{StaticResource Eyebrow}" VerticalOptions="Center"/><Label Grid.Column="1" Text="{Binding Clients.Count, StringFormat='{0} contacts'}" Style="{StaticResource MutedText}" VerticalOptions="Center"/></Grid>
+  <Grid Grid.Row="4">
    <CollectionView ItemsSource="{Binding Clients}" SelectionMode="None" Margin="0,2,0,76">
     <CollectionView.EmptyView><VerticalStackLayout Spacing="10" HorizontalOptions="Center" VerticalOptions="Center">
      <Border WidthRequest="64" HeightRequest="64" BackgroundColor="{StaticResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 22" HorizontalOptions="Center"><Label Text="＋" FontSize="32" TextColor="{StaticResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/></Border>
