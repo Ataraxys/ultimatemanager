@@ -77,7 +77,9 @@ var tests = new (string Name, Func<Task> Test)[]
     ("66_MEETING_CRUD_AND_CONTACT_DETACH", TestMeetingCrudAndContactDetachAsync),
     ("67_MEETING_OBJECT_LOADS_EXISTING_CONTACT_MEETINGS", TestMeetingsObjectLoadsExistingContactMeetingsAsync),
     ("68_BLANK_LABEL_FIELDS_KEEP_VALUES_BY_LOGICAL_ID", TestBlankLabelPropagationUsesStableIdsAsync),
-    ("69_LEGACY_FIELD_SCHEMA_MIGRATES_LOGICAL_ID", TestLegacyFieldLogicalIdMigrationAsync)
+    ("69_LEGACY_FIELD_SCHEMA_MIGRATES_LOGICAL_ID", TestLegacyFieldLogicalIdMigrationAsync),
+    ("70_DYNAMIC_FORM_INITIALIZATION_WAITS_FOR_WORKSPACE", TestDynamicFormWaitsForWorkspaceInitializationAsync),
+    ("71_DUPLICATE_LEGACY_FIELD_VALUES_DO_NOT_CRASH_LOAD", TestDuplicateLegacyFieldValuesDoNotCrashLoadAsync)
 };
 
 var failed = 0;
@@ -2261,6 +2263,66 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAsy
         "L’email historique du client doit être migré dans le nouveau champ dynamique.");
 });
 
+static async Task TestDynamicFormWaitsForWorkspaceInitializationAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var databasePath = Path.Combine(root, "delayed-workspace.db3");
+    var workspace = new DelayedWorkspaceContextStub();
+    var coordinator = new SQLiteDatabaseCoordinator(databasePath);
+    var service = new SqliteDynamicFormService(coordinator, workspace);
+    try
+    {
+        var loadTask = service.GetTemplatesAsync();
+        Assert(!loadTask.IsCompleted, "Le service dynamique ne doit pas initialiser son schéma avant l'espace de travail.");
+        var workspaceId = Guid.NewGuid();
+        workspace.Initialize(workspaceId);
+        var templates = await loadTask;
+        Assert(templates.Count(item => item.Template.IsSystem) == 1,
+            "Le modèle système doit être créé après l'initialisation de l'espace de travail.");
+        Assert(templates.All(item => item.Template.WorkspaceId == workspaceId),
+            "Aucun modèle ne doit être créé avec WorkspaceId vide ou prématuré.");
+    }
+    finally
+    {
+        await service.DisposeAsync();
+        await coordinator.DisposeAsync();
+        DeleteTemporaryDirectory(root);
+    }
+}
+
+static Task TestDuplicateLegacyFieldValuesDoNotCrashLoadAsync() => WithDynamicServiceAsync(async service =>
+{
+    var template = await service.CreateTemplateAsync("Valeurs historiques dupliquées");
+    var block = await service.AddBlockAsync(template.Template.Id, "Notes");
+    var field = await service.AddFieldAsync(block.Id, "Commentaire", FieldType.Comment);
+    var record = await service.CreateRecordAsync(template.Template.Id);
+    await service.SaveFieldValueAsync(record.Record.Id, field.Id, JsonSerializer.Serialize(new { text = "ancienne valeur" }));
+
+    using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
+    {
+        raw.Insert(new FieldValue
+        {
+            Id = Guid.NewGuid(),
+            EntityRecordId = record.Record.Id,
+            FieldDefinitionId = field.Id,
+            ValueJson = JsonSerializer.Serialize(new { text = "valeur la plus récente" }),
+            UpdatedAt = DateTime.UtcNow.AddMinutes(1)
+        });
+    }
+
+    var reloaded = await service.GetRecordAsync(record.Record.Id)
+        ?? throw new InvalidOperationException("La fiche avec une valeur historique dupliquée est introuvable.");
+    var viewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+        service,
+        new DynamicFieldValueSerializer(),
+        new MapProviderStub(),
+        new AutomaticBackupStub());
+    await viewModel.LoadAsync(reloaded);
+    var loadedField = viewModel.Blocks.SelectMany(item => item.Fields).Single();
+    Assert(loadedField.Value == "valeur la plus récente",
+        "Le chargement doit sélectionner la valeur la plus récente au lieu de lever une exception sur les doublons.");
+});
+
 static async Task TestLegacyFieldLogicalIdMigrationAsync()
 {
     var root = CreateTemporaryDirectory();
@@ -3011,6 +3073,23 @@ static void Assert(bool condition, string message)
     {
         throw new InvalidOperationException(message);
     }
+}
+
+sealed class DelayedWorkspaceContextStub : IWorkspaceContext
+{
+    private readonly TaskCompletionSource _initialized = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private Guid _workspaceId;
+
+    public Guid WorkspaceId => _workspaceId;
+
+    public void Initialize(Guid workspaceId)
+    {
+        _workspaceId = workspaceId;
+        _initialized.TrySetResult();
+    }
+
+    public Task EnsureInitializedAsync(CancellationToken cancellationToken = default) =>
+        _initialized.Task.WaitAsync(cancellationToken);
 }
 
 sealed class WorkspaceContextStub(Guid workspaceId) : IWorkspaceContext
