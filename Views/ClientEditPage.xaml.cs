@@ -148,7 +148,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        await _viewModel.DeleteBlockAsync(block);
+        await ExecuteSafelyAsync(() => _viewModel.DeleteBlockAsync(block), "Suppression du bloc impossible");
     }
 
     private async void OnSaveStructureAsTemplateClicked(object? sender, EventArgs e)
@@ -183,7 +183,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         if (sender is Button { BindingContext: DynamicRecordBlockItem block })
         {
-            await _viewModel.MoveBlockAsync(block, offset);
+            await ExecuteSafelyAsync(() => _viewModel.MoveBlockAsync(block, offset), "Déplacement du bloc impossible");
         }
     }
 
@@ -247,7 +247,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private async void OnFieldRequiredToggled(object? sender, ToggledEventArgs e)
     {
         if (sender is Switch { BindingContext: DynamicRecordFieldItem field } && field.IsRequired != e.Value)
-            await _viewModel.UpdateFieldRequiredAsync(field, e.Value);
+            await ExecuteSafelyAsync(() => _viewModel.UpdateFieldRequiredAsync(field, e.Value), "Modification impossible");
     }
 
     private async void OnDeleteFieldClicked(object? sender, EventArgs e)
@@ -263,7 +263,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        await _viewModel.DeleteFieldAsync(block, field);
+        await ExecuteSafelyAsync(() => _viewModel.DeleteFieldAsync(block, field), "Suppression de l’objet impossible");
     }
 
     private async void OnMoveFieldUpClicked(object? sender, EventArgs e) => await MoveFieldAsync(sender, -1);
@@ -280,7 +280,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         var block = _viewModel.FindBlock(field);
         if (block is not null)
         {
-            await _viewModel.MoveFieldAsync(block, field, offset);
+            await ExecuteSafelyAsync(() => _viewModel.MoveFieldAsync(block, field, offset), "Déplacement de l’objet impossible");
         }
     }
 
