@@ -54,6 +54,10 @@ public sealed class FieldDefinition
     [PrimaryKey]
     public Guid Id { get; set; }
 
+    // Stable business identity preserved when a template is cloned for a contact.
+    // Unlike Label, this value is never user-editable and may be empty-label safe.
+    public Guid LogicalId { get; set; } = Guid.NewGuid();
+
     [Indexed]
     public Guid BlockDefinitionId { get; set; }
 
