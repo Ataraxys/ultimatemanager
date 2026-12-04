@@ -21,9 +21,16 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        if (!_hasClientQuery && !_viewModel.IsTemplateSelectionLoaded)
+        try
         {
-            await _viewModel.LoadTemplateSelectionAsync(Guid.Empty);
+            if (!_hasClientQuery && !_viewModel.IsTemplateSelectionLoaded)
+            {
+                await _viewModel.LoadTemplateSelectionAsync(Guid.Empty);
+            }
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Chargement impossible", exception.Message, "OK");
         }
     }
 
