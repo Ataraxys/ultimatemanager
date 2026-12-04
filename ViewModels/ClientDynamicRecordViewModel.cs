@@ -89,7 +89,15 @@ public sealed class ClientDynamicRecordViewModel(
             foreach (var block in template.Blocks)
             {
                 var instance = record.Blocks.FirstOrDefault(item => item.Block.BlockDefinitionId == block.Block.Id);
-                var values = instance?.Values.ToDictionary(value => value.FieldDefinitionId) ?? [];
+                // Older backups/restores may contain duplicate rows for the same field.
+                // Keep the newest value instead of throwing and taking down the contact page.
+                var values = instance?.Values
+                    .GroupBy(value => value.FieldDefinitionId)
+                    .ToDictionary(
+                        group => group.Key,
+                        group => group.OrderByDescending(value => value.UpdatedAt)
+                            .ThenBy(value => value.Id)
+                            .First()) ?? [];
                 var fields = block.Fields
                     .Select(field => new DynamicRecordFieldItem(field, values.GetValueOrDefault(field.Id), _serializer))
                     .ToList();
