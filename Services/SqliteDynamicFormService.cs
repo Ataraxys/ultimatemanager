@@ -1151,6 +1151,8 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
                 var value = connection.Table<FieldValue>()
                     .Where(item => item.EntityRecordId == recordId && item.FieldDefinitionId == fieldDefinitionId)
+                    .OrderByDescending(item => item.UpdatedAt)
+                    .ThenBy(item => item.Id)
                     .FirstOrDefault();
                 if (value is null)
                 {
