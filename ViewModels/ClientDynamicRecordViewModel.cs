@@ -193,6 +193,13 @@ public sealed class ClientDynamicRecordViewModel(
                 .Where(group => group.Count() == 1)
                 .Select(group => group.Single())
                 .ToDictionary(field => field.Id, field => field.LogicalId);
+            var uniqueLegacyKeysByFieldId = template.Blocks.SelectMany(block => block.Fields)
+                .Select(field => (Field: field, Key: GetDraftFieldKey(field.FieldType, field.Label)))
+                .Where(item => item.Key.Label.Length > 0)
+                .GroupBy(item => item.Key)
+                .Where(group => group.Count() == 1)
+                .Select(group => group.Single())
+                .ToDictionary(item => item.Field.Id, item => item.Key);
             foreach (var block in template.Blocks.OrderBy(item => item.Block.DisplayOrder))
             {
                 var fieldDefinitions = block.Fields.OrderBy(field => field.DisplayOrder).ToList();
@@ -210,8 +217,7 @@ public sealed class ClientDynamicRecordViewModel(
                         else
                         {
                             // Compatibility for independently authored legacy templates.
-                            var legacyKey = GetDraftFieldKey(field.FieldType, field.Label);
-                            if (legacyKey.Label.Length > 0 &&
+                            if (uniqueLegacyKeysByFieldId.TryGetValue(field.Id, out var legacyKey) &&
                                 _draftValuesByField.TryGetValue(legacyKey, out var legacyValue))
                             {
                                 savedValue = new FieldValue { ValueJson = legacyValue };
