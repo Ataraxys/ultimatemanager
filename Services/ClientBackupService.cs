@@ -14,13 +14,26 @@ public sealed class ClientBackupService : IClientBackupService
 
     public async Task RegenerateAsync(IEnumerable<Client> clients, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(clients);
         var temporaryPath = BackupFilePath + ".tmp";
-        await using (var stream = File.Create(temporaryPath))
+        try
         {
-            await JsonSerializer.SerializeAsync(stream, clients, SerializerOptions, cancellationToken);
-        }
+            Directory.CreateDirectory(Path.GetDirectoryName(BackupFilePath)!);
+            await using (var stream = File.Create(temporaryPath))
+            {
+                await JsonSerializer.SerializeAsync(stream, clients, SerializerOptions, cancellationToken);
+                await stream.FlushAsync(cancellationToken);
+            }
 
-        File.Move(temporaryPath, BackupFilePath, true);
+            File.Move(temporaryPath, BackupFilePath, true);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath))
+            {
+                File.Delete(temporaryPath);
+            }
+        }
     }
 
     public async Task ShareAsync(CancellationToken cancellationToken = default)
