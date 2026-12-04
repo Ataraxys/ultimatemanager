@@ -27,6 +27,9 @@ public partial class ClientsViewModel(IClientService clientService, IDynamicForm
     [ObservableProperty]
     private string searchText = string.Empty;
 
+    [ObservableProperty]
+    private string searchError = string.Empty;
+
     public bool HasNoClients => !IsLoading && Clients.Count == 0;
 
     partial void OnSearchTextChanged(string value)
@@ -71,16 +74,24 @@ public partial class ClientsViewModel(IClientService clientService, IDynamicForm
     [RelayCommand]
     private async Task LoadAsync()
     {
-        if (IsLoading)
-        {
-            return;
-        }
+        var previousSearch = Interlocked.Exchange(ref _searchCancellation, null);
+        previousSearch?.Cancel();
+        previousSearch?.Dispose();
 
         try
         {
             IsLoading = true;
+            SearchError = string.Empty;
             var clients = await _clientService.GetAllAsync();
             ReplaceClients(clients);
+        }
+        catch (OperationCanceledException)
+        {
+            // A page reload may cancel an overlapping search.
+        }
+        catch (Exception)
+        {
+            SearchError = "Impossible de charger les contacts. Réessayez dans un instant.";
         }
         finally
         {
@@ -91,29 +102,44 @@ public partial class ClientsViewModel(IClientService clientService, IDynamicForm
     [RelayCommand]
     private async Task SearchAsync()
     {
-        _searchCancellation?.Cancel();
-        _searchCancellation?.Dispose();
-        _searchCancellation = new CancellationTokenSource();
-        var cancellationToken = _searchCancellation.Token;
+        var currentSearch = new CancellationTokenSource();
+        var previousSearch = Interlocked.Exchange(ref _searchCancellation, currentSearch);
+        previousSearch?.Cancel();
+        previousSearch?.Dispose();
+        var cancellationToken = currentSearch.Token;
 
         try
         {
             IsLoading = true;
+            SearchError = string.Empty;
+            // Debounce keystrokes so a fast typist does not queue repeated SQLite reads.
+            await Task.Delay(250, cancellationToken);
             var clients = string.IsNullOrWhiteSpace(SearchText)
                 ? await _clientService.GetAllAsync(cancellationToken)
                 : await _clientService.SearchAsync(SearchText.Trim(), cancellationToken);
 
+            cancellationToken.ThrowIfCancellationRequested();
             ReplaceClients(clients);
         }
         catch (OperationCanceledException)
         {
+            // A newer query superseded this one; stale results must never replace it.
+        }
+        catch (Exception)
+        {
+            if (ReferenceEquals(Volatile.Read(ref _searchCancellation), currentSearch))
+            {
+                SearchError = "La recherche a échoué. Réessayez dans un instant.";
+            }
         }
         finally
         {
-            if (cancellationToken == _searchCancellation.Token)
+            if (ReferenceEquals(Volatile.Read(ref _searchCancellation), currentSearch))
             {
                 IsLoading = false;
             }
+
+            currentSearch.Dispose();
         }
     }
 
