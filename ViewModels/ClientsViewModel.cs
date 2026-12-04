@@ -67,9 +67,25 @@ public partial class ClientsViewModel(IClientService clientService, IDynamicForm
             return;
         }
 
-        await _clientService.DeleteAsync(client.Id);
-        Clients.Remove(client);
-        OnPropertyChanged(nameof(HasNoClients));
+        try
+        {
+            await _clientService.DeleteAsync(client.Id);
+            Clients.Remove(client);
+            OnPropertyChanged(nameof(HasNoClients));
+            SearchError = string.Empty;
+        }
+        catch (Exception)
+        {
+            SearchError = "La suppression du contact n'a pas pu être confirmée. Actualisez le répertoire avant de réessayer.";
+            try
+            {
+                ReplaceClients(await _clientService.GetAllAsync());
+            }
+            catch
+            {
+                // Keep the current list visible when even the recovery read is unavailable.
+            }
+        }
     }
 
     [RelayCommand]
@@ -95,7 +111,10 @@ public partial class ClientsViewModel(IClientService clientService, IDynamicForm
         }
         catch (Exception)
         {
-            SearchError = "Impossible de charger les contacts. Réessayez dans un instant.";
+            if (operationVersion == Volatile.Read(ref _operationVersion))
+            {
+                SearchError = "Impossible de charger les contacts. Réessayez dans un instant.";
+            }
         }
         finally
         {
