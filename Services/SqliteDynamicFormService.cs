@@ -607,10 +607,12 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                 var oldValues = connection.Table<FieldValue>().Where(value => value.EntityRecordId == record.Id).ToList();
                 var oldValuesByLogicalId = oldFields
                     .Join(oldValues, field => field.Id, value => value.FieldDefinitionId,
-                        (field, value) => new { field.LogicalId, value.ValueJson })
+                        (field, value) => new { field.Id, field.LogicalId, value.ValueJson, value.UpdatedAt })
                     .GroupBy(item => item.LogicalId)
-                    .Where(group => group.Key != Guid.Empty && group.Count() == 1)
-                    .ToDictionary(group => group.Key, group => group.Single().ValueJson);
+                    .Where(group => group.Key != Guid.Empty && group.Select(item => item.Id).Distinct().Count() == 1)
+                    .ToDictionary(
+                        group => group.Key,
+                        group => group.OrderByDescending(item => item.UpdatedAt).First().ValueJson);
 
                 // Compatibility fallback for records created before LogicalId existed.
                 // A legacy type/label match is used only when it is unique on both sides.
@@ -619,15 +621,42 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                     .Where(group => group.Count() == 1)
                     .Select(group => group.Single())
                     .Join(oldValues, field => field.Id, value => value.FieldDefinitionId,
-                        (field, value) => new { Key = (field.FieldType, Label: field.Label.Trim().ToUpperInvariant()), value.ValueJson })
+                        (field, value) => new { Key = (field.FieldType, Label: field.Label.Trim().ToUpperInvariant()), value.ValueJson, value.UpdatedAt })
                     .GroupBy(item => item.Key)
-                    .Where(group => group.Count() == 1)
-                    .ToDictionary(group => group.Key, group => group.Single().ValueJson);
-                var uniqueSourceKeys = source.Blocks.SelectMany(block => block.Fields)
+                    .ToDictionary(
+                        group => group.Key,
+                        group => group.OrderByDescending(item => item.UpdatedAt).First().ValueJson);
+                var sourceKeyCounts = source.Blocks.SelectMany(block => block.Fields)
                     .GroupBy(field => (field.FieldType, Label: field.Label.Trim().ToUpperInvariant()))
-                    .Where(group => group.Count() == 1)
-                    .Select(group => group.Key)
+                    .ToDictionary(group => group.Key, group => group.Count());
+                var oldKeyCounts = oldFields
+                    .GroupBy(field => (field.FieldType, Label: field.Label.Trim().ToUpperInvariant()))
+                    .ToDictionary(group => group.Key, group => group.Count());
+                var uniqueSourceKeys = sourceKeyCounts
+                    .Where(item => item.Value == 1)
+                    .Select(item => item.Key)
                     .ToHashSet();
+
+                // Never silently discard populated legacy values when several fields
+                // have the same type and blank/duplicate label. Abort the whole transaction
+                // so the original template and values remain intact for manual reconciliation.
+                var hasAmbiguousUnmappedValues = oldFields
+                    .Join(oldValues, field => field.Id, value => value.FieldDefinitionId,
+                        (field, value) => new { Field = field, value.ValueJson })
+                    .Where(item => !string.IsNullOrWhiteSpace(item.ValueJson) &&
+                                   !oldValuesByLogicalId.ContainsKey(item.Field.LogicalId))
+                    .Any(item =>
+                    {
+                        var key = (item.Field.FieldType, Label: item.Field.Label.Trim().ToUpperInvariant());
+                        return sourceKeyCounts.TryGetValue(key, out var sourceCount) &&
+                               sourceCount > 0 &&
+                               (sourceCount > 1 || oldKeyCounts.GetValueOrDefault(key) > 1);
+                    });
+                if (hasAmbiguousUnmappedValues)
+                {
+                    throw new InvalidOperationException(
+                        "Propagation interrompue pour protéger les données : plusieurs champs de même type ont un libellé identique ou vide. Attribuez-leur des libellés distincts ou vérifiez leurs valeurs avant de relancer.");
+                }
 
                 var now = DateTime.UtcNow;
                 var replacement = new EntityTemplate { Id = Guid.NewGuid(), WorkspaceId = _workspaceContext.WorkspaceId, OwnerClientId = record.ExternalEntityId, IsReusable = false, Name = $"Fiche de {record.ExternalEntityId:N}", EntityType = source.Template.EntityType, CreatedAt = now, UpdatedAt = now };
