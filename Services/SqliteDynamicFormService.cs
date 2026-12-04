@@ -626,7 +626,12 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                     .ToDictionary(
                         group => group.Key,
                         group => group.OrderByDescending(item => item.UpdatedAt).First().ValueJson);
-                var sourceKeyCounts = source.Blocks.SelectMany(block => block.Fields)
+                var sourceFields = source.Blocks.SelectMany(block => block.Fields).ToList();
+                var sourceLogicalIds = sourceFields
+                    .Where(field => field.LogicalId != Guid.Empty)
+                    .Select(field => field.LogicalId)
+                    .ToHashSet();
+                var sourceKeyCounts = sourceFields
                     .GroupBy(field => (field.FieldType, Label: field.Label.Trim().ToUpperInvariant()))
                     .ToDictionary(group => group.Key, group => group.Count());
                 var oldKeyCounts = oldFields
@@ -644,7 +649,8 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                     .Join(oldValues, field => field.Id, value => value.FieldDefinitionId,
                         (field, value) => new { Field = field, value.ValueJson })
                     .Where(item => !string.IsNullOrWhiteSpace(item.ValueJson) &&
-                                   !oldValuesByLogicalId.ContainsKey(item.Field.LogicalId))
+                                   (!sourceLogicalIds.Contains(item.Field.LogicalId) ||
+                                    !oldValuesByLogicalId.ContainsKey(item.Field.LogicalId)))
                     .Any(item =>
                     {
                         var key = (item.Field.FieldType, Label: item.Field.Label.Trim().ToUpperInvariant());
