@@ -1295,7 +1295,7 @@ static async Task TestClientAddedBlockFieldsSaveAndReopenAsync()
         var serializer = new DynamicFieldValueSerializer();
         var backup = new ClientBackupStub();
         var automaticBackup = new AutomaticBackupStub();
-        var detailsPersistence = new SqliteClientDetailsPersistenceService(coordinator, workspace, backup, automaticBackup);
+        var detailsPersistence = new SqliteClientDetailsPersistenceService(coordinator, workspace, automaticBackup);
         var client = CreateClient("Client", "Blocs");
         await clientService.CreateAsync(client);
 
