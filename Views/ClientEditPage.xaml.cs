@@ -69,7 +69,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         if (sender is Picker { SelectedItem: EntityTemplate template })
         {
-            await _viewModel.SelectTemplateAsync(template);
+            await ExecuteSafelyAsync(() => _viewModel.SelectTemplateAsync(template), "Changement de modèle impossible");
         }
     }
 
@@ -300,7 +300,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         if (sender is Button { BindingContext: DynamicRecordFieldItem field })
         {
-            await _viewModel.PickDynamicLocationAsync(field);
+            await ExecuteSafelyAsync(() => _viewModel.PickDynamicLocationAsync(field), "Sélection de localisation impossible");
         }
     }
 
@@ -308,7 +308,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         if (sender is Button { BindingContext: DynamicRecordFieldItem field })
         {
-            await _viewModel.OpenDynamicMapAsync(field);
+            await ExecuteSafelyAsync(() => _viewModel.OpenDynamicMapAsync(field), "Ouverture de la carte impossible");
         }
     }
 
@@ -328,24 +328,31 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnPickDocumentClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
+        try
         {
-            return;
-        }
+            if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
+            {
+                return;
+            }
 
-        var file = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Sélectionner un document" });
-        if (file is null)
+            var file = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Sélectionner un document" });
+            if (file is null)
+            {
+                return;
+            }
+
+            var documentsDirectory = Path.Combine(FileSystem.AppDataDirectory, "documents");
+            Directory.CreateDirectory(documentsDirectory);
+            var destination = Path.Combine(documentsDirectory, $"{Guid.NewGuid()}_{Path.GetFileName(file.FileName)}");
+            await using var source = await file.OpenReadAsync();
+            await using var target = File.Create(destination);
+            await source.CopyToAsync(target);
+            field.DocumentPath = destination;
+        }
+        catch (Exception exception)
         {
-            return;
+            await DisplayAlertAsync("Ajout du document impossible", exception.Message, "OK");
         }
-
-        var documentsDirectory = Path.Combine(FileSystem.AppDataDirectory, "documents");
-        Directory.CreateDirectory(documentsDirectory);
-        var destination = Path.Combine(documentsDirectory, $"{Guid.NewGuid()}_{file.FileName}");
-        await using var source = await file.OpenReadAsync();
-        await using var target = File.Create(destination);
-        await source.CopyToAsync(target);
-        field.DocumentPath = destination;
     }
 
     private async void OnAddMeetingClicked(object? sender, EventArgs e) =>
