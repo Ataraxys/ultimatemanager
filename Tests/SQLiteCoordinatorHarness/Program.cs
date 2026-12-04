@@ -76,7 +76,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("65_DYNAMIC_FIELD_TYPE_CHANGE_PRESERVES_VALUE", TestDynamicFieldTypeChangePreservesValueAsync),
     ("66_MEETING_CRUD_AND_CONTACT_DETACH", TestMeetingCrudAndContactDetachAsync),
     ("67_MEETING_OBJECT_LOADS_EXISTING_CONTACT_MEETINGS", TestMeetingsObjectLoadsExistingContactMeetingsAsync),
-    ("68_BLANK_LABEL_FIELDS_KEEP_VALUES_BY_LOGICAL_ID", TestBlankLabelPropagationUsesStableIdsAsync)
+    ("68_BLANK_LABEL_FIELDS_KEEP_VALUES_BY_LOGICAL_ID", TestBlankLabelPropagationUsesStableIdsAsync),
+    ("69_LEGACY_FIELD_SCHEMA_MIGRATES_LOGICAL_ID", TestLegacyFieldLogicalIdMigrationAsync)
 };
 
 var failed = 0;
@@ -2257,6 +2258,49 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAsy
         "L’email historique du client doit être migré dans le nouveau champ dynamique.");
 });
 
+static async Task TestLegacyFieldLogicalIdMigrationAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var databasePath = Path.Combine(root, "legacy-fields.db3");
+    var workspace = new WorkspaceContextStub(Guid.NewGuid());
+    var fieldId = Guid.NewGuid();
+    SQLiteDatabaseCoordinator? coordinator = null;
+    SqliteDynamicFormService? service = null;
+    try
+    {
+        using (var legacy = new SQLite.SQLiteConnection(databasePath))
+        {
+            legacy.CreateTable<LegacyFieldDefinition>();
+            legacy.Insert(new LegacyFieldDefinition
+            {
+                Id = fieldId,
+                BlockDefinitionId = Guid.NewGuid(),
+                Label = string.Empty,
+                FieldType = (int)FieldType.Comment,
+                DisplayOrder = 0,
+                IsRequired = false,
+                OptionsJson = "[]"
+            });
+        }
+
+        coordinator = new SQLiteDatabaseCoordinator(databasePath);
+        service = new SqliteDynamicFormService(coordinator, workspace);
+        await service.GetTemplatesAsync();
+
+        var logicalIdText = await coordinator.ReadAsync(connection =>
+            connection.ExecuteScalarAsync<string>(
+                "SELECT LogicalId FROM FieldDefinitions WHERE Id = ?", fieldId));
+        Assert(Guid.TryParse(logicalIdText, out var logicalId) && logicalId == fieldId,
+            "La migration doit initialiser LogicalId à partir de l'identifiant historique, sans dépendre du libellé.");
+    }
+    finally
+    {
+        if (service is not null) await service.DisposeAsync();
+        if (coordinator is not null) await coordinator.DisposeAsync();
+        DeleteTemporaryDirectory(root);
+    }
+}
+
 static Task TestBlankLabelPropagationUsesStableIdsAsync() => WithDynamicServiceAsync(async service =>
 {
     var template = await service.CreateTemplateAsync("Modèle champs sans libellé");
@@ -2971,6 +3015,19 @@ sealed class WorkspaceContextStub(Guid workspaceId) : IWorkspaceContext
     public Guid WorkspaceId { get; } = workspaceId;
 
     public Task EnsureInitializedAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+}
+
+[SQLite.Table("FieldDefinitions")]
+sealed class LegacyFieldDefinition
+{
+    [SQLite.PrimaryKey]
+    public Guid Id { get; set; }
+    public Guid BlockDefinitionId { get; set; }
+    public string Label { get; set; } = string.Empty;
+    public int FieldType { get; set; }
+    public int DisplayOrder { get; set; }
+    public bool IsRequired { get; set; }
+    public string OptionsJson { get; set; } = "[]";
 }
 
 [SQLite.Table("Clients")]
