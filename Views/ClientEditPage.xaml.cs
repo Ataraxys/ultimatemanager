@@ -21,9 +21,16 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        if (!_hasClientQuery && !_viewModel.IsTemplateSelectionLoaded)
+        try
         {
-            await _viewModel.LoadTemplateSelectionAsync(Guid.Empty);
+            if (!_hasClientQuery && !_viewModel.IsTemplateSelectionLoaded)
+            {
+                await _viewModel.LoadTemplateSelectionAsync(Guid.Empty);
+            }
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Chargement impossible", exception.Message, "OK");
         }
     }
 
@@ -62,11 +69,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         if (sender is Picker { SelectedItem: EntityTemplate template })
         {
-            await _viewModel.SelectTemplateAsync(template);
+            await ExecuteSafelyAsync(() => _viewModel.SelectTemplateAsync(template), "Changement de modèle impossible");
         }
     }
 
-    private async void OnAddBlockClicked(object? sender, EventArgs e)
+    private async void OnAddBlockClicked(object? sender, EventArgs e) =>
+        await ExecuteSafelyAsync(AddBlockCoreAsync, "Ajout du bloc impossible");
+
+    private async Task AddBlockCoreAsync()
     {
         var action = await DisplayActionSheetAsync(
             "Ajouter un bloc",
@@ -138,7 +148,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        await _viewModel.DeleteBlockAsync(block);
+        await ExecuteSafelyAsync(() => _viewModel.DeleteBlockAsync(block), "Suppression du bloc impossible");
     }
 
     private async void OnSaveStructureAsTemplateClicked(object? sender, EventArgs e)
@@ -173,44 +183,51 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         if (sender is Button { BindingContext: DynamicRecordBlockItem block })
         {
-            await _viewModel.MoveBlockAsync(block, offset);
+            await ExecuteSafelyAsync(() => _viewModel.MoveBlockAsync(block, offset), "Déplacement du bloc impossible");
         }
     }
 
     private async void OnAddFieldClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: DynamicRecordBlockItem block })
+        try
         {
-            return;
-        }
+            if (sender is not Button { BindingContext: DynamicRecordBlockItem block })
+            {
+                return;
+            }
 
-        var fieldTypes = new Dictionary<string, FieldType>
-        {
-            ["Texte court"] = FieldType.ShortText,
-            ["Texte long"] = FieldType.LongText,
-            ["Nombre"] = FieldType.Number,
-            ["Date"] = FieldType.Date,
-            ["Téléphone"] = FieldType.Phone,
-            ["Adresse"] = FieldType.Address,
-            ["Coordonnées GPS"] = FieldType.GeoPoint,
-            ["Email"] = FieldType.Email,
-            ["URL"] = FieldType.Url,
-            ["Case à cocher"] = FieldType.Checkbox,
-            ["Liste déroulante"] = FieldType.Dropdown,
-            ["Commentaire"] = FieldType.Comment,
-            ["Document"] = FieldType.Document,
-            ["Agenda / rendez-vous"] = FieldType.Meetings
-        };
-        var selectedType = await DisplayActionSheetAsync("Type de l’objet", "Annuler", null, fieldTypes.Keys.ToArray());
-        if (selectedType is null || !fieldTypes.TryGetValue(selectedType, out var fieldType))
-        {
-            return;
-        }
+            var fieldTypes = new Dictionary<string, FieldType>
+            {
+                ["Texte court"] = FieldType.ShortText,
+                ["Texte long"] = FieldType.LongText,
+                ["Nombre"] = FieldType.Number,
+                ["Date"] = FieldType.Date,
+                ["Téléphone"] = FieldType.Phone,
+                ["Adresse"] = FieldType.Address,
+                ["Coordonnées GPS"] = FieldType.GeoPoint,
+                ["Email"] = FieldType.Email,
+                ["URL"] = FieldType.Url,
+                ["Case à cocher"] = FieldType.Checkbox,
+                ["Liste déroulante"] = FieldType.Dropdown,
+                ["Commentaire"] = FieldType.Comment,
+                ["Document"] = FieldType.Document,
+                ["Agenda / rendez-vous"] = FieldType.Meetings
+            };
+            var selectedType = await DisplayActionSheetAsync("Type de l’objet", "Annuler", null, fieldTypes.Keys.ToArray());
+            if (selectedType is null || !fieldTypes.TryGetValue(selectedType, out var fieldType))
+            {
+                return;
+            }
 
-        var label = await DisplayPromptAsync("Libellé de l’objet", "Libellé facultatif", "Ajouter", "Annuler");
-        if (label is not null)
+            var label = await DisplayPromptAsync("Libellé de l’objet", "Libellé facultatif", "Ajouter", "Annuler");
+            if (label is not null)
+            {
+                await _viewModel.AddFieldAsync(block, fieldType, label);
+            }
+        }
+        catch (Exception exception)
         {
-            await _viewModel.AddFieldAsync(block, fieldType, label);
+            await DisplayAlertAsync("Ajout impossible", exception.Message, "OK");
         }
     }
 
@@ -230,7 +247,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private async void OnFieldRequiredToggled(object? sender, ToggledEventArgs e)
     {
         if (sender is Switch { BindingContext: DynamicRecordFieldItem field } && field.IsRequired != e.Value)
-            await _viewModel.UpdateFieldRequiredAsync(field, e.Value);
+            await ExecuteSafelyAsync(() => _viewModel.UpdateFieldRequiredAsync(field, e.Value), "Modification impossible");
     }
 
     private async void OnDeleteFieldClicked(object? sender, EventArgs e)
@@ -246,7 +263,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        await _viewModel.DeleteFieldAsync(block, field);
+        await ExecuteSafelyAsync(() => _viewModel.DeleteFieldAsync(block, field), "Suppression de l’objet impossible");
     }
 
     private async void OnMoveFieldUpClicked(object? sender, EventArgs e) => await MoveFieldAsync(sender, -1);
@@ -263,7 +280,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         var block = _viewModel.FindBlock(field);
         if (block is not null)
         {
-            await _viewModel.MoveFieldAsync(block, field, offset);
+            await ExecuteSafelyAsync(() => _viewModel.MoveFieldAsync(block, field, offset), "Déplacement de l’objet impossible");
         }
     }
 
@@ -283,7 +300,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         if (sender is Button { BindingContext: DynamicRecordFieldItem field })
         {
-            await _viewModel.PickDynamicLocationAsync(field);
+            await ExecuteSafelyAsync(() => _viewModel.PickDynamicLocationAsync(field), "Sélection de localisation impossible");
         }
     }
 
@@ -291,7 +308,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         if (sender is Button { BindingContext: DynamicRecordFieldItem field })
         {
-            await _viewModel.OpenDynamicMapAsync(field);
+            await ExecuteSafelyAsync(() => _viewModel.OpenDynamicMapAsync(field), "Ouverture de la carte impossible");
         }
     }
 
@@ -311,24 +328,31 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnPickDocumentClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
+        try
         {
-            return;
-        }
+            if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
+            {
+                return;
+            }
 
-        var file = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Sélectionner un document" });
-        if (file is null)
+            var file = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Sélectionner un document" });
+            if (file is null)
+            {
+                return;
+            }
+
+            var documentsDirectory = Path.Combine(FileSystem.AppDataDirectory, "documents");
+            Directory.CreateDirectory(documentsDirectory);
+            var destination = Path.Combine(documentsDirectory, $"{Guid.NewGuid()}_{Path.GetFileName(file.FileName)}");
+            await using var source = await file.OpenReadAsync();
+            await using var target = File.Create(destination);
+            await source.CopyToAsync(target);
+            field.DocumentPath = destination;
+        }
+        catch (Exception exception)
         {
-            return;
+            await DisplayAlertAsync("Ajout du document impossible", exception.Message, "OK");
         }
-
-        var documentsDirectory = Path.Combine(FileSystem.AppDataDirectory, "documents");
-        Directory.CreateDirectory(documentsDirectory);
-        var destination = Path.Combine(documentsDirectory, $"{Guid.NewGuid()}_{file.FileName}");
-        await using var source = await file.OpenReadAsync();
-        await using var target = File.Create(destination);
-        await source.CopyToAsync(target);
-        field.DocumentPath = destination;
     }
 
     private async void OnAddMeetingClicked(object? sender, EventArgs e) =>
@@ -358,6 +382,21 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         catch (Exception exception)
         {
             await DisplayAlertAsync("Rendez-vous indisponible", exception.Message, "OK");
+        }
+    }
+
+    private async Task ExecuteSafelyAsync(Func<Task> operation, string title)
+    {
+        try
+        {
+            await operation();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync(title, exception.Message, "OK");
         }
     }
 
@@ -403,7 +442,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             {
                 await DisplayAlertAsync(
                     "Sauvegarde recommandée",
-                    "Une sauvegarde de vos clients a été créée. Utilisez l’action « Sauvegarder » et placez ce fichier sur un drive si possible pour ne pas le perdre.",
+                    "La sauvegarde automatique sera réalisée en arrière-plan. Pour créer et partager une sauvegarde immédiatement, utilisez l’action « Sauvegarder » dans les outils.",
                     "Compris");
             }
 

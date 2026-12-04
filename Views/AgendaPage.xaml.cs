@@ -7,11 +7,13 @@ namespace UltimateManager.Views;
 public partial class AgendaPage : ContentPage
 {
     private readonly AgendaViewModel _viewModel;
+    private readonly IServiceProvider _services;
 
-    public AgendaPage(AgendaViewModel viewModel)
+    public AgendaPage(AgendaViewModel viewModel, IServiceProvider services)
     {
         InitializeComponent();
         _viewModel = viewModel;
+        _services = services;
         BindingContext = viewModel;
     }
 
@@ -21,11 +23,8 @@ public partial class AgendaPage : ContentPage
         await RefreshAgendaAsync();
     }
 
-    private async void OnPreviousDayClicked(object? sender, EventArgs e) =>
-        await MoveDayAsync(-1);
-
-    private async void OnNextDayClicked(object? sender, EventArgs e) =>
-        await MoveDayAsync(1);
+    private async void OnPreviousMonthClicked(object? sender, EventArgs e) => await MoveMonthAsync(-1);
+    private async void OnNextMonthClicked(object? sender, EventArgs e) => await MoveMonthAsync(1);
 
     private async void OnTodayClicked(object? sender, EventArgs e)
     {
@@ -33,15 +32,13 @@ public partial class AgendaPage : ContentPage
         catch (Exception exception) { await DisplayAlertAsync("Agenda indisponible", exception.Message, "OK"); }
     }
 
-    private async void OnViewModeChanged(object? sender, EventArgs e) =>
-        await RefreshAgendaAsync();
-
-    private async void OnDateSelected(object? sender, DateChangedEventArgs e)
+    private async void OnCalendarDayTapped(object? sender, TappedEventArgs e)
     {
-        if (e.NewDate is DateTime newDate)
-            _viewModel.SelectedDate = newDate;
-
-        await RefreshAgendaAsync();
+        if (sender is BindableObject { BindingContext: CalendarDayItem day })
+        {
+            try { await _viewModel.SelectDateAsync(day.Date); }
+            catch (Exception exception) { await DisplayAlertAsync("Agenda indisponible", exception.Message, "OK"); }
+        }
     }
 
     private async Task RefreshAgendaAsync()
@@ -50,33 +47,29 @@ public partial class AgendaPage : ContentPage
         catch (Exception exception) { await DisplayAlertAsync("Agenda indisponible", exception.Message, "OK"); }
     }
 
-    private async Task MoveDayAsync(int offset)
+    private async Task MoveMonthAsync(int offset)
     {
-        try { await _viewModel.MoveDayAsync(offset); }
+        try { await _viewModel.MoveMonthAsync(offset); }
         catch (Exception exception) { await DisplayAlertAsync("Agenda indisponible", exception.Message, "OK"); }
     }
 
-    private async void OnAddMeetingClicked(object? sender, EventArgs e) =>
-        await OpenMeetingEditorAsync(null, null);
+    private async void OnAddMeetingClicked(object? sender, EventArgs e) => await OpenMeetingEditorAsync(null);
 
     private async void OnMeetingClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: Meeting meeting })
-            await OpenMeetingEditorAsync(meeting.Id, null);
+            await OpenMeetingEditorAsync(meeting.Id);
     }
 
-    private async Task OpenMeetingEditorAsync(Guid? meetingId, Guid? contactId)
+    private async Task OpenMeetingEditorAsync(Guid? meetingId)
     {
         try
         {
-            var viewModel = App.Services.GetRequiredService<MeetingEditorViewModel>();
+            var viewModel = _services.GetRequiredService<MeetingEditorViewModel>();
             var page = new MeetingEditorPage(viewModel, () => RefreshAgendaAsync());
-            await viewModel.LoadAsync(meetingId, contactId);
+            await viewModel.LoadAsync(meetingId);
             await Navigation.PushModalAsync(new NavigationPage(page));
         }
-        catch (Exception exception)
-        {
-            await DisplayAlertAsync("Agenda indisponible", exception.Message, "OK");
-        }
+        catch (Exception exception) { await DisplayAlertAsync("Agenda indisponible", exception.Message, "OK"); }
     }
 }

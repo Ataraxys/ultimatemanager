@@ -11,13 +11,13 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 {
     private readonly ISqliteDatabase _database;
     private readonly IWorkspaceContext _workspaceContext;
-    private readonly Task _initializationTask;
+    private readonly Lazy<Task> _initializationTask;
 
     public SqliteDynamicFormService(ISqliteDatabase database, IWorkspaceContext workspaceContext)
     {
         _database = database;
         _workspaceContext = workspaceContext;
-        _initializationTask = InitializeAsync();
+        _initializationTask = new Lazy<Task>(InitializeAsync, LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
@@ -25,19 +25,41 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
     public async Task<IReadOnlyList<TemplateDefinition>> GetTemplatesAsync(CancellationToken cancellationToken = default)
     {
         await EnsureInitializedAsync(cancellationToken);
-        var templates = await _database.ReadAsync(connection => connection.Table<EntityTemplate>()
-            .Where(template => template.WorkspaceId == _workspaceContext.WorkspaceId &&
-                               (template.IsReusable || template.IsSystem) &&
-                               template.OwnerClientId == null)
-            .OrderBy(template => template.Name)
-            .ToListAsync(), cancellationToken);
-        var result = new List<TemplateDefinition>(templates.Count);
-        foreach (var template in templates)
+        var snapshot = await _database.ReadAsync(async connection =>
         {
-            result.Add(await LoadTemplateAsync(template, cancellationToken));
-        }
+            var templates = await connection.Table<EntityTemplate>()
+                .Where(template => template.WorkspaceId == _workspaceContext.WorkspaceId &&
+                                   (template.IsReusable || template.IsSystem) &&
+                                   template.OwnerClientId == null)
+                .OrderBy(template => template.Name)
+                .ToListAsync();
+            var blocks = await connection.QueryAsync<BlockDefinition>(
+                "SELECT b.* FROM BlockDefinitions b INNER JOIN EntityTemplates t ON t.Id = b.TemplateId WHERE t.WorkspaceId = ? AND (t.IsReusable = 1 OR t.IsSystem = 1) AND t.OwnerClientId IS NULL",
+                _workspaceContext.WorkspaceId);
+            var fields = await connection.QueryAsync<FieldDefinition>(
+                "SELECT f.* FROM FieldDefinitions f INNER JOIN BlockDefinitions b ON b.Id = f.BlockDefinitionId INNER JOIN EntityTemplates t ON t.Id = b.TemplateId WHERE t.WorkspaceId = ? AND (t.IsReusable = 1 OR t.IsSystem = 1) AND t.OwnerClientId IS NULL",
+                _workspaceContext.WorkspaceId);
+            return (templates, blocks, fields);
+        }, cancellationToken);
 
-        return result;
+        var blocksByTemplate = snapshot.blocks
+            .GroupBy(block => block.TemplateId)
+            .ToDictionary(group => group.Key, group => group.OrderBy(block => block.DisplayOrder).ToList());
+        var fieldsByBlock = snapshot.fields
+            .GroupBy(field => field.BlockDefinitionId)
+            .ToDictionary(group => group.Key, group => group.OrderBy(field => field.DisplayOrder).ToList());
+
+        return snapshot.templates.Select(template => new TemplateDefinition
+        {
+            Template = template,
+            Blocks = blocksByTemplate.TryGetValue(template.Id, out var blocks)
+                ? blocks.Select(block => new BlockDefinitionModel
+                {
+                    Block = block,
+                    Fields = fieldsByBlock.GetValueOrDefault(block.Id) ?? []
+                }).ToList()
+                : []
+        }).ToList();
     }
 
     public async Task<TemplateDefinition?> GetTemplateAsync(Guid templateId, CancellationToken cancellationToken = default)
@@ -99,6 +121,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                     connection.Insert(new FieldDefinition
                     {
                         Id = Guid.NewGuid(),
+                        LogicalId = sourceField.LogicalId,
                         BlockDefinitionId = block.Id,
                         Label = sourceField.Label,
                         FieldType = sourceField.FieldType,
@@ -198,6 +221,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                         connection.Insert(new FieldDefinition
                         {
                             Id = Guid.NewGuid(),
+                            LogicalId = sourceField.LogicalId,
                             BlockDefinitionId = block.Id,
                             Label = sourceField.Label,
                             FieldType = sourceField.FieldType,
@@ -385,6 +409,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                     var field = new FieldDefinition
                     {
                         Id = Guid.NewGuid(),
+                        LogicalId = draftField.LogicalId,
                         BlockDefinitionId = block.Id,
                         Label = draftField.Label.Trim(),
                         FieldType = draftField.FieldType,
@@ -482,6 +507,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                     connection.Insert(new FieldDefinition
                     {
                         Id = Guid.NewGuid(),
+                        LogicalId = sourceField.LogicalId,
                         BlockDefinitionId = block.Id,
                         Label = sourceField.Label,
                         FieldType = sourceField.FieldType,
@@ -571,11 +597,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                 .ToList()
                 .Where(record => targetIds is null || targetIds.Contains(record.ExternalEntityId))
                 .ToList();
-            var uniqueSourceKeys = source.Blocks.SelectMany(block => block.Fields)
-                .GroupBy(field => (field.FieldType, Label: field.Label.Trim().ToUpperInvariant()))
-                .Where(group => group.Count() == 1)
-                .Select(group => group.Key)
-                .ToHashSet();
             foreach (var record in records)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -584,13 +605,64 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                 var oldBlocks = connection.Table<BlockDefinition>().Where(block => block.TemplateId == oldTemplate.Id).ToList();
                 var oldFields = oldBlocks.SelectMany(block => connection.Table<FieldDefinition>().Where(field => field.BlockDefinitionId == block.Id).ToList()).ToList();
                 var oldValues = connection.Table<FieldValue>().Where(value => value.EntityRecordId == record.Id).ToList();
-                var uniqueOldFields = oldFields
+                var oldValuesByLogicalId = oldFields
+                    .Join(oldValues, field => field.Id, value => value.FieldDefinitionId,
+                        (field, value) => new { field.Id, field.LogicalId, value.ValueJson, value.UpdatedAt })
+                    .GroupBy(item => item.LogicalId)
+                    .Where(group => group.Key != Guid.Empty && group.Select(item => item.Id).Distinct().Count() == 1)
+                    .ToDictionary(
+                        group => group.Key,
+                        group => group.OrderByDescending(item => item.UpdatedAt).First().ValueJson);
+
+                // Compatibility fallback for records created before LogicalId existed.
+                // A legacy type/label match is used only when it is unique on both sides.
+                var oldValuesByLegacyKey = oldFields
                     .GroupBy(field => (field.FieldType, Label: field.Label.Trim().ToUpperInvariant()))
                     .Where(group => group.Count() == 1)
-                    .Select(group => group.Single());
-                var oldValueByKey = uniqueOldFields
-                    .Join(oldValues, field => field.Id, value => value.FieldDefinitionId, (field, value) => new { Key = (field.FieldType, Label: field.Label.Trim().ToUpperInvariant()), value.ValueJson })
-                    .ToDictionary(item => item.Key, item => item.ValueJson);
+                    .Select(group => group.Single())
+                    .Join(oldValues, field => field.Id, value => value.FieldDefinitionId,
+                        (field, value) => new { Key = (field.FieldType, Label: field.Label.Trim().ToUpperInvariant()), value.ValueJson, value.UpdatedAt })
+                    .GroupBy(item => item.Key)
+                    .ToDictionary(
+                        group => group.Key,
+                        group => group.OrderByDescending(item => item.UpdatedAt).First().ValueJson);
+                var sourceFields = source.Blocks.SelectMany(block => block.Fields).ToList();
+                var sourceLogicalIds = sourceFields
+                    .Where(field => field.LogicalId != Guid.Empty)
+                    .Select(field => field.LogicalId)
+                    .ToHashSet();
+                var sourceKeyCounts = sourceFields
+                    .GroupBy(field => (field.FieldType, Label: field.Label.Trim().ToUpperInvariant()))
+                    .ToDictionary(group => group.Key, group => group.Count());
+                var oldKeyCounts = oldFields
+                    .GroupBy(field => (field.FieldType, Label: field.Label.Trim().ToUpperInvariant()))
+                    .ToDictionary(group => group.Key, group => group.Count());
+                var uniqueSourceKeys = sourceKeyCounts
+                    .Where(item => item.Value == 1)
+                    .Select(item => item.Key)
+                    .ToHashSet();
+
+                // Never silently discard populated legacy values when several fields
+                // have the same type and blank/duplicate label. Abort the whole transaction
+                // so the original template and values remain intact for manual reconciliation.
+                var hasAmbiguousUnmappedValues = oldFields
+                    .Join(oldValues, field => field.Id, value => value.FieldDefinitionId,
+                        (field, value) => new { Field = field, value.ValueJson })
+                    .Where(item => !string.IsNullOrWhiteSpace(item.ValueJson) &&
+                                   (!sourceLogicalIds.Contains(item.Field.LogicalId) ||
+                                    !oldValuesByLogicalId.ContainsKey(item.Field.LogicalId)))
+                    .Any(item =>
+                    {
+                        var key = (item.Field.FieldType, Label: item.Field.Label.Trim().ToUpperInvariant());
+                        return sourceKeyCounts.TryGetValue(key, out var sourceCount) &&
+                               sourceCount > 0 &&
+                               (sourceCount > 1 || oldKeyCounts.GetValueOrDefault(key) > 1);
+                    });
+                if (hasAmbiguousUnmappedValues)
+                {
+                    throw new InvalidOperationException(
+                        "Propagation interrompue pour protéger les données : plusieurs champs de même type ont un libellé identique ou vide. Attribuez-leur des libellés distincts ou vérifiez leurs valeurs avant de relancer.");
+                }
 
                 var now = DateTime.UtcNow;
                 var replacement = new EntityTemplate { Id = Guid.NewGuid(), WorkspaceId = _workspaceContext.WorkspaceId, OwnerClientId = record.ExternalEntityId, IsReusable = false, Name = $"Fiche de {record.ExternalEntityId:N}", EntityType = source.Template.EntityType, CreatedAt = now, UpdatedAt = now };
@@ -601,12 +673,15 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                     connection.Insert(newBlock);
                     foreach (var sourceField in sourceBlock.Fields.OrderBy(item => item.DisplayOrder))
                     {
-                        var newField = new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = newBlock.Id, Label = sourceField.Label, FieldType = sourceField.FieldType, DisplayOrder = sourceField.DisplayOrder, IsRequired = sourceField.IsRequired, OptionsJson = sourceField.OptionsJson };
+                        var newField = new FieldDefinition { Id = Guid.NewGuid(), LogicalId = sourceField.LogicalId, BlockDefinitionId = newBlock.Id, Label = sourceField.Label, FieldType = sourceField.FieldType, DisplayOrder = sourceField.DisplayOrder, IsRequired = sourceField.IsRequired, OptionsJson = sourceField.OptionsJson };
                         connection.Insert(newField);
                         var key = (sourceField.FieldType, Label: sourceField.Label.Trim().ToUpperInvariant());
                         string? valueJson = null;
-                        if (uniqueSourceKeys.Contains(key))
-                            oldValueByKey.TryGetValue(key, out valueJson);
+                        if (!oldValuesByLogicalId.TryGetValue(sourceField.LogicalId, out valueJson) &&
+                            uniqueSourceKeys.Contains(key))
+                        {
+                            oldValuesByLegacyKey.TryGetValue(key, out valueJson);
+                        }
                         if (valueJson is null)
                         {
                             var legacyClient = connection.Find<Client>(record.ExternalEntityId);
@@ -1132,6 +1207,8 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
                 var value = connection.Table<FieldValue>()
                     .Where(item => item.EntityRecordId == recordId && item.FieldDefinitionId == fieldDefinitionId)
+                    .OrderByDescending(item => item.UpdatedAt)
+                    .ThenBy(item => item.Id)
                     .FirstOrDefault();
                 if (value is null)
                 {
@@ -1162,7 +1239,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
             record.UpdatedAt = DateTime.UtcNow;
             connection.Update(record);
-        });
+        }, cancellationToken);
     }
 
     public async Task<EntityRecordModel> CreateRecordAsync(Guid templateId, CancellationToken cancellationToken = default)
@@ -1428,15 +1505,17 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                 .Where(block => block.TemplateId == current.Id)
                 .OrderBy(block => block.DisplayOrder)
                 .ToListAsync();
-            var models = new List<BlockDefinitionModel>(blocks.Count);
-            foreach (var block in blocks)
+            var fields = await connection.QueryAsync<FieldDefinition>(
+                "SELECT f.* FROM FieldDefinitions f INNER JOIN BlockDefinitions b ON b.Id = f.BlockDefinitionId WHERE b.TemplateId = ?",
+                current.Id);
+            var fieldsByBlock = fields
+                .GroupBy(field => field.BlockDefinitionId)
+                .ToDictionary(group => group.Key, group => group.OrderBy(field => field.DisplayOrder).ToList());
+            var models = blocks.Select(block => new BlockDefinitionModel
             {
-                var fields = await connection.Table<FieldDefinition>()
-                    .Where(field => field.BlockDefinitionId == block.Id)
-                    .OrderBy(field => field.DisplayOrder)
-                    .ToListAsync();
-                models.Add(new BlockDefinitionModel { Block = block, Fields = fields });
-            }
+                Block = block,
+                Fields = fieldsByBlock.GetValueOrDefault(block.Id) ?? []
+            }).ToList();
 
             return new TemplateDefinition { Template = current, Blocks = models };
         }, cancellationToken) ?? throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
@@ -1445,7 +1524,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
     private async Task EnsureInitializedAsync(CancellationToken cancellationToken)
     {
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
-        await _initializationTask.WaitAsync(cancellationToken);
+        await _initializationTask.Value.WaitAsync(cancellationToken);
     }
 
     private async Task EnsureClientTableAsync(CancellationToken cancellationToken)
@@ -1496,6 +1575,18 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
             await connection.CreateTableAsync<BlockTemplate>();
             await connection.CreateTableAsync<BlockTemplateField>();
         });
+
+        var fieldColumns = await _database.ReadAsync(connection => connection.GetTableInfoAsync("FieldDefinitions"));
+        if (fieldColumns.All(column => column.Name != nameof(FieldDefinition.LogicalId)))
+        {
+            await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
+                "ALTER TABLE FieldDefinitions ADD COLUMN LogicalId TEXT NOT NULL DEFAULT ''"));
+        }
+
+        // Existing fields receive their immutable database identity once. Future clones
+        // explicitly carry this value forward, even when their labels are blank or renamed.
+        await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
+            "UPDATE FieldDefinitions SET LogicalId = Id WHERE LogicalId IS NULL OR LogicalId = ''"));
 
         var templateColumns = await _database.ReadAsync(connection => connection.GetTableInfoAsync("EntityTemplates"));
         if (templateColumns.All(column => column.Name != nameof(EntityTemplate.OwnerClientId)))

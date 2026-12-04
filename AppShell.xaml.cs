@@ -22,12 +22,14 @@ namespace UltimateManager
             Items.Add(new ShellContent
             {
                 Title = "Contacts",
+                Icon = "contacts.svg",
                 Route = "ClientsPage",
                 Content = clientsPage
             });
             Items.Add(new ShellContent
             {
                 Title = "Agenda",
+                Icon = "calendar.svg",
                 Route = "AgendaPage",
                 Content = agendaPage
             });

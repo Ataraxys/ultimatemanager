@@ -55,3 +55,26 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - Politique de partage des templates.
 - Stratégie de versionnement des structures dynamiques et de conservation des données.
 - Périmètre des fonctions cloud selon les offres commerciales.
+
+
+## Agenda, calendrier et rappels locaux
+
+- L'agenda s'ouvre sur une vue mensuelle en calendrier; les jours contenant des rendez-vous sont marqués et la sélection d'un jour affiche sa liste.
+- Les heures de rendez-vous sont saisies en format 24 h avec des champs numériques heure/minute, sans sélecteur circulaire ni AM/PM.
+- Les rappels sont des préférences persistées sur chaque rendez-vous (activés par défaut à 15 minutes). Leur planification passe par un service dédié et les notifications locales du système; le refus de permission ne doit jamais empêcher l'enregistrement du rendez-vous.
+- Lorsqu'un rendez-vous est modifié, son rappel est remplacé; lorsqu'il est désactivé, annulé ou supprimé, la notification en attente est annulée.
+
+
+## Identité des champs dynamiques
+
+- Chaque champ possède un identifiant technique stable `LogicalId`, distinct de son `Id` de ligne SQLite et de son libellé utilisateur.
+- Le libellé peut être vide, modifié ou dupliqué. Il ne sert jamais de clé d'identité.
+- Les clones de templates vers les fiches privées conservent `LogicalId`; les nouveaux champs indépendants reçoivent un nouvel identifiant.
+- La migration initialise les anciennes lignes avec `LogicalId = Id`. Lors de la propagation, le rapprochement historique par type/libellé n'est utilisé qu'en repli et seulement lorsqu'il est non ambigu.
+- Les sauvegardes complètes utilisent le format version 3 pour inclure cette identité.
+
+## Sauvegardes automatiques et réactivité
+
+- Une modification métier ne doit jamais ouvrir automatiquement l'interface native de partage.
+- Les sauvegardes complètes automatiques sont regroupées après une période d'inactivité et exécutées hors du thread UI.
+- Le partage d'une sauvegarde reste une action explicite de l'utilisateur depuis les outils.

@@ -16,6 +16,9 @@ public partial class ClientsPage : ContentPage
         _viewModel.AddRequested += OnAddRequested;
     }
 
+    private async void OnAgendaClicked(object? sender, EventArgs e) =>
+        await Shell.Current.GoToAsync("//AgendaPage");
+
     private async void OnToolsClicked(object? sender, EventArgs e) =>
         await Shell.Current.GoToAsync("ToolsPage");
 

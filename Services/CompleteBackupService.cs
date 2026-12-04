@@ -8,7 +8,7 @@ namespace UltimateManager.Services;
 
 public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDisposable
 {
-    private const int CurrentFormatVersion = 2;
+    private const int CurrentFormatVersion = 3;
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = true
