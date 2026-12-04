@@ -2336,8 +2336,8 @@ static Task TestAmbiguousLegacyBlankFieldsBlockDataLossAsync() => WithDynamicSer
     var sourceFields = draft.Blocks.SelectMany(item => item.Fields).ToList();
     var values = new Dictionary<Guid, string>
     {
-        [sourceFields[0].Id] = "\\"ancienne valeur A\\"",
-        [sourceFields[1].Id] = "\\"ancienne valeur B\\""
+        [sourceFields[0].Id] = "\"ancienne valeur A\"",
+        [sourceFields[1].Id] = "\"ancienne valeur B\"",
     };
     await service.CreateClientWithDraftAsync(client, draft, values);
 
