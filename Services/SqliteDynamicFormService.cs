@@ -835,7 +835,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                 var field = new FieldDefinition
                 {
                     Id = Guid.NewGuid(),
-                    LogicalId = sourceField.LogicalId,
                     BlockDefinitionId = block.Id,
                     Label = sourceField.Label,
                     FieldType = sourceField.FieldType,
