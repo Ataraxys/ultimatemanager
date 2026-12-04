@@ -59,7 +59,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         var selected = await DisplayActionSheetAsync("Type de l’élément", "Annuler", null, fieldTypes.Keys.ToArray());
         if (selected is not null && fieldTypes.TryGetValue(selected, out var fieldType))
         {
-            await _viewModel.ChangeFieldTypeAsync(field, fieldType);
+            await ExecuteSafelyAsync(() => _viewModel.ChangeFieldTypeAsync(field, fieldType), "Modification impossible");
         }
     }
 
@@ -96,7 +96,10 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         }
     }
 
-    private async void OnAddBlockClicked(object? sender, EventArgs e)
+    private async void OnAddBlockClicked(object? sender, EventArgs e) =>
+        await ExecuteSafelyAsync(AddBlockCoreAsync, "Ajout du bloc impossible");
+
+    private async Task AddBlockCoreAsync()
     {
         var action = await DisplayActionSheetAsync(
             "Ajouter un bloc",
