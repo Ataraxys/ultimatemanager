@@ -865,7 +865,6 @@ static async Task TestClientDetailsMapLocationSavesToClientAsync()
         var detailsPersistenceService = new SqliteClientDetailsPersistenceService(
             coordinator,
             workspace,
-            new ClientBackupStub(),
             new AutomaticBackupStub());
         var client = CreateClient("Client", "Carte");
         client.Address = "Ancienne adresse";
