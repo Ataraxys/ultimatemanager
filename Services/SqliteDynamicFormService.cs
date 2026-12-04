@@ -33,19 +33,19 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                                    template.OwnerClientId == null)
                 .OrderBy(template => template.Name)
                 .ToListAsync();
-            var blocks = await connection.Table<BlockDefinition>().ToListAsync();
-            var fields = await connection.Table<FieldDefinition>().ToListAsync();
+            var blocks = await connection.QueryAsync<BlockDefinition>(
+                "SELECT b.* FROM BlockDefinitions b INNER JOIN EntityTemplates t ON t.Id = b.TemplateId WHERE t.WorkspaceId = ? AND (t.IsReusable = 1 OR t.IsSystem = 1) AND t.OwnerClientId IS NULL",
+                _workspaceContext.WorkspaceId);
+            var fields = await connection.QueryAsync<FieldDefinition>(
+                "SELECT f.* FROM FieldDefinitions f INNER JOIN BlockDefinitions b ON b.Id = f.BlockDefinitionId INNER JOIN EntityTemplates t ON t.Id = b.TemplateId WHERE t.WorkspaceId = ? AND (t.IsReusable = 1 OR t.IsSystem = 1) AND t.OwnerClientId IS NULL",
+                _workspaceContext.WorkspaceId);
             return (templates, blocks, fields);
         }, cancellationToken);
 
-        var templateIds = snapshot.templates.Select(template => template.Id).ToHashSet();
         var blocksByTemplate = snapshot.blocks
-            .Where(block => templateIds.Contains(block.TemplateId))
             .GroupBy(block => block.TemplateId)
             .ToDictionary(group => group.Key, group => group.OrderBy(block => block.DisplayOrder).ToList());
-        var blockIds = blocksByTemplate.Values.SelectMany(blocks => blocks).Select(block => block.Id).ToHashSet();
         var fieldsByBlock = snapshot.fields
-            .Where(field => blockIds.Contains(field.BlockDefinitionId))
             .GroupBy(field => field.BlockDefinitionId)
             .ToDictionary(group => group.Key, group => group.OrderBy(field => field.DisplayOrder).ToList());
 
@@ -1505,10 +1505,10 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                 .Where(block => block.TemplateId == current.Id)
                 .OrderBy(block => block.DisplayOrder)
                 .ToListAsync();
-            var blockIds = blocks.Select(block => block.Id).ToHashSet();
-            var fields = await connection.Table<FieldDefinition>().ToListAsync();
+            var fields = await connection.QueryAsync<FieldDefinition>(
+                "SELECT f.* FROM FieldDefinitions f INNER JOIN BlockDefinitions b ON b.Id = f.BlockDefinitionId WHERE b.TemplateId = ?",
+                current.Id);
             var fieldsByBlock = fields
-                .Where(field => blockIds.Contains(field.BlockDefinitionId))
                 .GroupBy(field => field.BlockDefinitionId)
                 .ToDictionary(group => group.Key, group => group.OrderBy(field => field.DisplayOrder).ToList());
             var models = blocks.Select(block => new BlockDefinitionModel
