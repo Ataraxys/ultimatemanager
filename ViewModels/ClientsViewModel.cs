@@ -76,7 +76,6 @@ public partial class ClientsViewModel(IClientService clientService, IDynamicForm
     {
         var previousSearch = Interlocked.Exchange(ref _searchCancellation, null);
         previousSearch?.Cancel();
-        previousSearch?.Dispose();
 
         try
         {
@@ -105,7 +104,6 @@ public partial class ClientsViewModel(IClientService clientService, IDynamicForm
         var currentSearch = new CancellationTokenSource();
         var previousSearch = Interlocked.Exchange(ref _searchCancellation, currentSearch);
         previousSearch?.Cancel();
-        previousSearch?.Dispose();
         var cancellationToken = currentSearch.Token;
 
         try
@@ -137,6 +135,7 @@ public partial class ClientsViewModel(IClientService clientService, IDynamicForm
             if (ReferenceEquals(Volatile.Read(ref _searchCancellation), currentSearch))
             {
                 IsLoading = false;
+                Interlocked.CompareExchange(ref _searchCancellation, null, currentSearch);
             }
 
             currentSearch.Dispose();
