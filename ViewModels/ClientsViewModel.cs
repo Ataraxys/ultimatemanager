@@ -11,6 +11,7 @@ public partial class ClientsViewModel(IClientService clientService, IDynamicForm
     private readonly IClientService _clientService = clientService;
     private readonly IDynamicFormService _dynamicFormService = dynamicFormService;
     private CancellationTokenSource? _searchCancellation;
+    private long _operationVersion;
 
     public ObservableCollection<Client> Clients { get; } = [];
 
@@ -74,6 +75,7 @@ public partial class ClientsViewModel(IClientService clientService, IDynamicForm
     [RelayCommand]
     private async Task LoadAsync()
     {
+        var operationVersion = Interlocked.Increment(ref _operationVersion);
         var previousSearch = Interlocked.Exchange(ref _searchCancellation, null);
         previousSearch?.Cancel();
 
@@ -82,7 +84,10 @@ public partial class ClientsViewModel(IClientService clientService, IDynamicForm
             IsLoading = true;
             SearchError = string.Empty;
             var clients = await _clientService.GetAllAsync();
-            ReplaceClients(clients);
+            if (operationVersion == Volatile.Read(ref _operationVersion))
+            {
+                ReplaceClients(clients);
+            }
         }
         catch (OperationCanceledException)
         {
@@ -94,13 +99,17 @@ public partial class ClientsViewModel(IClientService clientService, IDynamicForm
         }
         finally
         {
-            IsLoading = false;
+            if (operationVersion == Volatile.Read(ref _operationVersion))
+            {
+                IsLoading = false;
+            }
         }
     }
 
     [RelayCommand]
     private async Task SearchAsync()
     {
+        var operationVersion = Interlocked.Increment(ref _operationVersion);
         var currentSearch = new CancellationTokenSource();
         var previousSearch = Interlocked.Exchange(ref _searchCancellation, currentSearch);
         previousSearch?.Cancel();
@@ -117,7 +126,10 @@ public partial class ClientsViewModel(IClientService clientService, IDynamicForm
                 : await _clientService.SearchAsync(SearchText.Trim(), cancellationToken);
 
             cancellationToken.ThrowIfCancellationRequested();
-            ReplaceClients(clients);
+            if (operationVersion == Volatile.Read(ref _operationVersion))
+            {
+                ReplaceClients(clients);
+            }
         }
         catch (OperationCanceledException)
         {
@@ -125,7 +137,7 @@ public partial class ClientsViewModel(IClientService clientService, IDynamicForm
         }
         catch (Exception)
         {
-            if (ReferenceEquals(Volatile.Read(ref _searchCancellation), currentSearch))
+            if (operationVersion == Volatile.Read(ref _operationVersion))
             {
                 SearchError = "La recherche a échoué. Réessayez dans un instant.";
             }
@@ -134,8 +146,12 @@ public partial class ClientsViewModel(IClientService clientService, IDynamicForm
         {
             if (ReferenceEquals(Volatile.Read(ref _searchCancellation), currentSearch))
             {
-                IsLoading = false;
                 Interlocked.CompareExchange(ref _searchCancellation, null, currentSearch);
+            }
+
+            if (operationVersion == Volatile.Read(ref _operationVersion))
+            {
+                IsLoading = false;
             }
 
             currentSearch.Dispose();
