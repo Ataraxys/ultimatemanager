@@ -79,7 +79,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("68_BLANK_LABEL_FIELDS_KEEP_VALUES_BY_LOGICAL_ID", TestBlankLabelPropagationUsesStableIdsAsync),
     ("69_LEGACY_FIELD_SCHEMA_MIGRATES_LOGICAL_ID", TestLegacyFieldLogicalIdMigrationAsync),
     ("70_DYNAMIC_FORM_INITIALIZATION_WAITS_FOR_WORKSPACE", TestDynamicFormWaitsForWorkspaceInitializationAsync),
-    ("71_DUPLICATE_LEGACY_FIELD_VALUES_DO_NOT_CRASH_LOAD", TestDuplicateLegacyFieldValuesDoNotCrashLoadAsync)
+    ("71_DUPLICATE_LEGACY_FIELD_VALUES_DO_NOT_CRASH_LOAD", TestDuplicateLegacyFieldValuesDoNotCrashLoadAsync),
+    ("72_AMBIGUOUS_LEGACY_BLANK_FIELDS_BLOCK_DATA_LOSS", TestAmbiguousLegacyBlankFieldsBlockDataLossAsync)
 };
 
 var failed = 0;
@@ -2321,6 +2322,62 @@ static Task TestDuplicateLegacyFieldValuesDoNotCrashLoadAsync() => WithDynamicSe
     var loadedField = viewModel.Blocks.SelectMany(item => item.Fields).Single();
     Assert(loadedField.Value == "valeur la plus récente",
         "Le chargement doit sélectionner la valeur la plus récente au lieu de lever une exception sur les doublons.");
+});
+
+static Task TestAmbiguousLegacyBlankFieldsBlockDataLossAsync() => WithDynamicServiceAsync(async service =>
+{
+    var template = await service.CreateTemplateAsync("Modèle source sans libellé");
+    var block = await service.AddBlockAsync(template.Template.Id, "Bloc");
+    await service.AddFieldAsync(block.Id, "", FieldType.ShortText);
+    await service.AddFieldAsync(block.Id, "", FieldType.ShortText);
+    var draft = await service.GetTemplateAsync(template.Template.Id)
+        ?? throw new InvalidOperationException("Le modèle source est introuvable.");
+    var client = CreateClient("Test", "Ancienne fiche ambiguë");
+    var sourceFields = draft.Blocks.SelectMany(item => item.Fields).ToList();
+    var values = new Dictionary<Guid, string>
+    {
+        [sourceFields[0].Id] = "\\"ancienne valeur A\\"",
+        [sourceFields[1].Id] = "\\"ancienne valeur B\\""
+    };
+    await service.CreateClientWithDraftAsync(client, draft, values);
+
+    var before = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche initiale est introuvable.");
+    var beforeTemplate = await service.GetTemplateAsync(before.Record.TemplateId)
+        ?? throw new InvalidOperationException("Le modèle privé initial est introuvable.");
+    var privateFields = beforeTemplate.Blocks.SelectMany(item => item.Fields).ToList();
+
+    // Simule une ancienne fiche dont les champs avaient des identifiants de ligne
+    // différents de ceux du modèle source, avant l'introduction de LogicalId.
+    using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
+    {
+        foreach (var field in privateFields)
+        {
+            raw.Execute("UPDATE FieldDefinitions SET LogicalId = ? WHERE Id = ?", Guid.NewGuid(), field.Id);
+        }
+    }
+
+    var propagationRejected = false;
+    try
+    {
+        await service.ApplyTemplateToClientsAsync(template.Template.Id, [client.Id]);
+    }
+    catch (InvalidOperationException exception) when (exception.Message.Contains("Propagation interrompue", StringComparison.Ordinal))
+    {
+        propagationRejected = true;
+    }
+
+    Assert(propagationRejected,
+        "La propagation doit être interrompue lorsqu'elle ne peut pas associer sans ambiguïté des valeurs historiques.");
+    var after = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche doit rester accessible après le refus de propagation.");
+    Assert(after.Record.TemplateId == before.Record.TemplateId,
+        "Le refus de propagation doit conserver le modèle original.");
+    var persistedValues = after.Blocks.SelectMany(item => item.Values)
+        .ToDictionary(value => value.FieldDefinitionId, value => value.ValueJson);
+    Assert(persistedValues[privateFields[0].Id] == values[sourceFields[0].Id] &&
+           persistedValues[privateFields[1].Id] == values[sourceFields[1].Id],
+        "Les valeurs historiques ne doivent jamais être supprimées lors d'une propagation ambiguë.");
 });
 
 static async Task TestLegacyFieldLogicalIdMigrationAsync()
