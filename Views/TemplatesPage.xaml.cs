@@ -21,7 +21,14 @@ public partial class TemplatesPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        await _viewModel.LoadAsync();
+        try
+        {
+            await _viewModel.LoadAsync();
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Chargement des modèles impossible", exception.Message, "OK");
+        }
     }
 
     private async void OnAddRequested(object? sender, EventArgs e)
