@@ -68,6 +68,8 @@ public sealed class SqliteClientDetailsPersistenceService(
 
                 var existingValue = connection.Table<FieldValue>()
                     .Where(item => item.EntityRecordId == recordId && item.FieldDefinitionId == fieldDefinitionId)
+                    .OrderByDescending(item => item.UpdatedAt)
+                    .ThenBy(item => item.Id)
                     .FirstOrDefault();
                 if (existingValue is null)
                 {
