@@ -52,9 +52,10 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
                 var meetings = await connection.Table<Meeting>()
                     .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
                     .ToListAsync();
-                var clients = await connection.Table<Client>()
+                var clientRows = await connection.Table<ClientRow>()
                     .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
                     .ToListAsync();
+                var clients = clientRows.Select(ClientMapper.ToDomain).ToList();
                 var templates = await connection.Table<EntityTemplate>()
                     .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
                     .ToListAsync();
