@@ -14,7 +14,7 @@ La séparation en projets est engagée, mais la migration des classes métier et
 - L'adaptateur MAUI `PreferencesWorkspaceSettings` encapsule Preferences ; le chemin SQLite est fourni au coordinateur depuis la composition MAUI.
 - La persistance des contacts utilise maintenant `Client` (Domain) et `ClientRow` (Infrastructure), reliés par `ClientMapper`. Le schéma SQLite existant `Clients` et les propriétés sérialisées sont conservés.
 - Les références de projets respectent le sens Domain <- Application <- Infrastructure ; l'hôte MAUI référence les trois pour composer les adaptateurs.
-- Les services de formulaires dynamiques, rendez-vous, sauvegarde complète, persistance atomique fiche/valeurs et plusieurs contrats restent encore dans l'hôte historique.
+- Les services de formulaires dynamiques, rendez-vous et sauvegarde complète restent encore dans l'hôte historique.
 - Le moteur dynamique est toujours principalement regroupé dans `SqliteDynamicFormService` et manipule encore des modèles SQLite sous `Models/DynamicForms`. Sa séparation en contrats Application, DTOs et adaptateurs Infrastructure est le prochain chantier majeur.
 - Les projets sont donc réellement utilisés, mais l'architecture n'est pas encore achevée : les modèles SQLite de formulaires/rendez-vous et plusieurs services restent à extraire.
 
