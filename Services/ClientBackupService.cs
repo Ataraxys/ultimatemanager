@@ -3,7 +3,7 @@ using UltimateManager.Models;
 
 namespace UltimateManager.Services;
 
-public sealed class ClientBackupService : IClientBackupService
+public sealed class ClientBackupService : IClientBackupService, IClientBackupSnapshotService
 {
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
     {
