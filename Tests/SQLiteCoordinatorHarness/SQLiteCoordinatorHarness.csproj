@@ -13,6 +13,9 @@
 	<Using Include="UltimateManager.Application.Serialization" />
 	<Using Include="UltimateManager.Infrastructure.Serialization" />
 	<Using Include="UltimateManager.Infrastructure.Persistence" />
+		<Using Include="UltimateManager.Application.Locations" />
+		<Using Include="UltimateManager.Application.Backups" />
+		<Using Include="UltimateManager.Application.Workspaces" />
 	<PackageReference Include="sqlite-net-pcl" Version="1.11.285" />
 	<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
   </ItemGroup>
@@ -36,11 +39,11 @@
 	<Compile Include="..\..\src\UltimateManager.Application\Serialization\IDynamicFieldValueSerializer.cs" Link="Production\IDynamicFieldValueSerializer.cs" />
 	<Compile Include="..\..\Models\DynamicForms\DynamicFormModels.cs" Link="Production\DynamicFormModels.cs" />
 	<Compile Include="..\..\Models\DynamicForms\DynamicFormAggregates.cs" Link="Production\DynamicFormAggregates.cs" />
-	<Compile Include="..\..\Services\IWorkspaceContext.cs" Link="Production\IWorkspaceContext.cs" />
+	<Compile Include="..\..\src\UltimateManager.Application\Workspaces\IWorkspaceContext.cs" Link="Production\IWorkspaceContext.cs" />
 	<Compile Include="..\..\Services\IDynamicFormService.cs" Link="Production\IDynamicFormService.cs" />
-	<Compile Include="..\..\Services\IAutomaticBackupService.cs" Link="Production\IAutomaticBackupService.cs" />
-	<Compile Include="..\..\Services\IMapProvider.cs" Link="Production\IMapProvider.cs" />
-	<Compile Include="..\..\Services\LocationResult.cs" Link="Production\LocationResult.cs" />
+	<Compile Include="..\..\src\UltimateManager.Application\Backups\IAutomaticBackupService.cs" Link="Production\IAutomaticBackupService.cs" />
+	<Compile Include="..\..\src\UltimateManager.Application\Locations\IMapProvider.cs" Link="Production\IMapProvider.cs" />
+	<Compile Include="..\..\src\UltimateManager.Application\Locations\LocationResult.cs" Link="Production\LocationResult.cs" />
 	<Compile Include="..\..\src\UltimateManager.Infrastructure\Serialization\DynamicFieldValueSerializer.cs" Link="Production\DynamicFieldValueSerializer.cs" />
 	<Compile Include="..\..\Services\SqliteDynamicFormService.cs" Link="Production\SqliteDynamicFormService.cs" />
 	<Compile Include="..\..\ViewModels\ClientDynamicRecordViewModel.cs" Link="Production\ClientDynamicRecordViewModel.cs" />
