@@ -4,6 +4,9 @@ using SQLite;
 using UltimateManager.Domain.ValueObjects;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
+using UltimateManager.Infrastructure.Persistence.Entities;
+using UltimateManager.Infrastructure.Persistence.Mappers;
+
 
 namespace UltimateManager.Services;
 
