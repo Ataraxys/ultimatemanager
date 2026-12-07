@@ -8,14 +8,15 @@ La séparation en projets est engagée, mais la migration des classes métier et
 
 - L'hôte MAUI .NET 10 reste le projet de composition et contient encore Views, ViewModels et plusieurs services historiques.
 - MVVM avec CommunityToolkit.Mvvm ; la composition DI reste dans `MauiProgram.cs`.
-- Domain contient désormais les Value Objects persistés et l'enum `FieldType`, sans dépendance SQLite/MAUI.
-- Application contient les ports `IWorkspaceContext`, `IWorkspaceSettings`, `IAutomaticBackupService`, `IMapProvider` et `IDynamicFieldValueSerializer`.
-- Infrastructure contient l'implémentation du sérialiseur, `ISqliteDatabase`, `SQLiteDatabaseCoordinator`, la ligne SQLite Workspace et `LocalWorkspaceContext`.
+- Domain contient les Value Objects persistés, `FieldType` et l'agrégat `Client`, sans dépendance SQLite/MAUI.
+- Application contient les ports `IWorkspaceContext`, `IWorkspaceSettings`, `IAutomaticBackupService`, `IClientBackupSnapshotService`, `IClientService`, `IClientDetailsPersistenceService`, `IMapProvider` et `IDynamicFieldValueSerializer`.
+- Infrastructure contient le sérialiseur JSON, `ISqliteDatabase`, `SQLiteDatabaseCoordinator`, les lignes SQLite Workspace/Client, leurs mappings, `LocalWorkspaceContext` et l'adaptateur `SqliteClientService`.
 - L'adaptateur MAUI `PreferencesWorkspaceSettings` encapsule Preferences ; le chemin SQLite est fourni au coordinateur depuis la composition MAUI.
+- La persistance des contacts utilise maintenant `Client` (Domain) et `ClientRow` (Infrastructure), reliés par `ClientMapper`. Le schéma SQLite existant `Clients` et les propriétés sérialisées sont conservés.
 - Les références de projets respectent le sens Domain <- Application <- Infrastructure ; l'hôte MAUI référence les trois pour composer les adaptateurs.
-- Les services métier client, formulaires dynamiques, rendez-vous et sauvegardes ainsi que les ViewModels et les modèles SQLite Client/DynamicForms restent encore dans l'hôte historique.
-- Le moteur dynamique est toujours principalement regroupé dans `SqliteDynamicFormService` ; sa migration vers des ports Application et des adaptateurs Infrastructure est le prochain chantier.
-- Les projets sont donc réellement utilisés, mais l'architecture n'est pas encore achevée : les modèles de persistance et plusieurs contrats restent à extraire.
+- Les services de formulaires dynamiques, rendez-vous, sauvegarde complète, persistance atomique fiche/valeurs et plusieurs contrats restent encore dans l'hôte historique.
+- Le moteur dynamique est toujours principalement regroupé dans `SqliteDynamicFormService` et manipule encore des modèles SQLite sous `Models/DynamicForms`. Sa séparation en contrats Application, DTOs et adaptateurs Infrastructure est le prochain chantier majeur.
+- Les projets sont donc réellement utilisés, mais l'architecture n'est pas encore achevée : les modèles SQLite de formulaires/rendez-vous et plusieurs services restent à extraire.
 
 ## Projets créés
 
