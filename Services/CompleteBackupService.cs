@@ -17,7 +17,7 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
     private readonly ISqliteDatabase _database;
     private readonly IWorkspaceContext _workspaceContext;
     private readonly IClientBackupService _legacyBackupService;
-    private readonly DynamicFieldValueSerializer _valueSerializer;
+    private readonly IDynamicFieldValueSerializer _valueSerializer;
     private readonly Lazy<Task> _initializationTask;
     private readonly SemaphoreSlim _backupLock = new(1, 1);
 
@@ -25,7 +25,7 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         ISqliteDatabase database,
         IWorkspaceContext workspaceContext,
         IClientBackupService legacyBackupService,
-        DynamicFieldValueSerializer valueSerializer)
+        IDynamicFieldValueSerializer valueSerializer)
     {
         _database = database;
         _workspaceContext = workspaceContext;
