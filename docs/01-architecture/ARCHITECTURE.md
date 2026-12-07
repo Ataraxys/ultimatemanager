@@ -10,7 +10,7 @@ La séparation en projets est engagée, mais la migration des classes métier et
 - MVVM avec CommunityToolkit.Mvvm ; la composition DI reste dans `MauiProgram.cs`.
 - Domain contient les Value Objects persistés, `FieldType` et l'agrégat `Client`, sans dépendance SQLite/MAUI.
 - Application contient les ports `IWorkspaceContext`, `IWorkspaceSettings`, `IAutomaticBackupService`, `IClientBackupSnapshotService`, `IClientService`, `IClientDetailsPersistenceService`, `IMapProvider` et `IDynamicFieldValueSerializer`.
-- Infrastructure contient le sérialiseur JSON, `ISqliteDatabase`, `SQLiteDatabaseCoordinator`, les lignes SQLite Workspace/Client, leurs mappings, `LocalWorkspaceContext` et l'adaptateur `SqliteClientService`.
+- Infrastructure contient le sérialiseur JSON, `ISqliteDatabase`, `SQLiteDatabaseCoordinator`, les lignes SQLite Workspace/Client, leurs mappings, `LocalWorkspaceContext`, `SqliteClientService` et `SqliteClientDetailsPersistenceService`.
 - L'adaptateur MAUI `PreferencesWorkspaceSettings` encapsule Preferences ; le chemin SQLite est fourni au coordinateur depuis la composition MAUI.
 - La persistance des contacts utilise maintenant `Client` (Domain) et `ClientRow` (Infrastructure), reliés par `ClientMapper`. Le schéma SQLite existant `Clients` et les propriétés sérialisées sont conservés.
 - Les références de projets respectent le sens Domain <- Application <- Infrastructure ; l'hôte MAUI référence les trois pour composer les adaptateurs.
