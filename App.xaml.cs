@@ -1,6 +1,8 @@
-﻿namespace UltimateManager
+﻿using MauiApplication = Microsoft.Maui.Controls.Application;
+
+namespace UltimateManager
 {
-    public partial class App : Application
+    public partial class App : MauiApplication
     {
         public static IServiceProvider Services { get; private set; } = null!;
 
