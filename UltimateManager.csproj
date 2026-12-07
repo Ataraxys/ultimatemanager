@@ -50,6 +50,8 @@
 
 	<ItemGroup>
 		<Using Include="UltimateManager.Domain.ValueObjects" />
+		<Using Include="UltimateManager.Domain.DynamicForms" />
+		<Using Include="UltimateManager.Application.Serialization" />
 		<ProjectReference Include="src\UltimateManager.Domain\UltimateManager.Domain.csproj" />
 		<ProjectReference Include="src\UltimateManager.Application\UltimateManager.Application.csproj" />
 		<ProjectReference Include="src\UltimateManager.Infrastructure\UltimateManager.Infrastructure.csproj" />
