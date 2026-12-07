@@ -18,6 +18,16 @@ La séparation en projets est engagée, mais la migration des classes métier et
 - Le moteur dynamique est toujours principalement regroupé dans `SqliteDynamicFormService` et manipule encore des modèles SQLite sous `Models/DynamicForms`. Sa séparation en contrats Application, DTOs et adaptateurs Infrastructure est le prochain chantier majeur.
 - Les projets sont donc réellement utilisés, mais l'architecture n'est pas encore achevée : les modèles SQLite de formulaires/rendez-vous et plusieurs services restent à extraire.
 
+## Ordre de migration restant
+
+1. **Formulaires dynamiques** : séparer les lignes SQLite (`EntityTemplate`, `BlockDefinition`, `FieldDefinition`, `EntityRecord`, `BlockInstance`, `FieldValue`) des DTOs Application ; déplacer le moteur SQLite et garder les ViewModels sur les contrats.
+2. **Agenda** : extraire `Meeting` et ses statuts dans Domain, créer les lignes et mappings Infrastructure, déplacer le port `IMeetingService` dans Application.
+3. **Sauvegardes** : isoler le format d'archive et les snapshots de la sélection de fichiers, du partage Android et des chemins MAUI.
+4. **Présentation** : extraire Views/ViewModels dans un projet Presentation ; remplacer les résolutions `App.Services` par l'injection constructeur et garder l'hôte MAUI comme composition root.
+5. **Production** : tests de cycle de vie, annulation et concurrence, profilage mémoire sur appareil, mesure des temps de chargement, tests de restauration et essais Android réels.
+
+Ne pas créer de couche API distante ni de projet Sync tant que les besoins de synchronisation multi-appareils ne sont pas définis. Garder l'architecture locale simple et testable.
+
 ## Projets créés
 
 - `src/UltimateManager.Domain` : domaine pur, sans dépendance technique.
