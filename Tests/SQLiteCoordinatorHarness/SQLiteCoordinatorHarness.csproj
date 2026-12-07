@@ -34,7 +34,7 @@
 	<Compile Include="..\..\Services\IClientBackupService.cs" Link="Production\IClientBackupService.cs" />
 	<Compile Include="..\..\Services\CompleteBackupService.cs" Link="Production\CompleteBackupService.cs" />
 	<Compile Include="..\..\Services\ICompleteBackupService.cs" Link="Production\ICompleteBackupService.cs" />
-	<Compile Include="..\..\Services\SqliteClientService.cs" Link="Production\SqliteClientService.cs" />
+	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\SqliteClientService.cs" Link="Production\SqliteClientService.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\Clients\IClientDetailsPersistenceService.cs" Link="Production\IClientDetailsPersistenceService.cs" />
 	<Compile Include="..\..\Services\SqliteClientDetailsPersistenceService.cs" Link="Production\SqliteClientDetailsPersistenceService.cs" />
 	<Compile Include="..\..\src\UltimateManager.Domain\Clients\Client.cs" Link="Production\Client.cs" />
@@ -49,6 +49,7 @@
 	<Compile Include="..\..\src\UltimateManager.Application\Workspaces\IWorkspaceContext.cs" Link="Production\IWorkspaceContext.cs" />
 	<Compile Include="..\..\Services\IDynamicFormService.cs" Link="Production\IDynamicFormService.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\Backups\IAutomaticBackupService.cs" Link="Production\IAutomaticBackupService.cs" />
+	<Compile Include="..\..\src\UltimateManager.Application\Backups\IClientBackupSnapshotService.cs" Link="Production\IClientBackupSnapshotService.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\Locations\IMapProvider.cs" Link="Production\IMapProvider.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\Locations\LocationResult.cs" Link="Production\LocationResult.cs" />
 	<Compile Include="..\..\src\UltimateManager.Infrastructure\Serialization\DynamicFieldValueSerializer.cs" Link="Production\DynamicFieldValueSerializer.cs" />
