@@ -92,7 +92,7 @@ public sealed class SqliteMeetingService : IMeetingService
         {
             if (meeting.ContactId is Guid contactId)
             {
-                var contact = connection.Find<Client>(contactId);
+                var contact = connection.Find<ClientRow>(contactId);
                 if (contact is null || contact.WorkspaceId != _workspaceContext.WorkspaceId)
                     throw new InvalidOperationException("Le contact associé n’existe pas dans cet espace de travail.");
             }
