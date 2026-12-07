@@ -377,12 +377,12 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
         await _database.ExecuteTransactionAsync(connection =>
         {
-            if (connection.Find<Client>(client.Id) is not null)
+            if (connection.Find<ClientRow>(client.Id) is not null)
             {
                 throw new InvalidOperationException("Un client portant cet identifiant existe déjà.");
             }
 
-            connection.Insert(client);
+            connection.Insert(ClientMapper.ToRow(client));
             connection.Insert(template);
             connection.Insert(record);
             foreach (var draftBlock in draft.Blocks.OrderBy(item => item.Block.DisplayOrder))
@@ -555,7 +555,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         await _database.ExecuteTransactionAsync(connection =>
         {
             // Include legacy clients that have not yet opened their dynamic record.
-            var clients = connection.Table<Client>()
+            var clients = connection.Table<ClientRow>()
                 .Where(client => client.WorkspaceId == _workspaceContext.WorkspaceId)
                 .ToList()
                 .Where(client => targetIds is null || targetIds.Contains(client.Id))
@@ -684,7 +684,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                         }
                         if (valueJson is null)
                         {
-                            var legacyClient = connection.Find<Client>(record.ExternalEntityId);
+                            var legacyClient = connection.Find<ClientRow>(record.ExternalEntityId);
                             if (legacyClient is not null)
                             {
                                 valueJson = sourceField.FieldType switch
@@ -1535,14 +1535,14 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         if (exists)
         {
             var columns = await _database.ReadAsync(connection => connection.GetTableInfoAsync("Clients"), cancellationToken);
-            if (columns.All(column => column.Name != nameof(Client.WorkspaceId)))
+            if (columns.All(column => column.Name != nameof(ClientRow.WorkspaceId)))
             {
                 await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
                     "ALTER TABLE Clients ADD COLUMN WorkspaceId TEXT NOT NULL DEFAULT ''"), cancellationToken);
             }
         }
 
-        await _database.ExecuteWriteAsync(connection => connection.CreateTableAsync<Client>(), cancellationToken);
+        await _database.ExecuteWriteAsync(connection => connection.CreateTableAsync<ClientRow>(), cancellationToken);
         await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
             "UPDATE Clients SET WorkspaceId = ? WHERE WorkspaceId IS NULL OR WorkspaceId = '' OR WorkspaceId = ?",
             _workspaceContext.WorkspaceId,
