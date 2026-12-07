@@ -1,5 +1,7 @@
 using SQLite;
 using UltimateManager.Models;
+using UltimateManager.Infrastructure.Persistence.Entities;
+
 
 namespace UltimateManager.Services;
 
