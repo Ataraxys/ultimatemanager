@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Logging;
 using Plugin.LocalNotification;
 using UltimateManager.Infrastructure.Serialization;
+using UltimateManager.Infrastructure.Persistence;
 using UltimateManager.Services;
 using UltimateManager.ViewModels;
 using UltimateManager.Views;
@@ -22,7 +23,7 @@ namespace UltimateManager
                     fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
                 });
 
-            builder.Services.AddSingleton<ISqliteDatabase, SQLiteDatabaseCoordinator>();
+            builder.Services.AddSingleton<ISqliteDatabase>(_ => new SQLiteDatabaseCoordinator(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")));
             builder.Services.AddSingleton<IClientService, SqliteClientService>();
             builder.Services.AddTransient<IClientDetailsPersistenceService, SqliteClientDetailsPersistenceService>();
             builder.Services.AddSingleton<IClientBackupService, ClientBackupService>();
