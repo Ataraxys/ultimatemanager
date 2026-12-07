@@ -519,7 +519,7 @@ static Task TestClientNoIndependentConnectionAsync()
         System.Reflection.BindingFlags.NonPublic |
         System.Reflection.BindingFlags.Public);
     Assert(fields.All(field => field.FieldType != typeof(SQLite.SQLiteAsyncConnection)), "SqliteClientService contient encore une connexion indépendante.");
-    var constructor = typeof(SqliteClientService).GetConstructor([typeof(ISqliteDatabase), typeof(IWorkspaceContext), typeof(IClientBackupService)]);
+    var constructor = typeof(SqliteClientService).GetConstructor([typeof(ISqliteDatabase), typeof(IWorkspaceContext), typeof(IClientBackupSnapshotService)]);
     Assert(constructor is not null, "Le constructeur injectant ISqliteDatabase est absent.");
     return Task.CompletedTask;
 }
@@ -1846,7 +1846,7 @@ static async Task TestLegacyClientSchemaMigrationIdempotentAsync()
         await service.GetAllAsync();
         var columns = await coordinator.ReadAsync(connection => connection.GetTableInfoAsync("Clients"));
         Assert(columns.Any(column => column.Name == nameof(Client.WorkspaceId)), "La colonne WorkspaceId n'a pas été ajoutée.");
-        var stored = await coordinator.ReadAsync(connection => connection.FindAsync<Client>(legacyClient.Id));
+        var stored = await coordinator.ReadAsync(connection => connection.FindAsync<ClientRow>(legacyClient.Id));
         Assert(stored?.WorkspaceId == workspaceId, "Le rattachement historique n'a pas persisté.");
 
         var secondCoordinator = new SQLiteDatabaseCoordinator(path);
@@ -2242,7 +2242,7 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAsy
     legacyClient.WorkspaceId = first.WorkspaceId;
     legacyClient.Email = "legacy@example.test";
     using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
-        raw.Insert(legacyClient);
+        raw.Insert(ClientMapper.ToRow(legacyClient));
 
     var updated = await service.ApplyTemplateToAllClientsAsync(reusable.Template.Id);
     Assert(updated == 4, $"Quatre fiches devaient être propagées, obtenu {updated}.");
