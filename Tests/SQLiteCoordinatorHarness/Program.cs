@@ -80,7 +80,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("69_LEGACY_FIELD_SCHEMA_MIGRATES_LOGICAL_ID", TestLegacyFieldLogicalIdMigrationAsync),
     ("70_DYNAMIC_FORM_INITIALIZATION_WAITS_FOR_WORKSPACE", TestDynamicFormWaitsForWorkspaceInitializationAsync),
     ("71_DUPLICATE_LEGACY_FIELD_VALUES_DO_NOT_CRASH_LOAD", TestDuplicateLegacyFieldValuesDoNotCrashLoadAsync),
-    ("72_AMBIGUOUS_LEGACY_BLANK_FIELDS_BLOCK_DATA_LOSS", TestAmbiguousLegacyBlankFieldsBlockDataLossAsync)
+    ("72_AMBIGUOUS_LEGACY_BLANK_FIELDS_BLOCK_DATA_LOSS", TestAmbiguousLegacyBlankFieldsBlockDataLossAsync),
+    ("73_CLEAN_ARCHITECTURE_DEPENDENCY_DIRECTION", TestCleanArchitectureDependencyDirection)
 };
 
 var failed = 0;
@@ -2322,6 +2323,65 @@ static Task TestDuplicateLegacyFieldValuesDoNotCrashLoadAsync() => WithDynamicSe
     Assert(loadedField.Value == "valeur la plus récente",
         "Le chargement doit sélectionner la valeur la plus récente au lieu de lever une exception sur les doublons.");
 });
+
+static Task TestCleanArchitectureDependencyDirection()
+{
+    var root = FindRepositoryRoot();
+    var domainProject = File.ReadAllText(Path.Combine(root, "src", "UltimateManager.Domain", "UltimateManager.Domain.csproj"));
+    var applicationProject = File.ReadAllText(Path.Combine(root, "src", "UltimateManager.Application", "UltimateManager.Application.csproj"));
+    var infrastructureProject = File.ReadAllText(Path.Combine(root, "src", "UltimateManager.Infrastructure", "UltimateManager.Infrastructure.csproj"));
+    var appProject = File.ReadAllText(Path.Combine(root, "UltimateManager.csproj"));
+
+    Assert(!domainProject.Contains("<ProjectReference", StringComparison.Ordinal),
+        "Domain ne doit dépendre d'aucun autre projet.");
+    Assert(!domainProject.Contains("PackageReference", StringComparison.Ordinal),
+        "Domain ne doit pas référencer de dépendance technique.");
+    Assert(applicationProject.Contains("UltimateManager.Domain.csproj", StringComparison.Ordinal),
+        "Application doit dépendre de Domain.");
+    Assert(!applicationProject.Contains("UltimateManager.Infrastructure", StringComparison.Ordinal) &&
+           !applicationProject.Contains("Microsoft.Maui", StringComparison.Ordinal) &&
+           !applicationProject.Contains("sqlite-net-pcl", StringComparison.Ordinal),
+        "Application ne doit dépendre ni d'Infrastructure, ni de MAUI, ni de SQLite.");
+    Assert(infrastructureProject.Contains("UltimateManager.Domain.csproj", StringComparison.Ordinal) &&
+           infrastructureProject.Contains("UltimateManager.Application.csproj", StringComparison.Ordinal),
+        "Infrastructure doit implémenter les contrats d'Application et dépendre du domaine.");
+    Assert(!infrastructureProject.Contains("Microsoft.Maui", StringComparison.Ordinal),
+        "Infrastructure ne doit pas dépendre de MAUI.");
+    Assert(appProject.Contains("UltimateManager.Domain.csproj", StringComparison.Ordinal) &&
+           appProject.Contains("UltimateManager.Application.csproj", StringComparison.Ordinal) &&
+           appProject.Contains("UltimateManager.Infrastructure.csproj", StringComparison.Ordinal),
+        "L'hôte MAUI doit composer les trois couches.");
+
+    var domainFiles = Directory.GetFiles(Path.Combine(root, "src", "UltimateManager.Domain"), "*.cs", SearchOption.AllDirectories);
+    var applicationFiles = Directory.GetFiles(Path.Combine(root, "src", "UltimateManager.Application"), "*.cs", SearchOption.AllDirectories);
+    var infrastructureFiles = Directory.GetFiles(Path.Combine(root, "src", "UltimateManager.Infrastructure"), "*.cs", SearchOption.AllDirectories);
+    Assert(domainFiles.All(path => !File.ReadAllText(path).Contains("using SQLite", StringComparison.Ordinal) &&
+                                   !File.ReadAllText(path).Contains("Microsoft.Maui", StringComparison.Ordinal)),
+        "Domain contient une dépendance SQLite ou MAUI.");
+    Assert(applicationFiles.All(path => !File.ReadAllText(path).Contains("using SQLite", StringComparison.Ordinal) &&
+                                        !File.ReadAllText(path).Contains("Microsoft.Maui", StringComparison.Ordinal)),
+        "Application contient une dépendance SQLite ou MAUI.");
+    Assert(infrastructureFiles.All(path => !File.ReadAllText(path).Contains("Microsoft.Maui", StringComparison.Ordinal)),
+        "Infrastructure contient une dépendance MAUI.");
+    return Task.CompletedTask;
+}
+
+static string FindRepositoryRoot()
+{
+    var directory = new DirectoryInfo(Environment.CurrentDirectory);
+    while (directory is not null)
+    {
+        if (File.Exists(Path.Combine(directory.FullName, "UltimateManager.csproj")) &&
+            Directory.Exists(Path.Combine(directory.FullName, "src", "UltimateManager.Domain")))
+        {
+            return directory.FullName;
+        }
+
+        directory = directory.Parent;
+    }
+
+    throw new DirectoryNotFoundException("Racine du dépôt UltimateManager introuvable pour les tests d’architecture.");
+}
 
 static Task TestAmbiguousLegacyBlankFieldsBlockDataLossAsync() => WithDynamicServiceAsync(async service =>
 {
