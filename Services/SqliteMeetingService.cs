@@ -2,6 +2,7 @@ using SQLite;
 using UltimateManager.Models;
 using UltimateManager.Infrastructure.Persistence.Entities;
 
+using UltimateManager.Infrastructure.Persistence;
 
 namespace UltimateManager.Services;
 
