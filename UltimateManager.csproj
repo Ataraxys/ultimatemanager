@@ -49,17 +49,6 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<Using Include="UltimateManager.Domain.ValueObjects" />
-		<Using Include="UltimateManager.Domain.DynamicForms" />
-		<Using Include="UltimateManager.Application.Serialization" />
-		<Using Include="UltimateManager.Infrastructure.Persistence" />
-		<Using Include="UltimateManager.Application.Locations" />
-		<Using Include="UltimateManager.Application.Backups" />
-		<Using Include="UltimateManager.Application.Workspaces" />
-		<Using Include="UltimateManager.Infrastructure.Persistence.Mappers" />
-		<Using Include="UltimateManager.Infrastructure.Persistence.Entities" />
-		<Using Include="UltimateManager.Application.Clients" />
-		<Using Include="UltimateManager.Domain.Clients" />
 		<ProjectReference Include="src\UltimateManager.Domain\UltimateManager.Domain.csproj" />
 		<ProjectReference Include="src\UltimateManager.Application\UltimateManager.Application.csproj" />
 		<ProjectReference Include="src\UltimateManager.Infrastructure\UltimateManager.Infrastructure.csproj" />
