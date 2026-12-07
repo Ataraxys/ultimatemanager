@@ -10,13 +10,13 @@ namespace UltimateManager.ViewModels;
 
 public sealed class ClientDynamicRecordViewModel(
     IDynamicFormService formService,
-    DynamicFieldValueSerializer serializer,
+    IDynamicFieldValueSerializer serializer,
     IMapProvider mapProvider,
     IAutomaticBackupService automaticBackupService,
     IMeetingService? meetingService = null) : ObservableObject
 {
     private readonly IDynamicFormService _formService = formService;
-    private readonly DynamicFieldValueSerializer _serializer = serializer;
+    private readonly IDynamicFieldValueSerializer _serializer = serializer;
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
     private readonly IMeetingService? _meetingService = meetingService;
@@ -787,7 +787,7 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
 
 public sealed class DynamicRecordFieldItem : ObservableObject
 {
-    private readonly DynamicFieldValueSerializer _serializer;
+    private readonly IDynamicFieldValueSerializer _serializer;
     private string value = string.Empty;
     private bool booleanValue;
     private DateTime dateValue = DateTime.Today;
@@ -803,7 +803,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     private bool isEditing;
     private bool hasSavedValue;
 
-    public DynamicRecordFieldItem(FieldDefinition definition, FieldValue? savedValue, DynamicFieldValueSerializer serializer)
+    public DynamicRecordFieldItem(FieldDefinition definition, FieldValue? savedValue, IDynamicFieldValueSerializer serializer)
     {
         Definition = definition;
         _serializer = serializer;
