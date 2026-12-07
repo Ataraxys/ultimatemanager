@@ -32,7 +32,7 @@ internal sealed class DynamicFormServiceStub : IDynamicFormService
         Task.FromResult(new TemplateDefinition());
 
     public Task<EntityRecordModel> CreateClientWithDraftAsync(
-        UltimateManager.Models.Client client,
+        Client client,
         TemplateDefinition draft,
         IReadOnlyDictionary<Guid, string> fieldValues,
         CancellationToken cancellationToken = default)
