@@ -2355,6 +2355,9 @@ static Task TestCleanArchitectureDependencyDirection()
     var domainFiles = Directory.GetFiles(Path.Combine(root, "src", "UltimateManager.Domain"), "*.cs", SearchOption.AllDirectories);
     var applicationFiles = Directory.GetFiles(Path.Combine(root, "src", "UltimateManager.Application"), "*.cs", SearchOption.AllDirectories);
     var infrastructureFiles = Directory.GetFiles(Path.Combine(root, "src", "UltimateManager.Infrastructure"), "*.cs", SearchOption.AllDirectories);
+    var presentationFiles = Directory.GetFiles(Path.Combine(root, "Views"), "*.cs", SearchOption.AllDirectories)
+        .Concat(Directory.GetFiles(Path.Combine(root, "ViewModels"), "*.cs", SearchOption.AllDirectories))
+        .ToArray();
     Assert(domainFiles.All(path => !File.ReadAllText(path).Contains("using SQLite", StringComparison.Ordinal) &&
                                    !File.ReadAllText(path).Contains("Microsoft.Maui", StringComparison.Ordinal)),
         "Domain contient une dépendance SQLite ou MAUI.");
@@ -2363,6 +2366,9 @@ static Task TestCleanArchitectureDependencyDirection()
         "Application contient une dépendance SQLite ou MAUI.");
     Assert(infrastructureFiles.All(path => !File.ReadAllText(path).Contains("Microsoft.Maui", StringComparison.Ordinal)),
         "Infrastructure contient une dépendance MAUI.");
+    Assert(presentationFiles.All(path => !File.ReadAllText(path).Contains("UltimateManager.Infrastructure", StringComparison.Ordinal) &&
+                                         !File.ReadAllText(path).Contains("using SQLite", StringComparison.Ordinal)),
+        "Views/ViewModels ne doivent pas dépendre directement d'Infrastructure ou de SQLite.");
     return Task.CompletedTask;
 }
 
