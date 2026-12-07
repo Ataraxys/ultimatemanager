@@ -13,6 +13,7 @@
 	<Using Include="UltimateManager.Application.Serialization" />
 	<Using Include="UltimateManager.Infrastructure.Serialization" />
 	<Using Include="UltimateManager.Infrastructure.Persistence" />
+		<Using Include="UltimateManager.Infrastructure.Persistence.Entities" />
 		<Using Include="UltimateManager.Application.Locations" />
 		<Using Include="UltimateManager.Application.Backups" />
 		<Using Include="UltimateManager.Application.Workspaces" />
@@ -23,6 +24,7 @@
   <ItemGroup>
 	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\ISqliteDatabase.cs" Link="Production\ISqliteDatabase.cs" />
 	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\SQLiteDatabaseCoordinator.cs" Link="Production\SQLiteDatabaseCoordinator.cs" />
+	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\Entities\Workspace.cs" Link="Production\Workspace.cs" />
 	<Compile Include="..\..\Services\IClientService.cs" Link="Production\IClientService.cs" />
 	<Compile Include="..\..\Services\IClientBackupService.cs" Link="Production\IClientBackupService.cs" />
 	<Compile Include="..\..\Services\CompleteBackupService.cs" Link="Production\CompleteBackupService.cs" />
