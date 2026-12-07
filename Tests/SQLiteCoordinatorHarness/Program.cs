@@ -547,10 +547,10 @@ static async Task TestClientHistoricalDataAsync()
     var backup = new ClientBackupStub();
     try
     {
-        await coordinator.ExecuteWriteAsync(connection => connection.CreateTableAsync<Client>());
+        await coordinator.ExecuteWriteAsync(connection => connection.CreateTableAsync<ClientRow>());
         var historical = CreateClient("Hedy", "Lamarr");
         historical.WorkspaceId = Guid.Empty;
-        await coordinator.ExecuteWriteAsync(connection => connection.InsertAsync(historical));
+        await coordinator.ExecuteWriteAsync(connection => connection.InsertAsync(ClientMapper.ToRow(historical)));
         var service = new SqliteClientService(coordinator, workspace, backup);
         var result = await service.GetByIdAsync(historical.Id);
         Assert(result?.LastName == "Lamarr", "La donnée historique n'est pas compatible avec le service migré.");
@@ -681,7 +681,7 @@ static async Task TestClientDraftCreationAtomicAndRemapsValuesAsync()
         var rollbackArtifacts = await coordinator.ReadAsync(async connection =>
             new
             {
-                Client = await connection.Table<Client>().Where(item => item.Id == rollbackClient.Id).FirstOrDefaultAsync(),
+                Client = await connection.Table<ClientRow>().Where(item => item.Id == rollbackClient.Id).FirstOrDefaultAsync(),
                 TemplateCount = await connection.Table<EntityTemplate>().CountAsync(),
                 Record = await connection.Table<EntityRecord>().Where(record => record.ExternalEntityId == rollbackClient.Id).FirstOrDefaultAsync()
             });
@@ -1654,7 +1654,7 @@ static async Task TestCompleteBackupFailureCleansTempAsync()
         using (var seed = new SQLite.SQLiteConnection(databasePath))
         {
             seed.CreateTable<Workspace>();
-            seed.CreateTable<Client>();
+            seed.CreateTable<ClientRow>();
             seed.CreateTable<EntityTemplate>();
             seed.CreateTable<BlockDefinition>();
             seed.CreateTable<FieldDefinition>();
@@ -1669,7 +1669,7 @@ static async Task TestCompleteBackupFailureCleansTempAsync()
             var block = new BlockDefinition { Id = Guid.NewGuid(), TemplateId = template.Id, Name = "Documents" };
             var field = new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = block.Id, Label = "Fichier", FieldType = FieldType.Document };
             var record = new EntityRecord { Id = Guid.NewGuid(), WorkspaceId = workspaceId, TemplateId = template.Id, ExternalEntityId = client.Id, CreatedAt = now, UpdatedAt = now };
-            seed.Insert(client);
+            seed.Insert(ClientMapper.ToRow(client));
             seed.Insert(template);
             seed.Insert(block);
             seed.Insert(field);
@@ -1882,7 +1882,7 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
         {
             foreach (var table in new Action[]
                  {
-                     () => seed.CreateTable<Client>(), () => seed.CreateTable<Workspace>(),
+                     () => seed.CreateTable<ClientRow>(), () => seed.CreateTable<Workspace>(),
                      () => seed.CreateTable<EntityTemplate>(), () => seed.CreateTable<BlockDefinition>(),
                      () => seed.CreateTable<FieldDefinition>(), () => seed.CreateTable<EntityRecord>(),
                      () => seed.CreateTable<BlockInstance>(), () => seed.CreateTable<FieldValue>(),
@@ -1944,7 +1944,7 @@ static void InsertBackupWorkspaceData(SQLite.SQLiteConnection connection, Guid w
     var block = new BlockDefinition { Id = Guid.NewGuid(), TemplateId = template.Id, Name = "Données", DisplayOrder = 0 };
     var field = new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = block.Id, Label = "Valeur", FieldType = FieldType.ShortText };
     var record = new EntityRecord { Id = Guid.NewGuid(), WorkspaceId = workspaceId, TemplateId = template.Id, ExternalEntityId = client.Id, CreatedAt = now, UpdatedAt = now };
-    connection.Insert(client);
+    connection.Insert(ClientMapper.ToRow(client));
     connection.Insert(new Meeting
     {
         Id = Guid.NewGuid(),
@@ -2849,7 +2849,7 @@ static async Task TestCompleteBackupRestoreFailsClosedAsync()
 static void SeedBackupDatabase(string path)
 {
     using var connection = new SQLite.SQLiteConnection(path);
-    connection.CreateTable<Client>();
+    connection.CreateTable<ClientRow>();
     connection.CreateTable<Workspace>();
     connection.CreateTable<EntityTemplate>();
     connection.CreateTable<BlockDefinition>();
@@ -2870,7 +2870,7 @@ static void SeedBackupDatabase(string path)
     connection.Insert(template);
     connection.Insert(block);
     connection.Insert(field);
-    connection.Insert(client);
+    connection.Insert(ClientMapper.ToRow(client));
     connection.Insert(record);
     connection.Insert(instance);
     connection.Insert(value);
@@ -2881,7 +2881,7 @@ static string CaptureBackupDatabase(string path)
     using var connection = new SQLite.SQLiteConnection(path);
     return JsonSerializer.Serialize(new
     {
-        Clients = connection.Table<Client>().ToList().OrderBy(item => item.Id).ToArray(),
+        Clients = connection.Table<ClientRow>().ToList().OrderBy(item => item.Id).ToArray(),
         Workspaces = connection.Table<Workspace>().ToList().OrderBy(item => item.Id).ToArray(),
         Templates = connection.Table<EntityTemplate>().ToList().OrderBy(item => item.Id).ToArray(),
         Blocks = connection.Table<BlockDefinition>().ToList().OrderBy(item => item.Id).ToArray(),
