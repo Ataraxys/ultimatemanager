@@ -32,13 +32,15 @@ Adaptateurs externes :
 
 Les flèches représentent les dépendances de compilation. Les adaptateurs dépendent des contrats du cœur ; le Domain ne dépend d'aucune couche externe.
 
-## État de la première tranche
+## État réel de l'extraction
 
-- Les projets Domain, Application et Infrastructure sont créés et référencés par la solution.
-- Les Value Objects `TextValue`, `AddressValue`, `PhoneNumberValue`, `GeoPointValue`, `CommentValue` et `DocumentValue` ont été extraits vers Domain.
-- Les noms et types de propriétés sérialisées ont été conservés pour préserver le JSON historique.
-- Les services SQLite, les modèles de tables, les cas d'utilisation et les ViewModels restent à migrer. Les projets Application et Infrastructure sont donc des frontières initiales, pas une séparation achevée.
-- Aucun schéma SQLite ni donnée utilisateur n'a été modifié dans cette tranche.
+- Les projets Domain, Application et Infrastructure sont créés, référencés et utilisés par le build MAUI.
+- Domain contient les Value Objects `TextValue`, `AddressValue`, `PhoneNumberValue`, `GeoPointValue`, `CommentValue`, `DocumentValue`, l'enum `FieldType` et l'agrégat `Client`.
+- Application contient les ports workspace, sélection cartographique, sérialisation des valeurs dynamiques, opérations Client et sauvegarde de snapshot.
+- Infrastructure contient le coordinateur SQLite, l'accès bas niveau, le workspace local, les lignes SQLite Client/Workspace, le mapping Client et les adaptateurs de sérialisation et de lecture/écriture des contacts.
+- Le modèle SQLite Client a été séparé du domaine sans renommer la table `Clients` ni changer ses colonnes. Les sauvegardes JSON conservent les noms de propriétés historiques.
+- Les services dynamiques, les modèles SQLite de formulaires, les rendez-vous, la sauvegarde complète et plusieurs adaptateurs MAUI restent à extraire. La séparation n'est donc pas achevée.
+- Aucune migration destructive ni modification du schéma utilisateur n'a été introduite par l'extraction Client. Les migrations existantes restent rétrocompatibles.
 
 ## Choix technologique des bases
 
