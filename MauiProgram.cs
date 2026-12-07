@@ -27,6 +27,7 @@ namespace UltimateManager
             builder.Services.AddSingleton<IClientService, SqliteClientService>();
             builder.Services.AddTransient<IClientDetailsPersistenceService, SqliteClientDetailsPersistenceService>();
             builder.Services.AddSingleton<IClientBackupService, ClientBackupService>();
+            builder.Services.AddSingleton<IClientBackupSnapshotService, ClientBackupService>();
             builder.Services.AddSingleton<ICompleteBackupService, CompleteBackupService>();
             builder.Services.AddSingleton<IAutomaticBackupService, AutomaticBackupService>();
             builder.Services.AddSingleton<IWorkspaceSettings, PreferencesWorkspaceSettings>();
