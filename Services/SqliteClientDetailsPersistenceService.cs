@@ -30,7 +30,7 @@ public sealed class SqliteClientDetailsPersistenceService(
         await _database.InitializeAsync(cancellationToken);
         await _database.ExecuteTransactionAsync(connection =>
         {
-            var existingClient = connection.Find<Client>(client.Id);
+            var existingClient = connection.Find<ClientRow>(client.Id);
             if (existingClient is null || existingClient.WorkspaceId != _workspaceContext.WorkspaceId)
             {
                 throw new InvalidOperationException("Le client n’existe pas dans l’espace de travail actif.");
@@ -47,7 +47,7 @@ public sealed class SqliteClientDetailsPersistenceService(
             client.WorkspaceId = existingClient.WorkspaceId;
             client.CreatedAt = existingClient.CreatedAt;
             client.UpdatedAt = DateTime.UtcNow;
-            if (connection.Update(client) != 1)
+            if (connection.Update(ClientMapper.ToRow(client)) != 1)
             {
                 throw new InvalidOperationException("La mise à jour du client n’a modifié aucune ligne SQLite.");
             }
