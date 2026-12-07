@@ -2,6 +2,7 @@ using SQLite;
 using UltimateManager.Application.Backups;
 using UltimateManager.Application.Clients;
 using UltimateManager.Application.Workspaces;
+using UltimateManager.Domain.Clients;
 using UltimateManager.Infrastructure.Persistence.Entities;
 using UltimateManager.Infrastructure.Persistence.Mappers;
 
