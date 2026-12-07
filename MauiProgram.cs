@@ -1,5 +1,6 @@
 ﻿using Microsoft.Extensions.Logging;
 using Plugin.LocalNotification;
+using UltimateManager.Infrastructure.Serialization;
 using UltimateManager.Services;
 using UltimateManager.ViewModels;
 using UltimateManager.Views;
@@ -31,7 +32,7 @@ namespace UltimateManager
             builder.Services.AddSingleton<IDynamicFormService, SqliteDynamicFormService>();
             builder.Services.AddSingleton<IMeetingService, SqliteMeetingService>();
             builder.Services.AddSingleton<IMeetingReminderService, LocalMeetingReminderService>();
-            builder.Services.AddSingleton<DynamicFieldValueSerializer>();
+            builder.Services.AddSingleton<IDynamicFieldValueSerializer, DynamicFieldValueSerializer>();
             builder.Services.AddSingleton<HttpClient>();
             builder.Services.AddSingleton<IMapProvider, GoogleMapProvider>();
             builder.Services.AddSingleton<IPlaceSearchProvider, GooglePlaceSearchProvider>();
