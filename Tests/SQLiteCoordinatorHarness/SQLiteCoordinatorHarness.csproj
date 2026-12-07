@@ -12,13 +12,14 @@
 	<Using Include="UltimateManager.Domain.DynamicForms" />
 	<Using Include="UltimateManager.Application.Serialization" />
 	<Using Include="UltimateManager.Infrastructure.Serialization" />
+	<Using Include="UltimateManager.Infrastructure.Persistence" />
 	<PackageReference Include="sqlite-net-pcl" Version="1.11.285" />
 	<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
   </ItemGroup>
 
   <ItemGroup>
-	<Compile Include="..\..\Services\ISqliteDatabase.cs" Link="Production\ISqliteDatabase.cs" />
-	<Compile Include="..\..\Services\SQLiteDatabaseCoordinator.cs" Link="Production\SQLiteDatabaseCoordinator.cs" />
+	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\ISqliteDatabase.cs" Link="Production\ISqliteDatabase.cs" />
+	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\SQLiteDatabaseCoordinator.cs" Link="Production\SQLiteDatabaseCoordinator.cs" />
 	<Compile Include="..\..\Services\IClientService.cs" Link="Production\IClientService.cs" />
 	<Compile Include="..\..\Services\IClientBackupService.cs" Link="Production\IClientBackupService.cs" />
 	<Compile Include="..\..\Services\CompleteBackupService.cs" Link="Production\CompleteBackupService.cs" />
