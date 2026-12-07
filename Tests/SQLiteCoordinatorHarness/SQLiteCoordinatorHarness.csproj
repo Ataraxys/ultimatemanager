@@ -14,6 +14,9 @@
 	<Using Include="UltimateManager.Infrastructure.Serialization" />
 	<Using Include="UltimateManager.Infrastructure.Persistence" />
 		<Using Include="UltimateManager.Infrastructure.Persistence.Entities" />
+		<Using Include="UltimateManager.Infrastructure.Persistence.Mappers" />
+		<Using Include="UltimateManager.Application.Clients" />
+		<Using Include="UltimateManager.Domain.Clients" />
 		<Using Include="UltimateManager.Application.Locations" />
 		<Using Include="UltimateManager.Application.Backups" />
 		<Using Include="UltimateManager.Application.Workspaces" />
@@ -25,14 +28,16 @@
 	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\ISqliteDatabase.cs" Link="Production\ISqliteDatabase.cs" />
 	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\SQLiteDatabaseCoordinator.cs" Link="Production\SQLiteDatabaseCoordinator.cs" />
 	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\Entities\Workspace.cs" Link="Production\Workspace.cs" />
-	<Compile Include="..\..\Services\IClientService.cs" Link="Production\IClientService.cs" />
+	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\Entities\ClientRow.cs" Link="Production\ClientRow.cs" />
+	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\Mappers\ClientMapper.cs" Link="Production\ClientMapper.cs" />
+	<Compile Include="..\..\src\UltimateManager.Application\Clients\IClientService.cs" Link="Production\IClientService.cs" />
 	<Compile Include="..\..\Services\IClientBackupService.cs" Link="Production\IClientBackupService.cs" />
 	<Compile Include="..\..\Services\CompleteBackupService.cs" Link="Production\CompleteBackupService.cs" />
 	<Compile Include="..\..\Services\ICompleteBackupService.cs" Link="Production\ICompleteBackupService.cs" />
 	<Compile Include="..\..\Services\SqliteClientService.cs" Link="Production\SqliteClientService.cs" />
-	<Compile Include="..\..\Services\IClientDetailsPersistenceService.cs" Link="Production\IClientDetailsPersistenceService.cs" />
+	<Compile Include="..\..\src\UltimateManager.Application\Clients\IClientDetailsPersistenceService.cs" Link="Production\IClientDetailsPersistenceService.cs" />
 	<Compile Include="..\..\Services\SqliteClientDetailsPersistenceService.cs" Link="Production\SqliteClientDetailsPersistenceService.cs" />
-	<Compile Include="..\..\Models\Client.cs" Link="Production\Client.cs" />
+	<Compile Include="..\..\src\UltimateManager.Domain\Clients\Client.cs" Link="Production\Client.cs" />
 	<Compile Include="..\..\Models\Meeting.cs" Link="Production\Meeting.cs" />
 	<Compile Include="..\..\Services\IMeetingService.cs" Link="Production\IMeetingService.cs" />
 	<Compile Include="..\..\Services\SqliteMeetingService.cs" Link="Production\SqliteMeetingService.cs" />
