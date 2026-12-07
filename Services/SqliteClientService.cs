@@ -25,12 +25,13 @@ public sealed class SqliteClientService : IClientService
     public async Task<IReadOnlyList<Client>> GetAllAsync(CancellationToken cancellationToken = default)
     {
         await EnsureInitializedAsync(cancellationToken);
-        return await _database.ReadAsync(connection => connection.Table<Client>()
+        var rows = await _database.ReadAsync(connection => connection.Table<ClientRow>()
             .Where(client => client.WorkspaceId == _workspaceContext.WorkspaceId)
             .OrderBy(client => client.Identity)
             .ThenBy(client => client.LastName)
             .ThenBy(client => client.FirstName)
             .ToListAsync(), cancellationToken);
+        return rows.Select(ClientMapper.ToDomain).ToList();
     }
 
     public async Task<Client?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
@@ -38,8 +39,8 @@ public sealed class SqliteClientService : IClientService
         await EnsureInitializedAsync(cancellationToken);
         return await _database.ReadAsync(async connection =>
         {
-            var client = await connection.FindAsync<Client>(id);
-            return client?.WorkspaceId == _workspaceContext.WorkspaceId ? client : null;
+            var client = await connection.FindAsync<ClientRow>(id);
+            return client?.WorkspaceId == _workspaceContext.WorkspaceId ? ClientMapper.ToDomain(client) : null;
         }, cancellationToken);
     }
 
@@ -47,7 +48,7 @@ public sealed class SqliteClientService : IClientService
     {
         await EnsureInitializedAsync(cancellationToken);
         client.WorkspaceId = _workspaceContext.WorkspaceId;
-        await _database.ExecuteWriteAsync(connection => connection.InsertAsync(client), cancellationToken);
+        await _database.ExecuteWriteAsync(connection => connection.InsertAsync(ClientMapper.ToRow(client)), cancellationToken);
         await RegenerateBackupAsync(cancellationToken);
         return client;
     }
@@ -57,7 +58,7 @@ public sealed class SqliteClientService : IClientService
         await EnsureInitializedAsync(cancellationToken);
         await _database.ExecuteTransactionAsync(connection =>
         {
-            var existing = connection.Find<Client>(client.Id);
+            var existing = connection.Find<ClientRow>(client.Id);
             if (existing is null || existing.WorkspaceId != _workspaceContext.WorkspaceId)
             {
                 throw new InvalidOperationException("Le client n’existe pas dans l’espace de travail actif.");
@@ -65,7 +66,7 @@ public sealed class SqliteClientService : IClientService
 
             client.WorkspaceId = existing.WorkspaceId;
             client.CreatedAt = existing.CreatedAt;
-            connection.Update(client);
+            connection.Update(ClientMapper.ToRow(client));
         }, cancellationToken);
         await RegenerateBackupAsync(cancellationToken);
         return client;
@@ -76,7 +77,7 @@ public sealed class SqliteClientService : IClientService
         await EnsureInitializedAsync(cancellationToken);
         await _database.ExecuteTransactionAsync(connection =>
         {
-            var client = connection.Find<Client>(id);
+            var client = connection.Find<ClientRow>(id);
             if (client is null || client.WorkspaceId != _workspaceContext.WorkspaceId)
             {
                 return;
@@ -130,7 +131,7 @@ public sealed class SqliteClientService : IClientService
         await EnsureInitializedAsync(cancellationToken);
         var pattern = $"%{searchText.Trim()}%";
 
-        return await _database.ReadAsync(connection => connection.QueryAsync<Client>(
+        var rows = await _database.ReadAsync(connection => connection.QueryAsync<ClientRow>(
             "SELECT * FROM Clients WHERE WorkspaceId = ? AND (Identity LIKE ? OR FirstName LIKE ? OR LastName LIKE ? OR TagsJson LIKE ? OR City LIKE ? OR PhoneNumber LIKE ?) ORDER BY Identity, LastName, FirstName",
             _workspaceContext.WorkspaceId,
             pattern,
@@ -139,6 +140,7 @@ public sealed class SqliteClientService : IClientService
             pattern,
             pattern,
             pattern), cancellationToken);
+        return rows.Select(ClientMapper.ToDomain).ToList();
     }
 
     private async Task EnsureInitializedAsync(CancellationToken cancellationToken)
@@ -155,19 +157,19 @@ public sealed class SqliteClientService : IClientService
         if (clientsTableExists)
         {
             var columns = await _database.ReadAsync(connection => connection.GetTableInfoAsync("Clients"));
-            if (columns.All(column => column.Name != nameof(Client.WorkspaceId)))
+            if (columns.All(column => column.Name != nameof(ClientRow.WorkspaceId)))
             {
                 await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
                     "ALTER TABLE Clients ADD COLUMN WorkspaceId TEXT NOT NULL DEFAULT ''"));
             }
 
-            if (columns.All(column => column.Name != nameof(Client.Identity)))
+            if (columns.All(column => column.Name != nameof(ClientRow.Identity)))
             {
                 await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
                     "ALTER TABLE Clients ADD COLUMN Identity TEXT NOT NULL DEFAULT ''"));
             }
 
-            if (columns.All(column => column.Name != nameof(Client.TagsJson)))
+            if (columns.All(column => column.Name != nameof(ClientRow.TagsJson)))
             {
                 await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
                     "ALTER TABLE Clients ADD COLUMN TagsJson TEXT NOT NULL DEFAULT '[]'"));
@@ -177,7 +179,7 @@ public sealed class SqliteClientService : IClientService
                 "UPDATE Clients SET Identity = TRIM(COALESCE(FirstName, '') || ' ' || COALESCE(LastName, '')) WHERE Identity IS NULL OR Identity = ''"));
         }
 
-        await _database.ExecuteWriteAsync(connection => connection.CreateTableAsync<Client>());
+        await _database.ExecuteWriteAsync(connection => connection.CreateTableAsync<ClientRow>());
         await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
             "UPDATE Clients SET WorkspaceId = ? WHERE WorkspaceId IS NULL OR WorkspaceId = '' OR WorkspaceId = ?",
             _workspaceContext.WorkspaceId,
@@ -186,12 +188,12 @@ public sealed class SqliteClientService : IClientService
 
     private async Task RegenerateBackupAsync(CancellationToken cancellationToken)
     {
-        var clients = await _database.ReadAsync(
-            connection => connection.Table<Client>()
+        var rows = await _database.ReadAsync(
+            connection => connection.Table<ClientRow>()
                 .Where(client => client.WorkspaceId == _workspaceContext.WorkspaceId)
                 .ToListAsync(),
             cancellationToken);
-        await _backupService.RegenerateAsync(clients, cancellationToken);
+        await _backupService.RegenerateAsync(rows.Select(ClientMapper.ToDomain), cancellationToken);
     }
 
     private static void DeleteTemplateDefinitions(SQLiteConnection connection, Guid templateId)
