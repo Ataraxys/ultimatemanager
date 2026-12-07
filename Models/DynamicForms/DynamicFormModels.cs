@@ -2,18 +2,6 @@ using SQLite;
 
 namespace UltimateManager.Models.DynamicForms;
 
-[Table("Workspaces")]
-public sealed class Workspace
-{
-    [PrimaryKey]
-    public Guid Id { get; set; }
-
-    public string Name { get; set; } = string.Empty;
-    public Guid DefaultTemplateId { get; set; }
-
-    public DateTime CreatedAt { get; set; }
-}
-
 [Table("EntityTemplates")]
 public sealed class EntityTemplate
 {
