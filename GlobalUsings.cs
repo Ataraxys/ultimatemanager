@@ -6,3 +6,8 @@ global using UltimateManager.Application.Clients;
 global using UltimateManager.Application.Workspaces;
 global using UltimateManager.Application.Backups;
 global using UltimateManager.Application.Locations;
+global using UltimateManager.Domain.Meetings;
+global using UltimateManager.Application.Meetings;
+global using UltimateManager.Infrastructure.Persistence.Entities;
+global using UltimateManager.Infrastructure.Persistence.Mappers;
+global using UltimateManager.Infrastructure.Persistence;
