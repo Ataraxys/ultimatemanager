@@ -236,7 +236,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
             return;
         }
 
-        var service = App.Services.GetRequiredService<Services.IClientService>();
+        var service = App.Services.GetRequiredService<IClientService>();
         await service.DeleteAsync(_clientId);
         await Shell.Current.GoToAsync("..");
     }
