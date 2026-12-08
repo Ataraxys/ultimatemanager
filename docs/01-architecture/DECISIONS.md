@@ -30,6 +30,15 @@ Les contrats Application sont définis selon les capacités métier (repositorie
 
 La composition DI choisit les adaptateurs au démarrage. Les ViewModels et le Domain ne connaissent pas le fournisseur.
 
+
+## Extraction des agrégats Client et Meeting
+
+- Les objets de domaine `Client` et `Meeting` ne portent plus les attributs SQLite.
+- Les schémas physiques restent inchangés : tables `Clients` et `Meetings`, colonnes et types persistés conservés.
+- `ClientMapper` et `MeetingMapper` font le pont entre Domain et les lignes Infrastructure.
+- Les contrats `IClientService`, `IClientDetailsPersistenceService` et `IMeetingService` sont dans Application ; leurs adaptateurs SQLite sont dans Infrastructure.
+- Les tests de régression doivent vérifier les opérations CRUD, l'isolation Workspace, les associations Client/Meeting, les rappels et le format des sauvegardes après chaque déplacement.
+
 ## Clé Google Maps (Android)
 
 En local, copier `GoogleMaps.Local.props.example` en `GoogleMaps.Local.props` à la racine du projet, puis renseigner `GoogleMapsApiKey`. Le fichier réel est ignoré par Git. En CI, mapper le secret vers `GOOGLE_MAPS_API_KEY` uniquement pendant le build et ne pas l'écrire dans les journaux.
@@ -38,12 +47,16 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 
 ## État observé à ne pas confondre avec la cible
 
-- Le projet MAUI contient encore les Views, ViewModels, modèles SQLite et services.
-- `Client` est encore un modèle annoté SQLite utilisé directement par plusieurs couches.
+- Le projet MAUI reste l'hôte de composition et contient encore Views, ViewModels, services de présentation/plateforme et le moteur de formulaires dynamiques.
+- Les agrégats `Client` et `Meeting` sont désormais dans Domain, sans attributs SQLite. Les Value Objects et `FieldType` sont également dans Domain.
+- Les lignes SQLite `ClientRow`, `MeetingRow` et `Workspace`, leurs mappings, le coordinateur SQLite et les adaptateurs de persistance Client/Meeting sont dans Infrastructure.
+- Application porte notamment les contrats Client, Meeting, Workspace, sauvegarde automatique, sélection cartographique et sérialisation des valeurs dynamiques.
+- Les ViewModels et pages utilisent encore certaines résolutions via `App.Services`; l'extraction d'un projet Presentation et l'injection constructeur restent à faire.
+- Le moteur `SqliteDynamicFormService`, ses entités SQLite et ses agrégats restent dans le projet MAUI ; c'est le principal bloc d'extraction restant.
+- Les sauvegardes complètes mêlent encore snapshot SQLite et opérations de fichiers/partage MAUI ; elles doivent être séparées.
 - Les services SQLite utilisent le coordinateur centralisé ; les migrations ne sont pas encore regroupées dans un runner versionné.
 - Le code cartographique enregistre actuellement Google comme fournisseur.
 - Les utilisateurs, groupes, permissions, API distante et synchronisation ne sont pas implémentés.
-- Les projets Domain/Application/Infrastructure existent, mais le code n'a pas encore été extrait.
 
 ## Décisions à prendre plus tard
 
