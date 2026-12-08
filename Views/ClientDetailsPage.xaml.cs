@@ -209,7 +209,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
 
     private async void OnMeetingClicked(object? sender, EventArgs e)
     {
-        if (sender is Button { BindingContext: UltimateManager.Models.Meeting meeting })
+        if (sender is Button { BindingContext: Meeting meeting })
             await OpenMeetingEditorAsync(meeting.Id);
     }
 
