@@ -1,23 +1,24 @@
-using UltimateManager.Models.DynamicForms;
+using UltimateManager.Application.Workspaces;
+using UltimateManager.Infrastructure.Persistence.Entities;
 
-namespace UltimateManager.Services;
+namespace UltimateManager.Infrastructure.Persistence;
 
-public sealed class LocalWorkspaceContext
-    : IWorkspaceContext
+/// <summary>
+/// Resolves and initializes the local workspace using infrastructure persistence
+/// and a host-provided settings adapter.
+/// </summary>
+public sealed class LocalWorkspaceContext : IWorkspaceContext
 {
-    private const string WorkspacePreferenceKey = "active-workspace-id";
     private readonly ISqliteDatabase _database;
+    private readonly IWorkspaceSettings _settings;
     private readonly Task _initializationTask;
     private Guid _workspaceId;
 
-    public LocalWorkspaceContext(ISqliteDatabase database)
+    public LocalWorkspaceContext(ISqliteDatabase database, IWorkspaceSettings settings)
     {
         _database = database;
-        _workspaceId = Guid.TryParse(
-            Preferences.Default.Get(WorkspacePreferenceKey, string.Empty),
-            out var workspaceId)
-            ? workspaceId
-            : Guid.Empty;
+        _settings = settings;
+        _workspaceId = settings.GetActiveWorkspaceId() ?? Guid.Empty;
         _initializationTask = InitializeAsync();
     }
 
@@ -66,7 +67,8 @@ public sealed class LocalWorkspaceContext
             await connection.InsertAsync(created);
             return created;
         });
+
         _workspaceId = workspace.Id;
-        Preferences.Default.Set(WorkspacePreferenceKey, _workspaceId.ToString());
+        _settings.SetActiveWorkspaceId(_workspaceId);
     }
 }

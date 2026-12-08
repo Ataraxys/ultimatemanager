@@ -14,6 +14,8 @@ public partial class LocationPickerPage : ContentPage
     private readonly ObservableCollection<PlaceSuggestion> _suggestions = [];
     private readonly MauiMap _locationMap;
     private CancellationTokenSource? _searchCancellation;
+    private long _searchVersion;
+    private bool _suppressSearch;
     private Pin? _selectedPin;
     private LocationResult? _selectedLocation;
     private bool _hasDisplayedInitialRegion;
@@ -69,22 +71,37 @@ public partial class LocationPickerPage : ContentPage
 
     private async void OnSearchTextChanged(object? sender, TextChangedEventArgs e)
     {
-        _searchCancellation?.Cancel();
-        _searchCancellation?.Dispose();
-        _searchCancellation = new CancellationTokenSource();
-        var cancellationToken = _searchCancellation.Token;
+        if (_suppressSearch)
+        {
+            return;
+        }
+
+        var searchVersion = Interlocked.Increment(ref _searchVersion);
+        var currentSearch = new CancellationTokenSource();
+        var previousSearch = Interlocked.Exchange(ref _searchCancellation, currentSearch);
+        previousSearch?.Cancel();
+        var cancellationToken = currentSearch.Token;
 
         try
         {
             if (string.IsNullOrWhiteSpace(e.NewTextValue) || e.NewTextValue.Trim().Length < 3)
             {
-                _suggestions.Clear();
-                Suggestions.IsVisible = false;
+                if (searchVersion == Volatile.Read(ref _searchVersion))
+                {
+                    _suggestions.Clear();
+                    Suggestions.IsVisible = false;
+                }
                 return;
             }
 
             await Task.Delay(250, cancellationToken);
             var results = await _placeSearchProvider.SearchAsync(e.NewTextValue, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (searchVersion != Volatile.Read(ref _searchVersion))
+            {
+                return;
+            }
+
             _suggestions.Clear();
             foreach (var suggestion in results)
             {
@@ -98,8 +115,20 @@ public partial class LocationPickerPage : ContentPage
         }
         catch (Exception)
         {
-            _suggestions.Clear();
-            Suggestions.IsVisible = false;
+            if (searchVersion == Volatile.Read(ref _searchVersion))
+            {
+                _suggestions.Clear();
+                Suggestions.IsVisible = false;
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(Volatile.Read(ref _searchCancellation), currentSearch))
+            {
+                Interlocked.CompareExchange(ref _searchCancellation, null, currentSearch);
+            }
+
+            currentSearch.Dispose();
         }
     }
 
@@ -117,7 +146,11 @@ public partial class LocationPickerPage : ContentPage
 
         Suggestions.SelectedItem = null;
         Suggestions.IsVisible = false;
+        Interlocked.Increment(ref _searchVersion);
+        Interlocked.Exchange(ref _searchCancellation, null)?.Cancel();
+        _suppressSearch = true;
         SearchBar.Text = suggestion.Description;
+        _suppressSearch = false;
 
         try
         {
@@ -211,8 +244,8 @@ public partial class LocationPickerPage : ContentPage
             _result.TrySetResult(null);
         }
 
-        _searchCancellation?.Cancel();
-        _searchCancellation?.Dispose();
+        Interlocked.Increment(ref _searchVersion);
+        Interlocked.Exchange(ref _searchCancellation, null)?.Cancel();
         _cancellationRegistration.Dispose();
     }
 

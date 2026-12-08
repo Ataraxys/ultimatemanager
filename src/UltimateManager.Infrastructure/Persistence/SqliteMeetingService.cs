@@ -1,8 +1,13 @@
 using SQLite;
-using UltimateManager.Models;
+using UltimateManager.Application.Meetings;
+using UltimateManager.Application.Workspaces;
+using UltimateManager.Domain.Meetings;
+using UltimateManager.Infrastructure.Persistence.Entities;
+using UltimateManager.Infrastructure.Persistence.Mappers;
 
-namespace UltimateManager.Services;
+namespace UltimateManager.Infrastructure.Persistence;
 
+/// <summary>SQLite adapter for the meeting application port.</summary>
 public sealed class SqliteMeetingService : IMeetingService
 {
     private readonly ISqliteDatabase _database;
@@ -19,7 +24,7 @@ public sealed class SqliteMeetingService : IMeetingService
     private async Task InitializeAsync()
     {
         await _database.InitializeAsync();
-        await _database.ExecuteWriteAsync(connection => connection.CreateTableAsync<Meeting>());
+        await _database.ExecuteWriteAsync(connection => connection.CreateTableAsync<MeetingRow>());
     }
 
     private async Task EnsureInitializedAsync(CancellationToken cancellationToken)
@@ -28,54 +33,44 @@ public sealed class SqliteMeetingService : IMeetingService
         await _initializationTask.Value.WaitAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<Meeting>> GetBetweenAsync(
-        DateTime startInclusive,
-        DateTime endExclusive,
-        CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Meeting>> GetBetweenAsync(DateTime startInclusive, DateTime endExclusive, CancellationToken cancellationToken = default)
     {
         if (endExclusive <= startInclusive) throw new ArgumentOutOfRangeException(nameof(endExclusive));
         await EnsureInitializedAsync(cancellationToken);
-        return await _database.ReadAsync(connection => connection.Table<Meeting>()
-            .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId &&
-                           item.EndAt > startInclusive && item.StartAt < endExclusive)
-            .OrderBy(item => item.StartAt)
-            .ToListAsync(), cancellationToken);
+        var rows = await _database.ReadAsync(connection => connection.Table<MeetingRow>()
+            .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId && item.EndAt > startInclusive && item.StartAt < endExclusive)
+            .OrderBy(item => item.StartAt).ToListAsync(), cancellationToken);
+        return rows.Select(MeetingMapper.ToDomain).ToList();
     }
 
-    public async Task<IReadOnlyList<Meeting>> GetForContactAsync(
-        Guid contactId,
-        CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Meeting>> GetForContactAsync(Guid contactId, CancellationToken cancellationToken = default)
     {
         if (contactId == Guid.Empty) return [];
         await EnsureInitializedAsync(cancellationToken);
-        return await _database.ReadAsync(connection => connection.Table<Meeting>()
+        var rows = await _database.ReadAsync(connection => connection.Table<MeetingRow>()
             .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId && item.ContactId == contactId)
-            .OrderBy(item => item.StartAt)
-            .ToListAsync(), cancellationToken);
+            .OrderBy(item => item.StartAt).ToListAsync(), cancellationToken);
+        return rows.Select(MeetingMapper.ToDomain).ToList();
     }
 
     public async Task<Meeting?> GetByIdAsync(Guid meetingId, CancellationToken cancellationToken = default)
     {
         await EnsureInitializedAsync(cancellationToken);
-        var meeting = await _database.ReadAsync(connection => connection.FindAsync<Meeting>(meetingId), cancellationToken);
-        return meeting?.WorkspaceId == _workspaceContext.WorkspaceId ? meeting : null;
+        var row = await _database.ReadAsync(connection => connection.FindAsync<MeetingRow>(meetingId), cancellationToken);
+        return row?.WorkspaceId == _workspaceContext.WorkspaceId ? MeetingMapper.ToDomain(row) : null;
     }
 
-    public async Task<IReadOnlyList<Meeting>> GetConflictsAsync(
-        DateTime startInclusive,
-        DateTime endExclusive,
-        Guid? excludeMeetingId = null,
-        CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Meeting>> GetConflictsAsync(DateTime startInclusive, DateTime endExclusive, Guid? excludeMeetingId = null, CancellationToken cancellationToken = default)
     {
         if (endExclusive <= startInclusive) throw new ArgumentOutOfRangeException(nameof(endExclusive));
         await EnsureInitializedAsync(cancellationToken);
-        var meetings = await _database.ReadAsync(connection => connection.Table<Meeting>()
+        var rows = await _database.ReadAsync(connection => connection.Table<MeetingRow>()
             .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId &&
                            item.EndAt > startInclusive && item.StartAt < endExclusive &&
                            item.Status != MeetingStatus.Cancelled)
-            .OrderBy(item => item.StartAt)
-            .ToListAsync(), cancellationToken);
-        return meetings.Where(item => excludeMeetingId is null || item.Id != excludeMeetingId.Value).ToList();
+            .OrderBy(item => item.StartAt).ToListAsync(), cancellationToken);
+        return rows.Where(item => excludeMeetingId is null || item.Id != excludeMeetingId.Value)
+            .Select(MeetingMapper.ToDomain).ToList();
     }
 
     public async Task<Meeting> SaveAsync(Meeting meeting, CancellationToken cancellationToken = default)
@@ -92,12 +87,12 @@ public sealed class SqliteMeetingService : IMeetingService
         {
             if (meeting.ContactId is Guid contactId)
             {
-                var contact = connection.Find<Client>(contactId);
+                var contact = connection.Find<ClientRow>(contactId);
                 if (contact is null || contact.WorkspaceId != _workspaceContext.WorkspaceId)
                     throw new InvalidOperationException("Le contact associé n’existe pas dans cet espace de travail.");
             }
 
-            var existing = meeting.Id == Guid.Empty ? null : connection.Find<Meeting>(meeting.Id);
+            var existing = meeting.Id == Guid.Empty ? null : connection.Find<MeetingRow>(meeting.Id);
             if (existing is not null && existing.WorkspaceId != _workspaceContext.WorkspaceId)
                 throw new InvalidOperationException("Ce rendez-vous n’appartient pas à cet espace de travail.");
 
@@ -109,14 +104,16 @@ public sealed class SqliteMeetingService : IMeetingService
             meeting.EndAt = DateTime.SpecifyKind(meeting.EndAt, DateTimeKind.Unspecified);
             meeting.CreatedAt = existing?.CreatedAt ?? (meeting.CreatedAt == default ? now : meeting.CreatedAt);
             meeting.UpdatedAt = now;
+            var row = MeetingMapper.ToRow(meeting);
             if (existing is null)
             {
                 if (meeting.Id == Guid.Empty) meeting.Id = Guid.NewGuid();
-                connection.Insert(meeting);
+                row.Id = meeting.Id;
+                connection.Insert(row);
             }
             else
             {
-                connection.Update(meeting);
+                connection.Update(row);
             }
         }, cancellationToken);
         return meeting;
@@ -127,9 +124,9 @@ public sealed class SqliteMeetingService : IMeetingService
         await EnsureInitializedAsync(cancellationToken);
         await _database.ExecuteTransactionAsync(connection =>
         {
-            var meeting = connection.Find<Meeting>(meetingId);
+            var meeting = connection.Find<MeetingRow>(meetingId);
             if (meeting is not null && meeting.WorkspaceId == _workspaceContext.WorkspaceId)
-                connection.Delete<Meeting>(meetingId);
+                connection.Delete<MeetingRow>(meetingId);
         }, cancellationToken);
     }
 
@@ -139,7 +136,7 @@ public sealed class SqliteMeetingService : IMeetingService
         await EnsureInitializedAsync(cancellationToken);
         await _database.ExecuteTransactionAsync(connection =>
         {
-            var meetings = connection.Table<Meeting>()
+            var meetings = connection.Table<MeetingRow>()
                 .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId && item.ContactId == contactId)
                 .ToList();
             foreach (var meeting in meetings)

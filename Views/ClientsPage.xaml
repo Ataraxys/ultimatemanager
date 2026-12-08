@@ -1,21 +1,22 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
- xmlns:models="clr-namespace:UltimateManager.Models" xmlns:viewModels="clr-namespace:UltimateManager.ViewModels"
+ xmlns:domain="clr-namespace:UltimateManager.Domain.Clients;assembly=UltimateManager.Domain" xmlns:viewModels="clr-namespace:UltimateManager.ViewModels"
  x:Class="UltimateManager.Views.ClientsPage" x:DataType="viewModels:ClientsViewModel" Title="Contacts"
  BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource OffBlack}}">
- <ContentPage.ToolbarItems><ToolbarItem Text="Outils" Clicked="OnToolsClicked" Order="Primary" Priority="0"/></ContentPage.ToolbarItems>
- <Grid Padding="22,18,22,24" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="18">
+ <ContentPage.ToolbarItems><ToolbarItem Text="Agenda" Clicked="OnAgendaClicked" Order="Primary" Priority="0"/><ToolbarItem Text="Outils" Clicked="OnToolsClicked" Order="Primary" Priority="1"/></ContentPage.ToolbarItems>
+ <Grid Padding="22,18,22,24" RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="18">
   <VerticalStackLayout Spacing="6"><Label Text="ULTIMATEMANAGER" Style="{StaticResource Eyebrow}"/><Label Text="Vos contacts" Style="{StaticResource PageTitle}"/><Label Text="Toutes vos relations professionnelles, au même endroit." Style="{StaticResource MutedText}"/></VerticalStackLayout>
   <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="4"><SearchBar Placeholder="Rechercher un contact" Text="{Binding SearchText}" SearchCommand="{Binding SearchCommand}" CancelButtonColor="{StaticResource Primary}" BackgroundColor="Transparent"/></Border>
-  <Grid Grid.Row="2" ColumnDefinitions="*,Auto" VerticalOptions="Center"><Label Text="RÉPERTOIRE" Style="{StaticResource Eyebrow}" VerticalOptions="Center"/><Label Grid.Column="1" Text="{Binding Clients.Count, StringFormat='{0} contacts'}" Style="{StaticResource MutedText}" VerticalOptions="Center"/></Grid>
-  <Grid Grid.Row="3">
+  <Label Grid.Row="2" Text="{Binding SearchError}" TextColor="#B84C4C" FontSize="13" IsVisible="{Binding SearchError, Converter={StaticResource StringNotEmptyConverter}}"/>
+  <Grid Grid.Row="3" ColumnDefinitions="*,Auto" VerticalOptions="Center"><Label Text="RÉPERTOIRE" Style="{StaticResource Eyebrow}" VerticalOptions="Center"/><Label Grid.Column="1" Text="{Binding Clients.Count, StringFormat='{0} contacts'}" Style="{StaticResource MutedText}" VerticalOptions="Center"/></Grid>
+  <Grid Grid.Row="4">
    <CollectionView ItemsSource="{Binding Clients}" SelectionMode="None" Margin="0,2,0,76">
     <CollectionView.EmptyView><VerticalStackLayout Spacing="10" HorizontalOptions="Center" VerticalOptions="Center">
      <Border WidthRequest="64" HeightRequest="64" BackgroundColor="{StaticResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 22" HorizontalOptions="Center"><Label Text="＋" FontSize="32" TextColor="{StaticResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/></Border>
      <Label Text="Votre répertoire commence ici" FontFamily="OpenSansSemibold" FontSize="17" HorizontalTextAlignment="Center"/>
      <Label Text="Ajoutez un contact pour créer votre première fiche." Style="{StaticResource MutedText}" HorizontalTextAlignment="Center"/>
     </VerticalStackLayout></CollectionView.EmptyView>
-    <CollectionView.ItemTemplate><DataTemplate x:DataType="models:Client">
+    <CollectionView.ItemTemplate><DataTemplate x:DataType="domain:Client">
      <SwipeView Margin="0,0,0,10"><SwipeView.RightItems><SwipeItems><SwipeItem Text="Supprimer" BackgroundColor="#B84C4C" Invoked="OnDeleteInvoked"/></SwipeItems></SwipeView.RightItems>
       <Border Style="{StaticResource CardBorder}" Padding="15"><Border.GestureRecognizers><TapGestureRecognizer Tapped="OnClientTapped"/></Border.GestureRecognizers>
        <Grid ColumnDefinitions="46,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="13" RowSpacing="4">

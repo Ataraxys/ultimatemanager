@@ -1,9 +1,15 @@
 using System.Text.Json;
-using UltimateManager.Models.DynamicForms;
+using UltimateManager.Application.Serialization;
+using UltimateManager.Domain.DynamicForms;
+using UltimateManager.Domain.ValueObjects;
 
-namespace UltimateManager.Services;
+namespace UltimateManager.Infrastructure.Serialization;
 
-public sealed class DynamicFieldValueSerializer
+/// <summary>
+/// JSON adapter for dynamic domain values. Persisted property names and payload
+/// shapes are compatibility contracts; changes require a versioned migration.
+/// </summary>
+public sealed class DynamicFieldValueSerializer : IDynamicFieldValueSerializer
 {
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
 
@@ -48,7 +54,7 @@ public sealed class DynamicFieldValueSerializer
         }
         catch (JsonException)
         {
-            // Compatibilité avec les anciennes valeurs stockées en texte brut.
+            // Compatibility with legacy values stored as plain text.
             return value;
         }
     }

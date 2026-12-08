@@ -75,7 +75,13 @@ var tests = new (string Name, Func<Task> Test)[]
     ("64_CLIENT_IDENTITY_AND_TAGS", TestClientIdentityAndTags),
     ("65_DYNAMIC_FIELD_TYPE_CHANGE_PRESERVES_VALUE", TestDynamicFieldTypeChangePreservesValueAsync),
     ("66_MEETING_CRUD_AND_CONTACT_DETACH", TestMeetingCrudAndContactDetachAsync),
-    ("67_MEETING_OBJECT_LOADS_EXISTING_CONTACT_MEETINGS", TestMeetingsObjectLoadsExistingContactMeetingsAsync)
+    ("67_MEETING_OBJECT_LOADS_EXISTING_CONTACT_MEETINGS", TestMeetingsObjectLoadsExistingContactMeetingsAsync),
+    ("68_BLANK_LABEL_FIELDS_KEEP_VALUES_BY_LOGICAL_ID", TestBlankLabelPropagationUsesStableIdsAsync),
+    ("69_LEGACY_FIELD_SCHEMA_MIGRATES_LOGICAL_ID", TestLegacyFieldLogicalIdMigrationAsync),
+    ("70_DYNAMIC_FORM_INITIALIZATION_WAITS_FOR_WORKSPACE", TestDynamicFormWaitsForWorkspaceInitializationAsync),
+    ("71_DUPLICATE_LEGACY_FIELD_VALUES_DO_NOT_CRASH_LOAD", TestDuplicateLegacyFieldValuesDoNotCrashLoadAsync),
+    ("72_AMBIGUOUS_LEGACY_BLANK_FIELDS_BLOCK_DATA_LOSS", TestAmbiguousLegacyBlankFieldsBlockDataLossAsync),
+    ("73_CLEAN_ARCHITECTURE_DEPENDENCY_DIRECTION", TestCleanArchitectureDependencyDirection)
 };
 
 var failed = 0;
@@ -514,7 +520,7 @@ static Task TestClientNoIndependentConnectionAsync()
         System.Reflection.BindingFlags.NonPublic |
         System.Reflection.BindingFlags.Public);
     Assert(fields.All(field => field.FieldType != typeof(SQLite.SQLiteAsyncConnection)), "SqliteClientService contient encore une connexion indépendante.");
-    var constructor = typeof(SqliteClientService).GetConstructor([typeof(ISqliteDatabase), typeof(IWorkspaceContext), typeof(IClientBackupService)]);
+    var constructor = typeof(SqliteClientService).GetConstructor([typeof(ISqliteDatabase), typeof(IWorkspaceContext), typeof(IClientBackupSnapshotService)]);
     Assert(constructor is not null, "Le constructeur injectant ISqliteDatabase est absent.");
     return Task.CompletedTask;
 }
@@ -542,10 +548,10 @@ static async Task TestClientHistoricalDataAsync()
     var backup = new ClientBackupStub();
     try
     {
-        await coordinator.ExecuteWriteAsync(connection => connection.CreateTableAsync<Client>());
+        await coordinator.ExecuteWriteAsync(connection => connection.CreateTableAsync<ClientRow>());
         var historical = CreateClient("Hedy", "Lamarr");
         historical.WorkspaceId = Guid.Empty;
-        await coordinator.ExecuteWriteAsync(connection => connection.InsertAsync(historical));
+        await coordinator.ExecuteWriteAsync(connection => connection.InsertAsync(ClientMapper.ToRow(historical)));
         var service = new SqliteClientService(coordinator, workspace, backup);
         var result = await service.GetByIdAsync(historical.Id);
         Assert(result?.LastName == "Lamarr", "La donnée historique n'est pas compatible avec le service migré.");
@@ -676,7 +682,7 @@ static async Task TestClientDraftCreationAtomicAndRemapsValuesAsync()
         var rollbackArtifacts = await coordinator.ReadAsync(async connection =>
             new
             {
-                Client = await connection.Table<Client>().Where(item => item.Id == rollbackClient.Id).FirstOrDefaultAsync(),
+                Client = await connection.Table<ClientRow>().Where(item => item.Id == rollbackClient.Id).FirstOrDefaultAsync(),
                 TemplateCount = await connection.Table<EntityTemplate>().CountAsync(),
                 Record = await connection.Table<EntityRecord>().Where(record => record.ExternalEntityId == rollbackClient.Id).FirstOrDefaultAsync()
             });
@@ -860,7 +866,6 @@ static async Task TestClientDetailsMapLocationSavesToClientAsync()
         var detailsPersistenceService = new SqliteClientDetailsPersistenceService(
             coordinator,
             workspace,
-            new ClientBackupStub(),
             new AutomaticBackupStub());
         var client = CreateClient("Client", "Carte");
         client.Address = "Ancienne adresse";
@@ -1030,7 +1035,7 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
         var serializer = new DynamicFieldValueSerializer();
         var backup = new ClientBackupStub();
         var automaticBackup = new AutomaticBackupStub();
-        var detailsPersistence = new SqliteClientDetailsPersistenceService(coordinator, workspace, backup, automaticBackup);
+        var detailsPersistence = new SqliteClientDetailsPersistenceService(coordinator, workspace, automaticBackup);
         var client = CreateClient("Client", "Informations");
         await clientService.CreateAsync(client);
 
@@ -1195,7 +1200,7 @@ static async Task TestClientDetailsCommentTestReopenAsync()
         var serializer = new DynamicFieldValueSerializer();
         var automaticBackup = new AutomaticBackupStub();
         var detailsPersistence = new SqliteClientDetailsPersistenceService(
-            coordinator, workspace, new ClientBackupStub(), automaticBackup);
+            coordinator, workspace, automaticBackup);
         var client = CreateClient("Client", "Commentaire");
         await clientService.CreateAsync(client);
 
@@ -1291,7 +1296,7 @@ static async Task TestClientAddedBlockFieldsSaveAndReopenAsync()
         var serializer = new DynamicFieldValueSerializer();
         var backup = new ClientBackupStub();
         var automaticBackup = new AutomaticBackupStub();
-        var detailsPersistence = new SqliteClientDetailsPersistenceService(coordinator, workspace, backup, automaticBackup);
+        var detailsPersistence = new SqliteClientDetailsPersistenceService(coordinator, workspace, automaticBackup);
         var client = CreateClient("Client", "Blocs");
         await clientService.CreateAsync(client);
 
@@ -1650,7 +1655,7 @@ static async Task TestCompleteBackupFailureCleansTempAsync()
         using (var seed = new SQLite.SQLiteConnection(databasePath))
         {
             seed.CreateTable<Workspace>();
-            seed.CreateTable<Client>();
+            seed.CreateTable<ClientRow>();
             seed.CreateTable<EntityTemplate>();
             seed.CreateTable<BlockDefinition>();
             seed.CreateTable<FieldDefinition>();
@@ -1665,7 +1670,7 @@ static async Task TestCompleteBackupFailureCleansTempAsync()
             var block = new BlockDefinition { Id = Guid.NewGuid(), TemplateId = template.Id, Name = "Documents" };
             var field = new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = block.Id, Label = "Fichier", FieldType = FieldType.Document };
             var record = new EntityRecord { Id = Guid.NewGuid(), WorkspaceId = workspaceId, TemplateId = template.Id, ExternalEntityId = client.Id, CreatedAt = now, UpdatedAt = now };
-            seed.Insert(client);
+            seed.Insert(ClientMapper.ToRow(client));
             seed.Insert(template);
             seed.Insert(block);
             seed.Insert(field);
@@ -1842,7 +1847,7 @@ static async Task TestLegacyClientSchemaMigrationIdempotentAsync()
         await service.GetAllAsync();
         var columns = await coordinator.ReadAsync(connection => connection.GetTableInfoAsync("Clients"));
         Assert(columns.Any(column => column.Name == nameof(Client.WorkspaceId)), "La colonne WorkspaceId n'a pas été ajoutée.");
-        var stored = await coordinator.ReadAsync(connection => connection.FindAsync<Client>(legacyClient.Id));
+        var stored = await coordinator.ReadAsync(connection => connection.FindAsync<ClientRow>(legacyClient.Id));
         Assert(stored?.WorkspaceId == workspaceId, "Le rattachement historique n'a pas persisté.");
 
         var secondCoordinator = new SQLiteDatabaseCoordinator(path);
@@ -1878,11 +1883,11 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
         {
             foreach (var table in new Action[]
                  {
-                     () => seed.CreateTable<Client>(), () => seed.CreateTable<Workspace>(),
+                     () => seed.CreateTable<ClientRow>(), () => seed.CreateTable<Workspace>(),
                      () => seed.CreateTable<EntityTemplate>(), () => seed.CreateTable<BlockDefinition>(),
                      () => seed.CreateTable<FieldDefinition>(), () => seed.CreateTable<EntityRecord>(),
                      () => seed.CreateTable<BlockInstance>(), () => seed.CreateTable<FieldValue>(),
-                     () => seed.CreateTable<Meeting>()
+                     () => seed.CreateTable<MeetingRow>()
                  })
             {
                 table();
@@ -1940,8 +1945,8 @@ static void InsertBackupWorkspaceData(SQLite.SQLiteConnection connection, Guid w
     var block = new BlockDefinition { Id = Guid.NewGuid(), TemplateId = template.Id, Name = "Données", DisplayOrder = 0 };
     var field = new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = block.Id, Label = "Valeur", FieldType = FieldType.ShortText };
     var record = new EntityRecord { Id = Guid.NewGuid(), WorkspaceId = workspaceId, TemplateId = template.Id, ExternalEntityId = client.Id, CreatedAt = now, UpdatedAt = now };
-    connection.Insert(client);
-    connection.Insert(new Meeting
+    connection.Insert(ClientMapper.ToRow(client));
+    connection.Insert(MeetingMapper.ToRow(new Meeting
     {
         Id = Guid.NewGuid(),
         WorkspaceId = workspaceId,
@@ -1951,7 +1956,7 @@ static void InsertBackupWorkspaceData(SQLite.SQLiteConnection connection, Guid w
         EndAt = now.AddHours(2),
         CreatedAt = now,
         UpdatedAt = now
-    });
+    }));
     connection.Insert(template);
     connection.Insert(block);
     connection.Insert(field);
@@ -2087,7 +2092,8 @@ static Task TestEmptyAndDuplicateLabelsAsync() => WithDynamicServiceAsync(async 
     var loaded = await service.GetTemplateAsync(template.Template.Id);
     var fields = loaded!.Blocks.Single().Fields;
     Assert(fields.Count == 3, "Un champ à label vide ou dupliqué a été perdu.");
-    Assert(fields.Select(field => field.Id).Distinct().Count() == 3, "Collision d'identifiants.");
+    Assert(fields.Select(field => field.Id).Distinct().Count() == 3, "Collision d'identifiants SQLite.");
+    Assert(fields.Select(field => field.LogicalId).Distinct().Count() == 3, "Chaque champ doit posséder une identité logique indépendante du label.");
     Assert(first.Id != second.Id && empty.Id != first.Id, "Les identifiants doivent être indépendants des labels.");
     Assert(fields.Single(field => field.Id == empty.Id).Label.Length == 0, "Le label vide doit être conservé tel quel.");
     var record = await service.CreateRecordAsync(template.Template.Id);
@@ -2105,6 +2111,7 @@ static Task TestLabelRenameKeepsValuesAsync() => WithDynamicServiceAsync(async s
     var template = await service.CreateTemplateAsync("Fiche");
     var block = await service.AddBlockAsync(template.Template.Id, "Bloc");
     var target = await service.AddFieldAsync(block.Id, "Ancien label", FieldType.ShortText);
+    var targetLogicalId = target.LogicalId;
     var neighbour = await service.AddFieldAsync(block.Id, "Voisin", FieldType.ShortText);
     var externalId = Guid.NewGuid();
     var record = await service.GetOrCreateRecordAsync(externalId, template.Template.Id);
@@ -2121,6 +2128,7 @@ static Task TestLabelRenameKeepsValuesAsync() => WithDynamicServiceAsync(async s
     var fields = (await service.GetTemplateAsync(template.Template.Id))!.Blocks.Single().Fields;
     var renamed = fields.Single(field => field.Id == target.Id);
     Assert(renamed.Label == "Nouveau label", "Le label n'a pas été modifié.");
+    Assert(renamed.LogicalId == targetLogicalId, "Le renommage ne doit pas modifier l'identité logique du champ.");
     Assert(renamed.FieldType == FieldType.ShortText && renamed.DisplayOrder == target.DisplayOrder, "Type/ordre modifiés par le renommage.");
     Assert(fields.Single(field => field.Id == neighbour.Id).Label == "Voisin", "Un autre champ a été affecté.");
     var reloaded = await service.GetOrCreateRecordAsync(externalId, template.Template.Id);
@@ -2235,7 +2243,7 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAsy
     legacyClient.WorkspaceId = first.WorkspaceId;
     legacyClient.Email = "legacy@example.test";
     using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
-        raw.Insert(legacyClient);
+        raw.Insert(ClientMapper.ToRow(legacyClient));
 
     var updated = await service.ApplyTemplateToAllClientsAsync(reusable.Template.Id);
     Assert(updated == 4, $"Quatre fiches devaient être propagées, obtenu {updated}.");
@@ -2254,6 +2262,278 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAsy
         ?? throw new InvalidOperationException("La fiche dynamique du client historique n’a pas été créée.");
     Assert(legacyRecord.Blocks.SelectMany(item => item.Values).Single().ValueJson.Contains("legacy@example.test"),
         "L’email historique du client doit être migré dans le nouveau champ dynamique.");
+});
+
+static async Task TestDynamicFormWaitsForWorkspaceInitializationAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var databasePath = Path.Combine(root, "delayed-workspace.db3");
+    var workspace = new DelayedWorkspaceContextStub();
+    var coordinator = new SQLiteDatabaseCoordinator(databasePath);
+    var service = new SqliteDynamicFormService(coordinator, workspace);
+    try
+    {
+        var loadTask = service.GetTemplatesAsync();
+        Assert(!loadTask.IsCompleted, "Le service dynamique ne doit pas initialiser son schéma avant l'espace de travail.");
+        var workspaceId = Guid.NewGuid();
+        workspace.Initialize(workspaceId);
+        var templates = await loadTask;
+        Assert(templates.Count(item => item.Template.IsSystem) == 1,
+            "Le modèle système doit être créé après l'initialisation de l'espace de travail.");
+        Assert(templates.All(item => item.Template.WorkspaceId == workspaceId),
+            "Aucun modèle ne doit être créé avec WorkspaceId vide ou prématuré.");
+    }
+    finally
+    {
+        await service.DisposeAsync();
+        await coordinator.DisposeAsync();
+        DeleteTemporaryDirectory(root);
+    }
+}
+
+static Task TestDuplicateLegacyFieldValuesDoNotCrashLoadAsync() => WithDynamicServiceAsync(async service =>
+{
+    var template = await service.CreateTemplateAsync("Valeurs historiques dupliquées");
+    var block = await service.AddBlockAsync(template.Template.Id, "Notes");
+    var field = await service.AddFieldAsync(block.Id, "Commentaire", FieldType.Comment);
+    var record = await service.CreateRecordAsync(template.Template.Id);
+    await service.SaveFieldValueAsync(record.Record.Id, field.Id, JsonSerializer.Serialize(new { text = "ancienne valeur" }));
+
+    using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
+    {
+        raw.Insert(new FieldValue
+        {
+            Id = Guid.NewGuid(),
+            EntityRecordId = record.Record.Id,
+            FieldDefinitionId = field.Id,
+            ValueJson = JsonSerializer.Serialize(new { text = "valeur la plus récente" }),
+            UpdatedAt = DateTime.UtcNow.AddMinutes(1)
+        });
+    }
+
+    var reloaded = await service.GetRecordAsync(record.Record.Id)
+        ?? throw new InvalidOperationException("La fiche avec une valeur historique dupliquée est introuvable.");
+    var viewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+        service,
+        new DynamicFieldValueSerializer(),
+        new MapProviderStub(),
+        new AutomaticBackupStub());
+    await viewModel.LoadAsync(reloaded);
+    var loadedField = viewModel.Blocks.SelectMany(item => item.Fields).Single();
+    Assert(loadedField.Value == "valeur la plus récente",
+        "Le chargement doit sélectionner la valeur la plus récente au lieu de lever une exception sur les doublons.");
+});
+
+static Task TestCleanArchitectureDependencyDirection()
+{
+    var root = FindRepositoryRoot();
+    var domainProject = File.ReadAllText(Path.Combine(root, "src", "UltimateManager.Domain", "UltimateManager.Domain.csproj"));
+    var applicationProject = File.ReadAllText(Path.Combine(root, "src", "UltimateManager.Application", "UltimateManager.Application.csproj"));
+    var infrastructureProject = File.ReadAllText(Path.Combine(root, "src", "UltimateManager.Infrastructure", "UltimateManager.Infrastructure.csproj"));
+    var appProject = File.ReadAllText(Path.Combine(root, "UltimateManager.csproj"));
+
+    Assert(!domainProject.Contains("<ProjectReference", StringComparison.Ordinal),
+        "Domain ne doit dépendre d'aucun autre projet.");
+    Assert(!domainProject.Contains("PackageReference", StringComparison.Ordinal),
+        "Domain ne doit pas référencer de dépendance technique.");
+    Assert(applicationProject.Contains("UltimateManager.Domain.csproj", StringComparison.Ordinal),
+        "Application doit dépendre de Domain.");
+    Assert(!applicationProject.Contains("UltimateManager.Infrastructure", StringComparison.Ordinal) &&
+           !applicationProject.Contains("Microsoft.Maui", StringComparison.Ordinal) &&
+           !applicationProject.Contains("sqlite-net-pcl", StringComparison.Ordinal),
+        "Application ne doit dépendre ni d'Infrastructure, ni de MAUI, ni de SQLite.");
+    Assert(infrastructureProject.Contains("UltimateManager.Domain.csproj", StringComparison.Ordinal) &&
+           infrastructureProject.Contains("UltimateManager.Application.csproj", StringComparison.Ordinal),
+        "Infrastructure doit implémenter les contrats d'Application et dépendre du domaine.");
+    Assert(!infrastructureProject.Contains("Microsoft.Maui", StringComparison.Ordinal),
+        "Infrastructure ne doit pas dépendre de MAUI.");
+    Assert(appProject.Contains("UltimateManager.Domain.csproj", StringComparison.Ordinal) &&
+           appProject.Contains("UltimateManager.Application.csproj", StringComparison.Ordinal) &&
+           appProject.Contains("UltimateManager.Infrastructure.csproj", StringComparison.Ordinal),
+        "L'hôte MAUI doit composer les trois couches.");
+
+    var domainFiles = Directory.GetFiles(Path.Combine(root, "src", "UltimateManager.Domain"), "*.cs", SearchOption.AllDirectories);
+    var applicationFiles = Directory.GetFiles(Path.Combine(root, "src", "UltimateManager.Application"), "*.cs", SearchOption.AllDirectories);
+    var infrastructureFiles = Directory.GetFiles(Path.Combine(root, "src", "UltimateManager.Infrastructure"), "*.cs", SearchOption.AllDirectories);
+    var presentationFiles = Directory.GetFiles(Path.Combine(root, "Views"), "*.cs", SearchOption.AllDirectories)
+        .Concat(Directory.GetFiles(Path.Combine(root, "ViewModels"), "*.cs", SearchOption.AllDirectories))
+        .ToArray();
+    Assert(domainFiles.All(path => !File.ReadAllText(path).Contains("using SQLite", StringComparison.Ordinal) &&
+                                   !File.ReadAllText(path).Contains("Microsoft.Maui", StringComparison.Ordinal)),
+        "Domain contient une dépendance SQLite ou MAUI.");
+    Assert(applicationFiles.All(path => !File.ReadAllText(path).Contains("using SQLite", StringComparison.Ordinal) &&
+                                        !File.ReadAllText(path).Contains("Microsoft.Maui", StringComparison.Ordinal)),
+        "Application contient une dépendance SQLite ou MAUI.");
+    Assert(infrastructureFiles.All(path => !File.ReadAllText(path).Contains("Microsoft.Maui", StringComparison.Ordinal)),
+        "Infrastructure contient une dépendance MAUI.");
+    Assert(presentationFiles.All(path => !File.ReadAllText(path).Contains("UltimateManager.Infrastructure", StringComparison.Ordinal) &&
+                                         !File.ReadAllText(path).Contains("using SQLite", StringComparison.Ordinal)),
+        "Views/ViewModels ne doivent pas dépendre directement d'Infrastructure ou de SQLite.");
+    return Task.CompletedTask;
+}
+
+static string FindRepositoryRoot()
+{
+    var directory = new DirectoryInfo(Environment.CurrentDirectory);
+    while (directory is not null)
+    {
+        if (File.Exists(Path.Combine(directory.FullName, "UltimateManager.csproj")) &&
+            Directory.Exists(Path.Combine(directory.FullName, "src", "UltimateManager.Domain")))
+        {
+            return directory.FullName;
+        }
+
+        directory = directory.Parent;
+    }
+
+    throw new DirectoryNotFoundException("Racine du dépôt UltimateManager introuvable pour les tests d’architecture.");
+}
+
+static Task TestAmbiguousLegacyBlankFieldsBlockDataLossAsync() => WithDynamicServiceAsync(async service =>
+{
+    var template = await service.CreateTemplateAsync("Modèle source sans libellé");
+    var block = await service.AddBlockAsync(template.Template.Id, "Bloc");
+    await service.AddFieldAsync(block.Id, "", FieldType.ShortText);
+    await service.AddFieldAsync(block.Id, "", FieldType.ShortText);
+    var draft = await service.GetTemplateAsync(template.Template.Id)
+        ?? throw new InvalidOperationException("Le modèle source est introuvable.");
+    var client = CreateClient("Test", "Ancienne fiche ambiguë");
+    var sourceFields = draft.Blocks.SelectMany(item => item.Fields).ToList();
+    var values = new Dictionary<Guid, string>
+    {
+        [sourceFields[0].Id] = "\"ancienne valeur A\"",
+        [sourceFields[1].Id] = "\"ancienne valeur B\"",
+    };
+    await service.CreateClientWithDraftAsync(client, draft, values);
+
+    var before = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche initiale est introuvable.");
+    var beforeTemplate = await service.GetTemplateAsync(before.Record.TemplateId)
+        ?? throw new InvalidOperationException("Le modèle privé initial est introuvable.");
+    var privateFields = beforeTemplate.Blocks.SelectMany(item => item.Fields).ToList();
+
+    // Simule une ancienne fiche dont les champs avaient des identifiants de ligne
+    // différents de ceux du modèle source, avant l'introduction de LogicalId.
+    using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
+    {
+        foreach (var field in privateFields)
+        {
+            raw.Execute("UPDATE FieldDefinitions SET LogicalId = ? WHERE Id = ?", Guid.NewGuid(), field.Id);
+        }
+    }
+
+    var propagationRejected = false;
+    try
+    {
+        await service.ApplyTemplateToClientsAsync(template.Template.Id, [client.Id]);
+    }
+    catch (InvalidOperationException exception) when (exception.Message.Contains("Propagation interrompue", StringComparison.Ordinal))
+    {
+        propagationRejected = true;
+    }
+
+    Assert(propagationRejected,
+        "La propagation doit être interrompue lorsqu'elle ne peut pas associer sans ambiguïté des valeurs historiques.");
+    var after = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche doit rester accessible après le refus de propagation.");
+    Assert(after.Record.TemplateId == before.Record.TemplateId,
+        "Le refus de propagation doit conserver le modèle original.");
+    var persistedValues = after.Blocks.SelectMany(item => item.Values)
+        .ToDictionary(value => value.FieldDefinitionId, value => value.ValueJson);
+    Assert(persistedValues[privateFields[0].Id] == values[sourceFields[0].Id] &&
+           persistedValues[privateFields[1].Id] == values[sourceFields[1].Id],
+        "Les valeurs historiques ne doivent jamais être supprimées lors d'une propagation ambiguë.");
+});
+
+static async Task TestLegacyFieldLogicalIdMigrationAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var databasePath = Path.Combine(root, "legacy-fields.db3");
+    var workspace = new WorkspaceContextStub(Guid.NewGuid());
+    var fieldId = Guid.NewGuid();
+    SQLiteDatabaseCoordinator? coordinator = null;
+    SqliteDynamicFormService? service = null;
+    try
+    {
+        using (var legacy = new SQLite.SQLiteConnection(databasePath))
+        {
+            legacy.CreateTable<LegacyFieldDefinition>();
+            legacy.Insert(new LegacyFieldDefinition
+            {
+                Id = fieldId,
+                BlockDefinitionId = Guid.NewGuid(),
+                Label = string.Empty,
+                FieldType = (int)FieldType.Comment,
+                DisplayOrder = 0,
+                IsRequired = false,
+                OptionsJson = "[]"
+            });
+        }
+
+        coordinator = new SQLiteDatabaseCoordinator(databasePath);
+        service = new SqliteDynamicFormService(coordinator, workspace);
+        await service.GetTemplatesAsync();
+
+        var logicalIdText = await coordinator.ReadAsync(connection =>
+            connection.ExecuteScalarAsync<string>(
+                "SELECT LogicalId FROM FieldDefinitions WHERE Id = ?", fieldId));
+        Assert(Guid.TryParse(logicalIdText, out var logicalId) && logicalId == fieldId,
+            "La migration doit initialiser LogicalId à partir de l'identifiant historique, sans dépendre du libellé.");
+    }
+    finally
+    {
+        if (service is not null) await service.DisposeAsync();
+        if (coordinator is not null) await coordinator.DisposeAsync();
+        DeleteTemporaryDirectory(root);
+    }
+}
+
+static Task TestBlankLabelPropagationUsesStableIdsAsync() => WithDynamicServiceAsync(async service =>
+{
+    var template = await service.CreateTemplateAsync("Modèle champs sans libellé");
+    var block = await service.AddBlockAsync(template.Template.Id, "Bloc");
+    var first = await service.AddFieldAsync(block.Id, "", FieldType.ShortText);
+    var second = await service.AddFieldAsync(block.Id, "", FieldType.ShortText);
+    var comment = await service.AddFieldAsync(block.Id, "", FieldType.Comment);
+    var draft = await service.GetTemplateAsync(template.Template.Id)
+        ?? throw new InvalidOperationException("Le modèle source est introuvable.");
+    var client = CreateClient("Test", "Identité stable");
+    var values = new Dictionary<Guid, string>
+    {
+        [first.Id] = "\"première valeur\"",
+        [second.Id] = "\"deuxième valeur\"",
+        [comment.Id] = JsonSerializer.Serialize(new { text = "commentaire indépendant du libellé" })
+    };
+
+    await service.CreateClientWithDraftAsync(client, draft, values);
+    var before = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche initiale est introuvable.");
+    var beforeTemplate = await service.GetTemplateAsync(before.Record.TemplateId)
+        ?? throw new InvalidOperationException("Le modèle privé initial est introuvable.");
+    var beforeIds = beforeTemplate.Blocks.SelectMany(item => item.Fields)
+        .Select(field => field.LogicalId).ToList();
+    Assert(beforeIds.Distinct().Count() == 3, "Chaque champ sans libellé doit avoir une identité logique indépendante.");
+
+    var updated = await service.ApplyTemplateToClientsAsync(template.Template.Id, [client.Id]);
+    Assert(updated == 1, "La propagation ciblée doit traiter exactement le contact demandé.");
+
+    var after = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche après propagation est introuvable.");
+    var afterTemplate = await service.GetTemplateAsync(after.Record.TemplateId)
+        ?? throw new InvalidOperationException("Le modèle privé après propagation est introuvable.");
+    var valuesByLogicalId = afterTemplate.Blocks.SelectMany(item => item.Fields)
+        .Join(after.Blocks.SelectMany(item => item.Values),
+            field => field.Id,
+            value => value.FieldDefinitionId,
+            (field, value) => new { field.LogicalId, value.ValueJson })
+        .ToDictionary(item => item.LogicalId, item => item.ValueJson);
+
+    Assert(valuesByLogicalId[first.LogicalId] == values[first.Id],
+        "La première valeur sans libellé doit rester associée à son identité logique.");
+    Assert(valuesByLogicalId[second.LogicalId] == values[second.Id],
+        "La deuxième valeur sans libellé ne doit pas être mélangée avec la première.");
+    Assert(valuesByLogicalId[comment.LogicalId] == values[comment.Id],
+        "La valeur du commentaire sans libellé doit être conservée.");
 });
 
 static Task TestDynamicFieldTypeChangePreservesValueAsync() => WithDynamicServiceAsync(async service =>
@@ -2318,7 +2598,9 @@ static async Task TestMeetingCrudAndContactDetachAsync()
             Title = "Visite client",
             StartAt = start,
             EndAt = start.AddHours(1),
-            ContactId = client.Id
+            ContactId = client.Id,
+            ReminderEnabled = true,
+            ReminderMinutesBefore = 30
         });
         var independent = await meetings.SaveAsync(new Meeting
         {
@@ -2332,6 +2614,10 @@ static async Task TestMeetingCrudAndContactDetachAsync()
         var conflicts = await meetings.GetConflictsAsync(start.AddMinutes(30), start.AddHours(1).AddMinutes(30));
         Assert(contactMeetings.Count == 1 && contactMeetings[0].Id == linked.Id,
             "Le rendez-vous associé doit apparaître dans le contact.");
+        Assert(contactMeetings[0].ReminderEnabled && contactMeetings[0].ReminderMinutesBefore == 30,
+            "Les préférences de rappel doivent être persistées avec le rendez-vous.");
+        Assert(new Meeting().ReminderEnabled && new Meeting().ReminderMinutesBefore == 15,
+            "Un nouveau rendez-vous doit proposer un rappel de 15 minutes par défaut.");
         Assert(dayMeetings.Count == 2 && dayMeetings.Any(item => item.Id == independent.Id),
             "L’agenda doit conserver les rendez-vous sans contact associé.");
         Assert(conflicts.Count == 1 && conflicts[0].Id == linked.Id,
@@ -2629,7 +2915,7 @@ static async Task TestCompleteBackupRestoreFailsClosedAsync()
 static void SeedBackupDatabase(string path)
 {
     using var connection = new SQLite.SQLiteConnection(path);
-    connection.CreateTable<Client>();
+    connection.CreateTable<ClientRow>();
     connection.CreateTable<Workspace>();
     connection.CreateTable<EntityTemplate>();
     connection.CreateTable<BlockDefinition>();
@@ -2650,7 +2936,7 @@ static void SeedBackupDatabase(string path)
     connection.Insert(template);
     connection.Insert(block);
     connection.Insert(field);
-    connection.Insert(client);
+    connection.Insert(ClientMapper.ToRow(client));
     connection.Insert(record);
     connection.Insert(instance);
     connection.Insert(value);
@@ -2661,7 +2947,7 @@ static string CaptureBackupDatabase(string path)
     using var connection = new SQLite.SQLiteConnection(path);
     return JsonSerializer.Serialize(new
     {
-        Clients = connection.Table<Client>().ToList().OrderBy(item => item.Id).ToArray(),
+        Clients = connection.Table<ClientRow>().ToList().OrderBy(item => item.Id).ToArray(),
         Workspaces = connection.Table<Workspace>().ToList().OrderBy(item => item.Id).ToArray(),
         Templates = connection.Table<EntityTemplate>().ToList().OrderBy(item => item.Id).ToArray(),
         Blocks = connection.Table<BlockDefinition>().ToList().OrderBy(item => item.Id).ToArray(),
@@ -2911,11 +3197,41 @@ static void Assert(bool condition, string message)
     }
 }
 
+sealed class DelayedWorkspaceContextStub : IWorkspaceContext
+{
+    private readonly TaskCompletionSource _initialized = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private Guid _workspaceId;
+
+    public Guid WorkspaceId => _workspaceId;
+
+    public void Initialize(Guid workspaceId)
+    {
+        _workspaceId = workspaceId;
+        _initialized.TrySetResult();
+    }
+
+    public Task EnsureInitializedAsync(CancellationToken cancellationToken = default) =>
+        _initialized.Task.WaitAsync(cancellationToken);
+}
+
 sealed class WorkspaceContextStub(Guid workspaceId) : IWorkspaceContext
 {
     public Guid WorkspaceId { get; } = workspaceId;
 
     public Task EnsureInitializedAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+}
+
+[SQLite.Table("FieldDefinitions")]
+sealed class LegacyFieldDefinition
+{
+    [SQLite.PrimaryKey]
+    public Guid Id { get; set; }
+    public Guid BlockDefinitionId { get; set; }
+    public string Label { get; set; } = string.Empty;
+    public int FieldType { get; set; }
+    public int DisplayOrder { get; set; }
+    public bool IsRequired { get; set; }
+    public string OptionsJson { get; set; } = "[]";
 }
 
 [SQLite.Table("Clients")]

@@ -1,6 +1,6 @@
 using SQLite;
 
-namespace UltimateManager.Services;
+namespace UltimateManager.Infrastructure.Persistence;
 
 /// <summary>
 /// Propriétaire de la connexion SQLite et du verrou d'accès de l'application.
@@ -15,11 +15,6 @@ public sealed class SQLiteDatabaseCoordinator : ISqliteDatabase, IAsyncDisposabl
     private readonly Lazy<Task> _disposal;
     private readonly object _stateGate = new();
     private bool _disposed;
-
-    public SQLiteDatabaseCoordinator()
-        : this(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3"))
-    {
-    }
 
     public SQLiteDatabaseCoordinator(string databasePath)
     {

@@ -30,6 +30,15 @@ Les contrats Application sont définis selon les capacités métier (repositorie
 
 La composition DI choisit les adaptateurs au démarrage. Les ViewModels et le Domain ne connaissent pas le fournisseur.
 
+
+## Extraction des agrégats Client et Meeting
+
+- Les objets de domaine `Client` et `Meeting` ne portent plus les attributs SQLite.
+- Les schémas physiques restent inchangés : tables `Clients` et `Meetings`, colonnes et types persistés conservés.
+- `ClientMapper` et `MeetingMapper` font le pont entre Domain et les lignes Infrastructure.
+- Les contrats `IClientService`, `IClientDetailsPersistenceService` et `IMeetingService` sont dans Application ; leurs adaptateurs SQLite sont dans Infrastructure.
+- Les tests de régression doivent vérifier les opérations CRUD, l'isolation Workspace, les associations Client/Meeting, les rappels et le format des sauvegardes après chaque déplacement.
+
 ## Clé Google Maps (Android)
 
 En local, copier `GoogleMaps.Local.props.example` en `GoogleMaps.Local.props` à la racine du projet, puis renseigner `GoogleMapsApiKey`. Le fichier réel est ignoré par Git. En CI, mapper le secret vers `GOOGLE_MAPS_API_KEY` uniquement pendant le build et ne pas l'écrire dans les journaux.
@@ -38,12 +47,16 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 
 ## État observé à ne pas confondre avec la cible
 
-- Le projet MAUI contient encore les Views, ViewModels, modèles SQLite et services.
-- `Client` est encore un modèle annoté SQLite utilisé directement par plusieurs couches.
+- Le projet MAUI reste l'hôte de composition et contient encore Views, ViewModels, services de présentation/plateforme et le moteur de formulaires dynamiques.
+- Les agrégats `Client` et `Meeting` sont désormais dans Domain, sans attributs SQLite. Les Value Objects et `FieldType` sont également dans Domain.
+- Les lignes SQLite `ClientRow`, `MeetingRow` et `Workspace`, leurs mappings, le coordinateur SQLite et les adaptateurs de persistance Client/Meeting sont dans Infrastructure.
+- Application porte notamment les contrats Client, Meeting, Workspace, sauvegarde automatique, sélection cartographique et sérialisation des valeurs dynamiques.
+- Les ViewModels et pages utilisent encore certaines résolutions via `App.Services`; l'extraction d'un projet Presentation et l'injection constructeur restent à faire.
+- Le moteur `SqliteDynamicFormService`, ses entités SQLite et ses agrégats restent dans le projet MAUI ; c'est le principal bloc d'extraction restant.
+- Les sauvegardes complètes mêlent encore snapshot SQLite et opérations de fichiers/partage MAUI ; elles doivent être séparées.
 - Les services SQLite utilisent le coordinateur centralisé ; les migrations ne sont pas encore regroupées dans un runner versionné.
 - Le code cartographique enregistre actuellement Google comme fournisseur.
 - Les utilisateurs, groupes, permissions, API distante et synchronisation ne sont pas implémentés.
-- Les projets Domain/Application/Infrastructure existent, mais le code n'a pas encore été extrait.
 
 ## Décisions à prendre plus tard
 
@@ -55,3 +68,35 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - Politique de partage des templates.
 - Stratégie de versionnement des structures dynamiques et de conservation des données.
 - Périmètre des fonctions cloud selon les offres commerciales.
+
+
+
+## Stabilisation des latences et de la réactivité
+
+- La recherche de contacts attend 250 ms après la dernière frappe et annule la requête précédente lorsqu'une nouvelle recherche la remplace.
+- Les sauvegardes automatiques sont regroupées après 2 secondes sans nouvelle modification et exécutées hors du parcours bloquant de sauvegarde utilisateur.
+- Les champs dynamiques utilisent un identifiant métier stable `LogicalId`, indépendant du libellé et de l'identifiant de ligne ; les libellés vides ou modifiés ne font donc plus disparaître les valeurs lors des rechargements ou propagations.
+- Les chargements de formulaires regroupent les définitions et valeurs par identifiant pour éviter les recherches répétées champ par champ.
+- Le harness de régression couvre maintenant 73 scénarios, dont les migrations d'identité logique, les chargements concurrents, les sauvegardes et les opérations Agenda. Ces tests vérifient la non-régression fonctionnelle ; ils ne remplacent pas encore un benchmark chronométré ni un profilage sur téléphone.
+
+## Agenda, calendrier et rappels locaux
+
+- L'agenda s'ouvre sur une vue mensuelle en calendrier; les jours contenant des rendez-vous sont marqués et la sélection d'un jour affiche sa liste.
+- Les heures de rendez-vous sont saisies en format 24 h avec des champs numériques heure/minute, sans sélecteur circulaire ni AM/PM.
+- Les rappels sont des préférences persistées sur chaque rendez-vous (activés par défaut à 15 minutes). Leur planification passe par un service dédié et les notifications locales du système; le refus de permission ne doit jamais empêcher l'enregistrement du rendez-vous.
+- Lorsqu'un rendez-vous est modifié, son rappel est remplacé; lorsqu'il est désactivé, annulé ou supprimé, la notification en attente est annulée.
+
+
+## Identité des champs dynamiques
+
+- Chaque champ possède un identifiant technique stable `LogicalId`, distinct de son `Id` de ligne SQLite et de son libellé utilisateur.
+- Le libellé peut être vide, modifié ou dupliqué. Il ne sert jamais de clé d'identité.
+- Les clones de templates vers les fiches privées conservent `LogicalId`; les nouveaux champs indépendants reçoivent un nouvel identifiant.
+- La migration initialise les anciennes lignes avec `LogicalId = Id`. Lors de la propagation, le rapprochement historique par type/libellé n'est utilisé qu'en repli et seulement lorsqu'il est non ambigu.
+- Les sauvegardes complètes utilisent le format version 3 pour inclure cette identité.
+
+## Sauvegardes automatiques et réactivité
+
+- Une modification métier ne doit jamais ouvrir automatiquement l'interface native de partage.
+- Les sauvegardes complètes automatiques sont regroupées après une période d'inactivité et exécutées hors du thread UI.
+- Le partage d'une sauvegarde reste une action explicite de l'utilisateur depuis les outils.

@@ -1,7 +1,7 @@
 using UltimateManager.Models;
 using UltimateManager.Services;
 
-internal sealed class ClientBackupStub : IClientBackupService
+internal sealed class ClientBackupStub : IClientBackupService, IClientBackupSnapshotService
 {
     public string BackupFilePath => Path.Combine(Path.GetTempPath(), "unused-client-backup.json");
 

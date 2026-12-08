@@ -2,18 +2,6 @@ using SQLite;
 
 namespace UltimateManager.Models.DynamicForms;
 
-[Table("Workspaces")]
-public sealed class Workspace
-{
-    [PrimaryKey]
-    public Guid Id { get; set; }
-
-    public string Name { get; set; } = string.Empty;
-    public Guid DefaultTemplateId { get; set; }
-
-    public DateTime CreatedAt { get; set; }
-}
-
 [Table("EntityTemplates")]
 public sealed class EntityTemplate
 {
@@ -53,6 +41,10 @@ public sealed class FieldDefinition
 {
     [PrimaryKey]
     public Guid Id { get; set; }
+
+    // Stable business identity preserved when a template is cloned for a contact.
+    // Unlike Label, this value is never user-editable and may be empty-label safe.
+    public Guid LogicalId { get; set; } = Guid.NewGuid();
 
     [Indexed]
     public Guid BlockDefinitionId { get; set; }

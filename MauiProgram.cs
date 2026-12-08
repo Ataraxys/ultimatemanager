@@ -1,4 +1,7 @@
 ﻿using Microsoft.Extensions.Logging;
+using Plugin.LocalNotification;
+using UltimateManager.Infrastructure.Serialization;
+using UltimateManager.Infrastructure.Persistence;
 using UltimateManager.Services;
 using UltimateManager.ViewModels;
 using UltimateManager.Views;
@@ -13,22 +16,27 @@ namespace UltimateManager
             builder
                 .UseMauiApp<App>()
                 .UseMauiMaps()
+                .UseLocalNotification()
                 .ConfigureFonts(fonts =>
                 {
                     fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
                     fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
                 });
 
-            builder.Services.AddSingleton<ISqliteDatabase, SQLiteDatabaseCoordinator>();
+            builder.Services.AddSingleton<ISqliteDatabase>(_ => new SQLiteDatabaseCoordinator(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")));
             builder.Services.AddSingleton<IClientService, SqliteClientService>();
             builder.Services.AddTransient<IClientDetailsPersistenceService, SqliteClientDetailsPersistenceService>();
-            builder.Services.AddSingleton<IClientBackupService, ClientBackupService>();
+            builder.Services.AddSingleton<ClientBackupService>();
+            builder.Services.AddSingleton<IClientBackupService>(provider => provider.GetRequiredService<ClientBackupService>());
+            builder.Services.AddSingleton<IClientBackupSnapshotService>(provider => provider.GetRequiredService<ClientBackupService>());
             builder.Services.AddSingleton<ICompleteBackupService, CompleteBackupService>();
             builder.Services.AddSingleton<IAutomaticBackupService, AutomaticBackupService>();
+            builder.Services.AddSingleton<IWorkspaceSettings, PreferencesWorkspaceSettings>();
             builder.Services.AddSingleton<IWorkspaceContext, LocalWorkspaceContext>();
             builder.Services.AddSingleton<IDynamicFormService, SqliteDynamicFormService>();
             builder.Services.AddSingleton<IMeetingService, SqliteMeetingService>();
-            builder.Services.AddSingleton<DynamicFieldValueSerializer>();
+            builder.Services.AddSingleton<IMeetingReminderService, LocalMeetingReminderService>();
+            builder.Services.AddSingleton<IDynamicFieldValueSerializer, DynamicFieldValueSerializer>();
             builder.Services.AddSingleton<HttpClient>();
             builder.Services.AddSingleton<IMapProvider, GoogleMapProvider>();
             builder.Services.AddSingleton<IPlaceSearchProvider, GooglePlaceSearchProvider>();

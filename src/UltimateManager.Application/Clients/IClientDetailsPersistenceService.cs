@@ -1,7 +1,8 @@
-using UltimateManager.Models;
+using UltimateManager.Domain.Clients;
 
-namespace UltimateManager.Services;
+namespace UltimateManager.Application.Clients;
 
+/// <summary>Persists contact data and its dynamic record as one application operation.</summary>
 public interface IClientDetailsPersistenceService
 {
     Task SaveAsync(

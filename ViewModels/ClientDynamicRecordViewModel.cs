@@ -10,13 +10,13 @@ namespace UltimateManager.ViewModels;
 
 public sealed class ClientDynamicRecordViewModel(
     IDynamicFormService formService,
-    DynamicFieldValueSerializer serializer,
+    IDynamicFieldValueSerializer serializer,
     IMapProvider mapProvider,
     IAutomaticBackupService automaticBackupService,
     IMeetingService? meetingService = null) : ObservableObject
 {
     private readonly IDynamicFormService _formService = formService;
-    private readonly DynamicFieldValueSerializer _serializer = serializer;
+    private readonly IDynamicFieldValueSerializer _serializer = serializer;
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
     private readonly IMeetingService? _meetingService = meetingService;
@@ -25,6 +25,7 @@ public sealed class ClientDynamicRecordViewModel(
     private Guid _externalEntityId;
     private bool _isDraft;
     private readonly Dictionary<Guid, string> _initialFieldValues = [];
+    private readonly Dictionary<Guid, string> _draftValuesByLogicalId = [];
     private readonly Dictionary<(FieldType Type, string Label), string> _draftValuesByField = [];
 
     public ObservableCollection<DynamicRecordBlockItem> Blocks { get; } = [];
@@ -88,7 +89,15 @@ public sealed class ClientDynamicRecordViewModel(
             foreach (var block in template.Blocks)
             {
                 var instance = record.Blocks.FirstOrDefault(item => item.Block.BlockDefinitionId == block.Block.Id);
-                var values = instance?.Values.ToDictionary(value => value.FieldDefinitionId) ?? [];
+                // Older backups/restores may contain duplicate rows for the same field.
+                // Keep the newest value instead of throwing and taking down the contact page.
+                var values = instance?.Values
+                    .GroupBy(value => value.FieldDefinitionId)
+                    .ToDictionary(
+                        group => group.Key,
+                        group => group.OrderByDescending(value => value.UpdatedAt)
+                            .ThenBy(value => value.Id)
+                            .First()) ?? [];
                 var fields = block.Fields
                     .Select(field => new DynamicRecordFieldItem(field, values.GetValueOrDefault(field.Id), _serializer))
                     .ToList();
@@ -151,6 +160,23 @@ public sealed class ClientDynamicRecordViewModel(
                 {
                     _draftValuesByField[group.Key] = group.Single().SerializeValue();
                 }
+
+                var ambiguousLogicalIds = currentFields
+                    .GroupBy(field => field.Definition.LogicalId)
+                    .Where(group => group.Key == Guid.Empty || group.Count() > 1)
+                    .Select(group => group.Key)
+                    .ToHashSet();
+                foreach (var logicalId in ambiguousLogicalIds)
+                {
+                    _draftValuesByLogicalId.Remove(logicalId);
+                }
+
+                foreach (var group in currentFields
+                             .GroupBy(field => field.Definition.LogicalId)
+                             .Where(group => group.Key != Guid.Empty && group.Count() == 1))
+                {
+                    _draftValuesByLogicalId[group.Key] = group.Single().SerializeValue();
+                }
             }
 
             _recordId = Guid.Empty;
@@ -161,7 +187,13 @@ public sealed class ClientDynamicRecordViewModel(
             OnPropertyChanged(nameof(TemplateName));
             Blocks.Clear();
             _initialFieldValues.Clear();
-            var fieldKeysById = template.Blocks.SelectMany(block => block.Fields)
+            var logicalIdsByFieldId = template.Blocks.SelectMany(block => block.Fields)
+                .Where(field => field.LogicalId != Guid.Empty)
+                .GroupBy(field => field.LogicalId)
+                .Where(group => group.Count() == 1)
+                .Select(group => group.Single())
+                .ToDictionary(field => field.Id, field => field.LogicalId);
+            var uniqueLegacyKeysByFieldId = template.Blocks.SelectMany(block => block.Fields)
                 .Select(field => (Field: field, Key: GetDraftFieldKey(field.FieldType, field.Label)))
                 .Where(item => item.Key.Label.Length > 0)
                 .GroupBy(item => item.Key)
@@ -176,10 +208,21 @@ public sealed class ClientDynamicRecordViewModel(
                     block.Block.Name,
                     fieldDefinitions.Select(field =>
                     {
-                        var savedValue = fieldKeysById.TryGetValue(field.Id, out var key) &&
-                                         _draftValuesByField.TryGetValue(key, out var valueJson)
-                            ? new FieldValue { ValueJson = valueJson }
-                            : null;
+                        FieldValue? savedValue = null;
+                        if (logicalIdsByFieldId.TryGetValue(field.Id, out var logicalId) &&
+                            _draftValuesByLogicalId.TryGetValue(logicalId, out var logicalValue))
+                        {
+                            savedValue = new FieldValue { ValueJson = logicalValue };
+                        }
+                        else
+                        {
+                            // Compatibility for independently authored legacy templates.
+                            if (uniqueLegacyKeysByFieldId.TryGetValue(field.Id, out var legacyKey) &&
+                                _draftValuesByField.TryGetValue(legacyKey, out var legacyValue))
+                            {
+                                savedValue = new FieldValue { ValueJson = legacyValue };
+                            }
+                        }
                         return new DynamicRecordFieldItem(field, savedValue, _serializer);
                     }));
                 Blocks.Add(blockItem);
@@ -217,6 +260,7 @@ public sealed class ClientDynamicRecordViewModel(
                 Fields = block.Fields.Select((field, fieldOrder) => new FieldDefinition
                 {
                     Id = field.Id,
+                    LogicalId = field.Definition.LogicalId,
                     BlockDefinitionId = block.BlockDefinitionId,
                     Label = field.Label,
                     FieldType = field.FieldType,
@@ -246,6 +290,7 @@ public sealed class ClientDynamicRecordViewModel(
         Blocks.Clear();
         _initialFieldValues.Clear();
         _draftValuesByField.Clear();
+        _draftValuesByLogicalId.Clear();
     }
 
     public Task RefreshMeetingsAsync(CancellationToken cancellationToken = default) =>
@@ -742,7 +787,7 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
 
 public sealed class DynamicRecordFieldItem : ObservableObject
 {
-    private readonly DynamicFieldValueSerializer _serializer;
+    private readonly IDynamicFieldValueSerializer _serializer;
     private string value = string.Empty;
     private bool booleanValue;
     private DateTime dateValue = DateTime.Today;
@@ -758,7 +803,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     private bool isEditing;
     private bool hasSavedValue;
 
-    public DynamicRecordFieldItem(FieldDefinition definition, FieldValue? savedValue, DynamicFieldValueSerializer serializer)
+    public DynamicRecordFieldItem(FieldDefinition definition, FieldValue? savedValue, IDynamicFieldValueSerializer serializer)
     {
         Definition = definition;
         _serializer = serializer;

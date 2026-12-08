@@ -1,18 +1,24 @@
 using SQLite;
-using UltimateManager.Models;
-using UltimateManager.Models.DynamicForms;
+using UltimateManager.Application.Backups;
+using UltimateManager.Application.Clients;
+using UltimateManager.Application.Workspaces;
+using UltimateManager.Domain.Clients;
+using UltimateManager.Infrastructure.Persistence.Entities;
+using UltimateManager.Infrastructure.Persistence.Mappers;
 
-namespace UltimateManager.Services;
+namespace UltimateManager.Infrastructure.Persistence;
 
+/// <summary>
+/// Atomically persists the contact aggregate and its dynamic field values.
+/// The SQL adapter validates ownership without leaking SQLite rows to Application.
+/// </summary>
 public sealed class SqliteClientDetailsPersistenceService(
     ISqliteDatabase database,
     IWorkspaceContext workspaceContext,
-    IClientBackupService clientBackupService,
     IAutomaticBackupService automaticBackupService) : IClientDetailsPersistenceService
 {
     private readonly ISqliteDatabase _database = database;
     private readonly IWorkspaceContext _workspaceContext = workspaceContext;
-    private readonly IClientBackupService _clientBackupService = clientBackupService;
     private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
 
     public async Task SaveAsync(
@@ -32,13 +38,15 @@ public sealed class SqliteClientDetailsPersistenceService(
         await _database.InitializeAsync(cancellationToken);
         await _database.ExecuteTransactionAsync(connection =>
         {
-            var existingClient = connection.Find<Client>(client.Id);
+            var existingClient = connection.Find<ClientRow>(client.Id);
             if (existingClient is null || existingClient.WorkspaceId != _workspaceContext.WorkspaceId)
             {
                 throw new InvalidOperationException("Le client n’existe pas dans l’espace de travail actif.");
             }
 
-            var record = connection.Find<EntityRecord>(recordId);
+            var record = connection.Query<EntityRecordReference>(
+                "SELECT Id, WorkspaceId, TemplateId, ExternalEntityId FROM EntityRecords WHERE Id = ?",
+                recordId).SingleOrDefault();
             if (record is null ||
                 record.WorkspaceId != _workspaceContext.WorkspaceId ||
                 record.ExternalEntityId != client.Id)
@@ -49,43 +57,47 @@ public sealed class SqliteClientDetailsPersistenceService(
             client.WorkspaceId = existingClient.WorkspaceId;
             client.CreatedAt = existingClient.CreatedAt;
             client.UpdatedAt = DateTime.UtcNow;
-            if (connection.Update(client) != 1)
+            if (connection.Update(ClientMapper.ToRow(client)) != 1)
             {
                 throw new InvalidOperationException("La mise à jour du client n’a modifié aucune ligne SQLite.");
             }
 
             foreach (var (fieldDefinitionId, valueJson) in fieldValues)
             {
-                var field = connection.Find<FieldDefinition>(fieldDefinitionId);
-                var block = field is null ? null : connection.Find<BlockDefinition>(field.BlockDefinitionId);
-                var template = block is null ? null : connection.Find<EntityTemplate>(block.TemplateId);
-                if (template is null ||
-                    template.WorkspaceId != _workspaceContext.WorkspaceId ||
-                    template.Id != record.TemplateId)
+                var fieldExists = connection.ExecuteScalar<int>(
+                    "SELECT COUNT(*) FROM FieldDefinitions f " +
+                    "INNER JOIN BlockDefinitions b ON b.Id = f.BlockDefinitionId " +
+                    "INNER JOIN EntityTemplates t ON t.Id = b.TemplateId " +
+                    "WHERE f.Id = ? AND t.Id = ? AND t.WorkspaceId = ?",
+                    fieldDefinitionId,
+                    record.TemplateId,
+                    _workspaceContext.WorkspaceId);
+                if (fieldExists != 1)
                 {
                     throw new InvalidOperationException("La fiche ou l’un de ses champs n’existe pas dans l’espace actif.");
                 }
 
-                var existingValue = connection.Table<FieldValue>()
-                    .Where(item => item.EntityRecordId == recordId && item.FieldDefinitionId == fieldDefinitionId)
-                    .FirstOrDefault();
+                var existingValue = connection.Query<FieldValueReference>(
+                    "SELECT Id FROM FieldValues WHERE EntityRecordId = ? AND FieldDefinitionId = ? ORDER BY UpdatedAt DESC LIMIT 1",
+                    recordId,
+                    fieldDefinitionId).FirstOrDefault();
+                var now = DateTime.UtcNow;
                 if (existingValue is null)
                 {
-                    connection.Insert(new FieldValue
-                    {
-                        Id = Guid.NewGuid(),
-                        EntityRecordId = recordId,
-                        FieldDefinitionId = fieldDefinitionId,
-                        ValueJson = valueJson,
-                        UpdatedAt = DateTime.UtcNow
-                    });
+                    connection.Execute(
+                        "INSERT INTO FieldValues (Id, EntityRecordId, FieldDefinitionId, ValueJson, UpdatedAt) VALUES (?, ?, ?, ?, ?)",
+                        Guid.NewGuid(),
+                        recordId,
+                        fieldDefinitionId,
+                        valueJson,
+                        now);
                 }
                 else
                 {
                     var updated = connection.Execute(
                         "UPDATE FieldValues SET ValueJson = ?, UpdatedAt = ? WHERE Id = ? AND EntityRecordId = ? AND FieldDefinitionId = ?",
                         valueJson,
-                        DateTime.UtcNow,
+                        now,
                         existingValue.Id,
                         recordId,
                         fieldDefinitionId);
@@ -96,14 +108,31 @@ public sealed class SqliteClientDetailsPersistenceService(
                 }
             }
 
-            record.UpdatedAt = DateTime.UtcNow;
-            connection.Update(record);
+            var recordUpdated = connection.Execute(
+                "UPDATE EntityRecords SET UpdatedAt = ? WHERE Id = ? AND WorkspaceId = ? AND ExternalEntityId = ?",
+                DateTime.UtcNow,
+                recordId,
+                _workspaceContext.WorkspaceId,
+                client.Id);
+            if (recordUpdated != 1)
+            {
+                throw new InvalidOperationException("La mise à jour de la fiche dynamique n’a modifié aucune ligne SQLite.");
+            }
         }, cancellationToken);
 
-        var workspaceClients = await _database.ReadAsync(connection => connection.Table<Client>()
-            .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
-            .ToListAsync(), cancellationToken);
-        await _clientBackupService.RegenerateAsync(workspaceClients, cancellationToken);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
+
+    private sealed class EntityRecordReference
+    {
+        public Guid Id { get; set; }
+        public Guid WorkspaceId { get; set; }
+        public Guid TemplateId { get; set; }
+        public Guid ExternalEntityId { get; set; }
+    }
+
+    private sealed class FieldValueReference
+    {
+        public Guid Id { get; set; }
     }
 }

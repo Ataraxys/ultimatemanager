@@ -2,13 +2,19 @@ using System.IO.Compression;
 using System.Text.Json;
 using SQLite;
 using UltimateManager.Models;
+using UltimateManager.Domain.Meetings;
+using UltimateManager.Infrastructure.Persistence.Mappers;
 using UltimateManager.Models.DynamicForms;
+using UltimateManager.Infrastructure.Persistence.Entities;
+using UltimateManager.Infrastructure.Persistence.Mappers;
+
+using UltimateManager.Infrastructure.Persistence;
 
 namespace UltimateManager.Services;
 
 public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDisposable
 {
-    private const int CurrentFormatVersion = 2;
+    private const int CurrentFormatVersion = 3;
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = true
@@ -17,7 +23,7 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
     private readonly ISqliteDatabase _database;
     private readonly IWorkspaceContext _workspaceContext;
     private readonly IClientBackupService _legacyBackupService;
-    private readonly DynamicFieldValueSerializer _valueSerializer;
+    private readonly IDynamicFieldValueSerializer _valueSerializer;
     private readonly Lazy<Task> _initializationTask;
     private readonly SemaphoreSlim _backupLock = new(1, 1);
 
@@ -25,7 +31,7 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         ISqliteDatabase database,
         IWorkspaceContext workspaceContext,
         IClientBackupService legacyBackupService,
-        DynamicFieldValueSerializer valueSerializer)
+        IDynamicFieldValueSerializer valueSerializer)
     {
         _database = database;
         _workspaceContext = workspaceContext;
@@ -49,12 +55,14 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
             {
                 var workspace = await connection.FindAsync<Workspace>(_workspaceContext.WorkspaceId)
                     ?? throw new InvalidOperationException("L’espace de travail est introuvable.");
-                var meetings = await connection.Table<Meeting>()
+                var meetingRows = await connection.Table<MeetingRow>()
                     .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
                     .ToListAsync();
-                var clients = await connection.Table<Client>()
+                var meetings = meetingRows.Select(MeetingMapper.ToDomain).ToList();
+                var clientRows = await connection.Table<ClientRow>()
                     .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
                     .ToListAsync();
+                var clients = clientRows.Select(ClientMapper.ToDomain).ToList();
                 var templates = await connection.Table<EntityTemplate>()
                     .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
                     .ToListAsync();
@@ -200,7 +208,7 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         {
             await connection.CreateTableAsync<BlockTemplate>();
             await connection.CreateTableAsync<BlockTemplateField>();
-            await connection.CreateTableAsync<Meeting>();
+            await connection.CreateTableAsync<MeetingRow>();
         });
     }
 

@@ -16,9 +16,19 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
 
     public async void ApplyQueryAttributes(IDictionary<string, object> query)
     {
-        if (query.TryGetValue("id", out var value) && Guid.TryParse(value?.ToString(), out var id))
+        if (!query.TryGetValue("id", out var value) || !Guid.TryParse(value?.ToString(), out var id))
+        {
+            return;
+        }
+
+        try
         {
             await _viewModel.LoadAsync(id);
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Ouverture du modèle impossible", exception.Message, "OK");
+            await Shell.Current.GoToAsync("..");
         }
     }
 
@@ -49,7 +59,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         var selected = await DisplayActionSheetAsync("Type de l’élément", "Annuler", null, fieldTypes.Keys.ToArray());
         if (selected is not null && fieldTypes.TryGetValue(selected, out var fieldType))
         {
-            await _viewModel.ChangeFieldTypeAsync(field, fieldType);
+            await ExecuteSafelyAsync(() => _viewModel.ChangeFieldTypeAsync(field, fieldType), "Modification impossible");
         }
     }
 
@@ -82,11 +92,14 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
     {
         if (sender is Button { BindingContext: TemplateFieldEditorItem field } && FindParentBlock(field) is { } block)
         {
-            await _viewModel.MoveFieldAsync(field, block, 1);
+            await ExecuteSafelyAsync(() => _viewModel.MoveFieldAsync(field, block, 1), "Déplacement impossible");
         }
     }
 
-    private async void OnAddBlockClicked(object? sender, EventArgs e)
+    private async void OnAddBlockClicked(object? sender, EventArgs e) =>
+        await ExecuteSafelyAsync(AddBlockCoreAsync, "Ajout du bloc impossible");
+
+    private async Task AddBlockCoreAsync()
     {
         var action = await DisplayActionSheetAsync(
             "Ajouter un bloc",
@@ -151,41 +164,48 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
 
     private async void OnAddFieldClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: TemplateBlockEditorItem block })
+        try
         {
-            return;
-        }
+            if (sender is not Button { BindingContext: TemplateBlockEditorItem block })
+            {
+                return;
+            }
 
-        var fieldTypes = new Dictionary<string, FieldType>
-        {
-            ["Texte court"] = FieldType.ShortText,
-            ["Texte long"] = FieldType.LongText,
-            ["Nombre"] = FieldType.Number,
-            ["Date"] = FieldType.Date,
-            ["Téléphone"] = FieldType.Phone,
-            ["Adresse"] = FieldType.Address,
-            ["Coordonnées GPS"] = FieldType.GeoPoint,
-            ["Agenda / rendez-vous"] = FieldType.Meetings,
-            ["Email"] = FieldType.Email,
-            ["URL"] = FieldType.Url,
-            ["Case à cocher"] = FieldType.Checkbox,
-            ["Liste déroulante"] = FieldType.Dropdown,
-            ["Commentaire"] = FieldType.Comment,
-            ["Document"] = FieldType.Document
-        };
-        var selected = await DisplayActionSheetAsync("Type d’élément", "Annuler", null, fieldTypes.Keys.ToArray());
-        if (selected is null || !fieldTypes.TryGetValue(selected, out var fieldType))
-        {
-            return;
-        }
+            var fieldTypes = new Dictionary<string, FieldType>
+            {
+                ["Texte court"] = FieldType.ShortText,
+                ["Texte long"] = FieldType.LongText,
+                ["Nombre"] = FieldType.Number,
+                ["Date"] = FieldType.Date,
+                ["Téléphone"] = FieldType.Phone,
+                ["Adresse"] = FieldType.Address,
+                ["Coordonnées GPS"] = FieldType.GeoPoint,
+                ["Agenda / rendez-vous"] = FieldType.Meetings,
+                ["Email"] = FieldType.Email,
+                ["URL"] = FieldType.Url,
+                ["Case à cocher"] = FieldType.Checkbox,
+                ["Liste déroulante"] = FieldType.Dropdown,
+                ["Commentaire"] = FieldType.Comment,
+                ["Document"] = FieldType.Document
+            };
+            var selected = await DisplayActionSheetAsync("Type d’élément", "Annuler", null, fieldTypes.Keys.ToArray());
+            if (selected is null || !fieldTypes.TryGetValue(selected, out var fieldType))
+            {
+                return;
+            }
 
-        var label = await DisplayPromptAsync("Nouvel élément", "Libellé facultatif", "Ajouter", "Annuler");
-        if (label is null)
-        {
-            return;
-        }
+            var label = await DisplayPromptAsync("Nouvel élément", "Libellé facultatif", "Ajouter", "Annuler");
+            if (label is null)
+            {
+                return;
+            }
 
-        await _viewModel.AddFieldAsync(block, label, fieldType);
+            await _viewModel.AddFieldAsync(block, label, fieldType);
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Ajout impossible", exception.Message, "OK");
+        }
     }
 
     private async void OnBlockNameCompleted(object? sender, EventArgs e)
@@ -220,7 +240,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
     private async void OnFieldRequiredToggled(object? sender, ToggledEventArgs e)
     {
         if (sender is Switch { BindingContext: TemplateFieldEditorItem field } && field.IsRequired != e.Value)
-            await _viewModel.UpdateFieldRequiredAsync(field, e.Value);
+            await ExecuteSafelyAsync(() => _viewModel.UpdateFieldRequiredAsync(field, e.Value), "Modification impossible");
     }
 
     private async void OnFieldNameCompleted(object? sender, EventArgs e)
@@ -240,17 +260,32 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
     }
 
     private Task RenameBlockAsync(TemplateBlockEditorItem block) =>
-        _viewModel.RenameBlockAsync(block, block.Name);
+        ExecuteSafelyAsync(() => _viewModel.RenameBlockAsync(block, block.Name), "Renommage impossible");
 
     private Task RenameFieldAsync(TemplateFieldEditorItem field) =>
-        _viewModel.RenameFieldAsync(field, field.Label);
+        ExecuteSafelyAsync(() => _viewModel.RenameFieldAsync(field, field.Label), "Renommage impossible");
+
+    private async Task ExecuteSafelyAsync(Func<Task> operation, string title)
+    {
+        try
+        {
+            await operation();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync(title, exception.Message, "OK");
+        }
+    }
 
     private async void OnDeleteBlockClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: TemplateBlockEditorItem block } &&
             await DisplayAlertAsync("Supprimer le bloc", $"Supprimer « {block.Name} » ?", "Supprimer", "Annuler"))
         {
-            await _viewModel.DeleteBlockAsync(block);
+            await ExecuteSafelyAsync(() => _viewModel.DeleteBlockAsync(block), "Suppression impossible");
         }
     }
 
@@ -264,7 +299,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         var block = FindParentBlock(field);
         if (block is not null && await DisplayAlertAsync("Supprimer l’élément", $"Supprimer « {field.Label} » ?", "Supprimer", "Annuler"))
         {
-            await _viewModel.DeleteFieldAsync(field, block);
+            await ExecuteSafelyAsync(() => _viewModel.DeleteFieldAsync(field, block), "Suppression impossible");
         }
     }
 
@@ -275,7 +310,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
     {
         if (sender is Button { BindingContext: TemplateBlockEditorItem block })
         {
-            await _viewModel.MoveBlockAsync(block, offset);
+            await ExecuteSafelyAsync(() => _viewModel.MoveBlockAsync(block, offset), "Déplacement impossible");
         }
     }
 
@@ -283,7 +318,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
     {
         if (sender is Button { BindingContext: TemplateFieldEditorItem field } && FindParentBlock(field) is { } block)
         {
-            await _viewModel.MoveFieldAsync(field, block, -1);
+            await ExecuteSafelyAsync(() => _viewModel.MoveFieldAsync(field, block, -1), "Déplacement impossible");
         }
     }
 

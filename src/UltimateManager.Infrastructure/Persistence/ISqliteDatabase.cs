@@ -1,6 +1,6 @@
 using SQLite;
 
-namespace UltimateManager.Services;
+namespace UltimateManager.Infrastructure.Persistence;
 
 /// <summary>
 /// Point d'accès technique centralisé à une base SQLite.

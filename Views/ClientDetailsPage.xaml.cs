@@ -177,24 +177,31 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
 
     private async void OnPickDocumentClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
+        try
         {
-            return;
-        }
+            if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
+            {
+                return;
+            }
 
-        var file = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Sélectionner un document" });
-        if (file is null)
+            var file = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Sélectionner un document" });
+            if (file is null)
+            {
+                return;
+            }
+
+            var documentsDirectory = Path.Combine(FileSystem.AppDataDirectory, "documents");
+            Directory.CreateDirectory(documentsDirectory);
+            var destination = Path.Combine(documentsDirectory, $"{Guid.NewGuid()}_{Path.GetFileName(file.FileName)}");
+            await using var source = await file.OpenReadAsync();
+            await using var target = File.Create(destination);
+            await source.CopyToAsync(target);
+            field.DocumentPath = destination;
+        }
+        catch (Exception exception)
         {
-            return;
+            await DisplayAlertAsync("Ajout du document impossible", exception.Message, "OK");
         }
-
-        var documentsDirectory = Path.Combine(FileSystem.AppDataDirectory, "documents");
-        Directory.CreateDirectory(documentsDirectory);
-        var destination = Path.Combine(documentsDirectory, $"{Guid.NewGuid()}_{file.FileName}");
-        await using var source = await file.OpenReadAsync();
-        await using var target = File.Create(destination);
-        await source.CopyToAsync(target);
-        field.DocumentPath = destination;
     }
 
     private async void OnAddMeetingClicked(object? sender, EventArgs e) =>
@@ -202,7 +209,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
 
     private async void OnMeetingClicked(object? sender, EventArgs e)
     {
-        if (sender is Button { BindingContext: UltimateManager.Models.Meeting meeting })
+        if (sender is Button { BindingContext: Meeting meeting })
             await OpenMeetingEditorAsync(meeting.Id);
     }
 
@@ -229,7 +236,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
             return;
         }
 
-        var service = App.Services.GetRequiredService<Services.IClientService>();
+        var service = App.Services.GetRequiredService<IClientService>();
         await service.DeleteAsync(_clientId);
         await Shell.Current.GoToAsync("..");
     }
