@@ -54,7 +54,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
             }
 
-            var clientService = App.Services.GetRequiredService<Services.IClientService>();
+            var clientService = App.Services.GetRequiredService<IClientService>();
             var client = await clientService.GetByIdAsync(id);
             _viewModel.Load(client, structureEditing);
             await _viewModel.LoadTemplateSelectionAsync(id);
@@ -436,7 +436,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 }
             }
 
-            await App.Services.GetRequiredService<Services.IAutomaticBackupService>().SaveAfterChangeAsync();
+            await App.Services.GetRequiredService<IAutomaticBackupService>().SaveAfterChangeAsync();
 
             if (isNewClient)
             {
