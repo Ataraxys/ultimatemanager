@@ -18,6 +18,8 @@
 	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\Entities\Workspace.cs" Link="Production\Workspace.cs" />
 	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\Entities\ClientRow.cs" Link="Production\ClientRow.cs" />
 	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\Mappers\ClientMapper.cs" Link="Production\ClientMapper.cs" />
+	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\Entities\MeetingRow.cs" Link="Production\MeetingRow.cs" />
+	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\Mappers\MeetingMapper.cs" Link="Production\MeetingMapper.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\Clients\IClientService.cs" Link="Production\IClientService.cs" />
 	<Compile Include="..\..\Services\IClientBackupService.cs" Link="Production\IClientBackupService.cs" />
 	<Compile Include="..\..\Services\CompleteBackupService.cs" Link="Production\CompleteBackupService.cs" />
@@ -26,9 +28,9 @@
 	<Compile Include="..\..\src\UltimateManager.Application\Clients\IClientDetailsPersistenceService.cs" Link="Production\IClientDetailsPersistenceService.cs" />
 	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\SqliteClientDetailsPersistenceService.cs" Link="Production\SqliteClientDetailsPersistenceService.cs" />
 	<Compile Include="..\..\src\UltimateManager.Domain\Clients\Client.cs" Link="Production\Client.cs" />
-	<Compile Include="..\..\Models\Meeting.cs" Link="Production\Meeting.cs" />
-	<Compile Include="..\..\Services\IMeetingService.cs" Link="Production\IMeetingService.cs" />
-	<Compile Include="..\..\Services\SqliteMeetingService.cs" Link="Production\SqliteMeetingService.cs" />
+	<Compile Include="..\..\src\UltimateManager.Domain\Meetings\Meeting.cs" Link="Production\Meeting.cs" />
+	<Compile Include="..\..\src\UltimateManager.Application\Meetings\IMeetingService.cs" Link="Production\IMeetingService.cs" />
+	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\SqliteMeetingService.cs" Link="Production\SqliteMeetingService.cs" />
 	<Compile Include="..\..\src\UltimateManager.Domain\DynamicForms\FieldType.cs" Link="Production\FieldType.cs" />
 	<Compile Include="..\..\src\UltimateManager.Domain\ValueObjects\ValueObjects.cs" Link="Production\ValueObjects.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\Serialization\IDynamicFieldValueSerializer.cs" Link="Production\IDynamicFieldValueSerializer.cs" />
