@@ -8,7 +8,6 @@ public enum MeetingStatus
     Cancelled
 }
 
-[Table("Meetings")]
 public sealed class Meeting
 {
     public Guid Id { get; set; }
