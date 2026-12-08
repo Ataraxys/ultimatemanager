@@ -35,11 +35,11 @@ Les flèches représentent les dépendances de compilation. Les adaptateurs dép
 ## État réel de l'extraction
 
 - Les projets Domain, Application et Infrastructure sont créés, référencés et utilisés par le build MAUI.
-- Domain contient les Value Objects `TextValue`, `AddressValue`, `PhoneNumberValue`, `GeoPointValue`, `CommentValue`, `DocumentValue`, l'enum `FieldType` et l'agrégat `Client`.
-- Application contient les ports workspace, sélection cartographique, sérialisation des valeurs dynamiques, opérations Client et sauvegarde de snapshot.
-- Infrastructure contient le coordinateur SQLite, l'accès bas niveau, le workspace local, les lignes SQLite Client/Workspace, le mapping Client et les adaptateurs de sérialisation et de lecture/écriture des contacts.
+- Domain contient les Value Objects `TextValue`, `AddressValue`, `PhoneNumberValue`, `GeoPointValue`, `CommentValue`, `DocumentValue`, l'enum `FieldType` et les agrégats `Client` et `Meeting`.
+- Application contient les ports workspace, sélection cartographique, sérialisation des valeurs dynamiques, opérations Client, agenda et sauvegarde de snapshot.
+- Infrastructure contient le coordinateur SQLite, l'accès bas niveau, le workspace local, les lignes SQLite Client/Workspace/Meeting, les mappings Client/Meeting et les adaptateurs de sérialisation, de contacts et d'agenda.
 - Le modèle SQLite Client a été séparé du domaine sans renommer la table `Clients` ni changer ses colonnes. Les sauvegardes JSON conservent les noms de propriétés historiques.
-- Les services dynamiques, les modèles SQLite de formulaires, les rendez-vous, la sauvegarde complète et plusieurs adaptateurs MAUI restent à extraire. La séparation n'est donc pas achevée.
+- Le port et l'adaptateur SQLite des rendez-vous ont été extraits. Les services dynamiques, les modèles SQLite de formulaires, la sauvegarde complète et plusieurs adaptateurs MAUI restent à extraire. La séparation n'est donc pas achevée.
 - Aucune migration destructive ni modification du schéma utilisateur n'a été introduite par l'extraction Client. Les migrations existantes restent rétrocompatibles.
 
 ## Choix technologique des bases
