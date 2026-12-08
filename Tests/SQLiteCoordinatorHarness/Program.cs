@@ -1887,7 +1887,7 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
                      () => seed.CreateTable<EntityTemplate>(), () => seed.CreateTable<BlockDefinition>(),
                      () => seed.CreateTable<FieldDefinition>(), () => seed.CreateTable<EntityRecord>(),
                      () => seed.CreateTable<BlockInstance>(), () => seed.CreateTable<FieldValue>(),
-                     () => seed.CreateTable<Meeting>()
+                     () => seed.CreateTable<MeetingRow>()
                  })
             {
                 table();
@@ -1946,7 +1946,7 @@ static void InsertBackupWorkspaceData(SQLite.SQLiteConnection connection, Guid w
     var field = new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = block.Id, Label = "Valeur", FieldType = FieldType.ShortText };
     var record = new EntityRecord { Id = Guid.NewGuid(), WorkspaceId = workspaceId, TemplateId = template.Id, ExternalEntityId = client.Id, CreatedAt = now, UpdatedAt = now };
     connection.Insert(ClientMapper.ToRow(client));
-    connection.Insert(new Meeting
+    connection.Insert(MeetingMapper.ToRow(new Meeting
     {
         Id = Guid.NewGuid(),
         WorkspaceId = workspaceId,
@@ -1956,7 +1956,7 @@ static void InsertBackupWorkspaceData(SQLite.SQLiteConnection connection, Guid w
         EndAt = now.AddHours(2),
         CreatedAt = now,
         UpdatedAt = now
-    });
+    }));
     connection.Insert(template);
     connection.Insert(block);
     connection.Insert(field);
