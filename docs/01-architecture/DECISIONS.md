@@ -70,6 +70,15 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - Périmètre des fonctions cloud selon les offres commerciales.
 
 
+
+## Stabilisation des latences et de la réactivité
+
+- La recherche de contacts attend 250 ms après la dernière frappe et annule la requête précédente lorsqu'une nouvelle recherche la remplace.
+- Les sauvegardes automatiques sont regroupées après 2 secondes sans nouvelle modification et exécutées hors du parcours bloquant de sauvegarde utilisateur.
+- Les champs dynamiques utilisent un identifiant métier stable `LogicalId`, indépendant du libellé et de l'identifiant de ligne ; les libellés vides ou modifiés ne font donc plus disparaître les valeurs lors des rechargements ou propagations.
+- Les chargements de formulaires regroupent les définitions et valeurs par identifiant pour éviter les recherches répétées champ par champ.
+- Le harness de régression couvre maintenant 73 scénarios, dont les migrations d'identité logique, les chargements concurrents, les sauvegardes et les opérations Agenda. Ces tests vérifient la non-régression fonctionnelle ; ils ne remplacent pas encore un benchmark chronométré ni un profilage sur téléphone.
+
 ## Agenda, calendrier et rappels locaux
 
 - L'agenda s'ouvre sur une vue mensuelle en calendrier; les jours contenant des rendez-vous sont marqués et la sélection d'un jour affiche sa liste.
