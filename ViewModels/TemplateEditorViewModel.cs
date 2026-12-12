@@ -42,7 +42,7 @@ public sealed class TemplateEditorViewModel(
             Template = new EntityTemplate
             {
                 Id = template.Id,
-                WorkspaceId = Guid.Empty,
+                WorkspaceId = template.WorkspaceId,
                 OwnerClientId = template.OwnerClientId,
                 IsReusable = template.IsReusable,
                 IsSystem = template.IsSystem,
