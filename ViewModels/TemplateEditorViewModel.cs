@@ -208,7 +208,7 @@ public sealed class TemplateEditorViewModel(
 
         field.Model.OptionsJson = JsonSerializer.Serialize(options);
         field.OptionsText = string.Join("; ", options);
-        await _formService.UpdateFieldAsync(field.Model, cancellationToken);
+        await _formCommands.UpdateFieldAsync(field.Id, field.Label, field.FieldType, field.DisplayOrder, field.Model.OptionsJson, cancellationToken);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
@@ -223,7 +223,7 @@ public sealed class TemplateEditorViewModel(
     public async Task RenameFieldAsync(TemplateFieldEditorItem field, string label, CancellationToken cancellationToken = default)
     {
         field.Label = label.Trim();
-        await _formService.UpdateFieldAsync(field.Model, cancellationToken);
+        await _formCommands.UpdateFieldAsync(field.Id, field.Label, field.FieldType, field.DisplayOrder, field.Model.OptionsJson, cancellationToken);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
