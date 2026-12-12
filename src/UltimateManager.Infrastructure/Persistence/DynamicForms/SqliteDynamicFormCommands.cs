@@ -5,6 +5,7 @@ using UltimateManager.Domain.ValueObjects;
 using UltimateManager.Domain.DynamicForms;
 using UltimateManager.Application.DynamicForms;
 using UltimateManager.Application.Workspaces;
+using UltimateManager.Infrastructure.Persistence.Entities;
 using UltimateManager.Infrastructure.Persistence.Entities.DynamicForms;
 
 namespace UltimateManager.Infrastructure.Persistence.DynamicForms;
@@ -655,6 +656,240 @@ public sealed class SqliteDynamicFormCommands : IDynamicFormCommands
         var item = items[currentIndex];
         items.RemoveAt(currentIndex);
         items.Insert(targetIndex, item);
+    }
+
+
+    public async Task<int> ApplyTemplateToClientsAsync(
+        Guid templateId,
+        IReadOnlyCollection<Guid>? clientIds = null,
+        CancellationToken cancellationToken = default)
+    {
+        await _schemaInitializer.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+        var selectedIds = clientIds?.Where(id => id != Guid.Empty).ToHashSet();
+        if (selectedIds is { Count: 0 })
+            return 0;
+
+        var updatedCount = 0;
+        await _database.ExecuteTransactionAsync(connection =>
+        {
+            var source = connection.Find<DynamicTemplateRow>(templateId);
+            if (source is null || source.WorkspaceId != workspaceId)
+                throw new InvalidOperationException("Le modèle sélectionné n’existe pas dans cet espace de travail.");
+            if (source.OwnerClientId is not null || (!source.IsReusable && !source.IsSystem))
+                throw new InvalidOperationException("Seuls les modèles réutilisables peuvent être propagés.");
+            if (!string.Equals(source.EntityType, "Client", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Seuls les modèles de type Client peuvent être propagés.");
+
+            var clients = connection.Table<ClientRow>()
+                .Where(client => client.WorkspaceId == workspaceId)
+                .ToList()
+                .Where(client => selectedIds is null || selectedIds.Contains(client.Id))
+                .ToList();
+            if (selectedIds is not null && clients.Count != selectedIds.Count)
+                throw new InvalidOperationException("Un ou plusieurs contacts sélectionnés sont introuvables dans cet espace de travail.");
+
+            var sourceBlocks = connection.Table<DynamicBlockRow>()
+                .Where(block => block.TemplateId == source.Id)
+                .OrderBy(block => block.DisplayOrder)
+                .ToList();
+            var sourceFields = sourceBlocks
+                .SelectMany(block => connection.Table<DynamicFieldRow>()
+                    .Where(field => field.BlockDefinitionId == block.Id)
+                    .OrderBy(field => field.DisplayOrder).ToList())
+                .ToList();
+            var sourceLogicalCounts = sourceFields.Where(field => field.LogicalId != Guid.Empty)
+                .GroupBy(field => field.LogicalId).ToDictionary(group => group.Key, group => group.Count());
+            var sourceLegacyCounts = sourceFields
+                .GroupBy(field => (field.FieldType, Label: field.Label.Trim().ToUpperInvariant()))
+                .ToDictionary(group => group.Key, group => group.Count());
+
+            foreach (var client in clients)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var records = connection.Table<DynamicRecordRow>()
+                    .Where(record => record.WorkspaceId == workspaceId &&
+                                     record.ExternalEntityId == client.Id &&
+                                     record.EntityType == "Client")
+                    .ToList();
+                if (records.Count > 1)
+                    throw new InvalidOperationException($"Le contact {client.Id} possède plusieurs fiches dynamiques. Propagation annulée pour protéger ses données.");
+
+                var oldRecord = records.SingleOrDefault();
+                DynamicTemplateRow? oldTemplate = null;
+                List<DynamicFieldRow> oldFields = [];
+                List<DynamicFieldValueRow> oldValues = [];
+                if (oldRecord is not null)
+                {
+                    oldTemplate = connection.Find<DynamicTemplateRow>(oldRecord.TemplateId);
+                    if (oldTemplate is null || oldTemplate.WorkspaceId != workspaceId)
+                        throw new InvalidOperationException($"Le modèle actuel du contact {client.Id} est invalide ou appartient à un autre espace.");
+                    var oldBlocks = connection.Table<DynamicBlockRow>()
+                        .Where(block => block.TemplateId == oldTemplate.Id).ToList();
+                    oldFields = oldBlocks.SelectMany(block => connection.Table<DynamicFieldRow>()
+                        .Where(field => field.BlockDefinitionId == block.Id).ToList()).ToList();
+                    oldValues = connection.Table<DynamicFieldValueRow>()
+                        .Where(value => value.EntityRecordId == oldRecord.Id).ToList();
+                }
+
+                var latestValues = oldValues
+                    .GroupBy(value => value.FieldDefinitionId)
+                    .ToDictionary(group => group.Key,
+                        group => group.OrderByDescending(value => value.UpdatedAt).ThenBy(value => value.Id).First());
+                var oldFieldById = oldFields.ToDictionary(field => field.Id);
+                var oldByLogical = oldFields.Where(field => field.LogicalId != Guid.Empty)
+                    .GroupBy(field => field.LogicalId)
+                    .Where(group => group.Count() == 1)
+                    .ToDictionary(group => group.Key, group => group.Single());
+                var oldLegacyCounts = oldFields
+                    .GroupBy(field => (field.FieldType, Label: field.Label.Trim().ToUpperInvariant()))
+                    .ToDictionary(group => group.Key, group => group.Count());
+                var oldByLegacy = oldFields
+                    .Where(field => oldLegacyCounts[(field.FieldType, field.Label.Trim().ToUpperInvariant())] == 1)
+                    .ToDictionary(field => (field.FieldType, Label: field.Label.Trim().ToUpperInvariant()));
+                var mappedOldFieldIds = new HashSet<Guid>();
+                var valuesToCopy = new Dictionary<Guid, string>();
+
+                foreach (var targetField in sourceFields)
+                {
+                    DynamicFieldRow? matched = null;
+                    if (targetField.LogicalId != Guid.Empty &&
+                        sourceLogicalCounts.GetValueOrDefault(targetField.LogicalId) == 1)
+                        oldByLogical.TryGetValue(targetField.LogicalId, out matched);
+
+                    var key = (targetField.FieldType, Label: targetField.Label.Trim().ToUpperInvariant());
+                    if (matched is null &&
+                        sourceLegacyCounts.GetValueOrDefault(key) == 1 &&
+                        oldLegacyCounts.GetValueOrDefault(key) == 1)
+                        oldByLegacy.TryGetValue(key, out matched);
+
+                    if (matched is not null && latestValues.TryGetValue(matched.Id, out var existingValue))
+                    {
+                        valuesToCopy[targetField.Id] = existingValue.ValueJson;
+                        mappedOldFieldIds.Add(matched.Id);
+                    }
+                }
+
+                // Do not discard any populated value that could not be matched safely.
+                foreach (var oldField in oldFields)
+                {
+                    if (latestValues.TryGetValue(oldField.Id, out var value) &&
+                        !string.IsNullOrWhiteSpace(value.ValueJson) &&
+                        !mappedOldFieldIds.Contains(oldField.Id))
+                        throw new InvalidOperationException(
+                            $"Propagation annulée : une valeur du contact {client.Id} ne peut pas être associée sans ambiguïté au nouveau modèle (champ « {oldField.Label} »).");
+                }
+
+                var replacement = new DynamicTemplateRow
+                {
+                    Id = Guid.NewGuid(), WorkspaceId = workspaceId, OwnerClientId = client.Id,
+                    IsReusable = false, IsSystem = false,
+                    Name = $"Fiche de {client.Id:N}", EntityType = "Client",
+                    CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
+                };
+                connection.Insert(replacement);
+
+                var clonedFields = new List<(DynamicFieldRow Field, DynamicBlockRow Block)>();
+                foreach (var sourceBlock in sourceBlocks)
+                {
+                    var newBlock = new DynamicBlockRow
+                    {
+                        Id = Guid.NewGuid(), TemplateId = replacement.Id,
+                        Name = sourceBlock.Name, DisplayOrder = sourceBlock.DisplayOrder
+                    };
+                    connection.Insert(newBlock);
+                    foreach (var sourceField in sourceFields.Where(field => field.BlockDefinitionId == sourceBlock.Id))
+                    {
+                        var newField = new DynamicFieldRow
+                        {
+                            Id = Guid.NewGuid(), LogicalId = sourceField.LogicalId,
+                            BlockDefinitionId = newBlock.Id, Label = sourceField.Label,
+                            FieldType = sourceField.FieldType, DisplayOrder = sourceField.DisplayOrder,
+                            OptionsJson = sourceField.OptionsJson
+                        };
+                        connection.Insert(newField);
+                        clonedFields.Add((newField, newBlock));
+                    }
+                }
+
+                var now = DateTime.UtcNow;
+                var record = oldRecord ?? new DynamicRecordRow
+                {
+                    Id = Guid.NewGuid(), WorkspaceId = workspaceId,
+                    ExternalEntityId = client.Id, EntityType = "Client", CreatedAt = now
+                };
+                record.TemplateId = replacement.Id;
+                record.EntityType = "Client";
+                record.UpdatedAt = now;
+                if (oldRecord is null)
+                    connection.Insert(record);
+                else
+                    connection.Update(record);
+
+                connection.Execute("DELETE FROM BlockInstances WHERE EntityRecordId = ?", record.Id);
+                foreach (var block in connection.Table<DynamicBlockRow>()
+                    .Where(block => block.TemplateId == replacement.Id).OrderBy(block => block.DisplayOrder).ToList())
+                {
+                    connection.Insert(new DynamicBlockInstanceRow
+                    {
+                        Id = Guid.NewGuid(), EntityRecordId = record.Id,
+                        BlockDefinitionId = block.Id, Name = block.Name, DisplayOrder = block.DisplayOrder
+                    });
+                }
+
+                // Retain legacy Client columns as a one-time migration source for contacts
+                // that never had a dynamic record or whose old form did not contain these fields.
+                foreach (var (field, _) in clonedFields)
+                {
+                    var valueJson = valuesToCopy.GetValueOrDefault(field.Id);
+                    if (string.IsNullOrWhiteSpace(valueJson))
+                    {
+                        valueJson = field.FieldType switch
+                        {
+                            FieldType.Phone when !string.IsNullOrWhiteSpace(client.PhoneNumber) =>
+                                JsonSerializer.Serialize(new PhoneNumberValue { Number = client.PhoneNumber, IsPrimary = true }, new JsonSerializerOptions(JsonSerializerDefaults.Web)),
+                            FieldType.Email when !string.IsNullOrWhiteSpace(client.Email) =>
+                                JsonSerializer.Serialize(new TextValue { Text = client.Email }, new JsonSerializerOptions(JsonSerializerDefaults.Web)),
+                            FieldType.Address when !string.IsNullOrWhiteSpace(client.Address) ||
+                                                   !string.IsNullOrWhiteSpace(client.City) ||
+                                                   !string.IsNullOrWhiteSpace(client.PostalCode) =>
+                                JsonSerializer.Serialize(new AddressValue
+                                {
+                                    Address = string.Join(", ", new[] { client.Address,
+                                        string.Join(" ", new[] { client.PostalCode, client.City }.Where(item => !string.IsNullOrWhiteSpace(item))),
+                                        client.Country }.Where(item => !string.IsNullOrWhiteSpace(item)))
+                                }, new JsonSerializerOptions(JsonSerializerDefaults.Web)),
+                            _ => null
+                        };
+                    }
+                    if (!string.IsNullOrWhiteSpace(valueJson))
+                        connection.Insert(new DynamicFieldValueRow
+                        {
+                            Id = Guid.NewGuid(), EntityRecordId = record.Id,
+                            FieldDefinitionId = field.Id, ValueJson = valueJson, UpdatedAt = now
+                        });
+                }
+
+                if (oldRecord is not null)
+                {
+                    connection.Execute("DELETE FROM FieldValues WHERE EntityRecordId = ?", oldRecord.Id);
+                    if (oldTemplate!.OwnerClientId is not null &&
+                        !connection.Table<DynamicRecordRow>().Any(item => item.TemplateId == oldTemplate.Id))
+                    {
+                        var oldBlocks = connection.Table<DynamicBlockRow>()
+                            .Where(block => block.TemplateId == oldTemplate.Id).ToList();
+                        foreach (var oldBlock in oldBlocks)
+                        {
+                            connection.Execute("DELETE FROM FieldDefinitions WHERE BlockDefinitionId = ?", oldBlock.Id);
+                            connection.Delete(oldBlock);
+                        }
+                        connection.Delete(oldTemplate);
+                    }
+                }
+                updatedCount++;
+            }
+        }, cancellationToken);
+        return updatedCount;
     }
 
     public async Task<Guid> CreateRecordAsync(
