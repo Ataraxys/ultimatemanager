@@ -898,7 +898,7 @@ public sealed class ClientDynamicRecordViewModel(
             return;
         }
 
-        if (_formCommands is null)
+        if (_formCommands is null || _formQueries is null)
         {
             var legacyTemplate = await _formService.GetTemplateAsync(_templateId, cancellationToken)
                 ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
@@ -927,13 +927,13 @@ public sealed class ClientDynamicRecordViewModel(
                 var block = template.Blocks.FirstOrDefault(item => item.Id == blockItem.BlockDefinitionId);
                 if (block is null) continue;
                 await _formCommands.UpdateBlockAsync(block.Id, blockItem.Name.Trim(),
-                    blockItem.Fields.Count >= 0 ? block.DisplayOrder : block.DisplayOrder, cancellationToken);
+                    Blocks.IndexOf(blockItem), cancellationToken);
                 foreach (var fieldItem in blockItem.Fields)
                 {
                     var field = block.Fields.FirstOrDefault(item => item.Id == fieldItem.Id);
                     if (field is null) continue;
-                    await _formCommands.UpdateFieldAsync(field.Id, fieldItem.Label.Trim(), field.FieldType,
-                        field.DisplayOrder, field.OptionsJson, cancellationToken);
+                    await _formCommands.UpdateFieldAsync(field.Id, fieldItem.Label.Trim(), fieldItem.FieldType,
+                        blockItem.Fields.IndexOf(fieldItem), fieldItem.Definition.OptionsJson, cancellationToken);
                 }
             }
         }
