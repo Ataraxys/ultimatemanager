@@ -272,3 +272,25 @@ Toutes les conditions suivantes doivent être vraies :
 
 ---
 Ce plan est un document vivant : chaque agent doit le mettre à jour avec des faits vérifiés, pas avec des intentions.
+
+
+## 6 ter. Résultat CI après migration des ViewModels (13/12/2026)
+
+Contrôle du HEAD `d91ec56773fa67286a657d703270a2a8492796d9` :
+- Workflow `49037724711` — **FAILURE**.
+- Job `.NET MAUI Android build` (`150836466721`) : **SUCCESS**.
+- Job `SQLite and dynamic forms regression harness` (`150836466893`) : **FAILURE à la compilation**, avant exécution des 77 scénarios.
+- Cause exacte : appels de constructeurs obsolètes dans `Tests/SQLiteCoordinatorHarness/Program.cs`.
+  - `ClientEditViewModel` : lignes 766, 837 et 1324 — les appels ne fournissent pas `IDynamicFormQueries` et `IDynamicFormCommands` attendus par le constructeur actuel.
+  - `ClientDetailsViewModel` : lignes 911, 972, 1079, 1130, 1225, 1257, 1367, 1450, 1483 et 1511 — les appels ne fournissent pas les ports Application et `IClientDetailsPersistenceService` selon la signature actuelle.
+- Aucun test de régression du harness n'a été exécuté dans ce run ; le résultat Android vert ne valide donc pas les parcours DynamicForms.
+
+### Correctif requis avant de reprendre la migration
+
+1. Adapter les doubles du harness pour implémenter les contrats Application `IDynamicFormQueries` et `IDynamicFormCommands`, ou créer des adaptateurs de test explicites autour des doubles existants.
+2. Adapter les fabriques/helpers de ViewModels du harness afin que les scénarios mémoire restent isolés et que les scénarios d'intégration utilisent les adaptateurs SQLite réels.
+3. Injecter explicitement `IClientDetailsPersistenceService` dans les scénarios `ClientDetailsViewModel`.
+4. Relancer le workflow et traiter les erreurs suivantes jusqu'à obtenir les 77 scénarios exécutés et un résultat sans FAIL.
+5. Ne pas réintroduire de constructeur de compatibilité qui ferait dépendre les ViewModels de production de `IDynamicFormService`.
+
+Le HEAD de référence reste `d91ec56773fa67286a657d703270a2a8492796d9` ; aucun code n'est considéré validé par ce contrôle. La branche `develop` et la PR #9 restent inchangées.
