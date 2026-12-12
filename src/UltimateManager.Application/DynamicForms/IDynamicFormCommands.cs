@@ -34,6 +34,12 @@ public interface IDynamicFormCommands
         string optionsJson,
         CancellationToken cancellationToken = default);
 
+    Task<DynamicTemplateDto> CloneTemplateAsync(
+        Guid sourceTemplateId,
+        string name,
+        bool requireClientOwnedSource = false,
+        CancellationToken cancellationToken = default);
+
     Task<DynamicBlockDto> AddBlockFromTemplateAsync(
         Guid templateId, Guid blockTemplateId, CancellationToken cancellationToken = default);
 
