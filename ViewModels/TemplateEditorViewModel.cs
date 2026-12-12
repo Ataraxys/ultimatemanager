@@ -31,11 +31,45 @@ public sealed class TemplateEditorViewModel(
         string name,
         CancellationToken cancellationToken = default)
     {
-        var template = _isContactTemplate
-            ? await _formService.SaveClientTemplateAsync(TemplateId, name, cancellationToken)
-            : await _formService.CloneTemplateAsync(TemplateId, name, cancellationToken);
+        var template = await _formCommands.CloneTemplateAsync(
+            TemplateId,
+            name,
+            requireClientOwnedSource: _isContactTemplate,
+            cancellationToken);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
-        return template;
+        return new TemplateDefinition
+        {
+            Template = new EntityTemplate
+            {
+                Id = template.Id,
+                WorkspaceId = Guid.Empty,
+                OwnerClientId = template.OwnerClientId,
+                IsReusable = template.IsReusable,
+                IsSystem = template.IsSystem,
+                Name = template.Name,
+                EntityType = template.EntityType
+            },
+            Blocks = template.Blocks.Select(block => new BlockDefinitionModel
+            {
+                Block = new BlockDefinition
+                {
+                    Id = block.Id,
+                    TemplateId = template.Id,
+                    Name = block.Name,
+                    DisplayOrder = block.DisplayOrder
+                },
+                Fields = block.Fields.Select(field => new FieldDefinition
+                {
+                    Id = field.Id,
+                    LogicalId = field.LogicalId,
+                    BlockDefinitionId = block.Id,
+                    Label = field.Label,
+                    FieldType = field.FieldType,
+                    DisplayOrder = field.DisplayOrder,
+                    OptionsJson = field.OptionsJson
+                }).ToList()
+            }).ToList()
+        };
     }
 
     public async Task LoadAsync(Guid templateId, CancellationToken cancellationToken = default)
