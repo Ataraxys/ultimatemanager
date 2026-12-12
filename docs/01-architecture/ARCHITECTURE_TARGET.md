@@ -145,3 +145,24 @@ Chaque étape doit préserver les données existantes, conserver la compatibilit
 - L'application MAUI référence les projets du cœur.
 - Aucun changement de schéma SQLite ni migration de données n'est effectué par cette étape.
 - Le comportement de l'application n'est pas déclaré validé tant que les builds et tests ne sont pas exécutés sur l'environnement .NET MAUI du projet.
+
+
+## Modules métier à isoler
+
+Les projets restent organisés en couches, mais le code est découpé par capacité métier à l'intérieur de chaque couche. Les groupes et activités constituent un module autonome, pas une extension du modèle Client ni du moteur de formulaires.
+
+| Couche | Emplacement logique | Responsabilité |
+|---|---|---|
+| Domain | `Activities`, `Groups` | Agrégats, identité, invariants et règles d'appartenance |
+| Application | `Activities`, `Groups` | Cas d'utilisation et contrats de lecture/écriture |
+| Infrastructure | `Persistence/Entities`, `Mappers`, adaptateurs Groups/Activities | Schéma SQLite, requêtes, transactions et mappings |
+| Presentation | vues et ViewModels Groupes/Activités | Navigation, affichage et interactions uniquement |
+
+Modèle métier cible minimal :
+- une `Activity` appartient à un Workspace ;
+- un `Group` appartient à une Activity et au même Workspace ;
+- une association `GroupContactMembership` relie un Group à un Client sans embarquer la logique de groupe dans Client ;
+- la cardinalité d'appartenance d'un contact à plusieurs groupes doit être confirmée avant migration ;
+- aucun groupe ne porte directement des définitions de formulaire : il référence les contacts, tandis que les templates restent gérés par le module DynamicForms.
+
+Les contrats Application ne doivent pas exposer les lignes SQLite. Les opérations qui modifient une activité, un groupe et ses associations doivent être transactionnelles. L'ajout futur de rôles/permissions ou de synchronisation ne doit pas modifier les règles métier des groupes.
