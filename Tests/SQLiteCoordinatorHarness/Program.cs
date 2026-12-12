@@ -3568,12 +3568,12 @@ static async Task TestApplicationTemplatePropagationAsync()
             "Le template historique doit exposer exactement un champ avant propagation.");
         Assert(historicalFieldsBeforePropagation[0].LogicalId != Guid.Empty,
             "Tout champ créé doit posséder une identité logique persistée.");
-        var historicalFieldId = historicalFieldsBeforePropagation[0].Id;
-        Assert(applicationFieldsBeforePropagation.Count == 1 && applicationFieldsBeforePropagation[0].Id == historicalFieldId,
-            "Le port Application doit exposer le même identifiant de champ que la fiche historique.");
+        Assert(applicationFieldsBeforePropagation.Count == 1 &&
+               applicationFieldsBeforePropagation[0].LogicalId == historicalFieldsBeforePropagation[0].LogicalId,
+            "Le champ privé de la fiche doit conserver l’identité logique du champ du modèle réutilisable.");
         Assert(applicationValuesBeforePropagation.Count == 1 &&
-               applicationValuesBeforePropagation[0].FieldDefinitionId == historicalFieldId,
-            "La valeur lue par Application doit référencer l’identifiant du champ de la fiche historique.");
+               applicationValuesBeforePropagation[0].FieldDefinitionId == applicationFieldsBeforePropagation[0].Id,
+            "La valeur lue par Application doit référencer l’identifiant du champ privé de la fiche.");
         Assert(applicationValuesBeforePropagation.Count == 1 &&
                applicationValuesBeforePropagation[0].ValueJson == expectedEmail,
             $"Le port de lecture Application doit retrouver la valeur historique ; {applicationValuesBeforePropagation.Count} valeur(s) trouvée(s).");
