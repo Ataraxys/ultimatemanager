@@ -4,7 +4,7 @@ Dernière mise à jour : 2026-12-12
 Branche de travail : `refactor/architecture-foundation`  
 PR de suivi : https://github.com/Ataraxys/ultimatemanager/pull/9  
 Révision de référence initiale : `9a4c25c22360e54f0b32dc8e4825147864739aa0`  
-Dernière révision de travail : `08dac8245f353fe6d91b162bce4fe676ba185a28`
+Dernière révision de travail avant décision Groupes : `08dac8245f353fe6d91b162bce4fe676ba185a28`
 
 > Ce document est le point de reprise commun pour ChatGPT, Copilot et les agents. Il prime sur les anciennes listes de tâches lorsqu'elles décrivent un état antérieur. Mettre à jour ce fichier à chaque tranche significative, sans déclarer une étape terminée avant preuve dans le code et tests.
 
@@ -124,14 +124,31 @@ Critère de sortie D : installation neuve et upgrade depuis les schémas histori
 
 Ne pas implémenter les tables ni les écrans avant validation des phases A à E.
 
-Modèle cible déjà retenu :
+### Décision validée par le propriétaire — groupes locaux ET groupes partagés backend
+
+UltimateManager doit proposer deux catégories de groupes, avec deux autorités de persistance distinctes :
+
+1. **Groupes locaux** : créés et gérés dans SQLite, disponibles sans compte ni connexion. Ils appartiennent à un Workspace local et référencent les contacts locaux de ce Workspace. Ils ne sont pas publiés/synchronisés automatiquement.
+2. **Groupes partagés** : créés et gérés par le backend dans un Workspace partagé. Le serveur est l'autorité pour les groupes, les membres, les permissions et les règles d'accès. Le mobile peut conserver une copie/cache local pour lecture hors ligne ; les commandes hors ligne éventuelles sont mises en attente et revalidées par le serveur à la synchronisation.
+
+Modèle cible commun :
 `Activity -> Groups -> GroupContactMembers`.
 
-- Un contact ne stocke pas directement une liste de groupes.
+Règles structurantes :
+- Un contact ne stocke jamais directement une liste de groupes.
 - DynamicForms reste indépendant des groupes.
-- Les règles de Workspace doivent s'appliquer à chaque relation.
-- Les cardinalités, unicité d'appartenance, archivage, suppression, transfert entre activités et comportement à la suppression d'un contact doivent être décidés et documentés avant le premier schéma.
+- Les groupes locaux ne nécessitent ni compte ni backend.
+- Les groupes partagés nécessitent une identité authentifiée et un Workspace distant ; le serveur contrôle les autorisations à chaque opération.
+- Une association d'un contact local à un groupe partagé exige que ce contact soit explicitement publié/créé ou lié à une identité de contact distante. Ne jamais supposer qu'un identifiant SQLite local est connu du serveur.
+- Les identifiants métier doivent rester stables entre appareils et environnements. Prévoir un identifiant global/remote stable et une correspondance explicite entre identités locales et distantes ; ne pas utiliser une clé SQLite auto-incrémentée comme identité partagée.
+- Les modèles de domaine et cas d'utilisation restent indépendants de SQLite et HTTP. Les adaptateurs locaux et distants implémentent des ports explicites ; ne pas mettre de branches SQLite/HTTP dans les ViewModels ou le Domain.
+- Les groupes partagés restent autoritaires côté serveur. Un cache mobile n'accorde jamais de droits et ne remplace jamais la validation serveur.
+- Les règles de Workspace doivent s'appliquer à chaque activité, groupe, contact et relation.
+- Ne pas synchroniser automatiquement les groupes locaux vers le cloud : toute conversion/partage ultérieur sera une action explicite avec règles de résolution des identités.
+- Les cardinalités, unicité d'appartenance, archivage, suppression, transfert entre activités et comportement à la suppression/désassociation d'un contact doivent être décidés avant le premier schéma.
 - Les relations devront être explicites et testables ; éviter les listes d'identifiants sérialisées dans les contacts.
+
+Conséquence sur le chantier actuel : préparer dès maintenant les ports Application et la sélection d'adaptateurs pour permettre plusieurs sources de données, mais ne pas implémenter le backend ni les tables Groupes pendant l'isolation.
 
 ## 5. Règles pour Copilot et les agents
 
