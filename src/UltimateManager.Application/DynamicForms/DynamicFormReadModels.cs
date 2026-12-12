@@ -41,6 +41,7 @@ public sealed record DynamicBlockInstanceDto(
     Guid DefinitionId,
     string Name,
     int DisplayOrder,
+    IReadOnlyList<DynamicFieldDto> Fields,
     IReadOnlyList<DynamicFieldValueDto> Values);
 
 public sealed record DynamicFieldValueDto(
