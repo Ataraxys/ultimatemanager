@@ -30,6 +30,90 @@ public sealed class SqliteDynamicFormCommands : IDynamicFormCommands
         _schemaInitializer = schemaInitializer;
     }
 
+    public async Task<DynamicTemplateDto> CloneTemplateAsync(
+        Guid sourceTemplateId,
+        string name,
+        bool requireClientOwnedSource = false,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Le nom du modèle est obligatoire.", nameof(name));
+        await _schemaInitializer.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+        DynamicTemplateRow? clone = null;
+        var cloneBlocks = new List<DynamicBlockRow>();
+        var cloneFields = new List<DynamicFieldRow>();
+
+        await _database.ExecuteTransactionAsync(connection =>
+        {
+            var source = connection.Find<DynamicTemplateRow>(sourceTemplateId);
+            if (source is null || source.WorkspaceId != workspaceId)
+                throw new InvalidOperationException("Le modèle source n’existe pas dans cet espace de travail.");
+            if (requireClientOwnedSource && source.OwnerClientId is null)
+                throw new InvalidOperationException("Seule la structure privée d’un contact peut être sauvegardée comme modèle.");
+
+            var now = DateTime.UtcNow;
+            clone = new DynamicTemplateRow
+            {
+                Id = Guid.NewGuid(),
+                WorkspaceId = workspaceId,
+                OwnerClientId = null,
+                IsReusable = true,
+                IsSystem = false,
+                Name = name.Trim(),
+                EntityType = source.EntityType,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+            connection.Insert(clone);
+
+            var sourceBlocks = connection.Table<DynamicBlockRow>()
+                .Where(item => item.TemplateId == source.Id)
+                .OrderBy(item => item.DisplayOrder).ToList();
+            foreach (var sourceBlock in sourceBlocks)
+            {
+                var block = new DynamicBlockRow
+                {
+                    Id = Guid.NewGuid(),
+                    TemplateId = clone.Id,
+                    Name = sourceBlock.Name,
+                    DisplayOrder = sourceBlock.DisplayOrder
+                };
+                connection.Insert(block);
+                cloneBlocks.Add(block);
+
+                var sourceFields = connection.Table<DynamicFieldRow>()
+                    .Where(item => item.BlockDefinitionId == sourceBlock.Id)
+                    .OrderBy(item => item.DisplayOrder).ToList();
+                foreach (var sourceField in sourceFields)
+                {
+                    var field = new DynamicFieldRow
+                    {
+                        Id = Guid.NewGuid(),
+                        LogicalId = sourceField.LogicalId,
+                        BlockDefinitionId = block.Id,
+                        Label = sourceField.Label,
+                        FieldType = sourceField.FieldType,
+                        DisplayOrder = sourceField.DisplayOrder,
+                        OptionsJson = sourceField.OptionsJson
+                    };
+                    connection.Insert(field);
+                    cloneFields.Add(field);
+                }
+            }
+        }, cancellationToken);
+
+        return new DynamicTemplateDto(
+            clone!.Id, clone.Name, clone.EntityType, clone.OwnerClientId, clone.IsSystem, clone.IsReusable,
+            cloneBlocks.Select(block => new DynamicBlockDto(
+                block.Id, block.Name, block.DisplayOrder,
+                cloneFields.Where(field => field.BlockDefinitionId == block.Id)
+                    .OrderBy(field => field.DisplayOrder)
+                    .Select(field => new DynamicFieldDto(
+                        field.Id, field.LogicalId, field.Label, field.FieldType, field.DisplayOrder, field.OptionsJson))
+                    .ToArray())).ToArray());
+    }
+
     public async Task<DynamicBlockTemplateDto> SaveBlockTemplateAsync(
         string name,
         string blockName,
