@@ -5,7 +5,7 @@ Branche de travail : `refactor/architecture-foundation`
 PR de suivi : https://github.com/Ataraxys/ultimatemanager/pull/9  
 Révision de référence initiale : `9a4c25c22360e54f0b32dc8e4825147864739aa0`  
 Dernière révision de code : `a87f04a8d90629b1edea0a3c313ddcd15b0b2128`  
-Dernière mise à jour documentaire : `f5d257d9a03c2804cd273150f42cdc56a566c920`
+Dernière mise à jour documentaire : `d952f0b01571f1c873a6611417ab77fc1ca892ce`
 
 > Ce document est le point de reprise commun pour ChatGPT, Copilot et les agents. Il prime sur les anciennes listes de tâches lorsqu'elles décrivent un état antérieur. Mettre à jour ce fichier à chaque tranche significative, sans déclarer une étape terminée avant preuve dans le code et tests.
 
@@ -187,6 +187,14 @@ Format obligatoire du compte rendu :
 Ne jamais déclarer une tâche terminée sur la seule base d'une compilation. Ne pas masquer un test non exécuté. Ne pas merger.
 
 ## 6. Avancement de la tranche en cours
+
+### Phase A, étape 2 — retrait de la dépendance inutile de TemplateEditorViewModel
+
+Commit `a87f04a8d90629b1edea0a3c313ddcd15b0b2128` :
+- Recherche complète dans `TemplateEditorViewModel` : le champ et le paramètre `IDynamicFormService` n'étaient plus utilisés.
+- Suppression du paramètre et du champ ; le ViewModel dépend maintenant uniquement de `IDynamicFormQueries`, `IDynamicFormCommands` et du service de sauvegarde.
+- Harness SQLite/DynamicForms : **SUCCESS** sur le workflow `49034837035`.
+- Build MAUI Android : **IN_PROGRESS** au dernier contrôle. La tranche n'est pas entièrement validée avant la fin de ce job.
 
 ### Phase A, étape 1 — création de template via Application
 
