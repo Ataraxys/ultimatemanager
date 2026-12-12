@@ -18,3 +18,5 @@ global using UltimateManager.Models.DynamicForms;
 global using UltimateManager.Services;
 global using UltimateManager.Domain.Meetings;
 global using UltimateManager.Application.Meetings;
+
+global using UltimateManager.Application.DynamicForms;
