@@ -83,7 +83,9 @@ public partial class TemplatesViewModel(IDynamicFormService formService, IDynami
         try
         {
             IsBusy = true;
-            var count = await _formService.ApplyTemplateToAllClientsAsync(template.Id, cancellationToken);
+            var count = _formCommands is null
+                ? await _formService.ApplyTemplateToAllClientsAsync(template.Id, cancellationToken)
+                : await _formCommands.ApplyTemplateToClientsAsync(template.Id, cancellationToken: cancellationToken);
             if (count > 0) await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
             return count;
         }
