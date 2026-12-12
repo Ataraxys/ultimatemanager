@@ -42,6 +42,17 @@ Les flèches représentent les dépendances de compilation. Les adaptateurs dép
 - Le port et l'adaptateur SQLite des rendez-vous ont été extraits. Les services dynamiques, les modèles SQLite de formulaires, la sauvegarde complète et plusieurs adaptateurs MAUI restent à extraire. La séparation n'est donc pas achevée.
 - Aucune migration destructive ni modification du schéma utilisateur n'a été introduite par l'extraction Client. Les migrations existantes restent rétrocompatibles.
 
+## Portée de données et sélection des fournisseurs
+
+Les Contacts doivent fonctionner dans deux contextes sans changer les ViewModels ni les règles métier :
+
+- **Workspace local** : les contacts sont détenus et persistés localement dans SQLite ; aucun compte ni backend n'est requis.
+- **Workspace partagé** : les contacts sont des ressources du Workspace distant et le backend est la source de vérité. Le mobile peut utiliser SQLite comme cache/offline store et synchroniser selon les règles définies ; il ne se connecte jamais directement à la base serveur.
+
+La sélection des adaptateurs s'effectue dans la composition DI à partir du contexte/type du Workspace. Application définit les ports et les cas d'utilisation ; Infrastructure fournit les adaptateurs SQLite et API. Un même contrat métier peut avoir plusieurs adaptateurs, mais les opérations qui nécessitent une autorité distante (droits, membres, ressources partagées) doivent être confirmées par le backend. Les identités locales et distantes sont reliées explicitement lors d'une publication/liaison, jamais par supposition sur un identifiant SQLite.
+
+Les données locales et les données partagées ne sont pas automatiquement fusionnées. Une migration, publication ou conversion entre les deux portées est une action explicite avec stratégie de dédoublonnage et résolution d'identité.
+
 ## Choix technologique des bases
 
 Le client MAUI conserve SQLite avec son adaptateur local. Le serveur distant, lorsqu'il sera construit, sera responsable de sa propre persistance. Si le backend est développé en .NET, Entity Framework Core et ses fournisseurs seront évalués à ce moment-là selon la base retenue, leur compatibilité de version, leur maintenance et leurs contraintes de déploiement. EF Core n'est pas ajouté au client MAUI dans cette étape.
