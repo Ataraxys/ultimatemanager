@@ -4,7 +4,8 @@ Dernière mise à jour : 2026-12-12
 Branche de travail : `refactor/architecture-foundation`  
 PR de suivi : https://github.com/Ataraxys/ultimatemanager/pull/9  
 Révision de référence initiale : `9a4c25c22360e54f0b32dc8e4825147864739aa0`  
-Dernière révision de travail avant décision Groupes : `08dac8245f353fe6d91b162bce4fe676ba185a28`
+Dernière révision de code : `08dac8245f353fe6d91b162bce4fe676ba185a28`  
+Dernière mise à jour documentaire : `f5d257d9a03c2804cd273150f42cdc56a566c920`
 
 > Ce document est le point de reprise commun pour ChatGPT, Copilot et les agents. Il prime sur les anciennes listes de tâches lorsqu'elles décrivent un état antérieur. Mettre à jour ce fichier à chaque tranche significative, sans déclarer une étape terminée avant preuve dans le code et tests.
 
@@ -51,8 +52,7 @@ Les scénarios de défaillance de fermeture/libération SQLite qui nécessitent 
 
 ### Écarts encore visibles à traiter
 
-- `TemplatesViewModel.CreateAsync` utilise encore `IDynamicFormService.CreateTemplateAsync` : commande Application manquante.
-- `TemplatesViewModel` conserve le service historique pour certains chemins de compatibilité (création, propagation et suppression si commandes absentes).
+- La commande Application `CreateTemplateAsync` a été ajoutée et `TemplatesViewModel` a été migré pour création, propagation et suppression ; la validation CI de cette tranche reste à confirmer.
 - `TemplateEditorViewModel` reçoit encore `IDynamicFormService` alors que les opérations consultées passent par les ports Application ; vérifier l'absence d'utilisation puis retirer cette dépendance.
 - `ClientDynamicRecordViewModel` conserve un fallback vers `IDynamicFormService` pour les anciens composition roots/harness. La composition MAUI doit utiliser les ports ; supprimer progressivement ce fallback en préservant les tests.
 - `SqliteDynamicFormService` est encore un service historique volumineux et reste enregistré dans `MauiProgram`. Il ne doit disparaître qu'après migration de tous ses consommateurs et de ses responsabilités.
@@ -135,7 +135,7 @@ Critère de sortie D : installation neuve et upgrade depuis les schémas histori
 
 Ne pas implémenter les tables ni les écrans avant validation des phases A à E.
 
-### Décision validée par le propriétaire — groupes locaux ET groupes partagés backend
+### Décision validée par le propriétaire — groupes locaux ET groupes partagés backend (12/12/2026)
 
 UltimateManager doit proposer deux catégories de groupes, avec deux autorités de persistance distinctes :
 
