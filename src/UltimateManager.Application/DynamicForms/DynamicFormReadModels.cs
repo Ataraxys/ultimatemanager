@@ -38,7 +38,8 @@ public sealed record DynamicRecordDto(
     Guid Id,
     Guid ExternalEntityId,
     string EntityType,
-    IReadOnlyList<DynamicBlockInstanceDto> Blocks);
+    IReadOnlyList<DynamicBlockInstanceDto> Blocks,
+    Guid TemplateId = default);
 
 public sealed record DynamicBlockInstanceDto(
     Guid Id,
