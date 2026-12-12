@@ -30,6 +30,34 @@ public sealed class SqliteDynamicFormCommands : IDynamicFormCommands
         _schemaInitializer = schemaInitializer;
     }
 
+    public async Task DeleteTemplateAsync(Guid templateId, CancellationToken cancellationToken = default)
+    {
+        await _schemaInitializer.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+        await _database.ExecuteTransactionAsync(connection =>
+        {
+            var template = connection.Find<DynamicTemplateRow>(templateId);
+            if (template is null || template.WorkspaceId != workspaceId)
+                throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
+            if (template.IsSystem)
+                throw new InvalidOperationException("Un modèle intégré ne peut pas être supprimé.");
+            if (connection.Table<DynamicRecordRow>().Any(record => record.TemplateId == templateId))
+                throw new InvalidOperationException("Ce modèle est utilisé par une fiche et ne peut pas être supprimé.");
+
+            var blocks = connection.Table<DynamicBlockRow>()
+                .Where(block => block.TemplateId == templateId).ToList();
+            foreach (var block in blocks)
+            {
+                var fields = connection.Table<DynamicFieldRow>()
+                    .Where(field => field.BlockDefinitionId == block.Id).ToList();
+                foreach (var field in fields)
+                    connection.Delete(field);
+                connection.Delete(block);
+            }
+            connection.Delete(template);
+        }, cancellationToken);
+    }
+
     public async Task<DynamicTemplateDto> CloneTemplateAsync(
         Guid sourceTemplateId,
         string name,
