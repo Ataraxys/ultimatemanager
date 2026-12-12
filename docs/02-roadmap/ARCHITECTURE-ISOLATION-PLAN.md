@@ -3,7 +3,8 @@
 Dernière mise à jour : 2026-12-12  
 Branche de travail : `refactor/architecture-foundation`  
 PR de suivi : https://github.com/Ataraxys/ultimatemanager/pull/9  
-Révision de référence au moment de la rédaction : `9a4c25c22360e54f0b32dc8e4825147864739aa0`
+Révision de référence initiale : `9a4c25c22360e54f0b32dc8e4825147864739aa0`  
+Dernière révision de travail : `08dac8245f353fe6d91b162bce4fe676ba185a28`
 
 > Ce document est le point de reprise commun pour ChatGPT, Copilot et les agents. Il prime sur les anciennes listes de tâches lorsqu'elles décrivent un état antérieur. Mettre à jour ce fichier à chaque tranche significative, sans déclarer une étape terminée avant preuve dans le code et tests.
 
@@ -157,9 +158,30 @@ Format obligatoire du compte rendu :
 
 Ne jamais déclarer une tâche terminée sur la seule base d'une compilation. Ne pas masquer un test non exécuté. Ne pas merger.
 
-## 6. Prochaine mission à prendre immédiatement
+## 6. Avancement de la tranche en cours
 
-**Phase A, étape 1 : extraire la création de template.**
+### Phase A, étape 1 — création de template via Application
+
+Implémentation poussée sur la branche le 12/12/2026 :
+- `IDynamicFormCommands.CreateTemplateAsync` ajouté avec paramètres nom/type et retour DTO Application.
+- `SqliteDynamicFormCommands` crée le template dans une transaction, avec Workspace, identifiant, dates et validation des paramètres.
+- `TemplatesViewModel` utilise maintenant obligatoirement `IDynamicFormCommands` pour créer, propager et supprimer ; il ne dépend plus de `IDynamicFormService`.
+- Le scénario du harness de suppression utilise désormais la nouvelle commande pour créer le template, puis vérifie Workspace, propriétés et relecture via `IDynamicFormQueries`.
+- Commits de la tranche : `6a199a9`, `42b262b`, `fa3afa7`, `08dac82`.
+- **Validation automatisée de cette tranche : en attente** au moment de cette mise à jour. Ne pas considérer le code comme validé avant le résultat CI.
+
+### Prochaine mission immédiate
+
+**Phase A, étape 2 : retirer la dépendance historique inutile de `TemplateEditorViewModel`, puis terminer la cartographie des consommateurs de `IDynamicFormService`.**
+
+Fichiers de départ à inspecter :
+- `ViewModels/TemplateEditorViewModel.cs` (constructeur et champ `_formService` ; retirer seulement après recherche complète des usages).
+- `ViewModels/ClientDynamicRecordViewModel.cs` (fallback de compatibilité et chemins encore historiques).
+- `ViewModels/TemplatesViewModel.cs` (migration effectuée sur cette branche).
+- `MauiProgram.cs` (enregistrement historique à retirer seulement quand aucun consommateur de production ne reste).
+- `Services/IDynamicFormService.cs` et `Services/SqliteDynamicFormService.cs` (inventaire des méthodes restantes).
+
+Ne pas commencer la Phase B avant d'avoir migré les commandes restantes, les tests et les dépendances évidentes des ViewModels. Après chaque tranche, actualiser la section « État de référence vérifié » avec SHA et résultats CI.
 
 Fichiers de départ à inspecter :
 - `src/UltimateManager.Application/DynamicForms/IDynamicFormCommands.cs`
