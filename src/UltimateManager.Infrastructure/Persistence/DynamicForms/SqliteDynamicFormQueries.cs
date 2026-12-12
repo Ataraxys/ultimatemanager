@@ -138,7 +138,7 @@ public sealed class SqliteDynamicFormQueries : IDynamicFormQueries
                 instance.Id, instance.BlockDefinitionId, instance.Name, instance.DisplayOrder, fields, values);
         }).ToArray();
 
-        return new DynamicRecordDto(snapshot.record.Id, snapshot.record.ExternalEntityId, snapshot.record.EntityType, blocks);
+        return new DynamicRecordDto(snapshot.record.Id, snapshot.record.ExternalEntityId, snapshot.record.EntityType, blocks, snapshot.record.TemplateId);
     }
 
     private Task EnsureInitializedAsync(CancellationToken cancellationToken) =>
