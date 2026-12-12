@@ -15,11 +15,10 @@ public sealed class ClientDynamicRecordViewModel(
     IDynamicFieldValueSerializer serializer,
     IMapProvider mapProvider,
     IAutomaticBackupService automaticBackupService,
-    IMeetingService? meetingService = null,
-    IDynamicFormQueries? formQueries = null) : ObservableObject
+    IMeetingService? meetingService = null) : ObservableObject
 {
     private readonly IDynamicFormService _formService = formService;
-    private readonly IDynamicFormQueries? _formQueries = formQueries;
+    private readonly IDynamicFormQueries _formQueries = formQueries;
     private readonly IDynamicFieldValueSerializer _serializer = serializer;
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
@@ -142,22 +141,14 @@ public sealed class ClientDynamicRecordViewModel(
         OnPropertyChanged(nameof(IsBusy));
         try
         {
-            // Optional fallback preserves the standalone regression harness and older
-            // composition roots. MAUI DI supplies the registered Application query port.
-            var templateDto = _formQueries is null
-                ? null
-                : await _formQueries.GetTemplateAsync(record.Record.TemplateId, cancellationToken);
-            var persistedRecordDto = _formQueries is null
-                ? null
-                : await _formQueries.GetRecordAsync(record.Record.Id, cancellationToken);
+            var templateDto = await _formQueries.GetTemplateAsync(record.Record.TemplateId, cancellationToken);
+            var persistedRecordDto = await _formQueries.GetRecordAsync(record.Record.Id, cancellationToken);
 
             var template = templateDto is null
                 ? await _formService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
                     ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.")
                 : MapTemplate(templateDto);
-            var persistedRecord = persistedRecordDto is null
-                ? record
-                : MapRecord(persistedRecordDto);
+            var persistedRecord = persistedRecordDto is null ? record : MapRecord(persistedRecordDto);
 
             _recordId = persistedRecord.Id;
             _externalEntityId = persistedRecord.ExternalEntityId;
