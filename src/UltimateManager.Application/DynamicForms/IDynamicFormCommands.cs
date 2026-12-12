@@ -6,6 +6,18 @@ namespace UltimateManager.Application.DynamicForms;
 /// </summary>
 public interface IDynamicFormCommands
 {
+    Task<DynamicBlockDto> AddBlockAsync(
+        Guid templateId,
+        string name,
+        CancellationToken cancellationToken = default);
+
+    Task<DynamicFieldDto> AddFieldAsync(
+        Guid blockId,
+        string label,
+        FieldType fieldType,
+        string optionsJson = "[]",
+        CancellationToken cancellationToken = default);
+
     Task SaveFieldValuesAsync(
         Guid recordId,
         IReadOnlyDictionary<Guid, string> values,
