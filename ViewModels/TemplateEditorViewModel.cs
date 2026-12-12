@@ -8,12 +8,10 @@ using UltimateManager.Services;
 namespace UltimateManager.ViewModels;
 
 public sealed class TemplateEditorViewModel(
-    IDynamicFormService formService,
     IDynamicFormQueries formQueries,
     IDynamicFormCommands formCommands,
     IAutomaticBackupService automaticBackupService) : ObservableObject
 {
-    private readonly IDynamicFormService _formService = formService;
     private readonly IDynamicFormQueries _formQueries = formQueries;
     private readonly IDynamicFormCommands _formCommands = formCommands;
     private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
