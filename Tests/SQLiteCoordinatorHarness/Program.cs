@@ -3543,6 +3543,15 @@ static async Task TestApplicationTemplatePropagationAsync()
         await legacyService.CreateClientWithDraftAsync(firstClient, sourceDefinition,
             new Dictionary<Guid, string> { [email.Id] = expectedEmail });
 
+        // Establish that the fixture really contains a persisted value before testing propagation.
+        var beforePropagation = await legacyService.GetRecordForExternalEntityAsync(firstClient.Id)
+            ?? throw new InvalidOperationException("La fiche source est introuvable avant propagation.");
+        var beforeValues = beforePropagation.Blocks.SelectMany(item => item.Values).ToList();
+        Assert(beforeValues.Count == 1,
+            $"Le jeu de test doit contenir exactement une valeur avant propagation ; {beforeValues.Count} trouvée(s).");
+        Assert(beforeValues[0].ValueJson == expectedEmail,
+            "La valeur source doit être persistée avant le démarrage de la propagation.");
+
         var clientService = new SqliteClientService(coordinator, workspace, new ClientBackupStub());
         var secondClient = await clientService.CreateAsync(CreateClient("Second", "Sans fiche"));
 
