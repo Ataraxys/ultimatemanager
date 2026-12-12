@@ -10,6 +10,9 @@ public sealed record DynamicTemplateDto(
     Guid Id,
     string Name,
     string EntityType,
+    Guid? OwnerClientId,
+    bool IsSystem,
+    bool IsReusable,
     IReadOnlyList<DynamicBlockDto> Blocks);
 
 public sealed record DynamicBlockDto(
