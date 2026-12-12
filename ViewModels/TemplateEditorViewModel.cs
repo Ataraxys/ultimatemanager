@@ -2,15 +2,18 @@ using System.Collections.ObjectModel;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using UltimateManager.Models.DynamicForms;
+using UltimateManager.Application.DynamicForms;
 using UltimateManager.Services;
 
 namespace UltimateManager.ViewModels;
 
 public sealed class TemplateEditorViewModel(
     IDynamicFormService formService,
+    IDynamicFormQueries formQueries,
     IAutomaticBackupService automaticBackupService) : ObservableObject
 {
     private readonly IDynamicFormService _formService = formService;
+    private readonly IDynamicFormQueries _formQueries = formQueries;
     private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
     private bool _isContactTemplate;
 
@@ -35,17 +38,40 @@ public sealed class TemplateEditorViewModel(
 
     public async Task LoadAsync(Guid templateId, CancellationToken cancellationToken = default)
     {
-        var template = await _formService.GetTemplateAsync(templateId, cancellationToken)
+        var template = await _formQueries.GetTemplateAsync(templateId, cancellationToken)
             ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
-        if (template.Template.IsSystem)
+        if (template.IsSystem)
             throw new InvalidOperationException("Les modèles intégrés sont verrouillés et ne peuvent pas être modifiés.");
-        TemplateId = template.Template.Id;
-        TemplateName = template.Template.Name;
-        _isContactTemplate = template.Template.OwnerClientId is not null;
+
+        // Temporary Presentation adapter: keep the existing editor controls stable
+        // while removing their read dependency on the legacy SQLite service.
+        TemplateId = template.Id;
+        TemplateName = template.Name;
+        _isContactTemplate = template.OwnerClientId is not null;
         Blocks.Clear();
-        foreach (var block in template.Blocks)
+        foreach (var block in template.Blocks.OrderBy(item => item.DisplayOrder))
         {
-            Blocks.Add(new TemplateBlockEditorItem(block));
+            var model = new BlockDefinitionModel
+            {
+                Block = new BlockDefinition
+                {
+                    Id = block.Id,
+                    TemplateId = template.Id,
+                    Name = block.Name,
+                    DisplayOrder = block.DisplayOrder
+                },
+                Fields = block.Fields.OrderBy(item => item.DisplayOrder).Select(field => new FieldDefinition
+                {
+                    Id = field.Id,
+                    BlockDefinitionId = block.Id,
+                    LogicalId = field.LogicalId,
+                    Label = field.Label,
+                    FieldType = field.FieldType,
+                    DisplayOrder = field.DisplayOrder,
+                    OptionsJson = field.OptionsJson
+                }).ToList()
+            };
+            Blocks.Add(new TemplateBlockEditorItem(model));
         }
         OnPropertyChanged(nameof(TemplateName));
         OnPropertyChanged(nameof(CanSaveAsTemplate));
