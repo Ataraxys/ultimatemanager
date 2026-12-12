@@ -7,10 +7,11 @@ using UltimateManager.Services;
 
 namespace UltimateManager.ViewModels;
 
-public partial class TemplatesViewModel(IDynamicFormService formService, IDynamicFormQueries formQueries, IAutomaticBackupService automaticBackupService) : ObservableObject
+public partial class TemplatesViewModel(IDynamicFormService formService, IDynamicFormQueries formQueries, IAutomaticBackupService automaticBackupService, IDynamicFormCommands? formCommands = null) : ObservableObject
 {
     private readonly IDynamicFormService _formService = formService;
     private readonly IDynamicFormQueries _formQueries = formQueries;
+    private readonly IDynamicFormCommands? _formCommands = formCommands;
     private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
 
     public ObservableCollection<EntityTemplate> Templates { get; } = [];
@@ -94,7 +95,10 @@ public partial class TemplatesViewModel(IDynamicFormService formService, IDynami
 
     public async Task DeleteAsync(EntityTemplate template, CancellationToken cancellationToken = default)
     {
-        await _formService.DeleteTemplateAsync(template.Id, cancellationToken);
+        if (_formCommands is null)
+            await _formService.DeleteTemplateAsync(template.Id, cancellationToken);
+        else
+            await _formCommands.DeleteTemplateAsync(template.Id, cancellationToken);
         Templates.Remove(template);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
