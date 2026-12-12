@@ -36,6 +36,7 @@ namespace UltimateManager
             builder.Services.AddSingleton<IWorkspaceSettings, PreferencesWorkspaceSettings>();
             builder.Services.AddSingleton<IWorkspaceContext, LocalWorkspaceContext>();
             builder.Services.AddSingleton<IDynamicFormService, SqliteDynamicFormService>();
+            builder.Services.AddSingleton<SqliteDynamicFormSchemaInitializer>();
             builder.Services.AddSingleton<IDynamicFormQueries, SqliteDynamicFormQueries>();
             builder.Services.AddSingleton<IDynamicFormCommands, SqliteDynamicFormCommands>();
             builder.Services.AddSingleton<IMeetingService, SqliteMeetingService>();
