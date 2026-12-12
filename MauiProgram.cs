@@ -2,7 +2,9 @@
 using Plugin.LocalNotification;
 using UltimateManager.Infrastructure.Serialization;
 using UltimateManager.Infrastructure.Persistence;
+using UltimateManager.Infrastructure.Persistence.DynamicForms;
 using UltimateManager.Services;
+using UltimateManager.Application.DynamicForms;
 using UltimateManager.ViewModels;
 using UltimateManager.Views;
 
@@ -34,6 +36,7 @@ namespace UltimateManager
             builder.Services.AddSingleton<IWorkspaceSettings, PreferencesWorkspaceSettings>();
             builder.Services.AddSingleton<IWorkspaceContext, LocalWorkspaceContext>();
             builder.Services.AddSingleton<IDynamicFormService, SqliteDynamicFormService>();
+            builder.Services.AddSingleton<IDynamicFormQueries, SqliteDynamicFormQueries>();
             builder.Services.AddSingleton<IMeetingService, SqliteMeetingService>();
             builder.Services.AddSingleton<IMeetingReminderService, LocalMeetingReminderService>();
             builder.Services.AddSingleton<IDynamicFieldValueSerializer, DynamicFieldValueSerializer>();
