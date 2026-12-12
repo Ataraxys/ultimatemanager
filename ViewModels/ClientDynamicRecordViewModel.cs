@@ -91,7 +91,7 @@ public sealed class ClientDynamicRecordViewModel(
                 {
                     Id = field.Id,
                     LogicalId = field.LogicalId,
-                    BlockDefinitionId = block.Id,
+                    BlockDefinitionId = block.Block.Id,
                     Label = field.Label,
                     FieldType = field.FieldType,
                     DisplayOrder = field.DisplayOrder,
@@ -158,14 +158,14 @@ public sealed class ClientDynamicRecordViewModel(
             _recordId = persistedRecord.Record.Id;
             _externalEntityId = persistedRecord.Record.ExternalEntityId;
             _isDraft = false;
-            _templateId = template.Id;
-            TemplateName = template.Name;
+            _templateId = template.Template.Id;
+            TemplateName = template.Template.Name;
             OnPropertyChanged(nameof(TemplateName));
             Blocks.Clear();
             _initialFieldValues.Clear();
-            foreach (var block in template.Blocks.OrderBy(item => item.DisplayOrder))
+            foreach (var block in template.Blocks.OrderBy(item => item.Block.DisplayOrder))
             {
-                var instance = persistedRecord.Blocks.FirstOrDefault(item => item.Block.BlockDefinitionId == block.Id);
+                var instance = persistedRecord.Blocks.FirstOrDefault(item => item.Block.BlockDefinitionId == block.Block.Id);
                 // Older backups/restores may contain duplicate rows for the same field.
                 // Keep the newest value instead of throwing and taking down the contact page.
                 var values = instance?.Values
@@ -203,8 +203,8 @@ public sealed class ClientDynamicRecordViewModel(
                     }
                 }
                 var blockItem = new DynamicRecordBlockItem(
-                    block.Id,
-                    block.Name,
+                    block.Block.Id,
+                    block.Block.Name,
                     fields);
                 Blocks.Add(blockItem);
                 foreach (var field in blockItem.Fields)
