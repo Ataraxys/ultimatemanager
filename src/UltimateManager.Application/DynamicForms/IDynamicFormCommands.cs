@@ -8,6 +8,8 @@ namespace UltimateManager.Application.DynamicForms;
 /// </summary>
 public interface IDynamicFormCommands
 {
+    Task DeleteTemplateAsync(Guid templateId, CancellationToken cancellationToken = default);
+
     Task<Guid> CreateRecordAsync(Guid templateId, CancellationToken cancellationToken = default);
 
     Task<Guid> GetOrCreateRecordAsync(Guid externalEntityId, Guid templateId, CancellationToken cancellationToken = default);
