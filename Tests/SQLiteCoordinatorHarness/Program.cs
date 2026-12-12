@@ -3561,9 +3561,13 @@ static async Task TestApplicationTemplatePropagationAsync()
         var applicationFieldsBeforePropagation = applicationReadBeforePropagation.Blocks.SelectMany(item => item.Fields).ToList();
         Assert(applicationReadBeforePropagation.Id == beforePropagation.Record.Id,
             "Les ports historique et Application doivent lire exactement la même fiche avant propagation.");
-        var historicalFieldsBeforePropagation = beforePropagation.Blocks.SelectMany(item => item.Fields).ToList();
+        // The legacy record model contains block instances and values only;
+        // field definitions belong to the associated template definition.
+        var historicalFieldsBeforePropagation = sourceDefinition.Blocks.SelectMany(item => item.Fields).ToList();
         Assert(historicalFieldsBeforePropagation.Count == 1,
-            "La fiche historique doit exposer exactement un champ avant propagation.");
+            "Le template historique doit exposer exactement un champ avant propagation.");
+        Assert(historicalFieldsBeforePropagation[0].LogicalId != Guid.Empty,
+            "Tout champ créé doit posséder une identité logique persistée.");
         var historicalFieldId = historicalFieldsBeforePropagation[0].Id;
         Assert(applicationFieldsBeforePropagation.Count == 1 && applicationFieldsBeforePropagation[0].Id == historicalFieldId,
             "Le port Application doit exposer le même identifiant de champ que la fiche historique.");
