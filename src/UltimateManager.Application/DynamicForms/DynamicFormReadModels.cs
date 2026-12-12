@@ -50,3 +50,17 @@ public sealed record DynamicBlockInstanceDto(
 public sealed record DynamicFieldValueDto(
     Guid FieldDefinitionId,
     string ValueJson);
+
+/// <summary>Read-only application model for reusable block templates.</summary>
+public sealed record DynamicBlockTemplateDto(
+    Guid Id,
+    string Name,
+    string BlockName,
+    IReadOnlyList<DynamicBlockTemplateFieldDto> Fields);
+
+public sealed record DynamicBlockTemplateFieldDto(
+    Guid Id,
+    string Label,
+    FieldType FieldType,
+    int DisplayOrder,
+    string OptionsJson);
