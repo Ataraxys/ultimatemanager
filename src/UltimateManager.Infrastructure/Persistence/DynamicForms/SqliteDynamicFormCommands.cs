@@ -192,7 +192,7 @@ public sealed class SqliteDynamicFormCommands : IDynamicFormCommands
                 throw new InvalidOperationException("Le bloc demandé n’existe pas dans cet espace de travail.");
             if (template.IsSystem)
                 throw new InvalidOperationException("Un modèle intégré ne peut pas être modifié.");
-            EnsureTemplateHasAtMostOneRecord(connection, template.Id);
+            EnsureTemplateHasAtMostOneRecord(connection, template.Id, workspaceId);
 
             connection.Execute(
                 "DELETE FROM FieldValues WHERE EntityRecordId IN (SELECT Id FROM EntityRecords WHERE TemplateId = ?) " +
@@ -388,11 +388,11 @@ public sealed class SqliteDynamicFormCommands : IDynamicFormCommands
         return true;
     }
 
-    private static void EnsureTemplateHasAtMostOneRecord(SQLiteConnection connection, Guid templateId)
+    private static void EnsureTemplateHasAtMostOneRecord(SQLiteConnection connection, Guid templateId, Guid workspaceId)
     {
         var records = connection.Table<DynamicRecordRow>()
             .Where(record => record.TemplateId == templateId).ToList();
-        if (records.Count > 1)
+        if (records.Count > 1 || records.Any(record => record.WorkspaceId != workspaceId))
             throw new InvalidOperationException(
                 "La structure est utilisée par plusieurs fiches. Clonez le template avant de supprimer des blocs ou champs.");
     }
