@@ -10,6 +10,9 @@ public interface IDynamicFormCommands
 {
     Task DeleteTemplateAsync(Guid templateId, CancellationToken cancellationToken = default);
 
+    /// <summary>Applies a reusable Client template to all clients when clientIds is null, otherwise to the selected clients.</summary>
+    Task<int> ApplyTemplateToClientsAsync(Guid templateId, IReadOnlyCollection<Guid>? clientIds = null, CancellationToken cancellationToken = default);
+
     Task<Guid> CreateRecordAsync(Guid templateId, CancellationToken cancellationToken = default);
 
     Task<Guid> GetOrCreateRecordAsync(Guid externalEntityId, Guid templateId, CancellationToken cancellationToken = default);
