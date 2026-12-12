@@ -11,14 +11,14 @@ namespace UltimateManager.ViewModels;
 
 public sealed class ClientDynamicRecordViewModel(
     IDynamicFormService formService,
-    IDynamicFormQueries formQueries,
     IDynamicFieldValueSerializer serializer,
     IMapProvider mapProvider,
     IAutomaticBackupService automaticBackupService,
-    IMeetingService? meetingService = null) : ObservableObject
+    IMeetingService? meetingService = null,
+    IDynamicFormQueries? formQueries = null) : ObservableObject
 {
     private readonly IDynamicFormService _formService = formService;
-    private readonly IDynamicFormQueries _formQueries = formQueries;
+    private readonly IDynamicFormQueries? _formQueries = formQueries;
     private readonly IDynamicFieldValueSerializer _serializer = serializer;
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
@@ -100,12 +100,13 @@ public sealed class ClientDynamicRecordViewModel(
             }).ToList()
         };
 
-    private static EntityRecordModel MapRecord(DynamicRecordDto record) =>
+    private static EntityRecordModel MapRecord(DynamicRecordDto record, Guid templateId) =>
         new()
         {
             Record = new EntityRecord
             {
                 Id = record.Id,
+                TemplateId = templateId,
                 ExternalEntityId = record.ExternalEntityId,
                 EntityType = record.EntityType
             },
@@ -141,17 +142,21 @@ public sealed class ClientDynamicRecordViewModel(
         OnPropertyChanged(nameof(IsBusy));
         try
         {
-            var templateDto = await _formQueries.GetTemplateAsync(record.Record.TemplateId, cancellationToken);
-            var persistedRecordDto = await _formQueries.GetRecordAsync(record.Record.Id, cancellationToken);
+            var templateDto = _formQueries is null
+                ? null
+                : await _formQueries.GetTemplateAsync(record.Record.TemplateId, cancellationToken);
+            var persistedRecordDto = _formQueries is null
+                ? null
+                : await _formQueries.GetRecordAsync(record.Record.Id, cancellationToken);
 
             var template = templateDto is null
                 ? await _formService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
                     ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.")
                 : MapTemplate(templateDto);
-            var persistedRecord = persistedRecordDto is null ? record : MapRecord(persistedRecordDto);
+            var persistedRecord = persistedRecordDto is null ? record : MapRecord(persistedRecordDto, record.Record.TemplateId);
 
-            _recordId = persistedRecord.Id;
-            _externalEntityId = persistedRecord.ExternalEntityId;
+            _recordId = persistedRecord.Record.Id;
+            _externalEntityId = persistedRecord.Record.ExternalEntityId;
             _isDraft = false;
             _templateId = template.Id;
             TemplateName = template.Name;
@@ -160,7 +165,7 @@ public sealed class ClientDynamicRecordViewModel(
             _initialFieldValues.Clear();
             foreach (var block in template.Blocks.OrderBy(item => item.DisplayOrder))
             {
-                var instance = persistedRecord.Blocks.FirstOrDefault(item => item.DefinitionId == block.Id);
+                var instance = persistedRecord.Blocks.FirstOrDefault(item => item.Block.BlockDefinitionId == block.Id);
                 // Older backups/restores may contain duplicate rows for the same field.
                 // Keep the newest value instead of throwing and taking down the contact page.
                 var values = instance?.Values
@@ -209,7 +214,7 @@ public sealed class ClientDynamicRecordViewModel(
                 }
             }
 
-            await RefreshMeetingsAsync(persistedRecord.ExternalEntityId, cancellationToken);
+            await RefreshMeetingsAsync(persistedRecord.Record.ExternalEntityId, cancellationToken);
         }
         finally
         {
