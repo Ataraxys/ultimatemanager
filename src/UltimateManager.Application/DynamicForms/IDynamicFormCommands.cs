@@ -34,6 +34,15 @@ public interface IDynamicFormCommands
         string optionsJson,
         CancellationToken cancellationToken = default);
 
+    Task<DynamicBlockDto> AddBlockFromTemplateAsync(
+        Guid templateId, Guid blockTemplateId, CancellationToken cancellationToken = default);
+
+    Task<DynamicBlockTemplateDto> SaveBlockTemplateAsync(
+        string name,
+        string blockName,
+        IReadOnlyList<DynamicBlockTemplateFieldInput> fields,
+        CancellationToken cancellationToken = default);
+
     Task SaveFieldValuesAsync(
         Guid recordId,
         IReadOnlyDictionary<Guid, string> values,
