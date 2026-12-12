@@ -2074,9 +2074,12 @@ static Task TestApplicationDynamicFormCommandsAsync() =>
         var field = await service.AddFieldAsync(block.Id, "Téléphone", FieldType.ShortText);
         var record = await service.CreateRecordAsync(template.Template.Id);
 
-        var queries = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormQueries(database, workspace);
+        var schemaInitializer = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormSchemaInitializer(
+            database, workspace);
+        var queries = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormQueries(
+            database, workspace, schemaInitializer);
         var commands = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormCommands(
-            database, workspace, queries);
+            database, workspace, schemaInitializer);
 
         await commands.SaveFieldValuesAsync(record.Record.Id, new Dictionary<Guid, string>
         {
@@ -2116,10 +2119,10 @@ static Task TestApplicationDynamicFormCommandsAsync() =>
             "Le lot invalide n'a pas été annulé intégralement.");
 
         var foreignWorkspace = new WorkspaceContextStub(Guid.NewGuid());
-        var foreignQueries = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormQueries(
+        var foreignSchemaInitializer = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormSchemaInitializer(
             database, foreignWorkspace);
         var foreignCommands = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormCommands(
-            database, foreignWorkspace, foreignQueries);
+            database, foreignWorkspace, foreignSchemaInitializer);
         var crossWorkspaceRejected = false;
         try
         {
