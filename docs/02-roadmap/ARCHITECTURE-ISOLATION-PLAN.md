@@ -294,3 +294,19 @@ Contrôle du HEAD `d91ec56773fa67286a657d703270a2a8492796d9` :
 5. Ne pas réintroduire de constructeur de compatibilité qui ferait dépendre les ViewModels de production de `IDynamicFormService`.
 
 Le HEAD de référence reste `d91ec56773fa67286a657d703270a2a8492796d9` ; aucun code n'est considéré validé par ce contrôle. La branche `develop` et la PR #9 restent inchangées.
+
+
+### Diagnostic CI complémentaire — run `49040106516` (13/12/2026)
+
+Le contrôle du commit documentaire `9835fd1` confirme les mêmes erreurs de compilation, avec les signatures exactes suivantes :
+- `ClientEditViewModel(IClientService, IMapProvider, IDynamicFormQueries, IDynamicFormCommands, ClientDynamicRecordViewModel)` : appels historiques en `Program.cs:766`, `837` et `1324`.
+- `ClientDetailsViewModel(IClientService, IDynamicFormQueries, IDynamicFormCommands, ClientDynamicRecordViewModel, IMapProvider, IClientDetailsPersistenceService)` : appels historiques en `Program.cs:911`, `972`, `1079`, `1130`, `1225`, `1257`, `1367`, `1450`, `1483` et `1511`.
+- Le job Android reste vert ; le harness échoue avant l'exécution des tests.
+
+**Correction du décompte :** il y a 3 appels ClientEditViewModel et 10 appels ClientDetailsViewModel concernés (13 appels au total).
+
+La solution de test doit conserver deux niveaux :
+1. Scénarios mémoire : doubles Application dédiés implémentant les contrats requis, sans écriture SQLite.
+2. Scénarios SQLite : véritables `SqliteDynamicFormQueries` et `SqliteDynamicFormCommands`, créés avec le même `ISqliteDatabase` et le même `IWorkspaceContext` que le service historique du scénario. Le ViewModel détail doit recevoir explicitement `IClientDetailsPersistenceService`.
+
+Ne pas contourner ces erreurs en ajoutant des constructeurs de compatibilité dans les ViewModels de production. Le ViewModel dynamique conserve encore son constructeur historique obligatoire et ses ports Application optionnels : sa migration reste une étape distincte, après adaptation et validation du harness.
