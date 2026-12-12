@@ -155,14 +155,30 @@ Les projets restent organisés en couches, mais le code est découpé par capaci
 |---|---|---|
 | Domain | `Activities`, `Groups` | Agrégats, identité, invariants et règles d'appartenance |
 | Application | `Activities`, `Groups` | Cas d'utilisation et contrats de lecture/écriture |
-| Infrastructure | `Persistence/Entities`, `Mappers`, adaptateurs Groups/Activities | Schéma SQLite, requêtes, transactions et mappings |
-| Presentation | vues et ViewModels Groupes/Activités | Navigation, affichage et interactions uniquement |
+| Infrastructure | `Persistence/Entities`, `Mappers`, adaptateurs Groups/Activities | Adaptateurs SQLite pour groupes locaux et adaptateurs HTTP/API pour groupes partagés ; cache local et synchronisation des données distantes |
+| Presentation | vues et ViewModels Groupes/Activités | Navigation, affichage et interactions uniquement ; aucune décision de stockage ou d'autorisation |
 
-Modèle métier cible minimal :
-- une `Activity` appartient à un Workspace ;
-- un `Group` appartient à une Activity et au même Workspace ;
-- une association `GroupContactMembership` relie un Group à un Client sans embarquer la logique de groupe dans Client ;
-- la cardinalité d'appartenance d'un contact à plusieurs groupes doit être confirmée avant migration ;
-- aucun groupe ne porte directement des définitions de formulaire : il référence les contacts, tandis que les templates restent gérés par le module DynamicForms.
+### Deux portées de groupes — décision validée
 
-Les contrats Application ne doivent pas exposer les lignes SQLite. Les opérations qui modifient une activité, un groupe et ses associations doivent être transactionnelles. L'ajout futur de rôles/permissions ou de synchronisation ne doit pas modifier les règles métier des groupes.
+UltimateManager supporte deux catégories de groupes :
+
+- **LocalGroup** : données détenues par l'installation/Workspace local, persistées dans SQLite, utilisables sans compte ni connexion. Les membres sont des contacts locaux du même Workspace local. Aucune publication ou synchronisation cloud implicite.
+- **SharedGroup** : données détenues par un Workspace distant, persistées et gouvernées par le backend. Authentification et autorisation serveur obligatoires. Le mobile peut maintenir un cache SQLite pour la consultation hors ligne ; les mutations hors ligne, si elles sont autorisées par le produit, restent des commandes en attente et sont revalidées côté serveur avant confirmation.
+
+Les deux portées peuvent partager les concepts métier et les règles communes, mais elles ne doivent pas être confondues dans la persistance ou l'autorité :
+- les ports Application expriment des cas d'utilisation et distinguent explicitement la portée locale de la portée partagée, ou reçoivent un contexte de Workspace typé qui permet de choisir l'adaptateur sans logique conditionnelle dans les ViewModels ;
+- l'adaptateur local utilise SQLite ; l'adaptateur distant communique avec l'API authentifiée. Ne jamais traiter HTTP comme une connexion de base de données ni exposer SQLite/HttpClient dans les contrats ;
+- pour un SharedGroup, le backend est la source de vérité pour le groupe, ses membres, les rôles et les permissions. Le cache local n'est jamais une autorité de sécurité ;
+- un contact local ne peut rejoindre un SharedGroup qu'après publication/création ou liaison explicite avec une identité de contact connue du backend. Conserver une correspondance stable LocalContactId ↔ RemoteContactId ; ne jamais envoyer un identifiant SQLite local en supposant qu'il identifie un contact distant ;
+- les identifiants partagés sont stables et globaux (Guid ou identifiant opaque serveur), et chaque ressource/association est cloisonnée par Workspace ;
+- convertir ou partager un groupe local vers un Workspace distant est une action explicite ultérieure, avec contrôle des doublons et correspondance des contacts. Aucun transfert automatique ;
+- les activités suivent la même portée que leurs groupes : une activité locale ne devient pas distante par simple connexion, et une activité partagée est autoritaire côté backend.
+
+Modèle métier conceptuel :
+- une `Activity` appartient à un Workspace local ou distant ;
+- un `Group` appartient à une Activity de la même portée et du même Workspace ;
+- une association `GroupContactMembership` relie un Group à une identité de contact appropriée à cette portée ;
+- un contact ne contient aucune collection de GroupIds et DynamicForms ne connaît pas les appartenances ;
+- la cardinalité d'appartenance, l'unicité, l'archivage, la suppression, le déplacement entre activités et la suppression/désassociation de contacts restent à arbitrer avant le schéma.
+
+Les contrats Application ne doivent pas exposer les lignes SQLite. Les opérations qui modifient une activité, un groupe et ses associations doivent être atomiques dans leur autorité de stockage (transaction locale ou transaction backend). Les règles de domaine communes restent partagées ; les permissions d'un SharedGroup sont toujours vérifiées côté serveur.
