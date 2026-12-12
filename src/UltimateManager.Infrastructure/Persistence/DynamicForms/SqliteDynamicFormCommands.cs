@@ -736,7 +736,6 @@ public sealed class SqliteDynamicFormCommands : IDynamicFormCommands
                     .GroupBy(value => value.FieldDefinitionId)
                     .ToDictionary(group => group.Key,
                         group => group.OrderByDescending(value => value.UpdatedAt).ThenBy(value => value.Id).First());
-                var oldFieldById = oldFields.ToDictionary(field => field.Id);
                 var oldByLogical = oldFields.Where(field => field.LogicalId != Guid.Empty)
                     .GroupBy(field => field.LogicalId)
                     .Where(group => group.Count() == 1)
@@ -789,7 +788,7 @@ public sealed class SqliteDynamicFormCommands : IDynamicFormCommands
                 };
                 connection.Insert(replacement);
 
-                var clonedFields = new List<(DynamicFieldRow Field, DynamicBlockRow Block)>();
+                var clonedFields = new List<(DynamicFieldRow Field, Guid SourceFieldId)>();
                 foreach (var sourceBlock in sourceBlocks)
                 {
                     var newBlock = new DynamicBlockRow
@@ -808,7 +807,7 @@ public sealed class SqliteDynamicFormCommands : IDynamicFormCommands
                             OptionsJson = sourceField.OptionsJson
                         };
                         connection.Insert(newField);
-                        clonedFields.Add((newField, newBlock));
+                        clonedFields.Add((newField, sourceField.Id));
                     }
                 }
 
@@ -839,9 +838,9 @@ public sealed class SqliteDynamicFormCommands : IDynamicFormCommands
 
                 // Retain legacy Client columns as a one-time migration source for contacts
                 // that never had a dynamic record or whose old form did not contain these fields.
-                foreach (var (field, _) in clonedFields)
+                foreach (var (field, sourceFieldId) in clonedFields)
                 {
-                    var valueJson = valuesToCopy.GetValueOrDefault(field.Id);
+                    var valueJson = valuesToCopy.GetValueOrDefault(sourceFieldId);
                     if (string.IsNullOrWhiteSpace(valueJson))
                     {
                         valueJson = field.FieldType switch
