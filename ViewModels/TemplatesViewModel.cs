@@ -7,11 +7,10 @@ using UltimateManager.Services;
 
 namespace UltimateManager.ViewModels;
 
-public partial class TemplatesViewModel(IDynamicFormService formService, IDynamicFormQueries formQueries, IAutomaticBackupService automaticBackupService, IDynamicFormCommands? formCommands = null) : ObservableObject
+public partial class TemplatesViewModel(IDynamicFormQueries formQueries, IDynamicFormCommands formCommands, IAutomaticBackupService automaticBackupService) : ObservableObject
 {
-    private readonly IDynamicFormService _formService = formService;
     private readonly IDynamicFormQueries _formQueries = formQueries;
-    private readonly IDynamicFormCommands? _formCommands = formCommands;
+    private readonly IDynamicFormCommands _formCommands = formCommands;
     private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
 
     public ObservableCollection<EntityTemplate> Templates { get; } = [];
@@ -69,10 +68,20 @@ public partial class TemplatesViewModel(IDynamicFormService formService, IDynami
 
     public async Task<EntityTemplate> CreateAsync(string name, CancellationToken cancellationToken = default)
     {
-        var template = await _formService.CreateTemplateAsync(name, cancellationToken: cancellationToken);
-        Templates.Add(template.Template);
+        var template = await _formCommands.CreateTemplateAsync(name, cancellationToken: cancellationToken);
+        var model = new EntityTemplate
+        {
+            Id = template.Id,
+            WorkspaceId = template.WorkspaceId,
+            Name = template.Name,
+            EntityType = template.EntityType,
+            OwnerClientId = template.OwnerClientId,
+            IsSystem = template.IsSystem,
+            IsReusable = template.IsReusable
+        };
+        Templates.Add(model);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
-        return template.Template;
+        return model;
     }
 
     public async Task<int> ApplyTemplateToAllClientsAsync(EntityTemplate template, CancellationToken cancellationToken = default)
@@ -83,9 +92,8 @@ public partial class TemplatesViewModel(IDynamicFormService formService, IDynami
         try
         {
             IsBusy = true;
-            var count = _formCommands is null
-                ? await _formService.ApplyTemplateToAllClientsAsync(template.Id, cancellationToken)
-                : await _formCommands.ApplyTemplateToClientsAsync(template.Id, cancellationToken: cancellationToken);
+            var count = await _formCommands.ApplyTemplateToClientsAsync(
+                template.Id, cancellationToken: cancellationToken);
             if (count > 0) await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
             return count;
         }
@@ -97,10 +105,7 @@ public partial class TemplatesViewModel(IDynamicFormService formService, IDynami
 
     public async Task DeleteAsync(EntityTemplate template, CancellationToken cancellationToken = default)
     {
-        if (_formCommands is null)
-            await _formService.DeleteTemplateAsync(template.Id, cancellationToken);
-        else
-            await _formCommands.DeleteTemplateAsync(template.Id, cancellationToken);
+        await _formCommands.DeleteTemplateAsync(template.Id, cancellationToken);
         Templates.Remove(template);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
