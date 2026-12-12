@@ -840,6 +840,11 @@ public sealed class SqliteDynamicFormCommands : IDynamicFormCommands
                     });
                 }
 
+                // The record ID is retained when migrating an existing contact. Clear its old values
+                // before inserting the remapped values below; doing this afterwards deletes the new values too.
+                if (oldRecord is not null)
+                    connection.Execute("DELETE FROM FieldValues WHERE EntityRecordId = ?", oldRecord.Id);
+
                 // Retain legacy Client columns as a one-time migration source for contacts
                 // that never had a dynamic record or whose old form did not contain these fields.
                 foreach (var (field, sourceFieldId) in clonedFields)
@@ -875,7 +880,6 @@ public sealed class SqliteDynamicFormCommands : IDynamicFormCommands
 
                 if (oldRecord is not null)
                 {
-                    connection.Execute("DELETE FROM FieldValues WHERE EntityRecordId = ?", oldRecord.Id);
                     if (oldTemplate!.OwnerClientId is not null &&
                         !connection.Table<DynamicRecordRow>().Any(item => item.TemplateId == oldTemplate.Id))
                     {
