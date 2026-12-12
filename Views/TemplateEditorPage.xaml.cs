@@ -237,11 +237,6 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         }
     }
 
-    private async void OnFieldRequiredToggled(object? sender, ToggledEventArgs e)
-    {
-        if (sender is Switch { BindingContext: TemplateFieldEditorItem field } && field.IsRequired != e.Value)
-            await ExecuteSafelyAsync(() => _viewModel.UpdateFieldRequiredAsync(field, e.Value), "Modification impossible");
-    }
 
     private async void OnFieldNameCompleted(object? sender, EventArgs e)
     {
