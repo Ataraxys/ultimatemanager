@@ -595,15 +595,38 @@ public sealed class ClientDynamicRecordViewModel(
             return;
         }
 
-        var field = await _formService.AddFieldAsync(
-            block.BlockDefinitionId,
-            label?.Trim() ?? string.Empty,
-            fieldType,
-            cancellationToken);
-        if (fieldType == FieldType.Dropdown)
+        FieldDefinition field;
+        var optionsJson = fieldType == FieldType.Dropdown
+            ? JsonSerializer.Serialize(new[] { "Option 1", "Option 2" })
+            : "[]";
+        if (_formCommands is null)
         {
-            field.OptionsJson = JsonSerializer.Serialize(new[] { "Option 1", "Option 2" });
-            await _formService.UpdateFieldAsync(field, cancellationToken);
+            field = await _formService.AddFieldAsync(
+                block.BlockDefinitionId, label?.Trim() ?? string.Empty, fieldType, cancellationToken);
+            if (fieldType == FieldType.Dropdown)
+            {
+                field.OptionsJson = optionsJson;
+                await _formService.UpdateFieldAsync(field, cancellationToken);
+            }
+        }
+        else
+        {
+            var created = await _formCommands.AddFieldAsync(
+                block.BlockDefinitionId, label?.Trim() ?? string.Empty, fieldType, "[]", cancellationToken);
+            field = new FieldDefinition
+            {
+                Id = created.Id,
+                LogicalId = created.LogicalId,
+                BlockDefinitionId = block.BlockDefinitionId,
+                Label = created.Label,
+                FieldType = created.FieldType,
+                DisplayOrder = created.DisplayOrder,
+                OptionsJson = created.OptionsJson
+            };
+            if (fieldType == FieldType.Dropdown)
+                await _formCommands.UpdateFieldAsync(field.Id, field.Label, field.FieldType,
+                    field.DisplayOrder, optionsJson, cancellationToken);
+            field.OptionsJson = optionsJson;
         }
         var fieldItem = new DynamicRecordFieldItem(field, null, _serializer)
         {
@@ -633,11 +656,16 @@ public sealed class ClientDynamicRecordViewModel(
             return draftItem;
         }
 
-        var block = await _formService.AddBlockAsync(
-            _templateId,
-            string.IsNullOrWhiteSpace(name) ? "Nouveau bloc" : name.Trim(),
-            cancellationToken);
-        var item = new DynamicRecordBlockItem(block.Id, block.Name, []);
+        var blockName = string.IsNullOrWhiteSpace(name) ? "Nouveau bloc" : name.Trim();
+        var createdBlock = _formCommands is null
+            ? null
+            : await _formCommands.AddBlockAsync(_templateId, blockName, cancellationToken);
+        var legacyBlock = createdBlock is null
+            ? await _formService.AddBlockAsync(_templateId, blockName, cancellationToken)
+            : null;
+        var item = new DynamicRecordBlockItem(
+            createdBlock?.Id ?? legacyBlock!.Id,
+            createdBlock?.Name ?? legacyBlock!.Name, []);
         Blocks.Add(item);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
         return item;
@@ -665,7 +693,13 @@ public sealed class ClientDynamicRecordViewModel(
 
         field.SetOptions(options);
         if (!_isDraft)
-            await _formService.UpdateFieldAsync(field.Definition, cancellationToken);
+        {
+            if (_formCommands is null)
+                await _formService.UpdateFieldAsync(field.Definition, cancellationToken);
+            else
+                await _formCommands.UpdateFieldAsync(field.Id, field.Label, field.FieldType,
+                    field.Definition.DisplayOrder, field.Definition.OptionsJson, cancellationToken);
+        }
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
@@ -676,16 +710,26 @@ public sealed class ClientDynamicRecordViewModel(
     {
         if (_isDraft)
         {
-            var source = await _formService.GetBlockTemplateAsync(blockTemplateId, cancellationToken)
-                ?? throw new InvalidOperationException("Le modèle de bloc sélectionné est introuvable.");
+            var sourceDto = _formQueries is null
+                ? null
+                : (await _formQueries.GetBlockTemplatesAsync(cancellationToken))
+                    .FirstOrDefault(item => item.Id == blockTemplateId);
+            var sourceLegacy = sourceDto is null && _formQueries is null
+                ? await _formService.GetBlockTemplateAsync(blockTemplateId, cancellationToken)
+                : null;
+            if (sourceDto is null && sourceLegacy is null)
+                throw new InvalidOperationException("Le modèle de bloc sélectionné est introuvable.");
             var block = new BlockDefinition
             {
                 Id = Guid.NewGuid(),
                 TemplateId = _templateId,
-                Name = source.Template.BlockName,
+                Name = sourceDto?.BlockName ?? sourceLegacy!.Template.BlockName,
                 DisplayOrder = Blocks.Count
             };
-            var fields = source.Fields.OrderBy(field => field.DisplayOrder).Select(field =>
+            var sourceFields = sourceDto is not null
+                ? sourceDto.Fields.Select(field => new { field.Label, field.FieldType, field.DisplayOrder, field.OptionsJson })
+                : sourceLegacy!.Fields.Select(field => new { field.Label, field.FieldType, field.DisplayOrder, field.OptionsJson });
+            var fields = sourceFields.OrderBy(field => field.DisplayOrder).Select(field =>
             {
                 var definition = new FieldDefinition
                 {
@@ -694,7 +738,6 @@ public sealed class ClientDynamicRecordViewModel(
                     Label = field.Label,
                     FieldType = field.FieldType,
                     DisplayOrder = field.DisplayOrder,
-                    IsRequired = field.IsRequired,
                     OptionsJson = field.OptionsJson
                 };
                 return new DynamicRecordFieldItem(definition, null, _serializer)
@@ -707,12 +750,28 @@ public sealed class ClientDynamicRecordViewModel(
             return draftItem;
         }
 
-        var model = await _formService.AddBlockFromTemplateAsync(_templateId, blockTemplateId, cancellationToken);
+        DynamicBlockDto? createdBlock = _formCommands is null
+            ? null
+            : await _formCommands.AddBlockFromTemplateAsync(_templateId, blockTemplateId, cancellationToken);
+        var legacyModel = createdBlock is null
+            ? await _formService.AddBlockFromTemplateAsync(_templateId, blockTemplateId, cancellationToken)
+            : null;
         var item = new DynamicRecordBlockItem(
-            model.Block.Id,
-            model.Block.Name,
-            model.Fields.OrderBy(field => field.DisplayOrder)
-                .Select(field => new DynamicRecordFieldItem(field, null, _serializer)
+            createdBlock?.Id ?? legacyModel!.Block.Id,
+            createdBlock?.Name ?? legacyModel!.Block.Name,
+            (createdBlock?.Fields ?? legacyModel!.Fields.Select(field => new DynamicFieldDto(
+                field.Id, field.LogicalId, field.Label, field.FieldType, field.DisplayOrder, field.OptionsJson)).ToArray())
+                .OrderBy(field => field.DisplayOrder)
+                .Select(field => new DynamicRecordFieldItem(new FieldDefinition
+                {
+                    Id = field.Id,
+                    LogicalId = field.LogicalId,
+                    BlockDefinitionId = createdBlock?.Id ?? legacyModel!.Block.Id,
+                    Label = field.Label,
+                    FieldType = field.FieldType,
+                    DisplayOrder = field.DisplayOrder,
+                    OptionsJson = field.OptionsJson
+                }, null, _serializer)
                 {
                     MeetingsContactId = _externalEntityId
                 }));
@@ -729,8 +788,17 @@ public sealed class ClientDynamicRecordViewModel(
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(block);
-        var fields = block.Fields.Select(field => field.Definition).ToList();
-        await _formService.SaveBlockTemplateAsync(name, block.Name, fields, cancellationToken);
+        if (_formCommands is null)
+        {
+            var fields = block.Fields.Select(field => field.Definition).ToList();
+            await _formService.SaveBlockTemplateAsync(name, block.Name, fields, cancellationToken);
+        }
+        else
+        {
+            var fields = block.Fields.Select((field, index) => new DynamicBlockTemplateFieldInput(
+                field.Label, field.FieldType, index, field.Definition.OptionsJson)).ToArray();
+            await _formCommands.SaveBlockTemplateAsync(name, block.Name, fields, cancellationToken);
+        }
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
@@ -745,7 +813,10 @@ public sealed class ClientDynamicRecordViewModel(
             return;
         }
 
-        await _formService.MoveBlockAsync(_templateId, block.BlockDefinitionId, offset, cancellationToken);
+        if (_formCommands is null)
+            await _formService.MoveBlockAsync(_templateId, block.BlockDefinitionId, offset, cancellationToken);
+        else
+            await _formCommands.MoveBlockAsync(_templateId, block.BlockDefinitionId, offset, cancellationToken);
         var index = Blocks.IndexOf(block);
         var target = Math.Clamp(index + offset, 0, Blocks.Count - 1);
         if (index >= 0 && index != target)
@@ -766,7 +837,10 @@ public sealed class ClientDynamicRecordViewModel(
             return;
         }
 
-        await _formService.DeleteBlockAsync(block.BlockDefinitionId, cancellationToken);
+        if (_formCommands is null)
+            await _formService.DeleteBlockAsync(block.BlockDefinitionId, cancellationToken);
+        else
+            await _formCommands.DeleteBlockAsync(block.BlockDefinitionId, cancellationToken);
         Blocks.Remove(block);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
@@ -782,7 +856,10 @@ public sealed class ClientDynamicRecordViewModel(
             return;
         }
 
-        await _formService.DeleteFieldAsync(field.Id, cancellationToken);
+        if (_formCommands is null)
+            await _formService.DeleteFieldAsync(field.Id, cancellationToken);
+        else
+            await _formCommands.DeleteFieldAsync(field.Id, cancellationToken);
         block.Fields.Remove(field);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
@@ -799,7 +876,10 @@ public sealed class ClientDynamicRecordViewModel(
             return;
         }
 
-        await _formService.MoveFieldAsync(block.BlockDefinitionId, field.Id, offset, cancellationToken);
+        if (_formCommands is null)
+            await _formService.MoveFieldAsync(block.BlockDefinitionId, field.Id, offset, cancellationToken);
+        else
+            await _formCommands.MoveFieldAsync(block.BlockDefinitionId, field.Id, offset, cancellationToken);
         var index = block.Fields.IndexOf(field);
         var target = Math.Clamp(index + offset, 0, block.Fields.Count - 1);
         if (index != target)
@@ -818,31 +898,43 @@ public sealed class ClientDynamicRecordViewModel(
             return;
         }
 
-        var template = await _formService.GetTemplateAsync(_templateId, cancellationToken)
-            ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
-
-        foreach (var blockItem in Blocks)
+        if (_formCommands is null)
         {
-            var block = template.Blocks.FirstOrDefault(item => item.Block.Id == blockItem.BlockDefinitionId)?.Block;
-            if (block is null)
+            var legacyTemplate = await _formService.GetTemplateAsync(_templateId, cancellationToken)
+                ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
+            foreach (var blockItem in Blocks)
             {
-                continue;
-            }
-
-            block.Name = blockItem.Name.Trim();
-            await _formService.UpdateBlockAsync(block, cancellationToken);
-            var currentFields = template.Blocks.First(item => item.Block.Id == block.Id).Fields;
-            foreach (var fieldItem in blockItem.Fields)
-            {
-                var field = currentFields.FirstOrDefault(item => item.Id == fieldItem.Id);
-                if (field is null)
+                var block = legacyTemplate.Blocks.FirstOrDefault(item => item.Block.Id == blockItem.BlockDefinitionId)?.Block;
+                if (block is null) continue;
+                block.Name = blockItem.Name.Trim();
+                await _formService.UpdateBlockAsync(block, cancellationToken);
+                var currentFields = legacyTemplate.Blocks.First(item => item.Block.Id == block.Id).Fields;
+                foreach (var fieldItem in blockItem.Fields)
                 {
-                    continue;
+                    var field = currentFields.FirstOrDefault(item => item.Id == fieldItem.Id);
+                    if (field is null) continue;
+                    field.Label = fieldItem.Label.Trim();
+                    await _formService.UpdateFieldAsync(field, cancellationToken);
                 }
-
-                // Seul le label change : identité, type, ordre et valeurs restent ceux de la base.
-                field.Label = fieldItem.Label.Trim();
-                await _formService.UpdateFieldAsync(field, cancellationToken);
+            }
+        }
+        else
+        {
+            var template = await _formQueries!.GetTemplateAsync(_templateId, cancellationToken)
+                ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
+            foreach (var blockItem in Blocks)
+            {
+                var block = template.Blocks.FirstOrDefault(item => item.Id == blockItem.BlockDefinitionId);
+                if (block is null) continue;
+                await _formCommands.UpdateBlockAsync(block.Id, blockItem.Name.Trim(),
+                    blockItem.Fields.Count >= 0 ? block.DisplayOrder : block.DisplayOrder, cancellationToken);
+                foreach (var fieldItem in blockItem.Fields)
+                {
+                    var field = block.Fields.FirstOrDefault(item => item.Id == fieldItem.Id);
+                    if (field is null) continue;
+                    await _formCommands.UpdateFieldAsync(field.Id, fieldItem.Label.Trim(), field.FieldType,
+                        field.DisplayOrder, field.OptionsJson, cancellationToken);
+                }
             }
         }
     }
