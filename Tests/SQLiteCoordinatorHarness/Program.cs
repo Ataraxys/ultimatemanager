@@ -2137,6 +2137,40 @@ static Task TestApplicationDynamicFormCommandsAsync() =>
         }
 
         Assert(crossWorkspaceRejected, "La commande a accepté une fiche appartenant à un autre Workspace.");
+
+        var structureTemplate = await service.CreateTemplateAsync("Création structurelle Application");
+        var createdBlock = await commands.AddBlockAsync(structureTemplate.Template.Id, "Nouveau bloc");
+        var createdField = await commands.AddFieldAsync(
+            createdBlock.Id, "Nouveau champ", FieldType.Dropdown, "[\"A\",\"B\"]");
+        var reloadedTemplate = await queries.GetTemplateAsync(structureTemplate.Template.Id)
+            ?? throw new InvalidOperationException("Le template créé par les commandes est introuvable.");
+        Assert(reloadedTemplate.Blocks.Count == 1, "Le bloc créé par le port Application n'a pas été persisté.");
+        Assert(reloadedTemplate.Blocks[0].Fields.Count == 1, "Le champ créé par le port Application n'a pas été persisté.");
+        Assert(reloadedTemplate.Blocks[0].Fields[0].Id == createdField.Id &&
+               reloadedTemplate.Blocks[0].Fields[0].LogicalId != Guid.Empty,
+            "Le champ créé n'a pas conservé son identité logique stable.");
+        Assert(reloadedTemplate.Blocks[0].Fields[0].OptionsJson == "[\"A\",\"B\"]",
+            "Les options du champ n'ont pas été persistées.");
+
+        var systemTemplate = await service.CreateTemplateAsync("Template système test");
+        await database.ExecuteTransactionAsync(connection =>
+        {
+            var row = connection.Find<UltimateManager.Infrastructure.Persistence.Entities.DynamicForms.DynamicTemplateRow>(
+                systemTemplate.Template.Id)!;
+            row.IsSystem = true;
+            connection.Update(row);
+        });
+        var systemTemplateRejected = false;
+        try
+        {
+            await commands.AddBlockAsync(systemTemplate.Template.Id, "Interdit");
+        }
+        catch (InvalidOperationException)
+        {
+            systemTemplateRejected = true;
+        }
+
+        Assert(systemTemplateRejected, "Une modification d'un template système a été acceptée.");
     });
 
 static string ValueOf(EntityRecordModel record, Guid fieldId) =>
