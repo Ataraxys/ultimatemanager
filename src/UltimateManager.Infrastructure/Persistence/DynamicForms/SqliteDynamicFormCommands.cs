@@ -629,6 +629,118 @@ public sealed class SqliteDynamicFormCommands : IDynamicFormCommands
         items.Insert(targetIndex, item);
     }
 
+    public async Task<Guid> CreateRecordAsync(
+        Guid templateId,
+        CancellationToken cancellationToken = default)
+    {
+        await _schemaInitializer.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+        var recordId = Guid.NewGuid();
+        await _database.ExecuteTransactionAsync(connection =>
+        {
+            var template = connection.Find<DynamicTemplateRow>(templateId);
+            if (template is null || template.WorkspaceId != workspaceId)
+                throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
+
+            var now = DateTime.UtcNow;
+            connection.Insert(new DynamicRecordRow
+            {
+                Id = recordId,
+                WorkspaceId = workspaceId,
+                TemplateId = template.Id,
+                ExternalEntityId = Guid.Empty,
+                EntityType = template.EntityType,
+                CreatedAt = now,
+                UpdatedAt = now
+            });
+            CreateMissingBlockInstances(connection, recordId, template.Id);
+        }, cancellationToken);
+        return recordId;
+    }
+
+    public async Task<Guid> GetOrCreateRecordAsync(
+        Guid externalEntityId,
+        Guid templateId,
+        CancellationToken cancellationToken = default)
+    {
+        if (externalEntityId == Guid.Empty)
+            throw new ArgumentException("L’identifiant de l’entité externe est obligatoire.", nameof(externalEntityId));
+
+        await _schemaInitializer.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+        var recordId = Guid.Empty;
+        await _database.ExecuteTransactionAsync(connection =>
+        {
+            var template = connection.Find<DynamicTemplateRow>(templateId);
+            if (template is null || template.WorkspaceId != workspaceId)
+                throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
+
+            var existing = connection.Table<DynamicRecordRow>()
+                .Where(item => item.WorkspaceId == workspaceId && item.ExternalEntityId == externalEntityId)
+                .OrderByDescending(item => item.UpdatedAt)
+                .ThenBy(item => item.Id)
+                .FirstOrDefault();
+            if (existing is not null)
+            {
+                if (existing.TemplateId != templateId)
+                    throw new InvalidOperationException(
+                        "Cette fiche possède déjà des données associées à un autre modèle. " +
+                        "Le changement de modèle est bloqué tant qu’une migration qui conserve ces données n’est pas disponible.");
+
+                recordId = existing.Id;
+                CreateMissingBlockInstances(connection, existing.Id, existing.TemplateId);
+                return;
+            }
+
+            recordId = Guid.NewGuid();
+            var now = DateTime.UtcNow;
+            connection.Insert(new DynamicRecordRow
+            {
+                Id = recordId,
+                WorkspaceId = workspaceId,
+                TemplateId = template.Id,
+                ExternalEntityId = externalEntityId,
+                EntityType = template.EntityType,
+                CreatedAt = now,
+                UpdatedAt = now
+            });
+            CreateMissingBlockInstances(connection, recordId, template.Id);
+        }, cancellationToken);
+
+        if (recordId == Guid.Empty)
+            throw new InvalidOperationException("La création ou la récupération de la fiche a échoué.");
+        return recordId;
+    }
+
+    // Idempotent and additive: existing instances and all field values are left untouched.
+    private static void CreateMissingBlockInstances(
+        SQLiteConnection connection,
+        Guid recordId,
+        Guid templateId)
+    {
+        var definitions = connection.Table<DynamicBlockRow>()
+            .Where(item => item.TemplateId == templateId)
+            .OrderBy(item => item.DisplayOrder)
+            .ToList();
+        var existingDefinitionIds = connection.Table<DynamicBlockInstanceRow>()
+            .Where(item => item.EntityRecordId == recordId)
+            .ToList()
+            .Select(item => item.BlockDefinitionId)
+            .ToHashSet();
+
+        foreach (var definition in definitions.Where(item => !existingDefinitionIds.Contains(item.Id)))
+        {
+            connection.Insert(new DynamicBlockInstanceRow
+            {
+                Id = Guid.NewGuid(),
+                EntityRecordId = recordId,
+                BlockDefinitionId = definition.Id,
+                Name = definition.Name,
+                DisplayOrder = definition.DisplayOrder
+            });
+        }
+    }
+
     public async Task SaveFieldValuesAsync(
         Guid recordId,
         IReadOnlyDictionary<Guid, string> values,
