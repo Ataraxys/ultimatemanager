@@ -94,9 +94,11 @@
 |---|---|
 | Utilisateurs | Planifié |
 | Membres de Workspace | Planifié |
-| Groupes | Planifié |
+| Groupes locaux SQLite | Planifié (décision validée, non implémenté) |
+| Groupes partagés backend | Planifié (décision validée, non implémenté) |
 | Rôles et permissions | Planifié |
 | API distante | Planifié |
+| Adaptateurs local/distant sélectionnés par Workspace | Planifié |
 | Synchronisation cloud | Planifié |
 
 ## Prochaines étapes prioritaires
@@ -106,6 +108,7 @@
 3. Extraire les modèles de persistance, le coordinateur SQLite et les migrations vers un adaptateur local.
 4. Mettre en place des tests de contrats et d'intégration pour les adaptateurs.
 5. Séparer Presentation et l'hôte MAUI App.
-6. Préparer ensuite l'API distante, l'identité, les permissions et la synchronisation.
+6. Préparer l'API distante, l'identité, les permissions et la synchronisation.
+7. Concevoir puis implémenter séparément les groupes locaux SQLite et les groupes partagés backend, conformément à `docs/01-architecture/DECISIONS.md`.
 
 Aucune fonctionnalité marquée Planifié ou Bloqué ne doit être présentée comme disponible.
