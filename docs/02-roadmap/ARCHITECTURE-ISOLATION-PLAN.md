@@ -18,6 +18,8 @@ Terminer la séparation des responsabilités et la sécurisation des données av
 - Ne pas déplacer un service monolithique tel quel dans Infrastructure : extraire des contrats Application et des adaptateurs ciblés.
 - Domain ne référence ni MAUI, ni SQLite, ni modèles de présentation.
 - Application expose des contrats et DTO indépendants de l'interface et de la persistance.
+- Les Contacts doivent pouvoir être servis par un adaptateur local SQLite ou distant API, sélectionné par le contexte de Workspace ; aucun ViewModel ni règle métier ne doit être couplé à un fournisseur.
+- Les groupes existent en portée locale SQLite et en portée partagée backend ; pour les groupes partagés, le backend est toujours l'autorité.
 - Infrastructure porte SQLite, les lignes de persistance, mappings, migrations et adaptateurs.
 - Presentation porte ViewModels et modèles d'affichage ; MAUI reste l'hôte/composition root et les intégrations plateforme.
 - Éviter les abstractions prématurées et la multiplication de projets : privilégier des frontières nettes et testables.
@@ -85,6 +87,15 @@ Critère de sortie A : aucun ViewModel de production ne dépend de `IDynamicForm
 6. Ajouter des tests de sauvegarde, restauration autorisée, erreurs et nettoyage. Ne pas réactiver une restauration destructive non sécurisée.
 
 Critère de sortie B : sauvegardes testables sans interface MAUI, frontières fichiers/plateforme explicites et aucun risque de mélanger les Workspaces.
+
+### Exigence transverse — choix de la source de données
+
+- Un Workspace local utilise les adaptateurs locaux ; un Workspace partagé utilise les adaptateurs distants pour les données autoritaires.
+- Les Contacts doivent rester utilisables en local sans compte et pouvoir fonctionner avec un backend lorsqu'ils sont rattachés à un Workspace partagé.
+- Les ViewModels appellent les mêmes cas d'utilisation Application quel que soit le fournisseur.
+- La sélection des adaptateurs se fait au composition root à partir du type/contexte du Workspace, pas par des conditions SQLite/HTTP dans le métier.
+- Pour les données partagées mises en cache localement, distinguer cache et source de vérité ; le cache ne donne aucun droit et ne permet pas de confirmer une mutation serveur.
+- Les identifiants locaux et distants doivent être stables et reliés explicitement lorsqu'un contact local est publié ou associé à un contact distant.
 
 ### Phase C — Composition et Presentation
 
