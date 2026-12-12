@@ -1,0 +1,187 @@
+# Plan directeur — Isolation architecturale avant Groupes
+
+Dernière mise à jour : 2026-12-12  
+Branche de travail : `refactor/architecture-foundation`  
+PR de suivi : https://github.com/Ataraxys/ultimatemanager/pull/9  
+Révision de référence au moment de la rédaction : `9a4c25c22360e54f0b32dc8e4825147864739aa0`
+
+> Ce document est le point de reprise commun pour ChatGPT, Copilot et les agents. Il prime sur les anciennes listes de tâches lorsqu'elles décrivent un état antérieur. Mettre à jour ce fichier à chaque tranche significative, sans déclarer une étape terminée avant preuve dans le code et tests.
+
+## 1. Objectif et règles non négociables
+
+Terminer la séparation des responsabilités et la sécurisation des données avant de commencer l'implémentation des Activités et Groupes.
+
+- Travailler exclusivement sur `refactor/architecture-foundation`.
+- Ne jamais pousser sur `develop`, merger la PR #9 ou changer sa base sans autorisation explicite.
+- Préserver les données existantes et la compatibilité des bases SQLite historiques.
+- Ne pas déplacer un service monolithique tel quel dans Infrastructure : extraire des contrats Application et des adaptateurs ciblés.
+- Domain ne référence ni MAUI, ni SQLite, ni modèles de présentation.
+- Application expose des contrats et DTO indépendants de l'interface et de la persistance.
+- Infrastructure porte SQLite, les lignes de persistance, mappings, migrations et adaptateurs.
+- Presentation porte ViewModels et modèles d'affichage ; MAUI reste l'hôte/composition root et les intégrations plateforme.
+- Éviter les abstractions prématurées et la multiplication de projets : privilégier des frontières nettes et testables.
+- Aucun début du module Groupes tant que les critères de sortie de la section 7 ne sont pas satisfaits.
+
+## 2. État de référence vérifié
+
+### CI de la révision 9a4c25c
+
+Workflow `49032953939` :
+- Harness SQLite/DynamicForms : **SUCCESS**.
+- Build MAUI Android : **IN_PROGRESS** au dernier contrôle du 12/12/2026.
+- Ne pas annoncer la CI complète verte tant que le job Android n'est pas terminé avec succès.
+
+Le harness précédent avait révélé une assertion de test incorrecte sur l'identité des champs clonés. Le test a été corrigé : l'identifiant technique du champ cloné doit être distinct, tandis que son `LogicalId` doit être conservé. Le harness passe sur la révision de référence.
+
+Les scénarios de défaillance de fermeture/libération SQLite qui nécessitent un seam d'injection restent explicitement non testés. Ne pas les présenter comme validés.
+
+### Progrès déjà présents dans le code
+
+- Projets Domain, Application et Infrastructure créés et utilisés.
+- Ports Application et adaptateurs Infrastructure pour une grande partie des contacts, rendez-vous et DynamicForms.
+- Lectures DynamicForms isolées via `IDynamicFormQueries`.
+- Écritures DynamicForms largement migrées via `IDynamicFormCommands` : valeurs, blocs, champs, modèles de blocs, clonage, cycle de vie des fiches, suppression et propagation.
+- Initialisation du schéma DynamicForms extraite dans `SqliteDynamicFormSchemaInitializer`.
+- Propagation de modèles avec templates privés par contact, conservation du `LogicalId` et copie des valeurs par identité logique ; protection contre les correspondances historiques ambiguës.
+- Contrôle de dépendances Domain/Application et harness de régression existants.
+- Le contrôle « obligatoire/facultatif » a été retiré de l'interface et de la validation. Les données historiques `IsRequired` restent provisoirement dans la persistance pour compatibilité ; ne pas supprimer ces colonnes sans migration démontrée.
+
+### Écarts encore visibles à traiter
+
+- `TemplatesViewModel.CreateAsync` utilise encore `IDynamicFormService.CreateTemplateAsync` : commande Application manquante.
+- `TemplatesViewModel` conserve le service historique pour certains chemins de compatibilité (création, propagation et suppression si commandes absentes).
+- `TemplateEditorViewModel` reçoit encore `IDynamicFormService` alors que les opérations consultées passent par les ports Application ; vérifier l'absence d'utilisation puis retirer cette dépendance.
+- `ClientDynamicRecordViewModel` conserve un fallback vers `IDynamicFormService` pour les anciens composition roots/harness. La composition MAUI doit utiliser les ports ; supprimer progressivement ce fallback en préservant les tests.
+- `SqliteDynamicFormService` est encore un service historique volumineux et reste enregistré dans `MauiProgram`. Il ne doit disparaître qu'après migration de tous ses consommateurs et de ses responsabilités.
+- Le service de sauvegarde complète et la frontière snapshots / accès fichiers / partage MAUI restent à isoler.
+- Extraction d'un projet Presentation et clarification de la composition MAUI restent à faire ; supprimer progressivement les accès Service Locator / `App.Services`.
+- Les migrations SQLite ne sont pas encore centralisées dans un mécanisme entièrement versionné et journalisé.
+- La validation des 14 types d'objets dynamiques, les cycles de vie SQLite, les contacts et l'agenda doit être consolidée.
+- Aucun test manuel sur appareil ni benchmark chronométré n'est revendiqué à ce stade.
+
+## 3. Ordre d'exécution obligatoire
+
+### Phase A — Terminer DynamicForms (priorité immédiate)
+
+1. Ajouter `CreateTemplateAsync` à `IDynamicFormCommands` avec un DTO Application de sortie.
+2. Implémenter la commande dans `SqliteDynamicFormCommands` : transaction, Workspace actif, validation du nom/type, identifiants, date de création, initialisation du schéma via l'initialiseur partagé.
+3. Migrer `TemplatesViewModel.CreateAsync` vers la commande Application ; retirer son besoin d'`IDynamicFormService` pour cette opération.
+4. Ajouter des scénarios harness : création, relecture, Workspace, nom invalide/erreur, rollback si applicable.
+5. Vérifier `TemplateEditorViewModel` : retirer l'injection et le champ `IDynamicFormService` s'ils ne servent plus.
+6. Vérifier l'enregistrement DI MAUI et tous les ViewModels consommateurs. Faire échouer les tests si un chemin MAUI utilise encore le service historique pour une opération déjà migrée.
+7. Cartographier les méthodes encore appelées de `IDynamicFormService`. Migrer les derniers cas d'usage, puis retirer le fallback historique des ViewModels MAUI. Garder les doubles/adaptateurs de test hors du chemin de production.
+8. Quand aucun consommateur de production ne subsiste, supprimer l'enregistrement DI et retirer le service historique, ou le réduire à un adaptateur de compatibilité strictement justifié. Ne pas le supprimer avant preuve par recherche de références et build.
+
+Critère de sortie A : aucun ViewModel de production ne dépend de `IDynamicFormService` ; toutes les lectures/écritures passent par les ports Application ; les tests de régression et build Android passent.
+
+### Phase B — Sauvegardes et fichiers
+
+1. Cartographier `CompleteBackupService`, `AutomaticBackupService`, `ClientBackupService`, snapshots, accès fichiers et partage.
+2. Garder dans Application les contrats de sauvegarde et les abstractions de snapshot nécessaires ; aucune API MAUI/fichier concret ne doit fuiter dans Domain.
+3. Déplacer les mécanismes de sérialisation/assemblage indépendants de la plateforme dans Infrastructure.
+4. Garder les dialogues, sélecteurs de fichiers, partage et chemins plateforme dans l'hôte MAUI / adaptateurs plateforme.
+5. Garantir cohérence Workspace, snapshot immuable, nettoyage des fichiers temporaires et échec fermé en cas de restauration risquée.
+6. Ajouter des tests de sauvegarde, restauration autorisée, erreurs et nettoyage. Ne pas réactiver une restauration destructive non sécurisée.
+
+Critère de sortie B : sauvegardes testables sans interface MAUI, frontières fichiers/plateforme explicites et aucun risque de mélanger les Workspaces.
+
+### Phase C — Composition et Presentation
+
+1. Inventorier tous les usages de `App.Services`, Service Locator et résolutions de dépendances depuis les pages.
+2. Remplacer par injection constructeur ou navigation/factories explicites.
+3. Extraire Presentation seulement lorsque les dépendances réelles le permettent ; ne pas créer un projet artificiel qui référence l'hôte MAUI.
+4. Les ViewModels dépendent d'Application et de modèles de présentation, jamais des entités SQLite ni de l'implémentation Infrastructure.
+5. Centraliser l'enregistrement des dépendances dans le composition root MAUI.
+6. Ajouter un test architectural qui vérifie les références de projets et interdit les dépendances inverses.
+
+Critère de sortie C : composition déterministe, aucun Service Locator dans les parcours métier principaux, tests de frontières verts.
+
+### Phase D — Migrations SQLite versionnées
+
+1. Inventorier toutes les créations de tables, `ALTER TABLE`, migrations additives et initialisations actuellement dispersées.
+2. Définir un numéro de schéma central et un journal de migrations.
+3. Chaque migration doit être idempotente ou marquée comme exécutée dans une transaction adaptée.
+4. Ne jamais avaler une erreur SQLite inattendue ; distinguer explicitement une colonne/table absente d'une panne réelle.
+5. Tester une base neuve et des copies représentatives de bases historiques, avec vérification des données avant/après.
+6. Prévoir sauvegarde préalable et stratégie de reprise avant toute migration destructive. Aucune suppression de colonne historique sans preuve de non-usage et migration testée.
+
+Critère de sortie D : installation neuve et upgrade depuis les schémas historiques passent les tests sans perte de données.
+
+### Phase E — Validation fonctionnelle et technique
+
+- Harness SQLite/DynamicForms complet, zéro FAIL ; les NOT_TESTED doivent être listés et justifiés.
+- Build solution et build Android Release verts.
+- Vérification des 14 types d'objets dynamiques (création, édition, affichage, sauvegarde, rechargement, options spécifiques).
+- Régression contacts : création, édition, suppression, templates, valeurs, adresses/GPS, tags et isolation Workspace.
+- Régression agenda : création depuis contact et agenda, association, modification, suppression, fuseaux/heures.
+- Tests de sauvegarde/restauration et migrations.
+- Test manuel sur appareil Android réel, distinct du build CI.
+- Mesures de performance avant/après sur opérations représentatives ; ne pas inventer de benchmark si non exécuté.
+- `git diff --check`, revue du diff complet de la PR et vérification qu'aucune modification non autorisée de `develop` n'existe.
+
+## 4. Préparation Groupes / Activités — conception seulement
+
+Ne pas implémenter les tables ni les écrans avant validation des phases A à E.
+
+Modèle cible déjà retenu :
+`Activity -> Groups -> GroupContactMembers`.
+
+- Un contact ne stocke pas directement une liste de groupes.
+- DynamicForms reste indépendant des groupes.
+- Les règles de Workspace doivent s'appliquer à chaque relation.
+- Les cardinalités, unicité d'appartenance, archivage, suppression, transfert entre activités et comportement à la suppression d'un contact doivent être décidés et documentés avant le premier schéma.
+- Les relations devront être explicites et testables ; éviter les listes d'identifiants sérialisées dans les contacts.
+
+## 5. Règles pour Copilot et les agents
+
+Avant chaque mission :
+- lire ce document, `docs/01-architecture/ARCHITECTURE_TARGET.md`, `docs/01-architecture/DECISIONS.md` et les instructions du dépôt ;
+- vérifier le HEAD réel de `refactor/architecture-foundation` ;
+- travailler sur cette branche uniquement ;
+- choisir une tranche verticale petite, cohérente et testable ;
+- ne pas réécrire des fichiers entiers ni faire de nettoyage hors périmètre ;
+- préserver les données, API et compatibilités existantes ;
+- lancer les tests ciblés puis le harness et les builds pertinents ;
+- mettre à jour ce plan et `docs/02-roadmap/IMPLEMENTATION_STATUS.md` à la fin de chaque tranche ;
+- publier un compte rendu final copiable dans la conversation.
+
+Format obligatoire du compte rendu :
+1. Statut (terminé / partiel / bloqué).
+2. Périmètre réalisé.
+3. Fichiers modifiés.
+4. Décisions techniques et raisons.
+5. Tests exécutés avec commandes et résultats exacts.
+6. Risques, limites et scénarios non testés.
+7. Commit SHA et branche.
+8. Prochaine étape recommandée.
+
+Ne jamais déclarer une tâche terminée sur la seule base d'une compilation. Ne pas masquer un test non exécuté. Ne pas merger.
+
+## 6. Prochaine mission à prendre immédiatement
+
+**Phase A, étape 1 : extraire la création de template.**
+
+Fichiers de départ à inspecter :
+- `src/UltimateManager.Application/DynamicForms/IDynamicFormCommands.cs`
+- `src/UltimateManager.Infrastructure/Persistence/DynamicForms/SqliteDynamicFormCommands.cs`
+- `ViewModels/TemplatesViewModel.cs`
+- `Services/IDynamicFormService.cs`
+- `Services/SqliteDynamicFormService.cs`
+- harness SQLite/DynamicForms et composition DI dans `MauiProgram.cs`.
+
+Ne pas commencer la Phase B avant d'avoir migré cette commande, ses tests et les dépendances évidentes des ViewModels. Après chaque tranche, actualiser la section « État de référence vérifié » avec SHA et résultats CI.
+
+## 7. Conditions de feu vert pour démarrer Groupes
+
+Toutes les conditions suivantes doivent être vraies :
+- Phases A à D terminées ou chaque exception résiduelle explicitement justifiée et acceptée.
+- Tests de non-régression de la phase E verts ; aucun FAIL.
+- Les NOT_TESTED sont soit couverts, soit acceptés explicitement avec un risque documenté.
+- Build Android Release vert et test sur appareil réel réalisé.
+- Migrations historiques vérifiées sans perte de données.
+- Aucun ViewModel métier ne dépend de SQLite / Infrastructure / service monolithique historique.
+- Architecture et décisions Groupes/Activités validées et documentées.
+- PR #9 relue intégralement ; merge uniquement après autorisation explicite du propriétaire.
+
+---
+Ce plan est un document vivant : chaque agent doit le mettre à jour avec des faits vérifiés, pas avec des intentions.
