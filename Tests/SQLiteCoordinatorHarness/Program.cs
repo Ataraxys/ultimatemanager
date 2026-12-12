@@ -82,7 +82,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("71_DUPLICATE_LEGACY_FIELD_VALUES_DO_NOT_CRASH_LOAD", TestDuplicateLegacyFieldValuesDoNotCrashLoadAsync),
     ("72_AMBIGUOUS_LEGACY_BLANK_FIELDS_BLOCK_DATA_LOSS", TestAmbiguousLegacyBlankFieldsBlockDataLossAsync),
     ("73_CLEAN_ARCHITECTURE_DEPENDENCY_DIRECTION", TestCleanArchitectureDependencyDirection),
-    ("74_APPLICATION_DYNAMIC_FORM_COMMANDS_ATOMIC_AND_WORKSPACE_SCOPED", TestApplicationDynamicFormCommandsAsync)
+    ("74_APPLICATION_DYNAMIC_FORM_COMMANDS_ATOMIC_AND_WORKSPACE_SCOPED", TestApplicationDynamicFormCommandsAsync),
+    ("75_APPLICATION_DYNAMIC_RECORD_LIFECYCLE_IDEMPOTENT_AND_WORKSPACE_SCOPED", TestApplicationDynamicRecordLifecycleAsync)
 };
 
 var failed = 0;
@@ -3496,6 +3497,79 @@ sealed class LegacyClient
     public string Comment { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+}
+
+static async Task TestApplicationDynamicRecordLifecycleAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var previous = FileSystem.AppDataDirectory;
+    SQLiteDatabaseCoordinator? coordinator = null;
+    SqliteDynamicFormService? legacyService = null;
+    try
+    {
+        FileSystem.AppDataDirectory = root;
+        coordinator = CreateTestCoordinator(root);
+        var workspaceId = Guid.NewGuid();
+        var workspace = new WorkspaceContextStub(workspaceId);
+        legacyService = new SqliteDynamicFormService(coordinator, workspace);
+        await legacyService.GetTemplatesAsync();
+
+        var template = await legacyService.CreateTemplateAsync("Cycle de vie Application");
+        var block = await legacyService.AddBlockAsync(template.Template.Id, "Informations");
+        var field = await legacyService.AddFieldAsync(block.Id, "Note", FieldType.ShortText);
+        var initializer = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormSchemaInitializer(coordinator, workspace);
+        var commands = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormCommands(coordinator, workspace, initializer);
+        var queries = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormQueries(coordinator, workspace, initializer);
+
+        var externalId = Guid.NewGuid();
+        var recordId = await commands.GetOrCreateRecordAsync(externalId, template.Template.Id);
+        var initial = await queries.GetRecordAsync(recordId)
+            ?? throw new InvalidOperationException("La fiche créée via Application est introuvable.");
+        Assert(initial.Blocks.Count == 1, "La création doit créer une instance pour chaque bloc du modèle.");
+        await commands.SaveFieldValuesAsync(recordId, new Dictionary<Guid, string> { [field.Id] = "\\\"valeur conservée\\\"" });
+
+        var repeatedId = await commands.GetOrCreateRecordAsync(externalId, template.Template.Id);
+        Assert(repeatedId == recordId, "GetOrCreate doit être idempotent et retourner la même fiche.");
+
+        var secondBlock = await commands.AddBlockAsync(template.Template.Id, "Ajouté après création");
+        var afterStructureChangeId = await commands.GetOrCreateRecordAsync(externalId, template.Template.Id);
+        var afterStructureChange = await queries.GetRecordAsync(afterStructureChangeId)
+            ?? throw new InvalidOperationException("La fiche après évolution du modèle est introuvable.");
+        Assert(afterStructureChange.Blocks.Count == 2 && afterStructureChange.Blocks.Any(item => item.DefinitionId == secondBlock.Id),
+            "GetOrCreate doit créer uniquement les instances de blocs manquantes.");
+        var savedValue = afterStructureChange.Blocks.SelectMany(item => item.Values)
+            .Single(item => item.FieldDefinitionId == field.Id).ValueJson;
+        Assert(savedValue == "\\\"valeur conservée\\\"", "La complétion des instances ne doit pas modifier les valeurs existantes.");
+
+        var otherTemplate = await legacyService.CreateTemplateAsync("Autre modèle");
+        var mismatch = await CaptureExceptionAsync(() => commands.GetOrCreateRecordAsync(externalId, otherTemplate.Template.Id));
+        Assert(mismatch is InvalidOperationException, "Un changement implicite de modèle doit être refusé.");
+        var stillPresent = await queries.GetRecordAsync(recordId);
+        Assert(stillPresent is not null && stillPresent.Blocks.SelectMany(item => item.Values).Single().ValueJson == "\\\"valeur conservée\\\"",
+            "Le refus de changement de modèle doit préserver la fiche et ses valeurs.");
+
+        var standaloneRecordId = await commands.CreateRecordAsync(template.Template.Id);
+        var standalone = await queries.GetRecordAsync(standaloneRecordId);
+        Assert(standalone is not null && standalone.ExternalEntityId == Guid.Empty && standalone.Blocks.Count == 2,
+            "CreateRecord doit créer une fiche autonome avec toutes ses instances.");
+
+        var otherWorkspace = new WorkspaceContextStub(Guid.NewGuid());
+        var otherInitializer = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormSchemaInitializer(coordinator, otherWorkspace);
+        var otherCommands = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormCommands(coordinator, otherWorkspace, otherInitializer);
+        var crossWorkspace = await CaptureExceptionAsync(() => otherCommands.GetOrCreateRecordAsync(Guid.NewGuid(), template.Template.Id));
+        Assert(crossWorkspace is InvalidOperationException, "Un modèle d’un autre Workspace doit être refusé.");
+    }
+    finally
+    {
+        if (legacyService is not null) await legacyService.DisposeAsync();
+        if (coordinator is not null)
+        {
+            await coordinator.DisposeAsync();
+            TestCoordinatorRegistry.Remove(coordinator);
+        }
+        FileSystem.AppDataDirectory = previous;
+        DeleteTemporaryDirectory(root);
+    }
 }
 
 static class TestCoordinatorRegistry
