@@ -231,6 +231,33 @@ Fichiers de départ à inspecter :
 
 Ne pas commencer la Phase B avant d'avoir supprimé les dépendances de production à `IDynamicFormService`, vérifié la composition DI et les tests. Après chaque tranche, actualiser la section « État de référence vérifié » avec SHA et résultats CI.
 
+## 6 bis. Avancement complémentaire — migration des ViewModels (12/12/2026)
+
+Commits successifs sur `refactor/architecture-foundation` :
+- `80f67a4` : `ClientsViewModel` ne reçoit plus le service DynamicForms inutilisé.
+- `bbb4497` / `f9db1b3` : `DynamicRecordDto` expose maintenant `TemplateId`, renseigné par l'adaptateur de lecture SQLite.
+- `0b2506d` : ajout de `LoadForClientAsync` basé sur la requête Application.
+- `6ce748b` : `ClientDetailsViewModel` utilise `IDynamicFormQueries` et `IDynamicFormCommands` ; l'initialisation d'une fiche manquante sélectionne un template système/réutilisable puis le propage au contact.
+- `8948ff9` / `5de21ca` / `af614bb` : ajout du contrat et de l'adaptateur SQLite `CreateClientWithDraftAsync`, avec insertion atomique du contact, du template privé, de la fiche, des blocs/champs et des valeurs.
+- `26d9610` : `ClientEditViewModel` migre les lectures, la propagation de template, la création de contact avec brouillon et l'enregistrement d'un template privé vers les ports Application.
+- `ef4c9c9` / `286b67e` : correction des imports des contrats dans le ViewModel et le harness.
+
+**État incomplet à ce stade :**
+- `ClientDynamicRecordViewModel` conserve encore `IDynamicFormService` et plusieurs fallbacks historiques pour les lectures/écritures de fiches, blocs, champs et modèles de blocs.
+- `MauiProgram` conserve l'enregistrement `IDynamicFormService -> SqliteDynamicFormService` tant que ce dernier ViewModel n'est pas migré.
+- Le harness historique instancie encore les ViewModels avec `DynamicFormServiceStub` / `SqliteDynamicFormService` et doit être adapté aux ports Application avant de retirer les anciens constructeurs.
+- La commande `CreateClientWithDraftAsync` doit être couverte par un scénario Application dédié : succès, Workspace, remapping des identifiants de champs et rollback complet.
+
+Le workflow de validation du commit `286b67e` est en cours au dernier contrôle. Le run précédent `49037558821` a échoué sur un import manquant dans `ClientDetailsViewModel`; cet import a été corrigé dans `ef4c9c9`. Ne pas considérer les ViewModels migrés comme validés tant que le harness et le build Android ne sont pas verts sur le HEAD courant.
+
+### Next steps obligatoires
+1. Adapter le harness pour construire les ViewModels avec `IDynamicFormQueries` / `IDynamicFormCommands` et des doubles dédiés ; conserver les tests de brouillon en mémoire sans écrire en base.
+2. Supprimer `IDynamicFormService` de `ClientDynamicRecordViewModel` et migrer chaque chemin historique vers les ports, sans branches de fallback en production.
+3. Ajouter les tests du nouveau `CreateClientWithDraftAsync` et vérifier son rollback transactionnel.
+4. Rechercher globalement `IDynamicFormService` dans les ViewModels et la composition ; aucun ViewModel de production ne doit le référencer.
+5. Supprimer l'enregistrement DI historique, puis supprimer `IDynamicFormService` / `SqliteDynamicFormService` uniquement après recherche globale des usages hors tests.
+6. Lancer harness, architecture tests, build Android Release et revue complète du diff ; actualiser les résultats exacts ici.
+
 ## 7. Conditions de feu vert pour démarrer Groupes
 
 Toutes les conditions suivantes doivent être vraies :
