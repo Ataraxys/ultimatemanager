@@ -34,6 +34,9 @@
 | Champs personnalisés | Partiel |
 | Relations entre contacts | Planifié |
 | WorkspaceId sur Client | Présent |
+| Contacts utilisables en Workspace local SQLite | Présent |
+| Adaptateur Contacts backend pour Workspace partagé | Planifié |
+| Liaison explicite identité Contact locale/distante | Planifié |
 | Filtrage des clients par Workspace dans le service SQLite | Présent |
 | Isolation Workspace couverte par tests de non-régression complets | Partiel |
 | Validation métier centralisée dans Domain/Application | Planifié |
