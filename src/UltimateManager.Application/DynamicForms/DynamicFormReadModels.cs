@@ -1,0 +1,48 @@
+using UltimateManager.Domain.DynamicForms;
+
+namespace UltimateManager.Application.DynamicForms;
+
+/// <summary>
+/// Read-only application model for a dynamic form template.
+/// Deliberately contains no SQLite persistence rows or MAUI types.
+/// </summary>
+public sealed record DynamicTemplateDto(
+    Guid Id,
+    string Name,
+    string EntityType,
+    IReadOnlyList<DynamicBlockDto> Blocks);
+
+public sealed record DynamicBlockDto(
+    Guid Id,
+    string Name,
+    int DisplayOrder,
+    IReadOnlyList<DynamicFieldDto> Fields);
+
+public sealed record DynamicFieldDto(
+    Guid Id,
+    Guid LogicalId,
+    string Label,
+    FieldType FieldType,
+    int DisplayOrder,
+    string OptionsJson);
+
+/// <summary>
+/// Read-only application model for a dynamic record and its current values.
+/// Field values remain keyed by stable field-definition identifiers.
+/// </summary>
+public sealed record DynamicRecordDto(
+    Guid Id,
+    Guid ExternalEntityId,
+    string EntityType,
+    IReadOnlyList<DynamicBlockInstanceDto> Blocks);
+
+public sealed record DynamicBlockInstanceDto(
+    Guid Id,
+    Guid DefinitionId,
+    string Name,
+    int DisplayOrder,
+    IReadOnlyList<DynamicFieldValueDto> Values);
+
+public sealed record DynamicFieldValueDto(
+    Guid FieldDefinitionId,
+    string ValueJson);
