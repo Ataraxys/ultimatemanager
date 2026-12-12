@@ -3565,7 +3565,6 @@ static async Task TestApplicationTemplatePropagationAsync()
         var clientService = new SqliteClientService(coordinator, workspace, new ClientBackupStub());
         var secondClient = await clientService.CreateAsync(CreateClient("Second", "Sans fiche"));
 
-        var initializer = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormSchemaInitializer(coordinator, workspace);
         var commands = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormCommands(coordinator, workspace, initializer);
         var updated = await commands.ApplyTemplateToClientsAsync(source.Template.Id, [firstClient.Id, secondClient.Id]);
         Assert(updated == 2, $"Deux contacts devaient être propagés, obtenu {updated}.");
