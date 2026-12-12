@@ -709,8 +709,9 @@ public sealed class SqliteDynamicFormCommands : IDynamicFormCommands
                 cancellationToken.ThrowIfCancellationRequested();
                 var records = connection.Table<DynamicRecordRow>()
                     .Where(record => record.WorkspaceId == workspaceId &&
-                                     record.ExternalEntityId == client.Id &&
-                                     record.EntityType == "Client")
+                                     record.ExternalEntityId == client.Id)
+                    .ToList()
+                    .Where(record => string.Equals(record.EntityType, "Client", StringComparison.OrdinalIgnoreCase))
                     .ToList();
                 if (records.Count > 1)
                     throw new InvalidOperationException($"Le contact {client.Id} possède plusieurs fiches dynamiques. Propagation annulée pour protéger ses données.");
