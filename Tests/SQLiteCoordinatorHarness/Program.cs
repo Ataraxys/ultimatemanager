@@ -2214,6 +2214,27 @@ static Task TestApplicationDynamicFormCommandsAsync() =>
         Assert(foreignBlockTemplateRejected,
             "Un Workspace étranger a pu appliquer un modèle de bloc.");
 
+        var clonedTemplate = await commands.CloneTemplateAsync(
+            structureTemplate.Template.Id, "Copie Application");
+        Assert(clonedTemplate.WorkspaceId == workspace.WorkspaceId &&
+               clonedTemplate.OwnerClientId is null && clonedTemplate.IsReusable,
+            "Le clonage n'a pas conservé le Workspace ou le statut réutilisable attendu.");
+        Assert(clonedTemplate.Blocks.Count == 2 &&
+               clonedTemplate.Blocks.Single(item => item.Name == "Localisation").Fields.Count == 2,
+            "Le clonage n'a pas reproduit toute la structure des blocs et champs.");
+        var privateSourceCloneRejected = false;
+        try
+        {
+            await commands.CloneTemplateAsync(
+                structureTemplate.Template.Id, "Copie privée interdite", requireClientOwnedSource: true);
+        }
+        catch (InvalidOperationException)
+        {
+            privateSourceCloneRejected = true;
+        }
+        Assert(privateSourceCloneRejected,
+            "La sauvegarde en modèle réutilisable a accepté une source qui n'est pas privée à un contact.");
+
         var valueRecord = await service.GetOrCreateRecordAsync(Guid.NewGuid(), structureTemplate.Template.Id);
         await service.SaveFieldValuesAsync(valueRecord.Record.Id, new Dictionary<Guid, string>
         {
