@@ -104,7 +104,7 @@ public sealed class SqliteDynamicFormCommands : IDynamicFormCommands
         }, cancellationToken);
 
         return new DynamicTemplateDto(
-            clone!.Id, clone.Name, clone.EntityType, clone.OwnerClientId, clone.IsSystem, clone.IsReusable,
+            clone!.Id, clone.WorkspaceId, clone.Name, clone.EntityType, clone.OwnerClientId, clone.IsSystem, clone.IsReusable,
             cloneBlocks.Select(block => new DynamicBlockDto(
                 block.Id, block.Name, block.DisplayOrder,
                 cloneFields.Where(field => field.BlockDefinitionId == block.Id)
