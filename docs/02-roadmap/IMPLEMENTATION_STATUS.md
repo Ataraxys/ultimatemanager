@@ -20,7 +20,7 @@
 | Projet Presentation séparé | Planifié |
 | Composition dans un projet App dédié | Planifié |
 | Résolution de services sans Service Locator dans toutes les pages | Partiel |
-| Harness SQLite exécutable | Présent (console) |
+| Harness SQLite exécutable | Bloqué temporairement : le projet existe, mais la dernière CI échoue à la compilation sur les constructeurs ViewModels non adaptés |
 | Suite de tests standard intégrée à la solution | Planifié |
 
 ## Domaine et contacts
@@ -84,7 +84,7 @@
 |---|---|
 | Harness SQLite avec base temporaire | Présent |
 | Tests unitaires via framework standard | Planifié |
-| Tests d'intégration SQLite reproductibles | Partiel; harness existant à intégrer et compléter |
+| Tests d'intégration SQLite reproductibles | Bloqué temporairement : les scénarios existent, mais le dernier run n'a pas pu les exécuter car le harness ne compile pas |
 | Tests de restauration | Partiel; couverture et restauration à finaliser |
 | Tests d'isolation dynamique | Partiel |
 | Tests d'isolation des contacts | Partiel |
@@ -115,3 +115,14 @@
 7. Concevoir puis implémenter séparément les groupes locaux SQLite et les groupes partagés backend, conformément à `docs/01-architecture/DECISIONS.md`.
 
 Aucune fonctionnalité marquée Planifié ou Bloqué ne doit être présentée comme disponible.
+
+
+## Contrôle CI — branche `refactor/architecture-foundation` (13/12/2026)
+
+- HEAD documentaire contrôlé : `9835fd1c24a1913d36f8cda0dc471fae043fe540`.
+- Workflow `49040106516` : **FAILURE**.
+- Dernier run ayant compilé l'application : build Android **SUCCESS**.
+- Harness : **FAILURE à la compilation**, avec appels de constructeurs obsolètes dans `Tests/SQLiteCoordinatorHarness/Program.cs` (3 appels ClientEditViewModel, 11 appels ClientDetailsViewModel).
+- Les scénarios du harness n'ont pas été exécutés dans ce run. Les résultats précédents ne constituent donc pas une validation des changements récents.
+- Priorité bloquante : adapter le harness aux ports `IDynamicFormQueries` / `IDynamicFormCommands` et à `IClientDetailsPersistenceService`, sans ajouter de dépendance historique dans les ViewModels de production.
+- Aucun feu vert pour démarrer Groupes. `develop` n'a pas été modifiée et la PR #9 n'a pas été mergée.
