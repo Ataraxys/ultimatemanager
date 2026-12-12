@@ -3558,7 +3558,10 @@ static async Task TestApplicationTemplatePropagationAsync()
         var firstField = firstTemplate.Blocks.SelectMany(item => item.Fields).Single();
         Assert(firstTemplate.Template.OwnerClientId == firstClient.Id && firstField.LogicalId == email.LogicalId,
             "La propagation doit créer un modèle privé et conserver l'identité logique.");
-        Assert(firstRecord.Blocks.SelectMany(item => item.Values).Single().ValueJson == expectedEmail,
+        var firstValues = firstRecord.Blocks.SelectMany(item => item.Values).ToList();
+        Assert(firstValues.Count == 1,
+            $"Une valeur devait être recopiée dans la fiche du premier contact ; {firstValues.Count} trouvée(s).");
+        Assert(firstValues[0].ValueJson == expectedEmail,
             "La valeur existante doit être conservée par LogicalId.");
 
         var secondRecord = await legacyService.GetRecordForExternalEntityAsync(secondClient.Id)
@@ -3569,6 +3572,8 @@ static async Task TestApplicationTemplatePropagationAsync()
             "Le contact sans fiche doit recevoir un modèle privé.");
         Assert(secondRecord.Blocks.Count == 1,
             "Les instances de blocs doivent être créées pour le contact sans fiche.");
+        Assert(!secondRecord.Blocks.SelectMany(item => item.Values).Any(),
+            "Un contact sans fiche ne doit pas recevoir de valeurs dynamiques inventées.");
 
         var otherWorkspace = new WorkspaceContextStub(Guid.NewGuid());
         var otherInitializer = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormSchemaInitializer(coordinator, otherWorkspace);
