@@ -71,3 +71,27 @@ public sealed class DynamicFieldValueRow
     public string ValueJson { get; set; } = string.Empty;
     public DateTime UpdatedAt { get; set; }
 }
+
+[Table("BlockTemplates")]
+public sealed class DynamicBlockTemplateRow
+{
+    [PrimaryKey] public Guid Id { get; set; }
+    [Indexed] public Guid WorkspaceId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string BlockName { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}
+
+[Table("BlockTemplateFields")]
+public sealed class DynamicBlockTemplateFieldRow
+{
+    [PrimaryKey] public Guid Id { get; set; }
+    [Indexed] public Guid BlockTemplateId { get; set; }
+    public string Label { get; set; } = string.Empty;
+    public FieldType FieldType { get; set; }
+    public int DisplayOrder { get; set; }
+    // Legacy storage compatibility only; deliberately not exposed by Application DTOs.
+    public bool IsRequired { get; set; }
+    public string OptionsJson { get; set; } = "[]";
+}
