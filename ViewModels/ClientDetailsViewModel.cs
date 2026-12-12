@@ -9,13 +9,15 @@ namespace UltimateManager.ViewModels;
 
 public partial class ClientDetailsViewModel(
     IClientService clientService,
-    IDynamicFormService dynamicFormService,
+    IDynamicFormQueries formQueries,
+    IDynamicFormCommands formCommands,
     ClientDynamicRecordViewModel dynamicRecordViewModel,
     IMapProvider mapProvider,
     IClientDetailsPersistenceService detailsPersistenceService) : ObservableObject
 {
     private readonly IClientService _clientService = clientService;
-    private readonly IDynamicFormService _dynamicFormService = dynamicFormService;
+    private readonly IDynamicFormQueries _formQueries = formQueries;
+    private readonly IDynamicFormCommands _formCommands = formCommands;
     private readonly ClientDynamicRecordViewModel _dynamicRecordViewModel = dynamicRecordViewModel;
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IClientDetailsPersistenceService _detailsPersistenceService = detailsPersistenceService;
@@ -381,19 +383,23 @@ public partial class ClientDetailsViewModel(
             return;
         }
 
-        var record = await _dynamicFormService.GetRecordForExternalEntityAsync(CurrentClient.Id, cancellationToken);
+        var record = await _formQueries.GetRecordForExternalEntityAsync(CurrentClient.Id, cancellationToken);
         if (record is null)
         {
-            await _dynamicFormService.EnsureClientTemplateAsync(CurrentClient.Id, Guid.Empty, cancellationToken);
-            record = await _dynamicFormService.GetRecordForExternalEntityAsync(CurrentClient.Id, cancellationToken);
+            var templates = await _formQueries.GetTemplatesAsync(cancellationToken);
+            var defaultTemplate = templates.FirstOrDefault(template => template.IsSystem)
+                ?? templates.FirstOrDefault(template => template.IsReusable);
+            if (defaultTemplate is null)
+                return;
+
+            await _formCommands.ApplyTemplateToClientsAsync(defaultTemplate.Id, [CurrentClient.Id], cancellationToken);
+            record = await _formQueries.GetRecordForExternalEntityAsync(CurrentClient.Id, cancellationToken);
         }
 
-        if (record is null)
-        {
-            return;
-        }
+        if (record is null || record.TemplateId == Guid.Empty)
+            throw new InvalidOperationException("La fiche dynamique du contact n'a pas pu être initialisée.");
 
-        await _dynamicRecordViewModel.LoadAsync(record, cancellationToken);
+        await _dynamicRecordViewModel.LoadForClientAsync(CurrentClient.Id, cancellationToken);
         OnPropertyChanged(nameof(TemplateName));
         OnPropertyChanged(nameof(TemplateId));
     }
