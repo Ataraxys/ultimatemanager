@@ -15,10 +15,12 @@ public sealed class ClientDynamicRecordViewModel(
     IMapProvider mapProvider,
     IAutomaticBackupService automaticBackupService,
     IMeetingService? meetingService = null,
-    IDynamicFormQueries? formQueries = null) : ObservableObject
+    IDynamicFormQueries? formQueries = null,
+    IDynamicFormCommands? formCommands = null) : ObservableObject
 {
     private readonly IDynamicFormService _formService = formService;
     private readonly IDynamicFormQueries? _formQueries = formQueries;
+    private readonly IDynamicFormCommands? _formCommands = formCommands;
     private readonly IDynamicFieldValueSerializer _serializer = serializer;
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
@@ -475,7 +477,16 @@ public sealed class ClientDynamicRecordViewModel(
 
             if (pendingValues.Count > 0)
             {
-                await _formService.SaveFieldValuesAsync(_recordId, pendingValues, cancellationToken);
+                if (_formCommands is null)
+                {
+                    // Compatibility path for the standalone regression harness and
+                    // older composition roots; MAUI uses the Application write port.
+                    await _formService.SaveFieldValuesAsync(_recordId, pendingValues, cancellationToken);
+                }
+                else
+                {
+                    await _formCommands.SaveFieldValuesAsync(_recordId, pendingValues, cancellationToken);
+                }
                 foreach (var (fieldId, value) in pendingValues)
                 {
                     _initialFieldValues[fieldId] = value;
