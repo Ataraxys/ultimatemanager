@@ -5,18 +5,21 @@ using CommunityToolkit.Mvvm.Input;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
 using UltimateManager.Services;
+using UltimateManager.Application.DynamicForms;
 
 namespace UltimateManager.ViewModels;
 
 public partial class ClientEditViewModel(
     IClientService clientService,
     IMapProvider mapProvider,
-    IDynamicFormService dynamicFormService,
+    IDynamicFormQueries formQueries,
+    IDynamicFormCommands formCommands,
     ClientDynamicRecordViewModel dynamicRecordViewModel) : ObservableValidator
 {
     private readonly IClientService _clientService = clientService;
     private readonly IMapProvider _mapProvider = mapProvider;
-    private readonly IDynamicFormService _dynamicFormService = dynamicFormService;
+    private readonly IDynamicFormQueries _formQueries = formQueries;
+    private readonly IDynamicFormCommands _formCommands = formCommands;
     private readonly ClientDynamicRecordViewModel _dynamicRecordViewModel = dynamicRecordViewModel;
     private Guid _clientId;
     private DateTime _createdAt;
@@ -162,7 +165,7 @@ public partial class ClientEditViewModel(
 
     public async Task LoadTemplateSelectionAsync(Guid clientId, CancellationToken cancellationToken = default)
     {
-        var templates = await _dynamicFormService.GetTemplatesAsync(cancellationToken);
+        var templates = await _formQueries.GetTemplatesAsync(cancellationToken);
         Templates.Clear();
         if (!_isExistingClient)
             Templates.Add(EmptyTemplate);
@@ -170,42 +173,36 @@ public partial class ClientEditViewModel(
         _templatePreviews[EmptyTemplate.Id] = "Les coordonnées et l’identité sont gérées séparément des blocs.";
         foreach (var template in templates)
         {
-            Templates.Add(template.Template);
-            _templatePreviews[template.Template.Id] = string.Join(", ", template.Blocks.Select(block =>
-                $"{block.Block.Name} ({block.Fields.Count} champ{(block.Fields.Count > 1 ? "s" : string.Empty)})"));
+            Templates.Add(MapTemplateHeader(template));
+            _templatePreviews[template.Id] = string.Join(", ", template.Blocks.Select(block =>
+                $"{block.Name} ({block.Fields.Count} champ{(block.Fields.Count > 1 ? "s" : string.Empty)})"));
         }
 
-        EntityTemplate? selected = null;
-        EntityRecordModel? existingRecord = null;
+        DynamicRecordDto? existingRecord = null;
         if (_isExistingClient)
         {
-            existingRecord = await _dynamicFormService.GetRecordForExternalEntityAsync(clientId, cancellationToken);
+            existingRecord = await _formQueries.GetRecordForExternalEntityAsync(clientId, cancellationToken);
             if (existingRecord is null)
             {
-                await _dynamicFormService.EnsureClientTemplateAsync(
-                    clientId,
-                    Guid.Empty,
-                    cancellationToken);
-                existingRecord = await _dynamicFormService.GetRecordForExternalEntityAsync(clientId, cancellationToken);
-            }
-
-            if (existingRecord is not null)
-            {
-                selected = Templates.FirstOrDefault(template => template.Id == existingRecord.Record.TemplateId);
+                var defaultTemplate = templates.FirstOrDefault(template => template.IsSystem)
+                    ?? templates.FirstOrDefault(template => template.IsReusable);
+                if (defaultTemplate is not null)
+                {
+                    await _formCommands.ApplyTemplateToClientsAsync(defaultTemplate.Id, [clientId], cancellationToken);
+                    existingRecord = await _formQueries.GetRecordForExternalEntityAsync(clientId, cancellationToken);
+                }
             }
         }
 
         if (_isExistingClient)
         {
-            if (existingRecord is null)
-            {
+            if (existingRecord is null || existingRecord.TemplateId == Guid.Empty)
                 throw new InvalidOperationException("La fiche dynamique du client n’a pas pu être initialisée.");
-            }
 
-            _workingTemplateId = existingRecord.Record.TemplateId;
-            await _dynamicRecordViewModel.LoadAsync(existingRecord, cancellationToken);
+            _workingTemplateId = existingRecord.TemplateId;
+            await _dynamicRecordViewModel.LoadForClientAsync(clientId, cancellationToken);
             _dynamicRecordViewModel.BeginEditing();
-            SelectedTemplate = selected;
+            SelectedTemplate = Templates.FirstOrDefault(template => template.Id == _workingTemplateId);
         }
         else
         {
@@ -235,14 +232,14 @@ public partial class ClientEditViewModel(
         if (!await _dynamicRecordViewModel.SaveAsync(cancellationToken, persistAllValues: true))
             throw new InvalidOperationException("Les valeurs actuelles de la fiche n’ont pas pu être sauvegardées.");
 
-        await _dynamicFormService.ApplyTemplateToClientsAsync(template.Id, [_clientId], cancellationToken);
+        await _formCommands.ApplyTemplateToClientsAsync(template.Id, [_clientId], cancellationToken);
         await _dynamicRecordViewModel.SaveBackupAfterChangeAsync(cancellationToken);
-        var record = await _dynamicFormService.GetRecordForExternalEntityAsync(_clientId, cancellationToken)
+        var record = await _formQueries.GetRecordForExternalEntityAsync(_clientId, cancellationToken)
             ?? throw new InvalidOperationException("La fiche du contact n’a pas pu être rechargée.");
 
-        _workingTemplateId = record.Record.TemplateId;
+        _workingTemplateId = record.TemplateId;
         _sourceTemplateId = template.Id;
-        await _dynamicRecordViewModel.LoadAsync(record, cancellationToken);
+        await _dynamicRecordViewModel.LoadForClientAsync(_clientId, cancellationToken);
         _dynamicRecordViewModel.BeginEditing();
         SelectedTemplate = template;
         OnPropertyChanged(nameof(SelectedTemplateId));
@@ -253,13 +250,49 @@ public partial class ClientEditViewModel(
     {
         var source = template.Id == Guid.Empty
             ? CreateStarterTemplate()
-            : await _dynamicFormService.GetTemplateAsync(template.Id, cancellationToken)
-                ?? throw new InvalidOperationException("Le template sélectionné n’existe plus.");
+            : MapTemplateDefinition(await _formQueries.GetTemplateAsync(template.Id, cancellationToken)
+                ?? throw new InvalidOperationException("Le template sélectionné n’existe plus."));
         _sourceTemplateId = template.Id;
         _workingTemplateId = template.Id;
         await _dynamicRecordViewModel.LoadDraftAsync(source, cancellationToken);
         OnPropertyChanged(nameof(SelectedTemplateId));
     }
+
+    private static EntityTemplate MapTemplateHeader(DynamicTemplateDto template) => new()
+    {
+        Id = template.Id,
+        WorkspaceId = template.WorkspaceId,
+        Name = template.Name,
+        EntityType = template.EntityType,
+        OwnerClientId = template.OwnerClientId,
+        IsSystem = template.IsSystem,
+        IsReusable = template.IsReusable
+    };
+
+    private static TemplateDefinition MapTemplateDefinition(DynamicTemplateDto template) => new()
+    {
+        Template = MapTemplateHeader(template),
+        Blocks = template.Blocks.Select(block => new BlockDefinitionModel
+        {
+            Block = new BlockDefinition
+            {
+                Id = block.Id,
+                TemplateId = template.Id,
+                Name = block.Name,
+                DisplayOrder = block.DisplayOrder
+            },
+            Fields = block.Fields.Select(field => new FieldDefinition
+            {
+                Id = field.Id,
+                LogicalId = field.LogicalId,
+                BlockDefinitionId = block.Id,
+                Label = field.Label,
+                FieldType = field.FieldType,
+                DisplayOrder = field.DisplayOrder,
+                OptionsJson = field.OptionsJson
+            }).ToList()
+        }).ToList()
+    };
 
     private static TemplateDefinition CreateStarterTemplate()
     {
@@ -318,14 +351,24 @@ public partial class ClientEditViewModel(
         {
             IsBusy = true;
             var draft = _dynamicRecordViewModel.CaptureDraftTemplate($"Fiche de {_clientId:N}");
-            var createdRecord = await _dynamicFormService.CreateClientWithDraftAsync(
+            var blocks = draft.Blocks.Select(block => new DynamicDraftBlockInput(
+                block.Block.Name,
+                block.Block.DisplayOrder,
+                block.Fields.Select(field => new DynamicDraftFieldInput(
+                    field.Id,
+                    field.LogicalId,
+                    field.Label,
+                    field.FieldType,
+                    field.DisplayOrder,
+                    field.OptionsJson)).ToArray())).ToArray();
+            var templateId = await _formCommands.CreateClientWithDraftAsync(
                 client,
-                draft,
+                blocks,
                 _dynamicRecordViewModel.CaptureDraftValues(),
                 cancellationToken);
             _isExistingClient = true;
-            _workingTemplateId = Guid.Empty;
-            await _dynamicRecordViewModel.LoadAsync(_clientId, createdRecord.Record.TemplateId, cancellationToken);
+            _workingTemplateId = templateId;
+            await _dynamicRecordViewModel.LoadAsync(_clientId, templateId, cancellationToken);
             OnPropertyChanged(nameof(IsEditing));
             OnPropertyChanged(nameof(IsNewClient));
             OnPropertyChanged(nameof(ClientId));
@@ -405,7 +448,8 @@ public partial class ClientEditViewModel(
             throw new InvalidOperationException("Enregistrez d’abord le contact pour sauvegarder sa structure comme modèle.");
         }
 
-        return await _dynamicFormService.SaveClientTemplateAsync(_workingTemplateId, name, cancellationToken);
+        var template = await _formCommands.CloneTemplateAsync(_workingTemplateId, name, requireClientOwnedSource: true, cancellationToken);
+        return MapTemplateDefinition(template);
     }
 
     public bool ValidateForSave()
