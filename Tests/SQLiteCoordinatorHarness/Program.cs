@@ -2182,6 +2182,38 @@ static Task TestApplicationDynamicFormCommandsAsync() =>
         Assert(afterDeletes.Blocks.Count == 1 && afterDeletes.Blocks[0].Fields.Count == 1,
             "La suppression transactionnelle du bloc/champ n'a pas été persistée.");
 
+        var savedBlockTemplate = await commands.SaveBlockTemplateAsync(
+            "Coordonnées",
+            "Localisation",
+            new[]
+            {
+                new UltimateManager.Application.DynamicForms.DynamicBlockTemplateFieldInput(
+                    "Adresse", FieldType.Address, 0, "[]"),
+                new UltimateManager.Application.DynamicForms.DynamicBlockTemplateFieldInput(
+                    "Téléphone", FieldType.Phone, 1, "[]")
+            });
+        var listedBlockTemplates = await queries.GetBlockTemplatesAsync();
+        Assert(listedBlockTemplates.Any(item => item.Id == savedBlockTemplate.Id && item.Fields.Count == 2),
+            "Le modèle de bloc sauvegardé n'est pas visible dans les lectures Application.");
+        var appliedBlock = await commands.AddBlockFromTemplateAsync(
+            structureTemplate.Template.Id, savedBlockTemplate.Id);
+        Assert(appliedBlock.Name == "Localisation" && appliedBlock.Fields.Count == 2,
+            "L'ajout d'un bloc depuis un modèle n'a pas recopié sa structure.");
+        Assert(appliedBlock.Fields.All(field => field.LogicalId != Guid.Empty),
+            "Les champs créés depuis un modèle n'ont pas d'identité logique stable.");
+        var foreignBlockTemplateRejected = false;
+        try
+        {
+            await foreignCommands.AddBlockFromTemplateAsync(
+                structureTemplate.Template.Id, savedBlockTemplate.Id);
+        }
+        catch (InvalidOperationException)
+        {
+            foreignBlockTemplateRejected = true;
+        }
+        Assert(foreignBlockTemplateRejected,
+            "Un Workspace étranger a pu appliquer un modèle de bloc.");
+
         var valueRecord = await service.GetOrCreateRecordAsync(Guid.NewGuid(), structureTemplate.Template.Id);
         await service.SaveFieldValuesAsync(valueRecord.Record.Id, new Dictionary<Guid, string>
         {
