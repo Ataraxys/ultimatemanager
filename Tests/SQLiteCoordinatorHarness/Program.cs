@@ -3561,10 +3561,15 @@ static async Task TestApplicationTemplatePropagationAsync()
         var applicationFieldsBeforePropagation = applicationReadBeforePropagation.Blocks.SelectMany(item => item.Fields).ToList();
         Assert(applicationReadBeforePropagation.Id == beforePropagation.Record.Id,
             "Les ports historique et Application doivent lire exactement la même fiche avant propagation.");
-        Assert(applicationFieldsBeforePropagation.Count == 1 && applicationFieldsBeforePropagation[0].Id == email.Id,
-            "Le port Application doit exposer le même identifiant de champ que le modèle historique.");
-        Assert(applicationValuesBeforePropagation.Count == 1 && applicationValuesBeforePropagation[0].FieldDefinitionId == email.Id,
-            "La valeur lue par Application doit référencer l’identifiant du champ historique.");
+        var historicalFieldsBeforePropagation = beforePropagation.Blocks.SelectMany(item => item.Fields).ToList();
+        Assert(historicalFieldsBeforePropagation.Count == 1,
+            "La fiche historique doit exposer exactement un champ avant propagation.");
+        var historicalFieldId = historicalFieldsBeforePropagation[0].Id;
+        Assert(applicationFieldsBeforePropagation.Count == 1 && applicationFieldsBeforePropagation[0].Id == historicalFieldId,
+            "Le port Application doit exposer le même identifiant de champ que la fiche historique.");
+        Assert(applicationValuesBeforePropagation.Count == 1 &&
+               applicationValuesBeforePropagation[0].FieldDefinitionId == historicalFieldId,
+            "La valeur lue par Application doit référencer l’identifiant du champ de la fiche historique.");
         Assert(applicationValuesBeforePropagation.Count == 1 &&
                applicationValuesBeforePropagation[0].ValueJson == expectedEmail,
             $"Le port de lecture Application doit retrouver la valeur historique ; {applicationValuesBeforePropagation.Count} valeur(s) trouvée(s).");
