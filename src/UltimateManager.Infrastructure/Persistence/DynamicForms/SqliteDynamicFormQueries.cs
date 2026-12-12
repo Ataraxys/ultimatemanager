@@ -47,7 +47,7 @@ public sealed class SqliteDynamicFormQueries : IDynamicFormQueries
         {
             var template = await connection.FindAsync<DynamicTemplateRow>(templateId);
             if (template is null || template.WorkspaceId != _workspaceContext.WorkspaceId)
-                return (template: null, blocks: new List<DynamicBlockRow>(), fields: new List<DynamicFieldRow>());
+                return (template: (DynamicTemplateRow?)null, blocks: new List<DynamicBlockRow>(), fields: new List<DynamicFieldRow>());
             var blocks = await connection.Table<DynamicBlockRow>()
                 .Where(x => x.TemplateId == templateId).ToListAsync();
             var fields = await connection.Table<DynamicFieldRow>().ToListAsync();
@@ -104,7 +104,7 @@ public sealed class SqliteDynamicFormQueries : IDynamicFormQueries
         {
             var record = await connection.FindAsync<DynamicRecordRow>(recordId);
             if (record is null || record.WorkspaceId != _workspaceContext.WorkspaceId)
-                return (record: null, instances: new List<DynamicBlockInstanceRow>(),
+                return (record: (DynamicRecordRow?)null, instances: new List<DynamicBlockInstanceRow>(),
                     definitions: new List<DynamicBlockRow>(), fields: new List<DynamicFieldRow>(),
                     values: new List<DynamicFieldValueRow>());
 
