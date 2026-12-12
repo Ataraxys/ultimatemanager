@@ -2152,6 +2152,48 @@ static Task TestApplicationDynamicFormCommandsAsync() =>
         Assert(reloadedTemplate.Blocks[0].Fields[0].OptionsJson == "[\"A\",\"B\"]",
             "Les options du champ n'ont pas été persistées.");
 
+        var secondField = await commands.AddFieldAsync(
+            createdBlock.Id, "Deuxième champ", FieldType.ShortText);
+        var secondBlock = await commands.AddBlockAsync(structureTemplate.Template.Id, "Deuxième bloc");
+        await commands.UpdateBlockAsync(createdBlock.Id, "Bloc renommé", 0);
+        await commands.UpdateFieldAsync(
+            createdField.Id, "Liste modifiée", FieldType.Dropdown, 0, "[\"X\",\"Y\",\"Z\"]");
+        await commands.MoveFieldAsync(createdBlock.Id, secondField.Id, -1);
+        await commands.MoveBlockAsync(structureTemplate.Template.Id, secondBlock.Id, -1);
+
+        var structurallyUpdated = await queries.GetTemplateAsync(structureTemplate.Template.Id)
+            ?? throw new InvalidOperationException("Le template modifié est introuvable.");
+        Assert(structurallyUpdated.Blocks[0].Id == secondBlock.Id &&
+               structurallyUpdated.Blocks[1].Id == createdBlock.Id,
+            "La réorganisation des blocs n'a pas été persistée.");
+        var editedBlock = structurallyUpdated.Blocks.Single(item => item.Id == createdBlock.Id);
+        Assert(editedBlock.Name == "Bloc renommé", "Le renommage du bloc n'a pas été persisté.");
+        Assert(editedBlock.Fields[0].Id == secondField.Id &&
+               editedBlock.Fields[1].Id == createdField.Id,
+            "La réorganisation des champs n'a pas été persistée.");
+        Assert(editedBlock.Fields[1].Label == "Liste modifiée" &&
+               editedBlock.Fields[1].OptionsJson == "[\"X\",\"Y\",\"Z\"]",
+            "La modification du champ ou de ses options n'a pas été persistée.");
+
+        await commands.DeleteFieldAsync(secondField.Id);
+        await commands.DeleteBlockAsync(secondBlock.Id);
+        var afterDeletes = await queries.GetTemplateAsync(structureTemplate.Template.Id)
+            ?? throw new InvalidOperationException("Le template après suppressions est introuvable.");
+        Assert(afterDeletes.Blocks.Count == 1 && afterDeletes.Blocks[0].Fields.Count == 1,
+            "La suppression transactionnelle du bloc/champ n'a pas été persistée.");
+
+        var updateTypeRejectedWithValues = false;
+        try
+        {
+            await commands.UpdateFieldAsync(createdField.Id, "Type différent", FieldType.Number, 1, "[]");
+        }
+        catch (InvalidOperationException)
+        {
+            updateTypeRejectedWithValues = true;
+        }
+        Assert(!updateTypeRejectedWithValues,
+            "Un champ sans valeurs a été empêché de changer de type.");
+
         var systemTemplate = await service.CreateTemplateAsync("Template système test");
         await database.ExecuteTransactionAsync(connection =>
         {
