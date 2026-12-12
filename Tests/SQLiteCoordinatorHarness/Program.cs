@@ -84,7 +84,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("73_CLEAN_ARCHITECTURE_DEPENDENCY_DIRECTION", TestCleanArchitectureDependencyDirection),
     ("74_APPLICATION_DYNAMIC_FORM_COMMANDS_ATOMIC_AND_WORKSPACE_SCOPED", TestApplicationDynamicFormCommandsAsync),
     ("75_APPLICATION_DYNAMIC_RECORD_LIFECYCLE_IDEMPOTENT_AND_WORKSPACE_SCOPED", TestApplicationDynamicRecordLifecycleAsync),
-    ("76_APPLICATION_TEMPLATE_DELETE_SAFE_AND_WORKSPACE_SCOPED", TestApplicationTemplateDeleteAsync)
+    ("76_APPLICATION_TEMPLATE_DELETE_SAFE_AND_WORKSPACE_SCOPED", TestApplicationTemplateDeleteAsync),
+    ("77_APPLICATION_TEMPLATE_PROPAGATION_PRESERVES_VALUES_AND_CREATES_MISSING_RECORDS", TestApplicationTemplatePropagationAsync)
 };
 
 var failed = 0;
@@ -3502,6 +3503,80 @@ static async Task TestApplicationDynamicRecordLifecycleAsync()
         var otherCommands = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormCommands(coordinator, otherWorkspace, otherInitializer);
         var crossWorkspace = await CaptureExceptionAsync(() => otherCommands.GetOrCreateRecordAsync(Guid.NewGuid(), template.Template.Id));
         Assert(crossWorkspace is InvalidOperationException, "Un modèle d’un autre Workspace doit être refusé.");
+    }
+    finally
+    {
+        if (legacyService is not null) await legacyService.DisposeAsync();
+        if (coordinator is not null)
+        {
+            await coordinator.DisposeAsync();
+            TestCoordinatorRegistry.Remove(coordinator);
+        }
+        FileSystem.AppDataDirectory = previous;
+        DeleteTemporaryDirectory(root);
+    }
+}
+
+
+static async Task TestApplicationTemplatePropagationAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var previous = FileSystem.AppDataDirectory;
+    SQLiteDatabaseCoordinator? coordinator = null;
+    SqliteDynamicFormService? legacyService = null;
+    try
+    {
+        FileSystem.AppDataDirectory = root;
+        coordinator = CreateTestCoordinator(root);
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        legacyService = new SqliteDynamicFormService(coordinator, workspace);
+        await legacyService.GetTemplatesAsync();
+
+        var source = await legacyService.CreateTemplateAsync("Modèle de propagation Application");
+        var block = await legacyService.AddBlockAsync(source.Template.Id, "Coordonnées");
+        var email = await legacyService.AddFieldAsync(block.Id, "Email", FieldType.Email);
+        var sourceDefinition = await legacyService.GetTemplateAsync(source.Template.Id)
+            ?? throw new InvalidOperationException("Le modèle source est introuvable.");
+
+        var firstClient = CreateClient("Premier", "Avec fiche");
+        const string expectedEmail = "{\"text\":\"conservé@example.test\"}";
+        await legacyService.CreateClientWithDraftAsync(firstClient, sourceDefinition,
+            new Dictionary<Guid, string> { [email.Id] = expectedEmail });
+
+        var clientService = new SqliteClientService(coordinator, workspace, new ClientBackupStub());
+        var secondClient = await clientService.CreateAsync(CreateClient("Second", "Sans fiche"));
+
+        var initializer = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormSchemaInitializer(coordinator, workspace);
+        var commands = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormCommands(coordinator, workspace, initializer);
+        var updated = await commands.ApplyTemplateToClientsAsync(source.Template.Id, [firstClient.Id, secondClient.Id]);
+        Assert(updated == 2, $"Deux contacts devaient être propagés, obtenu {updated}.");
+
+        var firstRecord = await legacyService.GetRecordForExternalEntityAsync(firstClient.Id)
+            ?? throw new InvalidOperationException("La fiche existante n'a pas été conservée.");
+        var firstTemplate = await legacyService.GetTemplateAsync(firstRecord.Record.TemplateId)
+            ?? throw new InvalidOperationException("Le nouveau modèle privé du premier contact est introuvable.");
+        var firstField = firstTemplate.Blocks.SelectMany(item => item.Fields).Single();
+        Assert(firstTemplate.Template.OwnerClientId == firstClient.Id && firstField.LogicalId == email.LogicalId,
+            "La propagation doit créer un modèle privé et conserver l'identité logique.");
+        Assert(firstRecord.Blocks.SelectMany(item => item.Values).Single().ValueJson == expectedEmail,
+            "La valeur existante doit être conservée par LogicalId.");
+
+        var secondRecord = await legacyService.GetRecordForExternalEntityAsync(secondClient.Id)
+            ?? throw new InvalidOperationException("La fiche du contact sans record n'a pas été créée.");
+        var secondTemplate = await legacyService.GetTemplateAsync(secondRecord.Record.TemplateId)
+            ?? throw new InvalidOperationException("Le modèle privé du deuxième contact est introuvable.");
+        Assert(secondTemplate.Template.OwnerClientId == secondClient.Id,
+            "Le contact sans fiche doit recevoir un modèle privé.");
+        Assert(secondRecord.Blocks.Count == 1,
+            "Les instances de blocs doivent être créées pour le contact sans fiche.");
+
+        var otherWorkspace = new WorkspaceContextStub(Guid.NewGuid());
+        var otherInitializer = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormSchemaInitializer(coordinator, otherWorkspace);
+        var otherCommands = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormCommands(coordinator, otherWorkspace, otherInitializer);
+        var crossWorkspace = await CaptureExceptionAsync(() =>
+            otherCommands.ApplyTemplateToClientsAsync(source.Template.Id, [firstClient.Id]));
+        Assert(crossWorkspace is InvalidOperationException,
+            "La propagation d'un modèle appartenant à un autre Workspace doit être refusée.");
     }
     finally
     {
