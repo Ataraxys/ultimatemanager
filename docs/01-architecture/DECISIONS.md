@@ -112,6 +112,21 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - À confirmer avant implémentation : un contact peut-il appartenir à plusieurs groupes, un groupe peut-il être déplacé entre activités, et quelle est la différence entre archiver et supprimer.
 
 
+## Décision validée — groupes locaux et groupes partagés backend
+
+Le produit doit prendre en charge les deux modes, sans les confondre :
+
+- **Groupes locaux** : créés et persistés dans SQLite, utilisables sans compte ni connexion, rattachés à un Workspace local et composés de contacts locaux de ce Workspace. Ils ne sont jamais synchronisés ou publiés automatiquement.
+- **Groupes partagés** : créés et persistés côté backend dans un Workspace distant. Le backend est l'autorité pour les groupes, les activités partagées, les appartenances, l'authentification et les permissions. Le mobile peut conserver un cache local pour la consultation hors ligne ; toute mutation en attente doit être revalidée côté serveur.
+- Les activités suivent la même portée que leurs groupes : locale ou partagée/distance.
+- Le modèle Client ne contient aucune collection de groupes. La relation reste dans le module Groupes (ex. `GroupContactMembership`) et DynamicForms reste indépendant.
+- Un contact local ne rejoint un groupe partagé qu'après publication/création ou liaison explicite avec une identité distante. La correspondance `LocalContactId ↔ RemoteContactId` est explicite et stable ; un identifiant SQLite local n'est jamais présumé valide côté serveur.
+- Aucun groupe local n'est converti ou synchronisé automatiquement vers le cloud. Un futur partage/transfert est une action explicite qui doit résoudre les identités et les doublons.
+- Application expose des ports métier indépendants de SQLite et HTTP. Les adaptateurs locaux et distants sont sélectionnés par le contexte de Workspace/portée, jamais par les ViewModels. Le serveur vérifie les permissions même si un cache local existe.
+- Les cardinalités, l'unicité d'appartenance, les règles d'archivage/suppression, le déplacement de groupes entre activités et le comportement lors de la suppression d'un contact restent à spécifier avant la création du schéma.
+
+Conséquence immédiate : l'isolation en cours doit préserver la possibilité d'avoir plusieurs adaptateurs de persistance et des identifiants stables, mais ne doit pas implémenter maintenant le backend ni les tables des groupes.
+
 ## Décision — suppression du caractère obligatoire des champs
 
 - Les nouveaux champs dynamiques sont facultatifs par défaut ; l'application ne propose plus de bascule « Obligatoire ».
