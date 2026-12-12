@@ -2187,6 +2187,18 @@ static Task TestApplicationDynamicFormCommandsAsync() =>
         {
             [createdField.Id] = "\"42\""
         });
+        await service.GetOrCreateRecordAsync(Guid.NewGuid(), structureTemplate.Template.Id);
+        var sharedTemplateDeleteRejected = false;
+        try
+        {
+            await commands.DeleteFieldAsync(createdField.Id);
+        }
+        catch (InvalidOperationException)
+        {
+            sharedTemplateDeleteRejected = true;
+        }
+        Assert(sharedTemplateDeleteRejected,
+            "La suppression d'un champ partagé par plusieurs fiches n'a pas été refusée.");
         await commands.UpdateFieldAsync(createdField.Id, "Nombre", FieldType.Number, 0, "[]");
         var convertedRecord = await queries.GetRecordAsync(valueRecord.Record.Id)
             ?? throw new InvalidOperationException("La fiche après conversion est introuvable.");
