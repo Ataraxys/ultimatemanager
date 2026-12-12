@@ -2114,6 +2114,26 @@ static Task TestApplicationDynamicFormCommandsAsync() =>
             ?? throw new InvalidOperationException("La fiche a disparu après le rejet transactionnel.");
         Assert(ValueOf(afterRejectedBatch, field.Id) == "\"valeur mise à jour\"",
             "Le lot invalide n'a pas été annulé intégralement.");
+
+        var foreignWorkspace = new WorkspaceContextStub(Guid.NewGuid());
+        var foreignQueries = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormQueries(
+            database, foreignWorkspace);
+        var foreignCommands = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormCommands(
+            database, foreignWorkspace, foreignQueries);
+        var crossWorkspaceRejected = false;
+        try
+        {
+            await foreignCommands.SaveFieldValuesAsync(record.Record.Id, new Dictionary<Guid, string>
+            {
+                [field.Id] = "\"écriture inter-workspace interdite\""
+            });
+        }
+        catch (InvalidOperationException)
+        {
+            crossWorkspaceRejected = true;
+        }
+
+        Assert(crossWorkspaceRejected, "La commande a accepté une fiche appartenant à un autre Workspace.");
     });
 
 static string ValueOf(EntityRecordModel record, Guid fieldId) =>
