@@ -173,7 +173,7 @@ public sealed class TemplateEditorViewModel(
             field.Model.OptionsJson = JsonSerializer.Serialize(new[] { "Option 1", "Option 2" });
             field.OptionsText = "Option 1; Option 2";
         }
-        await _formService.UpdateFieldAsync(field.Model, cancellationToken);
+        await _formCommands.UpdateFieldAsync(field.Id, field.Label, field.FieldType, field.DisplayOrder, field.Model.OptionsJson, cancellationToken);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
@@ -216,7 +216,7 @@ public sealed class TemplateEditorViewModel(
     public async Task RenameBlockAsync(TemplateBlockEditorItem block, string name, CancellationToken cancellationToken = default)
     {
         block.Name = name.Trim();
-        await _formService.UpdateBlockAsync(block.Model, cancellationToken);
+        await _formCommands.UpdateBlockAsync(block.Id, block.Name, block.DisplayOrder, cancellationToken);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
@@ -229,7 +229,7 @@ public sealed class TemplateEditorViewModel(
 
     public async Task DeleteBlockAsync(TemplateBlockEditorItem block, CancellationToken cancellationToken = default)
     {
-        await _formService.DeleteBlockAsync(block.Id, cancellationToken);
+        await _formCommands.DeleteBlockAsync(block.Id, cancellationToken);
         Blocks.Remove(block);
         RefreshBlockOrders();
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
@@ -237,7 +237,7 @@ public sealed class TemplateEditorViewModel(
 
     public async Task DeleteFieldAsync(TemplateFieldEditorItem field, TemplateBlockEditorItem block, CancellationToken cancellationToken = default)
     {
-        await _formService.DeleteFieldAsync(field.Id, cancellationToken);
+        await _formCommands.DeleteFieldAsync(field.Id, cancellationToken);
         block.Fields.Remove(field);
         RefreshFieldOrders(block);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
@@ -245,7 +245,7 @@ public sealed class TemplateEditorViewModel(
 
     public async Task MoveBlockAsync(TemplateBlockEditorItem block, int offset, CancellationToken cancellationToken = default)
     {
-        await _formService.MoveBlockAsync(TemplateId, block.Id, offset, cancellationToken);
+        await _formCommands.MoveBlockAsync(TemplateId, block.Id, offset, cancellationToken);
         var index = Blocks.IndexOf(block);
         var target = Math.Clamp(index + offset, 0, Blocks.Count - 1);
         if (index != target)
@@ -258,7 +258,7 @@ public sealed class TemplateEditorViewModel(
 
     public async Task MoveFieldAsync(TemplateFieldEditorItem field, TemplateBlockEditorItem block, int offset, CancellationToken cancellationToken = default)
     {
-        await _formService.MoveFieldAsync(block.Id, field.Id, offset, cancellationToken);
+        await _formCommands.MoveFieldAsync(block.Id, field.Id, offset, cancellationToken);
         var index = block.Fields.IndexOf(field);
         var target = Math.Clamp(index + offset, 0, block.Fields.Count - 1);
         if (index != target)
