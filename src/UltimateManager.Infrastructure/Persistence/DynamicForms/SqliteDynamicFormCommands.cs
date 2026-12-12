@@ -31,6 +31,51 @@ public sealed class SqliteDynamicFormCommands : IDynamicFormCommands
         _schemaInitializer = schemaInitializer;
     }
 
+    public async Task<DynamicTemplateDto> CreateTemplateAsync(
+        string name,
+        string entityType = "Client",
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Le nom du modèle est obligatoire.", nameof(name));
+        if (string.IsNullOrWhiteSpace(entityType))
+            throw new ArgumentException("Le type d'objet est obligatoire.", nameof(entityType));
+
+        await _schemaInitializer.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+        var now = DateTime.UtcNow;
+        var template = new DynamicTemplateRow
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = workspaceId,
+            OwnerClientId = null,
+            IsReusable = true,
+            IsSystem = false,
+            Name = name.Trim(),
+            EntityType = entityType.Trim(),
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        await _database.ExecuteTransactionAsync(connection =>
+        {
+            // Revalidate the active Workspace inside the transaction boundary.
+            if (_workspaceContext.WorkspaceId != workspaceId)
+                throw new InvalidOperationException("L'espace de travail actif a changé.");
+            connection.Insert(template);
+        }, cancellationToken);
+
+        return new DynamicTemplateDto(
+            template.Id,
+            template.WorkspaceId,
+            template.Name,
+            template.EntityType,
+            template.OwnerClientId,
+            template.IsSystem,
+            template.IsReusable,
+            Array.Empty<DynamicBlockDto>());
+    }
+
     public async Task DeleteTemplateAsync(Guid templateId, CancellationToken cancellationToken = default)
     {
         await _schemaInitializer.EnsureInitializedAsync(cancellationToken);
