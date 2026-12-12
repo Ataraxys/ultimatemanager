@@ -1,4 +1,5 @@
 using UltimateManager.Domain.DynamicForms;
+using UltimateManager.Domain.Clients;
 
 namespace UltimateManager.Application.DynamicForms;
 
@@ -19,6 +20,12 @@ public interface IDynamicFormCommands
     Task<int> ApplyTemplateToClientsAsync(Guid templateId, IReadOnlyCollection<Guid>? clientIds = null, CancellationToken cancellationToken = default);
 
     Task<Guid> CreateRecordAsync(Guid templateId, CancellationToken cancellationToken = default);
+
+    Task<Guid> CreateClientWithDraftAsync(
+        Client client,
+        IReadOnlyList<DynamicDraftBlockInput> blocks,
+        IReadOnlyDictionary<Guid, string> fieldValues,
+        CancellationToken cancellationToken = default);
 
     Task<Guid> GetOrCreateRecordAsync(Guid externalEntityId, Guid templateId, CancellationToken cancellationToken = default);
 
