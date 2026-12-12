@@ -15,10 +15,11 @@ public sealed class ClientDynamicRecordViewModel(
     IDynamicFieldValueSerializer serializer,
     IMapProvider mapProvider,
     IAutomaticBackupService automaticBackupService,
-    IMeetingService? meetingService = null) : ObservableObject
+    IMeetingService? meetingService = null,
+    IDynamicFormQueries? formQueries = null) : ObservableObject
 {
     private readonly IDynamicFormService _formService = formService;
-    private readonly IDynamicFormQueries _formQueries = formQueries;
+    private readonly IDynamicFormQueries? _formQueries = formQueries;
     private readonly IDynamicFieldValueSerializer _serializer = serializer;
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
@@ -66,6 +67,68 @@ public sealed class ClientDynamicRecordViewModel(
         }
     }
 
+    private static TemplateDefinition MapTemplate(DynamicTemplateDto template) =>
+        new()
+        {
+            Template = new EntityTemplate
+            {
+                Id = template.Id,
+                Name = template.Name,
+                EntityType = template.EntityType,
+                OwnerClientId = template.OwnerClientId,
+                IsSystem = template.IsSystem,
+                IsReusable = template.IsReusable
+            },
+            Blocks = template.Blocks.Select(block => new BlockDefinitionModel
+            {
+                Block = new BlockDefinition
+                {
+                    Id = block.Id,
+                    TemplateId = template.Id,
+                    Name = block.Name,
+                    DisplayOrder = block.DisplayOrder
+                },
+                Fields = block.Fields.Select(field => new FieldDefinition
+                {
+                    Id = field.Id,
+                    LogicalId = field.LogicalId,
+                    BlockDefinitionId = block.Id,
+                    Label = field.Label,
+                    FieldType = field.FieldType,
+                    DisplayOrder = field.DisplayOrder,
+                    OptionsJson = field.OptionsJson
+                }).ToList()
+            }).ToList()
+        };
+
+    private static EntityRecordModel MapRecord(DynamicRecordDto record) =>
+        new()
+        {
+            Record = new EntityRecord
+            {
+                Id = record.Id,
+                ExternalEntityId = record.ExternalEntityId,
+                EntityType = record.EntityType
+            },
+            Blocks = record.Blocks.Select(block => new BlockInstanceModel
+            {
+                Block = new BlockInstance
+                {
+                    Id = block.Id,
+                    EntityRecordId = record.Id,
+                    BlockDefinitionId = block.DefinitionId,
+                    Name = block.Name,
+                    DisplayOrder = block.DisplayOrder
+                },
+                Values = block.Values.Select(value => new FieldValue
+                {
+                    EntityRecordId = record.Id,
+                    FieldDefinitionId = value.FieldDefinitionId,
+                    ValueJson = value.ValueJson
+                }).ToList()
+            }).ToList()
+        };
+
     public async Task LoadAsync(Guid clientId, Guid templateId, CancellationToken cancellationToken = default)
     {
         var record = await _formService.GetOrCreateRecordAsync(clientId, templateId, cancellationToken);
@@ -79,10 +142,22 @@ public sealed class ClientDynamicRecordViewModel(
         OnPropertyChanged(nameof(IsBusy));
         try
         {
-            var template = await _formQueries.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
-                ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
-            var persistedRecord = await _formQueries.GetRecordAsync(record.Record.Id, cancellationToken)
-                ?? throw new InvalidOperationException("La fiche dynamique demandée n’existe pas.");
+            // Optional fallback preserves the standalone regression harness and older
+            // composition roots. MAUI DI supplies the registered Application query port.
+            var templateDto = _formQueries is null
+                ? null
+                : await _formQueries.GetTemplateAsync(record.Record.TemplateId, cancellationToken);
+            var persistedRecordDto = _formQueries is null
+                ? null
+                : await _formQueries.GetRecordAsync(record.Record.Id, cancellationToken);
+
+            var template = templateDto is null
+                ? await _formService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
+                    ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.")
+                : MapTemplate(templateDto);
+            var persistedRecord = persistedRecordDto is null
+                ? record
+                : MapRecord(persistedRecordDto);
 
             _recordId = persistedRecord.Id;
             _externalEntityId = persistedRecord.ExternalEntityId;
