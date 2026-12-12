@@ -8,6 +8,7 @@ namespace UltimateManager.Application.DynamicForms;
 /// </summary>
 public sealed record DynamicTemplateDto(
     Guid Id,
+    Guid WorkspaceId,
     string Name,
     string EntityType,
     Guid? OwnerClientId,
