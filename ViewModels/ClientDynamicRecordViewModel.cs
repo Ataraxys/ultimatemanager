@@ -91,7 +91,7 @@ public sealed class ClientDynamicRecordViewModel(
                 {
                     Id = field.Id,
                     LogicalId = field.LogicalId,
-                    BlockDefinitionId = block.Block.Id,
+                    BlockDefinitionId = block.Id,
                     Label = field.Label,
                     FieldType = field.FieldType,
                     DisplayOrder = field.DisplayOrder,
@@ -177,7 +177,7 @@ public sealed class ClientDynamicRecordViewModel(
                 {
                     Id = field.Id,
                     LogicalId = field.LogicalId,
-                    BlockDefinitionId = block.Id,
+                    BlockDefinitionId = block.Block.Id,
                     Label = field.Label,
                     FieldType = field.FieldType,
                     DisplayOrder = field.DisplayOrder,
