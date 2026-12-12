@@ -5,17 +5,20 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
 using UltimateManager.Services;
+using UltimateManager.Application.DynamicForms;
 
 namespace UltimateManager.ViewModels;
 
 public sealed class ClientDynamicRecordViewModel(
     IDynamicFormService formService,
+    IDynamicFormQueries formQueries,
     IDynamicFieldValueSerializer serializer,
     IMapProvider mapProvider,
     IAutomaticBackupService automaticBackupService,
     IMeetingService? meetingService = null) : ObservableObject
 {
     private readonly IDynamicFormService _formService = formService;
+    private readonly IDynamicFormQueries _formQueries = formQueries;
     private readonly IDynamicFieldValueSerializer _serializer = serializer;
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
@@ -76,33 +79,48 @@ public sealed class ClientDynamicRecordViewModel(
         OnPropertyChanged(nameof(IsBusy));
         try
         {
-            var template = await _formService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
+            var template = await _formQueries.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
                 ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
-            _recordId = record.Record.Id;
-            _externalEntityId = record.Record.ExternalEntityId;
+            var persistedRecord = await _formQueries.GetRecordAsync(record.Record.Id, cancellationToken)
+                ?? throw new InvalidOperationException("La fiche dynamique demandée n’existe pas.");
+
+            _recordId = persistedRecord.Id;
+            _externalEntityId = persistedRecord.ExternalEntityId;
             _isDraft = false;
-            _templateId = template.Template.Id;
-            TemplateName = template.Template.Name;
+            _templateId = template.Id;
+            TemplateName = template.Name;
             OnPropertyChanged(nameof(TemplateName));
             Blocks.Clear();
             _initialFieldValues.Clear();
-            foreach (var block in template.Blocks)
+            foreach (var block in template.Blocks.OrderBy(item => item.DisplayOrder))
             {
-                var instance = record.Blocks.FirstOrDefault(item => item.Block.BlockDefinitionId == block.Block.Id);
+                var instance = persistedRecord.Blocks.FirstOrDefault(item => item.DefinitionId == block.Id);
                 // Older backups/restores may contain duplicate rows for the same field.
                 // Keep the newest value instead of throwing and taking down the contact page.
                 var values = instance?.Values
                     .GroupBy(value => value.FieldDefinitionId)
                     .ToDictionary(
                         group => group.Key,
-                        group => group.OrderByDescending(value => value.UpdatedAt)
-                            .ThenBy(value => value.Id)
-                            .First()) ?? [];
-                var fields = block.Fields
-                    .Select(field => new DynamicRecordFieldItem(field, values.GetValueOrDefault(field.Id), _serializer))
+                        group => group.Last()) ?? [];
+                var definitions = block.Fields.OrderBy(field => field.DisplayOrder).Select(field => new FieldDefinition
+                {
+                    Id = field.Id,
+                    LogicalId = field.LogicalId,
+                    BlockDefinitionId = block.Id,
+                    Label = field.Label,
+                    FieldType = field.FieldType,
+                    DisplayOrder = field.DisplayOrder,
+                    OptionsJson = field.OptionsJson
+                }).ToList();
+                var fields = definitions
+                    .Select(field => new DynamicRecordFieldItem(field,
+                        values.TryGetValue(field.Id, out var savedValue)
+                            ? new FieldValue { FieldDefinitionId = savedValue.FieldDefinitionId, ValueJson = savedValue.ValueJson }
+                            : null,
+                        _serializer))
                     .ToList();
                 var addressField = fields.FirstOrDefault(field => field.IsAddress);
-                var legacyGeoPoint = block.Fields.FirstOrDefault(field => field.FieldType == FieldType.GeoPoint);
+                var legacyGeoPoint = definitions.FirstOrDefault(field => field.FieldType == FieldType.GeoPoint);
                 if (addressField is not null && legacyGeoPoint is not null && values.TryGetValue(legacyGeoPoint.Id, out var geoValue) &&
                     !addressField.TryGetCoordinates(out _, out _))
                 {
@@ -114,8 +132,8 @@ public sealed class ClientDynamicRecordViewModel(
                     }
                 }
                 var blockItem = new DynamicRecordBlockItem(
-                    block.Block.Id,
-                    block.Block.Name,
+                    block.Id,
+                    block.Name,
                     fields);
                 Blocks.Add(blockItem);
                 foreach (var field in blockItem.Fields)
@@ -125,7 +143,7 @@ public sealed class ClientDynamicRecordViewModel(
                 }
             }
 
-            await RefreshMeetingsAsync(record.Record.ExternalEntityId, cancellationToken);
+            await RefreshMeetingsAsync(persistedRecord.ExternalEntityId, cancellationToken);
         }
         finally
         {
