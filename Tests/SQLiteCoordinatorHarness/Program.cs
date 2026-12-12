@@ -3526,7 +3526,7 @@ static async Task TestApplicationDynamicRecordLifecycleAsync()
         var initial = await queries.GetRecordAsync(recordId)
             ?? throw new InvalidOperationException("La fiche créée via Application est introuvable.");
         Assert(initial.Blocks.Count == 1, "La création doit créer une instance pour chaque bloc du modèle.");
-        await commands.SaveFieldValuesAsync(recordId, new Dictionary<Guid, string> { [field.Id] = "\\\"valeur conservée\\\"" });
+        await commands.SaveFieldValuesAsync(recordId, new Dictionary<Guid, string> { [field.Id] = "\"valeur conservée\"" });
 
         var repeatedId = await commands.GetOrCreateRecordAsync(externalId, template.Template.Id);
         Assert(repeatedId == recordId, "GetOrCreate doit être idempotent et retourner la même fiche.");
@@ -3539,13 +3539,13 @@ static async Task TestApplicationDynamicRecordLifecycleAsync()
             "GetOrCreate doit créer uniquement les instances de blocs manquantes.");
         var savedValue = afterStructureChange.Blocks.SelectMany(item => item.Values)
             .Single(item => item.FieldDefinitionId == field.Id).ValueJson;
-        Assert(savedValue == "\\\"valeur conservée\\\"", "La complétion des instances ne doit pas modifier les valeurs existantes.");
+        Assert(savedValue == "\"valeur conservée\"", "La complétion des instances ne doit pas modifier les valeurs existantes.");
 
         var otherTemplate = await legacyService.CreateTemplateAsync("Autre modèle");
         var mismatch = await CaptureExceptionAsync(() => commands.GetOrCreateRecordAsync(externalId, otherTemplate.Template.Id));
         Assert(mismatch is InvalidOperationException, "Un changement implicite de modèle doit être refusé.");
         var stillPresent = await queries.GetRecordAsync(recordId);
-        Assert(stillPresent is not null && stillPresent.Blocks.SelectMany(item => item.Values).Single().ValueJson == "\\\"valeur conservée\\\"",
+        Assert(stillPresent is not null && stillPresent.Blocks.SelectMany(item => item.Values).Single().ValueJson == "\"valeur conservée\"",
             "Le refus de changement de modèle doit préserver la fiche et ses valeurs.");
 
         var standaloneRecordId = await commands.CreateRecordAsync(template.Template.Id);
