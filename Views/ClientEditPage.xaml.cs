@@ -244,11 +244,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
-    private async void OnFieldRequiredToggled(object? sender, ToggledEventArgs e)
-    {
-        if (sender is Switch { BindingContext: DynamicRecordFieldItem field } && field.IsRequired != e.Value)
-            await ExecuteSafelyAsync(() => _viewModel.UpdateFieldRequiredAsync(field, e.Value), "Modification impossible");
-    }
 
     private async void OnDeleteFieldClicked(object? sender, EventArgs e)
     {
