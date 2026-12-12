@@ -30,6 +30,116 @@ public sealed class SqliteDynamicFormCommands : IDynamicFormCommands
         _schemaInitializer = schemaInitializer;
     }
 
+    public async Task<DynamicBlockTemplateDto> SaveBlockTemplateAsync(
+        string name,
+        string blockName,
+        IReadOnlyList<DynamicBlockTemplateFieldInput> fields,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Le nom du modèle de bloc est obligatoire.", nameof(name));
+        if (string.IsNullOrWhiteSpace(blockName))
+            throw new ArgumentException("Le nom du bloc est obligatoire.", nameof(blockName));
+        ArgumentNullException.ThrowIfNull(fields);
+        if (fields.Any(field => string.IsNullOrWhiteSpace(field.Label)))
+            throw new ArgumentException("Chaque champ doit avoir un libellé.", nameof(fields));
+
+        await _schemaInitializer.EnsureInitializedAsync(cancellationToken);
+        var template = new DynamicBlockTemplateRow
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = _workspaceContext.WorkspaceId,
+            Name = name.Trim(),
+            BlockName = blockName.Trim(),
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+        var createdFields = new List<DynamicBlockTemplateFieldRow>();
+        await _database.ExecuteTransactionAsync(connection =>
+        {
+            connection.Insert(template);
+            foreach (var source in fields.OrderBy(item => item.DisplayOrder))
+            {
+                var field = new DynamicBlockTemplateFieldRow
+                {
+                    Id = Guid.NewGuid(),
+                    BlockTemplateId = template.Id,
+                    Label = source.Label.Trim(),
+                    FieldType = source.FieldType,
+                    DisplayOrder = createdFields.Count,
+                    OptionsJson = string.IsNullOrWhiteSpace(source.OptionsJson) ? "[]" : source.OptionsJson
+                };
+                connection.Insert(field);
+                createdFields.Add(field);
+            }
+        }, cancellationToken);
+
+        return new DynamicBlockTemplateDto(
+            template.Id, template.Name, template.BlockName,
+            createdFields.Select(field => new DynamicBlockTemplateFieldDto(
+                field.Id, field.Label, field.FieldType, field.DisplayOrder, field.OptionsJson)).ToArray());
+    }
+
+    public async Task<DynamicBlockDto> AddBlockFromTemplateAsync(
+        Guid templateId,
+        Guid blockTemplateId,
+        CancellationToken cancellationToken = default)
+    {
+        await _schemaInitializer.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+        DynamicBlockRow? createdBlock = null;
+        var createdFields = new List<DynamicFieldRow>();
+        await _database.ExecuteTransactionAsync(connection =>
+        {
+            var target = connection.Find<DynamicTemplateRow>(templateId);
+            var source = connection.Find<DynamicBlockTemplateRow>(blockTemplateId);
+            if (target is null || target.WorkspaceId != workspaceId)
+                throw new InvalidOperationException("Le modèle de fiche cible n’existe pas dans cet espace de travail.");
+            if (target.IsSystem)
+                throw new InvalidOperationException("Un modèle intégré ne peut pas être modifié.");
+            if (source is null || source.WorkspaceId != workspaceId)
+                throw new InvalidOperationException("Le modèle de bloc n’existe pas dans cet espace de travail.");
+
+            createdBlock = new DynamicBlockRow
+            {
+                Id = Guid.NewGuid(),
+                TemplateId = target.Id,
+                Name = source.BlockName,
+                DisplayOrder = connection.Table<DynamicBlockRow>()
+                    .Where(item => item.TemplateId == target.Id).Count()
+            };
+            connection.Insert(createdBlock);
+
+            var sourceFields = connection.Table<DynamicBlockTemplateFieldRow>()
+                .Where(item => item.BlockTemplateId == source.Id)
+                .OrderBy(item => item.DisplayOrder).ToList();
+            foreach (var sourceField in sourceFields)
+            {
+                var field = new DynamicFieldRow
+                {
+                    Id = Guid.NewGuid(),
+                    LogicalId = Guid.NewGuid(),
+                    BlockDefinitionId = createdBlock.Id,
+                    Label = sourceField.Label,
+                    FieldType = sourceField.FieldType,
+                    DisplayOrder = createdFields.Count,
+                    OptionsJson = sourceField.OptionsJson
+                };
+                connection.Insert(field);
+                createdFields.Add(field);
+            }
+            target.UpdatedAt = DateTime.UtcNow;
+            connection.Update(target);
+        }, cancellationToken);
+
+        return new DynamicBlockDto(
+            createdBlock!.Id,
+            createdBlock.Name,
+            createdBlock.DisplayOrder,
+            createdFields.Select(field => new DynamicFieldDto(
+                field.Id, field.LogicalId, field.Label, field.FieldType, field.DisplayOrder, field.OptionsJson)).ToArray());
+    }
+
     public async Task<DynamicBlockDto> AddBlockAsync(
         Guid templateId,
         string name,
