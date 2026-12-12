@@ -1,5 +1,7 @@
 # Roadmap — UltimateManager
 
+> **Plan opérationnel prioritaire : [Plan directeur — Isolation architecturale avant Groupes](ARCHITECTURE-ISOLATION-PLAN.md).** Ce document contient l'ordre des tâches, les critères de sortie et le protocole de reprise pour Copilot/les agents. Le lire avant toute intervention sur l'architecture.
+
 ## Statut
 
 Roadmap cible fondée sur l’audit architectural. Les éléments ci-dessous ne sont pas tous implémentés.
