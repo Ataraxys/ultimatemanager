@@ -732,6 +732,9 @@ public sealed class SqliteDynamicFormCommands : IDynamicFormCommands
                         .Where(value => value.EntityRecordId == oldRecord.Id).ToList();
                 }
 
+                if (oldValues.Any(value => !oldFields.Any(field => field.Id == value.FieldDefinitionId) && !string.IsNullOrWhiteSpace(value.ValueJson)))
+                    throw new InvalidOperationException($"Propagation annulée : la fiche du contact {client.Id} contient une valeur orpheline impossible à rattacher à un champ.");
+
                 var latestValues = oldValues
                     .GroupBy(value => value.FieldDefinitionId)
                     .ToDictionary(group => group.Key,
