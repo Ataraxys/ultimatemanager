@@ -57,6 +57,32 @@ public sealed class SqliteDynamicFormQueries : IDynamicFormQueries
         return snapshot.template is null ? null : MapTemplate(snapshot.template, snapshot.blocks, snapshot.fields);
     }
 
+    public async Task<IReadOnlyList<DynamicBlockTemplateDto>> GetBlockTemplatesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureInitializedAsync(cancellationToken);
+        var snapshot = await _database.ReadAsync(async connection =>
+        {
+            var templates = await connection.Table<DynamicBlockTemplateRow>()
+                .Where(x => x.WorkspaceId == _workspaceContext.WorkspaceId)
+                .OrderBy(x => x.Name)
+                .ToListAsync();
+            var fields = await connection.Table<DynamicBlockTemplateFieldRow>().ToListAsync();
+            return (templates, fields);
+        }, cancellationToken);
+
+        return snapshot.templates.Select(template => new DynamicBlockTemplateDto(
+            template.Id,
+            template.Name,
+            template.BlockName,
+            snapshot.fields.Where(field => field.BlockTemplateId == template.Id)
+                .OrderBy(field => field.DisplayOrder)
+                .Select(field => new DynamicBlockTemplateFieldDto(
+                    field.Id, field.Label, field.FieldType, field.DisplayOrder, field.OptionsJson))
+                .ToArray()))
+            .ToArray();
+    }
+
     public async Task<DynamicRecordDto?> GetRecordForExternalEntityAsync(
         Guid externalEntityId, CancellationToken cancellationToken = default)
     {
@@ -129,6 +155,8 @@ public sealed class SqliteDynamicFormQueries : IDynamicFormQueries
             await connection.CreateTableAsync<DynamicRecordRow>();
             await connection.CreateTableAsync<DynamicBlockInstanceRow>();
             await connection.CreateTableAsync<DynamicFieldValueRow>();
+            await connection.CreateTableAsync<DynamicBlockTemplateRow>();
+            await connection.CreateTableAsync<DynamicBlockTemplateFieldRow>();
         });
 
         var recordColumns = await _database.ReadAsync(connection => connection.GetTableInfoAsync("EntityRecords"));
