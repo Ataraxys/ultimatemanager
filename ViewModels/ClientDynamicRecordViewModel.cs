@@ -133,8 +133,18 @@ public sealed class ClientDynamicRecordViewModel(
 
     public async Task LoadAsync(Guid clientId, Guid templateId, CancellationToken cancellationToken = default)
     {
-        var record = await _formService.GetOrCreateRecordAsync(clientId, templateId, cancellationToken);
-        await LoadAsync(record, cancellationToken);
+        if (_formCommands is not null && _formQueries is not null)
+        {
+            var recordId = await _formCommands.GetOrCreateRecordAsync(clientId, templateId, cancellationToken);
+            var recordDto = await _formQueries.GetRecordAsync(recordId, cancellationToken)
+                ?? throw new InvalidOperationException("La fiche dynamique créée ou récupérée est introuvable.");
+            await LoadAsync(MapRecord(recordDto, templateId), cancellationToken);
+            return;
+        }
+
+        // Compatibility path for legacy composition roots and isolated test doubles.
+        var legacyRecord = await _formService.GetOrCreateRecordAsync(clientId, templateId, cancellationToken);
+        await LoadAsync(legacyRecord, cancellationToken);
     }
 
     public async Task LoadAsync(EntityRecordModel record, CancellationToken cancellationToken = default)
