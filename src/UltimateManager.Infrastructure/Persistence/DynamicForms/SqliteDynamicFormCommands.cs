@@ -2,6 +2,8 @@ using SQLite;
 using System.Globalization;
 using System.Text.Json;
 using UltimateManager.Domain.ValueObjects;
+using UltimateManager.Domain.Clients;
+using UltimateManager.Infrastructure.Persistence.Mappers;
 using UltimateManager.Domain.DynamicForms;
 using UltimateManager.Application.DynamicForms;
 using UltimateManager.Application.Workspaces;
@@ -942,6 +944,125 @@ public sealed class SqliteDynamicFormCommands : IDynamicFormCommands
             }
         }, cancellationToken);
         return updatedCount;
+    }
+
+    public async Task<Guid> CreateClientWithDraftAsync(
+        Client client,
+        IReadOnlyList<DynamicDraftBlockInput> blocks,
+        IReadOnlyDictionary<Guid, string> fieldValues,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(blocks);
+        ArgumentNullException.ThrowIfNull(fieldValues);
+        if (client.Id == Guid.Empty)
+            throw new ArgumentException("L'identifiant du contact est obligatoire.", nameof(client));
+
+        var draftFields = blocks.SelectMany(block => block.Fields).ToList();
+        if (draftFields.Any(field => field.DraftFieldId == Guid.Empty) ||
+            draftFields.Select(field => field.DraftFieldId).Distinct().Count() != draftFields.Count ||
+            fieldValues.Keys.Any(id => draftFields.All(field => field.DraftFieldId != id)))
+            throw new InvalidOperationException("La structure de la fiche contient des champs invalides ou dupliqués.");
+
+        await _schemaInitializer.EnsureInitializedAsync(cancellationToken);
+        await _database.ExecuteWriteAsync(connection => connection.CreateTableAsync<ClientRow>(), cancellationToken);
+
+        var workspaceId = _workspaceContext.WorkspaceId;
+        var now = DateTime.UtcNow;
+        client.WorkspaceId = workspaceId;
+        client.CreatedAt = client.CreatedAt == default ? now : client.CreatedAt;
+        client.UpdatedAt = now;
+
+        var template = new DynamicTemplateRow
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = workspaceId,
+            OwnerClientId = client.Id,
+            IsReusable = false,
+            IsSystem = false,
+            Name = $"Fiche de {client.Id:N}",
+            EntityType = "Client",
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        var record = new DynamicRecordRow
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = workspaceId,
+            TemplateId = template.Id,
+            ExternalEntityId = client.Id,
+            EntityType = template.EntityType,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        await _database.ExecuteTransactionAsync(connection =>
+        {
+            if (_workspaceContext.WorkspaceId != workspaceId)
+                throw new InvalidOperationException("L'espace de travail actif a changé.");
+            if (connection.Find<ClientRow>(client.Id) is not null)
+                throw new InvalidOperationException("Un contact portant cet identifiant existe déjà dans cet espace de travail.");
+
+            connection.Insert(ClientMapper.ToRow(client));
+            connection.Insert(template);
+            connection.Insert(record);
+
+            var clonedFields = new Dictionary<Guid, Guid>();
+            foreach (var draftBlock in blocks.OrderBy(item => item.DisplayOrder))
+            {
+                if (string.IsNullOrWhiteSpace(draftBlock.Name))
+                    throw new InvalidOperationException("Chaque bloc doit posséder un nom.");
+
+                var block = new DynamicBlockRow
+                {
+                    Id = Guid.NewGuid(),
+                    TemplateId = template.Id,
+                    Name = draftBlock.Name.Trim(),
+                    DisplayOrder = draftBlock.DisplayOrder
+                };
+                connection.Insert(block);
+                connection.Insert(new DynamicBlockInstanceRow
+                {
+                    Id = Guid.NewGuid(),
+                    EntityRecordId = record.Id,
+                    BlockDefinitionId = block.Id,
+                    Name = block.Name,
+                    DisplayOrder = block.DisplayOrder
+                });
+
+                foreach (var draftField in draftBlock.Fields.OrderBy(item => item.DisplayOrder))
+                {
+                    if (string.IsNullOrWhiteSpace(draftField.Label))
+                        throw new InvalidOperationException("Chaque champ doit posséder un libellé.");
+                    var field = new DynamicFieldRow
+                    {
+                        Id = Guid.NewGuid(),
+                        LogicalId = draftField.LogicalId == Guid.Empty ? Guid.NewGuid() : draftField.LogicalId,
+                        BlockDefinitionId = block.Id,
+                        Label = draftField.Label.Trim(),
+                        FieldType = draftField.FieldType,
+                        DisplayOrder = draftField.DisplayOrder,
+                        OptionsJson = string.IsNullOrWhiteSpace(draftField.OptionsJson) ? "[]" : draftField.OptionsJson
+                    };
+                    connection.Insert(field);
+                    clonedFields.Add(draftField.DraftFieldId, field.Id);
+                }
+            }
+
+            foreach (var (draftFieldId, valueJson) in fieldValues)
+            {
+                connection.Insert(new DynamicFieldValueRow
+                {
+                    Id = Guid.NewGuid(),
+                    EntityRecordId = record.Id,
+                    FieldDefinitionId = clonedFields[draftFieldId],
+                    ValueJson = valueJson,
+                    UpdatedAt = now
+                });
+            }
+        }, cancellationToken);
+
+        return template.Id;
     }
 
     public async Task<Guid> CreateRecordAsync(
