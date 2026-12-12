@@ -8,6 +8,11 @@ namespace UltimateManager.Application.DynamicForms;
 /// </summary>
 public interface IDynamicFormCommands
 {
+    Task<DynamicTemplateDto> CreateTemplateAsync(
+        string name,
+        string entityType = "Client",
+        CancellationToken cancellationToken = default);
+
     Task DeleteTemplateAsync(Guid templateId, CancellationToken cancellationToken = default);
 
     /// <summary>Applies a reusable Client template to all clients when clientIds is null, otherwise to the selected clients.</summary>
