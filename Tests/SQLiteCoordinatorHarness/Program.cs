@@ -83,7 +83,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("72_AMBIGUOUS_LEGACY_BLANK_FIELDS_BLOCK_DATA_LOSS", TestAmbiguousLegacyBlankFieldsBlockDataLossAsync),
     ("73_CLEAN_ARCHITECTURE_DEPENDENCY_DIRECTION", TestCleanArchitectureDependencyDirection),
     ("74_APPLICATION_DYNAMIC_FORM_COMMANDS_ATOMIC_AND_WORKSPACE_SCOPED", TestApplicationDynamicFormCommandsAsync),
-    ("75_APPLICATION_DYNAMIC_RECORD_LIFECYCLE_IDEMPOTENT_AND_WORKSPACE_SCOPED", TestApplicationDynamicRecordLifecycleAsync)
+    ("75_APPLICATION_DYNAMIC_RECORD_LIFECYCLE_IDEMPOTENT_AND_WORKSPACE_SCOPED", TestApplicationDynamicRecordLifecycleAsync),
+    ("76_APPLICATION_TEMPLATE_DELETE_SAFE_AND_WORKSPACE_SCOPED", TestApplicationTemplateDeleteAsync)
 };
 
 var failed = 0;
@@ -3501,6 +3502,66 @@ static async Task TestApplicationDynamicRecordLifecycleAsync()
         var otherCommands = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormCommands(coordinator, otherWorkspace, otherInitializer);
         var crossWorkspace = await CaptureExceptionAsync(() => otherCommands.GetOrCreateRecordAsync(Guid.NewGuid(), template.Template.Id));
         Assert(crossWorkspace is InvalidOperationException, "Un modèle d’un autre Workspace doit être refusé.");
+    }
+    finally
+    {
+        if (legacyService is not null) await legacyService.DisposeAsync();
+        if (coordinator is not null)
+        {
+            await coordinator.DisposeAsync();
+            TestCoordinatorRegistry.Remove(coordinator);
+        }
+        FileSystem.AppDataDirectory = previous;
+        DeleteTemporaryDirectory(root);
+    }
+}
+
+static async Task TestApplicationTemplateDeleteAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var previous = FileSystem.AppDataDirectory;
+    SQLiteDatabaseCoordinator? coordinator = null;
+    SqliteDynamicFormService? legacyService = null;
+    try
+    {
+        FileSystem.AppDataDirectory = root;
+        coordinator = CreateTestCoordinator(root);
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        legacyService = new SqliteDynamicFormService(coordinator, workspace);
+        await legacyService.GetTemplatesAsync();
+        var initializer = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormSchemaInitializer(coordinator, workspace);
+        var commands = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormCommands(coordinator, workspace, initializer);
+        var queries = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormQueries(coordinator, workspace, initializer);
+
+        var removable = await legacyService.CreateTemplateAsync("À supprimer");
+        var block = await legacyService.AddBlockAsync(removable.Template.Id, "Bloc");
+        await legacyService.AddFieldAsync(block.Id, "Champ", FieldType.ShortText);
+        await commands.DeleteTemplateAsync(removable.Template.Id);
+        Assert(await queries.GetTemplateAsync(removable.Template.Id) is null,
+            "La suppression doit retirer le template et sa structure.");
+
+        var used = await legacyService.CreateTemplateAsync("Modèle utilisé");
+        await commands.CreateRecordAsync(used.Template.Id);
+        var usedDelete = await CaptureExceptionAsync(() => commands.DeleteTemplateAsync(used.Template.Id));
+        Assert(usedDelete is InvalidOperationException,
+            "Un template référencé par une fiche ne doit pas pouvoir être supprimé.");
+        Assert(await queries.GetTemplateAsync(used.Template.Id) is not null,
+            "Le refus de suppression doit préserver le template utilisé.");
+
+        var system = (await queries.GetTemplatesAsync()).FirstOrDefault(item => item.IsSystem);
+        if (system is not null)
+        {
+            var systemDelete = await CaptureExceptionAsync(() => commands.DeleteTemplateAsync(system.Id));
+            Assert(systemDelete is InvalidOperationException,
+                "Un template système ne doit jamais pouvoir être supprimé.");
+        }
+
+        var otherWorkspace = new WorkspaceContextStub(Guid.NewGuid());
+        var otherInitializer = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormSchemaInitializer(coordinator, otherWorkspace);
+        var otherCommands = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormCommands(coordinator, otherWorkspace, otherInitializer);
+        var crossWorkspace = await CaptureExceptionAsync(() => otherCommands.DeleteTemplateAsync(used.Template.Id));
+        Assert(crossWorkspace is InvalidOperationException,
+            "La suppression d’un template d’un autre Workspace doit être refusée.");
     }
     finally
     {
