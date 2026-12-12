@@ -192,8 +192,9 @@ public sealed class ClientDynamicRecordViewModel(
                     .ToList();
                 var addressField = fields.FirstOrDefault(field => field.IsAddress);
                 var legacyGeoPoint = definitions.FirstOrDefault(field => field.FieldType == FieldType.GeoPoint);
-                if (addressField is not null && legacyGeoPoint is not null && values.TryGetValue(legacyGeoPoint.Id, out var geoValue) &&
-                    !addressField.TryGetCoordinates(out _, out _))
+                if (addressField is not null && legacyGeoPoint is not null &&
+                    !addressField.TryGetCoordinates(out _, out _) &&
+                    values.TryGetValue(legacyGeoPoint.Id, out var geoValue))
                 {
                     var point = _serializer.Deserialize<GeoPointValue>(geoValue.ValueJson);
                     if (point is not null)
