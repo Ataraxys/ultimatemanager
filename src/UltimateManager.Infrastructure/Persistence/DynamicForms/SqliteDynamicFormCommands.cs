@@ -13,16 +13,16 @@ public sealed class SqliteDynamicFormCommands : IDynamicFormCommands
 {
     private readonly ISqliteDatabase _database;
     private readonly IWorkspaceContext _workspaceContext;
-    private readonly IDynamicFormQueries _queries;
+    private readonly SqliteDynamicFormSchemaInitializer _schemaInitializer;
 
     public SqliteDynamicFormCommands(
         ISqliteDatabase database,
         IWorkspaceContext workspaceContext,
-        IDynamicFormQueries queries)
+        SqliteDynamicFormSchemaInitializer schemaInitializer)
     {
         _database = database;
         _workspaceContext = workspaceContext;
-        _queries = queries;
+        _schemaInitializer = schemaInitializer;
     }
 
     public async Task SaveFieldValuesAsync(
@@ -38,11 +38,8 @@ public sealed class SqliteDynamicFormCommands : IDynamicFormCommands
 
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
 
-        // The query adapter owns the additive, legacy-compatible schema initialization.
-        // Calling it before the transaction guarantees all dynamic-form tables/columns exist.
-        var existingRecord = await _queries.GetRecordAsync(recordId, cancellationToken);
-        if (existingRecord is null)
-            throw new InvalidOperationException("La fiche demandée n’existe pas dans cet espace de travail.");
+        // Reads and writes share the same additive schema initializer.
+        await _schemaInitializer.EnsureInitializedAsync(cancellationToken);
 
         var workspaceId = _workspaceContext.WorkspaceId;
         await _database.ExecuteTransactionAsync(connection =>
