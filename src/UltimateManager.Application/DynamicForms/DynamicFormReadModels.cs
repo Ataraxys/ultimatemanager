@@ -73,3 +73,17 @@ public sealed record DynamicBlockTemplateFieldInput(
     FieldType FieldType,
     int DisplayOrder,
     string OptionsJson);
+
+/// <summary>Platform-neutral draft structure used to create a contact and its first dynamic record atomically.</summary>
+public sealed record DynamicDraftBlockInput(
+    string Name,
+    int DisplayOrder,
+    IReadOnlyList<DynamicDraftFieldInput> Fields);
+
+public sealed record DynamicDraftFieldInput(
+    Guid DraftFieldId,
+    Guid LogicalId,
+    string Label,
+    UltimateManager.Domain.DynamicForms.FieldType FieldType,
+    int DisplayOrder,
+    string OptionsJson);
