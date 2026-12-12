@@ -110,3 +110,11 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - Le modèle Client ne contiendra pas de collection de GroupIds et le moteur DynamicForms ne contiendra pas de logique d'appartenance.
 - Les tables Activities, Groups et GroupContactMembers sont uniquement une cible documentaire : aucune migration ni modification de base existante n'est autorisée dans cette étape.
 - À confirmer avant implémentation : un contact peut-il appartenir à plusieurs groupes, un groupe peut-il être déplacé entre activités, et quelle est la différence entre archiver et supprimer.
+
+
+## Décision — suppression du caractère obligatoire des champs
+
+- Les nouveaux champs dynamiques sont facultatifs par défaut ; l'application ne propose plus de bascule « Obligatoire ».
+- La validation de sauvegarde ne bloque plus un enregistrement parce qu'un champ dynamique est vide.
+- La colonne/propriété SQLite historique `IsRequired` est conservée temporairement pour compatibilité avec les bases et archives déjà créées, mais elle n'est plus utilisée par l'interface ni par la validation métier.
+- Aucune migration destructive n'est introduite pour ce retrait. La suppression physique de la colonne et des propriétés legacy sera traitée dans une migration versionnée ultérieure, après tests de restauration et de sauvegarde.
