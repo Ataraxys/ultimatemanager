@@ -151,7 +151,7 @@ public sealed class SqliteDynamicFormQueries : IDynamicFormQueries
             new DynamicBlockDto(block.Id, block.Name, block.DisplayOrder,
                 allFields.Where(x => x.BlockDefinitionId == block.Id)
                     .OrderBy(x => x.DisplayOrder).Select(MapField).ToArray())).ToArray();
-        return new DynamicTemplateDto(template.Id, template.Name, template.EntityType, template.OwnerClientId, template.IsSystem, template.IsReusable, mappedBlocks);
+        return new DynamicTemplateDto(template.Id, template.WorkspaceId, template.Name, template.EntityType, template.OwnerClientId, template.IsSystem, template.IsReusable, mappedBlocks);
     }
 
     private static DynamicFieldDto MapField(DynamicFieldRow field) =>
