@@ -124,18 +124,41 @@ public sealed class TemplateEditorViewModel(
 
     public async Task AddBlockFromTemplateAsync(Guid blockTemplateId, CancellationToken cancellationToken = default)
     {
-        var model = await _formService.AddBlockFromTemplateAsync(TemplateId, blockTemplateId, cancellationToken);
-        Blocks.Add(new TemplateBlockEditorItem(model));
+        var block = await _formCommands.AddBlockFromTemplateAsync(TemplateId, blockTemplateId, cancellationToken);
+        Blocks.Add(new TemplateBlockEditorItem(new BlockDefinitionModel
+        {
+            Block = new BlockDefinition
+            {
+                Id = block.Id,
+                TemplateId = TemplateId,
+                Name = block.Name,
+                DisplayOrder = block.DisplayOrder
+            },
+            Fields = block.Fields.Select(field => new FieldDefinition
+            {
+                Id = field.Id,
+                LogicalId = field.LogicalId,
+                BlockDefinitionId = block.Id,
+                Label = field.Label,
+                FieldType = field.FieldType,
+                DisplayOrder = field.DisplayOrder,
+                OptionsJson = field.OptionsJson
+            }).ToList()
+        }));
         RefreshBlockOrders();
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
     public async Task SaveBlockAsTemplateAsync(TemplateBlockEditorItem block, string name, CancellationToken cancellationToken = default)
     {
-        await _formService.SaveBlockTemplateAsync(
+        await _formCommands.SaveBlockTemplateAsync(
             name,
             block.Name,
-            block.Fields.Select(field => field.Model).ToList(),
+            block.Fields.Select(field => new DynamicBlockTemplateFieldInput(
+                field.Label,
+                field.FieldType,
+                field.DisplayOrder,
+                field.Model.OptionsJson)).ToArray(),
             cancellationToken);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
