@@ -36,6 +36,7 @@
 	<Compile Include="..\..\src\UltimateManager.Application\Serialization\IDynamicFieldValueSerializer.cs" Link="Production\IDynamicFieldValueSerializer.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\DynamicForms\DynamicFormReadModels.cs" Link="Production\DynamicFormReadModels.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\DynamicForms\IDynamicFormQueries.cs" Link="Production\IDynamicFormQueries.cs" />
+	<Compile Include="..\..\src\UltimateManager.Application\DynamicForms\IDynamicFormCommands.cs" Link="Production\IDynamicFormCommands.cs" />
 	<Compile Include="..\..\Models\DynamicForms\DynamicFormModels.cs" Link="Production\DynamicFormModels.cs" />
 	<Compile Include="..\..\Models\DynamicForms\DynamicFormAggregates.cs" Link="Production\DynamicFormAggregates.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\Workspaces\IWorkspaceContext.cs" Link="Production\IWorkspaceContext.cs" />
