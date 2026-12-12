@@ -64,3 +64,10 @@ public sealed record DynamicBlockTemplateFieldDto(
     FieldType FieldType,
     int DisplayOrder,
     string OptionsJson);
+
+/// <summary>Input for creating a reusable block template.</summary>
+public sealed record DynamicBlockTemplateFieldInput(
+    string Label,
+    FieldType FieldType,
+    int DisplayOrder,
+    string OptionsJson);
