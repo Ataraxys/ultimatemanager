@@ -91,3 +91,19 @@ Un `EntityTemplate` lié à un contact via `OwnerClientId` est privé et exclu d
 - [Architecture](ARCHITECTURE.md)
 - [Conception SQLite](DATABASE_DESIGN.md)
 - [Décisions](DECISIONS.md)
+
+
+## Module Groupes et Activités — frontière métier à préserver
+
+Ce module est prévu dans la cible, mais n'est pas encore implémenté dans le code ni dans SQLite.
+
+- `Activity` représente un domaine d'activité fonctionnel de l'espace de travail (par exemple élevage, immobilier, association ou autre métier).
+- `Group` représente un regroupement opérationnel de contacts et appartient à une seule `Activity`.
+- Un contact peut appartenir à plusieurs groupes si le besoin métier le confirme ; la relation Contact–Group doit alors être une association dédiée, et non une liste d'identifiants sérialisée dans `Client`.
+- Une activité peut contenir plusieurs groupes. Le groupe ne doit pas être confondu avec un rôle, une permission, un Workspace ou un template.
+- Les groupes et activités sont Workspace-scoped. Les identifiants techniques restent des Guid et les noms/libellés ne sont jamais des clés.
+- Les règles de suppression doivent traiter explicitement les contacts membres, les groupes et les activités ; aucune suppression en cascade implicite n'est autorisée.
+
+La frontière logique visée est `Domain.Activities` et `Domain.Groups`, avec contrats de cas d'utilisation séparés dans `Application.Activities` et `Application.Groups`, puis adaptateurs de persistance dans `Infrastructure.Persistence`. Ces namespaces peuvent rester dans les trois projets existants : aucun projet .csproj supplémentaire n'est justifié à ce stade.
+
+Avant la création du schéma, il faudra confirmer les règles de cardinalité, les opérations de déplacement d'un groupe entre activités, l'archivage, le partage et les droits d'accès.
