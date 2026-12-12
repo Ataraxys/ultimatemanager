@@ -102,6 +102,8 @@ public sealed class SqliteDynamicFormQueries : IDynamicFormQueries
                     .OrderBy(x => x.DisplayOrder).Select(MapField).ToArray();
             var fieldIds = fields.Select(x => x.Id).ToHashSet();
             var values = snapshot.values.Where(x => fieldIds.Contains(x.FieldDefinitionId))
+                .OrderBy(x => x.UpdatedAt)
+                .ThenBy(x => x.Id)
                 .Select(x => new DynamicFieldValueDto(x.FieldDefinitionId, x.ValueJson)).ToArray();
             return new DynamicBlockInstanceDto(
                 instance.Id, instance.BlockDefinitionId, instance.Name, instance.DisplayOrder, fields, values);
