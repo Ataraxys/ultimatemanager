@@ -131,6 +131,19 @@ public sealed class ClientDynamicRecordViewModel(
             }).ToList()
         };
 
+    public async Task LoadForClientAsync(Guid clientId, CancellationToken cancellationToken = default)
+    {
+        if (_formQueries is null)
+            throw new InvalidOperationException("Le port de lecture DynamicForms n'est pas configuré.");
+
+        var record = await _formQueries.GetRecordForExternalEntityAsync(clientId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche dynamique du contact n'est pas initialisée.");
+        if (record.TemplateId == Guid.Empty)
+            throw new InvalidOperationException("La fiche dynamique ne référence aucun modèle valide.");
+
+        await LoadAsync(MapRecord(record, record.TemplateId), cancellationToken);
+    }
+
     public async Task LoadAsync(Guid clientId, Guid templateId, CancellationToken cancellationToken = default)
     {
         if (_formCommands is not null && _formQueries is not null)
