@@ -3647,11 +3647,15 @@ static async Task TestApplicationTemplateDeleteAsync()
         var commands = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormCommands(coordinator, workspace, initializer);
         var queries = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormQueries(coordinator, workspace, initializer);
 
-        var removable = await legacyService.CreateTemplateAsync("À supprimer");
-        var block = await legacyService.AddBlockAsync(removable.Template.Id, "Bloc");
+        var removable = await commands.CreateTemplateAsync("À supprimer");
+        Assert(removable.WorkspaceId == workspace.WorkspaceId && removable.IsReusable && !removable.IsSystem,
+            "La création Application doit produire un template réutilisable dans le Workspace actif.");
+        Assert((await queries.GetTemplateAsync(removable.Id))?.Name == "À supprimer",
+            "Le template créé par la commande Application doit être relisible via le port de lecture.");
+        var block = await legacyService.AddBlockAsync(removable.Id, "Bloc");
         await legacyService.AddFieldAsync(block.Id, "Champ", FieldType.ShortText);
-        await commands.DeleteTemplateAsync(removable.Template.Id);
-        Assert(await queries.GetTemplateAsync(removable.Template.Id) is null,
+        await commands.DeleteTemplateAsync(removable.Id);
+        Assert(await queries.GetTemplateAsync(removable.Id) is null,
             "La suppression doit retirer le template et sa structure.");
 
         var used = await legacyService.CreateTemplateAsync("Modèle utilisé");
