@@ -1145,7 +1145,7 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
                reopened[FieldType.Email].Value == "test@example.com" &&
                reopened[FieldType.Url].Value == "https://example.com" &&
                reopened[FieldType.Dropdown].DropdownValue == "Professionnel" &&
-               reopened[FieldType.Dropdown].Options.SequenceEqual(new[] { "Particulier", "Professionnel" }) &&
+               reopened[FieldType.Dropdown].Options.SequenceEqual(new[] { "Particulier", "Professionnel" }),
             "Au moins un type de champ complémentaire n’a pas résisté au cycle sauvegarde/réouverture.");
         Assert(reopened[FieldType.LongText].DisplayValue == "texte long" &&
                reopened[FieldType.LongText].IsValueReadOnly &&
