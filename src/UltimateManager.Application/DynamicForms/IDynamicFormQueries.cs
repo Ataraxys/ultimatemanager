@@ -8,6 +8,7 @@ public interface IDynamicFormQueries
 {
     Task<IReadOnlyList<DynamicTemplateDto>> GetTemplatesAsync(CancellationToken cancellationToken = default);
     Task<DynamicTemplateDto?> GetTemplateAsync(Guid templateId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<DynamicBlockTemplateDto>> GetBlockTemplatesAsync(CancellationToken cancellationToken = default);
     Task<DynamicRecordDto?> GetRecordForExternalEntityAsync(Guid externalEntityId, CancellationToken cancellationToken = default);
     Task<DynamicRecordDto?> GetRecordAsync(Guid recordId, CancellationToken cancellationToken = default);
 }
