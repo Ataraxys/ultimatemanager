@@ -3442,63 +3442,6 @@ static void Assert(bool condition, string message)
     }
 }
 
-sealed class DelayedWorkspaceContextStub : IWorkspaceContext
-{
-    private readonly TaskCompletionSource _initialized = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private Guid _workspaceId;
-
-    public Guid WorkspaceId => _workspaceId;
-
-    public void Initialize(Guid workspaceId)
-    {
-        _workspaceId = workspaceId;
-        _initialized.TrySetResult();
-    }
-
-    public Task EnsureInitializedAsync(CancellationToken cancellationToken = default) =>
-        _initialized.Task.WaitAsync(cancellationToken);
-}
-
-sealed class WorkspaceContextStub(Guid workspaceId) : IWorkspaceContext
-{
-    public Guid WorkspaceId { get; } = workspaceId;
-
-    public Task EnsureInitializedAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-}
-
-[SQLite.Table("FieldDefinitions")]
-sealed class LegacyFieldDefinition
-{
-    [SQLite.PrimaryKey]
-    public Guid Id { get; set; }
-    public Guid BlockDefinitionId { get; set; }
-    public string Label { get; set; } = string.Empty;
-    public int FieldType { get; set; }
-    public int DisplayOrder { get; set; }
-    public bool IsRequired { get; set; }
-    public string OptionsJson { get; set; } = "[]";
-}
-
-[SQLite.Table("Clients")]
-sealed class LegacyClient
-{
-    [SQLite.PrimaryKey]
-    public Guid Id { get; set; }
-    public string FirstName { get; set; } = string.Empty;
-    public string LastName { get; set; } = string.Empty;
-    public string PhoneNumber { get; set; } = string.Empty;
-    public string? Email { get; set; }
-    public string Address { get; set; } = string.Empty;
-    public string PostalCode { get; set; } = string.Empty;
-    public string City { get; set; } = string.Empty;
-    public string Country { get; set; } = string.Empty;
-    public double? Latitude { get; set; }
-    public double? Longitude { get; set; }
-    public string Comment { get; set; } = string.Empty;
-    public DateTime CreatedAt { get; set; }
-    public DateTime UpdatedAt { get; set; }
-}
-
 static async Task TestApplicationDynamicRecordLifecycleAsync()
 {
     var root = CreateTemporaryDirectory();
@@ -3570,6 +3513,63 @@ static async Task TestApplicationDynamicRecordLifecycleAsync()
         FileSystem.AppDataDirectory = previous;
         DeleteTemporaryDirectory(root);
     }
+}
+
+sealed class DelayedWorkspaceContextStub : IWorkspaceContext
+{
+    private readonly TaskCompletionSource _initialized = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private Guid _workspaceId;
+
+    public Guid WorkspaceId => _workspaceId;
+
+    public void Initialize(Guid workspaceId)
+    {
+        _workspaceId = workspaceId;
+        _initialized.TrySetResult();
+    }
+
+    public Task EnsureInitializedAsync(CancellationToken cancellationToken = default) =>
+        _initialized.Task.WaitAsync(cancellationToken);
+}
+
+sealed class WorkspaceContextStub(Guid workspaceId) : IWorkspaceContext
+{
+    public Guid WorkspaceId { get; } = workspaceId;
+
+    public Task EnsureInitializedAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+}
+
+[SQLite.Table("FieldDefinitions")]
+sealed class LegacyFieldDefinition
+{
+    [SQLite.PrimaryKey]
+    public Guid Id { get; set; }
+    public Guid BlockDefinitionId { get; set; }
+    public string Label { get; set; } = string.Empty;
+    public int FieldType { get; set; }
+    public int DisplayOrder { get; set; }
+    public bool IsRequired { get; set; }
+    public string OptionsJson { get; set; } = "[]";
+}
+
+[SQLite.Table("Clients")]
+sealed class LegacyClient
+{
+    [SQLite.PrimaryKey]
+    public Guid Id { get; set; }
+    public string FirstName { get; set; } = string.Empty;
+    public string LastName { get; set; } = string.Empty;
+    public string PhoneNumber { get; set; } = string.Empty;
+    public string? Email { get; set; }
+    public string Address { get; set; } = string.Empty;
+    public string PostalCode { get; set; } = string.Empty;
+    public string City { get; set; } = string.Empty;
+    public string Country { get; set; } = string.Empty;
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    public string Comment { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
 }
 
 static class TestCoordinatorRegistry
