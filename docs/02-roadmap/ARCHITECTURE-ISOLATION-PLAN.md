@@ -200,11 +200,13 @@ Implémentation poussée sur la branche le 12/12/2026 :
 
 ### Prochaine mission immédiate
 
-**Phase A, étape 3 : éliminer progressivement le fallback historique de `ClientDynamicRecordViewModel`.** L'inventaire confirme que la composition MAUI injecte déjà les ports, mais le ViewModel conserve des branches de compatibilité pour les anciens harness/composition roots.
+**Phase A, étape 3 : terminer l'inventaire des consommateurs et combler les cas d'usage Application manquants avant suppression du service historique.** L'inventaire confirme que `ClientDynamicRecordViewModel`, `ClientEditViewModel` et `ClientDetailsViewModel` consomment encore `IDynamicFormService`. Ne pas supprimer l'enregistrement DI ni le service tant que ces parcours ne sont pas migrés.
 
 Fichiers de départ à inspecter :
 - `ViewModels/TemplateEditorViewModel.cs` (dépendance historique retirée dans `a87f04a`).
 - `ViewModels/ClientDynamicRecordViewModel.cs` (fallback de compatibilité ; usages restants inventoriés : création/relecture de fiche, sauvegarde de valeurs, création/modification/suppression/réorganisation de champs et blocs, modèles de blocs, sauvegarde de changements de template).
+- `ViewModels/ClientEditViewModel.cs` dépend encore du service historique pour charger les templates, créer/assurer les templates privés, propager un template, relire la fiche, créer un contact avec brouillon et sauvegarder un template client.
+- `ViewModels/ClientDetailsViewModel.cs` dépend encore du service historique pour retrouver une fiche et assurer le template privé d'un contact.
 - `ViewModels/TemplatesViewModel.cs` (migration effectuée sur cette branche).
 - `MauiProgram.cs` (enregistrement historique à retirer seulement quand aucun consommateur de production ne reste).
 - `Services/IDynamicFormService.cs` et `Services/SqliteDynamicFormService.cs` (inventaire des méthodes restantes).
