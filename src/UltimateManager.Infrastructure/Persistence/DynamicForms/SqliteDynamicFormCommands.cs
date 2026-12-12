@@ -220,7 +220,7 @@ public sealed class SqliteDynamicFormCommands : IDynamicFormCommands
                 throw new InvalidOperationException("Le champ demandé n’existe pas dans cet espace de travail.");
             if (template.IsSystem)
                 throw new InvalidOperationException("Un modèle intégré ne peut pas être modifié.");
-            EnsureTemplateHasAtMostOneRecord(connection, template.Id);
+            EnsureTemplateHasAtMostOneRecord(connection, template.Id, workspaceId);
 
             connection.Execute(
                 "DELETE FROM FieldValues WHERE FieldDefinitionId = ? " +
