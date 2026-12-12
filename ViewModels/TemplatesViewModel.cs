@@ -2,13 +2,15 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using UltimateManager.Models.DynamicForms;
+using UltimateManager.Application.DynamicForms;
 using UltimateManager.Services;
 
 namespace UltimateManager.ViewModels;
 
-public partial class TemplatesViewModel(IDynamicFormService formService, IAutomaticBackupService automaticBackupService) : ObservableObject
+public partial class TemplatesViewModel(IDynamicFormService formService, IDynamicFormQueries formQueries, IAutomaticBackupService automaticBackupService) : ObservableObject
 {
     private readonly IDynamicFormService _formService = formService;
+    private readonly IDynamicFormQueries _formQueries = formQueries;
     private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
 
     public ObservableCollection<EntityTemplate> Templates { get; } = [];
@@ -44,9 +46,18 @@ public partial class TemplatesViewModel(IDynamicFormService formService, IAutoma
         {
             IsBusy = true;
             Templates.Clear();
-            foreach (var template in await _formService.GetTemplatesAsync(cancellationToken))
+            var templates = await _formQueries.GetTemplatesAsync(cancellationToken);
+            foreach (var template in templates)
             {
-                Templates.Add(template.Template);
+                Templates.Add(new EntityTemplate
+                {
+                    Id = template.Id,
+                    Name = template.Name,
+                    EntityType = template.EntityType,
+                    OwnerClientId = template.OwnerClientId,
+                    IsSystem = template.IsSystem,
+                    IsReusable = template.IsReusable
+                });
             }
         }
         finally
