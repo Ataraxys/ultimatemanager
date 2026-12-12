@@ -2182,17 +2182,18 @@ static Task TestApplicationDynamicFormCommandsAsync() =>
         Assert(afterDeletes.Blocks.Count == 1 && afterDeletes.Blocks[0].Fields.Count == 1,
             "La suppression transactionnelle du bloc/champ n'a pas été persistée.");
 
-        var updateTypeRejectedWithValues = false;
-        try
+        var valueRecord = await service.GetOrCreateRecordAsync(Guid.NewGuid(), structureTemplate.Template.Id);
+        await service.SaveFieldValuesAsync(valueRecord.Record.Id, new Dictionary<Guid, string>
         {
-            await commands.UpdateFieldAsync(createdField.Id, "Type différent", FieldType.Number, 1, "[]");
-        }
-        catch (InvalidOperationException)
-        {
-            updateTypeRejectedWithValues = true;
-        }
-        Assert(!updateTypeRejectedWithValues,
-            "Un champ sans valeurs a été empêché de changer de type.");
+            [createdField.Id] = "\"42\""
+        });
+        await commands.UpdateFieldAsync(createdField.Id, "Nombre", FieldType.Number, 0, "[]");
+        var convertedRecord = await queries.GetRecordAsync(valueRecord.Record.Id)
+            ?? throw new InvalidOperationException("La fiche après conversion est introuvable.");
+        var convertedValue = convertedRecord.Blocks.SelectMany(item => item.Values)
+            .Single(item => item.FieldDefinitionId == createdField.Id);
+        Assert(convertedValue.ValueJson == "\"42\"",
+            "La conversion de valeur lors du changement de type n'a pas préservé le contenu.");
 
         var systemTemplate = await service.CreateTemplateAsync("Template système test");
         await database.ExecuteTransactionAsync(connection =>
