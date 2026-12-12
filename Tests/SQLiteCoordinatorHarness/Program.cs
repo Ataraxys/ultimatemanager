@@ -3552,6 +3552,16 @@ static async Task TestApplicationTemplatePropagationAsync()
         Assert(beforeValues[0].ValueJson == expectedEmail,
             "La valeur source doit être persistée avant le démarrage de la propagation.");
 
+        var initializer = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormSchemaInitializer(coordinator, workspace);
+        var queries = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormQueries(coordinator, workspace, initializer);
+        var applicationReadBeforePropagation = await queries.GetRecordForExternalEntityAsync(firstClient.Id);
+        Assert(applicationReadBeforePropagation is not null,
+            "Le port de lecture Application doit retrouver la fiche créée par le service historique.");
+        var applicationValuesBeforePropagation = applicationReadBeforePropagation!.Blocks.SelectMany(item => item.Values).ToList();
+        Assert(applicationValuesBeforePropagation.Count == 1 &&
+               applicationValuesBeforePropagation[0].ValueJson == expectedEmail,
+            $"Le port de lecture Application doit retrouver la valeur historique ; {applicationValuesBeforePropagation.Count} valeur(s) trouvée(s).");
+
         var clientService = new SqliteClientService(coordinator, workspace, new ClientBackupStub());
         var secondClient = await clientService.CreateAsync(CreateClient("Second", "Sans fiche"));
 
