@@ -101,3 +101,21 @@ Tables dynamiques :
 - [Architecture](ARCHITECTURE.md)
 - [Mission 1 — Plan](../03-missions/01-sqlite-security/PLAN.md)
 - [Mission 1 — Tests](../03-missions/01-sqlite-security/TEST_PLAN.md)
+
+
+## Groupes et activités — schéma cible (non implémenté)
+
+Le schéma cible doit isoler les regroupements des données de contact :
+
+- `Activities` : `Id`, `WorkspaceId`, `Name`, dates de création/modification et métadonnées de cycle de vie.
+- `Groups` : `Id`, `WorkspaceId`, `ActivityId`, `Name`, dates de création/modification et métadonnées de cycle de vie.
+- `GroupContactMembers` : `Id`, `WorkspaceId`, `GroupId`, `ContactId`, date d'ajout et éventuellement ordre d'affichage.
+
+Contraintes à prévoir :
+- unicité de l'association `(GroupId, ContactId)` ;
+- index sur `WorkspaceId`, `ActivityId`, `GroupId` et `ContactId` ;
+- vérification que Activity, Group et Contact appartiennent au même Workspace ;
+- suppression/archivage contrôlé, sans cascade destructive ;
+- opérations multi-tables atomiques.
+
+Ce schéma est une proposition et ne doit pas être créé avant validation des cardinalités et de la politique de suppression. Ne pas modifier la table `Clients` pour stocker une liste de groupes en JSON.
