@@ -4,7 +4,7 @@ Dernière mise à jour : 2026-12-12
 Branche de travail : `refactor/architecture-foundation`  
 PR de suivi : https://github.com/Ataraxys/ultimatemanager/pull/9  
 Révision de référence initiale : `9a4c25c22360e54f0b32dc8e4825147864739aa0`  
-Dernière révision de code : `08dac8245f353fe6d91b162bce4fe676ba185a28`  
+Dernière révision de code : `a87f04a8d90629b1edea0a3c313ddcd15b0b2128`  
 Dernière mise à jour documentaire : `f5d257d9a03c2804cd273150f42cdc56a566c920`
 
 > Ce document est le point de reprise commun pour ChatGPT, Copilot et les agents. Il prime sur les anciennes listes de tâches lorsqu'elles décrivent un état antérieur. Mettre à jour ce fichier à chaque tranche significative, sans déclarer une étape terminée avant preuve dans le code et tests.
@@ -53,7 +53,7 @@ Les scénarios de défaillance de fermeture/libération SQLite qui nécessitent 
 ### Écarts encore visibles à traiter
 
 - La commande Application `CreateTemplateAsync` a été ajoutée et `TemplatesViewModel` a été migré pour création, propagation et suppression ; la validation CI de cette tranche reste à confirmer.
-- `TemplateEditorViewModel` reçoit encore `IDynamicFormService` alors que les opérations consultées passent par les ports Application ; vérifier l'absence d'utilisation puis retirer cette dépendance.
+- `TemplateEditorViewModel` ne dépend plus de `IDynamicFormService` ; toutes ses opérations utilisent les ports Application. La CI du commit `a87f04a` est en attente.
 - `ClientDynamicRecordViewModel` conserve un fallback vers `IDynamicFormService` pour les anciens composition roots/harness. La composition MAUI doit utiliser les ports ; supprimer progressivement ce fallback en préservant les tests.
 - `SqliteDynamicFormService` est encore un service historique volumineux et reste enregistré dans `MauiProgram`. Il ne doit disparaître qu'après migration de tous ses consommateurs et de ses responsabilités.
 - Le service de sauvegarde complète et la frontière snapshots / accès fichiers / partage MAUI restent à isoler.
@@ -200,11 +200,11 @@ Implémentation poussée sur la branche le 12/12/2026 :
 
 ### Prochaine mission immédiate
 
-**Phase A, étape 2 : retirer la dépendance historique inutile de `TemplateEditorViewModel`, puis terminer la cartographie des consommateurs de `IDynamicFormService`.**
+**Phase A, étape 3 : éliminer progressivement le fallback historique de `ClientDynamicRecordViewModel`.** L'inventaire confirme que la composition MAUI injecte déjà les ports, mais le ViewModel conserve des branches de compatibilité pour les anciens harness/composition roots.
 
 Fichiers de départ à inspecter :
-- `ViewModels/TemplateEditorViewModel.cs` (constructeur et champ `_formService` ; retirer seulement après recherche complète des usages).
-- `ViewModels/ClientDynamicRecordViewModel.cs` (fallback de compatibilité et chemins encore historiques).
+- `ViewModels/TemplateEditorViewModel.cs` (dépendance historique retirée dans `a87f04a`).
+- `ViewModels/ClientDynamicRecordViewModel.cs` (fallback de compatibilité ; usages restants inventoriés : création/relecture de fiche, sauvegarde de valeurs, création/modification/suppression/réorganisation de champs et blocs, modèles de blocs, sauvegarde de changements de template).
 - `ViewModels/TemplatesViewModel.cs` (migration effectuée sur cette branche).
 - `MauiProgram.cs` (enregistrement historique à retirer seulement quand aucun consommateur de production ne reste).
 - `Services/IDynamicFormService.cs` et `Services/SqliteDynamicFormService.cs` (inventaire des méthodes restantes).
@@ -219,7 +219,7 @@ Fichiers de départ à inspecter :
 - `Services/SqliteDynamicFormService.cs`
 - harness SQLite/DynamicForms et composition DI dans `MauiProgram.cs`.
 
-Ne pas commencer la Phase B avant d'avoir migré cette commande, ses tests et les dépendances évidentes des ViewModels. Après chaque tranche, actualiser la section « État de référence vérifié » avec SHA et résultats CI.
+Ne pas commencer la Phase B avant d'avoir supprimé les dépendances de production à `IDynamicFormService`, vérifié la composition DI et les tests. Après chaque tranche, actualiser la section « État de référence vérifié » avec SHA et résultats CI.
 
 ## 7. Conditions de feu vert pour démarrer Groupes
 
