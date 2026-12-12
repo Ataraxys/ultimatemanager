@@ -13,11 +13,25 @@ public interface IDynamicFormCommands
         string name,
         CancellationToken cancellationToken = default);
 
+    Task UpdateBlockAsync(Guid blockId, string name, int displayOrder, CancellationToken cancellationToken = default);
+    Task DeleteBlockAsync(Guid blockId, CancellationToken cancellationToken = default);
+    Task DeleteFieldAsync(Guid fieldId, CancellationToken cancellationToken = default);
+    Task MoveBlockAsync(Guid templateId, Guid blockId, int offset, CancellationToken cancellationToken = default);
+    Task MoveFieldAsync(Guid blockId, Guid fieldId, int offset, CancellationToken cancellationToken = default);
+
     Task<DynamicFieldDto> AddFieldAsync(
         Guid blockId,
         string label,
         FieldType fieldType,
         string optionsJson = "[]",
+        CancellationToken cancellationToken = default);
+
+    Task UpdateFieldAsync(
+        Guid fieldId,
+        string label,
+        FieldType fieldType,
+        int displayOrder,
+        string optionsJson,
         CancellationToken cancellationToken = default);
 
     Task SaveFieldValuesAsync(
