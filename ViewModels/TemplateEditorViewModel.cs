@@ -10,10 +10,12 @@ namespace UltimateManager.ViewModels;
 public sealed class TemplateEditorViewModel(
     IDynamicFormService formService,
     IDynamicFormQueries formQueries,
+    IDynamicFormCommands formCommands,
     IAutomaticBackupService automaticBackupService) : ObservableObject
 {
     private readonly IDynamicFormService _formService = formService;
     private readonly IDynamicFormQueries _formQueries = formQueries;
+    private readonly IDynamicFormCommands _formCommands = formCommands;
     private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
     private bool _isContactTemplate;
 
@@ -79,8 +81,20 @@ public sealed class TemplateEditorViewModel(
 
     public async Task AddBlockAsync(string name, CancellationToken cancellationToken = default)
     {
-        var block = await _formService.AddBlockAsync(TemplateId, string.IsNullOrWhiteSpace(name) ? "Nouveau bloc" : name, cancellationToken);
-        Blocks.Add(new TemplateBlockEditorItem(new BlockDefinitionModel { Block = block }));
+        var block = await _formCommands.AddBlockAsync(
+            TemplateId,
+            string.IsNullOrWhiteSpace(name) ? "Nouveau bloc" : name,
+            cancellationToken);
+        Blocks.Add(new TemplateBlockEditorItem(new BlockDefinitionModel
+        {
+            Block = new BlockDefinition
+            {
+                Id = block.Id,
+                TemplateId = TemplateId,
+                Name = block.Name,
+                DisplayOrder = block.DisplayOrder
+            }
+        }));
         RefreshBlockOrders();
     }
 
@@ -128,13 +142,25 @@ public sealed class TemplateEditorViewModel(
 
     public async Task AddFieldAsync(TemplateBlockEditorItem block, string label, FieldType fieldType, CancellationToken cancellationToken = default)
     {
-        var field = await _formService.AddFieldAsync(block.Id, string.IsNullOrWhiteSpace(label) ? GetDefaultLabel(fieldType) : label, fieldType, cancellationToken);
-        if (fieldType == FieldType.Dropdown)
+        var optionsJson = fieldType == FieldType.Dropdown
+            ? JsonSerializer.Serialize(new[] { "Option 1", "Option 2" })
+            : "[]";
+        var field = await _formCommands.AddFieldAsync(
+            block.Id,
+            string.IsNullOrWhiteSpace(label) ? GetDefaultLabel(fieldType) : label,
+            fieldType,
+            optionsJson,
+            cancellationToken);
+        block.Fields.Add(new TemplateFieldEditorItem(new FieldDefinition
         {
-            field.OptionsJson = JsonSerializer.Serialize(new[] { "Option 1", "Option 2" });
-            await _formService.UpdateFieldAsync(field, cancellationToken);
-        }
-        block.Fields.Add(new TemplateFieldEditorItem(field));
+            Id = field.Id,
+            LogicalId = field.LogicalId,
+            BlockDefinitionId = block.Id,
+            Label = field.Label,
+            FieldType = field.FieldType,
+            DisplayOrder = field.DisplayOrder,
+            OptionsJson = field.OptionsJson
+        }));
         RefreshFieldOrders(block);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
