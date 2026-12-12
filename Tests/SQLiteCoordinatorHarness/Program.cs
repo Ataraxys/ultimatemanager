@@ -81,7 +81,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("70_DYNAMIC_FORM_INITIALIZATION_WAITS_FOR_WORKSPACE", TestDynamicFormWaitsForWorkspaceInitializationAsync),
     ("71_DUPLICATE_LEGACY_FIELD_VALUES_DO_NOT_CRASH_LOAD", TestDuplicateLegacyFieldValuesDoNotCrashLoadAsync),
     ("72_AMBIGUOUS_LEGACY_BLANK_FIELDS_BLOCK_DATA_LOSS", TestAmbiguousLegacyBlankFieldsBlockDataLossAsync),
-    ("73_CLEAN_ARCHITECTURE_DEPENDENCY_DIRECTION", TestCleanArchitectureDependencyDirection)
+    ("73_CLEAN_ARCHITECTURE_DEPENDENCY_DIRECTION", TestCleanArchitectureDependencyDirection),
+    ("74_APPLICATION_DYNAMIC_FORM_COMMANDS_ATOMIC_AND_WORKSPACE_SCOPED", TestApplicationDynamicFormCommandsAsync)
 };
 
 var failed = 0;
@@ -2033,6 +2034,87 @@ static async Task WithDynamicServiceAndDatabaseAsync(
         DeleteTemporaryDirectory(root);
     }
 }
+
+static async Task WithDynamicServiceAndDatabaseAndWorkspaceAsync(
+    Func<SqliteDynamicFormService, SQLiteDatabaseCoordinator, WorkspaceContextStub, Task> test)
+{
+    var root = CreateTemporaryDirectory();
+    var previous = FileSystem.AppDataDirectory;
+    SqliteDynamicFormService? service = null;
+    SQLiteDatabaseCoordinator? coordinator = null;
+    try
+    {
+        FileSystem.AppDataDirectory = root;
+        coordinator = CreateTestCoordinator(root);
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        service = new SqliteDynamicFormService(coordinator, workspace);
+        await test(service, coordinator, workspace);
+    }
+    finally
+    {
+        if (service is not null)
+            await service.DisposeAsync();
+
+        if (coordinator is not null)
+        {
+            await coordinator.DisposeAsync();
+            TestCoordinatorRegistry.Remove(coordinator);
+        }
+
+        FileSystem.AppDataDirectory = previous;
+        DeleteTemporaryDirectory(root);
+    }
+}
+
+static Task TestApplicationDynamicFormCommandsAsync() =>
+    WithDynamicServiceAndDatabaseAndWorkspaceAsync(async (service, database, workspace) =>
+    {
+        var template = await service.CreateTemplateAsync("Commande Application");
+        var block = await service.AddBlockAsync(template.Template.Id, "Coordonnées");
+        var field = await service.AddFieldAsync(block.Id, "Téléphone", FieldType.ShortText);
+        var record = await service.CreateRecordAsync(template.Template.Id);
+
+        var queries = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormQueries(database, workspace);
+        var commands = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormCommands(
+            database, workspace, queries);
+
+        await commands.SaveFieldValuesAsync(record.Record.Id, new Dictionary<Guid, string>
+        {
+            [field.Id] = "\"première valeur\""
+        });
+        await commands.SaveFieldValuesAsync(record.Record.Id, new Dictionary<Guid, string>
+        {
+            [field.Id] = "\"valeur mise à jour\""
+        });
+
+        var persisted = await service.GetRecordAsync(record.Record.Id)
+            ?? throw new InvalidOperationException("La fiche n'a pas été relue après la commande Application.");
+        Assert(ValueOf(persisted, field.Id) == "\"valeur mise à jour\"",
+            "La commande Application n'a pas créé puis mis à jour la valeur.");
+
+        var foreignTemplate = await service.CreateTemplateAsync("Autre fiche");
+        var foreignBlock = await service.AddBlockAsync(foreignTemplate.Template.Id, "Autre bloc");
+        var foreignField = await service.AddFieldAsync(foreignBlock.Id, "Champ étranger", FieldType.ShortText);
+        var rejected = false;
+        try
+        {
+            await commands.SaveFieldValuesAsync(record.Record.Id, new Dictionary<Guid, string>
+            {
+                [field.Id] = "\"ne doit pas être écrit\"",
+                [foreignField.Id] = "\"interdit\""
+            });
+        }
+        catch (InvalidOperationException)
+        {
+            rejected = true;
+        }
+
+        Assert(rejected, "Une écriture utilisant un champ d'un autre template a été acceptée.");
+        var afterRejectedBatch = await service.GetRecordAsync(record.Record.Id)
+            ?? throw new InvalidOperationException("La fiche a disparu après le rejet transactionnel.");
+        Assert(ValueOf(afterRejectedBatch, field.Id) == "\"valeur mise à jour\"",
+            "Le lot invalide n'a pas été annulé intégralement.");
+    });
 
 static string ValueOf(EntityRecordModel record, Guid fieldId) =>
     record.Blocks.SelectMany(item => item.Values).Single(item => item.FieldDefinitionId == fieldId).ValueJson;
