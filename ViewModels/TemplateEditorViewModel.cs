@@ -139,12 +139,6 @@ public sealed class TemplateEditorViewModel(
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
-    public async Task UpdateFieldRequiredAsync(TemplateFieldEditorItem field, bool isRequired, CancellationToken cancellationToken = default)
-    {
-        field.IsRequired = isRequired;
-        await _formService.UpdateFieldAsync(field.Model, cancellationToken);
-        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
-    }
 
     public async Task RenameBlockAsync(TemplateBlockEditorItem block, string name, CancellationToken cancellationToken = default)
     {
@@ -289,11 +283,6 @@ public sealed class TemplateFieldEditorItem : ObservableObject
         set => SetProperty(ref optionsText, value);
     }
 
-    public bool IsRequired
-    {
-        get => Model.IsRequired;
-        set => SetProperty(Model.IsRequired, value, Model, (item, required) => item.IsRequired = required);
-    }
 
     public int DisplayOrder
     {
