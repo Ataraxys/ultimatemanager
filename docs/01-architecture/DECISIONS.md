@@ -100,3 +100,13 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - Une modification métier ne doit jamais ouvrir automatiquement l'interface native de partage.
 - Les sauvegardes complètes automatiques sont regroupées après une période d'inactivité et exécutées hors du thread UI.
 - Le partage d'une sauvegarde reste une action explicite de l'utilisateur depuis les outils.
+
+
+## Décision d'architecture — module Groupes / Activités (préparation)
+
+- Les fonctionnalités Groupes et Activités seront des modules métier distincts des Contacts et de DynamicForms.
+- Une activité regroupe des groupes ; un groupe appartient à une activité ; les contacts sont associés aux groupes via une relation dédiée.
+- Les règles métier, les cas d'utilisation et la persistance seront séparés dans Domain, Application et Infrastructure. Les namespaces seront dédiés, mais aucun nouveau projet .csproj ne sera créé avant qu'une frontière de déploiement ou d'équipe le justifie.
+- Le modèle Client ne contiendra pas de collection de GroupIds et le moteur DynamicForms ne contiendra pas de logique d'appartenance.
+- Les tables Activities, Groups et GroupContactMembers sont uniquement une cible documentaire : aucune migration ni modification de base existante n'est autorisée dans cette étape.
+- À confirmer avant implémentation : un contact peut-il appartenir à plusieurs groupes, un groupe peut-il être déplacé entre activités, et quelle est la différence entre archiver et supprimer.
