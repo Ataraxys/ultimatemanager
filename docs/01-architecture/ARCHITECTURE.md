@@ -58,3 +58,12 @@ Voir [ARCHITECTURE_TARGET.md](ARCHITECTURE_TARGET.md), qui fixe les règles de d
 - [Conception SQLite](DATABASE_DESIGN.md)
 - [Décisions](DECISIONS.md)
 - [Mission 1 — Sécurisation SQLite](../03-missions/01-sqlite-security/PLAN.md)
+
+
+## Formulaires dynamiques — état de la prochaine extraction
+
+Le retrait de la règle « obligatoire » est appliqué dans l'interface et dans le parcours de validation : les champs dynamiques ne bloquent plus l'enregistrement parce qu'ils sont vides. Les propriétés SQLite historiques `IsRequired` sont conservées provisoirement pour lire les anciennes bases et archives ; elles ne sont plus exposées aux utilisateurs ni utilisées comme règle de validation. Leur retrait physique nécessitera une migration de schéma/format dédiée, pas une suppression opportuniste de colonne.
+
+L'extraction du moteur n'est pas encore considérée comme achevée. `SqliteDynamicFormService` (environ 1 878 lignes) reste dans l'hôte MAUI et les modèles sous `Models/DynamicForms` mélangent encore lignes persistées et modèles composites utilisés par l'interface. Il ne faut pas simplement déplacer ce fichier dans Infrastructure : son contrat actuel expose ces types et ferait remonter les détails de persistance vers les ViewModels.
+
+La migration doit d'abord introduire des contrats/DTOs indépendants dans Application, puis des lignes SQLite et mappings dans Infrastructure, et enfin migrer l'adaptateur par cas d'utilisation. La compatibilité des tables `EntityTemplates`, `BlockDefinitions`, `FieldDefinitions`, `BlockTemplates`, `BlockTemplateFields`, `EntityRecords`, `BlockInstances` et `FieldValues` ainsi que des archives JSON/ZIP doit être testée avant de retirer les anciens modèles.
