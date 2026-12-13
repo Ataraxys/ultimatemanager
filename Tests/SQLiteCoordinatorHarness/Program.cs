@@ -1544,7 +1544,9 @@ static async Task TestClientAddedBlockFieldsSaveAndReopenAsync()
                    .Single(value => value.FieldDefinitionId == clientDefaultField.Id).ValueJson) == "valeur modèle modifiée",
             "La suppression du bloc doit retirer ses valeurs et préserver le record, son template et les autres données.");
         var reopenedAfterDeleteVm = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
-            formService, serializer, new MapProviderStub(), automaticBackup);
+            formService, serializer, new MapProviderStub(), automaticBackup,
+            formQueries: formQueries,
+            formCommands: formCommands);
         var reopenedAfterDeleteDetailsVm = new UltimateManager.ViewModels.ClientDetailsViewModel(
             clientService, formQueries, formCommands, reopenedAfterDeleteVm, new MapProviderStub(), detailsPersistence);
         await reopenedAfterDeleteDetailsVm.LoadAsync(client.Id);
@@ -1572,7 +1574,9 @@ static async Task TestClientAddedBlockFieldsSaveAndReopenAsync()
             "La suppression du dernier bloc doit laisser un template et un record valides, sans contenu résiduel.");
 
         var reopenedEmptyRecordVm = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
-            formService, serializer, new MapProviderStub(), automaticBackup);
+            formService, serializer, new MapProviderStub(), automaticBackup,
+            formQueries: formQueries,
+            formCommands: formCommands);
         var reopenedEmptyDetailsVm = new UltimateManager.ViewModels.ClientDetailsViewModel(
             clientService, formQueries, formCommands, reopenedEmptyRecordVm, new MapProviderStub(), detailsPersistence);
         await reopenedEmptyDetailsVm.LoadAsync(client.Id);
