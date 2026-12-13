@@ -561,13 +561,13 @@ static async Task TestDynamicFieldBatchRollbackAsync()
 {
     var root = CreateTemporaryDirectory();
     var previousAppDataDirectory = FileSystem.AppDataDirectory;
-    SqliteDynamicFormService? service = null;
+    SqliteClientDynamicFormService? service = null;
     SQLiteDatabaseCoordinator? coordinator = null;
     try
     {
         FileSystem.AppDataDirectory = root;
         coordinator = CreateTestCoordinator(root);
-        service = new SqliteDynamicFormService(coordinator, new WorkspaceContextStub(Guid.NewGuid()));
+        service = new SqliteClientDynamicFormService(coordinator, new WorkspaceContextStub(Guid.NewGuid()));
         var template = await service.CreateTemplateAsync("Test client");
         var block = await service.AddBlockAsync(template.Template.Id, "Coordonnées");
         var field = await service.AddFieldAsync(block.Id, "Téléphone", FieldType.ShortText);
@@ -610,14 +610,14 @@ static async Task TestClientDraftCreationAtomicAndRemapsValuesAsync()
 {
     var root = CreateTemporaryDirectory();
     var previous = FileSystem.AppDataDirectory;
-    SqliteDynamicFormService? service = null;
+    SqliteClientDynamicFormService? service = null;
     SQLiteDatabaseCoordinator? coordinator = null;
     try
     {
         FileSystem.AppDataDirectory = root;
         coordinator = CreateTestCoordinator(root);
         var workspace = new WorkspaceContextStub(Guid.NewGuid());
-        service = new SqliteDynamicFormService(coordinator, workspace);
+        service = new SqliteClientDynamicFormService(coordinator, workspace);
         var client = CreateClient("Brouillon", "Test");
         var blockId = Guid.NewGuid();
         var fieldId = Guid.NewGuid();
@@ -848,13 +848,13 @@ static async Task TestClientDetailsMapLocationSavesToClientAsync()
     var root = CreateTemporaryDirectory();
     var previous = FileSystem.AppDataDirectory;
     SQLiteDatabaseCoordinator? coordinator = null;
-    SqliteDynamicFormService? formService = null;
+    SqliteClientDynamicFormService? formService = null;
     try
     {
         FileSystem.AppDataDirectory = root;
         var workspace = new WorkspaceContextStub(Guid.NewGuid());
         coordinator = CreateTestCoordinator(root);
-        formService = new SqliteDynamicFormService(coordinator, workspace);
+        formService = new SqliteClientDynamicFormService(coordinator, workspace);
         var clientService = new SqliteClientService(coordinator, workspace, new ClientBackupStub());
         var serializer = new DynamicFieldValueSerializer();
         var detailsPersistenceService = new SqliteClientDetailsPersistenceService(
@@ -1019,13 +1019,13 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
     var root = CreateTemporaryDirectory();
     var previous = FileSystem.AppDataDirectory;
     SQLiteDatabaseCoordinator? coordinator = null;
-    SqliteDynamicFormService? formService = null;
+    SqliteClientDynamicFormService? formService = null;
     try
     {
         FileSystem.AppDataDirectory = root;
         var workspace = new WorkspaceContextStub(Guid.NewGuid());
         coordinator = CreateTestCoordinator(root);
-        formService = new SqliteDynamicFormService(coordinator, workspace);
+        formService = new SqliteClientDynamicFormService(coordinator, workspace);
         var clientService = new SqliteClientService(coordinator, workspace, new ClientBackupStub());
         var serializer = new DynamicFieldValueSerializer();
         var backup = new ClientBackupStub();
@@ -1182,13 +1182,13 @@ static async Task TestClientDetailsCommentTestReopenAsync()
     var root = CreateTemporaryDirectory();
     var previous = FileSystem.AppDataDirectory;
     SQLiteDatabaseCoordinator? coordinator = null;
-    SqliteDynamicFormService? formService = null;
+    SqliteClientDynamicFormService? formService = null;
     try
     {
         FileSystem.AppDataDirectory = root;
         var workspace = new WorkspaceContextStub(Guid.NewGuid());
         coordinator = CreateTestCoordinator(root);
-        formService = new SqliteDynamicFormService(coordinator, workspace);
+        formService = new SqliteClientDynamicFormService(coordinator, workspace);
         var clientService = new SqliteClientService(coordinator, workspace, new ClientBackupStub());
         var serializer = new DynamicFieldValueSerializer();
         var automaticBackup = new AutomaticBackupStub();
@@ -1278,13 +1278,13 @@ static async Task TestClientAddedBlockFieldsSaveAndReopenAsync()
     var root = CreateTemporaryDirectory();
     var previous = FileSystem.AppDataDirectory;
     SQLiteDatabaseCoordinator? coordinator = null;
-    SqliteDynamicFormService? formService = null;
+    SqliteClientDynamicFormService? formService = null;
     try
     {
         FileSystem.AppDataDirectory = root;
         var workspace = new WorkspaceContextStub(Guid.NewGuid());
         coordinator = CreateTestCoordinator(root);
-        formService = new SqliteDynamicFormService(coordinator, workspace);
+        formService = new SqliteClientDynamicFormService(coordinator, workspace);
         var clientService = new SqliteClientService(coordinator, workspace, new ClientBackupStub());
         var serializer = new DynamicFieldValueSerializer();
         var backup = new ClientBackupStub();
@@ -1725,8 +1725,8 @@ static async Task TestWorkspaceIsolationAndClientCascadeAsync()
     var root = CreateTemporaryDirectory();
     var previous = FileSystem.AppDataDirectory;
     SQLiteDatabaseCoordinator? coordinator = null;
-    SqliteDynamicFormService? dynamicA = null;
-    SqliteDynamicFormService? dynamicB = null;
+    SqliteClientDynamicFormService? dynamicA = null;
+    SqliteClientDynamicFormService? dynamicB = null;
     try
     {
         FileSystem.AppDataDirectory = root;
@@ -1737,8 +1737,8 @@ static async Task TestWorkspaceIsolationAndClientCascadeAsync()
         var backupB = new ClientBackupStub();
         var clientsA = new SqliteClientService(coordinator, workspaceA, backupA);
         var clientsB = new SqliteClientService(coordinator, workspaceB, backupB);
-        dynamicA = new SqliteDynamicFormService(coordinator, workspaceA);
-        dynamicB = new SqliteDynamicFormService(coordinator, workspaceB);
+        dynamicA = new SqliteClientDynamicFormService(coordinator, workspaceA);
+        dynamicB = new SqliteClientDynamicFormService(coordinator, workspaceB);
 
         var source = await dynamicA.CreateTemplateAsync("Source partagé");
         var sharedBlock = await dynamicA.AddBlockAsync(source.Template.Id, "Données");
@@ -1966,17 +1966,17 @@ static async Task<T> ReadJsonEntryAsync<T>(ZipArchive archive, string entryName)
         ?? throw new InvalidDataException($"Entrée {entryName} illisible.");
 }
 
-static async Task WithDynamicServiceAsync(Func<SqliteDynamicFormService, Task> test)
+static async Task WithDynamicServiceAsync(Func<SqliteClientDynamicFormService, Task> test)
 {
     var root = CreateTemporaryDirectory();
     var previous = FileSystem.AppDataDirectory;
-    SqliteDynamicFormService? service = null;
+    SqliteClientDynamicFormService? service = null;
     SQLiteDatabaseCoordinator? coordinator = null;
     try
     {
         FileSystem.AppDataDirectory = root;
         coordinator = CreateTestCoordinator(root);
-        service = new SqliteDynamicFormService(coordinator, new WorkspaceContextStub(Guid.NewGuid()));
+        service = new SqliteClientDynamicFormService(coordinator, new WorkspaceContextStub(Guid.NewGuid()));
         await test(service);
     }
     finally
@@ -1998,17 +1998,17 @@ static async Task WithDynamicServiceAsync(Func<SqliteDynamicFormService, Task> t
 }
 
 static async Task WithDynamicServiceAndDatabaseAsync(
-    Func<SqliteDynamicFormService, SQLiteDatabaseCoordinator, Task> test)
+    Func<SqliteClientDynamicFormService, SQLiteDatabaseCoordinator, Task> test)
 {
     var root = CreateTemporaryDirectory();
     var previous = FileSystem.AppDataDirectory;
-    SqliteDynamicFormService? service = null;
+    SqliteClientDynamicFormService? service = null;
     SQLiteDatabaseCoordinator? coordinator = null;
     try
     {
         FileSystem.AppDataDirectory = root;
         coordinator = CreateTestCoordinator(root);
-        service = new SqliteDynamicFormService(coordinator, new WorkspaceContextStub(Guid.NewGuid()));
+        service = new SqliteClientDynamicFormService(coordinator, new WorkspaceContextStub(Guid.NewGuid()));
         await test(service, coordinator);
     }
     finally
@@ -2157,14 +2157,14 @@ static async Task TestUsedTemplatesRemainAvailableAsync()
 {
     var root = CreateTemporaryDirectory();
     var previous = FileSystem.AppDataDirectory;
-    SqliteDynamicFormService? service = null;
+    SqliteClientDynamicFormService? service = null;
     SQLiteDatabaseCoordinator? coordinator = null;
     try
     {
         FileSystem.AppDataDirectory = root;
         var workspaceId = Guid.NewGuid();
         coordinator = CreateTestCoordinator(root);
-        service = new SqliteDynamicFormService(coordinator, new WorkspaceContextStub(workspaceId));
+        service = new SqliteClientDynamicFormService(coordinator, new WorkspaceContextStub(workspaceId));
         var usedTemplate = await service.CreateTemplateAsync("Modèle utilisé");
         var unusedTemplate = await service.CreateTemplateAsync("Modèle disponible");
         var externalId = Guid.NewGuid();
@@ -2182,7 +2182,7 @@ static async Task TestUsedTemplatesRemainAvailableAsync()
         await coordinator.DisposeAsync();
         TestCoordinatorRegistry.Remove(coordinator);
         coordinator = CreateTestCoordinator(root);
-        service = new SqliteDynamicFormService(coordinator, new WorkspaceContextStub(Guid.NewGuid()));
+        service = new SqliteClientDynamicFormService(coordinator, new WorkspaceContextStub(Guid.NewGuid()));
         var otherWorkspaceTemplate = await service.CreateTemplateAsync("Autre Workspace");
         var otherWorkspaceTemplates = await service.GetTemplatesAsync();
         Assert(otherWorkspaceTemplates.Count == 2 && otherWorkspaceTemplates.Any(item => item.Template.IsSystem) && otherWorkspaceTemplates.Any(item => item.Template.Id == otherWorkspaceTemplate.Template.Id),
@@ -2299,13 +2299,13 @@ static async Task TestMeetingCrudAndContactDetachAsync()
     var root = CreateTemporaryDirectory();
     var previous = FileSystem.AppDataDirectory;
     SQLiteDatabaseCoordinator? coordinator = null;
-    SqliteDynamicFormService? formService = null;
+    SqliteClientDynamicFormService? formService = null;
     try
     {
         FileSystem.AppDataDirectory = root;
         coordinator = CreateTestCoordinator(root);
         var workspace = new WorkspaceContextStub(Guid.NewGuid());
-        formService = new SqliteDynamicFormService(coordinator, workspace);
+        formService = new SqliteClientDynamicFormService(coordinator, workspace);
         await formService.GetTemplatesAsync();
         var clients = new SqliteClientService(coordinator, workspace, new ClientBackupStub());
         var client = await clients.CreateAsync(CreateClient("Agenda", "Contact"));
@@ -2358,13 +2358,13 @@ static async Task TestMeetingsObjectLoadsExistingContactMeetingsAsync()
     var root = CreateTemporaryDirectory();
     var previous = FileSystem.AppDataDirectory;
     SQLiteDatabaseCoordinator? coordinator = null;
-    SqliteDynamicFormService? formService = null;
+    SqliteClientDynamicFormService? formService = null;
     try
     {
         FileSystem.AppDataDirectory = root;
         coordinator = CreateTestCoordinator(root);
         var workspace = new WorkspaceContextStub(Guid.NewGuid());
-        formService = new SqliteDynamicFormService(coordinator, workspace);
+        formService = new SqliteClientDynamicFormService(coordinator, workspace);
         await formService.GetTemplatesAsync();
         var client = CreateClient("Contact", "Sans agenda");
         var source = await formService.CreateTemplateAsync("Sans objet agenda");
@@ -2759,7 +2759,7 @@ static async Task TestSaveAndReloadAfterRestartAsync()
         var externalId = Guid.NewGuid();
         Guid templateId, fieldId, recordId;
         var firstCoordinator = CreateTestCoordinator(root);
-        var first = new SqliteDynamicFormService(firstCoordinator, workspace);
+        var first = new SqliteClientDynamicFormService(firstCoordinator, workspace);
         try
         {
             var template = await first.CreateTemplateAsync("Fiche");
@@ -2779,7 +2779,7 @@ static async Task TestSaveAndReloadAfterRestartAsync()
         }
 
         var secondCoordinator = CreateTestCoordinator(root);
-        var second = new SqliteDynamicFormService(secondCoordinator, workspace);
+        var second = new SqliteClientDynamicFormService(secondCoordinator, workspace);
         try
         {
             var reloaded = await second.GetOrCreateRecordAsync(externalId, templateId);
@@ -2809,7 +2809,7 @@ static async Task WithClientServiceAsync(Func<string, SqliteClientService, Clien
     var workspace = new WorkspaceContextStub(Guid.NewGuid());
     var backup = new ClientBackupStub();
     var service = new SqliteClientService(coordinator, workspace, backup);
-    var dynamicService = new SqliteDynamicFormService(coordinator, workspace);
+    var dynamicService = new SqliteClientDynamicFormService(coordinator, workspace);
     try
     {
         await dynamicService.GetTemplatesAsync();
