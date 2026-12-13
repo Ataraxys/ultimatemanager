@@ -344,16 +344,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         await _initializationTask.WaitAsync(cancellationToken);
     }
 
-    private static BlockDefinition? GetBlockInWorkspace(
-        SQLiteConnection connection,
-        Guid blockId,
-        Guid workspaceId)
-    {
-        var block = connection.Find<BlockDefinition>(blockId);
-        var template = block is null ? null : connection.Find<EntityTemplate>(block.TemplateId);
-        return template?.WorkspaceId == workspaceId && template.IsSystem == false ? block : null;
-    }
-
     private void TouchTemplate(SQLiteConnection connection, Guid templateId)
     {
         var template = connection.Find<EntityTemplate>(templateId);
