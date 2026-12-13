@@ -1,111 +1,115 @@
 # État d’implémentation — UltimateManager
 
-## Légende
+État vérifié sur la branche `refactor/architecture-foundation-clean`. Les capacités cibles non présentes dans le code restent explicitement planifiées.
 
-- **Présent** : vérifié dans le code actuel.
-- **Partiel** : mécanisme présent mais incomplet ou non conforme à la cible.
-- **Planifié** : décrit dans la documentation, mais pas implémenté.
-- **Bloqué** : nécessite une décision ou un prérequis non disponible.
-
-## Présentation
+## Présentation et architecture
 
 | Fonction | État |
 |---|---|
 | Application .NET MAUI .NET 10 | Présent |
 | MVVM avec CommunityToolkit.Mvvm | Présent |
-| Navigation Shell | Présent |
-| Injection DI dans MauiProgram | Présent |
-| Projets Domain/Application/Infrastructure dans la solution | Présent (frontières créées) |
-| Extraction effective des responsabilités vers Domain/Application/Infrastructure | Partiel |
-| Projet Presentation séparé | Planifié |
-| Composition dans un projet App dédié | Planifié |
-| Résolution de services sans Service Locator dans toutes les pages | Partiel |
-| Harness SQLite exécutable | Présent (console) |
-| Suite de tests standard intégrée à la solution | Planifié |
+| Navigation Shell et composition DI | Présent |
+| Projets Domain/Application/Infrastructure dans la solution | Présent |
+| Extraction de Value Objects purs vers Domain | Présent |
+| Migration des entités métier vers Domain | À faire |
+| Cas d’utilisation et ports Application | À faire |
+| Adaptateurs SQLite dans Infrastructure | À faire |
+| Projet Presentation distinct | À faire |
+| Projet App distinct pour la composition MAUI | À faire |
+| Suppression de tous les accès Service Locator depuis les pages | Partiel |
+| Modules métier isolés par domaine | Partiel |
 
-## Domaine et contacts
+Les trois projets de couches existent, mais seul Domain contient actuellement du code métier (les Value Objects). Leur existence ne signifie pas que la Clean Architecture est achevée.
+
+## Contacts et agenda
 
 | Fonction | État |
 |---|---|
-| Value Objects purs extraits dans Domain | Présent |
-| Modèle Client séparé de son modèle de persistance | Planifié |
-| Création, modification et suppression des clients | Présent |
+| CRUD Contacts/Clients | Présent |
+| WorkspaceId sur Client et filtrage des opérations principales | Présent |
 | Import depuis les contacts de l’appareil | Présent |
-| Champs personnalisés | Partiel |
-| Relations entre contacts | Planifié |
-| WorkspaceId sur Client | Présent |
-| Filtrage des clients par Workspace dans le service SQLite | Présent |
-| Isolation Workspace couverte par tests de non-régression complets | Partiel |
-| Validation métier centralisée dans Domain/Application | Planifié |
+| Champs dynamiques sur les fiches | Présent |
+| Isolation Workspace couverte par le harness | Présent pour les scénarios testés |
+| Agenda et rendez-vous locaux | Présent |
+| Rendez-vous indépendants pouvant être liés à un contact | Présent |
+| Relations métier génériques entre entités | À faire |
+| Utilisateurs, membres de Workspace et permissions | À faire |
 
-## Templates et objets dynamiques
+Le modèle et la table portent encore le nom historique `Client`. Le renommage vers `Contact` doit être une migration dédiée, pas un renommage mécanique.
+
+## Moteur de formulaires et objets dynamiques
 
 | Fonction | État |
 |---|---|
-| Templates | Présent |
-| Blocs et champs | Présent |
-| Valeurs en JSON par champ | Présent |
-| Configuration distincte en ConfigJson | Planifié; le code utilise principalement OptionsJson |
-| Versionnement des structures | Planifié |
-| Relations entre objets | Planifié |
-| Vues configurables | Planifié |
-| Création de types d’objets utilisateur | Partiel; EntityType est une chaîne libre |
-| Conservation des valeurs lors d’un changement de structure | Partiel; mécanismes existants à formaliser et tester |
+| Templates, blocs, champs et valeurs | Présent |
+| Valeurs JSON par champ | Présent |
+| Suppression de la notion obligatoire/facultatif dans l’éditeur | Présent |
+| Persistance des records séparée de la façade du moteur | Présent |
+| Mutations de structure séparées | Présent |
+| Initialisation générique séparée de l’initialisation Contacts | Présent |
+| Opérations Contacts séparées du moteur générique | Présent |
+| Propriété de template générique `OwnerEntityId/OwnerEntityType` | Présent |
+| Migration de l’ancien `OwnerClientId` vers la propriété générique | Présent et couverte par test |
+| Versionnement des templates et des structures | À faire |
+| Relations génériques entre objets | À faire |
+| Vues configurables | À faire |
+| Types d’objets déclarés et validés | Partiel; `EntityType` reste une chaîne |
 
-## Persistance
+Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pas les agrégats métier spécialisés tels que Contact, Meeting, Task ou Project.
+
+## SQLite, migrations et sauvegardes
 
 | Fonction | État |
 |---|---|
 | SQLite local | Présent |
-| Identifiants Guid | Présent |
-| Coordinateur SQLite centralisé | Présent |
-| Chemin SQLite injectable par constructeur | Présent |
-| Initialisation et migrations entièrement centralisées | Partiel |
-| Sérialisation des accès/écritures via coordinateur | Présent |
-| Migrations versionnées et journalisées | Planifié |
-| Transactions multi-écritures | Partiel; plusieurs opérations critiques les utilisent |
-| Clés étrangères explicites et contraintes d'intégrité | Planifié |
-| Suppression logique | Planifié |
-| Politique de conservation avant suppression | Partiel; principe documenté, application à généraliser |
-| Métadonnées de synchronisation | Planifié |
-| Sauvegarde JSON legacy | Présent |
-| Sauvegarde ZIP complète | Présent |
-| Restauration complète sûre et réversible | Partiel; restauration indisponible/protégée dans le parcours actuel |
-| Adaptateur de persistance distante | Planifié |
-| Mode local-only conservé | Présent |
-| Mode connecté offline-first et synchronisation | Planifié |
+| Coordinateur SQLite partagé et sérialisation des accès | Présent |
+| Connexions indépendantes évitées dans les services extraits | Présent pour les services testés |
+| Transactions multi-écritures | Présent pour plusieurs opérations critiques, à généraliser |
+| Initialisation répartie par responsabilité | Partiel; schéma générique et bootstrap Contacts séparés |
+| Migrations versionnées et journalisées | À faire; migrations ad hoc actuelles |
+| Clés étrangères explicites et contraintes d’intégrité | À faire |
+| Suppression logique et métadonnées de synchronisation | À faire |
+| Sauvegarde JSON historique des contacts | Présent |
+| Archive de sauvegarde complète | Présent |
+| Restauration complète sûre et réversible | Bloqué/désactivé; le parcours refuse actuellement la restauration sans modifier la base |
+| Synchronisation locale/distante | À faire |
 
 ## Tests et validation
 
 | Fonction | État |
 |---|---|
-| Harness SQLite avec base temporaire | Présent |
-| Tests unitaires via framework standard | Planifié |
-| Tests d'intégration SQLite reproductibles | Partiel; harness existant à intégrer et compléter |
-| Tests de restauration | Partiel; couverture et restauration à finaliser |
-| Tests d'isolation dynamique | Partiel |
-| Tests d'isolation des contacts | Partiel |
-| Validation des dépendances entre projets | Planifié |
-| Builds MAUI automatisés après refactorisation | Planifié |
+| Harness SQLite exécutable sous .NET 10 | Présent |
+| Tests de concurrence, rollback et isolation | Présent dans le harness |
+| Tests de régression Contacts, fiches, agenda et templates | Présent dans le harness |
+| Migration de l’ancien propriétaire de template | Présent, test dédié |
+| Tests unitaires via framework standard | À faire |
+| Tests d’intégration organisés par adaptateur | À faire |
+| Builds Android/iOS automatisés sur la branche de refactorisation | À faire |
+| Validation sur appareil Android réel | À faire |
 
-## Collaboration
+Dernière exécution du harness après ajout du test de migration générique : **68 PASS, 0 FAIL, 2 NOT_TESTED**. Les deux scénarios non testés sont l’injection d’échecs artificiels pendant la fermeture et la libération interne du coordinateur, faute de seam de test.
+
+## Collaboration et fonctionnalités futures
 
 | Fonction | État |
 |---|---|
-| Utilisateurs | Planifié |
-| Membres de Workspace | Planifié |
-| Groupes | Planifié |
-| Rôles et permissions | Planifié |
-| API distante | Planifié |
-| Synchronisation cloud | Planifié |
+| Utilisateurs et authentification | À faire |
+| Membres de Workspace | À faire |
+| Groupes et membres de groupe | À faire |
+| Rôles et permissions | À faire |
+| Tâches et projets | À faire |
+| Workflows métier | À faire |
+| API distante et synchronisation | À faire |
 
-## Prochaines étapes prioritaires
+## Ordre de travail retenu
 
-1. Extraire les entités métier de `Models` vers Domain sans dépendance SQLite.
-2. Définir les ports Application par cas d'utilisation et migrer progressivement les ViewModels.
-3. Extraire les modèles de persistance, le coordinateur SQLite et les migrations vers un adaptateur local.
-4. Mettre en place des tests de contrats et d'intégration pour les adaptateurs.
-5. Séparer Presentation et l'hôte MAUI App.
-6. Préparer ensuite l'API distante, l'identité, les permissions et la synchronisation.
+1. Terminer l’audit des dépendances métier et des responsabilités SQLite.
+2. Introduire un vrai gestionnaire de migrations versionnées et des tests de migration depuis les schémas historiques.
+3. Stabiliser les contrats génériques du moteur dynamique et les contrats spécialisés Contacts.
+4. Déplacer progressivement les modèles de persistance et adaptateurs SQLite vers Infrastructure.
+5. Introduire les ports et cas d’utilisation Application, puis migrer les ViewModels.
+6. Extraire Presentation et clarifier la composition MAUI.
+7. Vérifier les builds et les parcours sur Android.
+8. Concevoir Groups comme module métier indépendant, avec relations Workspace et règles d’appartenance explicites.
 
-Aucune fonctionnalité marquée Planifié ou Bloqué ne doit être présentée comme disponible.
+Aucune étape de collaboration ou de synchronisation ne doit contourner les garanties de conservation, d’isolation et de migration.
