@@ -27,6 +27,20 @@ public sealed class SqliteMigrationRunner
         if (ordered.Select(migration => migration.Version).Distinct().Count() != ordered.Length)
             throw new ArgumentException("Chaque version de migration doit être unique.", nameof(migrations));
 
+        // Validate the complete registry, not only the pending suffix. Otherwise a
+        // database already marked as version N could silently skip missing historical
+        // migration definitions and accept an incomplete migration catalog.
+        for (var index = 0; index < ordered.Length; index++)
+        {
+            var expectedVersion = index + 1;
+            if (ordered[index].Version != expectedVersion)
+            {
+                throw new ArgumentException(
+                    $"La séquence des migrations SQLite est incomplète : version {expectedVersion} absente.",
+                    nameof(migrations));
+            }
+        }
+
         _migrations = ordered.ToDictionary(migration => migration.Version);
     }
 
