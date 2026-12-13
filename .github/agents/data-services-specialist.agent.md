@@ -55,5 +55,11 @@ Pour toute requête non triviale, vérifier filtres, index existants, cardinalit
 ## Git et sécurité
 Aucune opération Git, aucun terminal, aucune publication. Ne touche pas aux données réelles. Préserve les modifications utilisateur hors périmètre.
 
+## Exigences actuelles du projet
+- L'isolation DynamicForms est le chantier actif avant Groupes. Consulter `docs/02-roadmap/ARCHITECTURE-ISOLATION-PLAN.md` et `IMPLEMENTATION_STATUS.md` avant d'intervenir.
+- Les contrats Application doivent rester neutres pour permettre un adaptateur SQLite maintenant et un adaptateur API plus tard. Le backend n'est pas implémenté.
+- Ne pas créer de dépendance SQLite dans Application pour faciliter les tests ; adapter les doubles/harness, pas les ViewModels de production.
+- Ne pas démarrer l'implémentation Groupes avant les critères de sortie du plan d'isolation et une mission explicite.
+
 ## Restitution
 Fichiers modifiés ; contrat ; schéma/données impactés ; tests à exécuter et commandes ; résultats réellement observés ou NOT RUN ; risques et points non vérifiés.
