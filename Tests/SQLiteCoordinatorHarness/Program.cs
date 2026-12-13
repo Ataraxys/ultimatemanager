@@ -87,7 +87,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("74_APPLICATION_DYNAMIC_FORM_COMMANDS_ATOMIC_AND_WORKSPACE_SCOPED", TestApplicationDynamicFormCommandsAsync),
     ("75_APPLICATION_DYNAMIC_RECORD_LIFECYCLE_IDEMPOTENT_AND_WORKSPACE_SCOPED", TestApplicationDynamicRecordLifecycleAsync),
     ("76_APPLICATION_TEMPLATE_DELETE_SAFE_AND_WORKSPACE_SCOPED", TestApplicationTemplateDeleteAsync),
-    ("77_APPLICATION_TEMPLATE_PROPAGATION_PRESERVES_VALUES_AND_CREATES_MISSING_RECORDS", TestApplicationTemplatePropagationAsync)
+    ("77_APPLICATION_TEMPLATE_PROPAGATION_PRESERVES_VALUES_AND_CREATES_MISSING_RECORDS", TestApplicationTemplatePropagationAsync),
+    ("78_APPLICATION_CLIENT_DRAFT_CREATE_ATOMIC_WORKSPACE_REMAP_AND_ROLLBACK", TestApplicationClientDraftCreationAsync)
 };
 
 var failed = 0;
@@ -646,6 +647,14 @@ static async Task TestClientDraftCreationAtomicAndRemapsValuesAsync()
             ]
         };
         var templatesBefore = await service.GetTemplatesAsync();
+        async Task<(int Clients, int Templates, int Records, int Blocks, int Fields, int Values)> ReadCountsAsync() =>
+            await coordinator.ReadAsync(async connection => (
+                await connection.Table<ClientRow>().CountAsync(),
+                await connection.Table<EntityTemplate>().CountAsync(),
+                await connection.Table<EntityRecord>().CountAsync(),
+                await connection.Table<BlockDefinition>().CountAsync(),
+                await connection.Table<FieldDefinition>().CountAsync(),
+                await connection.Table<FieldValue>().CountAsync()));
 
         var created = await service.CreateClientWithDraftAsync(
             client,
@@ -672,11 +681,25 @@ static async Task TestClientDraftCreationAtomicAndRemapsValuesAsync()
             client,
             draft,
             new Dictionary<Guid, string> { [fieldId] = "\"ne pas enregistrer\"" }));
+        var countsAfterDuplicate = await ReadCountsAsync();
         var templatesAfterDuplicate = await service.GetTemplatesAsync();
         Assert(templatesAfterDuplicate.Count == templatesAfter.Count, "L'échec d'une création dupliquée a laissé un modèle réutilisable orphelin.");
         var existing = await service.GetRecordForExternalEntityAsync(client.Id)
             ?? throw new InvalidOperationException("Le record initial a disparu après le rejet du doublon.");
         Assert(existing.Record.Id == created.Record.Id, "Le rejet du doublon a modifié le record existant.");
+        Assert(countsAfterDuplicate == await ReadCountsAsync(),
+            "La répétition avec le même ID de client ne doit créer aucune ligne supplémentaire.");
+
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        var countsBeforeCancellation = await ReadCountsAsync();
+        await AssertThrowsAsync<OperationCanceledException>(() => service.CreateClientWithDraftAsync(
+            CreateClient("Annulé", "Contact"),
+            draft,
+            new Dictionary<Guid, string>(),
+            cancellation.Token));
+        Assert(await ReadCountsAsync() == countsBeforeCancellation,
+            "Une annulation avant écriture ne doit modifier aucune table.");
 
         var rollbackClient = CreateClient("Rollback", "Test");
         var invalidDraft = new TemplateDefinition
@@ -684,6 +707,7 @@ static async Task TestClientDraftCreationAtomicAndRemapsValuesAsync()
             Template = new EntityTemplate { Id = Guid.NewGuid(), Name = "Brouillon invalide", EntityType = "Client" },
             Blocks = [new BlockDefinitionModel { Block = new BlockDefinition { Id = Guid.NewGuid(), Name = null!, DisplayOrder = 0 } }]
         };
+        var countsBeforeFailure = await ReadCountsAsync();
         _ = await CaptureExceptionAsync(() => service.CreateClientWithDraftAsync(rollbackClient, invalidDraft, new Dictionary<Guid, string>()));
         var rollbackArtifacts = await coordinator.ReadAsync(async connection =>
             new
@@ -692,10 +716,13 @@ static async Task TestClientDraftCreationAtomicAndRemapsValuesAsync()
                 TemplateCount = await connection.Table<EntityTemplate>().CountAsync(),
                 Record = await connection.Table<EntityRecord>().Where(record => record.ExternalEntityId == rollbackClient.Id).FirstOrDefaultAsync()
             });
+        var countsAfterFailure = await ReadCountsAsync();
         Assert(rollbackArtifacts.Client is null, "Le rollback a laissé le client inséré.");
         Assert(rollbackArtifacts.TemplateCount == templatesAfter.Count + 1,
             "Le rollback a laissé le template privé inséré.");
         Assert(rollbackArtifacts.Record is null, "Le rollback a laissé le record inséré.");
+        Assert(countsAfterFailure == countsBeforeFailure,
+            "L'échec en cours de transaction doit annuler le client, le template, le record et toutes les lignes de structure.");
     }
     finally
     {

@@ -1,0 +1,65 @@
+RAPPORT AGENT — Phase A DynamicForms — Copilot
+
+1. STATUT
+- Statut : PARTIAL / BLOCKED sur la validation d'exécution.
+- Résumé factuel : ajout statique d'un scénario de test Application/SQLite pour `CreateClientWithDraftAsync` et réconciliation du statut documentaire. Aucun build, harness ou CI n'a été exécuté.
+- Critères de sortie : scénario écrit pour succès, Workspace, remapping des identifiants, persistance de la valeur, visibilité inter-Workspace, rollback transactionnel, répétition rejetée sans effet et annulation avant écriture ; ces assertions ne sont pas validées tant que le harness n'a pas tourné.
+- Décision ou arbitrage requis : aucune décision produit. La migration de production suivante attend le feu vert du harness/CI.
+
+2. OBJECTIF ET PÉRIMÈTRE
+- Demande : implémenter le plan actif d'isolation architecturale dans l'ordre établi.
+- Objectif observable : poursuivre la Phase A sans franchir la porte de validation imposée avant la migration de `ClientDynamicRecordViewModel`.
+- Périmètre autorisé : harness SQLite/DynamicForms et documentation d'état/handoff.
+- Périmètre exclu : migration de `ClientDynamicRecordViewModel`, suppression du service historique, phases B à E, Groupes, toute opération Git.
+- Écarts par rapport à la demande : la suite du plan est suspendue car les tests doivent être réellement exécutés avant de toucher la production.
+
+3. FAITS ET DIAGNOSTIC
+- `SqliteDynamicFormCommands.CreateClientWithDraftAsync` initialise le schéma, crée la table Client, puis insère le Client, le template privé, le record, les blocs/champs et valeurs dans une transaction coordonnée ; l'ID temporaire du champ est mappé vers l'ID persistant.
+- Le scénario ajouté partage coordinator et Workspace avec les adaptateurs SQLite. Il emploie la commande Application comme chemin d'écriture et les ports Application pour relire.
+- Les autres tests listés au démarrage étaient 77 ; le nouveau scénario porte le total déclaré dans le handoff à 78.
+- Les dernières modifications locales antérieures aux présentes (adaptation des appels ViewModels/doubles) sont signalées comme non validées et n'ont pas été vérifiées par exécution.
+- Hypothèses non vérifiées : compilation des changements, signatures exactes accessibles par le harness, comportement de sqlite-net sur l'annulation précoce et absence de régressions.
+- Documentation corrigée : anciens diagnostics marqués historiques ; statut local distingué des résultats de CI observés.
+
+4. FICHIERS
+- Créés : `docs/ai-handoff/inbox/20261213-0000_PHASE-A_DYNAMICFORMS-COPILOT.txt`.
+- Modifiés : `Tests/SQLiteCoordinatorHarness/Program.cs`, `docs/02-roadmap/ARCHITECTURE-ISOLATION-PLAN.md`, `docs/02-roadmap/IMPLEMENTATION_STATUS.md`, `docs/ai-handoff/SESSION_STATE.md`.
+- Supprimés : aucun.
+- Importants inspectés mais non modifiés : `SqliteDynamicFormCommands.cs`, ports Application DynamicForms, schema initializer, `ISqliteDatabase`, coordinator, contrat workspace.
+
+5. DÉCISIONS ET ARCHITECTURE
+- Le test conserve le port Application neutre et l'adaptateur SQLite Infrastructure ; aucune dépendance SQLite n'est ajoutée à Application.
+- Le test utilise une base temporaire du harness et le même coordinator/Workspace pour les accès à la base.
+- Aucun schéma ni format de données de production n'est modifié.
+- La migration du ViewModel et le retrait des fallbacks restent différés jusqu'à validation effective.
+
+6. TESTS ET VÉRIFICATIONS
+- Analyse statique ciblée : PASS — contrats, implémentation de la commande, schéma, coordinator et harness consultés ; cela ne prouve pas la compilation.
+- Harness : NOT RUN — commande : `dotnet run --project .\Tests\SQLiteCoordinatorHarness\SQLiteCoordinatorHarness.csproj`.
+- Builds : NOT RUN — `dotnet build .\UltimateManager.slnx`.
+- Build Android Release : NOT RUN — `dotnet build .\UltimateManager.csproj -f net10.0-android -c Release`.
+- CI : NOT RUN — aucun workflow postérieur au run historique `49040106516` n'a été observé.
+- Nombre de scénarios exécutés pendant cette mission : 0.
+
+7. BUILD
+- Commande : `dotnet build .\UltimateManager.slnx` et `dotnet build .\UltimateManager.csproj -f net10.0-android -c Release`.
+- Résultat : NOT RUN.
+- Warnings / erreurs : aucun résultat de build disponible.
+
+8. RISQUES ET IMPACTS
+- Risque principal : une erreur de compilation dans la nouvelle fixture ou dans les adaptations locales antérieures peut encore bloquer le harness ; aucune assertion n'est prouvée avant exécution.
+- Données / Workspace / SQLite / fichiers : aucun accès à la base utilisateur ; seulement logique de test destinée à un répertoire temporaire.
+- Schéma / migration : aucun changement de schéma ni migration.
+- Atténuation : exécuter d'abord le harness ; ne pas migrer `ClientDynamicRecordViewModel` avant résultat vert.
+
+9. LIMITES ET NON-RÉALISÉ
+- Non réalisé : phases B à E, migration du dernier ViewModel DynamicForms, suppression du service/DI legacy, tests appareil et vérification CI.
+- Blocage : absence d'accès terminal/CI dans cette session et gate explicite du plan.
+- Décisions requises : aucune.
+
+10. LIVRAISON ET SUITE
+- Branche : non vérifiée par opération Git.
+- Commit SHA : NOT AVAILABLE.
+- Rapport enregistré dans inbox : `docs/ai-handoff/inbox/20261213-0000_PHASE-A_DYNAMICFORMS-COPILOT.txt`.
+- Prochaine étape : exécuter le harness et les builds/CI sur l'état courant, corriger toute erreur sans réduire les assertions, puis seulement reprendre la migration de production si le gate est vert.
+- Note de nommage : la date de fichier reprend la dernière date de référence documentaire disponible (13/12/2026) ; l'horodatage réel et l'unicité de branche/HEAD n'ont pas pu être vérifiés.

@@ -84,7 +84,7 @@
 |---|---|
 | Harness SQLite avec base temporaire | Présent |
 | Tests unitaires via framework standard | Planifié |
-| Tests d'intégration SQLite reproductibles | Bloqué temporairement : les scénarios existent, mais le dernier run n'a pas pu les exécuter car le harness ne compile pas |
+| Tests d'intégration SQLite reproductibles | À valider : adaptation statique des constructeurs/doubles effectuée localement ; aucun run postérieur observé |
 | Tests de restauration | Partiel; couverture et restauration à finaliser |
 | Tests d'isolation dynamique | Partiel |
 | Tests d'isolation des contacts | Partiel |
@@ -108,12 +108,13 @@
 
 L'ordre ci-dessous est aligné sur `docs/02-roadmap/ARCHITECTURE-ISOLATION-PLAN.md`. Il remplace l'ancienne liste générique d'extraction des couches, dont plusieurs éléments sont déjà présents ou engagés dans le code. L'état de chaque point doit être confirmé dans le code et par la CI avant de le déclarer terminé.
 
-1. **Débloquer le harness SQLite (priorité immédiate).**
-   - Adapter les 13 appels historiques de constructeurs dans `Tests/SQLiteCoordinatorHarness/Program.cs` : 3 appels `ClientEditViewModel` et 10 appels `ClientDetailsViewModel`.
+1. **Valider le harness SQLite (priorité immédiate).**
+   - Adaptation locale faite des 13 appels historiques : 3 `ClientEditViewModel`, 10 `ClientDetailsViewModel`.
    - Utiliser des doubles Application fidèles pour les scénarios mémoire et les véritables ports/adaptateurs SQLite pour les scénarios d'intégration.
    - Injecter `IClientDetailsPersistenceService` là où requis.
    - Préserver les assertions métier ; ne pas réintroduire de constructeur legacy dans les ViewModels de production.
-   - Relancer CI et attendre l'exécution effective des scénarios.
+	  - Un nouveau scénario Application pour `CreateClientWithDraftAsync` couvre succès, Workspace, remapping et valeur, rollback, répétition rejetée et annulation avant écriture.
+   - **Validation manquante** : relancer le harness et CI et attendre l'exécution effective des scénarios. Ne pas migrer le dernier ViewModel avant le feu vert documenté.
 
 2. **Terminer l'isolation du dernier ViewModel DynamicForms.**
    - Migrer `ClientDynamicRecordViewModel` vers des ports Application obligatoires.
@@ -122,7 +123,7 @@ L'ordre ci-dessous est aligné sur `docs/02-roadmap/ARCHITECTURE-ISOLATION-PLAN.
 
 3. **Retirer le service historique uniquement après preuve.**
    - Retirer l'enregistrement DI `IDynamicFormService -> SqliteDynamicFormService` et le service legacy seulement si aucun consommateur de production ne subsiste et si les tests/builds sont verts.
-   - Compléter les tests Application de `CreateClientWithDraftAsync` : succès, Workspace, remapping des IDs, valeurs et rollback.
+	  - Vérifier l'exécution du scénario Application ajouté pour `CreateClientWithDraftAsync` : succès, Workspace, remapping des IDs, valeurs, rollback, répétition et annulation.
 
 4. **Isoler les sauvegardes et les fichiers (Phase B du plan directeur).**
    - Clarifier les ports de sauvegarde/snapshot, l'assemblage indépendant de la plateforme et les adaptateurs fichiers/MAUI.
@@ -159,7 +160,7 @@ Aucune fonctionnalité marquée Planifié ou Bloqué ne doit être présentée c
 - Dernier run ayant compilé l'application : build Android **SUCCESS**.
 - Harness : **FAILURE à la compilation**, avec appels de constructeurs obsolètes dans `Tests/SQLiteCoordinatorHarness/Program.cs` (3 appels ClientEditViewModel, 10 appels ClientDetailsViewModel).
 - Les scénarios du harness n'ont pas été exécutés dans ce run. Les résultats précédents ne constituent donc pas une validation des changements récents.
-- Mise à jour locale non validée : les 13 appels ont été réadressés aux signatures Application actuelles ; les scénarios SQLite utilisent les adaptateurs réels partageant le coordinator/Workspace, et les scénarios mémoire un double Application. Aucun build ou run CI postérieur n'a été exécuté ; le harness reste donc **à valider**.
+- Mise à jour locale non validée : les 13 appels ont été réadressés aux signatures Application actuelles ; les scénarios SQLite utilisent les adaptateurs réels partageant le coordinator/Workspace, et les scénarios mémoire un double Application. Un test dédié de `CreateClientWithDraftAsync` est ajouté au harness, mais n'a pas été exécuté. Aucun build ou run CI postérieur n'a été observé ; le harness reste donc **à valider**.
 - Prochaine action bloquante : exécuter le harness et CI, traiter les erreurs réelles sans réduire les assertions, et ne migrer `ClientDynamicRecordViewModel` qu'après succès.
 - Aucun feu vert pour démarrer Groupes. `develop` n'a pas été modifiée et la PR #9 n'a pas été mergée.
 

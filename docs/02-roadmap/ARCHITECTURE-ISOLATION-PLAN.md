@@ -72,11 +72,11 @@ Les scénarios de défaillance de fermeture/libération SQLite qui nécessitent 
 2. **Adapté dans le workspace** : les scénarios SQLite injectent les vrais `SqliteDynamicFormQueries` et `SqliteDynamicFormCommands` créés avec le même coordinator et Workspace.
 3. **Adapté dans le workspace** : les 13 appels de constructeurs concernés (3 `ClientEditViewModel`, 10 `ClientDetailsViewModel`) utilisent les contrats actuels et injectent la persistance des détails lorsqu'elle est requise.
 4. Les assertions métier existantes ont été conservées ; les compteurs des scénarios mémoire portent maintenant sur le double Application. Validation de ces assertions encore en attente d'exécution.
-5. **À faire immédiatement** : relancer le workflow CI et attendre le résultat du harness et du build Android. Un échec de compilation signifie que les scénarios n'ont pas tourné.
-6. Corriger les erreurs fonctionnelles révélées par l'exécution sans supprimer/réduire les assertions.
-7. Migrer ensuite `ClientDynamicRecordViewModel` vers des ports Application obligatoires et supprimer tous ses fallbacks vers `IDynamicFormService`.
-8. Vérifier par recherche globale qu'aucun ViewModel/service de production n'utilise encore `IDynamicFormService`. Retirer l'enregistrement DI et le service historique seulement après cette preuve.
-9. Ajouter/compléter les tests Application dédiés à `CreateClientWithDraftAsync` : succès, Workspace, remapping, valeurs et rollback.
+5. Ajouter/compléter les tests Application dédiés à `CreateClientWithDraftAsync` : succès, Workspace, remapping, valeurs, rollback, répétition et annulation. **Scénario ajouté localement ; exécution en attente.**
+6. **À faire avant toute migration de production suivante** : lancer le harness et CI et attendre le résultat. Un échec de compilation signifie que les scénarios n'ont pas tourné.
+7. Corriger les erreurs fonctionnelles révélées par l'exécution sans supprimer/réduire les assertions.
+8. **Après succès prouvé du harness/CI uniquement** : migrer `ClientDynamicRecordViewModel` vers des ports Application obligatoires et supprimer tous ses fallbacks vers `IDynamicFormService`.
+9. Vérifier par recherche globale qu'aucun ViewModel/service de production n'utilise encore `IDynamicFormService`. Retirer l'enregistrement DI et le service historique seulement après cette preuve.
 
 Critère de sortie A : aucun ViewModel de production ne dépend de `IDynamicFormService` ; toutes les lectures/écritures passent par les ports Application ; les scénarios harness et builds pertinents passent avec preuves sur le HEAD courant.
 
@@ -229,7 +229,9 @@ Fichiers de départ à inspecter :
 
 Ne pas commencer la Phase B avant d'avoir supprimé les dépendances de production à `IDynamicFormService`, vérifié la composition DI et les tests. Après chaque tranche, actualiser la section « État de référence vérifié » avec SHA et résultats CI.
 
-## 6 bis. Avancement complémentaire — migration des ViewModels (12/12/2026)
+## 6 bis. Historique — migration des ViewModels (12/12/2026)
+
+Cette section est un instantané historique daté ; les points d'action ci-dessous ont été supersédés par l'état courant de la Phase A et ne doivent pas être lus comme l'état actuel du workspace.
 
 Commits successifs sur `refactor/architecture-foundation` :
 - `80f67a4` : `ClientsViewModel` ne reçoit plus le service DynamicForms inutilisé.
@@ -248,7 +250,7 @@ Commits successifs sur `refactor/architecture-foundation` :
 
 Le workflow de validation du commit `286b67e` est en cours au dernier contrôle. Le run précédent `49037558821` a échoué sur un import manquant dans `ClientDetailsViewModel`; cet import a été corrigé dans `ef4c9c9`. Ne pas considérer les ViewModels migrés comme validés tant que le harness et le build Android ne sont pas verts sur le HEAD courant.
 
-### Next steps obligatoires
+### Next steps obligatoires à cette date (historique)
 1. Adapter le harness pour construire les ViewModels avec `IDynamicFormQueries` / `IDynamicFormCommands` et des doubles dédiés ; conserver les tests de brouillon en mémoire sans écrire en base.
 2. Supprimer `IDynamicFormService` de `ClientDynamicRecordViewModel` et migrer chaque chemin historique vers les ports, sans branches de fallback en production.
 3. Ajouter les tests du nouveau `CreateClientWithDraftAsync` et vérifier son rollback transactionnel.
@@ -272,7 +274,7 @@ Toutes les conditions suivantes doivent être vraies :
 Ce plan est un document vivant : chaque agent doit le mettre à jour avec des faits vérifiés, pas avec des intentions.
 
 
-## 6 ter. Résultat CI après migration des ViewModels (13/12/2026)
+## 6 ter. Résultat CI historique après migration des ViewModels (13/12/2026)
 
 Contrôle du HEAD `d91ec56773fa67286a657d703270a2a8492796d9` :
 - Workflow `49037724711` — **FAILURE**.
@@ -283,11 +285,13 @@ Contrôle du HEAD `d91ec56773fa67286a657d703270a2a8492796d9` :
   - `ClientDetailsViewModel` : lignes 911, 972, 1079, 1130, 1225, 1257, 1367, 1450, 1483 et 1511 — les appels ne fournissent pas les ports Application et `IClientDetailsPersistenceService` selon la signature actuelle.
 - Aucun test de régression du harness n'a été exécuté dans ce run ; le résultat Android vert ne valide donc pas les parcours DynamicForms.
 
-### Correctif requis avant de reprendre la migration
+Cet échec documente le run `49040106516` et non l'état actuel du code local. Depuis, l'adaptation statique du harness et un scénario Application dédié à `CreateClientWithDraftAsync` ont été ajoutés ; ils restent tous deux sans validation d'exécution observable.
 
-1. Adapter les doubles du harness pour implémenter les contrats Application `IDynamicFormQueries` et `IDynamicFormCommands`, ou créer des adaptateurs de test explicites autour des doubles existants.
-2. Adapter les fabriques/helpers de ViewModels du harness afin que les scénarios mémoire restent isolés et que les scénarios d'intégration utilisent les adaptateurs SQLite réels.
-3. Injecter explicitement `IClientDetailsPersistenceService` dans les scénarios `ClientDetailsViewModel`.
+### Correctif requis à l'époque (historique)
+
+1. Adapter les doubles du harness pour implémenter les contrats Application `IDynamicFormQueries` et `IDynamicFormCommands`, ou créer des adaptateurs de test explicites autour des doubles existants. **Adaptation locale désormais effectuée, exécution toujours requise.**
+2. Adapter les fabriques/helpers de ViewModels du harness afin que les scénarios mémoire restent isolés et que les scénarios d'intégration utilisent les adaptateurs SQLite réels. **Adaptation locale désormais effectuée, exécution toujours requise.**
+3. Injecter explicitement `IClientDetailsPersistenceService` dans les scénarios `ClientDetailsViewModel`. **Adaptation locale désormais effectuée, exécution toujours requise.**
 4. Relancer le workflow et traiter les erreurs suivantes jusqu'à obtenir les 77 scénarios exécutés et un résultat sans FAIL.
 5. Ne pas réintroduire de constructeur de compatibilité qui ferait dépendre les ViewModels de production de `IDynamicFormService`.
 

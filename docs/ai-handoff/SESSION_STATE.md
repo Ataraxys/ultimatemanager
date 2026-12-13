@@ -25,28 +25,29 @@ ViewModels déjà migrés vers les ports Application :
 Encore à traiter :
 - `ClientDynamicRecordViewModel` reste fortement dépendant de `IDynamicFormService`, avec des ports Application optionnels et plusieurs chemins de fallback historiques.
 - `MauiProgram.cs` conserve l'enregistrement legacy `IDynamicFormService -> SqliteDynamicFormService`.
-- Le harness doit être adapté avant de retirer le dernier chemin historique.
+- Le harness est adapté localement pour les signatures actuelles ; validation obligatoire avant de retirer le dernier chemin historique.
 
-## Blocage CI connu — harness SQLite
+## Dernier blocage CI observé — harness SQLite (historique)
 
 Dernier workflow diagnostiqué : `49040106516`.
 - Build Android : SUCCESS.
 - Job SQLite/dynamic forms regression harness : FAILURE à la compilation.
 - Le harness n'a pas exécuté ses scénarios dans ce run.
-- 13 instanciations de ViewModels dans `Tests/SQLiteCoordinatorHarness/Program.cs` utilisent les anciennes signatures : 3 appels `ClientEditViewModel` (lignes 766, 837, 1324) et 10 appels `ClientDetailsViewModel` (lignes 911, 972, 1079, 1130, 1225, 1257, 1367, 1450, 1483, 1511).
+- Au moment de ce run, 13 instanciations utilisaient les anciennes signatures : 3 `ClientEditViewModel` et 10 `ClientDetailsViewModel`.
 - Causes : paramètres Application requis désormais absents : `IDynamicFormQueries`, `IDynamicFormCommands` et/ou `IClientDetailsPersistenceService`.
 - Ne pas corriger en réintroduisant un constructeur de compatibilité legacy dans les ViewModels de production.
 - Stratégie : doubles Application fidèles pour les scénarios mémoire ; véritables `SqliteDynamicFormQueries` et `SqliteDynamicFormCommands` pour les scénarios SQLite avec le même coordinator et Workspace ; injecter explicitement `IClientDetailsPersistenceService`.
 - Le détail du diagnostic a été consigné dans `ARCHITECTURE-ISOLATION-PLAN.md`.
 
+Depuis ce run historique, adaptation locale effectuée dans `Program.cs` : appels Application, doubles mémoire, adaptateurs SQLite partageant le coordinator/Workspace et injection de `IClientDetailsPersistenceService`. Un scénario 78 couvre maintenant `CreateClientWithDraftAsync` (succès, Workspace, remapping/valeur, visibilité inter-Workspace, rollback, rejet d'une répétition et annulation avant écriture). Ces changements n'ont pas été compilés ni exécutés ; aucun des scénarios n'est donc déclaré validé.
+
 ## Prochaine séquence obligatoire
 
-1. Lecture des contrats, adaptation des doubles Application et des 13 appels effectuées dans le workspace ; restent à compiler et exécuter.
-2. Lancer CI et attendre les résultats ; ne pas déclarer les scénarios verts avant leur exécution.
-3. Traiter les erreurs fonctionnelles éventuelles sans réduire les assertions, puis consigner les preuves.
-4. Migrer ensuite `ClientDynamicRecordViewModel` vers les ports Application obligatoires et supprimer les fallbacks legacy après inventaire global.
-5. Supprimer l'enregistrement legacy dans DI uniquement quand plus aucun consommateur réel ne l'utilise.
-6. Réviser l'architecture cible, l'état d'implémentation et les décisions après vérification du code.
+1. Exécuter localement le harness modifié et traiter les erreurs sans réduire les assertions.
+2. Relancer la CI sur le code actuel ; confirmer que les scénarios (maintenant 78) tournent réellement et que les builds concernés passent.
+3. Seulement après preuve verte : migrer `ClientDynamicRecordViewModel` vers les ports Application obligatoires et supprimer les fallbacks legacy après inventaire global.
+4. Supprimer l'enregistrement legacy en DI uniquement quand plus aucun consommateur de production ne l'utilise, puis vérifier les tests/builds.
+5. Réviser architecture cible, état d'implémentation et décisions à partir du code et des résultats observés.
 
 ## Architecture future et limites de décision
 
