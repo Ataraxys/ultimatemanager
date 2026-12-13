@@ -81,7 +81,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("70_DOMAIN_ENUMS_KEEP_SQLITE_NUMERIC_COMPATIBILITY", TestDomainEnumsKeepSqliteNumericCompatibilityAsync),
     ("71_DOMAIN_MEETING_TIME_RANGE_RULES", TestDomainMeetingTimeRangeRules),
     ("72_CLIENT_BACKUP_PRESERVES_RAW_LEGACY_TAGS_JSON", TestClientBackupPreservesRawLegacyTagsJsonAsync),
-    ("73_SQLITE_MIGRATIONS_ARE_VERSIONED_IDEMPOTENT_AND_ATOMIC", TestSqliteMigrationsAreVersionedIdempotentAndAtomicAsync)
+    ("73_SQLITE_MIGRATIONS_ARE_VERSIONED_IDEMPOTENT_AND_ATOMIC", TestSqliteMigrationsAreVersionedIdempotentAndAtomicAsync),
+    ("74_DYNAMIC_FORMS_MIGRATION_ADOPTS_LEGACY_SCHEMA", TestDynamicFormsMigrationAdoptsLegacySchemaAsync)
 };
 
 var failed = 0;
@@ -157,6 +158,59 @@ static async Task TestSqliteMigrationsAreVersionedIdempotentAndAtomicAsync()
             connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'MigrationRollbackProbe'"));
         Assert(schemaHistoryExists == 0 && probeExists == 0,
             "Une migration échouée doit annuler aussi bien le schéma que son historique.");
+    });
+}
+
+static async Task TestDynamicFormsMigrationAdoptsLegacySchemaAsync()
+{
+    await WithCoordinatorAsync(async coordinator =>
+    {
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        var templateId = Guid.NewGuid();
+        var ownerId = Guid.NewGuid();
+        await coordinator.ExecuteTransactionAsync(connection =>
+        {
+            connection.CreateTable<LegacyEntityTemplate>();
+            connection.CreateTable<LegacyEntityRecord>();
+            connection.Insert(new LegacyEntityTemplate
+            {
+                Id = templateId,
+                WorkspaceId = workspace.WorkspaceId,
+                OwnerClientId = ownerId,
+                Name = "Legacy private template",
+                EntityType = "Client",
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            });
+            connection.Insert(new LegacyEntityRecord
+            {
+                Id = Guid.NewGuid(),
+                WorkspaceId = workspace.WorkspaceId,
+                TemplateId = templateId,
+                EntityType = "Client",
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            });
+        });
+
+        var runner = new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
+            coordinator,
+            UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationCatalog.Create(workspace));
+        await runner.EnsureAppliedAsync();
+        await runner.EnsureAppliedAsync();
+
+        var template = await coordinator.ReadAsync(connection => connection.QueryAsync<LegacyTemplateMigrationResult>(
+            "SELECT OwnerEntityId, OwnerEntityType, IsReusable, IsSystem FROM EntityTemplates WHERE Id = ?", templateId));
+        var recordColumns = await coordinator.ReadAsync(connection => connection.GetTableInfoAsync("EntityRecords"));
+        var migrationCount = await coordinator.ReadAsync(connection =>
+            connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM SchemaMigrations"));
+
+        Assert(template.Count == 1 && template[0].OwnerEntityId == ownerId &&
+               template[0].OwnerEntityType == "Client" && template[0].IsReusable == 0,
+            "La migration doit conserver et convertir le propriétaire legacy du template.");
+        Assert(recordColumns.Any(column => column.Name == "ExternalEntityId"),
+            "La migration doit ajouter ExternalEntityId aux anciens EntityRecords.");
+        Assert(migrationCount == 2, "Les deux migrations globales doivent être journalisées une seule fois.");
     });
 }
 
@@ -3250,6 +3304,37 @@ static void Assert(bool condition, string message)
     {
         throw new InvalidOperationException(message);
     }
+}
+
+[SQLite.Table("EntityTemplates")]
+sealed class LegacyEntityTemplate
+{
+    [SQLite.PrimaryKey] public Guid Id { get; set; }
+    [SQLite.Indexed] public Guid WorkspaceId { get; set; }
+    public Guid? OwnerClientId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string EntityType { get; set; } = "Client";
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}
+
+[SQLite.Table("EntityRecords")]
+sealed class LegacyEntityRecord
+{
+    [SQLite.PrimaryKey] public Guid Id { get; set; }
+    [SQLite.Indexed] public Guid WorkspaceId { get; set; }
+    [SQLite.Indexed] public Guid TemplateId { get; set; }
+    public string EntityType { get; set; } = "Client";
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}
+
+sealed class LegacyTemplateMigrationResult
+{
+    public Guid? OwnerEntityId { get; set; }
+    public string OwnerEntityType { get; set; } = string.Empty;
+    public int IsReusable { get; set; }
+    public int IsSystem { get; set; }
 }
 
 sealed class HarnessSqliteMigration(
