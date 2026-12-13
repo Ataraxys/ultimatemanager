@@ -126,22 +126,28 @@ public static class SqliteMigrationRunnerTests
     {
         var path = CreateDatabasePath();
         await using var database = new SQLiteDatabaseCoordinator(path);
-        var runner = new SqliteMigrationRunner(database,
-        [
-            new TestMigration(1, connection => connection.Execute(
-                "CREATE TABLE BeforeGap (Id INTEGER PRIMARY KEY);")),
-            new TestMigration(3, connection => connection.Execute(
-                "CREATE TABLE AfterGap (Id INTEGER PRIMARY KEY);"))
-        ]);
+        var rejected = false;
+        try
+        {
+            _ = new SqliteMigrationRunner(database,
+            [
+                new TestMigration(1, connection => connection.Execute(
+                    "CREATE TABLE BeforeGap (Id INTEGER PRIMARY KEY);")),
+                new TestMigration(3, connection => connection.Execute(
+                    "CREATE TABLE AfterGap (Id INTEGER PRIMARY KEY);"))
+            ]);
+        }
+        catch (ArgumentException)
+        {
+            rejected = true;
+        }
 
-        await ExpectFailureAsync(() => runner.ApplyPendingAsync(),
-            "Une séquence de migrations avec un trou doit être refusée.");
         var state = await database.ReadAsync(async connection => (
             Version: await connection.ExecuteScalarAsync<int>("PRAGMA user_version;"),
             FirstTable: await connection.ExecuteScalarAsync<int>(
                 "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'BeforeGap';")));
-        if (state.Version != 0 || state.FirstTable != 0)
-            throw new InvalidOperationException("Une séquence incomplète a laissé une migration partiellement appliquée.");
+        if (!rejected || state.Version != 0 || state.FirstTable != 0)
+            throw new InvalidOperationException("Le registre incomplet n'a pas été refusé avant toute écriture.");
 
         await database.DisposeAsync();
         DeleteDatabaseFiles(path);
