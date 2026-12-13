@@ -104,22 +104,57 @@
 | Adaptateurs local/distant sélectionnés par Workspace | Planifié |
 | Synchronisation cloud | Planifié |
 
-## Prochaines étapes prioritaires
+## Prochaines étapes prioritaires — ordre actif
 
-1. Extraire les entités métier de `Models` vers Domain sans dépendance SQLite.
-2. Définir les ports Application par cas d'utilisation et migrer progressivement les ViewModels.
-3. Extraire les modèles de persistance, le coordinateur SQLite et les migrations vers un adaptateur local.
-4. Mettre en place des tests de contrats et d'intégration pour les adaptateurs.
-5. Séparer Presentation et l'hôte MAUI App.
-6. Préparer l'API distante, l'identité, les permissions et la synchronisation.
-7. Après stabilisation de l'isolation, arbitrer la portée des groupes personnels locaux ; concevoir le module collaboratif avec backend obligatoire, conformément à `docs/01-architecture/DECISIONS.md`.
+L'ordre ci-dessous est aligné sur `docs/02-roadmap/ARCHITECTURE-ISOLATION-PLAN.md`. Il remplace l'ancienne liste générique d'extraction des couches, dont plusieurs éléments sont déjà présents ou engagés dans le code. L'état de chaque point doit être confirmé dans le code et par la CI avant de le déclarer terminé.
+
+1. **Débloquer le harness SQLite (priorité immédiate).**
+   - Adapter les 13 appels historiques de constructeurs dans `Tests/SQLiteCoordinatorHarness/Program.cs` : 3 appels `ClientEditViewModel` et 10 appels `ClientDetailsViewModel`.
+   - Utiliser des doubles Application fidèles pour les scénarios mémoire et les véritables ports/adaptateurs SQLite pour les scénarios d'intégration.
+   - Injecter `IClientDetailsPersistenceService` là où requis.
+   - Préserver les assertions métier ; ne pas réintroduire de constructeur legacy dans les ViewModels de production.
+   - Relancer CI et attendre l'exécution effective des scénarios.
+
+2. **Terminer l'isolation du dernier ViewModel DynamicForms.**
+   - Migrer `ClientDynamicRecordViewModel` vers des ports Application obligatoires.
+   - Retirer ses fallbacks vers `IDynamicFormService` après adaptation et validation du harness.
+   - Vérifier par recherche globale les consommateurs de production restants.
+
+3. **Retirer le service historique uniquement après preuve.**
+   - Retirer l'enregistrement DI `IDynamicFormService -> SqliteDynamicFormService` et le service legacy seulement si aucun consommateur de production ne subsiste et si les tests/builds sont verts.
+   - Compléter les tests Application de `CreateClientWithDraftAsync` : succès, Workspace, remapping des IDs, valeurs et rollback.
+
+4. **Isoler les sauvegardes et les fichiers (Phase B du plan directeur).**
+   - Clarifier les ports de sauvegarde/snapshot, l'assemblage indépendant de la plateforme et les adaptateurs fichiers/MAUI.
+   - Valider cohérence Workspace, erreurs, nettoyage et restauration sûre.
+
+5. **Stabiliser la composition et Presentation (Phase C).**
+   - Inventorier et réduire les Service Locators dans les parcours métier.
+   - Centraliser la composition DI et extraire Presentation uniquement lorsque ses dépendances le permettent.
+   - Ajouter les contrôles de frontières entre projets.
+
+6. **Centraliser les migrations SQLite versionnées (Phase D).**
+   - Inventorier les initialisations/migrations existantes, définir le versionnement et le journal.
+   - Tester installation neuve et mise à niveau de bases historiques sans perte de données.
+
+7. **Valider l'ensemble avant Groupes (Phase E).**
+   - Harness, tests de régression, build solution et Android Release.
+   - Vérifier les types d'objets dynamiques, contacts, agenda, Workspace, sauvegardes et migrations.
+   - Réaliser les validations manuelles sur appareil et mesures de performance prévues ; marquer NOT RUN si non exécutées.
+
+8. **Seulement après les critères de sortie A à E : arbitrer la portée du module Groupes.**
+   - Le backend est requis pour les groupes collaboratifs.
+   - La présence supplémentaire de groupes personnels locaux SQLite reste à décider.
+   - Ne pas commencer les tables, écrans ou règles métier Groupes avant cet arbitrage et une mission dédiée.
+
+Les détails, critères de sortie et preuves attendues sont maintenus dans `ARCHITECTURE-ISOLATION-PLAN.md`.
 
 Aucune fonctionnalité marquée Planifié ou Bloqué ne doit être présentée comme disponible.
 
 
-## Contrôle CI — branche `refactor/architecture-foundation` (13/12/2026)
+## Dernier contrôle CI consigné — branche `refactor/architecture-foundation` (13/12/2026)
 
-- HEAD documentaire contrôlé : `9835fd1c24a1913d36f8cda0dc471fae043fe540`.
+- Référence historique du contrôle : le run mentionné ci-dessous a été observé sur le code/documentation de décembre 2026 ; ce SHA n'est pas le HEAD courant. Toujours vérifier la branche et le run le plus récent avant d'intervenir.
 - Workflow `49040106516` : **FAILURE**.
 - Dernier run ayant compilé l'application : build Android **SUCCESS**.
 - Harness : **FAILURE à la compilation**, avec appels de constructeurs obsolètes dans `Tests/SQLiteCoordinatorHarness/Program.cs` (3 appels ClientEditViewModel, 10 appels ClientDetailsViewModel).
@@ -131,3 +166,8 @@ Aucune fonctionnalité marquée Planifié ou Bloqué ne doit être présentée c
 ## Alignement des décisions Groupes — 13/12/2026
 
 Les formulations antérieures qui marquaient comme validée la coexistence de groupes locaux SQLite et de groupes partagés backend ont été corrigées. Le besoin d'un backend pour les groupes collaboratifs est confirmé ; l'existence d'un mode supplémentaire de groupes personnels locaux reste à arbitrer. Aucun des deux modes n'est encore implémenté.
+
+
+## Mise à jour de l'ordre opérationnel — 13/12/2026
+
+L'audit de l'architecte a correctement signalé que l'ancienne liste des prochaines étapes ne reflétait plus l'avancement : elle demandait encore l'extraction des entités, la définition initiale des ports et le déplacement du coordinateur, alors que ces éléments sont déjà présents au moins partiellement. La liste a été remplacée par l'ordre actif du plan directeur : adapter le harness, terminer `ClientDynamicRecordViewModel`, supprimer le service historique après preuve, puis sauvegardes/fichiers, composition/Presentation, migrations versionnées et validation complète. Groupes reste après les critères A à E.
