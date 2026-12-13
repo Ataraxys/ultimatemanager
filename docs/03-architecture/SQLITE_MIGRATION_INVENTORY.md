@@ -141,3 +141,10 @@ Les scénarios suivants couvrent les reprises après interruption au milieu d'un
 Correction de l'initialiseur Meetings : il capture désormais les colonnes présentes avant `CreateTableAsync`, puis applique dans une transaction les valeurs par défaut métier aux anciennes lignes pour chaque préférence qui était absente. Les valeurs existantes ne sont pas écrasées.
 
 Validation harness sur le commit `df171412cee97bcb1dcc1b63eeed2ac9d8d0e141` : scénarios 84 à 92 PASS, `failed=0`. La compilation Android de ce commit est encore en cours de validation séparément.
+
+
+### Durcissement transactionnel de Meetings — 13/12/2026
+
+Le correctif initial du scénario 92 a été renforcé : pour une table `Meetings` déjà existante, l'initialiseur ne passe plus par `CreateTableAsync` avant la migration des préférences. Il ajoute les deux colonnes manquantes dans une seule transaction SQLite, avec leurs clauses `NOT NULL DEFAULT`. Une interruption ne peut donc plus laisser une colonne ajoutée sans ses valeurs historiques par défaut. Pour une base neuve, la création complète de la table reste assurée par sqlite-net.
+
+Validation harness sur le commit `842ad2c29199bee1d853a80303d07e0125b26c80` : scénarios 84 à 92 PASS, `failed=0`. La compilation Android de ce commit reste en cours.
