@@ -1,6 +1,3 @@
-using System.Text.Json;
-using System.Globalization;
-using UltimateManager.Domain.ValueObjects;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
 
@@ -27,7 +24,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         _structureService = new SqliteDynamicFormStructureService(database, workspaceContext, EnsureInitializedAsync, GetTemplateAsync);
         _templateService = new SqliteDynamicFormTemplateService(database, workspaceContext, EnsureInitializedAsync, GetTemplateAsync, LoadTemplateAsync);
         _recordService = new SqliteDynamicFormRecordService(database, workspaceContext, EnsureInitializedAsync, GetTemplateAsync);
-
     }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
@@ -100,13 +96,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
     public Task MoveFieldAsync(Guid blockId, Guid fieldId, int offset, CancellationToken cancellationToken = default) =>
         _structureService.MoveFieldAsync(blockId, fieldId, offset, cancellationToken);
 
-
-
-
-
     // Aucune suppression ni écrasement : seules les instances absentes sont créées.
-
-
 
     public Task<EntityRecordModel?> GetRecordForExternalEntityAsync(Guid externalEntityId, CancellationToken cancellationToken = default) =>
         _recordService.GetRecordForExternalEntityAsync(externalEntityId, cancellationToken);
@@ -134,6 +124,5 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
         await _initializationTask.WaitAsync(cancellationToken);
     }
-
 
 }
