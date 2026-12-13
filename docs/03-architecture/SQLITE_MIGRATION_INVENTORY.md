@@ -55,3 +55,13 @@ Le workflow #803 sur le HEAD de code indiqué a terminé avec les deux jobs SUCC
 - Scénario 87 : ajout des colonnes de rappel sur une table `Meetings` historique — PASS en CI.
 - Run #847 / ID `49142777298`, HEAD `f611087e4cf997355307339e46eff8094c392696` : harness SUCCESS, `failed=0`; build Android encore en cours lors de la mise à jour documentaire.
 - Le runner versionné, les fixtures historiques intégrales multi-générations et le point d'entrée centralisé restent à construire. Aucun `PRAGMA user_version` n'est écrit et aucune base utilisateur n'a été modifiée.
+## Préparation du runner versionné — 13/12/2026
+
+Un premier socle technique est ajouté, sans activation dans le composition root :
+
+- `ISqliteMigration` définit une migration ordonnée avec une méthode `Up(SQLiteConnection)` synchrone, exécutée uniquement dans la transaction fournie par le runner.
+- `SqliteMigrationRunner` applique toutes les versions manquantes dans une transaction unique et met à jour `PRAGMA user_version` après chaque migration.
+- Le runner refuse explicitement une base contenant déjà des tables applicatives avec `user_version = 0`. Il refuse également une version supérieure à la version connue et une séquence de migrations incomplète.
+- Le harness scénario 88 couvre l'application ordonnée/idempotente, le rollback du schéma et de la version après échec, le refus des bases historiques non classifiées, le refus des versions futures et la détection des trous de séquence.
+
+Ce socle n'est volontairement pas enregistré dans `MauiProgram` et ne remplace aucun initialiseur existant. Tant que les schémas historiques n'ont pas un classificateur fiable et des fixtures représentatives, le brancher ferait courir un risque de mauvaise attribution de version aux bases existantes. Aucune base utilisateur n'est touchée par ce changement.
