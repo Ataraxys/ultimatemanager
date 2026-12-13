@@ -19,7 +19,7 @@ internal sealed class SqliteDynamicFormInitializer
         _workspaceContext = workspaceContext;
     }
 
-    private async Task EnsureClientTableAsync(CancellationToken cancellationToken)
+    internal async Task EnsureClientTableAsync(CancellationToken cancellationToken)
     {
         var exists = await _database.ReadAsync(async connection =>
             await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Clients'") == 1,
@@ -41,7 +41,7 @@ internal sealed class SqliteDynamicFormInitializer
             Guid.Empty), cancellationToken);
     }
 
-    private async Task InitializeAsync()
+    internal async Task InitializeAsync()
     {
         await _database.InitializeAsync();
         var recordsTableExists = await _database.ReadAsync(async connection =>
@@ -171,7 +171,7 @@ internal sealed class SqliteDynamicFormInitializer
             await EnsureMeetingsObjectAsync(template.Id);
     }
 
-    private async Task EnsureMeetingsObjectAsync(Guid templateId)
+    internal async Task EnsureMeetingsObjectAsync(Guid templateId)
     {
         await _database.ExecuteTransactionAsync(connection =>
         {
