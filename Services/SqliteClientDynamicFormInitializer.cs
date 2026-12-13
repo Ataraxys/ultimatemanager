@@ -73,7 +73,6 @@ internal sealed class SqliteClientDynamicFormInitializer
             }
         });
     }
-    }
 
     internal async Task EnsureClientTableAsync(CancellationToken cancellationToken)
     {
