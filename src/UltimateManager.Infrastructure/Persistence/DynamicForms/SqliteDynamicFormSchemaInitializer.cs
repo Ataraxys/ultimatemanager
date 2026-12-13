@@ -82,7 +82,10 @@ public sealed class SqliteDynamicFormSchemaInitializer
                     "Fiche client");
             }
 
+            // Filter in memory after materialization: sqlite-net's expression translator
+            // cannot reliably compile Guid comparisons on legacy TEXT columns.
             var records = connection.Table<DynamicRecordRow>()
+                .ToList()
                 .Where(record => record.ExternalEntityId != Guid.Empty)
                 .ToList();
 
