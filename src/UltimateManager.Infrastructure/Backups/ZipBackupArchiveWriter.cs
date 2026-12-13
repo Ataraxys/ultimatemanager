@@ -30,12 +30,19 @@ public sealed class ZipBackupArchiveWriter : IBackupArchiveWriter
                 bufferSize: 81920, FileOptions.Asynchronous | FileOptions.WriteThrough))
             {
                 using (var archive = new ZipArchive(file, ZipArchiveMode.Create, leaveOpen: true))
+                    var entryNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 {
                     foreach (var item in entries)
                     {
+                        var normalizedName = item.EntryName.Replace('\\', '/');
+                        if (!entryNames.Add(normalizedName))
+                        {
+                            throw new InvalidDataException($"Nom d'entrée ZIP dupliqué : {item.EntryName}");
+                        }
+
                         cancellationToken.ThrowIfCancellationRequested();
                         ValidateEntryName(item.EntryName);
-                        var entry = archive.CreateEntry(item.EntryName, CompressionLevel.Optimal);
+                        var entry = archive.CreateEntry(normalizedName, CompressionLevel.Optimal);
                         await using var entryStream = entry.Open();
                         await item.WriteContentAsync(entryStream, cancellationToken).ConfigureAwait(false);
                     }
@@ -61,8 +68,9 @@ public sealed class ZipBackupArchiveWriter : IBackupArchiveWriter
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(entryName);
         var normalized = entryName.Replace('\\', '/');
+        var segments = normalized.Split('/');
         if (normalized.StartsWith('/') ||
-            normalized.Split('/').Any(segment => segment is "." or "..") ||
+            segments.Any(segment => string.IsNullOrWhiteSpace(segment) || segment is "." or "..") ||
             normalized.Contains(':'))
         {
             throw new InvalidDataException($"Nom d'entrée ZIP invalide : {entryName}");
