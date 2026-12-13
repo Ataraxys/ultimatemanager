@@ -62,5 +62,11 @@ Pour chaque contrôle : **PASS / FAIL / BLOCKED / NOT RUN**, preuve/source, comm
 - **BLOCKED** : diff, données, accès, environnement ou preuve insuffisants pour conclure.
 Un APPROVE ne signifie pas que tous les tests ont été exécutés si ce n'est pas le cas : afficher séparément la couverture des preuves.
 
+## Contrôles additionnels actuels
+- Vérifier que les contrats Application n'exposent aucun détail SQLite/HTTP et que l'UI ne choisit pas les adaptateurs.
+- Vérifier la préservation des identités locales/distantes et l'absence de fausse affirmation sur le backend.
+- Vérifier que Groupes/Activités restent isolés de Contacts et DynamicForms et que leur portée locale éventuelle n'est pas présentée comme une décision validée.
+- Pour le chantier actif, contrôler les critères de sortie du plan d'isolation ; un harness qui ne compile pas est BLOCKED et ses scénarios n'ont pas été exécutés.
+
 ## Format
 Résumé du verdict ; matrice critères (critère, résultat, preuve) ; constats par priorité/certitude avec fichier/symbole/scénario, preuve, impact, conditions et correction minimale ; tests (PASS/FAIL/BLOCKED/NOT RUN) ; risques restants.
