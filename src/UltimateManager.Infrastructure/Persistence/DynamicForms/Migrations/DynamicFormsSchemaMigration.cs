@@ -38,9 +38,13 @@ internal sealed class DynamicFormsSchemaMigration : ISqliteMigration
         if (templateColumns.Any(column => column.Name == "OwnerClientId"))
         {
             connection.Execute(
-                "UPDATE EntityTemplates SET OwnerEntityId = OwnerClientId, OwnerEntityType = 'Client' " +
+                "UPDATE EntityTemplates SET OwnerEntityId = OwnerClientId, OwnerEntityType = 'Client', IsReusable = 0 " +
                 "WHERE OwnerClientId IS NOT NULL AND (OwnerEntityId IS NULL OR OwnerEntityId = '')");
         }
+
+        connection.Execute(
+            "UPDATE EntityTemplates SET IsReusable = 0 " +
+            "WHERE OwnerEntityId IS NOT NULL OR Name = 'Fiche client'");
     }
 
     private static void EnsureColumn(SQLiteConnection connection, string tableName, string columnName, string definition)
