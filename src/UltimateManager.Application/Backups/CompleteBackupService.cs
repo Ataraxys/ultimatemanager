@@ -147,8 +147,6 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
     }
 }
 
-namespace UltimateManager.Application.Backups;
-
 public interface ICompleteBackupService
 {
     const string RestoreUnavailableMessage =
