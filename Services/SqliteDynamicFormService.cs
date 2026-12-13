@@ -11,12 +11,14 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 {
     private readonly ISqliteDatabase _database;
     private readonly IWorkspaceContext _workspaceContext;
+    private readonly SqliteTemplateReader _templateReader;
     private readonly Task _initializationTask;
 
     public SqliteDynamicFormService(ISqliteDatabase database, IWorkspaceContext workspaceContext)
     {
         _database = database;
         _workspaceContext = workspaceContext;
+        _templateReader = new SqliteTemplateReader(database, workspaceContext);
         _initializationTask = InitializeAsync();
     }
 
@@ -1299,33 +1301,8 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         items.Insert(targetIndex, item);
     }
 
-    private async Task<TemplateDefinition> LoadTemplateAsync(EntityTemplate template, CancellationToken cancellationToken)
-    {
-        return await _database.ReadAsync(async connection =>
-        {
-            var current = await connection.FindAsync<EntityTemplate>(template.Id);
-            if (current is null || current.WorkspaceId != _workspaceContext.WorkspaceId)
-            {
-                return null;
-            }
-
-            var blocks = await connection.Table<BlockDefinition>()
-                .Where(block => block.TemplateId == current.Id)
-                .OrderBy(block => block.DisplayOrder)
-                .ToListAsync();
-            var models = new List<BlockDefinitionModel>(blocks.Count);
-            foreach (var block in blocks)
-            {
-                var fields = await connection.Table<FieldDefinition>()
-                    .Where(field => field.BlockDefinitionId == block.Id)
-                    .OrderBy(field => field.DisplayOrder)
-                    .ToListAsync();
-                models.Add(new BlockDefinitionModel { Block = block, Fields = fields });
-            }
-
-            return new TemplateDefinition { Template = current, Blocks = models };
-        }, cancellationToken) ?? throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
-    }
+    private Task<TemplateDefinition> LoadTemplateAsync(EntityTemplate template, CancellationToken cancellationToken) =>
+        _templateReader.LoadAsync(template, cancellationToken);
 
     private async Task EnsureInitializedAsync(CancellationToken cancellationToken)
     {
