@@ -2856,6 +2856,14 @@ static Task TestCleanArchitectureDependencyDirection()
     Assert(!compositionRoot.Contains("IDynamicFormService", StringComparison.Ordinal) &&
            !compositionRoot.Contains("SqliteDynamicFormService", StringComparison.Ordinal),
         "La composition MAUI ne doit plus enregistrer le service DynamicForms historique.");
+    Assert(compositionRoot.Contains("AddSingleton<IClientBackupSnapshotService, JsonClientBackupSnapshotService>", StringComparison.Ordinal),
+        "La composition doit enregistrer l'adaptateur JSON de snapshot dans Infrastructure.");
+    var platformBackupContract = File.ReadAllText(Path.Combine(root, "Services", "IClientBackupService.cs"));
+    var platformBackupService = File.ReadAllText(Path.Combine(root, "Services", "ClientBackupService.cs"));
+    Assert(!platformBackupContract.Contains("RegenerateAsync", StringComparison.Ordinal) &&
+           !platformBackupService.Contains("IClientBackupSnapshotService", StringComparison.Ordinal) &&
+           !platformBackupService.Contains("IClientBackupSnapshotWriter", StringComparison.Ordinal),
+        "Le service MAUI de partage/import ne doit plus porter la responsabilité du snapshot JSON.");
 
     var domainFiles = Directory.GetFiles(Path.Combine(root, "src", "UltimateManager.Domain"), "*.cs", SearchOption.AllDirectories);
     var applicationFiles = Directory.GetFiles(Path.Combine(root, "src", "UltimateManager.Application"), "*.cs", SearchOption.AllDirectories);
