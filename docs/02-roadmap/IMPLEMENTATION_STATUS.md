@@ -13,11 +13,11 @@
 | Extraction de Value Objects purs vers Domain | Présent |
 | Migration des entités métier vers Domain | À faire |
 | Modèle métier Contact sans dépendance SQLite/MAUI | Présent; premier agrégat extrait |
-| Port Application IContactRepository | Présent; signatures limitées au modèle Domain |
+| Port Application IContactRepository | Présent; signatures limitées au modèle Domain |\n| Port Application IContactDeletionRepository | Présent; suppression isolée derrière un contrat sans dépendance SQLite |
 | Modèle de ligne SQLite ContactRow sur la table historique Clients | Présent; colonnes historiques conservées |
-| Adaptateur Infrastructure SqliteContactRepository | Présent pour lectures, création, modification et recherche |
+| Adaptateur Infrastructure SqliteContactRepository | Présent pour lectures, création, modification et recherche |\n| Adaptateur Infrastructure SqliteContactDeletionRepository | Présent; suppression transactionnelle du contact, rendez-vous liés et données dynamiques possédées |
 | Initialiseur de schéma Contacts dans Infrastructure | Présent; conserve la table `Clients` et les colonnes historiques, bootstrap délégué depuis MAUI |
-| Façade MAUI Client compatible avec le port Contact | Partiel; CRUD/recherche et initialisation délégués, suppression reste transitoire |
+| Façade MAUI Client compatible avec les ports Contact | Partiel; CRUD/recherche, initialisation et suppression délégués, orchestration de sauvegarde encore transitoire |
 | Contrat de contexte Workspace dans Application | Présent |
 | Contrat de sélection du Workspace dans Application | Présent |
 | Initialisation SQLite du Workspace dans Infrastructure | Présent; l'adaptateur MAUI ne gère plus que les préférences de sélection |
@@ -38,7 +38,7 @@ Les trois projets de couches existent. Domain contient les Value Objects et le p
 | Façade SQLite Contacts allégée et délégation par responsabilité | Présent dans l'hôte MAUI |
 | Initialisation du schéma Contacts isolée | Présent dans Infrastructure; migrations historiques toujours ad hoc et non versionnées |
 | Repository Contacts isolé (CRUD/recherche et filtrage Workspace) | Adaptateur SQLite déplacé dans Infrastructure; façade Client de compatibilité dans MAUI |
-| Suppression Contacts isolée et transactionnelle | Présent dans l'hôte MAUI |
+| Suppression Contacts isolée et transactionnelle | Adaptateur déplacé dans Infrastructure; façade de compatibilité MAUI conservée |
 | Orchestration de sauvegarde Contacts isolée | Présent dans l'hôte MAUI |
 | Modèles métier et modèles SQLite séparés | Partiel; Contact/ContactRow séparés, Client historique et Meeting restent à migrer |
 | WorkspaceId sur Client et filtrage des opérations principales | Présent |
@@ -80,7 +80,7 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 | Contrat SQLite et coordinateur extraits dans `UltimateManager.Infrastructure.Persistence` | Présent |
 | Contexte local Workspace extrait dans Infrastructure avec conservation du schéma `Workspaces` | Présent et couvert par un test de compatibilité historique |
 | Chemin de base fourni par la composition MAUI (Infrastructure sans dépendance MAUI) | Présent |
-| Services/adaptateurs SQLite métier déplacés dans Infrastructure | À faire; ils résident encore dans l'hôte MAUI |
+| Services/adaptateurs SQLite métier déplacés dans Infrastructure | Partiel; repository, initialiseur de schéma et suppression Contacts sont déplacés, autres adaptateurs encore dans l'hôte MAUI |
 | Connexions indépendantes évitées dans les services extraits | Présent pour les services testés |
 | Transactions multi-écritures | Présent pour plusieurs opérations critiques, à généraliser |
 | Initialisation répartie par responsabilité | Partiel; bootstrap Contacts désormais dans Infrastructure, migrations toujours ad hoc |
