@@ -1,5 +1,6 @@
 using SQLite;
 using UltimateManager.Models;
+using UltimateManager.Domain.ValueObjects;
 
 namespace UltimateManager.Services;
 
@@ -33,11 +34,11 @@ public sealed class SqliteMeetingService : IMeetingService
         DateTime endExclusive,
         CancellationToken cancellationToken = default)
     {
-        if (endExclusive <= startInclusive) throw new ArgumentOutOfRangeException(nameof(endExclusive));
+        var range = MeetingTimeRange.Create(startInclusive, endExclusive);
         await EnsureInitializedAsync(cancellationToken);
         return await _database.ReadAsync(connection => connection.Table<Meeting>()
             .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId &&
-                           item.EndAt > startInclusive && item.StartAt < endExclusive)
+                           item.EndAt > range.Start && item.StartAt < range.End)
             .OrderBy(item => item.StartAt)
             .ToListAsync(), cancellationToken);
     }
@@ -83,8 +84,7 @@ public sealed class SqliteMeetingService : IMeetingService
         ArgumentNullException.ThrowIfNull(meeting);
         if (string.IsNullOrWhiteSpace(meeting.Title))
             throw new ArgumentException("Le titre du rendez-vous est obligatoire.", nameof(meeting));
-        if (meeting.EndAt <= meeting.StartAt)
-            throw new ArgumentException("L’heure de fin doit être postérieure à l’heure de début.", nameof(meeting));
+        _ = MeetingTimeRange.Create(meeting.StartAt, meeting.EndAt);
 
         await EnsureInitializedAsync(cancellationToken);
         var now = DateTime.UtcNow;
