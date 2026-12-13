@@ -22,7 +22,7 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
 
     private readonly ISqliteDatabase _database;
     private readonly IWorkspaceContext _workspaceContext;
-    private readonly IClientBackupService _legacyBackupService;
+    private readonly IClientBackupSnapshotService _clientBackupSnapshotService;
     private readonly IDynamicFieldValueSerializer _valueSerializer;
     private readonly IBackupArchiveWriter _archiveWriter;
     private readonly IBackupAttachmentReader _attachmentReader;
@@ -33,7 +33,7 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
     public CompleteBackupService(
         ISqliteDatabase database,
         IWorkspaceContext workspaceContext,
-        IClientBackupService legacyBackupService,
+        IClientBackupSnapshotService clientBackupSnapshotService,
         IDynamicFieldValueSerializer valueSerializer,
         IBackupArchiveWriter archiveWriter,
         IBackupAttachmentReader attachmentReader,
@@ -46,7 +46,7 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
 
         _database = database;
         _workspaceContext = workspaceContext;
-        _legacyBackupService = legacyBackupService;
+        _clientBackupSnapshotService = clientBackupSnapshotService;
         _valueSerializer = valueSerializer;
         _archiveWriter = archiveWriter;
         _attachmentReader = attachmentReader;
@@ -167,7 +167,7 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
                     token))));
 
             await _archiveWriter.WriteAsync(BackupFilePath, entries, cancellationToken);
-            await _legacyBackupService.RegenerateAsync(snapshot.Clients, cancellationToken);
+            await _clientBackupSnapshotService.RegenerateAsync(snapshot.Clients, cancellationToken);
         }
         finally
         {
