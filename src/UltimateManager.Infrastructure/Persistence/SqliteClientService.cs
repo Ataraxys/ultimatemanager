@@ -13,16 +13,16 @@ public sealed class SqliteClientService : IClientService
     private readonly ISqliteDatabase _database;
     private readonly IWorkspaceContext _workspaceContext;
     private readonly Lazy<Task> _initializationTask;
-    private readonly IClientBackupSnapshotService _backupService;
+    private readonly IAutomaticBackupService _automaticBackupService;
 
     public SqliteClientService(
         ISqliteDatabase database,
         IWorkspaceContext workspaceContext,
-        IClientBackupSnapshotService backupService)
+        IAutomaticBackupService automaticBackupService)
     {
         _database = database;
         _workspaceContext = workspaceContext;
-        _backupService = backupService;
+        _automaticBackupService = automaticBackupService;
         _initializationTask = new Lazy<Task>(InitializeTablesAsync, LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
@@ -53,7 +53,7 @@ public sealed class SqliteClientService : IClientService
         await EnsureInitializedAsync(cancellationToken);
         client.WorkspaceId = _workspaceContext.WorkspaceId;
         await _database.ExecuteWriteAsync(connection => connection.InsertAsync(ClientMapper.ToRow(client)), cancellationToken);
-        await RegenerateBackupAsync(cancellationToken);
+        await QueueAutomaticBackupAsync();
         return client;
     }
 
@@ -192,14 +192,11 @@ public sealed class SqliteClientService : IClientService
             Guid.Empty));
     }
 
-    private async Task RegenerateBackupAsync(CancellationToken cancellationToken)
+    private Task QueueAutomaticBackupAsync()
     {
-        var rows = await _database.ReadAsync(
-            connection => connection.Table<ClientRow>()
-                .Where(client => client.WorkspaceId == _workspaceContext.WorkspaceId)
-                .ToListAsync(),
-            cancellationToken);
-        await _backupService.RegenerateAsync(rows.Select(ClientMapper.ToDomain), cancellationToken);
+        // The SQLite mutation is already committed. Queue the backup as a secondary,
+        // coalesced operation; never regenerate JSON inline in the CRUD request.
+        return _automaticBackupService.SaveAfterChangeAsync(CancellationToken.None);
     }
 
     private static void DeleteTemplateDefinitions(SQLiteConnection connection, Guid templateId)
