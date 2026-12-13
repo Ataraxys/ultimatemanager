@@ -12,6 +12,12 @@ public sealed class AutomaticBackupService(
     ILogger<AutomaticBackupService> logger) : IAutomaticBackupService, IDisposable
 {
     private static readonly TimeSpan QuietPeriod = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan[] RetryDelays =
+    [
+        TimeSpan.FromSeconds(2),
+        TimeSpan.FromSeconds(5)
+    ];
+    private const int MaxAttempts = 3;
     private readonly ICompleteBackupService _completeBackupService = completeBackupService;
     private readonly ILogger<AutomaticBackupService> _logger = logger;
     private readonly object _sync = new();
@@ -40,12 +46,41 @@ public sealed class AutomaticBackupService(
         return Task.CompletedTask;
     }
 
+    private async Task CreateWithRetryAsync(CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; attempt < MaxAttempts; attempt++)
+        {
+            try
+            {
+                await _completeBackupService.CreateAsync(cancellationToken).ConfigureAwait(false);
+                return;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                _logger.LogWarning(
+                    exception,
+                    "Échec de la sauvegarde automatique UltimateManager (tentative {Attempt}/{MaxAttempts}). Nouvelle tentative programmée.",
+                    attempt,
+                    MaxAttempts);
+                await Task.Delay(RetryDelays[attempt - 1], cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        // The final attempt is deliberately not swallowed: the caller logs the
+        // terminal failure, while cancellation still stops the retry sequence.
+        await _completeBackupService.CreateAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     private async Task RunScheduledBackupAsync(CancellationTokenSource scheduled)
     {
         try
         {
             await Task.Delay(QuietPeriod, scheduled.Token).ConfigureAwait(false);
-            await _completeBackupService.CreateAsync(scheduled.Token).ConfigureAwait(false);
+            await CreateWithRetryAsync(scheduled.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (scheduled.IsCancellationRequested)
         {
