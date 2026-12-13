@@ -37,7 +37,7 @@ public sealed class SqliteContactRepository : IContactRepository
     public async Task<Contact> CreateAsync(Contact contact, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(contact);
-        var row = Map(contact withWorkspace(_workspaceContext.WorkspaceId));
+        var row = Map(WithWorkspace(contact, _workspaceContext.WorkspaceId));
         await _database.ExecuteWriteAsync(connection => connection.InsertAsync(row), cancellationToken);
         return Map(row);
     }
@@ -52,7 +52,7 @@ public sealed class SqliteContactRepository : IContactRepository
             if (existing is null || existing.WorkspaceId != _workspaceContext.WorkspaceId)
                 throw new InvalidOperationException("Le contact n’existe pas dans l’espace de travail actif.");
 
-            var candidate = Map(contact withWorkspace(existing.WorkspaceId));
+            var candidate = Map(WithWorkspace(contact, existing.WorkspaceId));
             candidate.CreatedAt = existing.CreatedAt;
             connection.Update(candidate);
             updated = candidate;
@@ -118,7 +118,7 @@ public sealed class SqliteContactRepository : IContactRepository
         };
     }
 
-    private static Contact withWorkspace(Contact source, Guid workspaceId) => new()
+    private static Contact WithWorkspace(Contact source, Guid workspaceId) => new()
     {
         Id = source.Id == Guid.Empty ? Guid.NewGuid() : source.Id,
         WorkspaceId = workspaceId,
