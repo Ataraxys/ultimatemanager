@@ -77,7 +77,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("66_MEETING_CRUD_AND_CONTACT_DETACH", TestMeetingCrudAndContactDetachAsync),
     ("67_MEETING_OBJECT_LOADS_EXISTING_CONTACT_MEETINGS", TestMeetingsObjectLoadsExistingContactMeetingsAsync),
     ("68_LEGACY_TEMPLATE_OWNER_MIGRATES_TO_GENERIC_REFERENCE", TestLegacyTemplateOwnerMigratesToGenericReferenceAsync),
-    ("69_WORKSPACE_CONTEXT_REUSES_EXISTING_SCHEMA", TestWorkspaceContextReusesExistingSchemaAsync)
+    ("69_WORKSPACE_CONTEXT_REUSES_EXISTING_SCHEMA", TestWorkspaceContextReusesExistingSchemaAsync),
+    ("70_DOMAIN_ENUMS_KEEP_SQLITE_NUMERIC_COMPATIBILITY", TestDomainEnumsKeepSqliteNumericCompatibilityAsync)
 };
 
 var failed = 0;
@@ -106,6 +107,56 @@ foreach (var (name, test) in tests)
 
 Console.WriteLine($"RESULT failed={failed}");
 return failed == 0 ? 0 : 1;
+
+static async Task TestDomainEnumsKeepSqliteNumericCompatibilityAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var coordinator = new SQLiteDatabaseCoordinator(Path.Combine(root, "domain-enums.db3"));
+    try
+    {
+        var meeting = new Meeting
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = Guid.NewGuid(),
+            StartAt = DateTime.UtcNow,
+            EndAt = DateTime.UtcNow.AddHours(1),
+            Status = MeetingStatus.Cancelled
+        };
+        var field = new FieldDefinition
+        {
+            Id = Guid.NewGuid(),
+            BlockDefinitionId = Guid.NewGuid(),
+            Label = "Réunions",
+            FieldType = FieldType.Meetings
+        };
+
+        await coordinator.ExecuteWriteAsync(async connection =>
+        {
+            await connection.CreateTableAsync<Meeting>();
+            await connection.CreateTableAsync<FieldDefinition>();
+            await connection.InsertAsync(meeting);
+            await connection.InsertAsync(field);
+        });
+
+        var storedMeetingStatus = await coordinator.ReadAsync(connection =>
+            connection.ExecuteScalarAsync<int>("SELECT Status FROM Meetings WHERE Id = ?", meeting.Id));
+        var storedFieldType = await coordinator.ReadAsync(connection =>
+            connection.ExecuteScalarAsync<int>("SELECT FieldType FROM FieldDefinitions WHERE Id = ?", field.Id));
+
+        Assert(storedMeetingStatus == 2, "MeetingStatus a changé de valeur numérique persistée.");
+        Assert(storedFieldType == 13, "FieldType a changé de valeur numérique persistée.");
+
+        var reloadedMeeting = await coordinator.ReadAsync(connection => connection.FindAsync<Meeting>(meeting.Id));
+        var reloadedField = await coordinator.ReadAsync(connection => connection.FindAsync<FieldDefinition>(field.Id));
+        Assert(reloadedMeeting?.Status == MeetingStatus.Cancelled, "MeetingStatus ne se relit pas depuis SQLite.");
+        Assert(reloadedField?.FieldType == FieldType.Meetings, "FieldType ne se relit pas depuis SQLite.");
+    }
+    finally
+    {
+        try { await coordinator.DisposeAsync(); } catch { }
+        DeleteTemporaryDirectory(root);
+    }
+}
 
 static async Task TestWorkspaceContextReusesExistingSchemaAsync()
 {
