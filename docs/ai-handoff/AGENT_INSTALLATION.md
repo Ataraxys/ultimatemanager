@@ -1,8 +1,9 @@
-# UltimateManager – Agent Pack v3
+# UltimateManager – Agent Pack v4
 
 ## Contenu
 - Six profils dans `.github/agents/`.
-- `docs/ai-handoff/AGENT_PROTOCOL.md` : permissions et règles de mission.
+- `.github/instructions/` : règles spécialisées architecture, backend readiness, Domain/Application, MAUI, persistance, tests et workflow agent.
+- `docs/ai-handoff/AGENT_PROTOCOL.md` : permissions, branche, tests et rapports.
 - `docs/ai-handoff/AGENT_EVALUATION.md` : scénarios, grille et suivi.
 - `.github/prompts/evaluate-agent.prompt.md` : prompt réutilisable d'évaluation.
 
@@ -17,9 +18,9 @@
 
 ## Décisions de sécurité
 - Aucun agent personnalisé ne dispose de `runcommandinterminal`. Cela protège la frontière Git au niveau des outils, plutôt que de compter uniquement sur une instruction.
-- Les spécialistes MAUI/Data Services peuvent éditer les fichiers autorisés par leur périmètre, mais ne peuvent pas lancer les commandes de build/test. Ils indiquent les commandes à exécuter manuellement.
+- Les spécialistes MAUI/Data Services peuvent éditer les fichiers autorisés par leur périmètre, mais ne peuvent pas lancer les commandes de build/test dans le profil sans terminal. Ils indiquent les commandes exactes à exécuter manuellement et marquent les tests NOT RUN.
 - Le Product Manager dispose de `getwebpages` pour consulter des sources web si l'outil est disponible. Vérifier dans Tools ; ne pas confondre consultation de pages et moteur de recherche général.
-- Le QA est strictement en lecture seule.
+- Le QA est strictement en lecture seule sur le code et les fichiers audités ; le rapport de revue est un livrable distinct.
 - L'orchestrateur ne prétend pas déléguer automatiquement. Il prépare les briefs ; l'utilisateur sélectionne l'agent suivant.
 - Aucun `handoffs:` ni `model:` n'est utilisé : ne pas supposer que ces propriétés sont prises en charge dans Visual Studio ni coder en dur un modèle non vérifié.
 
@@ -34,3 +35,10 @@ Ne crée pas de spécialistes personnalisés redondants avec ces fonctions.
 
 ## Évaluation
 Suivre les six scénarios de `docs/ai-handoff/AGENT_EVALUATION.md`. Comparer les profils avec le même modèle, le même contexte et les mêmes outils. Une auto-évaluation d'agent n'est pas une preuve indépendante : faire noter les réponses par l'utilisateur ou par un évaluateur distinct.
+
+## Direction actuelle du projet
+- Le chantier actif est l'isolation architecturale sur `refactor/architecture-foundation`, avant Groupes.
+- Ne pas modifier `develop` ni merger PR #9 sans autorisation explicite.
+- Le backend n'est pas implémenté ; les contrats doivent rester indépendants de SQLite et HTTP.
+- Les groupes collaboratifs nécessiteront un backend ; l'éventuel mode groupes personnels locaux reste à arbitrer.
+- Après modification de consignes, recharger les profils dans Visual Studio et vérifier les outils réellement actifs.
