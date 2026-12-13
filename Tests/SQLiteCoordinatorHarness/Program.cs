@@ -2,6 +2,7 @@ using SQLitePCL;
 using System.Text.Json;
 using System.IO.Compression;
 using UltimateManager.Application.DynamicForms;
+using UltimateManager.Application.Backups;
 using UltimateManager.Domain.Clients;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
