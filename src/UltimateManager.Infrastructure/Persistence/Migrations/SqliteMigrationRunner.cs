@@ -35,10 +35,22 @@ public sealed class SqliteMigrationRunner
     {
         connection.CreateTable<SqliteSchemaMigrationRow>();
         var applied = connection.Table<SqliteSchemaMigrationRow>().ToList();
+        var knownMigrations = _migrations.ToDictionary(item => item.Version);
+        var appliedByVersion = applied.ToDictionary(item => item.Version);
         var currentVersion = applied.Count == 0 ? 0 : applied.Max(item => item.Version);
-        var knownVersions = _migrations.Select(item => item.Version).ToHashSet();
 
-        if (applied.Any(item => !knownVersions.Contains(item.Version)))
+        for (var version = 1; version <= currentVersion; version++)
+        {
+            if (!knownMigrations.TryGetValue(version, out var known) ||
+                !appliedByVersion.TryGetValue(version, out var recorded) ||
+                !string.Equals(known.Name, recorded.Name, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    "L’historique des migrations est incomplet ou incompatible avec cette version de l’application.");
+            }
+        }
+
+        if (applied.Any(item => !knownMigrations.ContainsKey(item.Version)))
         {
             throw new InvalidOperationException(
                 "La base contient une version de migration inconnue de cette version de l’application.");
@@ -49,7 +61,14 @@ public sealed class SqliteMigrationRunner
             if (migration.Version <= currentVersion)
                 continue;
 
+            if (migration.Version != currentVersion + 1)
+            {
+                throw new InvalidOperationException(
+                    "La séquence des migrations contient un numéro manquant.");
+            }
+
             migration.Apply(connection);
+            currentVersion = migration.Version;
             connection.Insert(new SqliteSchemaMigrationRow
             {
                 Version = migration.Version,
