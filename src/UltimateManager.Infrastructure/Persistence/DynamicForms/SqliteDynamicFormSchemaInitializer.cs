@@ -77,15 +77,9 @@ public sealed class SqliteDynamicFormSchemaInitializer
         {
             if (reusableColumnAdded)
             {
-                foreach (var template in connection.Table<DynamicTemplateRow>().ToList())
-                {
-                    if (template.OwnerClientId is not null ||
-                        string.Equals(template.Name, "Fiche client", StringComparison.Ordinal))
-                    {
-                        template.IsReusable = false;
-                        connection.Update(template);
-                    }
-                }
+                connection.Execute(
+                    "UPDATE EntityTemplates SET IsReusable = 0 WHERE OwnerClientId IS NOT NULL OR Name = ?",
+                    "Fiche client");
             }
 
             var records = connection.Table<DynamicRecordRow>()
@@ -94,18 +88,13 @@ public sealed class SqliteDynamicFormSchemaInitializer
 
             foreach (var record in records)
             {
-                var template = connection.Find<DynamicTemplateRow>(record.TemplateId);
-                if (template is null ||
-                    template.WorkspaceId != record.WorkspaceId ||
-                    template.OwnerClientId is not null ||
-                    !string.Equals(template.Name, $"Fiche de {record.ExternalEntityId:N}", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                template.OwnerClientId = record.ExternalEntityId;
-                template.IsReusable = false;
-                connection.Update(template);
+                connection.Execute(
+                    "UPDATE EntityTemplates SET OwnerClientId = ?, IsReusable = 0 " +
+                    "WHERE Id = ? AND WorkspaceId = ? AND OwnerClientId IS NULL AND Name = ?",
+                    record.ExternalEntityId,
+                    record.TemplateId,
+                    record.WorkspaceId,
+                    $"Fiche de {record.ExternalEntityId:N}");
             }
         });
     }
