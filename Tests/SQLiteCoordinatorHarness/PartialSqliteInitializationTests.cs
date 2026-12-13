@@ -35,7 +35,7 @@ public static class PartialSqliteInitializationTests
                 connection.Execute(
                     "INSERT INTO Clients (Id, WorkspaceId, FirstName, LastName, TagsJson, PhoneNumber, Email, Address, " +
                     "PostalCode, City, Country, Comment, CreatedAt, UpdatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
-                    clientId.ToString("D"), workspaceId.ToString("D"), "Ada", "Lovelace", "[\\"vip\\"]",
+                    clientId.ToString("D"), workspaceId.ToString("D"), "Ada", "Lovelace", "[\"vip\"]",
                     "0102030405", "ada@example.test", "Rue historique", "1000", "Bruxelles", "Belgique",
                     "Donnée à préserver", createdAt, createdAt);
             });
@@ -45,7 +45,7 @@ public static class PartialSqliteInitializationTests
             Assert(client is not null, "Le contact historique doit rester lisible après reprise.");
             Assert(client!.WorkspaceId == workspaceId, "Le WorkspaceId déjà présent ne doit pas être remplacé.");
             Assert(client.Identity == "Ada Lovelace", "L'identité manquante doit être reconstruite.");
-            Assert(client.TagsJson == "[\\"vip\\"]", "Les tags existants doivent être conservés.");
+            Assert(client.TagsJson == "[\"vip\"]", "Les tags existants doivent être conservés.");
             Assert(client.Comment == "Donnée à préserver", "Les autres données du contact doivent être conservées.");
 
             var columns = await database.ReadAsync(connection => connection.GetTableInfoAsync("Clients"));
