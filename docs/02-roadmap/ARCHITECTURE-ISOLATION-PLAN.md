@@ -336,3 +336,19 @@ Ne pas contourner ces erreurs en ajoutant des constructeurs de compatibilité da
 - `MauiProgram` ne contient plus l'enregistrement legacy `IDynamicFormService`/`SqliteDynamicFormService`. Les fichiers legacy restent temporairement présents pour les tests qui valident les comportements historiques ; suppression séparée après remplacement de ces tests.
 - La CI sur HEAD `2bc708f` est en cours : le harness et le build Android doivent finir avec succès avant de marquer A terminé.
 - Phases B, C, D et E non terminées. Aucun démarrage du module Groupes.
+
+
+## Mise à jour vérifiée — Phase B, 13/12/2026
+
+HEAD observé : 81e75dbf8e5d49dee2a08bf25bdfde6243c8dc5e sur refactor/architecture-foundation.
+
+L'extraction de la sauvegarde a progressé au-delà du writer ZIP :
+- Le contrat ICompleteBackupSnapshotReader et les DTO de sauvegarde ZIP v3 sont dans Application.
+- SqliteCompleteBackupSnapshotReader dans Infrastructure lit les tables SQLite existantes et mappe les données vers ces DTO, sans importer les anciens modèles Models.DynamicForms.
+- CompleteBackupService et ICompleteBackupService sont désormais dans Application. Le service consomme des ports Application; MAUI ne conserve que la composition DI et le partage interactif.
+- Les adaptateurs ZIP et pièces jointes restent dans Infrastructure; l'écriture atomique, le nettoyage et les fichiers manquants sont couverts par le harness.
+- Le scénario 46 valide la structure ZIP v3 et l'isolation Workspace.
+
+CI workflow 49062165518 : harness SUCCESS (RESULT failed=0; scénarios 16 et 17 NOT_TESTED). Build Android Release IN_PROGRESS au dernier contrôle. Ne pas déclarer la CI complète verte avant sa conclusion.
+
+Phase B reste PARTIELLE : restauration complète indisponible; validation de compatibilité approfondie et audit des effets secondaires du snapshot JSON encore nécessaires. Phases C/D/E restent à exécuter. Aucun démarrage Groupes.
