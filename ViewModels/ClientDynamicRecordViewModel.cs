@@ -824,24 +824,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     public bool HasMeetings => Meetings.Count > 0;
     public ObservableCollection<Meeting> Meetings { get; } = [];
     public Guid MeetingsContactId { get => meetingsContactId; set => SetProperty(ref meetingsContactId, value); }
-    public void OnMeetingsChanged() => OnPropertyChanged(nameof(HasMeetings));
-
-    public bool HasRequiredValue => FieldType switch
-    {
-        FieldType.ShortText or FieldType.LongText or FieldType.Email or FieldType.Url or FieldType.Dropdown or FieldType.Comment =>
-            !string.IsNullOrWhiteSpace(Value),
-        FieldType.Number => decimal.TryParse(Value, NumberStyles.Number, CultureInfo.CurrentCulture, out _) ||
-                            decimal.TryParse(Value, NumberStyles.Number, CultureInfo.InvariantCulture, out _),
-        FieldType.Phone => !string.IsNullOrWhiteSpace(PhoneNumber),
-        FieldType.Address => !string.IsNullOrWhiteSpace(Address) || TryGetCoordinates(out _, out _),
-        FieldType.GeoPoint => TryGetCoordinates(out var lat, out var lon) && lat is >= -90 and <= 90 && lon is >= -180 and <= 180,
-        FieldType.Document => HasDocumentValue,
-        FieldType.Meetings => HasMeetings,
-        FieldType.Date => hasSavedValue,
-        FieldType.Checkbox => true,
-        _ => false
-    };
-    public bool IsDocumentEditing => IsDocument && IsEditing;
+    public void OnMeetingsChanged() => OnPropertyChanged(nameof(HasMeetings));public bool IsDocumentEditing => IsDocument && IsEditing;
     public bool HasMapAction => IsAddress || IsGeoPoint;
     public bool HasPhoneValue => IsPhone && !string.IsNullOrWhiteSpace(PhoneNumber);
     public string DisplayValue => FieldType switch
