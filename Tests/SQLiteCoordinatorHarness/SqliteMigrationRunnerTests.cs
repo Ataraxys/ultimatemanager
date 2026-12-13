@@ -1,0 +1,177 @@
+using SQLite;
+using UltimateManager.Infrastructure.Persistence;
+using UltimateManager.Infrastructure.Persistence.Migrations;
+
+namespace UltimateManager.SQLiteCoordinatorHarness;
+
+public static class SqliteMigrationRunnerTests
+{
+    public static async Task RunnerIsAtomicAndRejectsUnknownLegacySchemasAsync()
+    {
+        await VerifySuccessfulVersioningAndIdempotenceAsync();
+        await VerifyFailureRollsBackSchemaAndVersionAsync();
+        await VerifyUnversionedLegacyDatabaseIsRejectedAsync();
+        await VerifyFutureSchemaVersionIsRejectedAsync();
+        await VerifyMissingMigrationDoesNotAdvanceVersionAsync();
+    }
+
+    private static async Task VerifySuccessfulVersioningAndIdempotenceAsync()
+    {
+        var path = CreateDatabasePath();
+        await using var database = new SQLiteDatabaseCoordinator(path);
+        var runner = new SqliteMigrationRunner(database,
+        [
+            new TestMigration(1, connection => connection.Execute(
+                "CREATE TABLE MigrationOne (Id INTEGER PRIMARY KEY);")),
+            new TestMigration(2, connection => connection.Execute(
+                "CREATE TABLE MigrationTwo (Id INTEGER PRIMARY KEY);"))
+        ]);
+
+        await runner.ApplyPendingAsync();
+        await runner.ApplyPendingAsync();
+
+        var state = await database.ReadAsync(connection => (
+            Version: connection.ExecuteScalar<int>("PRAGMA user_version;"),
+            FirstTable: connection.ExecuteScalar<int>(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'MigrationOne';"),
+            SecondTable: connection.ExecuteScalar<int>(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'MigrationTwo';")));
+        if (state.Version != 2 || state.FirstTable != 1 || state.SecondTable != 1)
+            throw new InvalidOperationException("Le runner n'a pas appliqué les migrations dans l'ordre ou n'est pas idempotent.");
+
+        DeleteDatabaseFiles(path);
+    }
+
+    private static async Task VerifyFailureRollsBackSchemaAndVersionAsync()
+    {
+        var path = CreateDatabasePath();
+        await using var database = new SQLiteDatabaseCoordinator(path);
+        var runner = new SqliteMigrationRunner(database,
+        [
+            new TestMigration(1, connection => connection.Execute(
+                "CREATE TABLE MustRollbackOne (Id INTEGER PRIMARY KEY);")),
+            new TestMigration(2, connection =>
+            {
+                connection.Execute("CREATE TABLE MustRollbackTwo (Id INTEGER PRIMARY KEY);");
+                throw new InvalidOperationException("Échec de migration simulé.");
+            })
+        ]);
+
+        await ExpectFailureAsync(() => runner.ApplyPendingAsync(), "L'échec d'une migration doit être propagé.");
+        var state = await database.ReadAsync(connection => (
+            Version: connection.ExecuteScalar<int>("PRAGMA user_version;"),
+            FirstTable: connection.ExecuteScalar<int>(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'MustRollbackOne';"),
+            SecondTable: connection.ExecuteScalar<int>(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'MustRollbackTwo';")));
+        if (state.Version != 0 || state.FirstTable != 0 || state.SecondTable != 0)
+            throw new InvalidOperationException("Une migration en échec a laissé un schéma ou une version partiellement appliqué.");
+
+        DeleteDatabaseFiles(path);
+    }
+
+    private static async Task VerifyUnversionedLegacyDatabaseIsRejectedAsync()
+    {
+        var path = CreateDatabasePath();
+        await using var database = new SQLiteDatabaseCoordinator(path);
+        await database.ExecuteTransactionAsync(connection =>
+            connection.Execute("CREATE TABLE Clients (Id TEXT PRIMARY KEY);"));
+
+        var runner = new SqliteMigrationRunner(database,
+        [
+            new TestMigration(1, connection => connection.Execute(
+                "CREATE TABLE MustNotRun (Id INTEGER PRIMARY KEY);"))
+        ]);
+        await ExpectFailureAsync(() => runner.ApplyPendingAsync(),
+            "Une base historique non versionnée doit être refusée sans classification.");
+        var state = await database.ReadAsync(connection => (
+            Version: connection.ExecuteScalar<int>("PRAGMA user_version;"),
+            LegacyTable: connection.ExecuteScalar<int>(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Clients';"),
+            NewTable: connection.ExecuteScalar<int>(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'MustNotRun';")));
+        if (state.Version != 0 || state.LegacyTable != 1 || state.NewTable != 0)
+            throw new InvalidOperationException("Le refus d'une base historique a modifié son schéma ou ses données.");
+
+        DeleteDatabaseFiles(path);
+    }
+
+    private static async Task VerifyFutureSchemaVersionIsRejectedAsync()
+    {
+        var path = CreateDatabasePath();
+        await using var database = new SQLiteDatabaseCoordinator(path);
+        await database.ExecuteTransactionAsync(connection =>
+            connection.Execute("PRAGMA user_version = 9;"));
+
+        var runner = new SqliteMigrationRunner(database,
+        [
+            new TestMigration(1, connection => connection.Execute(
+                "CREATE TABLE OlderMigration (Id INTEGER PRIMARY KEY);"))
+        ]);
+        await ExpectFailureAsync(() => runner.ApplyPendingAsync(),
+            "Une base créée par une version plus récente doit être refusée.");
+        var version = await database.ReadAsync(connection => connection.ExecuteScalar<int>("PRAGMA user_version;"));
+        if (version != 9)
+            throw new InvalidOperationException("La version de schéma future a été modifiée.");
+
+        DeleteDatabaseFiles(path);
+    }
+
+    private static async Task VerifyMissingMigrationDoesNotAdvanceVersionAsync()
+    {
+        var path = CreateDatabasePath();
+        await using var database = new SQLiteDatabaseCoordinator(path);
+        var runner = new SqliteMigrationRunner(database,
+        [
+            new TestMigration(1, connection => connection.Execute(
+                "CREATE TABLE BeforeGap (Id INTEGER PRIMARY KEY);")),
+            new TestMigration(3, connection => connection.Execute(
+                "CREATE TABLE AfterGap (Id INTEGER PRIMARY KEY);"))
+        ]);
+
+        await ExpectFailureAsync(() => runner.ApplyPendingAsync(),
+            "Une séquence de migrations avec un trou doit être refusée.");
+        var state = await database.ReadAsync(connection => (
+            Version: connection.ExecuteScalar<int>("PRAGMA user_version;"),
+            FirstTable: connection.ExecuteScalar<int>(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'BeforeGap';")));
+        if (state.Version != 0 || state.FirstTable != 0)
+            throw new InvalidOperationException("Une séquence incomplète a laissé une migration partiellement appliquée.");
+
+        DeleteDatabaseFiles(path);
+    }
+
+    private static async Task ExpectFailureAsync(Func<Task> operation, string message)
+    {
+        try
+        {
+            await operation();
+        }
+        catch (InvalidOperationException)
+        {
+            return;
+        }
+
+        throw new InvalidOperationException(message);
+    }
+
+    private static string CreateDatabasePath()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "UltimateManagerMigrationRunnerTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        return Path.Combine(directory, "runner.db");
+    }
+
+    private static void DeleteDatabaseFiles(string databasePath)
+    {
+        var directory = Path.GetDirectoryName(databasePath);
+        if (directory is not null && Directory.Exists(directory))
+            Directory.Delete(directory, recursive: true);
+    }
+
+    private sealed class TestMigration(int version, Action<SQLiteConnection> apply) : ISqliteMigration
+    {
+        public int Version { get; } = version;
+        public void Up(SQLiteConnection connection) => apply(connection);
+    }
+}
