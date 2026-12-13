@@ -39,7 +39,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("24_CLIENT_CONCURRENT_OPERATIONS", TestClientConcurrentOperationsAsync),
     ("25_CLIENT_REUSE_AFTER_EXCEPTION", TestClientReuseAfterExceptionAsync),
     ("26_CLIENT_NO_INDEPENDENT_CONNECTION", TestClientNoIndependentConnectionAsync),
-    ("27_CLIENT_CRUD_QUEUES_AUTOMATIC_BACKUP", TestClientBackupRegenerationAsync),
+    ("27_CLIENT_CRUD_QUEUES_AUTOMATIC_BACKUP", TestClientCrudQueuesAutomaticBackupAsync),
     ("28_CLIENT_HISTORICAL_DATA", TestClientHistoricalDataAsync),
     ("29_DYNAMIC_FIELD_BATCH_ROLLBACK", TestDynamicFieldBatchRollbackAsync),
     ("30_BLOCK_ADDED_AFTER_RECORD_CREATION_EDITABLE", TestBlockAddedAfterRecordEditableAsync),
@@ -568,7 +568,7 @@ static Task TestClientNoIndependentConnectionAsync()
     return Task.CompletedTask;
 }
 
-static async Task TestClientBackupRegenerationAsync()
+static async Task TestClientCrudQueuesAutomaticBackupAsync()
 {
     await WithClientServiceAsync(async (_, service, backup) =>
     {
