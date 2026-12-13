@@ -652,7 +652,7 @@ static async Task TestClientDraftCreationAtomicAndRemapsValuesAsync()
         using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
         {
             var privateTemplate = raw.Find<EntityTemplate>(created.Record.TemplateId);
-            Assert(privateTemplate is not null && privateTemplate.OwnerClientId == client.Id && !privateTemplate.IsReusable,
+            Assert(privateTemplate is not null && privateTemplate.OwnerEntityId == client.Id && !privateTemplate.IsReusable,
                 "La création doit persister un template privé, distinct du catalogue réutilisable.");
         }
 
@@ -1600,7 +1600,7 @@ static Task TestClientStarterTemplateAddressAndDeleteAsync() => WithDynamicServi
     var record = await service.GetRecordForExternalEntityAsync(clientId)
         ?? throw new InvalidOperationException("Le record du nouveau contact n’a pas été créé.");
 
-    Assert(starterTemplate.Template.OwnerClientId == clientId &&
+    Assert(starterTemplate.Template.OwnerEntityId == clientId &&
            !starterTemplate.Template.IsReusable &&
            record.Record.TemplateId == starterTemplate.Template.Id,
         "La structure de départ doit être privée au contact et référencée par son record.");
@@ -1615,7 +1615,7 @@ static Task TestClientStarterTemplateAddressAndDeleteAsync() => WithDynamicServi
         "Seul le modèle système doit apparaître avant publication explicite d’un modèle privé.");
 
     var savedTemplate = await service.SaveClientTemplateAsync(starterTemplate.Template.Id, "Adresse réutilisable");
-    Assert(savedTemplate.Template.IsReusable && savedTemplate.Template.OwnerClientId is null &&
+    Assert(savedTemplate.Template.IsReusable && savedTemplate.Template.OwnerEntityId is null &&
            (await service.GetTemplatesAsync()).Single(item => item.Template.Id == savedTemplate.Template.Id).Template.Id == savedTemplate.Template.Id,
         "Seule l’action explicite Sauvegarder comme modèle doit publier une copie indépendante.");
 
@@ -2243,7 +2243,7 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAsy
             ?? throw new InvalidOperationException("Le record client a disparu après propagation.");
         var appliedTemplate = await service.GetTemplateAsync(record.Record.TemplateId)
             ?? throw new InvalidOperationException("Le nouveau template privé est introuvable.");
-        Assert(appliedTemplate.Template.OwnerClientId == client.Id && !appliedTemplate.Template.IsSystem,
+        Assert(appliedTemplate.Template.OwnerEntityId == client.Id && !appliedTemplate.Template.IsSystem,
             "La propagation doit conserver un template privé par client.");
         Assert(record.Blocks.SelectMany(item => item.Values).Single().ValueJson == expected,
             "La valeur correspondant au même type et libellé doit être conservée.");
@@ -2549,7 +2549,7 @@ static Task TestMissingClientRecordCreatesClientTemplateAsync() => WithDynamicSe
     var clientTemplate = await service.EnsureClientTemplateAsync(clientId, sourceTemplate.Template.Id);
     var record = await service.GetRecordForExternalEntityAsync(clientId);
 
-    Assert(clientTemplate.Template.OwnerClientId == clientId,
+    Assert(clientTemplate.Template.OwnerEntityId == clientId,
         "Le template créé doit être propre au client.");
     Assert(record is not null && record.Record.TemplateId == clientTemplate.Template.Id,
         "L’enregistrement client doit pointer vers le template créé.");
@@ -2573,7 +2573,7 @@ static Task TestConcurrentClientTemplateCreationSingleRecordAsync() => WithDynam
     using var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3"));
     Assert(raw.Table<EntityRecord>().Count(item => item.ExternalEntityId == clientId) == 1,
         "Les appels concurrents ont créé plusieurs records pour le même client.");
-    Assert(raw.Table<EntityTemplate>().Count(item => item.OwnerClientId == clientId) == 1,
+    Assert(raw.Table<EntityTemplate>().Count(item => item.OwnerEntityId == clientId) == 1,
         "Les appels concurrents ont créé plusieurs templates privés pour le même client.");
 });
 
