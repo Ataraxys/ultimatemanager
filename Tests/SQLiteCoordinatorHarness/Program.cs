@@ -1759,14 +1759,7 @@ static async Task TestCompleteBackupFailureCleansTempAsync()
         }
 
         coordinator = CreateTestCoordinator(root);
-        service = new CompleteBackupService(
-            coordinator,
-            new WorkspaceContextStub(workspaceId),
-            new ClientBackupStub(),
-            new DynamicFieldValueSerializer(),
-            new UltimateManager.Infrastructure.Backups.ZipBackupArchiveWriter(),
-            new UltimateManager.Infrastructure.Backups.LocalBackupAttachmentReader(),
-            Path.Combine(root, "UltimateManager-backup.zip"));
+        service = CreateCompleteBackupService(coordinator, workspaceId, Path.Combine(root, "UltimateManager-backup.zip"));
         await AssertThrowsAsync<FileNotFoundException>(() => service.CreateAsync());
         Assert(!File.Exists(service.BackupFilePath + ".tmp"), "Un échec de backup a laissé un ZIP temporaire.");
         Assert(!File.Exists(service.BackupFilePath), "Un backup final ne doit pas être publié après échec.");
@@ -1992,14 +1985,7 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
         await File.WriteAllBytesAsync(foreignAttachmentPath, foreignAttachmentContent);
 
         coordinator = CreateTestCoordinator(root);
-        service = new CompleteBackupService(
-            coordinator,
-            new WorkspaceContextStub(activeWorkspaceId),
-            new ClientBackupStub(),
-            new DynamicFieldValueSerializer(),
-            new UltimateManager.Infrastructure.Backups.ZipBackupArchiveWriter(),
-            new UltimateManager.Infrastructure.Backups.LocalBackupAttachmentReader(),
-            Path.Combine(root, "UltimateManager-backup.zip"));
+        service = CreateCompleteBackupService(coordinator, activeWorkspaceId, Path.Combine(root, "UltimateManager-backup.zip"));
         await service.CreateAsync();
 
         Assert(File.Exists(service.BackupFilePath), "L'archive ZIP n'a pas été créée.");
@@ -3360,14 +3346,7 @@ static async Task TestCompleteBackupRestoreFailsClosedAsync()
         SeedBackupDatabase(databasePath);
         var before = CaptureBackupDatabase(databasePath);
         coordinator = CreateTestCoordinator(root);
-        service = new CompleteBackupService(
-            coordinator,
-            new WorkspaceContextStub(Guid.NewGuid()),
-            new ClientBackupStub(),
-            new DynamicFieldValueSerializer(),
-            new UltimateManager.Infrastructure.Backups.ZipBackupArchiveWriter(),
-            new UltimateManager.Infrastructure.Backups.LocalBackupAttachmentReader(),
-            Path.Combine(root, "UltimateManager-backup.zip"));
+        service = CreateCompleteBackupService(coordinator, Guid.NewGuid(), Path.Combine(root, "UltimateManager-backup.zip"));
 
         var failure = await CaptureExceptionAsync(async () => { _ = await service.PickAndRestoreAsync(); });
         Assert(failure is NotSupportedException, $"NotSupportedException attendue, obtenu {failure.GetType().Name}.");
@@ -3663,6 +3642,27 @@ static SQLiteDatabaseCoordinator CreateTestCoordinator(string root)
     var coordinator = new SQLiteDatabaseCoordinator(Path.Combine(root, "ultimate-manager.db3"));
     TestCoordinatorRegistry.Add(coordinator);
     return coordinator;
+}
+
+static CompleteBackupService CreateCompleteBackupService(
+    SQLiteDatabaseCoordinator coordinator,
+    Guid workspaceId,
+    string backupFilePath)
+{
+    var workspaceContext = new WorkspaceContextStub(workspaceId);
+    var snapshotReader = new UltimateManager.Infrastructure.Backups.SqliteCompleteBackupSnapshotReader(
+        coordinator,
+        workspaceContext,
+        new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormSchemaInitializer(
+            coordinator,
+            workspaceContext));
+    return new CompleteBackupService(
+        snapshotReader,
+        new ClientBackupStub(),
+        new DynamicFieldValueSerializer(),
+        new UltimateManager.Infrastructure.Backups.ZipBackupArchiveWriter(),
+        new UltimateManager.Infrastructure.Backups.LocalBackupAttachmentReader(),
+        backupFilePath);
 }
 
 static void DeleteTemporaryDirectory(string path)
