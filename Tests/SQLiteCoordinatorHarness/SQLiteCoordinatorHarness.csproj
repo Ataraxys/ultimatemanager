@@ -42,6 +42,8 @@
 	<Compile Include="..\..\Models\DynamicForms\DynamicFormModels.cs" Link="Production\DynamicFormModels.cs" />
 	<Compile Include="..\..\Models\DynamicForms\DynamicFormAggregates.cs" Link="Production\DynamicFormAggregates.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\Workspaces\IWorkspaceContext.cs" Link="Production\IWorkspaceContext.cs" />
+	<Compile Include="..\..\src\UltimateManager.Application\Workspaces\IWorkspaceSettings.cs" Link="Production\IWorkspaceSettings.cs" />
+	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\LocalWorkspaceContext.cs" Link="Production\LocalWorkspaceContext.cs" />
 	<Compile Include="..\..\Services\IDynamicFormService.cs" Link="Production\IDynamicFormService.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\Backups\IAutomaticBackupService.cs" Link="Production\IAutomaticBackupService.cs" />
 	<Compile Include="..\..\Services\AutomaticBackupService.cs" Link="Production\AutomaticBackupService.cs" />
