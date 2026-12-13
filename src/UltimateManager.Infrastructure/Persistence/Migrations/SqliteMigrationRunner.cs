@@ -17,9 +17,11 @@ public sealed class SqliteMigrationRunner
         _database = database ?? throw new ArgumentNullException(nameof(database));
         ArgumentNullException.ThrowIfNull(migrations);
 
-        var ordered = migrations.OrderBy(migration => migration.Version).ToArray();
-        if (ordered.Any(migration => migration is null))
+        var registered = migrations.ToArray();
+        if (registered.Any(migration => migration is null))
             throw new ArgumentException("La liste des migrations ne peut pas contenir de valeur nulle.", nameof(migrations));
+
+        var ordered = registered.OrderBy(migration => migration.Version).ToArray();
         if (ordered.Any(migration => migration.Version <= 0))
             throw new ArgumentException("Les versions de migration doivent être strictement positives.", nameof(migrations));
         if (ordered.Select(migration => migration.Version).Distinct().Count() != ordered.Length)
