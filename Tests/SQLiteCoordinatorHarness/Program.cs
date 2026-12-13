@@ -747,9 +747,9 @@ static async Task TestClientBackupPreservesRawLegacyTagsJsonAsync()
 {
     await WithClientServiceAsync(async (path, service, backup) =>
     {
-        _ = await service.GetAllAsync();
+        var seed = await service.CreateAsync(CreateClient("Seed", "Contact"));
         var legacy = CreateClient("Legacy", "Contact");
-        legacy.WorkspaceId = Guid.Empty;
+        legacy.WorkspaceId = seed.WorkspaceId;
         legacy.TagsJson = "{malformed legacy json";
         using (var raw = new SQLite.SQLiteConnection(path))
         {
