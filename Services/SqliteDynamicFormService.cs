@@ -7,7 +7,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 {
     private readonly ISqliteDatabase _database;
     private readonly IWorkspaceContext _workspaceContext;
-    private readonly SqliteTemplateReader _templateReader;
+    private readonly SqliteDynamicFormQueryService _queryService;
     private readonly SqliteDynamicFormInitializer _initializer;
     private readonly SqliteDynamicFormStructureService _structureService;
     private readonly SqliteDynamicFormRecordService _recordService;
@@ -18,42 +18,21 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
     {
         _database = database;
         _workspaceContext = workspaceContext;
-        _templateReader = new SqliteTemplateReader(database, workspaceContext);
+        _queryService = new SqliteDynamicFormQueryService(database, workspaceContext, EnsureInitializedAsync);
         _initializer = new SqliteDynamicFormInitializer(database);
         _initializationTask = _initializer.InitializeAsync();
         _structureService = new SqliteDynamicFormStructureService(database, workspaceContext, EnsureInitializedAsync, GetTemplateAsync);
-        _templateService = new SqliteDynamicFormTemplateService(database, workspaceContext, EnsureInitializedAsync, GetTemplateAsync, LoadTemplateAsync);
+        _templateService = new SqliteDynamicFormTemplateService(database, workspaceContext, EnsureInitializedAsync, GetTemplateAsync, _queryService.LoadTemplateAsync);
         _recordService = new SqliteDynamicFormRecordService(database, workspaceContext, EnsureInitializedAsync, GetTemplateAsync);
     }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
-    public async Task<IReadOnlyList<TemplateDefinition>> GetTemplatesAsync(CancellationToken cancellationToken = default)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        var templates = await _database.ReadAsync(connection => connection.Table<EntityTemplate>()
-            .Where(template => template.WorkspaceId == _workspaceContext.WorkspaceId &&
-                               (template.IsReusable || template.IsSystem) &&
-                               template.OwnerEntityId == null)
-            .OrderBy(template => template.Name)
-            .ToListAsync(), cancellationToken);
-        var result = new List<TemplateDefinition>(templates.Count);
-        foreach (var template in templates)
-        {
-            result.Add(await LoadTemplateAsync(template, cancellationToken));
-        }
+    public Task<IReadOnlyList<TemplateDefinition>> GetTemplatesAsync(CancellationToken cancellationToken = default) =>
+        _queryService.GetTemplatesAsync(cancellationToken);
 
-        return result;
-    }
-
-    public async Task<TemplateDefinition?> GetTemplateAsync(Guid templateId, CancellationToken cancellationToken = default)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        var template = await _database.ReadAsync(connection => connection.FindAsync<EntityTemplate>(templateId), cancellationToken);
-        return template is null || template.WorkspaceId != _workspaceContext.WorkspaceId
-            ? null
-            : await LoadTemplateAsync(template, cancellationToken);
-    }
+    public Task<TemplateDefinition?> GetTemplateAsync(Guid templateId, CancellationToken cancellationToken = default) =>
+        _queryService.GetTemplateAsync(templateId, cancellationToken);
 
     public Task<TemplateDefinition> CloneTemplateAsync(Guid sourceTemplateId, string name, CancellationToken cancellationToken = default) =>
         _templateService.CloneTemplateAsync(sourceTemplateId, name, cancellationToken);
@@ -115,9 +94,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
     public Task<EntityRecordModel?> GetRecordAsync(Guid recordId, CancellationToken cancellationToken = default) =>
         _recordService.GetRecordAsync(recordId, cancellationToken);
-
-    private Task<TemplateDefinition> LoadTemplateAsync(EntityTemplate template, CancellationToken cancellationToken) =>
-        _templateReader.LoadAsync(template, cancellationToken);
 
     internal async Task EnsureInitializedAsync(CancellationToken cancellationToken)
     {
