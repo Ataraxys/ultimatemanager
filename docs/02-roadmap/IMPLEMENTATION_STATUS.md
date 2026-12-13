@@ -259,3 +259,36 @@ Cette section remplace les statuts CI historiques ci-dessus lorsqu'ils se contre
 - CI sur le HEAD 81e75db, workflow 49062165518 : harness SUCCESS, RESULT failed=0; les scénarios 16 et 17 restent explicitement NOT_TESTED (injection d'échec fermeture/libération). Build Android Release encore IN_PROGRESS au dernier contrôle.
 - Phase B reste partielle : restauration complète toujours désactivée; les contrôles de compatibilité supplémentaires et le découplage des derniers effets secondaires de snapshot restent à examiner.
 - Phases C, D et E non terminées. Aucun code Groupes, aucun changement sur develop, PR #9 non mergée.
+
+## Rapport de progression — 13/12/2026
+
+Référence de suivi : branche `refactor/architecture-foundation`, HEAD `1f99a760f7ff9918d7dfdc24aeb2489b5f57e256`.
+Les pourcentages ci-dessous sont des estimations d'avancement du chantier d'isolation avant Groupes, calculées sur les livrables et critères de sortie (et non sur le nombre de commits).
+
+| Phase | Avancement estimé | État |
+|---|---:|---|
+| A — Isolation DynamicForms | 95 % | Implémentation migrée; CI précédente verte, confirmation sur le HEAD courant en cours |
+| B — Sauvegardes et fichiers | 60 % | Extraction des ports/adaptateurs et écriture atomique; restauration complète et découplage final à traiter |
+| C — Composition et Presentation | 35 % | Plusieurs Service Locators retirés; inventaire/extraction Presentation incomplets |
+| D — Migrations SQLite versionnées | 15 % | Inventaire des migrations effectué; runner versionné et fixtures historiques à construire |
+| E — Validation globale | 25 % | Harness et CI actifs; validations appareil, scénarios non testés et audits finaux manquants |
+| **Global — phases A à E** | **46 %** | Moyenne indicative des cinq phases, sans pondération |
+
+### Dernière tranche réalisée
+- Réordonnancement de `CompleteBackupService.CreateAsync` : la régénération du snapshot JSON précède désormais la publication atomique du ZIP.
+- Le stub `ClientBackupStub` permet de simuler une exception pendant la régénération.
+- Ajout du scénario `82_COMPLETE_BACKUP_SNAPSHOT_FAILURE_PREVENTS_ARCHIVE_PUBLICATION`, qui vérifie qu'aucune archive finale ni temporaire n'est publiée si le snapshot échoue.
+- Commits de la tranche : `1794c82`, `399c081`, `1f99a76`.
+
+### Validation
+- Run #763 : harness SQLite/DynamicForms SUCCESS et build Android SUCCESS sur le commit précédent.
+- Run #764 (push) et #765 (pull request), sur le HEAD indiqué : en cours au dernier contrôle. Le nouveau scénario 82 n'est donc pas encore déclaré validé.
+- Aucun test sur appareil réel n'est déclaré effectué dans cette tranche.
+
+### Prochaines priorités
+1. Faire passer le run CI du nouveau scénario 82 et corriger toute régression.
+2. Découpler proprement la régénération du snapshot JSON des opérations CRUD SQLite : aucune erreur secondaire ne doit faire annoncer un échec après commit.
+3. Couvrir les échecs et la reprise des snapshots sans masquer les erreurs.
+4. Terminer l'isolation des services fichiers/partage et traiter la restauration complète.
+5. Reprendre C, D et E; ne pas démarrer Groupes avant les critères de sortie.
+
