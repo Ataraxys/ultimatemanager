@@ -64,7 +64,8 @@ public async Task<TemplateDefinition> EnsureClientTemplateAsync(
         {
             Id = Guid.NewGuid(),
             WorkspaceId = _workspaceContext.WorkspaceId,
-            OwnerClientId = externalEntityId,
+            OwnerEntityId = externalEntityId,
+            OwnerEntityType = "Client",
             IsReusable = false,
             Name = $"Fiche de {externalEntityId:N}",
             EntityType = source?.Template.EntityType ?? "Client",
@@ -214,9 +215,10 @@ private async Task EnsureExistingRecordTemplateAsync(
             {
                 Id = currentRecord.TemplateId,
                 WorkspaceId = currentRecord.WorkspaceId,
-                OwnerClientId = currentRecord.ExternalEntityId == Guid.Empty
+                OwnerEntityId = currentRecord.ExternalEntityId == Guid.Empty
                     ? null
                     : currentRecord.ExternalEntityId,
+                OwnerEntityType = currentRecord.ExternalEntityId == Guid.Empty ? string.Empty : "Client",
                 IsReusable = false,
                 Name = $"Fiche de {currentRecord.ExternalEntityId:N}",
                 EntityType = string.IsNullOrWhiteSpace(currentRecord.EntityType)
@@ -255,7 +257,8 @@ public async Task<EntityRecordModel> CreateClientWithDraftAsync(
         {
             Id = Guid.NewGuid(),
             WorkspaceId = _workspaceContext.WorkspaceId,
-            OwnerClientId = client.Id,
+            OwnerEntityId = client.Id,
+            OwnerEntityType = "Client",
             IsReusable = false,
             Name = $"Fiche de {client.Id:N}",
             EntityType = string.IsNullOrWhiteSpace(draft.Template.EntityType) ? "Client" : draft.Template.EntityType,
@@ -349,7 +352,7 @@ public async Task<TemplateDefinition> SaveClientTemplateAsync(
 
         var source = await _getTemplate(clientTemplateId, cancellationToken)
             ?? throw new InvalidOperationException("La structure du contact n’existe pas dans cet espace de travail.");
-        if (source.Template.OwnerClientId is null)
+        if (source.Template.OwnerEntityId is null || source.Template.OwnerEntityType != "Client")
         {
             throw new InvalidOperationException("Seule la structure privée d’un contact peut être sauvegardée comme modèle.");
         }
@@ -359,7 +362,8 @@ public async Task<TemplateDefinition> SaveClientTemplateAsync(
         {
             Id = Guid.NewGuid(),
             WorkspaceId = _workspaceContext.WorkspaceId,
-            OwnerClientId = null,
+            OwnerEntityId = null,
+            OwnerEntityType = string.Empty,
             IsReusable = true,
             Name = name.Trim(),
             EntityType = source.Template.EntityType,
@@ -417,7 +421,7 @@ private async Task<int> ApplyTemplateToClientsCoreAsync(
     {
         var source = await _getTemplate(templateId, cancellationToken)
             ?? throw new InvalidOperationException("Le modèle sélectionné est introuvable.");
-        if (source.Template.OwnerClientId is not null)
+        if (source.Template.OwnerEntityId is not null)
             throw new InvalidOperationException("Seuls les modèles réutilisables peuvent être propagés.");
         if (!string.Equals(source.Template.EntityType, "Client", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Seuls les modèles de type Client peuvent être propagés aux clients.");
@@ -494,7 +498,7 @@ private async Task<int> ApplyTemplateToClientsCoreAsync(
                     .ToDictionary(item => item.Key, item => item.ValueJson);
 
                 var now = DateTime.UtcNow;
-                var replacement = new EntityTemplate { Id = Guid.NewGuid(), WorkspaceId = _workspaceContext.WorkspaceId, OwnerClientId = record.ExternalEntityId, IsReusable = false, Name = $"Fiche de {record.ExternalEntityId:N}", EntityType = source.Template.EntityType, CreatedAt = now, UpdatedAt = now };
+                var replacement = new EntityTemplate { Id = Guid.NewGuid(), WorkspaceId = _workspaceContext.WorkspaceId, OwnerEntityId = record.ExternalEntityId, OwnerEntityType = "Client", IsReusable = false, Name = $"Fiche de {record.ExternalEntityId:N}", EntityType = source.Template.EntityType, CreatedAt = now, UpdatedAt = now };
                 connection.Insert(replacement);
                 foreach (var sourceBlock in source.Blocks.OrderBy(item => item.Block.DisplayOrder))
                 {
@@ -556,7 +560,7 @@ private async Task<int> ApplyTemplateToClientsCoreAsync(
                 record.EntityType = replacement.EntityType;
                 record.UpdatedAt = now;
                 connection.Update(record);
-                if (oldTemplate.OwnerClientId is not null &&
+                if (oldTemplate.OwnerEntityId is not null && oldTemplate.OwnerEntityType == "Client" &&
                     !connection.Table<EntityRecord>().Any(item => item.TemplateId == oldTemplate.Id))
                 {
                     DeleteTemplateDefinitions(connection, oldTemplate.Id);
