@@ -20,7 +20,7 @@
 | Adaptateur Infrastructure SqliteContactRepository | Présent pour lectures, création, modification et recherche |
 | Adaptateur Infrastructure SqliteContactDeletionRepository | Présent; suppression transactionnelle du contact, rendez-vous liés et données dynamiques possédées |
 | Adaptateur Infrastructure SqliteContactBackupRepository | Présent; lecture du snapshot Workspace et conservation sans normalisation du TagsJson historique |
-| Initialiseur de schéma Contacts dans Infrastructure | Présent; conserve la table `Clients` et les colonnes historiques, bootstrap délégué depuis MAUI |
+| Initialiseur de schéma Contacts dans Infrastructure | Présent; conserve la table `Clients` et les colonnes historiques, exécuté via le gestionnaire versionné |
 | Façade MAUI Client compatible avec les ports Contact | Partiel; CRUD/recherche, initialisation et suppression délégués, orchestration de sauvegarde encore transitoire |
 | Contrat de contexte Workspace dans Application | Présent |
 | Contrat de sélection du Workspace dans Application | Présent |
@@ -40,7 +40,7 @@ Les trois projets de couches existent. Domain contient les Value Objects et le p
 |---|---|
 | CRUD Contacts/Clients | Présent |
 | Façade SQLite Contacts allégée et délégation par responsabilité | Présent dans l'hôte MAUI |
-| Initialisation du schéma Contacts isolée | Présent dans Infrastructure; migrations historiques toujours ad hoc et non versionnées |
+| Initialisation du schéma Contacts isolée | Présent dans Infrastructure; migration initiale Contacts versionnée et transactionnelle |
 | Repository Contacts isolé (CRUD/recherche et filtrage Workspace) | Adaptateur SQLite déplacé dans Infrastructure; façade Client de compatibilité dans MAUI |
 | Suppression Contacts isolée et transactionnelle | Adaptateur déplacé dans Infrastructure; façade de compatibilité MAUI conservée |
 | Orchestration de sauvegarde Contacts isolée | Présente dans MAUI comme orchestration; lecture SQLite déplacée dans Infrastructure, mapping legacy conservé |
@@ -87,8 +87,10 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 | Services/adaptateurs SQLite métier déplacés dans Infrastructure | Partiel; repository, initialiseur de schéma, suppression et lecture de sauvegarde Contacts sont déplacés, autres adaptateurs encore dans l'hôte MAUI |
 | Connexions indépendantes évitées dans les services extraits | Présent pour les services testés |
 | Transactions multi-écritures | Présent pour plusieurs opérations critiques, à généraliser |
-| Initialisation répartie par responsabilité | Partiel; bootstrap Contacts désormais dans Infrastructure, migrations toujours ad hoc |
-| Migrations versionnées et journalisées | À faire; migrations ad hoc actuelles |
+| Initialisation répartie par responsabilité | Partiel; bootstrap Contacts passe par le runner versionné, Dynamic Forms et Workspace conservent leurs migrations ad hoc |
+| Contrat de migration SQLite et runner transactionnel | Présent dans Infrastructure; historique `SchemaMigrations`, ordre contigu et versions inconnues refusées |
+| Migration initiale Contacts versionnée | Présent; mise à niveau additive de `Clients`, schéma et historique enregistrés dans la même transaction |
+| Migration versionnée de Dynamic Forms et Workspace | À faire; leurs évolutions de schéma restent ad hoc |
 | Clés étrangères explicites et contraintes d’intégrité | À faire |
 | Suppression logique et métadonnées de synchronisation | À faire |
 | Sauvegarde JSON historique des contacts | Présent |
@@ -104,12 +106,13 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 | Tests de concurrence, rollback et isolation | Présent dans le harness |
 | Tests de régression Contacts, fiches, agenda et templates | Présent dans le harness |
 | Migration de l’ancien propriétaire de template | Présent, test dédié |
+| Tests du runner SQLite (idempotence, historique, rollback) | Scénarios ajoutés au harness; exécution non confirmée |
 | Tests unitaires via framework standard | À faire |
 | Tests d’intégration organisés par adaptateur | À faire |
 | Builds Android/iOS automatisés sur la branche de refactorisation | À faire |
 | Validation sur appareil Android réel | À faire |
 
-Dernière exécution du harness après ajout du test de migration générique : **68 PASS, 0 FAIL, 2 NOT_TESTED**. Les deux scénarios non testés sont l’injection d’échecs artificiels pendant la fermeture et la libération interne du coordinateur, faute de seam de test.
+Dernière exécution historique connue : **68 PASS, 0 FAIL, 2 NOT_TESTED**. Ce résultat précède les scénarios de migration ajoutés depuis; aucun résultat d’exécution récent n’est disponible. Les deux scénarios historiquement non testés concernent l’injection d’échecs pendant la fermeture et la libération interne du coordinateur.
 
 ## Collaboration et fonctionnalités futures
 
@@ -143,7 +146,7 @@ Le chat est prévu comme un module avec historique durable, pagination, auteur, 
 ## Ordre de travail retenu
 
 1. Terminer l’audit des dépendances métier et des responsabilités SQLite.
-2. Introduire un vrai gestionnaire de migrations versionnées et des tests de migration depuis les schémas historiques.
+2. Étendre le gestionnaire de migrations versionnées à Dynamic Forms et Workspace, puis ajouter des tests de migration depuis les schémas historiques.
 3. Stabiliser les contrats génériques du moteur dynamique et les contrats spécialisés Contacts.
 4. Déplacer les modèles de persistance puis les adaptateurs SQLite métier vers Infrastructure; le coordinateur, le contexte local Workspace et le bootstrap du schéma Contacts sont extraits; les ports de contexte et de sélection sont dans Application.
 5. Introduire les ports et cas d’utilisation Application, puis migrer les ViewModels.
