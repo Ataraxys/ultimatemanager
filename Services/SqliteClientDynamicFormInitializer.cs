@@ -61,7 +61,7 @@ internal sealed class SqliteClientDynamicFormInitializer
             {
                 var template = connection.Find<EntityTemplate>(record.TemplateId);
                 if (template is null || template.WorkspaceId != record.WorkspaceId ||
-                    template.OwnerClientId is not null ||
+                    template.OwnerEntityId is not null ||
                     template.Name != $"Fiche de {record.ExternalEntityId:N}")
                 {
                     continue;
