@@ -23,7 +23,7 @@ jobs:
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 10.0.403
 
       - name: Run regression harness
         run: dotnet run --configuration Release --project Tests/SQLiteCoordinatorHarness/SQLiteCoordinatorHarness.csproj
@@ -38,7 +38,7 @@ jobs:
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 10.0.403
 
       - name: Set up Java
         uses: actions/setup-java@v4
