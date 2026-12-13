@@ -1,91 +1,73 @@
-# UltimateManager — AI Session State
+# UltimateManager — état de session courant
 
-Last updated: 2026-11-25
+Dernière mise à jour : 13/12/2026
 
-## Mission active — MAUI data stabilization, direct integration workflow
+> Ce fichier remplace les anciennes autorisations de mission historiques. Les missions de novembre 2026 et leurs branches/PR ne sont plus des autorisations actives.
 
-- Responsible agent: **MAUI Developer** (implementation agent, not `@qa-reviewer`).
-- Mission: `docs/ai-handoff/outbox/20261125_MISSION-MAUI-DATA-STABILIZATION-INTEGRATE-DEVELOP.md`.
-- The owner explicitly authorized the MAUI Developer to work directly on the existing branch `integration/reconcile-feature-branches`, commit implementation changes there, and integrate PR #5 into `develop` when the delivery criteria are met.
-- No separate implementation branch is authorized or required.
-- Known starting PR head before publishing this mission: `b59b6352bb2c473a1da84a1e62d7ca564a2f4e18`.
-- Mission publication commit: `aea2fce96cca1f96647e2a8c4fef70520ddb20a1`. Refresh the branch and use its actual latest HEAD before coding.
-- PR #5: https://github.com/Ataraxys/ultimatemanager/pull/5 — base `develop`, head `integration/reconcile-feature-branches`.
-- Scope: implement applicable P1/P2 findings from the Copilot QA report (Workspace isolation, client deletion/cascades, SQLite coordinator adoption, template switching and cancellation, atomic dynamic operations, safe migrations, backup consistency/performance), preserve all product UX rules, add regression tests using temporary databases, and run available Android builds.
-- Conditional integration authorization: after all P1 findings are fixed, essential tests pass, migrations are safe, and the complete PR diff is checked, merge PR #5 into `develop` using a normal merge commit. No direct push to `develop`. If criteria are not met, leave PR #5 open and report exact blockers.
-- No new audit cycle. The MAUI Developer owns implementation through delivery. No handoff to another agent for implementation.
-- Required report: unique `.txt` in `docs/ai-handoff/inbox/` on a report-only `ai-handoff/report-data-stabilization` branch based on refreshed `develop`, per `AGENT_PROTOCOL.md`.
-- Mission file was published on the integration branch in commit `aea2fce96cca1f96647e2a8c4fef70520ddb20a1`.
+## Mission active — isolation architecturale avant Groupes
 
-## Current implementation status — committed and pushed, integration pending
+- Branche autorisée : `refactor/architecture-foundation`.
+- HEAD connu avant cette mise à jour documentaire : `444e840a8f632ef64649b41d59cfe7a228442683`. Toujours vérifier le HEAD courant avant de commencer.
+- PR #9 : https://github.com/Ataraxys/ultimatemanager/pull/9 — brouillon, ne pas merger sans autorisation explicite.
+- `develop` ne doit pas être modifiée.
+- Objectif : terminer l'isolation des services et ViewModels, stabiliser les contrats Application, les adaptateurs et le harness, puis seulement réévaluer l'entrée dans le module Groupes.
+- Lire `docs/02-roadmap/ARCHITECTURE-ISOLATION-PLAN.md`, `IMPLEMENTATION_STATUS.md`, `docs/01-architecture/ARCHITECTURE_TARGET.md` et `DECISIONS.md` avant tout travail transversal.
 
-- Starting implementation HEAD: `729d77eecd9a1662676eb33f172b38e8e51a74d0` on `integration/reconcile-feature-branches`; at last fetch, `origin/develop` was `47b6dbf615cd62cdb9c5c0be018dda60310c826d` and integration was 22 commits ahead, 0 behind. Re-fetch before report-only publication.
-- Application changes are committed and pushed on `integration/reconcile-feature-branches` as `b5d9b4fda4f7d9d819c6fed198b1fb9c770006ff` (`fix: stabilize workspace-scoped client data`). The remote integration ref was verified to match this SHA. The pre-existing user change to `.github/copilot-instructions.md` was deliberately excluded and remains uncommitted locally.
-- The commit covers Workspace-scoped client data, coordinator-backed persistence, transactional client deletion/dynamic operations, Workspace-filtered backups, old Client-schema migration, and temporary client draft/template selection.
-- New temporary-database harness coverage added for atomic draft persistence/remapping, template A→B transfer and cancellation, Workspace isolation/client cascades, historical Client migration/idempotence, ZIP backup Workspace scope/temp cleanup, the `ClientEditViewModel.SaveAsync` creation path, dynamic block/field deletion cascades, and backup temp cleanup after missing attachment failure.
-- Latest verified harness: `dotnet run --project Tests/SQLiteCoordinatorHarness/SQLiteCoordinatorHarness.csproj -c Debug` — 49 PASS, 2 NOT_TESTED, 0 FAIL. The NOT_TESTED cases are close/release failure injection; the coordinator has no test seam for those paths.
-- Latest verified builds: `dotnet build UltimateManager.slnx -c Debug --no-restore` PASS (30 warnings; first parallel attempt failed/was interrupted, isolated rerun passed); `dotnet build UltimateManager.csproj -f net10.0-android -c Debug --no-restore` PASS; Android Release equivalent PASS. `git diff --check` on the local diff PASS. Manual UI/device test NOT RUN.
-- A review found and fixed a blocking `IsBusy` double-check: new-client `SaveAsync` now delegates before acquiring the edit path's busy flag. The regression test confirms exactly one atomic create and reload with the returned persisted TemplateId.
-- Current PR diff baseline was 85 files and 22 commits ahead of `develop`. A whole-PR `git diff --check origin/develop...HEAD` reports existing trailing whitespace in `docs/ai-handoff/outbox/20261124_MISSION-PR5-REVUE-COMPLETE-82-FICHIERS.md`, `docs/ai-handoff/outbox/20261125_MISSION-MAUI-DATA-STABILIZATION-INTEGRATE-DEVELOP.md`, and similar handoff-only lines; local working diff check was clean at last run. GitHub CLI `gh` is unavailable, so PR state/body/head cannot be verified or updated with that CLI.
-- Complete PR comparison against `develop` last showed 85 files and 22 commits ahead, 0 behind. `git diff --check origin/develop...HEAD` reports existing trailing whitespace in handoff mission documents; the worktree diff check is clean. The `gh` CLI is unavailable, so remote PR state/body cannot be read or updated through it.
-- Remaining before full delivery: update PR #5 through an available authenticated GitHub mechanism; the `gh` CLI is not installed and PR page retrieval was unavailable. Do not merge while PR state/body/complete P1-P2 safety remains unverified. Report-only branch/report publication and exact report SHA remain pending. Manual UI test remains NOT RUN.
-- Do not claim mission completion, publication, or merge until those remaining items are actually completed and verified.
+## État de la migration DynamicForms
 
-## Previous Copilot QA report — findings to implement, not re-audit
+ViewModels déjà migrés vers les ports Application :
+- `TemplatesViewModel` : `IDynamicFormQueries`, `IDynamicFormCommands`, sauvegarde.
+- `TemplateEditorViewModel` : ports Application.
+- `ClientsViewModel` : `IClientService`, dépendance DynamicForms inutilisée retirée.
+- `ClientDetailsViewModel` : ports queries/commands.
+- `ClientEditViewModel` : ports queries/commands.
 
-Report: `docs/ai-handoff/inbox/20261125-COPILOT-QA-PR5-FULL-REVIEW.txt`, branch `ai-handoff/report-copilot-pr5-full-review`, report commit `48f847392d526428df5e684c07d14270c400859a`.
+Encore à traiter :
+- `ClientDynamicRecordViewModel` reste fortement dépendant de `IDynamicFormService`, avec des ports Application optionnels et plusieurs chemins de fallback historiques.
+- `MauiProgram.cs` conserve l'enregistrement legacy `IDynamicFormService -> SqliteDynamicFormService`.
+- Le harness doit être adapté avant de retirer le dernier chemin historique.
 
-Key findings recorded there:
-- P1 Workspace isolation absent for clients and backup export.
-- P1 client deletion may leave dynamic records, values, instances and client-specific templates orphaned.
-- P1 several services open independent SQLite connections instead of consistently using the coordinator.
-- P1 switching templates during new-client creation may conflict with an already-created record.
-- P1 cancelling new-client creation may leave persisted provisional clones/records.
-- P2 multi-step dynamic operations may not be transactional and may leave orphans.
-- P2 migration code may swallow unexpected SQLite errors.
-- P2 backup regeneration and snapshot behavior need correction.
-- Test harness coverage gaps include Workspace isolation, client deletion, cancellation and template switching.
-These are implementation leads; verify current code while fixing them and do not create another general audit deliverable.
+## Blocage CI connu — harness SQLite
 
-## Previous targeted corrective work
+Dernier workflow diagnostiqué : `49040106516`.
+- Build Android : SUCCESS.
+- Job SQLite/dynamic forms regression harness : FAILURE à la compilation.
+- Le harness n'a pas exécuté ses scénarios dans ce run.
+- 13 instanciations de ViewModels dans `Tests/SQLiteCoordinatorHarness/Program.cs` utilisent les anciennes signatures : 3 appels `ClientEditViewModel` (lignes 766, 837, 1324) et 10 appels `ClientDetailsViewModel` (lignes 911, 972, 1079, 1130, 1225, 1257, 1367, 1450, 1483, 1511).
+- Causes : paramètres Application requis désormais absents : `IDynamicFormQueries`, `IDynamicFormCommands` et/ou `IClientDetailsPersistenceService`.
+- Ne pas corriger en réintroduisant un constructeur de compatibilité legacy dans les ViewModels de production.
+- Stratégie : doubles Application fidèles pour les scénarios mémoire ; véritables `SqliteDynamicFormQueries` et `SqliteDynamicFormCommands` pour les scénarios SQLite avec le même coordinator et Workspace ; injecter explicitement `IClientDetailsPersistenceService`.
+- Le détail du diagnostic a été consigné dans `ARCHITECTURE-ISOLATION-PLAN.md`.
 
-- Corrective mission: `docs/ai-handoff/outbox/20261124_CORRECTIVE-BACKUP-TEMPLATES.md`.
-- Corrective code commit: `0618726d2ccce1a0a9c765a6d14aa08cf581bc62`.
-- Restore remains deliberately fail-closed/unavailable; do not reintroduce destructive restore.
-- `SqliteDynamicFormService.GetTemplatesAsync` returns templates for the active Workspace, including templates already in use.
-- Prior implementation report claimed Android Debug build PASS and SQLite harness 39 PASS / 2 NOT_TESTED; manual MAUI UI was NOT TESTED. Treat these as historical claims, not proof for the new changes.
-- Independent corrective review: `docs/ai-handoff/inbox/20261124-CODEX-pr5-corrective-review.txt`, report commit `63c6c277f90e170d2f8dc0c4293996e78bd79e35`.
+## Prochaine séquence obligatoire
 
-## Collaboration model
+1. Lire les contrats complets `IDynamicFormQueries`, `IDynamicFormCommands`, DTOs et signatures des ViewModels.
+2. Concevoir un adaptateur/doubles de test fidèles ; ne pas retourner des DTO vides pour satisfaire artificiellement les tests.
+3. Adapter les 13 appels de constructeurs dans le harness en préservant les assertions métier.
+4. Lancer CI et attendre les résultats ; ne pas déclarer les scénarios verts avant leur exécution.
+5. Traiter les erreurs fonctionnelles éventuelles et documenter les preuves.
+6. Migrer ensuite `ClientDynamicRecordViewModel` vers les ports Application obligatoires, supprimer les fallbacks legacy après inventaire global.
+7. Supprimer l'enregistrement legacy dans DI uniquement quand plus aucun consommateur réel ne l'utilise.
+8. Réviser l'architecture cible, l'état d'implémentation et les décisions après vérification du code.
 
-- ChatGPT handles product/technical arbitration and delivery review.
-- The MAUI Developer owns this implementation end-to-end.
-- Shared handoff location: `docs/ai-handoff/`.
-- ChatGPT → agents: `docs/ai-handoff/outbox/`.
-- Agents → ChatGPT: `docs/ai-handoff/inbox/`.
-- Every completed agent task publishes one unique report.
-- The report is evidence, not automatic approval.
+## Architecture future et limites de décision
 
-## Product and architecture direction
+- Contacts : fonctionnement local SQLite sans backend requis ; un futur Workspace partagé pourra utiliser une API authentifiée.
+- Domain/Application restent indépendants de SQLite et HTTP ; Infrastructure fournit des adaptateurs distincts.
+- Les identités locales et distantes doivent être liées explicitement ; pas de supposition sur les IDs.
+- Les groupes collaboratifs nécessiteront un backend comme autorité pour groupes, membres, rôles et permissions.
+- La possibilité de groupes personnels locaux en plus des groupes partagés n'est pas arbitrée. Les documents qui affirment que les deux modes sont déjà une décision validée doivent être corrigés.
+- Modèle conceptuel conservé : `Activity -> Groups -> GroupContactMembers`. Les contacts ne contiennent pas les GroupIds ; DynamicForms reste indépendant.
+- Ne pas construire maintenant le backend, l'authentification, la synchronisation, les migrations de tables Groupes ou les règles détaillées.
+- La préférence cartographique cible est OpenStreetMap, mais le code actuel enregistre `GoogleMapProvider`. Ne pas prétendre que le fournisseur a été basculé.
 
-- UltimateManager is intended to evolve into a polished, extensible business-management platform.
-- Build local-first with SQLite now; do not introduce cloud sync prematurely.
-- Keep standard business entities strongly typed.
-- Use a dynamic object/field engine for user-defined object types and custom fields.
-- Workspaces are a central data-isolation boundary.
-- Prefer clean, maintainable object-oriented architecture without premature project splitting or overengineering.
-- Preserve existing functionality and user data; avoid destructive schema or restore operations.
-- Record architectural decisions in `docs/01-architecture/DECISIONS.md` when relevant.
-- Preserve the exact UI rule: “Modifier” edits content only; pencil “✎” edits the full structure/template.
+## Règles de collaboration
 
-## Branch governance — current explicit authorization
-
-- `develop` remains the canonical application integration branch.
-- For this mission only, the owner explicitly authorizes direct implementation commits on the existing `integration/reconcile-feature-branches` branch.
-- PR #5 is the authorized path for integrating that branch into `develop` after the mission's validation criteria are satisfied.
-- Do not create another implementation branch for this mission.
-- Do not push directly to `develop`; use PR #5 and a normal merge commit after verifying all required criteria.
-- No merge/rebase/cherry-pick/reset/force-push/branch deletion except the explicitly authorized final merge of PR #5 when its conditions are met.
-- Never use or modify the user's real SQLite database during tests.
-- Preserve the protected worktree `feature/block-instances-fix` and its pre-existing local `UltimateManager.csproj` diff.
-- Cloud orchestration PR #4 remains parked.
+- Un responsable par périmètre ; pas de modifications concurrentes des mêmes fichiers.
+- Une demande « continue » ou une mission d'implémentation explicite signifie poursuivre les tâches autorisées, pas refaire un plan à chaque tour.
+- Tout prompt d'agent doit demander un rapport final copiable dans la conversation avec statut, périmètre, fichiers, décisions, tests/preuves, risques, blocages, branche/SHA vérifiés et prochaines étapes.
+- Enregistrer une copie unique dans `docs/ai-handoff/inbox/` pour les missions qui le permettent ; aucun SHA ou push inventé.
+- Les agents ne font pas d'opérations Git par défaut. L'utilisateur garde le contrôle des branches, commits, pushes et merges.
+- Ne jamais modifier `develop`, merger PR #9 ou changer de branche sans autorisation explicite.
+- Ne jamais utiliser la vraie base SQLite ni des données réelles pour les tests.
+- Ne jamais annoncer une mission terminée sans tests verts et preuves suffisantes.
