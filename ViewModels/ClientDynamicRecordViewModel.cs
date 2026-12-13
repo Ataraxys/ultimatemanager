@@ -824,7 +824,8 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     public bool HasMeetings => Meetings.Count > 0;
     public ObservableCollection<Meeting> Meetings { get; } = [];
     public Guid MeetingsContactId { get => meetingsContactId; set => SetProperty(ref meetingsContactId, value); }
-    public void OnMeetingsChanged() => OnPropertyChanged(nameof(HasMeetings));public bool IsDocumentEditing => IsDocument && IsEditing;
+    public void OnMeetingsChanged() => OnPropertyChanged(nameof(HasMeetings));
+    public bool IsDocumentEditing => IsDocument && IsEditing;
     public bool HasMapAction => IsAddress || IsGeoPoint;
     public bool HasPhoneValue => IsPhone && !string.IsNullOrWhiteSpace(PhoneNumber);
     public string DisplayValue => FieldType switch
