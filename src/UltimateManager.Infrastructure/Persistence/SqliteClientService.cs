@@ -72,7 +72,7 @@ public sealed class SqliteClientService : IClientService
             client.CreatedAt = existing.CreatedAt;
             connection.Update(ClientMapper.ToRow(client));
         }, cancellationToken);
-        await RegenerateBackupAsync(cancellationToken);
+        await QueueAutomaticBackupAsync();
         return client;
     }
 
@@ -129,7 +129,7 @@ public sealed class SqliteClientService : IClientService
 
             connection.Delete(client);
         }, cancellationToken);
-        await RegenerateBackupAsync(cancellationToken);
+        await QueueAutomaticBackupAsync();
     }
 
     public async Task<IReadOnlyList<Client>> SearchAsync(string searchText, CancellationToken cancellationToken = default)
