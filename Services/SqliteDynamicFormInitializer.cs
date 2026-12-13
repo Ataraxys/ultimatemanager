@@ -45,10 +45,25 @@ internal sealed class SqliteDynamicFormInitializer
         });
 
         var templateColumns = await _database.ReadAsync(connection => connection.GetTableInfoAsync("EntityTemplates"));
-        if (templateColumns.All(column => column.Name != nameof(EntityTemplate.OwnerClientId)))
+        if (templateColumns.All(column => column.Name != nameof(EntityTemplate.OwnerEntityId)))
         {
             await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
-                "ALTER TABLE EntityTemplates ADD COLUMN OwnerClientId TEXT NULL"));
+                "ALTER TABLE EntityTemplates ADD COLUMN OwnerEntityId TEXT NULL"));
+        }
+
+        if (templateColumns.All(column => column.Name != nameof(EntityTemplate.OwnerEntityType)))
+        {
+            await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
+                "ALTER TABLE EntityTemplates ADD COLUMN OwnerEntityType TEXT NOT NULL DEFAULT ''"));
+        }
+
+        // Compatibility bridge for databases created before ownership became entity-agnostic.
+        // Keep the legacy column in place; only copy its values into the new generic reference.
+        if (templateColumns.Any(column => column.Name == "OwnerClientId"))
+        {
+            await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
+                "UPDATE EntityTemplates SET OwnerEntityId = OwnerClientId, OwnerEntityType = 'Client' " +
+                "WHERE OwnerClientId IS NOT NULL AND (OwnerEntityId IS NULL OR OwnerEntityId = '')"));
         }
 
         var reusableColumnAdded = templateColumns.All(column => column.Name != nameof(EntityTemplate.IsReusable));
