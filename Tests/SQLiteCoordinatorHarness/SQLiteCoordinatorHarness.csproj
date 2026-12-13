@@ -44,6 +44,7 @@
 	<Compile Include="..\..\Services\SqliteDynamicFormStructureService.cs" Link="Production\SqliteDynamicFormStructureService.cs" />
 	<Compile Include="..\..\Services\SqliteDynamicFormRecordService.cs" Link="Production\SqliteDynamicFormRecordService.cs" />
 	<Compile Include="..\..\Services\SqliteDynamicFormService.cs" Link="Production\SqliteDynamicFormService.cs" />
+	<Compile Include="..\..\Services\SqliteClientDynamicFormOperations.cs" Link="Production\SqliteClientDynamicFormOperations.cs" />
 	<Compile Include="..\..\ViewModels\ClientDynamicRecordViewModel.cs" Link="Production\ClientDynamicRecordViewModel.cs" />
 	<Compile Include="..\..\ViewModels\ClientDetailsViewModel.cs" Link="Production\ClientDetailsViewModel.cs" />
 	<Compile Include="..\..\ViewModels\ClientEditViewModel.cs" Link="Production\ClientEditViewModel.cs" />
