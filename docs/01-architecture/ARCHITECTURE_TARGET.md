@@ -2,7 +2,7 @@
 
 ## Décision
 
-UltimateManager adopte une **Clean Architecture modulaire**, avec des principes d'architecture hexagonale (Ports & Adapters) et du Domain-Driven Design pragmatique.
+UltimateManager adopte une **Clean Architecture modulaire**, avec des principes d'architecture hexagonale (Ports & Adapters) et un Domain-Driven Design pragmatique.
 
 Cette décision répond à quatre contraintes :
 - conserver une application mobile autonome et utilisable hors ligne ;
@@ -47,14 +47,14 @@ Le client MAUI conserve SQLite avec son adaptateur local. Le serveur distant, lo
 ## Responsabilités
 
 ### Domain
-- Entités et agrégats métier spécialisés : Client/Contact, Workspace, Project, Task, Event, Document.
+- Entités et agrégats métier spécialisés : Client/Contact, Workspace, Group, Project, Task, Event, Document, Conversation et Message.
 - Value Objects fortement typés : AddressValue, PhoneNumberValue, GeoPointValue, TextValue, DocumentValue, etc.
 - Invariants et règles métier pures.
 - Aucun attribut SQLite, type MAUI, accès fichier, HTTP, préférence ou configuration technique.
 
 ### Application
-- Cas d'utilisation explicites, par exemple CreateClient, UpdateClient, GetWorkspaceClients, SaveDynamicRecord.
-- Ports définis selon les besoins métier : IClientRepository, IWorkspaceRepository, IDynamicRecordRepository, IFileStorage, ICurrentExecutionContext, IUnitOfWork lorsque nécessaire.
+- Cas d'utilisation explicites, par exemple CreateClient, UpdateClient, GetWorkspaceClients, SaveDynamicRecord, CreateGroup, AddGroupMember, AssignTask et SendMessage.
+- Ports définis selon les besoins métier : IClientRepository, IWorkspaceRepository, IGroupRepository, ITaskRepository, IConversationRepository, IDynamicRecordRepository, IFileStorage, ICurrentExecutionContext, IUnitOfWork lorsque nécessaire.
 - DTO de cas d'utilisation, validation et orchestration.
 - Les interfaces ne doivent exposer ni SQLiteConnection, ni SQLiteAsyncConnection, ni DbContext, ni HttpClient.
 - Les opérations doivent recevoir CancellationToken et appliquer les règles d'accès Workspace côté Application.
@@ -74,6 +74,24 @@ Le client MAUI conserve SQLite avec son adaptateur local. Le serveur distant, lo
 - Point de composition : enregistre les ports et adaptateurs dans le conteneur DI.
 - Choisit la configuration locale ou connectée.
 - Ne contient pas de règles métier.
+
+## Modules métier et collaboration
+
+Un Groupe est un espace collaboratif rattaché à un Workspace, et non un sous-type de Contact ou un simple formulaire dynamique. Il possède ses membres, adhésions, rôles, invitations et règles d'accès.
+
+Les capacités collaboratives restent des modules métier séparés :
+- Groups : groupes, adhésions typées, rôles et invitations.
+- Tasks : tâches, affectations, échéances, statuts et commentaires.
+- Discussions : conversations, participants, messages et marqueurs de lecture.
+- Documents : fichiers, versions et liens vers groupes/tâches/conversations.
+- Calendar/Events : événements et participants.
+- Activity : projection de l'activité métier, sans devenir la source de vérité des autres modules.
+
+Un membre peut être un **Contact externe sans compte** ou un **Utilisateur interne authentifié**. Ces identités ne sont pas interchangeables : un Contact n'obtient aucun accès à l'application par sa seule présence dans un groupe. Les utilisateurs internes doivent également appartenir au Workspace. Les permissions combinent donc le niveau Workspace et le niveau Groupe.
+
+Le chat doit être un module persistant, paginé et auditable, pas un simple flux temps réel. Les tâches doivent rester des agrégats spécialisés, pas des records dynamiques. Le moteur Dynamic Forms peut personnaliser des champs descriptifs, mais ne possède ni les adhésions, ni les permissions, ni les messages, ni les transitions de tâches.
+
+La conception détaillée, les concepts de données, les règles d'accès et la séquence de livraison sont décrits dans [Conception cible — Groupes et collaboration](GROUP_COLLABORATION_DESIGN.md). Cette conception n'indique pas que ces fonctionnalités sont déjà implémentées.
 
 ## Stratégie de persistance : local d'abord, distant par API
 
@@ -108,6 +126,7 @@ Ne pas introduire une abstraction générique `IDatabaseConnection` commune à S
 - Les migrations sont versionnées et exécutées par un composant centralisé.
 - Les identifiants sont stables (Guid) ; les données synchronisables prévoient version, dates, suppression logique et métadonnées d'origine.
 - WorkspaceId et les contrôles d'accès sont appliqués dans les cas d'utilisation, puis revérifiés côté serveur en mode connecté.
+- Les ressources collaboratives (messages, tâches, documents, événements) doivent vérifier l'accès à leur groupe et à leur Workspace à chaque opération ; connaître un identifiant ne confère aucun droit.
 
 ## Structure de projets visée
 
