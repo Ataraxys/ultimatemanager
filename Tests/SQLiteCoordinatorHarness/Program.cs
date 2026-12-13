@@ -2036,9 +2036,14 @@ static async Task TestLegacyClientSchemaMigrationIdempotentAsync()
             "La migration n'a pas conservé les données historiques ou affecté le Workspace courant.");
         await service.GetAllAsync();
         var columns = await coordinator.ReadAsync(connection => connection.GetTableInfoAsync("Clients"));
-        Assert(columns.Any(column => column.Name == nameof(Client.WorkspaceId)), "La colonne WorkspaceId n'a pas été ajoutée.");
+        Assert(columns.Any(column => column.Name == nameof(ClientRow.WorkspaceId)), "La colonne WorkspaceId n'a pas été ajoutée.");
+        Assert(columns.Any(column => column.Name == nameof(ClientRow.Identity)), "La colonne Identity n'a pas été ajoutée.");
+        Assert(columns.Any(column => column.Name == nameof(ClientRow.TagsJson)), "La colonne TagsJson n'a pas été ajoutée.");
         var stored = await coordinator.ReadAsync(connection => connection.FindAsync<ClientRow>(legacyClient.Id));
         Assert(stored?.WorkspaceId == workspaceId, "Le rattachement historique n'a pas persisté.");
+        Assert(stored?.Identity == $"{legacyClient.FirstName} {legacyClient.LastName}",
+            "La migration doit reconstruire Identity depuis les champs historiques sans perdre le nom.");
+        Assert(stored?.TagsJson == "[]", "La migration doit initialiser les tags historiques avec une collection vide.");
 
         var secondCoordinator = new SQLiteDatabaseCoordinator(path);
         TestCoordinatorRegistry.Add(secondCoordinator);
