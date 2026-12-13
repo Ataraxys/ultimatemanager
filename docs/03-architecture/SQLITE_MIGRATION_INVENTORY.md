@@ -1,0 +1,48 @@
+# Inventaire des initialisations et migrations SQLite
+
+Date de l'audit : 13/12/2026  
+Branche de référence : `refactor/architecture-foundation`  
+HEAD de code audité : `1147b3d2bf61eab2059f916faa1a19593710eeae` (la documentation a ensuite avancé séparément).
+
+## Objectif et règle de sécurité
+
+Préparer un runner de migrations versionnées sans modifier les bases existantes tant que les schémas historiques et leurs données n'ont pas été caractérisés. Aucun `PRAGMA user_version = N` ne doit être écrit sur une base dont le contenu n'a pas été vérifié. L'initialisation actuelle est distribuée entre plusieurs services et n'est pas encore un historique de migrations versionné.
+
+## Points d'entrée vérifiés
+
+| Fichier | Responsabilité actuelle | Opérations de schéma / données observées |
+|---|---|---|
+| `src/UltimateManager.Infrastructure/Persistence/SQLiteDatabaseCoordinator.cs` | Propriété de la connexion et du verrou | Lit `PRAGMA user_version` lors de l'initialisation, mais ne définit aucune version et n'exécute pas de migrations. |
+| `src/UltimateManager.Infrastructure/Persistence/LocalWorkspaceContext.cs` | Création/résolution du Workspace | Crée `Workspaces`, ajoute `DefaultTemplateId` si absent, puis récupère ou crée le workspace actif. |
+| `src/UltimateManager.Infrastructure/Persistence/SqliteClientService.cs` | Persistance des clients | Ajoute `WorkspaceId`, `Identity` et `TagsJson` à `Clients` si absents; recalcule les identités vides; crée la table si nécessaire; rattache les clients sans workspace au workspace actif. |
+| `src/UltimateManager.Infrastructure/Persistence/DynamicForms/SqliteDynamicFormSchemaInitializer.cs` | Schéma DynamicForms partagé par les adapters Application | Crée les huit tables DynamicForms; ajoute `ExternalEntityId`, `LogicalId`, `OwnerClientId`, `IsReusable`, `IsSystem` si absents; remplit les `LogicalId` vides avec l'ID de champ. |
+| `src/UltimateManager.Infrastructure/Persistence/SqliteMeetingService.cs` | Persistance des rendez-vous | Crée `Meetings` à la demande; aucune migration additive observée dans son initialiseur. |
+| `src/UltimateManager.Infrastructure/Persistence/SqliteClientDetailsPersistenceService.cs` | Persistance des valeurs de fiche client | Ne possède pas de runner de schéma; s'appuie sur le Workspace et l'initialiseur DynamicForms avant les opérations. |
+| `Services/SqliteDynamicFormService.cs` | Ancien adapter DynamicForms non enregistré dans la composition MAUI actuelle | Duplique les ajouts de colonnes DynamicForms et contient aussi des transformations de données historiques et des créations de modèles intégrés. À traiter comme référence historique/tests, pas comme autorité de migration de production. |
+
+## Risques et écarts à résoudre avant le runner
+
+1. **Ordre d'initialisation distribué.** Workspace, Clients, DynamicForms et Meetings sont initialisés par des services distincts. Un runner central devra garantir un ordre stable et être appelé une seule fois avant les adapters.
+2. **Migration Clients non transactionnelle par étape.** Les vérifications de colonnes, les `ALTER TABLE` et les `UPDATE` sont aujourd'hui des opérations distinctes. Les migrations versionnées devront grouper chaque version dans une transaction SQLite lorsque les opérations le permettent.
+3. **Backfill de Workspace.** Les anciennes lignes Client peuvent recevoir un WorkspaceId par défaut lors de l'initialisation. La migration doit préserver l'affectation d'un workspace déjà existant et ne jamais réattribuer des données entre workspaces.
+4. **DynamicForms : identité logique.** Le backfill `LogicalId = Id` est une transformation de données, pas seulement un ajout de colonne. Il doit être couvert par une fixture pré-migration et une assertion de conservation des valeurs.
+5. **DynamicForms : sémantique des templates historiques.** L'ancien `SqliteDynamicFormService` contenait des transformations des templates réutilisables/privés, notamment à partir des enregistrements existants. L'initialiseur actif `SqliteDynamicFormSchemaInitializer` ajoute les colonnes, mais ne contient pas ces mêmes transformations. Il faut déterminer si ces transformations ont été reprises dans les commandes Application, puis couvrir les deux états historiques avant de supprimer l'ancien code.
+6. **Meetings.** La création de table par `SqliteMeetingService` doit être intégrée au plan global de versionnement; les relations vers Client/Workspace et les bases antérieures doivent être caractérisées.
+7. **Compatibilité des archives.** Les noms de tables/colonnes et le format ZIP v3 sont contractuels pour les sauvegardes historiques. Une migration de base ne doit pas changer silencieusement le format d'archive.
+8. **Colonnes legacy `IsRequired`.** Elles sont encore présentes dans les lignes de persistance et peuvent exister dans les bases/archives. Leur retrait n'est pas requis pour retirer l'option UI obligatoire/facultatif; aucune suppression ne doit être faite sans migration dédiée.
+
+## Proposition de séquencement
+
+- **D0 — Inventaire** : terminer l'inventaire des tables, colonnes, index, clés et transformations de données; identifier les versions de l'application ayant produit chaque forme historique.
+- **D1 — Fixtures** : construire des bases SQLite minimales représentant chaque génération connue : base vide, clients sans WorkspaceId/Identity/TagsJson, workspace sans DefaultTemplateId, DynamicForms sans ExternalEntityId/LogicalId/OwnerClientId/IsReusable/IsSystem, base avec Meetings historiques, et base avec données incohérentes déjà rencontrées.
+- **D2 — Runner** : introduire un contrat de migration Infrastructure, un registre ordonné et un runner transactionnel utilisant `PRAGMA user_version`. La version initiale doit être déterminée par inspection du schéma, pas supposée égale à zéro pour toute base existante.
+- **D3 — Compatibilité** : tester migration répétée, interruption/rollback, conservation des clients, templates, champs, valeurs, rendez-vous et rattachements Workspace.
+- **D4 — Retrait** : seulement après preuves, faire appeler le runner par le composition root et supprimer les initialisateurs ad hoc / le service legacy devenus redondants.
+
+## Hors périmètre de cette tranche
+
+Aucune migration n'a été exécutée sur une base utilisateur. Aucun schéma ni contenu SQLite n'a été modifié. Aucun `user_version` n'a été écrit. Ce document est un inventaire de préparation, pas une validation de compatibilité historique.
+
+## Validation CI de référence
+
+Le workflow #803 sur le HEAD de code indiqué a terminé avec les deux jobs SUCCESS : harness SQLite/DynamicForms et build Android. Le harness a rapporté 81 PASS, 0 FAIL et 2 NOT_TESTED. Ces tests valident le comportement couvert, mais ne remplacent pas les fixtures de migrations historiques à construire.
