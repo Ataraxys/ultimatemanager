@@ -57,8 +57,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
             : await LoadTemplateAsync(template, cancellationToken);
     }
 
-    
-
     public async Task<TemplateDefinition> CloneTemplateAsync(
         Guid sourceTemplateId,
         string name,
@@ -830,18 +828,12 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
     public Task MoveFieldAsync(Guid blockId, Guid fieldId, int offset, CancellationToken cancellationToken = default) =>
         _structureService.MoveFieldAsync(blockId, fieldId, offset, cancellationToken);
 
-    
 
-    
 
-    
 
-    
 
     // Aucune suppression ni écrasement : seules les instances absentes sont créées.
-    
 
-    
 
 
     public Task<EntityRecordModel?> GetRecordForExternalEntityAsync(Guid externalEntityId, CancellationToken cancellationToken = default) =>
