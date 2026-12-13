@@ -31,6 +31,16 @@ public sealed class SqliteDynamicFormSchemaInitializer
     private async Task InitializeSchemaAsync()
     {
         await _database.InitializeAsync();
+
+        // Capture the legacy schema before CreateTableAsync: sqlite-net may add
+        // missing mapped columns while opening an existing table, which would
+        // otherwise hide the fact that IsReusable needs a data backfill.
+        var templateColumnsBeforeInitialization = await _database.ReadAsync(
+            connection => connection.GetTableInfoAsync("EntityTemplates"));
+        var templateTableExisted = templateColumnsBeforeInitialization.Count > 0;
+        var reusableColumnWasMissing = templateTableExisted &&
+            templateColumnsBeforeInitialization.All(column => column.Name != nameof(DynamicTemplateRow.IsReusable));
+
         await _database.ExecuteWriteAsync(async connection =>
         {
             await connection.CreateTableAsync<DynamicTemplateRow>();
@@ -60,8 +70,7 @@ public sealed class SqliteDynamicFormSchemaInitializer
             await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
                 "ALTER TABLE EntityTemplates ADD COLUMN OwnerClientId TEXT NULL"));
 
-        var reusableColumnAdded = templateColumns.All(column => column.Name != nameof(DynamicTemplateRow.IsReusable));
-        if (reusableColumnAdded)
+        if (templateColumns.All(column => column.Name != nameof(DynamicTemplateRow.IsReusable)))
             await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
                 "ALTER TABLE EntityTemplates ADD COLUMN IsReusable INTEGER NOT NULL DEFAULT 1"));
 
@@ -75,10 +84,15 @@ public sealed class SqliteDynamicFormSchemaInitializer
         // ownership backfill applied.
         await _database.ExecuteTransactionAsync(connection =>
         {
-            if (reusableColumnAdded)
+            if (reusableColumnWasMissing)
             {
+                // The old schema had no IsReusable value to preserve. Restore the
+                // historical default for shared templates, then mark the legacy
+                // generic client template private. Per-client ownership is applied
+                // below from EntityRecords.
                 connection.Execute(
-                    "UPDATE EntityTemplates SET IsReusable = 0 WHERE OwnerClientId IS NOT NULL OR Name = ?",
+                    "UPDATE EntityTemplates SET IsReusable = CASE " +
+                    "WHEN OwnerClientId IS NOT NULL OR Name = ? THEN 0 ELSE 1 END",
                     "Fiche client");
             }
 
