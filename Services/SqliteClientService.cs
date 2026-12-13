@@ -105,11 +105,11 @@ public sealed class SqliteClientService : IClientService
             var privateTemplateName = $"Fiche de {client.Id:N}";
             var privateTemplates = connection.Table<EntityTemplate>()
                 .Where(template => template.WorkspaceId == _workspaceContext.WorkspaceId &&
-                                   (template.OwnerClientId == client.Id ||
-                                    (template.OwnerClientId == null && template.Name == privateTemplateName)))
+                                   ((template.OwnerEntityId == client.Id && template.OwnerEntityType == "Client") ||
+                                    (template.OwnerEntityId == null && template.Name == privateTemplateName)))
                 .ToList();
             foreach (var template in privateTemplates.Where(template =>
-                         template.OwnerClientId == client.Id || templateIds.Contains(template.Id)))
+                         (template.OwnerEntityId == client.Id && template.OwnerEntityType == "Client") || templateIds.Contains(template.Id)))
             {
                 if (connection.Table<EntityRecord>().Any(record => record.TemplateId == template.Id))
                 {
