@@ -1864,7 +1864,7 @@ static async Task TestLegacyClientSchemaMigrationIdempotentAsync()
 static async Task TestLegacyTemplateOwnerMigratesToGenericReferenceAsync()
 {
     var root = CreateTemporaryDirectory();
-    var path = Path.Combine(root, "legacy-template-owner.db3");
+    var path = Path.Combine(root, "ultimate-manager.db3");
     var workspaceId = Guid.NewGuid();
     var clientId = Guid.NewGuid();
     var templateId = Guid.NewGuid();
