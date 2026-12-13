@@ -78,7 +78,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("67_MEETING_OBJECT_LOADS_EXISTING_CONTACT_MEETINGS", TestMeetingsObjectLoadsExistingContactMeetingsAsync),
     ("68_LEGACY_TEMPLATE_OWNER_MIGRATES_TO_GENERIC_REFERENCE", TestLegacyTemplateOwnerMigratesToGenericReferenceAsync),
     ("69_WORKSPACE_CONTEXT_REUSES_EXISTING_SCHEMA", TestWorkspaceContextReusesExistingSchemaAsync),
-    ("70_DOMAIN_ENUMS_KEEP_SQLITE_NUMERIC_COMPATIBILITY", TestDomainEnumsKeepSqliteNumericCompatibilityAsync)
+    ("70_DOMAIN_ENUMS_KEEP_SQLITE_NUMERIC_COMPATIBILITY", TestDomainEnumsKeepSqliteNumericCompatibilityAsync),
+    ("71_DOMAIN_MEETING_TIME_RANGE_RULES", TestDomainMeetingTimeRangeRules)
 };
 
 var failed = 0;
@@ -107,6 +108,32 @@ foreach (var (name, test) in tests)
 
 Console.WriteLine($"RESULT failed={failed}");
 return failed == 0 ? 0 : 1;
+
+static Task TestDomainMeetingTimeRangeRules()
+{
+    var start = new DateTime(2026, 12, 14, 9, 0, 0, DateTimeKind.Unspecified);
+    var first = MeetingTimeRange.Create(start, start.AddHours(1));
+    var adjacent = MeetingTimeRange.Create(start.AddHours(1), start.AddHours(2));
+    var overlapping = MeetingTimeRange.Create(start.AddMinutes(59), start.AddHours(2));
+    var separate = MeetingTimeRange.Create(start.AddHours(2), start.AddHours(3));
+
+    Assert(!first.Overlaps(adjacent), "Deux rendez-vous adjacents ne doivent pas se chevaucher.");
+    Assert(first.Overlaps(overlapping), "Un chevauchement d'une minute doit être détecté.");
+    Assert(!first.Overlaps(separate), "Deux rendez-vous séparés ne doivent pas se chevaucher.");
+
+    var invalidRejected = false;
+    try
+    {
+        _ = MeetingTimeRange.Create(start, start);
+    }
+    catch (ArgumentOutOfRangeException)
+    {
+        invalidRejected = true;
+    }
+
+    Assert(invalidRejected, "Un intervalle de durée nulle doit être refusé.");
+    return Task.CompletedTask;
+}
 
 static async Task TestDomainEnumsKeepSqliteNumericCompatibilityAsync()
 {
