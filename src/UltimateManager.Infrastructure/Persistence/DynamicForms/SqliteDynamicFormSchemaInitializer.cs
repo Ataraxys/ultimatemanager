@@ -91,9 +91,9 @@ public sealed class SqliteDynamicFormSchemaInitializer
                 connection.Execute(
                     "UPDATE EntityTemplates SET OwnerClientId = ?, IsReusable = 0 " +
                     "WHERE Id = ? AND WorkspaceId = ? AND OwnerClientId IS NULL AND Name = ?",
-                    record.ExternalEntityId,
-                    record.TemplateId,
-                    record.WorkspaceId,
+                    record.ExternalEntityId.ToString("D"),
+                    record.TemplateId.ToString("D"),
+                    record.WorkspaceId.ToString("D"),
                     $"Fiche de {record.ExternalEntityId:N}");
             }
         });
