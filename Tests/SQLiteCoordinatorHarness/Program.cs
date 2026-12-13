@@ -1169,6 +1169,14 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
             .Single(item => item.FieldDefinitionId == definitions[FieldType.ShortText].Id);
         Assert(serializer.Deserialize<CommentValue>(convertedValue.ValueJson)?.Text == "texte",
             "Le changement de type ShortText vers Comment doit préserver le texte via le convertisseur dédié.");
+definitions[FieldType.ShortText].FieldType = FieldType.Comment;
+        await formService.UpdateFieldAsync(definitions[FieldType.ShortText]);
+        var convertedRecord = await formService.GetRecordAsync(record.Record.Id)
+            ?? throw new InvalidOperationException("La fiche convertie n’a pas été relue.");
+        var convertedValue = convertedRecord.Blocks.SelectMany(item => item.Values)
+            .Single(item => item.FieldDefinitionId == definitions[FieldType.ShortText].Id);
+        Assert(serializer.Deserialize<CommentValue>(convertedValue.ValueJson)?.Text == "texte",
+            "Le changement de type ShortText vers Comment doit préserver le texte via le convertisseur dédié.");
     }
     finally
     {
