@@ -7,7 +7,7 @@ using UltimateManager.Models.DynamicForms;
 
 namespace UltimateManager.Services;
 
-public sealed class SqliteDynamicFormService : IClientDynamicFormService, IAsyncDisposable
+public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDisposable
 {
     private readonly ISqliteDatabase _database;
     private readonly IWorkspaceContext _workspaceContext;
@@ -16,7 +16,6 @@ public sealed class SqliteDynamicFormService : IClientDynamicFormService, IAsync
     private readonly SqliteDynamicFormStructureService _structureService;
     private readonly SqliteDynamicFormRecordService _recordService;
     private readonly Task _initializationTask;
-    private readonly SqliteClientDynamicFormOperations _clientOperations;
 
     public SqliteDynamicFormService(ISqliteDatabase database, IWorkspaceContext workspaceContext)
     {
@@ -27,14 +26,7 @@ public sealed class SqliteDynamicFormService : IClientDynamicFormService, IAsync
         _initializationTask = _initializer.InitializeAsync();
         _structureService = new SqliteDynamicFormStructureService(database, workspaceContext, EnsureInitializedAsync);
         _recordService = new SqliteDynamicFormRecordService(database, workspaceContext, EnsureInitializedAsync, GetTemplateAsync);
-        _clientOperations = new SqliteClientDynamicFormOperations(
-            database,
-            workspaceContext,
-            EnsureInitializedAsync,
-            _initializer.EnsureClientTableAsync,
-            EnsureMeetingsObjectAsync,
-            GetTemplateAsync,
-            _recordService.GetRecordAsync);
+
     }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
@@ -122,21 +114,6 @@ public sealed class SqliteDynamicFormService : IClientDynamicFormService, IAsync
 
     
 
-
-    public Task<TemplateDefinition> EnsureClientTemplateAsync(Guid externalEntityId, Guid sourceTemplateId, CancellationToken cancellationToken = default) =>
-        _clientOperations.EnsureClientTemplateAsync(externalEntityId, sourceTemplateId, cancellationToken);
-
-    public Task<EntityRecordModel> CreateClientWithDraftAsync(Client client, TemplateDefinition draft, IReadOnlyDictionary<Guid, string> fieldValues, CancellationToken cancellationToken = default) =>
-        _clientOperations.CreateClientWithDraftAsync(client, draft, fieldValues, cancellationToken);
-
-    public Task<TemplateDefinition> SaveClientTemplateAsync(Guid clientTemplateId, string name, CancellationToken cancellationToken = default) =>
-        _clientOperations.SaveClientTemplateAsync(clientTemplateId, name, cancellationToken);
-
-    public Task<int> ApplyTemplateToAllClientsAsync(Guid templateId, CancellationToken cancellationToken = default) =>
-        _clientOperations.ApplyTemplateToAllClientsAsync(templateId, cancellationToken);
-
-    public Task<int> ApplyTemplateToClientsAsync(Guid templateId, IReadOnlyCollection<Guid> clientIds, CancellationToken cancellationToken = default) =>
-        _clientOperations.ApplyTemplateToClientsAsync(templateId, clientIds, cancellationToken);
 
     public async Task<TemplateDefinition> CreateTemplateAsync(
         string name,
@@ -362,16 +339,16 @@ public sealed class SqliteDynamicFormService : IClientDynamicFormService, IAsync
     private Task<TemplateDefinition> LoadTemplateAsync(EntityTemplate template, CancellationToken cancellationToken) =>
         _templateReader.LoadAsync(template, cancellationToken);
 
-    private async Task EnsureInitializedAsync(CancellationToken cancellationToken)
+    internal async Task EnsureInitializedAsync(CancellationToken cancellationToken)
     {
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
         await _initializationTask.WaitAsync(cancellationToken);
     }
 
-    private Task EnsureClientTableAsync(CancellationToken cancellationToken) =>
+    internal Task EnsureClientTableAsync(CancellationToken cancellationToken) =>
         _initializer.EnsureClientTableAsync(cancellationToken);
 
-    private Task EnsureMeetingsObjectAsync(Guid templateId) =>
+    internal Task EnsureMeetingsObjectAsync(Guid templateId) =>
         _initializer.EnsureMeetingsObjectAsync(templateId);
 
     private static BlockDefinition? GetBlockInWorkspace(
