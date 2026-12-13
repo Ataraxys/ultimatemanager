@@ -44,7 +44,7 @@ public sealed class SqliteClientService : IClientService
     {
         await EnsureInitializedAsync(cancellationToken);
         var updated = await _repository.UpdateAsync(client, cancellationToken);
-        await RegenerateBackupAsync(cancellationToken);
+        await _backupOrchestrator.RegenerateAsync(cancellationToken);
         return updated;
     }
 
@@ -52,7 +52,7 @@ public sealed class SqliteClientService : IClientService
     {
         await EnsureInitializedAsync(cancellationToken);
         await _deletionService.DeleteAsync(id, cancellationToken);
-        await RegenerateBackupAsync(cancellationToken);
+        await _backupOrchestrator.RegenerateAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<Client>> SearchAsync(string searchText, CancellationToken cancellationToken = default)
