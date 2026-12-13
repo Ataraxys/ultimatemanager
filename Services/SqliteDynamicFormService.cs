@@ -13,6 +13,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
     private readonly IWorkspaceContext _workspaceContext;
     private readonly SqliteTemplateReader _templateReader;
     private readonly SqliteDynamicFormInitializer _initializer;
+    private readonly SqliteDynamicFormStructureService _structureService;
     private readonly Task _initializationTask;
 
     public SqliteDynamicFormService(ISqliteDatabase database, IWorkspaceContext workspaceContext)
@@ -22,6 +23,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         _templateReader = new SqliteTemplateReader(database, workspaceContext);
         _initializer = new SqliteDynamicFormInitializer(database, workspaceContext);
         _initializationTask = _initializer.InitializeAsync();
+        _structureService = new SqliteDynamicFormStructureService(database, workspaceContext, EnsureInitializedAsync);
     }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
@@ -690,31 +692,8 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         }, cancellationToken);
     }
 
-    public async Task<BlockDefinition> AddBlockAsync(
-        Guid templateId,
-        string name,
-        CancellationToken cancellationToken = default)
-    {
-        var template = await GetTemplateAsync(templateId, cancellationToken)
-            ?? throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
-        if (template.Template.IsSystem) throw new InvalidOperationException("Un modèle intégré ne peut pas être modifié.");
-        var block = new BlockDefinition
-        {
-            Id = Guid.NewGuid(),
-            TemplateId = template.Template.Id,
-            Name = name.Trim(),
-            DisplayOrder = 0
-        };
-        await _database.ExecuteTransactionAsync(connection =>
-        {
-            block.DisplayOrder = connection.Table<BlockDefinition>()
-                .Where(item => item.TemplateId == template.Template.Id)
-                .Count();
-            connection.Insert(block);
-            TouchTemplate(connection, template.Template.Id);
-        }, cancellationToken);
-        return block;
-    }
+    public Task<BlockDefinition> AddBlockAsync(Guid templateId, string name, CancellationToken cancellationToken = default) =>
+        _structureService.AddBlockAsync(templateId, name, cancellationToken);
 
     public async Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(
         CancellationToken cancellationToken = default)
@@ -839,153 +818,26 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         return new BlockDefinitionModel { Block = block, Fields = createdFields };
     }
 
-    public async Task<FieldDefinition> AddFieldAsync(
-        Guid blockId,
-        string label,
-        FieldType fieldType,
-        CancellationToken cancellationToken = default)
-    {
-        var block = await GetBlockInWorkspaceAsync(blockId, cancellationToken)
-            ?? throw new InvalidOperationException("Le bloc demandé n’existe pas dans cet espace de travail.");
-        var field = new FieldDefinition
-        {
-            Id = Guid.NewGuid(),
-            BlockDefinitionId = block.Id,
-            Label = label.Trim(),
-            FieldType = fieldType,
-            DisplayOrder = 0
-        };
-        await _database.ExecuteTransactionAsync(connection =>
-        {
-            field.DisplayOrder = connection.Table<FieldDefinition>()
-                .Where(item => item.BlockDefinitionId == block.Id)
-                .Count();
-            connection.Insert(field);
-            TouchTemplateForBlock(connection, block.Id);
-        }, cancellationToken);
-        return field;
-    }
+    public Task<FieldDefinition> AddFieldAsync(Guid blockId, string label, FieldType fieldType, CancellationToken cancellationToken = default) =>
+        _structureService.AddFieldAsync(blockId, label, fieldType, cancellationToken);
 
-    public async Task UpdateBlockAsync(BlockDefinition block, CancellationToken cancellationToken = default)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        await _database.ExecuteTransactionAsync(connection =>
-        {
-            var existing = GetBlockInWorkspace(connection, block.Id, _workspaceContext.WorkspaceId)
-                ?? throw new InvalidOperationException("Le bloc demandé n’existe pas dans cet espace de travail.");
-            existing.Name = block.Name.Trim();
-            existing.DisplayOrder = block.DisplayOrder;
-            connection.Update(existing);
-            TouchTemplateForBlock(connection, existing.Id);
-        }, cancellationToken);
-    }
+    public Task UpdateBlockAsync(BlockDefinition block, CancellationToken cancellationToken = default) =>
+        _structureService.UpdateBlockAsync(block, cancellationToken);
 
-    public async Task UpdateFieldAsync(FieldDefinition field, CancellationToken cancellationToken = default)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        await _database.ExecuteTransactionAsync(connection =>
-        {
-            var existing = GetFieldInWorkspace(connection, field.Id, _workspaceContext.WorkspaceId)
-                ?? throw new InvalidOperationException("Le champ demandé n’existe pas dans cet espace de travail.");
-            existing.Label = field.Label.Trim();
-            if (existing.FieldType != field.FieldType)
-            {
-                var values = connection.Table<FieldValue>()
-                    .Where(value => value.FieldDefinitionId == existing.Id)
-                    .ToList();
-                foreach (var value in values)
-                {
-                    value.ValueJson = DynamicFormFieldValueConverter.Convert(existing.FieldType, field.FieldType, value.ValueJson);
-                    value.UpdatedAt = DateTime.UtcNow;
-                    connection.Update(value);
-                }
-            }
-            existing.FieldType = field.FieldType;
-            existing.OptionsJson = field.OptionsJson;
-            existing.DisplayOrder = field.DisplayOrder;
-            connection.Update(existing);
-            TouchTemplateForField(connection, existing.Id);
-        }, cancellationToken);
-    }
+    public Task UpdateFieldAsync(FieldDefinition field, CancellationToken cancellationToken = default) =>
+        _structureService.UpdateFieldAsync(field, cancellationToken);
 
-    public async Task DeleteBlockAsync(Guid blockId, CancellationToken cancellationToken = default)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        await _database.ExecuteTransactionAsync(connection =>
-        {
-            var block = GetBlockInWorkspace(connection, blockId, _workspaceContext.WorkspaceId)
-                ?? throw new InvalidOperationException("Le bloc demandé n’existe pas dans cet espace de travail.");
-            EnsureTemplateHasAtMostOneRecord(connection, block.TemplateId);
-            DeleteFieldValuesForBlock(connection, block);
-            connection.Execute("DELETE FROM BlockInstances WHERE BlockDefinitionId = ?", block.Id);
-            connection.Execute("DELETE FROM FieldDefinitions WHERE BlockDefinitionId = ?", block.Id);
-            connection.Delete(block);
-            NormalizeBlockOrder(connection, block.TemplateId);
-            TouchTemplate(connection, block.TemplateId);
-        }, cancellationToken);
-    }
+    public Task DeleteBlockAsync(Guid blockId, CancellationToken cancellationToken = default) =>
+        _structureService.DeleteBlockAsync(blockId, cancellationToken);
 
-    public async Task DeleteFieldAsync(Guid fieldId, CancellationToken cancellationToken = default)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        await _database.ExecuteTransactionAsync(connection =>
-        {
-            var field = GetFieldInWorkspace(connection, fieldId, _workspaceContext.WorkspaceId)
-                ?? throw new InvalidOperationException("Le champ demandé n’existe pas dans cet espace de travail.");
-            var block = connection.Find<BlockDefinition>(field.BlockDefinitionId)!;
-            EnsureTemplateHasAtMostOneRecord(connection, block.TemplateId);
-            DeleteFieldValuesForField(connection, block.TemplateId, field.Id);
-            connection.Delete(field);
-            NormalizeFieldOrder(connection, field.BlockDefinitionId);
-            TouchTemplate(connection, block.TemplateId);
-        }, cancellationToken);
-    }
+    public Task DeleteFieldAsync(Guid fieldId, CancellationToken cancellationToken = default) =>
+        _structureService.DeleteFieldAsync(fieldId, cancellationToken);
 
-    public async Task MoveBlockAsync(Guid templateId, Guid blockId, int offset, CancellationToken cancellationToken = default)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        await _database.ExecuteTransactionAsync(connection =>
-        {
-            var template = connection.Find<EntityTemplate>(templateId);
-            if (template is null || template.WorkspaceId != _workspaceContext.WorkspaceId)
-            {
-                throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
-            }
+    public Task MoveBlockAsync(Guid templateId, Guid blockId, int offset, CancellationToken cancellationToken = default) =>
+        _structureService.MoveBlockAsync(templateId, blockId, offset, cancellationToken);
 
-            var blocks = connection.Table<BlockDefinition>()
-                .Where(block => block.TemplateId == templateId)
-                .OrderBy(block => block.DisplayOrder)
-                .ToList();
-            MoveItem<BlockDefinition>(blocks, block => block.Id == blockId, offset);
-            for (var index = 0; index < blocks.Count; index++)
-            {
-                blocks[index].DisplayOrder = index;
-                connection.Update(blocks[index]);
-            }
-            TouchTemplate(connection, templateId);
-        }, cancellationToken);
-    }
-
-    public async Task MoveFieldAsync(Guid blockId, Guid fieldId, int offset, CancellationToken cancellationToken = default)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        await _database.ExecuteTransactionAsync(connection =>
-        {
-            var block = GetBlockInWorkspace(connection, blockId, _workspaceContext.WorkspaceId)
-                ?? throw new InvalidOperationException("Le bloc demandé n’existe pas dans cet espace de travail.");
-            var fields = connection.Table<FieldDefinition>()
-                .Where(field => field.BlockDefinitionId == block.Id)
-                .OrderBy(field => field.DisplayOrder)
-                .ToList();
-            MoveItem<FieldDefinition>(fields, field => field.Id == fieldId, offset);
-            for (var index = 0; index < fields.Count; index++)
-            {
-                fields[index].DisplayOrder = index;
-                connection.Update(fields[index]);
-            }
-            TouchTemplate(connection, block.TemplateId);
-        }, cancellationToken);
-    }
+    public Task MoveFieldAsync(Guid blockId, Guid fieldId, int offset, CancellationToken cancellationToken = default) =>
+        _structureService.MoveFieldAsync(blockId, fieldId, offset, cancellationToken);
 
     public async Task SaveFieldValueAsync(
         Guid recordId,
