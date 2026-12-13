@@ -6,6 +6,7 @@ using UltimateManager.Infrastructure.Persistence.DynamicForms;
 using UltimateManager.Infrastructure.Backups;
 using UltimateManager.Services;
 using UltimateManager.Application.DynamicForms;
+using UltimateManager.Application.Backups;
 using UltimateManager.ViewModels;
 using UltimateManager.Views;
 
@@ -34,7 +35,16 @@ namespace UltimateManager
             builder.Services.AddSingleton<ClientBackupService>();
             builder.Services.AddSingleton<IClientBackupService>(provider => provider.GetRequiredService<ClientBackupService>());
             builder.Services.AddSingleton<IClientBackupSnapshotService>(provider => provider.GetRequiredService<ClientBackupService>());
-            builder.Services.AddSingleton<ICompleteBackupService, CompleteBackupService>();
+            builder.Services.AddSingleton<IBackupArchiveWriter, ZipBackupArchiveWriter>();
+            builder.Services.AddSingleton<IBackupAttachmentReader, LocalBackupAttachmentReader>();
+            builder.Services.AddSingleton<ICompleteBackupService>(provider => new CompleteBackupService(
+                provider.GetRequiredService<ISqliteDatabase>(),
+                provider.GetRequiredService<IWorkspaceContext>(),
+                provider.GetRequiredService<IClientBackupService>(),
+                provider.GetRequiredService<IDynamicFieldValueSerializer>(),
+                provider.GetRequiredService<IBackupArchiveWriter>(),
+                provider.GetRequiredService<IBackupAttachmentReader>(),
+                Path.Combine(FileSystem.AppDataDirectory, "UltimateManager-backup.zip")));
             builder.Services.AddSingleton<IAutomaticBackupService, AutomaticBackupService>();
             builder.Services.AddSingleton<IWorkspaceSettings, PreferencesWorkspaceSettings>();
             builder.Services.AddSingleton<IWorkspaceContext, LocalWorkspaceContext>();

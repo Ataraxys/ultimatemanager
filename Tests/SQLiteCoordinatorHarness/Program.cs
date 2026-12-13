@@ -90,7 +90,9 @@ var tests = new (string Name, Func<Task> Test)[]
     ("76_APPLICATION_TEMPLATE_DELETE_SAFE_AND_WORKSPACE_SCOPED", TestApplicationTemplateDeleteAsync),
     ("77_APPLICATION_TEMPLATE_PROPAGATION_PRESERVES_VALUES_AND_CREATES_MISSING_RECORDS", TestApplicationTemplatePropagationAsync),
     ("78_APPLICATION_CLIENT_DRAFT_CREATE_ATOMIC_WORKSPACE_REMAP_AND_ROLLBACK", TestApplicationClientDraftCreationAsync),
-    ("79_INFRASTRUCTURE_CLIENT_SNAPSHOT_JSON_ROUNDTRIP_ATOMIC_REPLACE_AND_CANCEL", TestClientSnapshotWriterAsync)
+    ("79_INFRASTRUCTURE_CLIENT_SNAPSHOT_JSON_ROUNDTRIP_ATOMIC_REPLACE_AND_CANCEL", TestClientSnapshotWriterAsync),
+    ("80_ZIP_ARCHIVE_WRITER_ATOMIC_PUBLICATION", TestZipBackupArchiveWriterAsync),
+    ("81_LOCAL_BACKUP_ATTACHMENT_READER", TestLocalBackupAttachmentReaderAsync),
 };
 
 var failed = 0;
@@ -101,7 +103,6 @@ foreach (var (name, test) in tests)
         await test();
         Console.WriteLine($"PASS {name}");
     }
-
     catch (NotSupportedException exception)
     {
         Console.WriteLine($"NOT_TESTED {name}: {exception.Message}");
@@ -127,6 +128,37 @@ static async Task TestConcurrentInitializationAsync()
         await Task.WhenAll(
             Enumerable.Range(0, 2).Select(_ => coordinator.InitializeAsync()));
     });
+}
+
+static async Task TestLocalBackupAttachmentReaderAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var sourcePath = Path.Combine(root, "document.bin");
+    var content = new byte[] { 0, 1, 2, 128, 255 };
+    var reader = new UltimateManager.Infrastructure.Backups.LocalBackupAttachmentReader();
+    try
+    {
+        await File.WriteAllBytesAsync(sourcePath, content);
+        await using var destination = new MemoryStream();
+        await reader.CopyToAsync(sourcePath, "nom-affiché.pdf", destination);
+        Assert(destination.ToArray().SequenceEqual(content),
+            "Le lecteur de pièce jointe doit copier exactement le contenu du fichier.");
+
+        var missingPath = Path.Combine(root, "absent.bin");
+        var exception = await CaptureExceptionAsync(async () =>
+        {
+            await using var ignored = new MemoryStream();
+            await reader.CopyToAsync(missingPath, "nom historique.pdf", ignored);
+        });
+        Assert(exception is FileNotFoundException missing &&
+               missing.Message.Contains("nom historique.pdf", StringComparison.Ordinal) &&
+               missing.FileName == missingPath,
+            "Un fichier absent doit remonter son nom métier et son chemin, sans produire de contenu.");
+    }
+    finally
+    {
+        DeleteTemporaryDirectory(root);
+    }
 }
 
 static async Task TestConcurrentWritesAsync()
@@ -1727,7 +1759,14 @@ static async Task TestCompleteBackupFailureCleansTempAsync()
         }
 
         coordinator = CreateTestCoordinator(root);
-        service = new CompleteBackupService(coordinator, new WorkspaceContextStub(workspaceId), new ClientBackupStub(), new DynamicFieldValueSerializer());
+        service = new CompleteBackupService(
+            coordinator,
+            new WorkspaceContextStub(workspaceId),
+            new ClientBackupStub(),
+            new DynamicFieldValueSerializer(),
+            new UltimateManager.Infrastructure.Backups.ZipBackupArchiveWriter(),
+            new UltimateManager.Infrastructure.Backups.LocalBackupAttachmentReader(),
+            Path.Combine(root, "UltimateManager-backup.zip"));
         await AssertThrowsAsync<FileNotFoundException>(() => service.CreateAsync());
         Assert(!File.Exists(service.BackupFilePath + ".tmp"), "Un échec de backup a laissé un ZIP temporaire.");
         Assert(!File.Exists(service.BackupFilePath), "Un backup final ne doit pas être publié après échec.");
@@ -1914,6 +1953,8 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
 {
     var root = CreateTemporaryDirectory();
     var previous = FileSystem.AppDataDirectory;
+    var activeAttachmentPath = Path.Combine(root, "active-document.bin");
+    var foreignAttachmentPath = Path.Combine(root, "foreign-document.bin");
     CompleteBackupService? service = null;
     SQLiteDatabaseCoordinator? coordinator = null;
     try
@@ -1941,22 +1982,45 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
             seed.Insert(new Workspace { Id = otherWorkspaceId, Name = "Autre", CreatedAt = now });
             InsertBackupWorkspaceData(seed, activeWorkspaceId, "A");
             InsertBackupWorkspaceData(seed, otherWorkspaceId, "B");
+            InsertBackupDocumentData(seed, activeWorkspaceId, activeAttachmentPath, "actif.pdf");
+            InsertBackupDocumentData(seed, otherWorkspaceId, foreignAttachmentPath, "étranger.pdf");
         }
+
+        var activeAttachmentContent = new byte[] { 4, 9, 16, 25, 36, 49 };
+        var foreignAttachmentContent = new byte[] { 1, 3, 5, 7 };
+        await File.WriteAllBytesAsync(activeAttachmentPath, activeAttachmentContent);
+        await File.WriteAllBytesAsync(foreignAttachmentPath, foreignAttachmentContent);
 
         coordinator = CreateTestCoordinator(root);
         service = new CompleteBackupService(
             coordinator,
             new WorkspaceContextStub(activeWorkspaceId),
             new ClientBackupStub(),
-            new DynamicFieldValueSerializer());
+            new DynamicFieldValueSerializer(),
+            new UltimateManager.Infrastructure.Backups.ZipBackupArchiveWriter(),
+            new UltimateManager.Infrastructure.Backups.LocalBackupAttachmentReader(),
+            Path.Combine(root, "UltimateManager-backup.zip"));
         await service.CreateAsync();
 
         Assert(File.Exists(service.BackupFilePath), "L'archive ZIP n'a pas été créée.");
         Assert(!File.Exists(service.BackupFilePath + ".tmp"), "Le fichier temporaire n'a pas été déplacé/nettoyé.");
         using var archive = ZipFile.OpenRead(service.BackupFilePath);
+        var archiveEntryNames = archive.Entries.Select(entry => entry.FullName).ToHashSet(StringComparer.Ordinal);
+        Assert(archiveEntryNames.Contains("manifest.json") && archiveEntryNames.Contains("workspace.json") &&
+               archiveEntryNames.Contains("meetings.json") && archiveEntryNames.Contains("clients.json") &&
+               archiveEntryNames.Contains("templates.json") && archiveEntryNames.Contains("blocks.json") &&
+               archiveEntryNames.Contains("block-templates.json") && archiveEntryNames.Contains("block-template-fields.json") &&
+               archiveEntryNames.Contains("fields.json") && archiveEntryNames.Contains("records.json") &&
+               archiveEntryNames.Contains("record-blocks.json") && archiveEntryNames.Contains("values.json"),
+            "L'archive ZIP v3 doit conserver toutes les entrées JSON historiques.");
+        var manifest = await ReadJsonEntryAsync<JsonElement>(archive, "manifest.json");
+        Assert(manifest.GetProperty("formatVersion").GetInt32() == 3 &&
+               manifest.GetProperty("workspaceId").GetGuid() == activeWorkspaceId,
+            "Le manifest doit conserver la version 3 et l'identité du Workspace actif.");
         var clients = await ReadJsonEntryAsync<List<Client>>(archive, "clients.json");
         var records = await ReadJsonEntryAsync<List<EntityRecord>>(archive, "records.json");
         var templates = await ReadJsonEntryAsync<List<EntityTemplate>>(archive, "templates.json");
+        var fields = await ReadJsonEntryAsync<List<FieldDefinition>>(archive, "fields.json");
         var meetings = await ReadJsonEntryAsync<List<Meeting>>(archive, "meetings.json");
         Assert(clients.Count == 1 && clients[0].FirstName == "A",
             $"Le backup complet inclut les clients d'un Workspace étranger. Count={clients.Count}; items={string.Join(';', clients.Select(client => $"{client.FirstName}:{client.WorkspaceId}"))}; expectedWorkspace={activeWorkspaceId}.");
@@ -1964,6 +2028,24 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
         Assert(templates.All(template => template.WorkspaceId == activeWorkspaceId), "Le backup complet inclut les templates d'un Workspace étranger.");
         Assert(meetings.Count == 1 && meetings[0].WorkspaceId == activeWorkspaceId,
             "Le backup complet doit inclure les rendez-vous du Workspace actif uniquement.");
+        var exportedValues = await ReadJsonEntryAsync<List<FieldValue>>(archive, "values.json");
+        var documentFieldIds = fields
+            .Where(field => field.FieldType == FieldType.Document)
+            .Select(field => field.Id)
+            .ToHashSet();
+        var documentValue = exportedValues
+            .Where(value => documentFieldIds.Contains(value.FieldDefinitionId))
+            .Select(value => new DynamicFieldValueSerializer().Deserialize<DocumentValue>(value.ValueJson))
+            .Single(value => value is not null);
+        Assert(documentValue is not null && documentValue.FileName == "actif.pdf" &&
+               archiveEntryNames.Contains(documentValue.FilePath) &&
+               !archiveEntryNames.Any(name => name.Contains("étranger", StringComparison.OrdinalIgnoreCase)),
+            "L'archive doit contenir l'attachement du Workspace actif sans inclure celui du Workspace étranger.");
+        await using var attachmentStream = archive.GetEntry(documentValue!.FilePath)!.Open();
+        using var attachmentBuffer = new MemoryStream();
+        await attachmentStream.CopyToAsync(attachmentBuffer);
+        Assert(attachmentBuffer.ToArray().SequenceEqual(activeAttachmentContent),
+            "Le contenu binaire de l'attachement doit rester identique dans l'archive.");
     }
     finally
     {
@@ -1977,6 +2059,41 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
         FileSystem.AppDataDirectory = previous;
         DeleteTemporaryDirectory(root);
     }
+}
+
+static void InsertBackupDocumentData(
+    SQLite.SQLiteConnection connection,
+    Guid workspaceId,
+    string filePath,
+    string fileName)
+{
+    var now = DateTime.UtcNow;
+    var client = CreateClient("Document", fileName);
+    client.WorkspaceId = workspaceId;
+    var template = new EntityTemplate { Id = Guid.NewGuid(), WorkspaceId = workspaceId, Name = "Documents " + fileName, CreatedAt = now, UpdatedAt = now };
+    var block = new BlockDefinition { Id = Guid.NewGuid(), TemplateId = template.Id, Name = "Pièces jointes" };
+    var field = new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = block.Id, Label = "Fichier", FieldType = FieldType.Document };
+    var record = new EntityRecord { Id = Guid.NewGuid(), WorkspaceId = workspaceId, TemplateId = template.Id, ExternalEntityId = client.Id, CreatedAt = now, UpdatedAt = now };
+
+    connection.Insert(ClientMapper.ToRow(client));
+    connection.Insert(template);
+    connection.Insert(block);
+    connection.Insert(field);
+    connection.Insert(record);
+    connection.Insert(new BlockInstance { Id = Guid.NewGuid(), EntityRecordId = record.Id, BlockDefinitionId = block.Id, Name = block.Name });
+    connection.Insert(new FieldValue
+    {
+        Id = Guid.NewGuid(),
+        EntityRecordId = record.Id,
+        FieldDefinitionId = field.Id,
+        ValueJson = new DynamicFieldValueSerializer().Serialize(new DocumentValue
+        {
+            FileName = fileName,
+            ContentType = "application/pdf",
+            FilePath = filePath
+        }),
+        UpdatedAt = now
+    });
 }
 
 static void InsertBackupWorkspaceData(SQLite.SQLiteConnection connection, Guid workspaceId, string name)
@@ -2678,6 +2795,13 @@ static Task TestCleanArchitectureDependencyDirection()
            appProject.Contains("UltimateManager.Application.csproj", StringComparison.Ordinal) &&
            appProject.Contains("UltimateManager.Infrastructure.csproj", StringComparison.Ordinal),
         "L'hôte MAUI doit composer les trois couches.");
+    var compositionRoot = File.ReadAllText(Path.Combine(root, "MauiProgram.cs"));
+    Assert(compositionRoot.Contains("AddSingleton<IBackupArchiveWriter, ZipBackupArchiveWriter>", StringComparison.Ordinal) &&
+           compositionRoot.Contains("AddSingleton<IBackupAttachmentReader, LocalBackupAttachmentReader>", StringComparison.Ordinal),
+        "La composition MAUI doit enregistrer les adaptateurs ZIP et pièces jointes locaux.");
+    Assert(!compositionRoot.Contains("IDynamicFormService", StringComparison.Ordinal) &&
+           !compositionRoot.Contains("SqliteDynamicFormService", StringComparison.Ordinal),
+        "La composition MAUI ne doit plus enregistrer le service DynamicForms historique.");
 
     var domainFiles = Directory.GetFiles(Path.Combine(root, "src", "UltimateManager.Domain"), "*.cs", SearchOption.AllDirectories);
     var applicationFiles = Directory.GetFiles(Path.Combine(root, "src", "UltimateManager.Application"), "*.cs", SearchOption.AllDirectories);
@@ -2696,6 +2820,16 @@ static Task TestCleanArchitectureDependencyDirection()
     Assert(presentationFiles.All(path => !File.ReadAllText(path).Contains("UltimateManager.Infrastructure", StringComparison.Ordinal) &&
                                          !File.ReadAllText(path).Contains("using SQLite", StringComparison.Ordinal)),
         "Views/ViewModels ne doivent pas dépendre directement d'Infrastructure ou de SQLite.");
+    Assert(presentationFiles.All(path =>
+    {
+        var source = File.ReadAllText(path);
+        return !source.Contains("IServiceProvider", StringComparison.Ordinal) &&
+               !source.Contains("GetRequiredService", StringComparison.Ordinal) &&
+               !source.Contains("App.Services", StringComparison.Ordinal);
+    }), "Views/ViewModels ne doivent pas résoudre des services indirectement via un Service Locator.");
+    var completeBackupService = File.ReadAllText(Path.Combine(root, "Services", "CompleteBackupService.cs"));
+    Assert(!completeBackupService.Contains("FileSystem.AppDataDirectory", StringComparison.Ordinal),
+        "L'adaptateur de sauvegarde ZIP ne doit pas dépendre directement du chemin MAUI.");
     var compositionFiles = new[]
     {
         Path.Combine(root, "App.xaml.cs"),
@@ -2708,6 +2842,11 @@ static Task TestCleanArchitectureDependencyDirection()
     Assert(compositionFiles.All(path => !File.ReadAllText(path).Contains("IServiceProvider", StringComparison.Ordinal) &&
                                         !File.ReadAllText(path).Contains("GetRequiredService", StringComparison.Ordinal)),
         "Les parcours principaux de composition et de navigation ne doivent pas résoudre des services indirectement.");
+    var requiredPortViewModel = File.ReadAllText(Path.Combine(root, "ViewModels", "ClientDynamicRecordViewModel.cs"));
+    Assert(requiredPortViewModel.Contains("IDynamicFormQueries formQueries", StringComparison.Ordinal) &&
+           requiredPortViewModel.Contains("IDynamicFormCommands formCommands", StringComparison.Ordinal) &&
+           !requiredPortViewModel.Contains("IDynamicFormService", StringComparison.Ordinal),
+        "ClientDynamicRecordViewModel doit dépendre des ports Application obligatoires sans fallback legacy.");
     return Task.CompletedTask;
 }
 
@@ -3219,7 +3358,10 @@ static async Task TestCompleteBackupRestoreFailsClosedAsync()
             coordinator,
             new WorkspaceContextStub(Guid.NewGuid()),
             new ClientBackupStub(),
-            new DynamicFieldValueSerializer());
+            new DynamicFieldValueSerializer(),
+            new UltimateManager.Infrastructure.Backups.ZipBackupArchiveWriter(),
+            new UltimateManager.Infrastructure.Backups.LocalBackupAttachmentReader(),
+            Path.Combine(root, "UltimateManager-backup.zip"));
 
         var failure = await CaptureExceptionAsync(async () => { _ = await service.PickAndRestoreAsync(); });
         Assert(failure is NotSupportedException, $"NotSupportedException attendue, obtenu {failure.GetType().Name}.");
@@ -3523,6 +3665,64 @@ static void DeleteTemporaryDirectory(string path)
     {
         Directory.Delete(path, recursive: true);
     }
+}
+
+static async Task TestZipBackupArchiveWriterAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var archivePath = Path.Combine(root, "archive.zip");
+    var writer = new UltimateManager.Infrastructure.Backups.ZipBackupArchiveWriter();
+    try
+    {
+        var firstContent = "premier contenu";
+        await writer.WriteAsync(archivePath,
+        [
+            new("manifest.json", async (stream, token) =>
+                await JsonSerializer.SerializeAsync(stream, new { version = 3 }, cancellationToken: token)),
+            new("payload.txt", async (stream, token) =>
+                await StreamWriterForTestAsync(stream, firstContent, token))
+        ]);
+
+        Assert(File.Exists(archivePath), "L'adaptateur doit publier l'archive après écriture complète.");
+        Assert(!File.Exists(archivePath + ".tmp"), "La publication a laissé le fichier temporaire.");
+        using (var archive = ZipFile.OpenRead(archivePath))
+        {
+            Assert(archive.Entries.Select(entry => entry.FullName).SequenceEqual(["manifest.json", "payload.txt"]),
+                "Les noms et l'ordre des entrées doivent correspondre à l'ordre fourni.");
+            await using var manifestStream = archive.GetEntry("manifest.json")!.Open();
+            using var manifest = await JsonDocument.ParseAsync(manifestStream);
+            Assert(manifest.RootElement.GetProperty("version").GetInt32() == 3,
+                "Le writer doit conserver sans transformation le JSON fourni pour une entrée.");
+        }
+
+        var publishedBytes = await File.ReadAllBytesAsync(archivePath);
+        await AssertThrowsAsync<InvalidOperationException>(() => writer.WriteAsync(archivePath,
+        [
+            new("partial.txt", (stream, _) => stream.WriteAsync("partiel"u8.ToArray()).AsTask()),
+            new("failure.txt", (_, _) => throw new InvalidOperationException("Échec simulé de génération."))
+        ]));
+        Assert((await File.ReadAllBytesAsync(archivePath)).SequenceEqual(publishedBytes),
+            "Un échec d'écriture ne doit pas remplacer l'archive précédemment publiée.");
+        Assert(!File.Exists(archivePath + ".tmp"), "Un échec d'écriture doit supprimer l'archive temporaire.");
+
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        await AssertThrowsAsync<OperationCanceledException>(() => writer.WriteAsync(archivePath,
+        [new("cancelled.txt", (stream, token) => stream.WriteAsync("annulé"u8.ToArray(), token).AsTask())], cancellation.Token));
+        Assert((await File.ReadAllBytesAsync(archivePath)).SequenceEqual(publishedBytes),
+            "Une annulation doit préserver l'archive déjà publiée.");
+        Assert(!File.Exists(archivePath + ".tmp"), "Une annulation doit supprimer le fichier temporaire.");
+    }
+    finally
+    {
+        DeleteTemporaryDirectory(root);
+    }
+}
+
+static async Task StreamWriterForTestAsync(Stream stream, string content, CancellationToken cancellationToken)
+{
+    var bytes = System.Text.Encoding.UTF8.GetBytes(content);
+    await stream.WriteAsync(bytes, cancellationToken);
 }
 
 static void Assert(bool condition, string message)

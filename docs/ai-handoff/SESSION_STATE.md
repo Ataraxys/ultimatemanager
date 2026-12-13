@@ -96,3 +96,24 @@ Complément sauvegardes : `ICompleteBackupService` expose maintenant `CreateAsyn
 - Les ports Application et l'adaptateur Infrastructure du snapshot JSON sont ajoutés et testés par le scénario 79.
 - CI sur le HEAD `2bc708f` : harness et Android en cours au dernier contrôle ; ne pas déclarer la migration validée sur HEAD tant que les deux jobs ne sont pas verts.
 - Pas de Groupes, backend, synchronisation ou migration destructive commencés. Priorité suivante après CI : terminer Phase B (séparation snapshot/assemblage ZIP/accès fichiers/partage MAUI), puis C et D.
+
+
+## Reprise suivante — extraction du writer ZIP
+
+- Le chemin ZIP reste injecté dans `CompleteBackupService`; le service ne lit pas `FileSystem.AppDataDirectory`.
+- `IBackupArchiveWriter` / `BackupArchiveEntry` ont été ajoutés dans Application; `ZipBackupArchiveWriter` publie depuis un fichier `.tmp` dans Infrastructure.
+- `CompleteBackupService` utilise ce port. La lecture SQLite, la sélection Workspace et la préparation des données/pièces jointes restent dans le service côté hôte : Phase B n'est pas achevée.
+- Le harness passe à 80 scénarios déclarés. Le scénario 80 couvre le writer ZIP et compile, mais n'a pas tourné dans cette reprise.
+- Build ciblé harness et build solution : PASS selon les sorties Visual Studio « Génération réussie ».
+- Test Explorer : 0 test exécuté, aucun test découvert pour ce projet console. CI, Android Release, appareil et benchmarks restent NOT RUN.
+- La recherche de fichiers pour `IServiceProvider`, `GetRequiredService`, `App.Services` et `Application.Current.Services` n'a retourné aucun fichier correspondant dans cette reprise; ce résultat de recherche n'est pas une validation runtime exhaustive.
+- Aucun changement de schéma SQLite, aucune opération Git et aucun travail Groupes réalisés.
+
+## Reprise suivante — lecteur des pièces jointes
+
+- Application définit `IBackupAttachmentReader`; Infrastructure fournit `LocalBackupAttachmentReader`, qui copie un fichier vers le flux ZIP et lève `FileNotFoundException` si le chemin manque.
+- `CompleteBackupService` délègue la lecture de pièces jointes, préservant le nom métier dans le message d'erreur; la préparation du snapshot et le filtrage Workspace restent dans le service MAUI.
+- Scénario 46 renforcé pour vérifier format v3 et ensemble des entrées JSON. Scénario 80 couvre le writer ZIP, succès/échec/annulation. Scénario 81 couvre la lecture binaire et le fichier absent. Harness déclare 81 scénarios.
+- Contrôle architectural étendu à l'enregistrement DI des adaptateurs de sauvegarde et à l'absence du service legacy DynamicForms dans `MauiProgram`.
+- Après ces changements : build harness ciblé PASS (« Génération réussie »), build solution PASS (« Génération réussie »), Test Explorer 0 test découvert/exécuté. Erreurs de compilation transitoires sur placement du test 81 corrigées avant les builds réussis.
+- Les scénarios du harness, CI, Android Release, test appareil et benchmark restent NOT RUN. Phases B/C/D/E ne sont pas déclarées achevées.

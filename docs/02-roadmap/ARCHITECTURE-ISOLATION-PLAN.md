@@ -15,6 +15,10 @@ Dernière mise à jour documentaire : voir le HEAD actuel de la branche ; ne pas
 
 > Validation Visual Studio de reprise : build solution Debug PASS (4 projets réussis, 0 échec; MAUI Debug compilé Android/iOS/Mac Catalyst/Windows). Le harness reste non compilé/non exécuté : il n'est pas référencé par `UltimateManager.slnx`; build ciblé refusé « Project ... was not found in the current solution » et Test Explorer a trouvé 0 test. Android Release, CI et tests runtime restent NOT RUN.
 
+> Mise à jour locale — extraction ZIP (reprise suivante) : ajout du port Application `IBackupArchiveWriter` et de l'entrée neutre `BackupArchiveEntry`, avec adaptateur `ZipBackupArchiveWriter` dans Infrastructure. `CompleteBackupService` conserve lecture SQLite, assemblage des données et transformation des pièces jointes, mais délègue maintenant l'écriture ZIP et la publication temporaire. Le format version 3 et les noms/ordre d'entrées sont conservés dans le code. Builds ciblé harness et solution : PASS. Le harness comporte maintenant 80 scénarios déclarés; Test Explorer en a exécuté 0, car le projet est console. CI, Android Release et exécution réelle du harness restent NOT RUN. Phase B reste partielle : le snapshot SQLite et la préparation métier restent dans le service historique.
+
+> Complément de reprise : la lecture locale des pièces jointes est maintenant derrière `IBackupAttachmentReader` / `LocalBackupAttachmentReader`, avec validation test déclarée pour copie binaire et fichier absent. `CompleteBackupService` préserve le nom de fichier métier dans le message d'erreur. Le contrôle architectural statique vérifie aussi l'enregistrement DI des adaptateurs de sauvegarde et l'absence de `IDynamicFormService` dans `MauiProgram`. Builds ciblé harness et solution PASS après correction de la position de la méthode de test. Test Explorer trouve 0 test; les 81 scénarios du harness n'ont pas tourné.
+
 ## 1. Objectif et règles non négociables
 
 Terminer la séparation des responsabilités et la sécurisation des données avant de commencer l'implémentation des Activités et Groupes.

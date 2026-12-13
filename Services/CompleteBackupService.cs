@@ -1,4 +1,3 @@
-using System.IO.Compression;
 using System.Text.Json;
 using SQLite;
 using UltimateManager.Models;
@@ -9,6 +8,7 @@ using UltimateManager.Infrastructure.Persistence.Entities;
 using UltimateManager.Infrastructure.Persistence.Mappers;
 
 using UltimateManager.Infrastructure.Persistence;
+using UltimateManager.Application.Backups;
 
 namespace UltimateManager.Services;
 
@@ -24,6 +24,9 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
     private readonly IWorkspaceContext _workspaceContext;
     private readonly IClientBackupService _legacyBackupService;
     private readonly IDynamicFieldValueSerializer _valueSerializer;
+    private readonly IBackupArchiveWriter _archiveWriter;
+    private readonly IBackupAttachmentReader _attachmentReader;
+    private readonly string _backupFilePath;
     private readonly Lazy<Task> _initializationTask;
     private readonly SemaphoreSlim _backupLock = new(1, 1);
 
@@ -31,23 +34,33 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         ISqliteDatabase database,
         IWorkspaceContext workspaceContext,
         IClientBackupService legacyBackupService,
-        IDynamicFieldValueSerializer valueSerializer)
+        IDynamicFieldValueSerializer valueSerializer,
+        IBackupArchiveWriter archiveWriter,
+        IBackupAttachmentReader attachmentReader,
+        string backupFilePath)
     {
+        if (string.IsNullOrWhiteSpace(backupFilePath))
+        {
+            throw new ArgumentException("Le chemin du fichier de sauvegarde est obligatoire.", nameof(backupFilePath));
+        }
+
         _database = database;
         _workspaceContext = workspaceContext;
         _legacyBackupService = legacyBackupService;
         _valueSerializer = valueSerializer;
+        _archiveWriter = archiveWriter;
+        _attachmentReader = attachmentReader;
+        _backupFilePath = Path.GetFullPath(backupFilePath);
         _initializationTask = new Lazy<Task>(InitializeAsync, LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
-    public string BackupFilePath => Path.Combine(FileSystem.AppDataDirectory, "UltimateManager-backup.zip");
+    public string BackupFilePath => _backupFilePath;
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     public async Task CreateAsync(CancellationToken cancellationToken = default)
     {
         await _backupLock.WaitAsync(cancellationToken);
-        var temporaryPath = BackupFilePath + ".tmp";
         try
         {
             await EnsureInitializedAsync(cancellationToken);
@@ -90,94 +103,74 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
                 return new BackupSnapshot(workspace, clients, templates, blocks, fields, records, recordBlocks, values, blockTemplates, blockTemplateFields, meetings);
             }, cancellationToken);
 
-            Directory.CreateDirectory(Path.GetDirectoryName(BackupFilePath)!);
-            if (File.Exists(temporaryPath))
+            var exportedValues = new List<FieldValue>(snapshot.Values.Count);
+            var attachments = new List<(string EntryName, string FilePath, string FileName)>();
+            var fieldTypes = snapshot.Fields.ToDictionary(field => field.Id, field => field.FieldType);
+            foreach (var value in snapshot.Values)
             {
-                File.Delete(temporaryPath);
-            }
-
-            await using (var fileStream = File.Create(temporaryPath))
-            using (var archive = new ZipArchive(fileStream, ZipArchiveMode.Create))
-            {
-                await WriteJsonAsync(archive, "manifest.json", new BackupManifest
+                cancellationToken.ThrowIfCancellationRequested();
+                var exportedValue = new FieldValue
                 {
-                    FormatVersion = CurrentFormatVersion,
-                    CreatedAt = DateTime.UtcNow,
-                    WorkspaceId = snapshot.Workspace.Id
-                }, cancellationToken);
-                await WriteJsonAsync(archive, "workspace.json", snapshot.Workspace, cancellationToken);
-                await WriteJsonAsync(archive, "meetings.json", snapshot.Meetings, cancellationToken);
-                await WriteJsonAsync(archive, "clients.json", snapshot.Clients, cancellationToken);
-                await WriteJsonAsync(archive, "templates.json", snapshot.Templates, cancellationToken);
-                await WriteJsonAsync(archive, "blocks.json", snapshot.Blocks, cancellationToken);
-                await WriteJsonAsync(archive, "block-templates.json", snapshot.BlockTemplates, cancellationToken);
-                await WriteJsonAsync(archive, "block-template-fields.json", snapshot.BlockTemplateFields, cancellationToken);
-                await WriteJsonAsync(archive, "fields.json", snapshot.Fields, cancellationToken);
-                await WriteJsonAsync(archive, "records.json", snapshot.Records, cancellationToken);
-                await WriteJsonAsync(archive, "record-blocks.json", snapshot.RecordBlocks, cancellationToken);
-
-                var exportedValues = new List<FieldValue>(snapshot.Values.Count);
-                var attachments = new List<(string EntryName, string FilePath)>();
-                var fieldTypes = snapshot.Fields.ToDictionary(field => field.Id, field => field.FieldType);
-                foreach (var value in snapshot.Values)
+                    Id = value.Id,
+                    EntityRecordId = value.EntityRecordId,
+                    FieldDefinitionId = value.FieldDefinitionId,
+                    ValueJson = value.ValueJson,
+                    UpdatedAt = value.UpdatedAt
+                };
+                if (fieldTypes.GetValueOrDefault(value.FieldDefinitionId) == FieldType.Document)
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    var exportedValue = new FieldValue
+                    var document = _valueSerializer.Deserialize<DocumentValue>(value.ValueJson);
+                    if (document is null)
                     {
-                        Id = value.Id,
-                        EntityRecordId = value.EntityRecordId,
-                        FieldDefinitionId = value.FieldDefinitionId,
-                        ValueJson = value.ValueJson,
-                        UpdatedAt = value.UpdatedAt
-                    };
-                    if (fieldTypes.GetValueOrDefault(value.FieldDefinitionId) == FieldType.Document)
-                    {
-                        var document = _valueSerializer.Deserialize<DocumentValue>(value.ValueJson);
-                        if (document is null)
-                        {
-                            throw new InvalidDataException("Une valeur de document est invalide et ne peut pas être sauvegardée.");
-                        }
-
-                        if (!File.Exists(document.FilePath))
-                        {
-                            throw new FileNotFoundException(
-                                $"Le document référencé « {document.FileName} » est absent; la sauvegarde complète est annulée.",
-                                document.FilePath);
-                        }
-
-                        var entryName = $"attachments/{Guid.NewGuid():N}_{SanitizeFileName(document.FileName)}";
-                        exportedValue.ValueJson = _valueSerializer.Serialize(new DocumentValue
-                        {
-                            FileName = document.FileName,
-                            ContentType = document.ContentType,
-                            FilePath = entryName
-                        });
-                        attachments.Add((entryName, document.FilePath));
+                        throw new InvalidDataException("Une valeur de document est invalide et ne peut pas être sauvegardée.");
                     }
-                    exportedValues.Add(exportedValue);
-                }
 
-                await WriteJsonAsync(archive, "values.json", exportedValues, cancellationToken);
-                foreach (var attachment in attachments)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    var entry = archive.CreateEntry(attachment.EntryName, CompressionLevel.Fastest);
-                    await using var target = entry.Open();
-                    await using var source = File.OpenRead(attachment.FilePath);
-                    await source.CopyToAsync(target, cancellationToken);
+                    var entryName = $"attachments/{Guid.NewGuid():N}_{SanitizeFileName(document.FileName)}";
+                    exportedValue.ValueJson = _valueSerializer.Serialize(new DocumentValue
+                    {
+                        FileName = document.FileName,
+                        ContentType = document.ContentType,
+                        FilePath = entryName
+                    });
+                    attachments.Add((entryName, document.FilePath, document.FileName));
                 }
+                exportedValues.Add(exportedValue);
             }
 
-            File.Move(temporaryPath, BackupFilePath, true);
+            var manifest = new BackupManifest
+            {
+                FormatVersion = CurrentFormatVersion,
+                CreatedAt = DateTime.UtcNow,
+                WorkspaceId = snapshot.Workspace.Id
+            };
+            var entries = new List<BackupArchiveEntry>
+            {
+                CreateJsonEntry("manifest.json", manifest),
+                CreateJsonEntry("workspace.json", snapshot.Workspace),
+                CreateJsonEntry("meetings.json", snapshot.Meetings),
+                CreateJsonEntry("clients.json", snapshot.Clients),
+                CreateJsonEntry("templates.json", snapshot.Templates),
+                CreateJsonEntry("blocks.json", snapshot.Blocks),
+                CreateJsonEntry("block-templates.json", snapshot.BlockTemplates),
+                CreateJsonEntry("block-template-fields.json", snapshot.BlockTemplateFields),
+                CreateJsonEntry("fields.json", snapshot.Fields),
+                CreateJsonEntry("records.json", snapshot.Records),
+                CreateJsonEntry("record-blocks.json", snapshot.RecordBlocks),
+                CreateJsonEntry("values.json", exportedValues)
+            };
+            entries.AddRange(attachments.Select(attachment => new BackupArchiveEntry(
+                attachment.EntryName,
+                (target, token) => _attachmentReader.CopyToAsync(
+                    attachment.FilePath,
+                    attachment.FileName,
+                    target,
+                    token))));
+
+            await _archiveWriter.WriteAsync(BackupFilePath, entries, cancellationToken);
             await _legacyBackupService.RegenerateAsync(snapshot.Clients, cancellationToken);
         }
         finally
         {
-            if (File.Exists(temporaryPath))
-            {
-                File.Delete(temporaryPath);
-            }
-
             _backupLock.Release();
         }
     }
@@ -202,12 +195,9 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         });
     }
 
-    private static async Task WriteJsonAsync<T>(ZipArchive archive, string name, T value, CancellationToken cancellationToken)
-    {
-        var entry = archive.CreateEntry(name, CompressionLevel.Fastest);
-        await using var stream = entry.Open();
-        await JsonSerializer.SerializeAsync(stream, value, SerializerOptions, cancellationToken);
-    }
+    private static BackupArchiveEntry CreateJsonEntry<T>(string name, T value) =>
+        new(name, (stream, cancellationToken) =>
+            JsonSerializer.SerializeAsync(stream, value, SerializerOptions, cancellationToken));
 
     private static string SanitizeFileName(string fileName)
     {

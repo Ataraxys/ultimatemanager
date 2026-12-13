@@ -1,0 +1,67 @@
+RAPPORT AGENT — Poursuite de l’isolation architecturale — Copilot
+
+1. STATUT
+- Statut : PARTIEL
+- Résumé factuel : extraction locale du writer ZIP depuis CompleteBackupService vers un port Application et un adaptateur Infrastructure. La préparation du snapshot et des entrées demeure dans le service historique.
+- Critères de sortie atteints : writer découpé, builds ciblé et solution observés réussis.
+- Décision ou arbitrage requis : aucun arbitrage métier demandé pour cette tranche.
+
+2. OBJECTIF ET PÉRIMÈTRE
+- Demande : continuer les phases restantes du chantier d’isolation.
+- Objectif observable : séparer la publication du fichier ZIP sans altérer le format v3 et les règles Workspace.
+- Périmètre réalisé : Application, Infrastructure, composition MAUI, CompleteBackupService, harness et documents d’état.
+- Périmètre exclu : Groupes, backend, synchronisation, migration SQLite et toute opération Git.
+- Écarts : le snapshot SQLite et la transformation des données/pièces jointes ne sont pas encore extraits.
+
+3. FAITS ET DIAGNOSTIC
+- Faits vérifiés : CompleteBackupService préparait les lignes SQLite, sérialisait les entrées JSON et publiait l’archive. Désormais, il prépare toujours les données mais délègue le conteneur ZIP et la publication à IBackupArchiveWriter.
+- ZipBackupArchiveWriter utilise un fichier .tmp, puis File.Move avec remplacement après succès; son finally supprime le temporaire.
+- L’archive reste format v3 et les noms/ordre des entrées sont conservés dans le code.
+- Hypothèses non vérifiées : exécution runtime du nouveau scénario, behavior sur appareils et CI courante.
+- Documentation mise à jour : ARCHITECTURE-ISOLATION-PLAN.md, IMPLEMENTATION_STATUS.md et SESSION_STATE.md.
+
+4. FICHIERS
+- Créés : src/UltimateManager.Application/Backups/BackupArchiveEntry.cs; src/UltimateManager.Application/Backups/IBackupArchiveWriter.cs; src/UltimateManager.Infrastructure/Backups/ZipBackupArchiveWriter.cs; ce rapport.
+- Modifiés : Services/CompleteBackupService.cs; MauiProgram.cs; Tests/SQLiteCoordinatorHarness/Program.cs; Tests/SQLiteCoordinatorHarness/SQLiteCoordinatorHarness.csproj; docs/02-roadmap/ARCHITECTURE-ISOLATION-PLAN.md; docs/02-roadmap/IMPLEMENTATION_STATUS.md; docs/ai-handoff/SESSION_STATE.md.
+- Supprimés : aucun.
+- Important inspectés : Services/ICompleteBackupService.cs, projets Application/Infrastructure, protocoles et rapports de reprise.
+
+5. DÉCISIONS ET ARCHITECTURE
+- Application expose une interface avec des entrées de contenu nommées via un callback de flux, sans dépendance au ZIP.
+- Infrastructure implémente ZIP et publication fichier.
+- MAUI enregistre l’adaptateur via DI. CompleteBackupService ne contient plus l’assemblage ZipArchive.
+- Les modèles persistés/presentation ne sont pas déplacés; le snapshot et la sérialisation des données restent le prochain seam d’extraction.
+- Aucun schéma de base ou format de données n’a été modifié.
+
+6. TESTS ET VÉRIFICATIONS
+- Build ciblé Tests/SQLiteCoordinatorHarness/SQLiteCoordinatorHarness.csproj : PASS — sortie Visual Studio « Génération réussie ».
+- Build de la solution : PASS — sortie Visual Studio « Génération réussie ».
+- Test Explorer, filtre Project=SQLiteCoordinatorHarness : NOT RUN — 0 tests découverts, projet console autonome; aucun scénario exécuté par cet outil.
+- Scénario harness #80 : NOT RUN — ajouté pour vérifier ordre/noms/contenu, conservation de l’archive antérieure et nettoyage après échec.
+- Recherche ciblée Service Locator : aucun fichier retourné pour IServiceProvider, GetRequiredService, App.Services et Application.Current.Services; ce résultat statique n’est pas une preuve runtime exhaustive.
+- CI : NOT RUN.
+- Build Android Release : NOT RUN.
+- Appareil/performance : NOT RUN.
+
+7. BUILD
+- Contrôles intégrés Visual Studio `run_build` sur le projet harness et sur la solution.
+- Résultat : PASS pour les deux, sortie « Génération réussie ».
+- Aucun SHA ni journal de CI courante vérifiés.
+
+8. RISQUES ET IMPACTS
+- Le code de sauvegarde global n’est pas entièrement isolé; lecture Workspace-scoped, préparation des modèles et gestion des pièces jointes restent dans CompleteBackupService.
+- Le writer utilise un fichier temporaire au même chemin de dossier et ne publie qu’après fermeture de l’archive.
+- Les erreurs et données sont toujours à valider par exécution réelle du harness et CI.
+
+9. LIMITES ET NON-RÉALISÉ
+- Harness fonctionnel non exécuté; Test Explorer n’est pas adapté au projet console tel quel.
+- Pas de migration versionnée : prérequis historique de fixtures et validation toujours manquant.
+- Pas de build Release, test d’appareil ou mesures de performance.
+- Phases B/C/D/E non terminées; aucun feu vert Groupes.
+
+10. LIVRAISON ET SUITE
+- Branche : non vérifiée dans cette exécution; le contexte fourni indique refactor/architecture-foundation.
+- Commit SHA : NOT AVAILABLE.
+- Rapport enregistré dans inbox : docs/ai-handoff/inbox/20261213-continued-architecture-isolation-zip-writer-copilot.txt.
+- Prochaine étape recommandée : extraire la préparation du snapshot sans déplacer les modèles MAUI vers Infrastructure; puis organiser l’exécution réelle du harness via un mécanisme autorisé et valider CI/Android Release.
+- Aucune opération Git effectuée.

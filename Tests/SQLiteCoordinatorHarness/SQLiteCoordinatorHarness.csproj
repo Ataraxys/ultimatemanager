@@ -44,7 +44,12 @@
 	<Compile Include="..\..\src\UltimateManager.Application\Backups\IAutomaticBackupService.cs" Link="Production\IAutomaticBackupService.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\Backups\IClientBackupSnapshotService.cs" Link="Production\IClientBackupSnapshotService.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\Backups\IClientBackupSnapshotWriter.cs" Link="Production\IClientBackupSnapshotWriter.cs" />
+	<Compile Include="..\..\src\UltimateManager.Application\Backups\BackupArchiveEntry.cs" Link="Production\BackupArchiveEntry.cs" />
+	<Compile Include="..\..\src\UltimateManager.Application\Backups\IBackupArchiveWriter.cs" Link="Production\IBackupArchiveWriter.cs" />
+	<Compile Include="..\..\src\UltimateManager.Application\Backups\IBackupAttachmentReader.cs" Link="Production\IBackupAttachmentReader.cs" />
 	<Compile Include="..\..\src\UltimateManager.Infrastructure\Backups\JsonClientBackupSnapshotWriter.cs" Link="Production\JsonClientBackupSnapshotWriter.cs" />
+	<Compile Include="..\..\src\UltimateManager.Infrastructure\Backups\ZipBackupArchiveWriter.cs" Link="Production\ZipBackupArchiveWriter.cs" />
+	<Compile Include="..\..\src\UltimateManager.Infrastructure\Backups\LocalBackupAttachmentReader.cs" Link="Production\LocalBackupAttachmentReader.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\Locations\IMapProvider.cs" Link="Production\IMapProvider.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\Locations\LocationResult.cs" Link="Production\LocationResult.cs" />
 	<Compile Include="..\..\src\UltimateManager.Infrastructure\Serialization\DynamicFieldValueSerializer.cs" Link="Production\DynamicFieldValueSerializer.cs" />

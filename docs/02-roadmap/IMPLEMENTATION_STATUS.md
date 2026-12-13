@@ -155,6 +155,20 @@ Les détails, critères de sortie et preuves attendues sont maintenus dans `ARCH
 Aucune fonctionnalité marquée Planifié ou Bloqué ne doit être présentée comme disponible.
 
 
+## Mise à jour locale — extraction du writer ZIP
+
+- Application expose `IBackupArchiveWriter` et `BackupArchiveEntry`, sans dépendance au conteneur ZIP.
+- Infrastructure fournit `ZipBackupArchiveWriter`, qui écrit dans `.tmp`, puis remplace l'archive publiée uniquement lorsque toutes les entrées sont écrites; un échec supprime le temporaire et conserve l'archive précédente.
+- `CompleteBackupService` prépare toujours le snapshot SQLite et les entrées sérialisées, mais délègue l'assemblage ZIP/publication à l'adaptateur.
+- Application expose également `IBackupAttachmentReader`; Infrastructure fournit `LocalBackupAttachmentReader` pour copier le contenu binaire et refuser explicitement un fichier absent. Le nom métier du document est conservé dans le message d'erreur.
+- Le scénario 80 vérifie les noms/ordre, le JSON, la conservation de l'archive précédente sur échec et annulation. Le scénario 81 vise la copie binaire et le fichier absent; ils compilent, mais n'ont pas été exécutés via Test Explorer (0 tests découverts).
+- Le scénario 46 vérifie maintenant le manifest ZIP v3 et la présence de toutes les entrées JSON historiques en plus du Workspace scope.
+- Le contrôle architectural vérifie l'enregistrement des deux adaptateurs de sauvegarde et l'absence du service DynamicForms historique dans le composition root.
+- Build ciblé du harness : PASS (« Génération réussie »). Build de la solution : PASS (« Génération réussie »).
+- Le Test Explorer a été relancé après ces builds; 0 tests découverts et 0 scénario exécuté.
+- Phase B reste partielle; les phases C/D/E et les validations CI, Android Release et appareil ne sont pas déclarées terminées.
+
+
 ## Mise à jour locale de reprise — 13/12/2026
 
 - Les pages `AgendaPage`, `ClientDetailsPage` et `ClientEditPage` reçoivent une fabrique typée `Func<MeetingEditorViewModel>` au lieu de résoudre le ViewModel via `IServiceProvider`; `TemplatesPage` reçoit explicitement ses ports/services. `App` reçoit directement `AppShell`, et la propriété `AppShell.Services` a été supprimée.

@@ -1,0 +1,68 @@
+RAPPORT AGENT — Poursuite de l’isolation architecturale — Copilot
+
+1. STATUT
+- Statut : PARTIEL
+- Résumé factuel : reprise de l’isolation des sauvegardes. Écriture ZIP et lecture des pièces jointes déléguées à des adaptateurs Infrastructure via des ports Application; préparation SQLite reste dans CompleteBackupService.
+- Critères de sortie atteints : builds ciblé et solution observés réussis; tests de compatibilité supplémentaires déclarés dans le harness.
+- Décision ou arbitrage requis : aucun arbitrage métier demandé.
+
+2. OBJECTIF ET PÉRIMÈTRE
+- Demande : continuer les phases restantes du chantier.
+- Objectif observable : poursuivre la phase B par des frontières ciblées et améliorer la couverture du format ZIP.
+- Périmètre réalisé : Application, Infrastructure, MAUI composition, CompleteBackupService, harness et documents d’état.
+- Périmètre exclu : Groupes, backend, synchronisation, migration SQLite destructive et opérations Git.
+- Écarts : extraction complète du snapshot SQLite non réalisée; phases B/C/D/E ne sont pas déclarées achevées.
+
+3. FAITS ET DIAGNOSTIC
+- `IBackupArchiveWriter` et `BackupArchiveEntry` (Application) alimentent `ZipBackupArchiveWriter` (Infrastructure), avec fichier temporaire et remplacement après réussite.
+- `IBackupAttachmentReader` (Application) alimente `LocalBackupAttachmentReader` (Infrastructure), qui copie les octets et lève `FileNotFoundException` si le chemin manque.
+- `CompleteBackupService` conserve les lectures SQLite filtrées par Workspace, le mapping des lignes, la préparation des valeurs JSON et le remapping des références d’attachements.
+- Le scénario 46 vérifie les entrées JSON v3, le manifest et l’isolation Workspace. Les scénarios 80 et 81 couvrent respectivement publication ZIP succès/échec/annulation et lecture de pièces jointes.
+- Le harness déclare 81 scénarios au total. Aucun scénario n’a été exécuté dans Visual Studio Test Explorer.
+- Les documents d’architecture plus anciens contiennent des mentions `App.Services` qui ne décrivent pas forcément le code actuel; le code réel consulté utilise les ports requis dans le ViewModel ciblé et la DI n’enregistre pas le service DynamicForms legacy.
+
+4. FICHIERS
+- Créés : `src/UltimateManager.Application/Backups/BackupArchiveEntry.cs`; `src/UltimateManager.Application/Backups/IBackupArchiveWriter.cs`; `src/UltimateManager.Application/Backups/IBackupAttachmentReader.cs`; `src/UltimateManager.Infrastructure/Backups/ZipBackupArchiveWriter.cs`; `src/UltimateManager.Infrastructure/Backups/LocalBackupAttachmentReader.cs`; ce rapport.
+- Modifiés : `Services/CompleteBackupService.cs`; `MauiProgram.cs`; `Tests/SQLiteCoordinatorHarness/SQLiteCoordinatorHarness.csproj`; `Tests/SQLiteCoordinatorHarness/Program.cs`; `docs/02-roadmap/ARCHITECTURE-ISOLATION-PLAN.md`; `docs/02-roadmap/IMPLEMENTATION_STATUS.md`; `docs/ai-handoff/SESSION_STATE.md`.
+- Supprimés : aucun.
+- Important inspectés : `Services/ICompleteBackupService.cs`, `UltimateManager.csproj`, `src/UltimateManager.Application/UltimateManager.Application.csproj`, `src/UltimateManager.Infrastructure/UltimateManager.Infrastructure.csproj`, `ViewModels/ClientDynamicRecordViewModel.cs`, `MauiProgram.cs`.
+
+5. DÉCISIONS ET ARCHITECTURE
+- Application définit des ports pour l’écriture d’archive et la lecture d’attachements, indépendants du ZIP et du stockage local.
+- Infrastructure implémente ZIP fichier et lecture locale.
+- MAUI choisit les adaptateurs via DI.
+- Le format de sauvegarde existant n’a pas été modifié intentionnellement; assertions déclarées pour format 3, manifest et noms historiques d’entrées.
+- Aucun schéma de base ou modèle métier n’a été déplacé.
+
+6. TESTS ET VÉRIFICATIONS
+- Build ciblé `Tests/SQLiteCoordinatorHarness/SQLiteCoordinatorHarness.csproj` : PASS, sortie « Génération réussie » après correction de la position de la méthode test 81.
+- Build solution : PASS, sortie « Génération réussie » après cette correction.
+- Test Explorer `Project=SQLiteCoordinatorHarness` : NOT RUN, 0 tests découverts et 0 exécuté; l’exécutable console n’est pas un projet de tests reconnu.
+- Scénarios du harness déclarés : 81; exécutés : 0 observé.
+- Recherche Service Locator : `file_search` sur `App.Services`, `GetRequiredService`, `IServiceProvider` a retourné aucun fichier dans la recherche ciblée de cette reprise; ce n’est pas une preuve runtime exhaustive.
+- CI : NOT RUN. Android Release : NOT RUN. Appareil/performance : NOT RUN.
+
+7. BUILD
+- Contrôles intégrés Visual Studio `run_build` du projet harness et de la solution : PASS, sorties « Génération réussie ».
+- `get_errors` ne remontait aucun problème après les builds finaux observés.
+- Un build solution antérieur avait échoué à cause de la position top-level incorrecte du test 81; le fichier a été corrigé et les deux builds ont ensuite réussi.
+
+8. RISQUES ET IMPACTS
+- La construction de snapshot et l’accès SQLite restent dans le service historique du projet MAUI; le domaine de sauvegarde n’est pas pleinement isolé.
+- Test de flux indisponible via Test Explorer; l’exécution réelle du harness est encore requise.
+- Migrations versionnées non introduites sans fixtures historiques représentatives et stratégie de validation pré/post.
+- Pas d’impact prévu sur les lignes SQLite ni sur la base de l’utilisateur; tous les scénarios définissent des répertoires temporaires.
+
+9. LIMITES ET NON-RÉALISÉ
+- Phase B non terminée; extraction du snapshot/DTO neutre encore à faire.
+- Phase C reste partielle : composition statique inspectée, mais aucun test de navigation/runtime ni projet Presentation extrait.
+- Phase D : aucune migration versionnée exécutée ou créée dans cette tranche.
+- Phase E : 81 scénarios non lancés, CI, Android Release, appareil et benchmarks NOT RUN.
+- Aucun travail Groupes.
+
+10. LIVRAISON ET SUITE
+- Branche : non vérifiée durant cette reprise; contexte IDE indique `refactor/architecture-foundation`.
+- Commit SHA : NOT AVAILABLE.
+- Rapport enregistré dans inbox : `docs/ai-handoff/inbox/20261213-continued-architecture-isolation-attachments-copilot.txt`.
+- Prochaine étape recommandée : préparer un contrat snapshot neutre et localiser les modèles dynamiques encore propres au host avant extraction; résoudre une méthode autorisée d’exécution du harness console; ensuite reprendre les validations runtime, CI et Android Release.
+- Aucune opération Git effectuée.
