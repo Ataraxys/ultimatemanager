@@ -3715,6 +3715,21 @@ static async Task TestZipBackupArchiveWriterAsync()
         Assert((await File.ReadAllBytesAsync(archivePath)).SequenceEqual(publishedBytes),
             "Une annulation doit préserver l'archive déjà publiée.");
         Assert(!File.Exists(archivePath + ".tmp"), "Une annulation doit supprimer le fichier temporaire.");
+
+        await AssertThrowsAsync<InvalidDataException>(() => writer.WriteAsync(archivePath,
+        [
+            new("duplicate.txt", (stream, _) => stream.WriteAsync("A"u8.ToArray()).AsTask()),
+            new("DUPLICATE.txt", (stream, _) => stream.WriteAsync("B"u8.ToArray()).AsTask())
+        ]));
+        Assert((await File.ReadAllBytesAsync(archivePath)).SequenceEqual(publishedBytes),
+            "Des entrées ZIP dupliquées ne doivent pas remplacer la sauvegarde publiée.");
+        Assert(!File.Exists(archivePath + ".tmp"), "Une entrée dupliquée doit nettoyer le temporaire.");
+
+        await AssertThrowsAsync<InvalidDataException>(() => writer.WriteAsync(archivePath,
+        [new("../escape.txt", (stream, _) => stream.WriteAsync("interdit"u8.ToArray()).AsTask())]));
+        Assert((await File.ReadAllBytesAsync(archivePath)).SequenceEqual(publishedBytes),
+            "Un chemin ZIP sortant du dossier ne doit pas remplacer la sauvegarde publiée.");
+        Assert(!File.Exists(archivePath + ".tmp"), "Un chemin ZIP invalide doit nettoyer le temporaire.");
     }
     finally
     {
