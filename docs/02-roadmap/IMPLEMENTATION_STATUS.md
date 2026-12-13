@@ -21,7 +21,7 @@
 | Contrat de sélection du Workspace dans Application | Présent |
 | Initialisation SQLite du Workspace dans Infrastructure | Présent; l'adaptateur MAUI ne gère plus que les préférences de sélection |
 | Cas d’utilisation métier et autres ports Application | À faire |
-| Adaptateurs SQLite dans Infrastructure | Partiel; coordinateur déplacé, adaptateurs métier encore dans l'hôte MAUI |
+| Adaptateurs SQLite dans Infrastructure | Partiel; coordinateur et premier adaptateur Contact déplacés, autres adaptateurs encore dans l'hôte MAUI |
 | Projet Presentation distinct | À faire |
 | Projet App distinct pour la composition MAUI | À faire |
 | Suppression de tous les accès Service Locator depuis les pages | Partiel |
@@ -36,10 +36,10 @@ Les trois projets de couches existent, mais seul Domain contient actuellement du
 | CRUD Contacts/Clients | Présent |
 | Façade SQLite Contacts allégée et délégation par responsabilité | Présent dans l'hôte MAUI |
 | Initialisation du schéma Contacts isolée | Présent, migrations toujours ad hoc |
-| Repository Contacts isolé (CRUD/recherche et filtrage Workspace) | Présent dans l'hôte MAUI, pas encore dans Infrastructure |
+| Repository Contacts isolé (CRUD/recherche et filtrage Workspace) | Adaptateur SQLite déplacé dans Infrastructure; façade Client de compatibilité dans MAUI |
 | Suppression Contacts isolée et transactionnelle | Présent dans l'hôte MAUI |
 | Orchestration de sauvegarde Contacts isolée | Présent dans l'hôte MAUI |
-| Modèles métier et modèles SQLite séparés | À faire; Client et Meeting mélangent encore persistance et affichage |
+| Modèles métier et modèles SQLite séparés | Partiel; Contact/ContactRow séparés, Client historique et Meeting restent à migrer |
 | WorkspaceId sur Client et filtrage des opérations principales | Présent |
 | Import depuis les contacts de l’appareil | Présent |
 | Champs dynamiques sur les fiches | Présent |
