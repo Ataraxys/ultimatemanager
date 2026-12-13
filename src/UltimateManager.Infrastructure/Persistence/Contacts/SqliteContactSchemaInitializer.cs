@@ -18,7 +18,7 @@ public sealed class SqliteContactSchemaInitializer
         _workspaceContext = workspaceContext ?? throw new ArgumentNullException(nameof(workspaceContext));
         _migrationRunner = new SqliteMigrationRunner(
             database,
-            [new InitialContactSchemaMigration(_workspaceContext.WorkspaceId)]);
+            [new InitialContactSchemaMigration(_workspaceContext)]);
     }
 
     public async Task EnsureInitializedAsync(CancellationToken cancellationToken = default)
