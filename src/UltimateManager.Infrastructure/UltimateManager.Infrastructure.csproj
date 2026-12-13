@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="sqlite-net-pcl" Version="1.11.285" />
     <ProjectReference Include="..\UltimateManager.Domain\UltimateManager.Domain.csproj" />
     <ProjectReference Include="..\UltimateManager.Application\UltimateManager.Application.csproj" />
   </ItemGroup>
