@@ -160,12 +160,21 @@ public sealed class SqliteDynamicFormService : IClientDynamicFormService, IAsync
 
     
 
-           if (template is null || template.WorkspaceId != _workspaceContext.WorkspaceId)
+    public async Task DeleteTemplateAsync(Guid templateId, CancellationToken cancellationToken = default)
+    {
+        await EnsureInitializedAsync(cancellationToken);
+        await _database.ExecuteTransactionAsync(connection =>
+        {
+            var template = connection.Find<EntityTemplate>(templateId);
+            if (template is null || template.WorkspaceId != _workspaceContext.WorkspaceId)
             {
                 throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
             }
 
-            if (template.IsSystem) throw new InvalidOperationException("Un modèle intégré ne peut pas être supprimé.");
+            if (template.IsSystem)
+            {
+                throw new InvalidOperationException("Un modèle intégré ne peut pas être supprimé.");
+            }
 
             if (connection.Table<EntityRecord>().Any(record => record.TemplateId == templateId))
             {
