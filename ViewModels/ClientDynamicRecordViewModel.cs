@@ -268,7 +268,7 @@ public sealed class ClientDynamicRecordViewModel(
         }
     }
 
-    public string ValidateRequiredFields()
+    public string ValidateFieldValues()
     {
         foreach (var field in Blocks.SelectMany(block => block.Fields))
         {
