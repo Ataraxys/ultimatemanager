@@ -54,9 +54,7 @@ jobs:
           # workload installer rolls back an incomplete attempt automatically.
           for attempt in 1 2 3; do
             echo "MAUI workload installation attempt ${attempt}/3"
-            if dotnet workload install maui-android --skip-manifest-update --disable-parallel \\
-              --source https://pkgs.dev.azure.com/dnceng/public/_packaging/dotnet-public/nuget/v3/index.json \\
-              --source https://api.nuget.org/v3/index.json; then
+            if dotnet workload install maui-android --skip-manifest-update --disable-parallel --source https://pkgs.dev.azure.com/dnceng/public/_packaging/dotnet-public/nuget/v3/index.json --source https://api.nuget.org/v3/index.json; then
               exit 0
             fi
             if [ "${attempt}" -lt 3 ]; then
