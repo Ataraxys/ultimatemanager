@@ -91,11 +91,12 @@ public static class ActiveDynamicFormTemplateMigrationTests
         if (secondPassClientTemplate.OwnerClientId != clientId || secondPassClientTemplate.IsReusable)
             throw new InvalidOperationException("La migration d'appartenance n'est pas idempotente.");
 
+        await database.DisposeAsync();
         Directory.Delete(root, recursive: true);
     }
 
     [Table("EntityTemplates")]
-    private sealed class LegacyTemplateFixture
+    public sealed class LegacyTemplateFixture
     {
         [PrimaryKey] public Guid Id { get; set; }
         public Guid WorkspaceId { get; set; }
@@ -106,7 +107,7 @@ public static class ActiveDynamicFormTemplateMigrationTests
     }
 
     [Table("EntityRecords")]
-    private sealed class LegacyRecordFixture
+    public sealed class LegacyRecordFixture
     {
         [PrimaryKey] public Guid Id { get; set; }
         public Guid WorkspaceId { get; set; }
