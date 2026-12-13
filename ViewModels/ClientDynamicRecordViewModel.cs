@@ -221,7 +221,6 @@ public sealed class ClientDynamicRecordViewModel(
                     Label = field.Label,
                     FieldType = field.FieldType,
                     DisplayOrder = fieldOrder,
-                    IsRequired = field.Definition.IsRequired,
                     OptionsJson = field.Definition.OptionsJson
                 }).ToList()
             }).ToList()
@@ -295,11 +294,7 @@ public sealed class ClientDynamicRecordViewModel(
 
             if (field.FieldType == FieldType.Dropdown && value.Length > 0 &&
                 !field.Options.Contains(value, StringComparer.OrdinalIgnoreCase))
-                return $"La valeur du champ « {field.Label} » ne figure plus dans ses options.";
-
-            if (field.IsRequired && !field.HasRequiredValue)
-                return $"Le champ « {field.Label} » est obligatoire.";
-        }
+                return $"La valeur du champ « {field.Label} » ne figure plus dans ses options.";}
         return string.Empty;
     }
 
@@ -514,20 +509,7 @@ public sealed class ClientDynamicRecordViewModel(
         if (!_isDraft)
             await _formService.UpdateFieldAsync(field.Definition, cancellationToken);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
-    }
-
-    public async Task UpdateFieldRequiredAsync(
-        DynamicRecordFieldItem field,
-        bool isRequired,
-        CancellationToken cancellationToken = default)
-    {
-        field.IsRequired = isRequired;
-        if (!_isDraft)
-            await _formService.UpdateFieldAsync(field.Definition, cancellationToken);
-        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
-    }
-
-    public async Task<DynamicRecordBlockItem> AddBlockFromTemplateAsync(
+    }public async Task<DynamicRecordBlockItem> AddBlockFromTemplateAsync(
         Guid blockTemplateId,
         CancellationToken cancellationToken = default)
     {
@@ -551,7 +533,6 @@ public sealed class ClientDynamicRecordViewModel(
                     Label = field.Label,
                     FieldType = field.FieldType,
                     DisplayOrder = field.DisplayOrder,
-                    IsRequired = field.IsRequired,
                     OptionsJson = field.OptionsJson
                 };
                 return new DynamicRecordFieldItem(definition, null, _serializer)
@@ -801,14 +782,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     public FieldType FieldType => Definition.FieldType;
     public ObservableCollection<string> Options { get; }
     private string optionsText = string.Empty;
-    public string OptionsText { get => optionsText; set => SetProperty(ref optionsText, value); }
-    public bool IsRequired
-    {
-        get => Definition.IsRequired;
-        set => SetProperty(Definition.IsRequired, value, Definition, (item, required) => item.IsRequired = required);
-    }
-
-    public void SetOptions(IReadOnlyList<string> options)
+    public string OptionsText { get => optionsText; set => SetProperty(ref optionsText, value); }public void SetOptions(IReadOnlyList<string> options)
     {
         Options.Clear();
         foreach (var option in options) Options.Add(option);
