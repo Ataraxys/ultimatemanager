@@ -22,6 +22,7 @@ public sealed class SqliteContactRepository : IContactRepository
 
     public async Task<IReadOnlyList<Contact>> GetAllAsync(CancellationToken cancellationToken = default)
     {
+        await EnsureWorkspaceAsync(cancellationToken);
         var rows = await _database.ReadAsync(connection => connection.QueryAsync<ContactRow>(
             "SELECT * FROM Clients WHERE WorkspaceId = ? ORDER BY Identity, LastName, FirstName",
             _workspaceContext.WorkspaceId), cancellationToken);
@@ -30,6 +31,7 @@ public sealed class SqliteContactRepository : IContactRepository
 
     public async Task<Contact?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
+        await EnsureWorkspaceAsync(cancellationToken);
         var row = await _database.ReadAsync(connection => connection.FindAsync<ContactRow>(id), cancellationToken);
         return row?.WorkspaceId == _workspaceContext.WorkspaceId ? Map(row) : null;
     }
@@ -37,6 +39,7 @@ public sealed class SqliteContactRepository : IContactRepository
     public async Task<Contact> CreateAsync(Contact contact, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(contact);
+        await EnsureWorkspaceAsync(cancellationToken);
         var row = Map(WithWorkspace(contact, _workspaceContext.WorkspaceId));
         await _database.ExecuteWriteAsync(connection => connection.InsertAsync(row), cancellationToken);
         return Map(row);
@@ -45,6 +48,7 @@ public sealed class SqliteContactRepository : IContactRepository
     public async Task<Contact> UpdateAsync(Contact contact, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(contact);
+        await EnsureWorkspaceAsync(cancellationToken);
         ContactRow? updated = null;
         await _database.ExecuteTransactionAsync(connection =>
         {
@@ -62,12 +66,16 @@ public sealed class SqliteContactRepository : IContactRepository
 
     public async Task<IReadOnlyList<Contact>> SearchAsync(string searchText, CancellationToken cancellationToken = default)
     {
+        await EnsureWorkspaceAsync(cancellationToken);
         var pattern = $"%{(searchText ?? string.Empty).Trim()}%";
         var rows = await _database.ReadAsync(connection => connection.QueryAsync<ContactRow>(
             "SELECT * FROM Clients WHERE WorkspaceId = ? AND (Identity LIKE ? OR FirstName LIKE ? OR LastName LIKE ? OR TagsJson LIKE ? OR City LIKE ? OR PhoneNumber LIKE ?) ORDER BY Identity, LastName, FirstName",
             _workspaceContext.WorkspaceId, pattern, pattern, pattern, pattern, pattern, pattern), cancellationToken);
         return rows.Select(Map).ToList();
     }
+
+    private Task EnsureWorkspaceAsync(CancellationToken cancellationToken) =>
+        _workspaceContext.EnsureInitializedAsync(cancellationToken);
 
     private static ContactRow Map(Contact contact) => new()
     {
