@@ -103,6 +103,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("87_ACTIVE_MEETING_INITIALIZER_MIGRATES_LEGACY_REMINDER_COLUMNS", ActiveMeetingSchemaMigrationTests.LegacyMeetingsReceiveReminderColumnsAsync),
     ("88_SQLITE_MIGRATION_RUNNER_FAIL_CLOSED_AND_ATOMIC", SqliteMigrationRunnerTests.RunnerIsAtomicAndRejectsUnknownLegacySchemasAsync),
     ("89_RECONSTRUCTED_HISTORICAL_SQLITE_GENERATION_MIGRATES_WITHOUT_DATA_LOSS", HistoricalSqliteSchemaFixtureTests.ReconstructedLegacyGenerationMigratesWithoutLosingDataAsync),
+    ("90_PARTIALLY_MIGRATED_CLIENT_SCHEMA_RESUMES_WITHOUT_DATA_LOSS", PartialSqliteInitializationTests.PartiallyMigratedClientSchemaResumesWithoutLosingDataAsync),
 };
 
 var failed = 0;
