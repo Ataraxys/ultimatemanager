@@ -7,6 +7,7 @@ using UltimateManager.Domain.Clients;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
 using UltimateManager.SQLiteCoordinatorHarness;
+using UltimateManager.Infrastructure.Persistence.Migrations;
 using UltimateManager.Services;
 
 raw.SetProvider(new SQLite3Provider_e_sqlite3());
@@ -100,6 +101,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("85_ACTIVE_WORKSPACE_INITIALIZER_MIGRATES_DEFAULT_TEMPLATE_ID", TestActiveWorkspaceInitializerMigratesDefaultTemplateIdAsync),
     ("86_ACTIVE_DYNAMIC_FORM_INITIALIZER_MIGRATES_LEGACY_TEMPLATE_OWNERSHIP", ActiveDynamicFormTemplateMigrationTests.LegacyTemplateOwnershipIsPreservedAsync),
     ("87_ACTIVE_MEETING_INITIALIZER_MIGRATES_LEGACY_REMINDER_COLUMNS", ActiveMeetingSchemaMigrationTests.LegacyMeetingsReceiveReminderColumnsAsync),
+    ("88_SQLITE_MIGRATION_RUNNER_FAIL_CLOSED_AND_ATOMIC", SqliteMigrationRunnerTests.RunnerIsAtomicAndRejectsUnknownLegacySchemasAsync),
 };
 
 var failed = 0;
