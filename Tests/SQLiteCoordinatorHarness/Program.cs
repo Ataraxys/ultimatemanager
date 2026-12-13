@@ -1159,7 +1159,7 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
                reopened[FieldType.Document].DisplayValue == "document.pdf",
             "Chaque type de champ renseigné doit exposer sa valeur dans le rendu commun en lecture seule.");
 
-definitions[FieldType.ShortText].FieldType = FieldType.Comment;
+        definitions[FieldType.ShortText].FieldType = FieldType.Comment;
         await formService.UpdateFieldAsync(definitions[FieldType.ShortText]);
         var convertedRecord = await formService.GetRecordAsync(record.Record.Id)
             ?? throw new InvalidOperationException("La fiche convertie n’a pas été relue.");
