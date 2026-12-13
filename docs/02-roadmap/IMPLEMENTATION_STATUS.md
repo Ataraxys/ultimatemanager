@@ -12,7 +12,8 @@
 | Projets Domain/Application/Infrastructure dans la solution | Présent |
 | Extraction de Value Objects purs vers Domain | Présent |
 | Migration des entités métier vers Domain | À faire |
-| Cas d’utilisation et ports Application | À faire |
+| Contrat de contexte Workspace dans Application | Présent |
+| Cas d’utilisation métier et autres ports Application | À faire |
 | Adaptateurs SQLite dans Infrastructure | Partiel; coordinateur déplacé, adaptateurs métier encore dans l'hôte MAUI |
 | Projet Presentation distinct | À faire |
 | Projet App distinct pour la composition MAUI | À faire |
@@ -125,7 +126,7 @@ Le chat est prévu comme un module avec historique durable, pagination, auteur, 
 1. Terminer l’audit des dépendances métier et des responsabilités SQLite.
 2. Introduire un vrai gestionnaire de migrations versionnées et des tests de migration depuis les schémas historiques.
 3. Stabiliser les contrats génériques du moteur dynamique et les contrats spécialisés Contacts.
-4. Déplacer les modèles de persistance puis les adaptateurs SQLite métier vers Infrastructure; le coordinateur et son contrat y sont maintenant extraits.
+4. Déplacer les modèles de persistance puis les adaptateurs SQLite métier vers Infrastructure; le coordinateur est extrait et le contrat de contexte Workspace est dans Application.
 5. Introduire les ports et cas d’utilisation Application, puis migrer les ViewModels.
 6. Extraire Presentation et clarifier la composition MAUI.
 7. Vérifier les builds et les parcours sur Android.
