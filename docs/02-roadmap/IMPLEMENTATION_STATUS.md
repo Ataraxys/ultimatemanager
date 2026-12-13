@@ -325,3 +325,39 @@ Avancement estimé selon les livrables et critères de sortie :
 3. Finir l'isolation des adaptateurs de fichiers et définir une stratégie sûre de restauration.
 4. Poursuivre C et D, puis effectuer l'audit E. Groupes restent bloqués jusque-là.
 
+## Rapport de progression — découplage des sauvegardes (13/12/2026)
+
+HEAD de code : `54eb67c3cc57d0d246d7fd0befbae81e22c5b3e5`, branche `refactor/architecture-foundation`.
+
+| Phase | Avancement estimé | État |
+|---|---:|---|
+| A — Isolation DynamicForms | 95 % | Implémentation migrée; CI précédente verte, confirmation finale toujours requise |
+| B — Sauvegardes et fichiers | 70 % | Snapshot séparé de MAUI et CRUD découplé; restauration/compatibilité restent à traiter |
+| C — Composition / Presentation | 35 % | Plusieurs Service Locators retirés; extraction Presentation incomplète |
+| D — Migrations SQLite versionnées | 15 % | Inventaire effectué; runner et fixtures historiques manquants |
+| E — Validation globale | 25 % | Harness et CI actifs; appareil réel et audit complet manquants |
+| **Global A à E** | **48 %** | Moyenne indicative des cinq phases |
+
+### Modifications supplémentaires
+- `SqliteClientService` utilise désormais `IAutomaticBackupService` après Create/Update/Delete. La génération JSON n'est plus exécutée dans le chemin synchrone de la mutation SQLite.
+- Une suppression sans contact correspondant ne programme plus de sauvegarde inutile.
+- `SqliteClientDetailsPersistenceService` ne transmet plus le token d'annulation à la demande de sauvegarde après commit : une annulation arrivée après la transaction ne transforme pas une sauvegarde métier réussie en échec apparent.
+- Le service MAUI `ClientBackupService` ne gère plus l'écriture du snapshot JSON. Il conserve uniquement le partage et la sélection/import de fichiers.
+- Nouveau `JsonClientBackupSnapshotService` dans Infrastructure, branché sur le port Application `IClientBackupSnapshotService`.
+- Le contrat MAUI `IClientBackupService` ne porte plus `RegenerateAsync`.
+- Le test d'architecture vérifie maintenant la présence de l'adaptateur JSON et l'absence de responsabilité snapshot dans le service MAUI.
+- Le harness vérifie que les opérations CRUD n'appellent que la mise en file de la sauvegarde et qu'une suppression sans effet ne la programme pas.
+
+### Validation connue
+- Run #764 : **80 PASS, 0 FAIL**, deux scénarios explicitement `NOT_TESTED` (injection d'échec fermeture/libération SQLite); Android Release SUCCESS.
+- Runs intermédiaires #771 et #777/#787 ont révélé respectivement des appels CRUD non encore tous migrés et des assertions de comptage incorrectes; les corrections correspondantes ont été poussées.
+- Run #790, lancé sur le code avec le correctif de suppression sans effet : **en cours** au dernier contrôle. Ne pas déclarer ce HEAD validé avant la conclusion de ses jobs.
+- Aucun test sur appareil Android réel déclaré.
+
+### Prochaines priorités
+1. Confirmer le run #790 sur le HEAD contenant le découplage CRUD et l'adaptateur JSON.
+2. Ajouter/valider une stratégie de reprise observable des sauvegardes automatiques après échec.
+3. Définir les règles de compatibilité et de restauration sûre; la restauration complète reste volontairement indisponible.
+4. Continuer l'audit C (composition) et D (migrations versionnées), puis lancer la validation E.
+5. Aucun développement Groupes avant les critères de sortie A à E.
+
