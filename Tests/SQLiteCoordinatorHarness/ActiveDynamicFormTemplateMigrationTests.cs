@@ -15,6 +15,7 @@ public static class ActiveDynamicFormTemplateMigrationTests
         var databasePath = Path.Combine(root, "migration.db");
         var workspaceId = Guid.NewGuid();
         var clientId = Guid.NewGuid();
+        var clientTemplateId = Guid.NewGuid();
 
         await using var database = new SQLiteDatabaseCoordinator(databasePath);
         var workspace = new FixedWorkspaceContext(workspaceId);
@@ -36,7 +37,7 @@ public static class ActiveDynamicFormTemplateMigrationTests
 
             connection.Insert(new LegacyTemplateFixture
             {
-                Id = Guid.NewGuid(),
+                Id = clientTemplateId,
                 WorkspaceId = workspaceId,
                 Name = $"Fiche de {clientId:N}",
                 EntityType = "Client",
@@ -58,8 +59,7 @@ public static class ActiveDynamicFormTemplateMigrationTests
             {
                 Id = Guid.NewGuid(),
                 WorkspaceId = workspaceId,
-                TemplateId = connection.Table<LegacyTemplateFixture>()
-                    .First(item => item.Name == $"Fiche de {clientId:N}").Id,
+                TemplateId = clientTemplateId,
                 ExternalEntityId = clientId,
                 EntityType = "Client",
                 CreatedAt = DateTime.UtcNow,
