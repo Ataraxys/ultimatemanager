@@ -11,12 +11,12 @@ namespace UltimateManager.ViewModels;
 public partial class ClientEditViewModel(
     IClientService clientService,
     IMapProvider mapProvider,
-    IDynamicFormService dynamicFormService,
+    IClientDynamicFormService dynamicFormService,
     ClientDynamicRecordViewModel dynamicRecordViewModel) : ObservableValidator
 {
     private readonly IClientService _clientService = clientService;
     private readonly IMapProvider _mapProvider = mapProvider;
-    private readonly IDynamicFormService _dynamicFormService = dynamicFormService;
+    private readonly IClientDynamicFormService _dynamicFormService = dynamicFormService;
     private readonly ClientDynamicRecordViewModel _dynamicRecordViewModel = dynamicRecordViewModel;
     private Guid _clientId;
     private DateTime _createdAt;
