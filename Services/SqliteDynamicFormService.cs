@@ -117,7 +117,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
     public async Task<TemplateDefinition> CreateTemplateAsync(
         string name,
-        string entityType = "Client",
+        string entityType = "Entity",
         CancellationToken cancellationToken = default)
     {
         await EnsureInitializedAsync(cancellationToken);
