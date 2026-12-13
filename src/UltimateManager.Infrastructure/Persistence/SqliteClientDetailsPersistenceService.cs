@@ -120,7 +120,8 @@ public sealed class SqliteClientDetailsPersistenceService(
             }
         }, cancellationToken);
 
-        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+        // The transaction has committed; cancellation must not turn a successful save into a reported failure.
+        await _automaticBackupService.SaveAfterChangeAsync(CancellationToken.None);
     }
 
     private sealed class EntityRecordReference
