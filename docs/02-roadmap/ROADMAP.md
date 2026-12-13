@@ -23,10 +23,10 @@ Mission associée : [Mission 1 — Sécurisation SQLite](../03-missions/01-sqlit
 
 Mission associée : [Mission 2 — Isolation Workspace](../03-missions/02-workspace-isolation/README.md).
 
-- ajouter `WorkspaceId` aux contacts ;
-- filtrer toutes les lectures et écritures ;
-- tester l’isolation ;
-- adapter imports et exports.
+- vérifier toutes les lectures et écritures, y compris relations et suppressions ;
+- renforcer les tests d'isolation entre Workspaces ;
+- adapter imports et exports ;
+- préparer le contexte d'exécution qui portera l'identité et les permissions.
 
 ### 3. Stabilisation de l’édition des contacts et templates
 
@@ -41,40 +41,59 @@ Mission associée : [Mission 3 — Formulaires dynamiques](../03-missions/03-dyn
 
 - isoler Domain, Application, Infrastructure et Presentation ;
 - réduire le code métier dans les pages ;
-- introduire repositories et cas d’utilisation.
+- introduire repositories et cas d’utilisation ;
+- séparer les modèles SQLite des modèles métier ;
+- mettre en place des tests unitaires et d'intégration par adaptateur.
 
 ### 5. Évolution du moteur d’objets dynamiques
 
-- introduire ObjectDefinition, ObjectRecord et ObjectTemplate ;
-- versionner les structures ;
-- séparer configuration et valeurs.
+- introduire des types d'objets déclarés et validés ;
+- versionner les structures et templates ;
+- séparer configuration, définition et valeurs ;
+- conserver les agrégats spécialisés hors du moteur dynamique.
 
 ### 6. Relations entre objets
 
-- ajouter ObjectRelation ;
-- définir les types de relation ;
-- tester les règles Workspace.
+- définir les relations métier typées ;
+- tester les règles Workspace et les droits sur les deux extrémités ;
+- éviter les références polymorphes non validées et les suppressions en cascade implicites.
 
-### 7. Collaboration et groupes
+### 7. Identité et accès collaboratif
 
-- utilisateurs ;
-- membres de Workspace ;
-- groupes ;
-- rôles et permissions.
+- distinguer Contact externe et Utilisateur authentifié ;
+- introduire les adhésions à un Workspace ;
+- définir les rôles et permissions au niveau Workspace ;
+- préparer invitations, révocation et audit ;
+- ne jamais déduire un droit d'accès de la seule présence d'un Contact dans les données.
 
-### 8. Tâches, projets et agenda
+### 8. Groupes — noyau métier
 
-- agrégats spécialisés ;
-- relations avec contacts et groupes ;
-- vues et workflows métier.
+Conception : [Groupes et collaboration](../01-architecture/GROUP_COLLABORATION_DESIGN.md).
 
-### 9. Synchronisation cloud
+- groupes rattachés à un Workspace ;
+- adhésions typées (utilisateur interne ou contact externe) ;
+- rôles, statuts, invitations et règles d'accès ;
+- journal d'activité métier ;
+- tests d'isolation et d'autorisation avant les fonctionnalités collaboratives.
 
-- journal de changements ;
-- versions et suppressions logiques ;
-- résolution des conflits ;
-- serveur et abonnement après stabilisation offline.
+### 9. Modules collaboratifs
+
+- **Tasks** : tâches de groupe, affectations, échéances, statuts, commentaires et historique ;
+- **Discussions** : conversations, participants, messages persistés, pagination et marqueurs de lecture ;
+- **Documents** : fichiers partagés et liens vers groupes/tâches/conversations ;
+- **Calendar/Events** : événements et participants ;
+- **Activity** : projection des événements, sans remplacer les données sources.
+
+Ces modules restent indépendants et communiquent par des contrats Application et des relations métier explicites. Le chat persistant est livré avant le temps réel ; le transport temps réel et les notifications viennent ensuite.
+
+### 10. API et synchronisation multi-utilisateur
+
+- API authentifiée, permissions vérifiées côté serveur ;
+- outbox/change log idempotent ;
+- versions, suppressions logiques et reprise après interruption ;
+- stratégies de conflits distinctes pour messages, tâches, adhésions et documents ;
+- partage multi-utilisateur uniquement après définition de ces garanties.
 
 ## Règle de progression
 
-Aucune étape de collaboration ou de synchronisation ne doit contourner les garanties de conservation, d’isolation et de migration des données.
+Aucune étape de collaboration ou de synchronisation ne doit contourner les garanties de conservation, d’isolation, d’autorisation et de migration. La conception des groupes est anticipée maintenant, mais leur implémentation commence seulement lorsque le socle d'identité, de Workspace et de persistance est fiable.
