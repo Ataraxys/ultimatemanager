@@ -2831,6 +2831,9 @@ static Task TestCleanArchitectureDependencyDirection()
                !source.Contains("App.Services", StringComparison.Ordinal);
     }), "Views/ViewModels ne doivent pas résoudre des services indirectement via un Service Locator.");
     var completeBackupService = File.ReadAllText(Path.Combine(root, "Services", "CompleteBackupService.cs"));
+    Assert(completeBackupService.Contains("IClientBackupSnapshotService", StringComparison.Ordinal) &&
+           !completeBackupService.Contains("IClientBackupService", StringComparison.Ordinal),
+        "La sauvegarde complète doit dépendre du port Application étroit de snapshot, pas du service MAUI historique.");
     Assert(!completeBackupService.Contains("FileSystem.AppDataDirectory", StringComparison.Ordinal),
         "L'adaptateur de sauvegarde ZIP ne doit pas dépendre directement du chemin MAUI.");
     var compositionFiles = new[]
