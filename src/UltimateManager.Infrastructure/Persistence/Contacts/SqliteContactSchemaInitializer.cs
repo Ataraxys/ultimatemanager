@@ -1,6 +1,5 @@
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Infrastructure.Persistence.Migrations;
-using UltimateManager.Infrastructure.Persistence.Contacts.Migrations;
 
 namespace UltimateManager.Infrastructure.Persistence.Contacts;
 
@@ -18,7 +17,7 @@ public sealed class SqliteContactSchemaInitializer
         _workspaceContext = workspaceContext ?? throw new ArgumentNullException(nameof(workspaceContext));
         _migrationRunner = new SqliteMigrationRunner(
             database,
-            [new InitialContactSchemaMigration(_workspaceContext)]);
+            SqliteMigrationCatalog.Create(_workspaceContext));
     }
 
     public async Task EnsureInitializedAsync(CancellationToken cancellationToken = default)
