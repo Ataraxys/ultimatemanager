@@ -37,7 +37,8 @@ Les flèches représentent les dépendances de compilation. Les adaptateurs dép
 - Les projets Domain, Application et Infrastructure sont créés et référencés par la solution.
 - Les Value Objects `TextValue`, `AddressValue`, `PhoneNumberValue`, `GeoPointValue`, `CommentValue` et `DocumentValue` ont été extraits vers Domain.
 - Les noms et types de propriétés sérialisées ont été conservés pour préserver le JSON historique.
-- Le contrat technique SQLite et le coordinateur de connexion sont maintenant extraits dans `UltimateManager.Infrastructure.Persistence`, sans dépendance MAUI; le chemin de base est fourni par la composition MAUI.
+- Le contrat de contexte Workspace est maintenant dans Application.
+- Le contrat technique SQLite et le coordinateur de connexion sont extraits dans `UltimateManager.Infrastructure.Persistence`, sans dépendance MAUI; le chemin de base est fourni par la composition MAUI.
 - Les services SQLite métier, les modèles de tables, les cas d'utilisation et les ViewModels restent à migrer. Les projets Application et Infrastructure sont donc des frontières initiales, pas une séparation achevée.
 - Aucun schéma SQLite ni donnée utilisateur n'a été modifié dans cette tranche.
 
