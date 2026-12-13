@@ -95,6 +95,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("79_INFRASTRUCTURE_CLIENT_SNAPSHOT_JSON_ROUNDTRIP_ATOMIC_REPLACE_AND_CANCEL", TestClientSnapshotWriterAsync),
     ("80_ZIP_ARCHIVE_WRITER_ATOMIC_PUBLICATION", TestZipBackupArchiveWriterAsync),
     ("81_LOCAL_BACKUP_ATTACHMENT_READER", TestLocalBackupAttachmentReaderAsync),
+    ("83_AUTOMATIC_BACKUP_RETRIES_TRANSIENT_FAILURES", TestAutomaticBackupRetriesTransientFailuresAsync),
 };
 
 var failed = 0;
@@ -130,6 +131,16 @@ static async Task TestConcurrentInitializationAsync()
         await Task.WhenAll(
             Enumerable.Range(0, 2).Select(_ => coordinator.InitializeAsync()));
     });
+}
+
+static async Task TestAutomaticBackupRetriesTransientFailuresAsync()
+{
+    var backup = new FlakyCompleteBackupService(failuresBeforeSuccess: 2);
+    await using var service = new AutomaticBackupService(backup, Microsoft.Extensions.Logging.Abstractions.NullLogger<AutomaticBackupService>.Instance);
+    await service.SaveAfterChangeAsync();
+    await backup.Completed.Task.WaitAsync(TimeSpan.FromSeconds(20));
+    Assert(backup.AttemptCount == 3,
+        $"La sauvegarde doit réessayer après deux échecs transitoires puis réussir; tentatives observées : {backup.AttemptCount}.");
 }
 
 static async Task TestLocalBackupAttachmentReaderAsync()
@@ -4208,6 +4219,27 @@ static async Task TestApplicationTemplateDeleteAsync()
         FileSystem.AppDataDirectory = previous;
         DeleteTemporaryDirectory(root);
     }
+}
+
+sealed class FlakyCompleteBackupService(int failuresBeforeSuccess) : ICompleteBackupService
+{
+    private int _attemptCount;
+    public string BackupFilePath => Path.Combine(Path.GetTempPath(), "unused-complete-backup.zip");
+    public int AttemptCount => Volatile.Read(ref _attemptCount);
+    public TaskCompletionSource Completed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public Task CreateAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var attempt = Interlocked.Increment(ref _attemptCount);
+        if (attempt <= failuresBeforeSuccess)
+            throw new IOException($"Échec transitoire simulé {attempt}.");
+        Completed.TrySetResult();
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> PickAndRestoreAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(false);
 }
 
 sealed class DelayedWorkspaceContextStub : IWorkspaceContext
