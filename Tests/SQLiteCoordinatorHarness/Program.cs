@@ -75,7 +75,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("64_CLIENT_IDENTITY_AND_TAGS", TestClientIdentityAndTags),
     ("65_DYNAMIC_FIELD_TYPE_CHANGE_PRESERVES_VALUE", TestDynamicFieldTypeChangePreservesValueAsync),
     ("66_MEETING_CRUD_AND_CONTACT_DETACH", TestMeetingCrudAndContactDetachAsync),
-    ("67_MEETING_OBJECT_LOADS_EXISTING_CONTACT_MEETINGS", TestMeetingsObjectLoadsExistingContactMeetingsAsync)
+    ("67_MEETING_OBJECT_LOADS_EXISTING_CONTACT_MEETINGS", TestMeetingsObjectLoadsExistingContactMeetingsAsync),
+    ("68_LEGACY_TEMPLATE_OWNER_MIGRATES_TO_GENERIC_REFERENCE", TestLegacyTemplateOwnerMigratesToGenericReferenceAsync)
 };
 
 var failed = 0;
@@ -1852,6 +1853,65 @@ static async Task TestLegacyClientSchemaMigrationIdempotentAsync()
         TestCoordinatorRegistry.Remove(secondCoordinator);
         await coordinator.DisposeAsync();
         TestCoordinatorRegistry.Remove(coordinator);
+    }
+    finally
+    {
+        await TestCoordinatorRegistry.DisposeAllAsync();
+        DeleteTemporaryDirectory(root);
+    }
+}
+
+static async Task TestLegacyTemplateOwnerMigratesToGenericReferenceAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var path = Path.Combine(root, "legacy-template-owner.db3");
+    var workspaceId = Guid.NewGuid();
+    var clientId = Guid.NewGuid();
+    var templateId = Guid.NewGuid();
+    var now = DateTime.UtcNow;
+    try
+    {
+        using (var legacy = new SQLite.SQLiteConnection(path))
+        {
+            legacy.Execute(
+                "CREATE TABLE EntityTemplates (" +
+                "Id TEXT NOT NULL PRIMARY KEY, WorkspaceId TEXT NOT NULL, OwnerClientId TEXT NULL, " +
+                "IsReusable INTEGER NOT NULL DEFAULT 1, IsSystem INTEGER NOT NULL DEFAULT 0, " +
+                "Name TEXT NOT NULL, EntityType TEXT NOT NULL, CreatedAt TEXT NOT NULL, UpdatedAt TEXT NOT NULL)");
+            legacy.Execute(
+                "INSERT INTO EntityTemplates (Id, WorkspaceId, OwnerClientId, IsReusable, IsSystem, Name, EntityType, CreatedAt, UpdatedAt) " +
+                "VALUES (?, ?, ?, 0, 0, ?, 'Client', ?, ?)",
+                templateId.ToString(), workspaceId.ToString(), clientId.ToString(),
+                $"Fiche de {clientId:N}", now.ToString("O"), now.ToString("O"));
+        }
+
+        var coordinator = CreateTestCoordinator(root);
+        var service = new SqliteDynamicFormService(coordinator, new WorkspaceContextStub(workspaceId));
+        try
+        {
+            _ = await service.GetTemplatesAsync();
+            var migrated = await coordinator.ReadAsync(connection => connection.FindAsync<EntityTemplate>(templateId));
+            Assert(migrated is not null, "Le template historique a disparu pendant la migration.");
+            Assert(migrated.OwnerEntityId == clientId && migrated.OwnerEntityType == "Client",
+                "L'ancien OwnerClientId n'a pas été migré vers la référence générique.");
+            var columns = await coordinator.ReadAsync(connection => connection.GetTableInfoAsync("EntityTemplates"));
+            Assert(columns.Any(column => column.Name == "OwnerClientId"),
+                "La colonne historique doit être conservée pendant la transition.");
+            Assert(columns.Any(column => column.Name == nameof(EntityTemplate.OwnerEntityId)) &&
+                   columns.Any(column => column.Name == nameof(EntityTemplate.OwnerEntityType)),
+                "Les nouvelles colonnes génériques ne sont pas présentes.");
+
+            await service.GetTemplatesAsync();
+            var migratedAgain = await coordinator.ReadAsync(connection => connection.FindAsync<EntityTemplate>(templateId));
+            Assert(migratedAgain?.OwnerEntityId == clientId && migratedAgain.OwnerEntityType == "Client",
+                "La migration répétée a altéré la référence du propriétaire.");
+        }
+        finally
+        {
+            await service.DisposeAsync();
+            await coordinator.DisposeAsync();
+            TestCoordinatorRegistry.Remove(coordinator);
+        }
     }
     finally
     {
