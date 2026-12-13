@@ -1,4 +1,5 @@
 using SQLite;
+using UltimateManager.Application.Abstractions;
 using UltimateManager.Infrastructure.Persistence.Migrations;
 
 namespace UltimateManager.Infrastructure.Persistence.Contacts.Migrations;
@@ -8,9 +9,10 @@ namespace UltimateManager.Infrastructure.Persistence.Contacts.Migrations;
 /// </summary>
 internal sealed class InitialContactSchemaMigration : ISqliteMigration
 {
-    private readonly Guid _workspaceId;
+    private readonly IWorkspaceContext _workspaceContext;
 
-    public InitialContactSchemaMigration(Guid workspaceId) => _workspaceId = workspaceId;
+    public InitialContactSchemaMigration(IWorkspaceContext workspaceContext) =>
+        _workspaceContext = workspaceContext ?? throw new ArgumentNullException(nameof(workspaceContext));
 
     public int Version => 1;
     public string Name => "Initial contact schema compatibility";
@@ -40,7 +42,7 @@ internal sealed class InitialContactSchemaMigration : ISqliteMigration
         connection.CreateTable<ContactRow>();
         connection.Execute(
             "UPDATE Clients SET WorkspaceId = ? WHERE WorkspaceId IS NULL OR WorkspaceId = '' OR WorkspaceId = ?",
-            _workspaceId,
+            _workspaceContext.WorkspaceId,
             Guid.Empty);
     }
 }
