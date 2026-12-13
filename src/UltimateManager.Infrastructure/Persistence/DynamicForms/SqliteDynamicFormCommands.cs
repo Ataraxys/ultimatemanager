@@ -344,8 +344,7 @@ public sealed class SqliteDynamicFormCommands : IDynamicFormCommands
         string optionsJson = "[]",
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(label))
-            throw new ArgumentException("Le libellé du champ est obligatoire.", nameof(label));
+        label ??= string.Empty;
 
         await _schemaInitializer.EnsureInitializedAsync(cancellationToken);
         var workspaceId = _workspaceContext.WorkspaceId;
@@ -413,8 +412,7 @@ public sealed class SqliteDynamicFormCommands : IDynamicFormCommands
         Guid fieldId, string label, FieldType fieldType, int displayOrder, string optionsJson,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(label))
-            throw new ArgumentException("Le libellé du champ est obligatoire.", nameof(label));
+        label ??= string.Empty;
         await _schemaInitializer.EnsureInitializedAsync(cancellationToken);
         var workspaceId = _workspaceContext.WorkspaceId;
         await _database.ExecuteTransactionAsync(connection =>
