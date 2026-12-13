@@ -221,7 +221,6 @@ public sealed class ClientDynamicRecordViewModel(
                     Label = field.Label,
                     FieldType = field.FieldType,
                     DisplayOrder = fieldOrder,
-                    IsRequired = field.Definition.IsRequired,
                     OptionsJson = field.Definition.OptionsJson
                 }).ToList()
             }).ToList()
@@ -269,7 +268,7 @@ public sealed class ClientDynamicRecordViewModel(
         }
     }
 
-    public string ValidateRequiredFields()
+    public string ValidateFieldValues()
     {
         foreach (var field in Blocks.SelectMany(block => block.Fields))
         {
@@ -296,9 +295,6 @@ public sealed class ClientDynamicRecordViewModel(
             if (field.FieldType == FieldType.Dropdown && value.Length > 0 &&
                 !field.Options.Contains(value, StringComparer.OrdinalIgnoreCase))
                 return $"La valeur du champ « {field.Label} » ne figure plus dans ses options.";
-
-            if (field.IsRequired && !field.HasRequiredValue)
-                return $"Le champ « {field.Label} » est obligatoire.";
         }
         return string.Empty;
     }
@@ -516,17 +512,6 @@ public sealed class ClientDynamicRecordViewModel(
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
-    public async Task UpdateFieldRequiredAsync(
-        DynamicRecordFieldItem field,
-        bool isRequired,
-        CancellationToken cancellationToken = default)
-    {
-        field.IsRequired = isRequired;
-        if (!_isDraft)
-            await _formService.UpdateFieldAsync(field.Definition, cancellationToken);
-        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
-    }
-
     public async Task<DynamicRecordBlockItem> AddBlockFromTemplateAsync(
         Guid blockTemplateId,
         CancellationToken cancellationToken = default)
@@ -551,7 +536,6 @@ public sealed class ClientDynamicRecordViewModel(
                     Label = field.Label,
                     FieldType = field.FieldType,
                     DisplayOrder = field.DisplayOrder,
-                    IsRequired = field.IsRequired,
                     OptionsJson = field.OptionsJson
                 };
                 return new DynamicRecordFieldItem(definition, null, _serializer)
@@ -802,11 +786,6 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     public ObservableCollection<string> Options { get; }
     private string optionsText = string.Empty;
     public string OptionsText { get => optionsText; set => SetProperty(ref optionsText, value); }
-    public bool IsRequired
-    {
-        get => Definition.IsRequired;
-        set => SetProperty(Definition.IsRequired, value, Definition, (item, required) => item.IsRequired = required);
-    }
 
     public void SetOptions(IReadOnlyList<string> options)
     {
@@ -851,22 +830,6 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     public ObservableCollection<Meeting> Meetings { get; } = [];
     public Guid MeetingsContactId { get => meetingsContactId; set => SetProperty(ref meetingsContactId, value); }
     public void OnMeetingsChanged() => OnPropertyChanged(nameof(HasMeetings));
-
-    public bool HasRequiredValue => FieldType switch
-    {
-        FieldType.ShortText or FieldType.LongText or FieldType.Email or FieldType.Url or FieldType.Dropdown or FieldType.Comment =>
-            !string.IsNullOrWhiteSpace(Value),
-        FieldType.Number => decimal.TryParse(Value, NumberStyles.Number, CultureInfo.CurrentCulture, out _) ||
-                            decimal.TryParse(Value, NumberStyles.Number, CultureInfo.InvariantCulture, out _),
-        FieldType.Phone => !string.IsNullOrWhiteSpace(PhoneNumber),
-        FieldType.Address => !string.IsNullOrWhiteSpace(Address) || TryGetCoordinates(out _, out _),
-        FieldType.GeoPoint => TryGetCoordinates(out var lat, out var lon) && lat is >= -90 and <= 90 && lon is >= -180 and <= 180,
-        FieldType.Document => HasDocumentValue,
-        FieldType.Meetings => HasMeetings,
-        FieldType.Date => hasSavedValue,
-        FieldType.Checkbox => true,
-        _ => false
-    };
     public bool IsDocumentEditing => IsDocument && IsEditing;
     public bool HasMapAction => IsAddress || IsGeoPoint;
     public bool HasPhoneValue => IsPhone && !string.IsNullOrWhiteSpace(PhoneNumber);

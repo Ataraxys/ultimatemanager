@@ -1050,7 +1050,6 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
         definitions[FieldType.GeoPoint] = await formService.AddFieldAsync(geoBlock.Id, FieldType.GeoPoint.ToString(), FieldType.GeoPoint);
 
         definitions[FieldType.Dropdown].OptionsJson = "[\"Particulier\",\"Professionnel\"]";
-        definitions[FieldType.Dropdown].IsRequired = true;
         await formService.UpdateFieldAsync(definitions[FieldType.Dropdown]);
 
         var legacyShortTextField = new UltimateManager.ViewModels.DynamicRecordFieldItem(
@@ -1141,8 +1140,7 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
                reopened[FieldType.Email].Value == "test@example.com" &&
                reopened[FieldType.Url].Value == "https://example.com" &&
                reopened[FieldType.Dropdown].DropdownValue == "Professionnel" &&
-               reopened[FieldType.Dropdown].Options.SequenceEqual(new[] { "Particulier", "Professionnel" }) &&
-               reopened[FieldType.Dropdown].IsRequired,
+               reopened[FieldType.Dropdown].Options.SequenceEqual(new[] { "Particulier", "Professionnel" }),
             "Au moins un type de champ complémentaire n’a pas résisté au cycle sauvegarde/réouverture.");
         Assert(reopened[FieldType.LongText].DisplayValue == "texte long" &&
                reopened[FieldType.LongText].IsValueReadOnly &&
@@ -2425,14 +2423,13 @@ static Task TestBlockTemplateRoundTripAndCloneAsync() => WithDynamicServiceAsync
     var source = await service.CreateTemplateAsync("Source");
     var block = await service.AddBlockAsync(source.Template.Id, "Coordonnées");
     var field = await service.AddFieldAsync(block.Id, "Téléphone", FieldType.Phone);
-    field.IsRequired = true;
     field.OptionsJson = "[\"mobile\"]";
 
     var saved = await service.SaveBlockTemplateAsync("Bloc coordonnées", block.Name, [field]);
     var reopened = await service.GetBlockTemplateAsync(saved.Template.Id)
         ?? throw new InvalidOperationException("Le modèle de bloc sauvegardé est introuvable.");
     Assert(reopened.Fields.Count == 1 && reopened.Fields[0].FieldType == FieldType.Phone &&
-           reopened.Fields[0].IsRequired && reopened.Fields[0].OptionsJson == "[\"mobile\"]",
+           reopened.Fields[0].OptionsJson == "[\"mobile\"]",
         "Le modèle de bloc n’a pas conservé la configuration de ses champs.");
 
     var target = await service.CreateTemplateAsync("Target");

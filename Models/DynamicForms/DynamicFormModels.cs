@@ -60,7 +60,6 @@ public sealed class FieldDefinition
     public string Label { get; set; } = string.Empty;
     public FieldType FieldType { get; set; }
     public int DisplayOrder { get; set; }
-    public bool IsRequired { get; set; }
     public string OptionsJson { get; set; } = "[]";
 }
 
@@ -92,7 +91,6 @@ public sealed class BlockTemplateField
     public string Label { get; set; } = string.Empty;
     public FieldType FieldType { get; set; }
     public int DisplayOrder { get; set; }
-    public bool IsRequired { get; set; }
     public string OptionsJson { get; set; } = "[]";
 }
 

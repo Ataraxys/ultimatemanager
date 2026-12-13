@@ -355,9 +355,6 @@ public partial class ClientEditViewModel(
     public Task UpdateFieldOptionsAsync(DynamicRecordFieldItem field, string optionsText, CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.UpdateFieldOptionsAsync(field, optionsText, cancellationToken);
 
-    public Task UpdateFieldRequiredAsync(DynamicRecordFieldItem field, bool isRequired, CancellationToken cancellationToken = default) =>
-        _dynamicRecordViewModel.UpdateFieldRequiredAsync(field, isRequired, cancellationToken);
-
     public Task AddFieldAsync(DynamicRecordBlockItem block, FieldType fieldType, string? label, CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.AddFieldAsync(block, fieldType, label, cancellationToken);
 
@@ -416,7 +413,7 @@ public partial class ClientEditViewModel(
         TagsText = string.Join(", ", ParseTags(TagsText));
         ValidateAllProperties();
         OnPropertyChanged(nameof(IdentityError));
-        ValidationError = _dynamicRecordViewModel.ValidateRequiredFields();
+        ValidationError = _dynamicRecordViewModel.ValidateFieldValues();
         return !HasErrors &&
                string.IsNullOrWhiteSpace(ValidationError) &&
                TryParseCoordinate(Latitude, out _) &&
