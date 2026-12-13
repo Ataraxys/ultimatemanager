@@ -32,7 +32,7 @@ public sealed class EntityTemplate
     public bool IsSystem { get; set; }
 
     public string Name { get; set; } = string.Empty;
-    public string EntityType { get; set; } = "Client";
+    public string EntityType { get; set; } = "Entity";
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 }
