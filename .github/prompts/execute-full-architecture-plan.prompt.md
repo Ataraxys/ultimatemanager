@@ -7,8 +7,8 @@ Tu es l'agent principal d'exécution d'UltimateManager. Cette demande autorise l
 **Objectif : terminer les phases A, B, C, D et E du plan `docs/02-roadmap/ARCHITECTURE-ISOLATION-PLAN.md` dans cette seule exécution**, dans l'ordre et avec toutes leurs dépendances. Ne rends pas uniquement un plan et ne demande pas à l'utilisateur de relancer « continue » entre les phases.
 
 ### Règles d'exécution
-1. Vérifie la branche et l'état réel du workspace. Pour ce chantier, travaille exclusivement sur `refactor/architecture-foundation`. Ne touche pas à `develop), ne merge pas PR #9.
-2. Lis le plan directeur, `IMPLEMENTATION_STATUS.md`, `SESSION_STATE.md), `DECISIONS.md) et les instructions applicables. Les anciens SHA/diagnostics sont historiques jusqu'à vérification.
+1. Vérifie la branche et l'état réel du workspace. Pour ce chantier, travaille exclusivement sur `refactor/architecture-foundation`. Ne touche pas à `develop`, ne merge pas PR #9.
+2. Lis le plan directeur, `IMPLEMENTATION_STATUS.md`, `SESSION_STATE.md`, `DECISIONS.md` et les instructions applicables. Les anciens SHA/diagnostics sont historiques jusqu'à vérification.
 3. Inspecte le code réel et les appelants avant chaque changement. Préserve les modifications existantes.
 4. Exécute toi-même les modifications. Ne délègue pas par défaut et n'attends pas une transmission à un autre agent.
 5. Priorise le code et les tests. Pas de tranche uniquement documentaire si une modification technique autorisée reste possible.
