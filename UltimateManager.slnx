@@ -3,4 +3,5 @@
   <Project Path="src/UltimateManager.Application/UltimateManager.Application.csproj" />
   <Project Path="src/UltimateManager.Infrastructure/UltimateManager.Infrastructure.csproj" />
   <Project Path="UltimateManager.csproj" />
+  <Project Path="Tests/SQLiteCoordinatorHarness/SQLiteCoordinatorHarness.csproj" />
 </Solution>
