@@ -1,14 +1,16 @@
+using UltimateManager.Application.Abstractions;
+using UltimateManager.Infrastructure.Persistence;
+using UltimateManager.Infrastructure.Persistence.Contacts;
 using UltimateManager.Models;
 
 namespace UltimateManager.Services;
 
 /// <summary>
-/// Coordinates regeneration of the active workspace's client backup after mutations.
+/// Coordinates legacy JSON backup regeneration from a lossless Infrastructure contact snapshot.
 /// </summary>
 internal sealed class SqliteClientBackupOrchestrator
 {
-    private readonly ISqliteDatabase _database;
-    private readonly IWorkspaceContext _workspaceContext;
+    private readonly IContactBackupRepository _repository;
     private readonly IClientBackupService _backupService;
 
     public SqliteClientBackupOrchestrator(
@@ -16,18 +18,33 @@ internal sealed class SqliteClientBackupOrchestrator
         IWorkspaceContext workspaceContext,
         IClientBackupService backupService)
     {
-        _database = database;
-        _workspaceContext = workspaceContext;
-        _backupService = backupService;
+        _repository = new SqliteContactBackupRepository(database, workspaceContext);
+        _backupService = backupService ?? throw new ArgumentNullException(nameof(backupService));
     }
 
     public async Task RegenerateAsync(CancellationToken cancellationToken = default)
     {
-        var clients = await _database.ReadAsync(
-            connection => connection.Table<Client>()
-                .Where(client => client.WorkspaceId == _workspaceContext.WorkspaceId)
-                .ToListAsync(),
-            cancellationToken);
+        var snapshots = await _repository.GetWorkspaceContactsAsync(cancellationToken);
+        var clients = snapshots.Select(snapshot => new Client
+        {
+            Id = snapshot.Id,
+            WorkspaceId = snapshot.WorkspaceId,
+            Identity = snapshot.Identity,
+            FirstName = snapshot.FirstName,
+            LastName = snapshot.LastName,
+            TagsJson = snapshot.TagsJson,
+            PhoneNumber = snapshot.PhoneNumber,
+            Email = snapshot.Email,
+            Address = snapshot.Address,
+            PostalCode = snapshot.PostalCode,
+            City = snapshot.City,
+            Country = snapshot.Country,
+            Latitude = snapshot.Latitude,
+            Longitude = snapshot.Longitude,
+            Comment = snapshot.Comment,
+            CreatedAt = snapshot.CreatedAt,
+            UpdatedAt = snapshot.UpdatedAt
+        }).ToList();
 
         await _backupService.RegenerateAsync(clients, cancellationToken);
     }
