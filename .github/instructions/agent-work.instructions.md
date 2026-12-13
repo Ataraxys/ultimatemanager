@@ -14,3 +14,13 @@ applyTo: "**"
 - Un rapport dans `docs/ai-handoff/inbox/` doit avoir un nom unique et ne contenir ni secrets ni données personnelles. Le rapport est une preuve, pas une approbation.
 - Aucun test/build ne peut être déclaré exécuté sans sortie réellement observée. Pas d'accès à la vraie base utilisateur.
 - Respecter les autorisations Git de la mission ; par défaut aucun checkout/commit/push/merge/rebase/reset/force-push.
+
+
+## Mode exécution intégrale
+- Quand la demande vise le plan complet, l'agent principal doit exécuter toutes les phases autorisées dans la même session, pas seulement la prochaine sous-tâche.
+- Préparer le plan en interne, implémenter immédiatement, valider, corriger, puis passer à la phase suivante.
+- Ne pas demander une validation intermédiaire pour chaque phase si les décisions sont déjà établies.
+- Les blocages doivent être précis et limités à la partie concernée ; poursuivre les tâches indépendantes.
+- Ne pas utiliser les rapports ou la mise à jour des Markdown comme substitut à des changements techniques.
+- Prioriser le code, les tests et les builds. Actualiser les documents seulement après obtention des faits.
+- L'orchestrateur demeure responsable même si une compétence spécialiste est sollicitée.
