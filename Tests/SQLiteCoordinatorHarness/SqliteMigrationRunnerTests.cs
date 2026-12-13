@@ -30,11 +30,11 @@ public static class SqliteMigrationRunnerTests
         await runner.ApplyPendingAsync();
         await runner.ApplyPendingAsync();
 
-        var state = await database.ReadAsync(connection => (
-            Version: connection.ExecuteScalar<int>("PRAGMA user_version;"),
-            FirstTable: connection.ExecuteScalar<int>(
+        var state = await database.ReadAsync(async connection => (
+            Version: await connection.ExecuteScalarAsync<int>("PRAGMA user_version;"),
+            FirstTable: await connection.ExecuteScalarAsync<int>(
                 "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'MigrationOne';"),
-            SecondTable: connection.ExecuteScalar<int>(
+            SecondTable: await connection.ExecuteScalarAsync<int>(
                 "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'MigrationTwo';")));
         if (state.Version != 2 || state.FirstTable != 1 || state.SecondTable != 1)
             throw new InvalidOperationException("Le runner n'a pas appliqué les migrations dans l'ordre ou n'est pas idempotent.");
@@ -59,11 +59,11 @@ public static class SqliteMigrationRunnerTests
         ]);
 
         await ExpectFailureAsync(() => runner.ApplyPendingAsync(), "L'échec d'une migration doit être propagé.");
-        var state = await database.ReadAsync(connection => (
-            Version: connection.ExecuteScalar<int>("PRAGMA user_version;"),
-            FirstTable: connection.ExecuteScalar<int>(
+        var state = await database.ReadAsync(async connection => (
+            Version: await connection.ExecuteScalarAsync<int>("PRAGMA user_version;"),
+            FirstTable: await connection.ExecuteScalarAsync<int>(
                 "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'MustRollbackOne';"),
-            SecondTable: connection.ExecuteScalar<int>(
+            SecondTable: await connection.ExecuteScalarAsync<int>(
                 "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'MustRollbackTwo';")));
         if (state.Version != 0 || state.FirstTable != 0 || state.SecondTable != 0)
             throw new InvalidOperationException("Une migration en échec a laissé un schéma ou une version partiellement appliqué.");
@@ -86,11 +86,11 @@ public static class SqliteMigrationRunnerTests
         ]);
         await ExpectFailureAsync(() => runner.ApplyPendingAsync(),
             "Une base historique non versionnée doit être refusée sans classification.");
-        var state = await database.ReadAsync(connection => (
-            Version: connection.ExecuteScalar<int>("PRAGMA user_version;"),
-            LegacyTable: connection.ExecuteScalar<int>(
+        var state = await database.ReadAsync(async connection => (
+            Version: await connection.ExecuteScalarAsync<int>("PRAGMA user_version;"),
+            LegacyTable: await connection.ExecuteScalarAsync<int>(
                 "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Clients';"),
-            NewTable: connection.ExecuteScalar<int>(
+            NewTable: await connection.ExecuteScalarAsync<int>(
                 "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'MustNotRun';")));
         if (state.Version != 0 || state.LegacyTable != 1 || state.NewTable != 0)
             throw new InvalidOperationException("Le refus d'une base historique a modifié son schéma ou ses données.");
@@ -113,7 +113,7 @@ public static class SqliteMigrationRunnerTests
         ]);
         await ExpectFailureAsync(() => runner.ApplyPendingAsync(),
             "Une base créée par une version plus récente doit être refusée.");
-        var version = await database.ReadAsync(connection => connection.ExecuteScalar<int>("PRAGMA user_version;"));
+        var version = await database.ReadAsync(async connection => await connection.ExecuteScalarAsync<int>("PRAGMA user_version;"));
         if (version != 9)
             throw new InvalidOperationException("La version de schéma future a été modifiée.");
 
@@ -135,9 +135,9 @@ public static class SqliteMigrationRunnerTests
 
         await ExpectFailureAsync(() => runner.ApplyPendingAsync(),
             "Une séquence de migrations avec un trou doit être refusée.");
-        var state = await database.ReadAsync(connection => (
-            Version: connection.ExecuteScalar<int>("PRAGMA user_version;"),
-            FirstTable: connection.ExecuteScalar<int>(
+        var state = await database.ReadAsync(async connection => (
+            Version: await connection.ExecuteScalarAsync<int>("PRAGMA user_version;"),
+            FirstTable: await connection.ExecuteScalarAsync<int>(
                 "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'BeforeGap';")));
         if (state.Version != 0 || state.FirstTable != 0)
             throw new InvalidOperationException("Une séquence incomplète a laissé une migration partiellement appliquée.");
