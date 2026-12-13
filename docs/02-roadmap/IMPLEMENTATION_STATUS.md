@@ -15,8 +15,8 @@
 | Modèle métier Contact sans dépendance SQLite/MAUI | Présent; premier agrégat extrait |
 | Port Application IContactRepository | Présent; signatures limitées au modèle Domain |
 | Modèle de ligne SQLite ContactRow sur la table historique Clients | Présent; colonnes historiques conservées |
-| Adaptateur Infrastructure SqliteContactRepository | Présent pour lectures, création, modification et recherche |
-| Façade MAUI Client compatible avec le port Contact | Partiel; CRUD/recherche délégués, suppression et initialisation restent transitoires |
+| Adaptateur Infrastructure SqliteContactRepository | Présent pour lectures, création, modification et recherche |\n| Initialiseur de schéma Contacts dans Infrastructure | Présent; conserve la table `Clients` et les colonnes historiques, bootstrap délégué depuis MAUI |
+| Façade MAUI Client compatible avec le port Contact | Partiel; CRUD/recherche et initialisation délégués, suppression reste transitoire |
 | Contrat de contexte Workspace dans Application | Présent |
 | Contrat de sélection du Workspace dans Application | Présent |
 | Initialisation SQLite du Workspace dans Infrastructure | Présent; l'adaptateur MAUI ne gère plus que les préférences de sélection |
@@ -35,7 +35,7 @@ Les trois projets de couches existent. Domain contient les Value Objects et le p
 |---|---|
 | CRUD Contacts/Clients | Présent |
 | Façade SQLite Contacts allégée et délégation par responsabilité | Présent dans l'hôte MAUI |
-| Initialisation du schéma Contacts isolée | Présent, migrations toujours ad hoc |
+| Initialisation du schéma Contacts isolée | Présent dans Infrastructure; migrations historiques toujours ad hoc et non versionnées |
 | Repository Contacts isolé (CRUD/recherche et filtrage Workspace) | Adaptateur SQLite déplacé dans Infrastructure; façade Client de compatibilité dans MAUI |
 | Suppression Contacts isolée et transactionnelle | Présent dans l'hôte MAUI |
 | Orchestration de sauvegarde Contacts isolée | Présent dans l'hôte MAUI |
@@ -82,7 +82,7 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 | Services/adaptateurs SQLite métier déplacés dans Infrastructure | À faire; ils résident encore dans l'hôte MAUI |
 | Connexions indépendantes évitées dans les services extraits | Présent pour les services testés |
 | Transactions multi-écritures | Présent pour plusieurs opérations critiques, à généraliser |
-| Initialisation répartie par responsabilité | Partiel; schéma générique et bootstrap Contacts séparés |
+| Initialisation répartie par responsabilité | Partiel; bootstrap Contacts désormais dans Infrastructure, migrations toujours ad hoc |
 | Migrations versionnées et journalisées | À faire; migrations ad hoc actuelles |
 | Clés étrangères explicites et contraintes d’intégrité | À faire |
 | Suppression logique et métadonnées de synchronisation | À faire |
@@ -140,7 +140,7 @@ Le chat est prévu comme un module avec historique durable, pagination, auteur, 
 1. Terminer l’audit des dépendances métier et des responsabilités SQLite.
 2. Introduire un vrai gestionnaire de migrations versionnées et des tests de migration depuis les schémas historiques.
 3. Stabiliser les contrats génériques du moteur dynamique et les contrats spécialisés Contacts.
-4. Déplacer les modèles de persistance puis les adaptateurs SQLite métier vers Infrastructure; le coordinateur et le contexte local Workspace sont extraits; les ports de contexte et de sélection sont dans Application.
+4. Déplacer les modèles de persistance puis les adaptateurs SQLite métier vers Infrastructure; le coordinateur, le contexte local Workspace et le bootstrap du schéma Contacts sont extraits; les ports de contexte et de sélection sont dans Application.
 5. Introduire les ports et cas d’utilisation Application, puis migrer les ViewModels.
 6. Extraire Presentation et clarifier la composition MAUI.
 7. Vérifier les builds et les parcours sur Android.
