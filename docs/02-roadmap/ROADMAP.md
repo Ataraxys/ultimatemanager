@@ -39,11 +39,17 @@ Mission associée : [Mission 3 — Formulaires dynamiques](../03-missions/03-dyn
 
 ### 4. Séparation progressive des couches
 
-- isoler Domain, Application, Infrastructure et Presentation ;
-- réduire le code métier dans les pages ;
-- introduire repositories et cas d’utilisation ;
-- séparer les modèles SQLite des modèles métier ;
+- conserver les composants SQLite Contacts déjà isolés (initialisation, repository, suppression et sauvegarde) comme étape transitoire dans l'hôte MAUI ;
+- extraire d'abord les modèles métier Contact et Meeting vers Domain, sans attribut SQLite ni propriétés d'affichage ;
+- créer les modèles de lignes SQLite dédiés dans Infrastructure en préservant strictement tables, colonnes, clés et valeurs historiques ;
+- introduire les ports spécialisés `IClientRepository` et `IMeetingRepository` dans Application, sans types SQLite dans leurs signatures ;
+- migrer les adaptateurs SQLite vers Infrastructure et vérifier leur mapping par tests sur des bases historiques ;
+- conserver des façades de compatibilité pour ne pas déplacer simultanément les ViewModels et la persistance ;
+- introduire ensuite les cas d'utilisation Application et migrer les ViewModels ;
+- extraire Presentation et clarifier la composition MAUI ;
 - mettre en place des tests unitaires et d'intégration par adaptateur.
+
+**Garde-fou :** ne pas déplacer un repository dans Infrastructure tant que ses modèles dépendent du projet MAUI. Ne pas renommer `Clients` en `Contacts` dans cette migration de couches.
 
 ### 5. Évolution du moteur d’objets dynamiques
 
