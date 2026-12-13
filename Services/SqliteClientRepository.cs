@@ -1,72 +1,94 @@
+using System.Text.Json;
+using UltimateManager.Application.Abstractions;
+using UltimateManager.Domain.Entities;
+using UltimateManager.Infrastructure.Persistence.Contacts;
 using UltimateManager.Models;
 
 namespace UltimateManager.Services;
 
 /// <summary>
-/// Owns the SQLite queries and writes for the Clients aggregate.
-/// Workspace scoping is enforced at the persistence boundary.
+/// Compatibility adapter for the existing MAUI Client model.
+/// All SQLite access is delegated to the Infrastructure contact repository.
 /// </summary>
 internal sealed class SqliteClientRepository
 {
-    private readonly ISqliteDatabase _database;
-    private readonly IWorkspaceContext _workspaceContext;
+    private readonly IContactRepository _repository;
 
     public SqliteClientRepository(ISqliteDatabase database, IWorkspaceContext workspaceContext)
     {
-        _database = database;
-        _workspaceContext = workspaceContext;
+        _repository = new SqliteContactRepository(database, workspaceContext);
     }
 
-    public Task<IReadOnlyList<Client>> GetAllAsync(CancellationToken cancellationToken = default) =>
-        _database.ReadAsync(async connection => (IReadOnlyList<Client>)await connection.Table<Client>()
-            .Where(client => client.WorkspaceId == _workspaceContext.WorkspaceId)
-            .OrderBy(client => client.Identity)
-            .ThenBy(client => client.LastName)
-            .ThenBy(client => client.FirstName)
-            .ToListAsync(), cancellationToken);
+    public async Task<IReadOnlyList<Client>> GetAllAsync(CancellationToken cancellationToken = default) =>
+        (await _repository.GetAllAsync(cancellationToken)).Select(Map).ToList();
 
-    public Task<Client?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-        _database.ReadAsync(async connection =>
-        {
-            var client = await connection.FindAsync<Client>(id);
-            return client?.WorkspaceId == _workspaceContext.WorkspaceId ? client : null;
-        }, cancellationToken);
+    public async Task<Client?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var contact = await _repository.GetByIdAsync(id, cancellationToken);
+        return contact is null ? null : Map(contact);
+    }
 
     public async Task<Client> CreateAsync(Client client, CancellationToken cancellationToken = default)
     {
-        client.WorkspaceId = _workspaceContext.WorkspaceId;
-        await _database.ExecuteWriteAsync(connection => connection.InsertAsync(client), cancellationToken);
-        return client;
+        var created = await _repository.CreateAsync(Map(client), cancellationToken);
+        return Map(created);
     }
 
     public async Task<Client> UpdateAsync(Client client, CancellationToken cancellationToken = default)
     {
-        await _database.ExecuteTransactionAsync(connection =>
-        {
-            var existing = connection.Find<Client>(client.Id);
-            if (existing is null || existing.WorkspaceId != _workspaceContext.WorkspaceId)
-            {
-                throw new InvalidOperationException("Le client n’existe pas dans l’espace de travail actif.");
-            }
-
-            client.WorkspaceId = existing.WorkspaceId;
-            client.CreatedAt = existing.CreatedAt;
-            connection.Update(client);
-        }, cancellationToken);
-        return client;
+        var updated = await _repository.UpdateAsync(Map(client), cancellationToken);
+        return Map(updated);
     }
 
-    public Task<IReadOnlyList<Client>> SearchAsync(string searchText, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Client>> SearchAsync(string searchText, CancellationToken cancellationToken = default) =>
+        (await _repository.SearchAsync(searchText, cancellationToken)).Select(Map).ToList();
+
+    private static Contact Map(Client client)
     {
-        var pattern = $"%{searchText.Trim()}%";
-        return _database.ReadAsync(async connection => (IReadOnlyList<Client>)await connection.QueryAsync<Client>(
-            "SELECT * FROM Clients WHERE WorkspaceId = ? AND (Identity LIKE ? OR FirstName LIKE ? OR LastName LIKE ? OR TagsJson LIKE ? OR City LIKE ? OR PhoneNumber LIKE ?) ORDER BY Identity, LastName, FirstName",
-            _workspaceContext.WorkspaceId,
-            pattern,
-            pattern,
-            pattern,
-            pattern,
-            pattern,
-            pattern), cancellationToken);
+        IReadOnlyList<string> tags;
+        try { tags = JsonSerializer.Deserialize<List<string>>(client.TagsJson) ?? []; }
+        catch (JsonException) { tags = []; }
+
+        return new Contact
+        {
+            Id = client.Id,
+            WorkspaceId = client.WorkspaceId,
+            Identity = client.Identity,
+            FirstName = client.FirstName,
+            LastName = client.LastName,
+            Tags = tags,
+            PhoneNumber = client.PhoneNumber,
+            Email = client.Email,
+            Address = client.Address,
+            PostalCode = client.PostalCode,
+            City = client.City,
+            Country = client.Country,
+            Latitude = client.Latitude,
+            Longitude = client.Longitude,
+            Comment = client.Comment,
+            CreatedAt = client.CreatedAt,
+            UpdatedAt = client.UpdatedAt
+        };
     }
+
+    private static Client Map(Contact contact) => new()
+    {
+        Id = contact.Id,
+        WorkspaceId = contact.WorkspaceId,
+        Identity = contact.Identity,
+        FirstName = contact.FirstName,
+        LastName = contact.LastName,
+        TagsJson = JsonSerializer.Serialize(contact.Tags),
+        PhoneNumber = contact.PhoneNumber,
+        Email = contact.Email,
+        Address = contact.Address,
+        PostalCode = contact.PostalCode,
+        City = contact.City,
+        Country = contact.Country,
+        Latitude = contact.Latitude,
+        Longitude = contact.Longitude,
+        Comment = contact.Comment,
+        CreatedAt = contact.CreatedAt,
+        UpdatedAt = contact.UpdatedAt
+    };
 }
