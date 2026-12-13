@@ -99,6 +99,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("84_ACTIVE_DYNAMIC_FORM_INITIALIZER_MIGRATES_LEGACY_LOGICAL_ID", TestActiveDynamicFormInitializerMigratesLegacyLogicalIdAsync),
     ("85_ACTIVE_WORKSPACE_INITIALIZER_MIGRATES_DEFAULT_TEMPLATE_ID", TestActiveWorkspaceInitializerMigratesDefaultTemplateIdAsync),
     ("86_ACTIVE_DYNAMIC_FORM_INITIALIZER_MIGRATES_LEGACY_TEMPLATE_OWNERSHIP", ActiveDynamicFormTemplateMigrationTests.LegacyTemplateOwnershipIsPreservedAsync),
+    ("87_ACTIVE_MEETING_INITIALIZER_MIGRATES_LEGACY_REMINDER_COLUMNS", ActiveMeetingSchemaMigrationTests.LegacyMeetingsReceiveReminderColumnsAsync),
 };
 
 var failed = 0;
