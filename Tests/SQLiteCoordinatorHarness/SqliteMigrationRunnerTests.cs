@@ -13,6 +13,7 @@ public static class SqliteMigrationRunnerTests
         await VerifyUnversionedLegacyDatabaseIsRejectedAsync();
         await VerifyFutureSchemaVersionIsRejectedAsync();
         await VerifyMissingMigrationDoesNotAdvanceVersionAsync();
+        await VerifyRegistryGapIsRejectedForAlreadyVersionedDatabaseAsync();
     }
 
     private static async Task VerifySuccessfulVersioningAndIdempotenceAsync()
@@ -141,6 +142,36 @@ public static class SqliteMigrationRunnerTests
                 "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'BeforeGap';")));
         if (state.Version != 0 || state.FirstTable != 0)
             throw new InvalidOperationException("Une séquence incomplète a laissé une migration partiellement appliquée.");
+
+        await database.DisposeAsync();
+        DeleteDatabaseFiles(path);
+    }
+
+    private static async Task VerifyRegistryGapIsRejectedForAlreadyVersionedDatabaseAsync()
+    {
+        var path = CreateDatabasePath();
+        await using var database = new SQLiteDatabaseCoordinator(path);
+        await database.ExecuteTransactionAsync(connection => connection.Execute("PRAGMA user_version = 2;"));
+
+        var rejected = false;
+        try
+        {
+            _ = new SqliteMigrationRunner(database,
+            [
+                new TestMigration(3, connection => connection.Execute(
+                    "CREATE TABLE MigrationThree (Id INTEGER PRIMARY KEY);"))
+            ]);
+        }
+        catch (ArgumentException)
+        {
+            rejected = true;
+        }
+
+        var version = await database.ReadAsync(async connection =>
+            await connection.ExecuteScalarAsync<int>("PRAGMA user_version;"));
+        if (!rejected || version != 2)
+            throw new InvalidOperationException(
+                "Le registre incomplet a été accepté alors que la base déclarait déjà une version antérieure.");
 
         await database.DisposeAsync();
         DeleteDatabaseFiles(path);
