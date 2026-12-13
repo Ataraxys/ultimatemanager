@@ -90,3 +90,21 @@ L'inspection des initialiseurs actifs permet d'identifier les marqueurs suivants
 
 À ce stade, aucune génération historique ne reçoit encore de numéro de migration. Les marqueurs ci-dessus sont un inventaire de signatures candidates, pas un classificateur de production. Il manque les fixtures issues de chaque schéma réellement publié (ou des bases anonymisées représentatives), ainsi que les signatures exactes des états intermédiaires. Le runner reste donc hors DI et hors chemin d'ouverture des bases utilisateur.
 
+## Fixture historique composite — scénario 89
+
+Le harness contient désormais `HistoricalSqliteSchemaFixtureTests`, enregistré sous le scénario :
+
+`89_RECONSTRUCTED_HISTORICAL_SQLITE_GENERATION_MIGRATES_WITHOUT_DATA_LOSS`
+
+Cette fixture reconstruit un schéma antérieur aux initialiseurs centralisés à partir des contrats de persistance et des migrations additives présentes dans les premières révisions du dépôt. Elle contient des lignes réelles liées entre elles dans `Workspaces`, `Clients` et les six tables DynamicForms historiques. Les colonnes plus récentes (`DefaultTemplateId`, `Identity`, `TagsJson`, `OwnerClientId`, `IsReusable`, `IsSystem`, `LogicalId`, ainsi que les préférences de rappel) sont absentes au départ.
+
+Le scénario fait passer cette base par les initialiseurs actifs et vérifie :
+- la conservation du contact, du modèle, du bloc, du champ, de la fiche, de l'instance et de la valeur ;
+- le rattachement au workspace actif et le recalcul d'`Identity` ;
+- la restauration de la propriété du modèle privé ;
+- le backfill `LogicalId = Id` ;
+- la création du schéma Meetings avec ses préférences de rappel ;
+- l'idempotence d'un second passage.
+
+**Limite de preuve :** il s'agit d'une génération reconstruite depuis l'historique du code, pas d'une copie vérifiée d'une base issue d'une version publiée et installée chez un utilisateur. Elle renforce la couverture de compatibilité, mais ne suffit pas à autoriser l'attribution automatique d'un numéro de migration aux bases historiques inconnues.
+
