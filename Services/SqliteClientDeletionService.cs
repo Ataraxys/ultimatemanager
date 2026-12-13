@@ -20,7 +20,6 @@ internal sealed class SqliteClientDeletionService
 
     internal async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        await EnsureInitializedAsync(cancellationToken);
         await _database.ExecuteTransactionAsync(connection =>
         {
             var client = connection.Find<Client>(id);
@@ -69,7 +68,6 @@ internal sealed class SqliteClientDeletionService
 
             connection.Delete(client);
         }, cancellationToken);
-        await RegenerateBackupAsync(cancellationToken);
     }
 
     private static void DeleteTemplateDefinitions(SQLiteConnection connection, Guid templateId)
