@@ -116,8 +116,11 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
                     target,
                     token))));
 
-            await _archiveWriter.WriteAsync(BackupFilePath, entries, cancellationToken);
+            // Refresh the lightweight client snapshot before publishing the complete archive.
+            // A snapshot failure must never be reported after a new ZIP has already replaced
+            // the previously published backup.
             await _clientBackupSnapshotService.RegenerateAsync(snapshot.Clients, cancellationToken);
+            await _archiveWriter.WriteAsync(BackupFilePath, entries, cancellationToken);
         }
         finally
         {
