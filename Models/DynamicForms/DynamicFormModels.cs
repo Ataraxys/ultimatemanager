@@ -23,7 +23,9 @@ public sealed class EntityTemplate
     [Indexed]
     public Guid WorkspaceId { get; set; }
 
-    public Guid? OwnerClientId { get; set; }
+    public Guid? OwnerEntityId { get; set; }
+
+    public string OwnerEntityType { get; set; } = string.Empty;
 
     public bool IsReusable { get; set; } = true;
 
