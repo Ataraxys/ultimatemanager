@@ -4,24 +4,20 @@ namespace UltimateManager.Services;
 
 public sealed class SqliteClientService : IClientService
 {
-    private readonly ISqliteDatabase _database;
-    private readonly IWorkspaceContext _workspaceContext;
     private readonly SqliteClientPersistenceInitializer _initializer;
     private readonly SqliteClientRepository _repository;
     private readonly SqliteClientDeletionService _deletionService;
-    private readonly IClientBackupService _backupService;
+    private readonly SqliteClientBackupOrchestrator _backupOrchestrator;
 
     public SqliteClientService(
         ISqliteDatabase database,
         IWorkspaceContext workspaceContext,
         IClientBackupService backupService)
     {
-        _database = database;
-        _workspaceContext = workspaceContext;
-        _backupService = backupService;
         _initializer = new SqliteClientPersistenceInitializer(database, workspaceContext);
         _repository = new SqliteClientRepository(database, workspaceContext);
         _deletionService = new SqliteClientDeletionService(database, workspaceContext);
+        _backupOrchestrator = new SqliteClientBackupOrchestrator(database, workspaceContext, backupService);
     }
 
     public async Task<IReadOnlyList<Client>> GetAllAsync(CancellationToken cancellationToken = default)
@@ -40,7 +36,7 @@ public sealed class SqliteClientService : IClientService
     {
         await EnsureInitializedAsync(cancellationToken);
         var created = await _repository.CreateAsync(client, cancellationToken);
-        await RegenerateBackupAsync(cancellationToken);
+        await _backupOrchestrator.RegenerateAsync(cancellationToken);
         return created;
     }
 
@@ -67,14 +63,4 @@ public sealed class SqliteClientService : IClientService
 
     private Task EnsureInitializedAsync(CancellationToken cancellationToken) =>
         _initializer.EnsureInitializedAsync(cancellationToken);
-
-    private async Task RegenerateBackupAsync(CancellationToken cancellationToken)
-    {
-        var clients = await _database.ReadAsync(
-            connection => connection.Table<Client>()
-                .Where(client => client.WorkspaceId == _workspaceContext.WorkspaceId)
-                .ToListAsync(),
-            cancellationToken);
-        await _backupService.RegenerateAsync(clients, cancellationToken);
-    }
 }
