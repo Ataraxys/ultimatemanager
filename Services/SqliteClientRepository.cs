@@ -18,7 +18,7 @@ internal sealed class SqliteClientRepository
     }
 
     public Task<IReadOnlyList<Client>> GetAllAsync(CancellationToken cancellationToken = default) =>
-        _database.ReadAsync<IReadOnlyList<Client>>(connection => connection.Table<Client>()
+        _database.ReadAsync(async connection => (IReadOnlyList<Client>)await connection.Table<Client>()
             .Where(client => client.WorkspaceId == _workspaceContext.WorkspaceId)
             .OrderBy(client => client.Identity)
             .ThenBy(client => client.LastName)
@@ -59,7 +59,7 @@ internal sealed class SqliteClientRepository
     public Task<IReadOnlyList<Client>> SearchAsync(string searchText, CancellationToken cancellationToken = default)
     {
         var pattern = $"%{searchText.Trim()}%";
-        return _database.ReadAsync<IReadOnlyList<Client>>(connection => connection.QueryAsync<Client>(
+        return _database.ReadAsync(async connection => (IReadOnlyList<Client>)await connection.QueryAsync<Client>(
             "SELECT * FROM Clients WHERE WorkspaceId = ? AND (Identity LIKE ? OR FirstName LIKE ? OR LastName LIKE ? OR TagsJson LIKE ? OR City LIKE ? OR PhoneNumber LIKE ?) ORDER BY Identity, LastName, FirstName",
             _workspaceContext.WorkspaceId,
             pattern,
