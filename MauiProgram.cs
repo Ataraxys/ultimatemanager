@@ -28,7 +28,7 @@ namespace UltimateManager
             builder.Services.AddSingleton<IWorkspaceContext, LocalWorkspaceContext>();
             builder.Services.AddSingleton<SqliteDynamicFormService>();
             builder.Services.AddSingleton<IDynamicFormService>(services => services.GetRequiredService<SqliteDynamicFormService>());
-            builder.Services.AddSingleton<IClientDynamicFormService>(services => services.GetRequiredService<SqliteDynamicFormService>());
+            builder.Services.AddSingleton<IClientDynamicFormService, SqliteClientDynamicFormService>();
             builder.Services.AddSingleton<IMeetingService, SqliteMeetingService>();
             builder.Services.AddSingleton<DynamicFieldValueSerializer>();
             builder.Services.AddSingleton<HttpClient>();
