@@ -32,9 +32,8 @@ namespace UltimateManager
             builder.Services.AddTransient<IClientDetailsPersistenceService, SqliteClientDetailsPersistenceService>();
             builder.Services.AddSingleton<IClientBackupSnapshotWriter>(_ => new JsonClientBackupSnapshotWriter(
                 Path.Combine(FileSystem.AppDataDirectory, "clients-backup.json")));
-            builder.Services.AddSingleton<ClientBackupService>();
-            builder.Services.AddSingleton<IClientBackupService>(provider => provider.GetRequiredService<ClientBackupService>());
-            builder.Services.AddSingleton<IClientBackupSnapshotService>(provider => provider.GetRequiredService<ClientBackupService>());
+            builder.Services.AddSingleton<IClientBackupService, ClientBackupService>();
+            builder.Services.AddSingleton<IClientBackupSnapshotService, JsonClientBackupSnapshotService>();
             builder.Services.AddSingleton<IBackupArchiveWriter, ZipBackupArchiveWriter>();
             builder.Services.AddSingleton<ICompleteBackupSnapshotReader, SqliteCompleteBackupSnapshotReader>();
             builder.Services.AddSingleton<IBackupAttachmentReader, LocalBackupAttachmentReader>();
