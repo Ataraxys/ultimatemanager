@@ -158,7 +158,7 @@ public partial class ClientDetailsViewModel(
             return false;
         }
 
-        ValidationError = _dynamicRecordViewModel.ValidateRequiredFields();
+        ValidationError = _dynamicRecordViewModel.ValidateFieldValues();
         if (!string.IsNullOrWhiteSpace(ValidationError))
             return false;
 
