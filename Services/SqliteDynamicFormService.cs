@@ -22,7 +22,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         _database = database;
         _workspaceContext = workspaceContext;
         _templateReader = new SqliteTemplateReader(database, workspaceContext);
-        _initializer = new SqliteDynamicFormInitializer(database, workspaceContext);
+        _initializer = new SqliteDynamicFormInitializer(database);
         _initializationTask = _initializer.InitializeAsync();
         _structureService = new SqliteDynamicFormStructureService(database, workspaceContext, EnsureInitializedAsync);
         _recordService = new SqliteDynamicFormRecordService(database, workspaceContext, EnsureInitializedAsync, GetTemplateAsync);
