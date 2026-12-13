@@ -136,7 +136,7 @@ static async Task TestConcurrentInitializationAsync()
 static async Task TestAutomaticBackupRetriesTransientFailuresAsync()
 {
     var backup = new FlakyCompleteBackupService(failuresBeforeSuccess: 2);
-    await using var service = new AutomaticBackupService(backup, Microsoft.Extensions.Logging.Abstractions.NullLogger<AutomaticBackupService>.Instance);
+    using var service = new AutomaticBackupService(backup, Microsoft.Extensions.Logging.Abstractions.NullLogger<AutomaticBackupService>.Instance);
     await service.SaveAfterChangeAsync();
     await backup.Completed.Task.WaitAsync(TimeSpan.FromSeconds(20));
     Assert(backup.AttemptCount == 3,
