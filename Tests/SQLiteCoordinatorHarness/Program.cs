@@ -36,7 +36,6 @@ var tests = new (string Name, Func<Task> Test)[]
     ("25_CLIENT_REUSE_AFTER_EXCEPTION", TestClientReuseAfterExceptionAsync),
     ("26_CLIENT_NO_INDEPENDENT_CONNECTION", TestClientNoIndependentConnectionAsync),
     ("27_CLIENT_BACKUP_REGENERATION", TestClientBackupRegenerationAsync),
-    ("72_CLIENT_BACKUP_PRESERVES_RAW_LEGACY_TAGS_JSON", TestClientBackupPreservesRawLegacyTagsJsonAsync),
     ("28_CLIENT_HISTORICAL_DATA", TestClientHistoricalDataAsync),
     ("29_DYNAMIC_FIELD_BATCH_ROLLBACK", TestDynamicFieldBatchRollbackAsync),
     ("30_BLOCK_ADDED_AFTER_RECORD_CREATION_EDITABLE", TestBlockAddedAfterRecordEditableAsync),
@@ -80,7 +79,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("68_LEGACY_TEMPLATE_OWNER_MIGRATES_TO_GENERIC_REFERENCE", TestLegacyTemplateOwnerMigratesToGenericReferenceAsync),
     ("69_WORKSPACE_CONTEXT_REUSES_EXISTING_SCHEMA", TestWorkspaceContextReusesExistingSchemaAsync),
     ("70_DOMAIN_ENUMS_KEEP_SQLITE_NUMERIC_COMPATIBILITY", TestDomainEnumsKeepSqliteNumericCompatibilityAsync),
-    ("71_DOMAIN_MEETING_TIME_RANGE_RULES", TestDomainMeetingTimeRangeRules)
+    ("71_DOMAIN_MEETING_TIME_RANGE_RULES", TestDomainMeetingTimeRangeRules),
+    ("72_CLIENT_BACKUP_PRESERVES_RAW_LEGACY_TAGS_JSON", TestClientBackupPreservesRawLegacyTagsJsonAsync)
 };
 
 var failed = 0;
