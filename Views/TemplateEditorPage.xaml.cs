@@ -215,7 +215,9 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         {
             await DisplayAlertAsync("Options invalides", exception.Message, "OK");
         }
-    }private async void OnFieldNameCompleted(object? sender, EventArgs e)
+    }
+
+    private async void OnFieldNameCompleted(object? sender, EventArgs e)
     {
         if (sender is Entry { BindingContext: TemplateFieldEditorItem field })
         {
