@@ -10,12 +10,9 @@ namespace UltimateManager.Services;
 internal sealed class SqliteDynamicFormInitializer
 {
     private readonly ISqliteDatabase _database;
-    private readonly IWorkspaceContext _workspaceContext;
-
-    public SqliteDynamicFormInitializer(ISqliteDatabase database, IWorkspaceContext workspaceContext)
+    public SqliteDynamicFormInitializer(ISqliteDatabase database)
     {
         _database = database;
-        _workspaceContext = workspaceContext;
     }
 
 
