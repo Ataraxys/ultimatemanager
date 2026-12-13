@@ -104,6 +104,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("88_SQLITE_MIGRATION_RUNNER_FAIL_CLOSED_AND_ATOMIC", SqliteMigrationRunnerTests.RunnerIsAtomicAndRejectsUnknownLegacySchemasAsync),
     ("89_RECONSTRUCTED_HISTORICAL_SQLITE_GENERATION_MIGRATES_WITHOUT_DATA_LOSS", HistoricalSqliteSchemaFixtureTests.ReconstructedLegacyGenerationMigratesWithoutLosingDataAsync),
     ("90_PARTIALLY_MIGRATED_CLIENT_SCHEMA_RESUMES_WITHOUT_DATA_LOSS", PartialSqliteInitializationTests.PartiallyMigratedClientSchemaResumesWithoutLosingDataAsync),
+    ("91_PARTIALLY_MIGRATED_DYNAMIC_FORM_SCHEMA_RESUMES", PartialSchemaRecoveryTests.PartiallyMigratedDynamicFormSchemaResumesAsync),
+    ("92_PARTIALLY_MIGRATED_MEETING_SCHEMA_RESUMES", PartialSchemaRecoveryTests.PartiallyMigratedMeetingSchemaResumesAsync),
 };
 
 var failed = 0;
