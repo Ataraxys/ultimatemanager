@@ -144,8 +144,6 @@ public sealed class SqliteClientService : IClientService
     private Task EnsureInitializedAsync(CancellationToken cancellationToken) =>
         _initializer.EnsureInitializedAsync(cancellationToken);
 
-
-
     private async Task RegenerateBackupAsync(CancellationToken cancellationToken)
     {
         var clients = await _database.ReadAsync(
