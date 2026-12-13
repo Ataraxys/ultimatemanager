@@ -2,7 +2,7 @@
 
 Date de l'audit : 13/12/2026  
 Branche de référence : `refactor/architecture-foundation`  
-HEAD de code audité : `1147b3d2bf61eab2059f916faa1a19593710eeae` (la documentation a ensuite avancé séparément).
+HEAD de code audité : `f611087e4cf997355307339e46eff8094c392696`.
 
 ## Objectif et règle de sécurité
 
@@ -15,8 +15,8 @@ Préparer un runner de migrations versionnées sans modifier les bases existante
 | `src/UltimateManager.Infrastructure/Persistence/SQLiteDatabaseCoordinator.cs` | Propriété de la connexion et du verrou | Lit `PRAGMA user_version` lors de l'initialisation, mais ne définit aucune version et n'exécute pas de migrations. |
 | `src/UltimateManager.Infrastructure/Persistence/LocalWorkspaceContext.cs` | Création/résolution du Workspace | Crée `Workspaces`, ajoute `DefaultTemplateId` si absent, puis récupère ou crée le workspace actif. |
 | `src/UltimateManager.Infrastructure/Persistence/SqliteClientService.cs` | Persistance des clients | Ajoute `WorkspaceId`, `Identity` et `TagsJson` à `Clients` si absents; recalcule les identités vides; crée la table si nécessaire; rattache les clients sans workspace au workspace actif. |
-| `src/UltimateManager.Infrastructure/Persistence/DynamicForms/SqliteDynamicFormSchemaInitializer.cs` | Schéma DynamicForms partagé par les adapters Application | Crée les huit tables DynamicForms; ajoute `ExternalEntityId`, `LogicalId`, `OwnerClientId`, `IsReusable`, `IsSystem` si absents; remplit les `LogicalId` vides avec l'ID de champ. |
-| `src/UltimateManager.Infrastructure/Persistence/SqliteMeetingService.cs` | Persistance des rendez-vous | Crée `Meetings` à la demande; aucune migration additive observée dans son initialiseur. |
+| `src/UltimateManager.Infrastructure/Persistence/DynamicForms/SqliteDynamicFormSchemaInitializer.cs` | Schéma DynamicForms partagé par les adapters Application | Crée les huit tables DynamicForms; ajoute `ExternalEntityId`, `LogicalId`, `OwnerClientId`, `IsReusable`, `IsSystem` si absents; remplit les `LogicalId` vides avec l'ID de champ; restaure la sémantique historique des modèles partagés/privés et rattache les fiches aux contacts depuis `EntityRecords`. |
+| `src/UltimateManager.Infrastructure/Persistence/SqliteMeetingService.cs` | Persistance des rendez-vous | Crée `Meetings` à la demande et ajoute transactionnellement les colonnes historiques `ReminderEnabled` et `ReminderMinutesBefore` lorsqu'elles manquent. |
 | `src/UltimateManager.Infrastructure/Persistence/SqliteClientDetailsPersistenceService.cs` | Persistance des valeurs de fiche client | Ne possède pas de runner de schéma; s'appuie sur le Workspace et l'initialiseur DynamicForms avant les opérations. |
 | `Services/SqliteDynamicFormService.cs` | Ancien adapter DynamicForms non enregistré dans la composition MAUI actuelle | Duplique les ajouts de colonnes DynamicForms et contient aussi des transformations de données historiques et des créations de modèles intégrés. À traiter comme référence historique/tests, pas comme autorité de migration de production. |
 
@@ -26,8 +26,8 @@ Préparer un runner de migrations versionnées sans modifier les bases existante
 2. **Migration Clients non transactionnelle par étape.** Les vérifications de colonnes, les `ALTER TABLE` et les `UPDATE` sont aujourd'hui des opérations distinctes. Les migrations versionnées devront grouper chaque version dans une transaction SQLite lorsque les opérations le permettent.
 3. **Backfill de Workspace.** Les anciennes lignes Client peuvent recevoir un WorkspaceId par défaut lors de l'initialisation. La migration doit préserver l'affectation d'un workspace déjà existant et ne jamais réattribuer des données entre workspaces.
 4. **DynamicForms : identité logique.** Le backfill `LogicalId = Id` est une transformation de données, pas seulement un ajout de colonne. Il doit être couvert par une fixture pré-migration et une assertion de conservation des valeurs.
-5. **DynamicForms : sémantique des templates historiques.** L'ancien `SqliteDynamicFormService` contenait des transformations des templates réutilisables/privés, notamment à partir des enregistrements existants. L'initialiseur actif `SqliteDynamicFormSchemaInitializer` ajoute les colonnes, mais ne contient pas ces mêmes transformations. Il faut déterminer si ces transformations ont été reprises dans les commandes Application, puis couvrir les deux états historiques avant de supprimer l'ancien code.
-6. **Meetings.** La création de table par `SqliteMeetingService` doit être intégrée au plan global de versionnement; les relations vers Client/Workspace et les bases antérieures doivent être caractérisées.
+5. **DynamicForms : sémantique des templates historiques.** Les transformations de propriété/réutilisabilité de l'ancien service ont été reprises dans l'initialiseur actif et couvertes par le scénario 86. Le test a aussi mis en évidence que l'ajout automatique de colonnes peut masquer l'absence initiale de `IsReusable`; l'initialiseur inspecte désormais le schéma avant création et restaure les valeurs historiques dans une transaction.
+6. **Meetings.** La migration additive des colonnes de rappel est couverte par le scénario 87 (ancienne table sans colonnes de rappel, conservation des rendez-vous, valeurs par défaut et idempotence). L'intégration au futur runner versionné et les relations vers Client/Workspace restent à caractériser.
 7. **Compatibilité des archives.** Les noms de tables/colonnes et le format ZIP v3 sont contractuels pour les sauvegardes historiques. Une migration de base ne doit pas changer silencieusement le format d'archive.
 8. **Colonnes legacy `IsRequired`.** Elles sont encore présentes dans les lignes de persistance et peuvent exister dans les bases/archives. Leur retrait n'est pas requis pour retirer l'option UI obligatoire/facultatif; aucune suppression ne doit être faite sans migration dédiée.
 
@@ -46,3 +46,12 @@ Aucune migration n'a été exécutée sur une base utilisateur. Aucun schéma ni
 ## Validation CI de référence
 
 Le workflow #803 sur le HEAD de code indiqué a terminé avec les deux jobs SUCCESS : harness SQLite/DynamicForms et build Android. Le harness a rapporté 81 PASS, 0 FAIL et 2 NOT_TESTED. Ces tests valident le comportement couvert, mais ne remplacent pas les fixtures de migrations historiques à construire.
+
+## Mise à jour des scénarios historiques — 13/12/2026
+
+- Scénario 84 : backfill `LogicalId = Id`, conservation et idempotence — PASS en CI.
+- Scénario 85 : ajout de `DefaultTemplateId` au Workspace, conservation et idempotence — PASS en CI.
+- Scénario 86 : reprise de la propriété historique des fiches contact et sémantique des modèles partagés — PASS en CI. L'initialiseur inspecte le schéma avant l'appel à `CreateTableAsync` afin de détecter les colonnes qui auraient pu être ajoutées implicitement; le backfill de `IsReusable` restaure la valeur historique des modèles partagés et marque les exceptions comme privées.
+- Scénario 87 : ajout des colonnes de rappel sur une table `Meetings` historique — PASS en CI.
+- Run #847 / ID `49142777298`, HEAD `f611087e4cf997355307339e46eff8094c392696` : harness SUCCESS, `failed=0`; build Android encore en cours lors de la mise à jour documentaire.
+- Le runner versionné, les fixtures historiques intégrales multi-générations et le point d'entrée centralisé restent à construire. Aucun `PRAGMA user_version` n'est écrit et aucune base utilisateur n'a été modifiée.
