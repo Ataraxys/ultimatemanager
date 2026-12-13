@@ -50,6 +50,7 @@
 
 	<ItemGroup>
 		<Using Include="UltimateManager.Domain.ValueObjects" />
+		<Using Include="UltimateManager.Application.Abstractions" />
 		<Using Include="UltimateManager.Infrastructure.Persistence" />
 		<ProjectReference Include="src\UltimateManager.Domain\UltimateManager.Domain.csproj" />
 		<ProjectReference Include="src\UltimateManager.Application\UltimateManager.Application.csproj" />
