@@ -294,7 +294,8 @@ public sealed class ClientDynamicRecordViewModel(
 
             if (field.FieldType == FieldType.Dropdown && value.Length > 0 &&
                 !field.Options.Contains(value, StringComparer.OrdinalIgnoreCase))
-                return $"La valeur du champ « {field.Label} » ne figure plus dans ses options.";}
+                return $"La valeur du champ « {field.Label} » ne figure plus dans ses options.";
+        }
         return string.Empty;
     }
 
@@ -509,7 +510,9 @@ public sealed class ClientDynamicRecordViewModel(
         if (!_isDraft)
             await _formService.UpdateFieldAsync(field.Definition, cancellationToken);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
-    }public async Task<DynamicRecordBlockItem> AddBlockFromTemplateAsync(
+    }
+
+    public async Task<DynamicRecordBlockItem> AddBlockFromTemplateAsync(
         Guid blockTemplateId,
         CancellationToken cancellationToken = default)
     {
@@ -782,7 +785,9 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     public FieldType FieldType => Definition.FieldType;
     public ObservableCollection<string> Options { get; }
     private string optionsText = string.Empty;
-    public string OptionsText { get => optionsText; set => SetProperty(ref optionsText, value); }public void SetOptions(IReadOnlyList<string> options)
+    public string OptionsText { get => optionsText; set => SetProperty(ref optionsText, value); }
+
+    public void SetOptions(IReadOnlyList<string> options)
     {
         Options.Clear();
         foreach (var option in options) Options.Add(option);
