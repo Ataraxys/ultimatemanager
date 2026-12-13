@@ -39,6 +39,7 @@ public static class SqliteMigrationRunnerTests
         if (state.Version != 2 || state.FirstTable != 1 || state.SecondTable != 1)
             throw new InvalidOperationException("Le runner n'a pas appliqué les migrations dans l'ordre ou n'est pas idempotent.");
 
+        await database.DisposeAsync();
         DeleteDatabaseFiles(path);
     }
 
@@ -67,6 +68,7 @@ public static class SqliteMigrationRunnerTests
         if (state.Version != 0 || state.FirstTable != 0 || state.SecondTable != 0)
             throw new InvalidOperationException("Une migration en échec a laissé un schéma ou une version partiellement appliqué.");
 
+        await database.DisposeAsync();
         DeleteDatabaseFiles(path);
     }
 
@@ -93,6 +95,7 @@ public static class SqliteMigrationRunnerTests
         if (state.Version != 0 || state.LegacyTable != 1 || state.NewTable != 0)
             throw new InvalidOperationException("Le refus d'une base historique a modifié son schéma ou ses données.");
 
+        await database.DisposeAsync();
         DeleteDatabaseFiles(path);
     }
 
@@ -114,6 +117,7 @@ public static class SqliteMigrationRunnerTests
         if (version != 9)
             throw new InvalidOperationException("La version de schéma future a été modifiée.");
 
+        await database.DisposeAsync();
         DeleteDatabaseFiles(path);
     }
 
@@ -138,6 +142,7 @@ public static class SqliteMigrationRunnerTests
         if (state.Version != 0 || state.FirstTable != 0)
             throw new InvalidOperationException("Une séquence incomplète a laissé une migration partiellement appliquée.");
 
+        await database.DisposeAsync();
         DeleteDatabaseFiles(path);
     }
 
