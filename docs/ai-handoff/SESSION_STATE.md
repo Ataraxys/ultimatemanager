@@ -7,7 +7,7 @@ Dernière mise à jour : 13/12/2026
 ## Mission active — isolation architecturale avant Groupes
 
 - Branche autorisée : `refactor/architecture-foundation`.
-- HEAD connu avant cette mise à jour documentaire : `444e840a8f632ef64649b41d59cfe7a228442683`. Toujours vérifier le HEAD courant avant de commencer.
+- HEAD : ne pas figer un SHA dans ce document ; récupérer le HEAD réel de `refactor/architecture-foundation` au début de chaque mission.
 - PR #9 : https://github.com/Ataraxys/ultimatemanager/pull/9 — brouillon, ne pas merger sans autorisation explicite.
 - `develop` ne doit pas être modifiée.
 - Objectif : terminer l'isolation des services et ViewModels, stabiliser les contrats Application, les adaptateurs et le harness, puis seulement réévaluer l'entrée dans le module Groupes.
