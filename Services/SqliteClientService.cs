@@ -7,6 +7,7 @@ public sealed class SqliteClientService : IClientService
     private readonly ISqliteDatabase _database;
     private readonly IWorkspaceContext _workspaceContext;
     private readonly SqliteClientPersistenceInitializer _initializer;
+    private readonly SqliteClientRepository _repository;
     private readonly SqliteClientDeletionService _deletionService;
     private readonly IClientBackupService _backupService;
 
@@ -19,56 +20,36 @@ public sealed class SqliteClientService : IClientService
         _workspaceContext = workspaceContext;
         _backupService = backupService;
         _initializer = new SqliteClientPersistenceInitializer(database, workspaceContext);
+        _repository = new SqliteClientRepository(database, workspaceContext);
         _deletionService = new SqliteClientDeletionService(database, workspaceContext);
     }
 
     public async Task<IReadOnlyList<Client>> GetAllAsync(CancellationToken cancellationToken = default)
     {
         await EnsureInitializedAsync(cancellationToken);
-        return await _database.ReadAsync(connection => connection.Table<Client>()
-            .Where(client => client.WorkspaceId == _workspaceContext.WorkspaceId)
-            .OrderBy(client => client.Identity)
-            .ThenBy(client => client.LastName)
-            .ThenBy(client => client.FirstName)
-            .ToListAsync(), cancellationToken);
+        return await _repository.GetAllAsync(cancellationToken);
     }
 
     public async Task<Client?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         await EnsureInitializedAsync(cancellationToken);
-        return await _database.ReadAsync(async connection =>
-        {
-            var client = await connection.FindAsync<Client>(id);
-            return client?.WorkspaceId == _workspaceContext.WorkspaceId ? client : null;
-        }, cancellationToken);
+        return await _repository.GetByIdAsync(id, cancellationToken);
     }
 
     public async Task<Client> CreateAsync(Client client, CancellationToken cancellationToken = default)
     {
         await EnsureInitializedAsync(cancellationToken);
-        client.WorkspaceId = _workspaceContext.WorkspaceId;
-        await _database.ExecuteWriteAsync(connection => connection.InsertAsync(client), cancellationToken);
+        var created = await _repository.CreateAsync(client, cancellationToken);
         await RegenerateBackupAsync(cancellationToken);
-        return client;
+        return created;
     }
 
     public async Task<Client> UpdateAsync(Client client, CancellationToken cancellationToken = default)
     {
         await EnsureInitializedAsync(cancellationToken);
-        await _database.ExecuteTransactionAsync(connection =>
-        {
-            var existing = connection.Find<Client>(client.Id);
-            if (existing is null || existing.WorkspaceId != _workspaceContext.WorkspaceId)
-            {
-                throw new InvalidOperationException("Le client n’existe pas dans l’espace de travail actif.");
-            }
-
-            client.WorkspaceId = existing.WorkspaceId;
-            client.CreatedAt = existing.CreatedAt;
-            connection.Update(client);
-        }, cancellationToken);
+        var updated = await _repository.UpdateAsync(client, cancellationToken);
         await RegenerateBackupAsync(cancellationToken);
-        return client;
+        return updated;
     }
 
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
@@ -81,17 +62,7 @@ public sealed class SqliteClientService : IClientService
     public async Task<IReadOnlyList<Client>> SearchAsync(string searchText, CancellationToken cancellationToken = default)
     {
         await EnsureInitializedAsync(cancellationToken);
-        var pattern = $"%{searchText.Trim()}%";
-
-        return await _database.ReadAsync(connection => connection.QueryAsync<Client>(
-            "SELECT * FROM Clients WHERE WorkspaceId = ? AND (Identity LIKE ? OR FirstName LIKE ? OR LastName LIKE ? OR TagsJson LIKE ? OR City LIKE ? OR PhoneNumber LIKE ?) ORDER BY Identity, LastName, FirstName",
-            _workspaceContext.WorkspaceId,
-            pattern,
-            pattern,
-            pattern,
-            pattern,
-            pattern,
-            pattern), cancellationToken);
+        return await _repository.SearchAsync(searchText, cancellationToken);
     }
 
     private Task EnsureInitializedAsync(CancellationToken cancellationToken) =>
@@ -106,6 +77,4 @@ public sealed class SqliteClientService : IClientService
             cancellationToken);
         await _backupService.RegenerateAsync(clients, cancellationToken);
     }
-
-
 }
