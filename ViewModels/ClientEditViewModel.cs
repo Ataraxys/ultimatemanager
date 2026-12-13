@@ -413,7 +413,7 @@ public partial class ClientEditViewModel(
         TagsText = string.Join(", ", ParseTags(TagsText));
         ValidateAllProperties();
         OnPropertyChanged(nameof(IdentityError));
-        ValidationError = _dynamicRecordViewModel.ValidateRequiredFields();
+        ValidationError = _dynamicRecordViewModel.ValidateFieldValues();
         return !HasErrors &&
                string.IsNullOrWhiteSpace(ValidationError) &&
                TryParseCoordinate(Latitude, out _) &&
