@@ -97,6 +97,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("81_LOCAL_BACKUP_ATTACHMENT_READER", TestLocalBackupAttachmentReaderAsync),
     ("83_AUTOMATIC_BACKUP_RETRIES_TRANSIENT_FAILURES", TestAutomaticBackupRetriesTransientFailuresAsync),
     ("84_ACTIVE_DYNAMIC_FORM_INITIALIZER_MIGRATES_LEGACY_LOGICAL_ID", TestActiveDynamicFormInitializerMigratesLegacyLogicalIdAsync),
+    ("85_ACTIVE_WORKSPACE_INITIALIZER_MIGRATES_DEFAULT_TEMPLATE_ID", TestActiveWorkspaceInitializerMigratesDefaultTemplateIdAsync),
 };
 
 var failed = 0;
@@ -132,6 +133,43 @@ static async Task TestConcurrentInitializationAsync()
         await Task.WhenAll(
             Enumerable.Range(0, 2).Select(_ => coordinator.InitializeAsync()));
     });
+}
+
+static async Task TestActiveWorkspaceInitializerMigratesDefaultTemplateIdAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var databasePath = Path.Combine(root, "workspace-legacy.db3");
+    var coordinator = new SQLiteDatabaseCoordinator(databasePath);
+    var workspaceId = Guid.NewGuid();
+    var settings = new WorkspaceSettingsStub();
+    try
+    {
+        await coordinator.ExecuteWriteAsync(async connection =>
+        {
+            await connection.ExecuteAsync("CREATE TABLE Workspaces (Id TEXT NOT NULL PRIMARY KEY, Name TEXT NOT NULL, CreatedAt TEXT NOT NULL);");
+            await connection.ExecuteAsync("INSERT INTO Workspaces (Id, Name, CreatedAt) VALUES (?, ?, ?);",
+                workspaceId.ToString(), "Espace historique", DateTime.UtcNow.ToString("O"));
+        });
+        settings.ActiveWorkspaceId = workspaceId;
+        var context = new LocalWorkspaceContext(coordinator, settings);
+        await context.EnsureInitializedAsync();
+        await context.EnsureInitializedAsync();
+        var columns = await coordinator.ReadAsync(connection => connection.GetTableInfoAsync("Workspaces"));
+        Assert(columns.Any(column => column.Name == nameof(Workspace.DefaultTemplateId)),
+            "L'initialiseur Workspace actif doit ajouter DefaultTemplateId aux anciennes bases.");
+        var persisted = await coordinator.ReadAsync(connection => connection.FindAsync<Workspace>(workspaceId));
+        Assert(persisted is not null && persisted.Name == "Espace historique",
+            "La migration Workspace doit préserver l'espace historique existant.");
+        Assert(context.WorkspaceId == workspaceId && settings.ActiveWorkspaceId == workspaceId,
+            "L'initialiseur doit conserver l'identifiant du Workspace actif.");
+        var count = await coordinator.ReadAsync(connection => connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Workspaces;"));
+        Assert(count == 1, "La migration idempotente ne doit pas créer un Workspace supplémentaire.");
+    }
+    finally
+    {
+        await coordinator.DisposeAsync();
+        DeleteTemporaryDirectory(root);
+    }
 }
 
 static async Task TestAutomaticBackupRetriesTransientFailuresAsync()
@@ -4295,6 +4333,13 @@ sealed class FlakyCompleteBackupService(int failuresBeforeSuccess) : ICompleteBa
 
     public Task<bool> PickAndRestoreAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(false);
+}
+
+sealed class WorkspaceSettingsStub : IWorkspaceSettings
+{
+    public Guid? ActiveWorkspaceId { get; set; }
+    public Guid? GetActiveWorkspaceId() => ActiveWorkspaceId;
+    public void SetActiveWorkspaceId(Guid workspaceId) => ActiveWorkspaceId = workspaceId;
 }
 
 sealed class DelayedWorkspaceContextStub : IWorkspaceContext
