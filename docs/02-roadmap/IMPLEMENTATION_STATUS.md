@@ -13,9 +13,11 @@
 | Extraction de Value Objects purs vers Domain | Présent |
 | Migration des entités métier vers Domain | À faire |
 | Modèle métier Contact sans dépendance SQLite/MAUI | Présent; premier agrégat extrait |
-| Port Application IContactRepository | Présent; signatures limitées au modèle Domain |\n| Port Application IContactDeletionRepository | Présent; suppression isolée derrière un contrat sans dépendance SQLite |
+| Port Application IContactRepository | Présent; signatures limitées au modèle Domain |
+| Port Application IContactDeletionRepository | Présent; suppression isolée derrière un contrat sans dépendance SQLite |
 | Modèle de ligne SQLite ContactRow sur la table historique Clients | Présent; colonnes historiques conservées |
-| Adaptateur Infrastructure SqliteContactRepository | Présent pour lectures, création, modification et recherche |\n| Adaptateur Infrastructure SqliteContactDeletionRepository | Présent; suppression transactionnelle du contact, rendez-vous liés et données dynamiques possédées |
+| Adaptateur Infrastructure SqliteContactRepository | Présent pour lectures, création, modification et recherche |
+| Adaptateur Infrastructure SqliteContactDeletionRepository | Présent; suppression transactionnelle du contact, rendez-vous liés et données dynamiques possédées |
 | Initialiseur de schéma Contacts dans Infrastructure | Présent; conserve la table `Clients` et les colonnes historiques, bootstrap délégué depuis MAUI |
 | Façade MAUI Client compatible avec les ports Contact | Partiel; CRUD/recherche, initialisation et suppression délégués, orchestration de sauvegarde encore transitoire |
 | Contrat de contexte Workspace dans Application | Présent |
