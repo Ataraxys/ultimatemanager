@@ -39,7 +39,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("24_CLIENT_CONCURRENT_OPERATIONS", TestClientConcurrentOperationsAsync),
     ("25_CLIENT_REUSE_AFTER_EXCEPTION", TestClientReuseAfterExceptionAsync),
     ("26_CLIENT_NO_INDEPENDENT_CONNECTION", TestClientNoIndependentConnectionAsync),
-    ("27_CLIENT_BACKUP_REGENERATION", TestClientBackupRegenerationAsync),
+    ("27_CLIENT_CRUD_QUEUES_AUTOMATIC_BACKUP", TestClientBackupRegenerationAsync),
     ("28_CLIENT_HISTORICAL_DATA", TestClientHistoricalDataAsync),
     ("29_DYNAMIC_FIELD_BATCH_ROLLBACK", TestDynamicFieldBatchRollbackAsync),
     ("30_BLOCK_ADDED_AFTER_RECORD_CREATION_EDITABLE", TestBlockAddedAfterRecordEditableAsync),
@@ -563,8 +563,8 @@ static Task TestClientNoIndependentConnectionAsync()
         System.Reflection.BindingFlags.NonPublic |
         System.Reflection.BindingFlags.Public);
     Assert(fields.All(field => field.FieldType != typeof(SQLite.SQLiteAsyncConnection)), "SqliteClientService contient encore une connexion indépendante.");
-    var constructor = typeof(SqliteClientService).GetConstructor([typeof(ISqliteDatabase), typeof(IWorkspaceContext), typeof(IClientBackupSnapshotService)]);
-    Assert(constructor is not null, "Le constructeur injectant ISqliteDatabase est absent.");
+    var constructor = typeof(SqliteClientService).GetConstructor([typeof(ISqliteDatabase), typeof(IWorkspaceContext), typeof(IAutomaticBackupService)]);
+    Assert(constructor is not null, "Le constructeur doit dépendre du port de sauvegarde automatique.");
     return Task.CompletedTask;
 }
 
@@ -573,12 +573,19 @@ static async Task TestClientBackupRegenerationAsync()
     await WithClientServiceAsync(async (_, service, backup) =>
     {
         var client = CreateClient("Dorothy", "Vaughan");
+        backup.RegenerationException = new IOException("Échec simulé du snapshot secondaire.");
         await service.CreateAsync(client);
-        Assert(backup.RegenerationCount == 1 && backup.LastClients.Count == 1, "La sauvegarde JSON n'a pas été régénérée après création.");
+        Assert((await service.GetByIdAsync(client.Id)) is not null,
+            "La création SQLite doit réussir indépendamment du snapshot JSON.");
         client.City = "Hampton";
         await service.UpdateAsync(client);
+        Assert((await service.GetByIdAsync(client.Id))?.City == "Hampton",
+            "La modification SQLite doit réussir indépendamment du snapshot JSON.");
         await service.DeleteAsync(client.Id);
-        Assert(backup.RegenerationCount == 3 && backup.LastClients.Count == 0, "Les sauvegardes ne suivent pas les modifications CRUD.");
+        Assert(await service.GetByIdAsync(client.Id) is null,
+            "La suppression SQLite doit réussir indépendamment du snapshot JSON.");
+        Assert(backup.SaveRequestCount == 3 && backup.RegenerationCount == 0,
+            "Chaque mutation doit seulement mettre en file une sauvegarde automatique, sans régénérer le snapshot inline.");
     });
 }
 
@@ -1922,8 +1929,8 @@ static async Task TestWorkspaceIsolationAndClientCascadeAsync()
         await clientsB.CreateAsync(workspaceBClient);
         Assert((await clientsB.GetAllAsync()).Select(client => client.Id).SequenceEqual([workspaceBClient.Id]),
             "Workspace B ne voit pas uniquement son propre client.");
-        Assert(backupA.LastClients.All(client => client.WorkspaceId == workspaceA.WorkspaceId), "Le backup client A contient un autre Workspace.");
-        Assert(backupB.LastClients.All(client => client.WorkspaceId == workspaceB.WorkspaceId), "Le backup client B contient un autre Workspace.");
+        Assert(backupA.SaveRequestCount == 2, "Les deux mutations du Workspace A doivent mettre une sauvegarde en file.");
+        Assert(backupB.SaveRequestCount == 1, "La mutation du Workspace B doit mettre une sauvegarde en file.");
     }
     finally
     {
