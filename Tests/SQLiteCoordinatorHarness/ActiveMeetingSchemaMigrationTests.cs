@@ -32,7 +32,7 @@ public static class ActiveMeetingSchemaMigrationTests
                 IsAllDay = false,
                 Location = "Bruxelles",
                 Notes = "À conserver",
-                Status = MeetingStatus.Planned,
+                Status = UltimateManager.Domain.Meetings.MeetingStatus.Planned,
                 CreatedAt = startAt.AddDays(-1),
                 UpdatedAt = startAt.AddDays(-1)
             });
