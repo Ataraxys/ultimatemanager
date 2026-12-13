@@ -345,12 +345,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         await _initializationTask.WaitAsync(cancellationToken);
     }
 
-    internal Task EnsureClientTableAsync(CancellationToken cancellationToken) =>
-        _initializer.EnsureClientTableAsync(cancellationToken);
-
-    internal Task EnsureMeetingsObjectAsync(Guid templateId) =>
-        _initializer.EnsureMeetingsObjectAsync(templateId);
-
     private static BlockDefinition? GetBlockInWorkspace(
         SQLiteConnection connection,
         Guid blockId,
