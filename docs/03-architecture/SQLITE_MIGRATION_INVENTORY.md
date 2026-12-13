@@ -65,3 +65,28 @@ Un premier socle technique est ajouté, sans activation dans le composition root
 - Le harness scénario 88 couvre l'application ordonnée/idempotente, le rollback du schéma et de la version après échec, le refus des bases historiques non classifiées, le refus des versions futures et la détection des trous de séquence.
 
 Ce socle n'est volontairement pas enregistré dans `MauiProgram` et ne remplace aucun initialiseur existant. Tant que les schémas historiques n'ont pas un classificateur fiable et des fixtures représentatives, le brancher ferait courir un risque de mauvaise attribution de version aux bases existantes. Aucune base utilisateur n'est touchée par ce changement.
+
+## Classification structurelle — état des preuves
+
+L'inspection des initialiseurs actifs permet d'identifier les marqueurs suivants. Ils décrivent des évolutions observées dans le code; ils ne constituent pas encore, à eux seuls, une correspondance fiable entre une base et une version de migration.
+
+| Famille | Marqueurs historiques observés | Transformation actuelle |
+|---|---|---|
+| Workspace | Table `Workspaces`; colonne `DefaultTemplateId` absente sur les anciennes bases | Ajout de `DefaultTemplateId TEXT NOT NULL DEFAULT ''`; sélection/création du workspace actif |
+| Clients | Table `Clients`; colonnes `WorkspaceId`, `Identity`, `TagsJson` potentiellement absentes | Ajout des trois colonnes; recalcul des identités vides; rattachement des clients sans workspace au workspace actif |
+| DynamicForms | Tables `EntityTemplates`, `BlockDefinitions`, `FieldDefinitions`, `EntityRecords`, `BlockInstances`, `FieldValues`, `BlockTemplates`, `BlockTemplateFields` | Ajout des marqueurs `OwnerClientId`, `IsReusable`, `IsSystem`, `LogicalId`, `ExternalEntityId`; backfill de `LogicalId`; restauration de la propriété/réutilisabilité des fiches |
+| Meetings | Table `Meetings`; colonnes `ReminderEnabled` et `ReminderMinutesBefore` absentes sur le schéma historique | Ajout des colonnes avec valeurs par défaut 1 et 15 |
+
+### Règles de classification à retenir
+
+1. **Base réellement vide** : aucune table applicative et `user_version = 0`. C'est le seul cas dans lequel une installation neuve peut démarrer directement sur la première version du registre.
+2. **Base déjà versionnée** : `user_version > 0`. Le runner devra vérifier que la version est connue et que le schéma correspond aux invariants attendus pour cette version; la valeur seule ne suffit pas.
+3. **Base historique non versionnée** : `user_version = 0` avec au moins une table applicative. Elle ne doit jamais être assimilée à une base neuve. Elle ne sera reconnue que si une fixture reproductible confirme une signature complète et non ambiguë.
+4. **Base partiellement initialisée ou mixte** : combinaison de marqueurs incompatible avec une signature connue, table manquante, colonne partiellement ajoutée ou données incohérentes. Elle doit rester non classifiée et être refusée sans écriture.
+5. Les colonnes et tables ne suffisent pas toujours : les migrations DynamicForms incluent des backfills et une sémantique métier. Les fixtures doivent donc comparer les données et relations avant/après, pas seulement les noms de colonnes.
+6. Les initialiseurs actifs exécutent encore plusieurs étapes en transactions distinctes (notamment Clients et DynamicForms). Une interruption peut produire un état intermédiaire. Ces états doivent être testés explicitement et ne doivent pas être « réparés » automatiquement par une simple attribution de version.
+
+### Décision de sécurité
+
+À ce stade, aucune génération historique ne reçoit encore de numéro de migration. Les marqueurs ci-dessus sont un inventaire de signatures candidates, pas un classificateur de production. Il manque les fixtures issues de chaque schéma réellement publié (ou des bases anonymisées représentatives), ainsi que les signatures exactes des états intermédiaires. Le runner reste donc hors DI et hors chemin d'ouverture des bases utilisateur.
+
