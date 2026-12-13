@@ -1,72 +1,77 @@
-RAPPORT AGENT — [MISSION / CORRECTION / AUDIT]
+RAPPORT AGENT — [MISSION] — [AGENT]
 
 1. STATUT
 - Statut : DONE / PARTIAL / BLOCKED
-- Résumé :
-- Décision ou approbation requise :
+- Résumé factuel :
+- Critères de sortie atteints :
+- Décision ou arbitrage requis :
 
 2. OBJECTIF ET PÉRIMÈTRE
 - Demande :
-- Objectif :
+- Objectif observable :
 - Périmètre autorisé :
-- Périmètre interdit :
+- Périmètre exclu :
 - Écarts par rapport à la demande :
 
-3. DIAGNOSTIC ET CONSTAT
-- Faits observés dans le dépôt :
+3. FAITS ET DIAGNOSTIC
+- Faits vérifiés dans le code (chemins, classes, méthodes) :
 - Cause racine / diagnostic :
-- Déductions techniques :
 - Hypothèses non vérifiées :
+- Documentation corrigée ou signalée comme obsolète :
 
-4. MODIFICATIONS
-- Fichiers créés :
-- Fichiers modifiés :
-- Fichiers supprimés :
-- Description précise des changements :
-- Fichiers importants inspectés mais non modifiés :
+4. FICHIERS
+- Créés :
+- Modifiés :
+- Supprimés :
+- Importants inspectés mais non modifiés :
 
-5. DÉCISIONS TECHNIQUES
-- Décisions :
-- Justifications :
+5. DÉCISIONS ET ARCHITECTURE
+- Décisions prises dans le périmètre autorisé :
+- Justifications / compromis :
+- Compatibilité avec Domain / Application / Infrastructure / MAUI :
+- Adaptateurs locaux/distants et identité Workspace si concernés :
 - Alternatives écartées :
-- Compatibilité avec l'architecture et les décisions existantes :
+- Décisions laissées ouvertes :
 
 6. TESTS ET VÉRIFICATIONS
 Pour chaque contrôle, indiquer PASS / FAIL / BLOCKED / NOT RUN.
-- Test ou commande :
-- Environnement / configuration :
+- Nom et commande exacte :
+- Environnement :
 - Résultat :
-- Preuve / sortie pertinente :
-- Raison si non exécuté ou bloqué :
+- Preuve/sortie :
+- Si non exécuté ou bloqué, raison :
+- Harness : préciser s'il a compilé et combien de scénarios ont réellement tourné.
 
 7. BUILD
 - Commande exacte :
 - Résultat : PASS / FAIL / BLOCKED / NOT RUN
 - Warnings / erreurs :
-- Preuve / sortie pertinente :
+- Preuve :
 
 8. RISQUES ET IMPACTS
 - Régressions potentielles :
-- Intégrité des données / impact SQLite :
-- Schéma / migration / sauvegarde :
-- Sécurité / confidentialité :
-- Gravité et probabilité :
-- Atténuations ou tests :
+- Données / Workspace / SQLite / fichiers :
+- Schéma / migration / sauvegarde / rollback :
+- Sécurité / autorisations :
+- Gravité, probabilité et atténuation :
 
-9. LIMITES ET POINTS NON TRAITÉS
+9. LIMITES ET NON-RÉALISÉ
 - Travail volontairement non réalisé :
-- Problèmes restants :
+- Blocages :
+- Hypothèses à vérifier :
 - Décisions requises :
-- Hypothèses non vérifiées :
 
-10. PROCHAINE RECOMMANDATION
-- Étape recommandée :
-- Prérequis :
-- Approbation explicite requise :
+10. LIVRAISON ET SUITE
+- Branche (vérifiée ou non vérifiée) :
+- Commit SHA (si vérifié ; sinon NOT AVAILABLE) :
+- Rapport enregistré dans inbox (chemin exact ou NOT CREATED) :
+- Prochaine étape recommandée :
+- Prérequis / approbation explicite :
 
 IMPORTANT
+- Le rapport doit être directement copiable dans la conversation.
 - Le rapport est une preuve, pas une approbation automatique.
-- Ne jamais prétendre qu'une commande, un test ou un build a réussi sans l'avoir réellement exécuté et vérifié.
-- Distinguer clairement PASS, FAIL, BLOCKED et NOT RUN.
-- Ne jamais inclure secrets, identifiants, données personnelles/client ou contenu de base de données réelle.
-- L'utilisateur décide s'il souhaite enregistrer ce compte rendu dans le dépôt et réalise seul toute opération Git.
+- Ne jamais déclarer un test/build PASS sans exécution et sortie réellement observées.
+- Distinguer analyse statique, compilation, harness, tests unitaires/intégration et test manuel.
+- Ne jamais inclure secrets, données personnelles/client ou contenu de base réelle.
+- Ne jamais inventer un commit, une branche distante, une publication, une délégation ou un résultat.
