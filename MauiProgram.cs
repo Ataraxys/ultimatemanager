@@ -36,10 +36,10 @@ namespace UltimateManager
             builder.Services.AddSingleton<IClientBackupService>(provider => provider.GetRequiredService<ClientBackupService>());
             builder.Services.AddSingleton<IClientBackupSnapshotService>(provider => provider.GetRequiredService<ClientBackupService>());
             builder.Services.AddSingleton<IBackupArchiveWriter, ZipBackupArchiveWriter>();
+            builder.Services.AddSingleton<ICompleteBackupSnapshotReader, SqliteCompleteBackupSnapshotReader>();
             builder.Services.AddSingleton<IBackupAttachmentReader, LocalBackupAttachmentReader>();
             builder.Services.AddSingleton<ICompleteBackupService>(provider => new CompleteBackupService(
-                provider.GetRequiredService<ISqliteDatabase>(),
-                provider.GetRequiredService<IWorkspaceContext>(),
+                provider.GetRequiredService<ICompleteBackupSnapshotReader>(),
                 provider.GetRequiredService<IClientBackupSnapshotService>(),
                 provider.GetRequiredService<IDynamicFieldValueSerializer>(),
                 provider.GetRequiredService<IBackupArchiveWriter>(),
