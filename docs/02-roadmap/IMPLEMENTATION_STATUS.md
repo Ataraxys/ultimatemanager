@@ -97,8 +97,8 @@
 |---|---|
 | Utilisateurs | Planifié |
 | Membres de Workspace | Planifié |
-| Groupes locaux SQLite | Planifié (décision validée, non implémenté) |
-| Groupes partagés backend | Planifié (décision validée, non implémenté) |
+| Groupes personnels locaux SQLite | Bloqué (portée locale ou exclusivement partagée à arbitrer) |
+| Groupes collaboratifs backend | Planifié (backend requis, non implémenté) |
 | Rôles et permissions | Planifié |
 | API distante | Planifié |
 | Adaptateurs local/distant sélectionnés par Workspace | Planifié |
@@ -112,7 +112,7 @@
 4. Mettre en place des tests de contrats et d'intégration pour les adaptateurs.
 5. Séparer Presentation et l'hôte MAUI App.
 6. Préparer l'API distante, l'identité, les permissions et la synchronisation.
-7. Concevoir puis implémenter séparément les groupes locaux SQLite et les groupes partagés backend, conformément à `docs/01-architecture/DECISIONS.md`.
+7. Après stabilisation de l'isolation, arbitrer la portée des groupes personnels locaux ; concevoir le module collaboratif avec backend obligatoire, conformément à `docs/01-architecture/DECISIONS.md`.
 
 Aucune fonctionnalité marquée Planifié ou Bloqué ne doit être présentée comme disponible.
 
@@ -122,7 +122,12 @@ Aucune fonctionnalité marquée Planifié ou Bloqué ne doit être présentée c
 - HEAD documentaire contrôlé : `9835fd1c24a1913d36f8cda0dc471fae043fe540`.
 - Workflow `49040106516` : **FAILURE**.
 - Dernier run ayant compilé l'application : build Android **SUCCESS**.
-- Harness : **FAILURE à la compilation**, avec appels de constructeurs obsolètes dans `Tests/SQLiteCoordinatorHarness/Program.cs` (3 appels ClientEditViewModel, 11 appels ClientDetailsViewModel).
+- Harness : **FAILURE à la compilation**, avec appels de constructeurs obsolètes dans `Tests/SQLiteCoordinatorHarness/Program.cs` (3 appels ClientEditViewModel, 10 appels ClientDetailsViewModel).
 - Les scénarios du harness n'ont pas été exécutés dans ce run. Les résultats précédents ne constituent donc pas une validation des changements récents.
 - Priorité bloquante : adapter le harness aux ports `IDynamicFormQueries` / `IDynamicFormCommands` et à `IClientDetailsPersistenceService`, sans ajouter de dépendance historique dans les ViewModels de production.
 - Aucun feu vert pour démarrer Groupes. `develop` n'a pas été modifiée et la PR #9 n'a pas été mergée.
+
+
+## Alignement des décisions Groupes — 13/12/2026
+
+Les formulations antérieures qui marquaient comme validée la coexistence de groupes locaux SQLite et de groupes partagés backend ont été corrigées. Le besoin d'un backend pour les groupes collaboratifs est confirmé ; l'existence d'un mode supplémentaire de groupes personnels locaux reste à arbitrer. Aucun des deux modes n'est encore implémenté.
