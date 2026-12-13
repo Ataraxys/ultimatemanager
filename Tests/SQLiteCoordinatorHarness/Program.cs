@@ -80,7 +80,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("69_WORKSPACE_CONTEXT_REUSES_EXISTING_SCHEMA", TestWorkspaceContextReusesExistingSchemaAsync),
     ("70_DOMAIN_ENUMS_KEEP_SQLITE_NUMERIC_COMPATIBILITY", TestDomainEnumsKeepSqliteNumericCompatibilityAsync),
     ("71_DOMAIN_MEETING_TIME_RANGE_RULES", TestDomainMeetingTimeRangeRules),
-    ("72_CLIENT_BACKUP_PRESERVES_RAW_LEGACY_TAGS_JSON", TestClientBackupPreservesRawLegacyTagsJsonAsync)
+    ("72_CLIENT_BACKUP_PRESERVES_RAW_LEGACY_TAGS_JSON", TestClientBackupPreservesRawLegacyTagsJsonAsync),
+    ("73_SQLITE_MIGRATIONS_ARE_VERSIONED_IDEMPOTENT_AND_ATOMIC", TestSqliteMigrationsAreVersionedIdempotentAndAtomicAsync)
 };
 
 var failed = 0;
@@ -109,6 +110,55 @@ foreach (var (name, test) in tests)
 
 Console.WriteLine($"RESULT failed={failed}");
 return failed == 0 ? 0 : 1;
+
+static async Task TestSqliteMigrationsAreVersionedIdempotentAndAtomicAsync()
+{
+    await WithCoordinatorAsync(async coordinator =>
+    {
+        var runner = new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
+            coordinator,
+            [
+                new HarnessSqliteMigration(1, "Create migration probe",
+                    connection =>
+                    {
+                        connection.Execute("CREATE TABLE MigrationProbe (Id INTEGER PRIMARY KEY, Value TEXT NOT NULL)");
+                        connection.Execute("INSERT INTO MigrationProbe (Id, Value) VALUES (1, 'kept')");
+                    }),
+                new HarnessSqliteMigration(2, "Add migration probe marker",
+                    connection => connection.Execute("ALTER TABLE MigrationProbe ADD COLUMN Marker TEXT NOT NULL DEFAULT 'v2'"))
+            ]);
+
+        await runner.EnsureAppliedAsync();
+        await runner.EnsureAppliedAsync();
+
+        var historyCount = await coordinator.ReadAsync(connection =>
+            connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM SchemaMigrations"));
+        var marker = await coordinator.ReadAsync(connection =>
+            connection.ExecuteScalarAsync<string>("SELECT Marker FROM MigrationProbe WHERE Id = 1"));
+        Assert(historyCount == 2, "Les versions de migration ne sont pas enregistrées exactement une fois.");
+        Assert(marker == "v2", "La deuxième migration n'a pas été appliquée.");
+    });
+
+    await WithCoordinatorAsync(async coordinator =>
+    {
+        var runner = new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
+            coordinator,
+            [
+                new HarnessSqliteMigration(1, "Create rollback probe",
+                    connection => connection.Execute("CREATE TABLE MigrationRollbackProbe (Id INTEGER PRIMARY KEY)")),
+                new HarnessSqliteMigration(2, "Fail intentionally",
+                    _ => throw new InvalidOperationException("migration failure"))
+            ]);
+
+        await AssertThrowsAsync<InvalidOperationException>(() => runner.EnsureAppliedAsync());
+        var schemaHistoryExists = await coordinator.ReadAsync(connection =>
+            connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'SchemaMigrations'"));
+        var probeExists = await coordinator.ReadAsync(connection =>
+            connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'MigrationRollbackProbe'"));
+        Assert(schemaHistoryExists == 0 && probeExists == 0,
+            "Une migration échouée doit annuler aussi bien le schéma que son historique.");
+    });
+}
 
 static Task TestDomainMeetingTimeRangeRules()
 {
@@ -3195,6 +3245,16 @@ static void Assert(bool condition, string message)
     {
         throw new InvalidOperationException(message);
     }
+}
+
+sealed class HarnessSqliteMigration(
+    int version,
+    string name,
+    Action<SQLite.SQLiteConnection> apply) : UltimateManager.Infrastructure.Persistence.Migrations.ISqliteMigration
+{
+    public int Version { get; } = version;
+    public string Name { get; } = name;
+    public void Apply(SQLite.SQLiteConnection connection) => apply(connection);
 }
 
 sealed class WorkspaceSelectionStoreStub(Guid? selectedWorkspaceId) : IWorkspaceSelectionStore
