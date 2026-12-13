@@ -98,7 +98,7 @@ public static class HistoricalSqliteSchemaFixtureTests
             var clients = new SqliteClientService(database, workspace, new NoOpAutomaticBackupService());
             var client = await clients.GetByIdAsync(clientId);
             if (client is null || client.WorkspaceId != workspaceId ||
-                client.Identity != "Ada Lovelace" || client.Tags.Count != 0)
+                client.Identity != "Ada Lovelace" || client.TagsJson != "[]")
                 throw new InvalidOperationException("La migration Client n'a pas conservé les données ou recalculé Identity/TagsJson.");
 
             var dynamicForms = new SqliteDynamicFormSchemaInitializer(database, workspace);
