@@ -103,7 +103,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                         Label = sourceField.Label,
                         FieldType = sourceField.FieldType,
                         DisplayOrder = sourceField.DisplayOrder,
-                        IsRequired = sourceField.IsRequired,
                         OptionsJson = sourceField.OptionsJson
                     });
                 }
@@ -202,7 +201,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                             Label = sourceField.Label,
                             FieldType = sourceField.FieldType,
                             DisplayOrder = sourceField.DisplayOrder,
-                            IsRequired = sourceField.IsRequired,
                             OptionsJson = sourceField.OptionsJson
                         });
                     }
@@ -389,7 +387,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                         Label = draftField.Label.Trim(),
                         FieldType = draftField.FieldType,
                         DisplayOrder = draftField.DisplayOrder,
-                        IsRequired = draftField.IsRequired,
                         OptionsJson = draftField.OptionsJson
                     };
                     connection.Insert(field);
@@ -486,7 +483,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                         Label = sourceField.Label,
                         FieldType = sourceField.FieldType,
                         DisplayOrder = sourceField.DisplayOrder,
-                        IsRequired = sourceField.IsRequired,
                         OptionsJson = sourceField.OptionsJson
                     });
                 }
@@ -601,7 +597,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                     connection.Insert(newBlock);
                     foreach (var sourceField in sourceBlock.Fields.OrderBy(item => item.DisplayOrder))
                     {
-                        var newField = new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = newBlock.Id, Label = sourceField.Label, FieldType = sourceField.FieldType, DisplayOrder = sourceField.DisplayOrder, IsRequired = sourceField.IsRequired, OptionsJson = sourceField.OptionsJson };
+                        var newField = new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = newBlock.Id, Label = sourceField.Label, FieldType = sourceField.FieldType, DisplayOrder = sourceField.DisplayOrder, OptionsJson = sourceField.OptionsJson };
                         connection.Insert(newField);
                         var key = (sourceField.FieldType, Label: sourceField.Label.Trim().ToUpperInvariant());
                         string? valueJson = null;
@@ -776,7 +772,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                     Label = sourceField.Label,
                     FieldType = sourceField.FieldType,
                     DisplayOrder = sourceField.DisplayOrder,
-                    IsRequired = sourceField.IsRequired,
                     OptionsJson = sourceField.OptionsJson
                 });
             }
@@ -821,7 +816,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                     Label = sourceField.Label,
                     FieldType = sourceField.FieldType,
                     DisplayOrder = sourceField.DisplayOrder,
-                    IsRequired = sourceField.IsRequired,
                     OptionsJson = sourceField.OptionsJson
                 };
                 connection.Insert(field);
@@ -893,7 +887,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                 }
             }
             existing.FieldType = field.FieldType;
-            existing.IsRequired = field.IsRequired;
             existing.OptionsJson = field.OptionsJson;
             existing.DisplayOrder = field.DisplayOrder;
             connection.Update(existing);
