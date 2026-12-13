@@ -37,7 +37,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         var templates = await _database.ReadAsync(connection => connection.Table<EntityTemplate>()
             .Where(template => template.WorkspaceId == _workspaceContext.WorkspaceId &&
                                (template.IsReusable || template.IsSystem) &&
-                               template.OwnerClientId == null)
+                               template.OwnerEntityId == null)
             .OrderBy(template => template.Name)
             .ToListAsync(), cancellationToken);
         var result = new List<TemplateDefinition>(templates.Count);
@@ -69,7 +69,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         {
             Id = Guid.NewGuid(),
             WorkspaceId = _workspaceContext.WorkspaceId,
-            OwnerClientId = null,
             IsReusable = true,
             Name = name.Trim(),
             EntityType = source.Template.EntityType,
@@ -155,7 +154,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
             if (connection.Table<EntityRecord>().Any(record => record.TemplateId == templateId))
             {
-                throw new InvalidOperationException("Ce modèle est utilisé par une fiche client et ne peut pas être supprimé.");
+                throw new InvalidOperationException("Ce modèle est utilisé par une fiche et ne peut pas être supprimé.");
             }
 
             DeleteTemplateDefinitions(connection, templateId);
