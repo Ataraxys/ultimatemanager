@@ -2,46 +2,70 @@
 
 ## Statut de migration
 
-La séparation en projets est engagée, mais la migration des classes métier et des adaptateurs est progressive. Ne pas confondre l'existence des projets avec une séparation déjà achevée.
+La migration vers une Clean Architecture modulaire est engagée mais non achevée. Cette branche constitue une tranche de stabilisation de l’application locale avant l’introduction des groupes et de la collaboration.
 
-## Existant vérifié sur la branche de départ
+## Architecture réellement présente
 
-- Un hôte .NET MAUI .NET 10 dans `UltimateManager.csproj`, contenant encore Views, ViewModels, modèles et services.
-- MVVM avec CommunityToolkit.Mvvm et composition DI dans `MauiProgram.cs`.
-- `SQLiteDatabaseCoordinator` centralise l'accès à la connexion SQLite locale et le verrouillage.
-- `Client` porte déjà un `WorkspaceId`; plusieurs services filtrent par Workspace.
-- Les modèles de tables SQLite et certains modèles métier restent mélangés dans `Models/`.
-- Les interfaces et implémentations de services sont encore principalement dans le projet MAUI.
-- Le moteur dynamique reste principalement regroupé dans `SqliteDynamicFormService`.
-- Les projets Domain, Application et Infrastructure viennent d'être créés ; leur extraction de code est à réaliser.
+L’hôte MAUI `UltimateManager.csproj` contient encore les Views, ViewModels, modèles métier/persistance et une grande partie des services. La composition des dépendances reste dans `MauiProgram.cs`.
 
-## Projets créés
+Les projets suivants sont présents dans la solution :
 
-- `src/UltimateManager.Domain` : domaine pur, sans dépendance technique.
-- `src/UltimateManager.Application` : cas d'utilisation et ports, dépend de Domain.
-- `src/UltimateManager.Infrastructure` : adaptateurs techniques, dépend de Application et Domain.
-- `UltimateManager.csproj` : hôte MAUI temporaire (App + Presentation), référence les trois projets.
+- `src/UltimateManager.Domain` : contient actuellement les Value Objects extraits.
+- `src/UltimateManager.Application` : projet créé et référencé à Domain, sans cas d’utilisation/ports métier migrés à ce stade.
+- `src/UltimateManager.Infrastructure` : projet créé et référencé à Domain/Application, sans adaptateur SQLite migré à ce stade.
+- `UltimateManager.csproj` : hôte MAUI temporaire (composition + présentation).
 
-## Architecture cible détaillée
+Il ne faut pas confondre les frontières de projets déjà créées avec une migration effective des responsabilités.
 
-Voir [ARCHITECTURE_TARGET.md](ARCHITECTURE_TARGET.md), qui fixe les règles de dépendance, la stratégie local-first / API distante et l'ordre de migration.
+## Responsabilités déjà isolées dans le projet MAUI
 
-## Règles non négociables
+Le moteur de formulaires dynamiques n’est plus concentré dans une seule classe :
+
+- `SqliteDynamicFormInitializer` : schéma et initialisation génériques du moteur.
+- `SqliteDynamicFormService` : façade des opérations génériques.
+- `SqliteDynamicFormStructureService` : mutations des blocs et champs.
+- `SqliteDynamicFormRecordService` : opérations sur les records et valeurs.
+- `SqliteTemplateReader` : lecture et assemblage des définitions.
+- `SqliteClientDynamicFormInitializer` : bootstrap et migration des données spécifiques Contacts.
+- `SqliteClientDynamicFormOperations` : orchestration des fiches et templates Contacts.
+- `SqliteClientDynamicFormService` : façade spécialisée consommée par les ViewModels Contacts.
+
+Les services extraits partagent le même `ISqliteDatabase`, le même contexte Workspace et le coordinateur. Ils ne doivent pas ouvrir leurs propres connexions.
+
+La propriété des templates est désormais générique (`OwnerEntityId`, `OwnerEntityType`). Une migration de compatibilité copie les anciennes valeurs `OwnerClientId` vers la nouvelle référence sans supprimer immédiatement l’ancienne colonne. Un test dédié couvre cette migration et son idempotence.
+
+## Règles de dépendance cible
 
 - Domain ne dépend ni de MAUI, ni de SQLite, ni de HTTP.
-- Application dépend de Domain et définit les ports nécessaires aux cas d'utilisation.
-- Infrastructure implémente ces ports ; elle ne contient pas les règles métier.
-- Presentation dépend d'Application et ne connaît aucun fournisseur de persistance.
-- L'hôte MAUI compose les implémentations par injection de dépendances.
-- Aucun ViewModel ne choisit un fournisseur de base ou n'accède à SQLite.
-- Pas de service locator `App.Services`.
-- Les objets métier standards restent spécialisés ; le moteur dynamique est réservé aux structures configurables.
-- Toute migration de données doit être rétrocompatible, testée sur copie et réversible autant que possible.
+- Application dépend de Domain et définit des ports métier étroits.
+- Infrastructure implémente les ports et confine les détails SQLite/fichiers/HTTP.
+- Presentation dépend d’Application et ne connaît pas les implémentations de persistance.
+- L’hôte App compose les adaptateurs par injection de dépendances.
+- Les modules Contacts, Groups, Agenda et futurs modules ne doivent pas dépendre directement les uns des autres.
+- Le moteur dynamique fournit des mécanismes génériques ; il ne porte pas les règles métier des modules.
+
+## Principes de conception
+
+- Local-first : SQLite reste la source opérationnelle locale et l’application doit fonctionner hors ligne.
+- Workspace : toutes les lectures et écritures d’une entité Workspace-scoped sont filtrées par le contexte actif.
+- Transactions : une opération multi-table atomique doit posséder sa transaction au bon niveau.
+- Compatibilité : une migration de schéma doit être testée depuis une base historique représentative, être idempotente et préserver les données.
+- Métier : les objets standards (Contact, Meeting, Task, Project, Document) restent spécialisés. Le moteur dynamique est réservé aux types réellement configurables.
+- Synchronisation : aucune dépendance à une base distante directement depuis le mobile ; le futur mode connecté passera par une API et une couche de synchronisation dédiée.
+
+## Prochaines extractions
+
+1. Introduire un gestionnaire central de migrations versionnées (remplacer progressivement les `ALTER TABLE` ad hoc).
+2. Extraire les modèles de persistance SQLite et le coordinateur dans Infrastructure.Local.
+3. Définir les ports Application par cas d’utilisation, sans exposer de types SQLite.
+4. Migrer les ViewModels vers des cas d’utilisation Application.
+5. Extraire Presentation et l’hôte App lorsque les dépendances sont prêtes.
+6. Ajouter les tests d’intégration et les builds MAUI automatisés.
 
 ## Références
 
 - [Architecture cible](ARCHITECTURE_TARGET.md)
+- [État d’implémentation](../02-roadmap/IMPLEMENTATION_STATUS.md)
 - [Modèle de domaine](DOMAIN_MODEL.md)
 - [Conception SQLite](DATABASE_DESIGN.md)
 - [Décisions](DECISIONS.md)
-- [Mission 1 — Sécurisation SQLite](../03-missions/01-sqlite-security/PLAN.md)
