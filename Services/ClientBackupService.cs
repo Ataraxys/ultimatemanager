@@ -1,26 +1,11 @@
 using System.Text.Json;
-using UltimateManager.Application.Backups;
 using UltimateManager.Models;
-using UltimateManager.Infrastructure.Backups;
 
 namespace UltimateManager.Services;
 
-public sealed class ClientBackupService : IClientBackupService, IClientBackupSnapshotService
+public sealed class ClientBackupService : IClientBackupService
 {
-    private readonly IClientBackupSnapshotWriter _snapshotWriter;
-
-    public ClientBackupService(IClientBackupSnapshotWriter? snapshotWriter = null)
-    {
-        _snapshotWriter = snapshotWriter ?? new JsonClientBackupSnapshotWriter(
-            Path.Combine(FileSystem.AppDataDirectory, "clients-backup.json"));
-    }
-
-    public string BackupFilePath => _snapshotWriter.BackupFilePath;
-
-    public async Task RegenerateAsync(IEnumerable<Client> clients, CancellationToken cancellationToken = default)
-    {
-        await _snapshotWriter.RegenerateAsync(clients, cancellationToken);
-    }
+    public string BackupFilePath => Path.Combine(FileSystem.AppDataDirectory, "clients-backup.json");
 
     public async Task ShareAsync(CancellationToken cancellationToken = default)
     {
