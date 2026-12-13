@@ -601,6 +601,15 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                     connection.Insert(newBlock);
                     foreach (var sourceField in sourceBlock.Fields.OrderBy(item => item.DisplayOrder))
                     {
+                        var newField = new FieldDefinition
+                        {
+                            Id = Guid.NewGuid(),
+                            BlockDefinitionId = newBlock.Id,
+                            Label = sourceField.Label,
+                            FieldType = sourceField.FieldType,
+                            DisplayOrder = sourceField.DisplayOrder,
+                            OptionsJson = sourceField.OptionsJson
+                        };
                         connection.Insert(newField);
                         var key = (sourceField.FieldType, Label: sourceField.Label.Trim().ToUpperInvariant());
                         string? valueJson = null;
