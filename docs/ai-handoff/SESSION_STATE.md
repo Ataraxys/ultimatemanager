@@ -84,3 +84,15 @@ Les migrations SQLite sont toujours dispersées. Le service `SqliteDynamicFormSe
 Suite obligatoire : exécuter le harness dans Visual Studio, traiter les échecs sans réduire les assertions, puis builds solution et Android Release. Après résultat vert seulement, migrer `ClientDynamicRecordViewModel` vers les ports obligatoires. Continuer séparément l'extraction de `CompleteBackupService`; ne pas déclarer B/C/D/E terminées et ne pas commencer Groupes.
 
 Complément sauvegardes : `ICompleteBackupService` expose maintenant `CreateAsync` sans commande de partage. `ToolsPage` crée puis partage l’archive via `Share.Default`; `AutomaticBackupService` continue à appeler uniquement `CreateAsync`. `CompleteBackupService` conserve toutefois la lecture SQLite, l’assemblage/sérialisation ZIP et la publication temporaire. Appels résiduels à `CreateAndShareAsync` non trouvés. Solution Debug compilée; aucun scénario harness exécuté.
+
+
+## Reprise d'exécution — 13/12/2026
+
+- HEAD de code observé au démarrage de cette mise à jour : `2bc708f58367a48ea2379457e9a95ca1e30cba8f`; les commits documentaires qui suivent font avancer le HEAD.
+- CI `49055171345`, commit `4bd9b3118a80d164775c18e1dc5210956f26efc7` : harness SQLite/DynamicForms SUCCESS, **79 PASS, 0 FAIL**. Les cas 16 et 17 sont explicitement NOT_TESTED (pannes injectées fermeture/libération).
+- `ClientDynamicRecordViewModel` a été migré vers `IDynamicFormQueries` et `IDynamicFormCommands` obligatoires ; plus aucun fallback `IDynamicFormService` dans ce ViewModel.
+- L'enregistrement `IDynamicFormService -> SqliteDynamicFormService` a été retiré de `MauiProgram`. Les fichiers legacy restent présents pour les tests de compatibilité du harness, pas dans la composition MAUI.
+- Les commandes d'ajout de champ acceptent le libellé vide ; la validation métier ne réintroduit pas de caractère obligatoire/facultatif.
+- Les ports Application et l'adaptateur Infrastructure du snapshot JSON sont ajoutés et testés par le scénario 79.
+- CI sur le HEAD `2bc708f` : harness et Android en cours au dernier contrôle ; ne pas déclarer la migration validée sur HEAD tant que les deux jobs ne sont pas verts.
+- Pas de Groupes, backend, synchronisation ou migration destructive commencés. Priorité suivante après CI : terminer Phase B (séparation snapshot/assemblage ZIP/accès fichiers/partage MAUI), puis C et D.
