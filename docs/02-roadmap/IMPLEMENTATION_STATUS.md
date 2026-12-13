@@ -12,6 +12,11 @@
 | Projets Domain/Application/Infrastructure dans la solution | Présent |
 | Extraction de Value Objects purs vers Domain | Présent |
 | Migration des entités métier vers Domain | À faire |
+| Modèle métier Contact sans dépendance SQLite/MAUI | Présent; premier agrégat extrait |
+| Port Application IContactRepository | Présent; signatures limitées au modèle Domain |
+| Modèle de ligne SQLite ContactRow sur la table historique Clients | Présent; colonnes historiques conservées |
+| Adaptateur Infrastructure SqliteContactRepository | Présent pour lectures, création, modification et recherche |
+| Façade MAUI Client compatible avec le port Contact | Partiel; CRUD/recherche délégués, suppression et initialisation restent transitoires |
 | Contrat de contexte Workspace dans Application | Présent |
 | Contrat de sélection du Workspace dans Application | Présent |
 | Initialisation SQLite du Workspace dans Infrastructure | Présent; l'adaptateur MAUI ne gère plus que les préférences de sélection |
