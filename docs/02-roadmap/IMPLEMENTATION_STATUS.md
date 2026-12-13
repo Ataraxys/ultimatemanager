@@ -13,6 +13,8 @@
 | Extraction de Value Objects purs vers Domain | Présent |
 | Migration des entités métier vers Domain | À faire |
 | Contrat de contexte Workspace dans Application | Présent |
+| Contrat de sélection du Workspace dans Application | Présent |
+| Initialisation SQLite du Workspace dans Infrastructure | Présent; l'adaptateur MAUI ne gère plus que les préférences de sélection |
 | Cas d’utilisation métier et autres ports Application | À faire |
 | Adaptateurs SQLite dans Infrastructure | Partiel; coordinateur déplacé, adaptateurs métier encore dans l'hôte MAUI |
 | Projet Presentation distinct | À faire |
@@ -64,6 +66,7 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 |---|---|
 | SQLite local | Présent |
 | Contrat SQLite et coordinateur extraits dans `UltimateManager.Infrastructure.Persistence` | Présent |
+| Contexte local Workspace extrait dans Infrastructure avec conservation du schéma `Workspaces` | Présent et couvert par un test de compatibilité historique |
 | Chemin de base fourni par la composition MAUI (Infrastructure sans dépendance MAUI) | Présent |
 | Services/adaptateurs SQLite métier déplacés dans Infrastructure | À faire; ils résident encore dans l'hôte MAUI |
 | Connexions indépendantes évitées dans les services extraits | Présent pour les services testés |
@@ -126,7 +129,7 @@ Le chat est prévu comme un module avec historique durable, pagination, auteur, 
 1. Terminer l’audit des dépendances métier et des responsabilités SQLite.
 2. Introduire un vrai gestionnaire de migrations versionnées et des tests de migration depuis les schémas historiques.
 3. Stabiliser les contrats génériques du moteur dynamique et les contrats spécialisés Contacts.
-4. Déplacer les modèles de persistance puis les adaptateurs SQLite métier vers Infrastructure; le coordinateur est extrait et le contrat de contexte Workspace est dans Application.
+4. Déplacer les modèles de persistance puis les adaptateurs SQLite métier vers Infrastructure; le coordinateur et le contexte local Workspace sont extraits; les ports de contexte et de sélection sont dans Application.
 5. Introduire les ports et cas d’utilisation Application, puis migrer les ViewModels.
 6. Extraire Presentation et clarifier la composition MAUI.
 7. Vérifier les builds et les parcours sur Android.
