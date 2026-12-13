@@ -26,7 +26,8 @@ namespace UltimateManager
             builder.Services.AddSingleton<IClientBackupService, ClientBackupService>();
             builder.Services.AddSingleton<ICompleteBackupService, CompleteBackupService>();
             builder.Services.AddSingleton<IAutomaticBackupService, AutomaticBackupService>();
-            builder.Services.AddSingleton<IWorkspaceContext, LocalWorkspaceContext>();
+            builder.Services.AddSingleton<IWorkspaceSelectionStore, MauiWorkspaceSelectionStore>();
+            builder.Services.AddSingleton<IWorkspaceContext, SqliteLocalWorkspaceContext>();
             builder.Services.AddSingleton<SqliteDynamicFormService>();
             builder.Services.AddSingleton<IDynamicFormService>(services => services.GetRequiredService<SqliteDynamicFormService>());
             builder.Services.AddSingleton<IClientDynamicFormService, SqliteClientDynamicFormService>();
