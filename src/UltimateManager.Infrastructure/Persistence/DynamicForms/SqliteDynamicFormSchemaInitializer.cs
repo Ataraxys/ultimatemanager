@@ -59,13 +59,54 @@ public sealed class SqliteDynamicFormSchemaInitializer
         if (templateColumns.All(column => column.Name != nameof(DynamicTemplateRow.OwnerClientId)))
             await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
                 "ALTER TABLE EntityTemplates ADD COLUMN OwnerClientId TEXT NULL"));
-        if (templateColumns.All(column => column.Name != nameof(DynamicTemplateRow.IsReusable)))
+
+        var reusableColumnAdded = templateColumns.All(column => column.Name != nameof(DynamicTemplateRow.IsReusable));
+        if (reusableColumnAdded)
             await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
                 "ALTER TABLE EntityTemplates ADD COLUMN IsReusable INTEGER NOT NULL DEFAULT 1"));
+
         if (templateColumns.All(column => column.Name != nameof(DynamicTemplateRow.IsSystem)))
             await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
                 "ALTER TABLE EntityTemplates ADD COLUMN IsSystem INTEGER NOT NULL DEFAULT 0"));
+
+        // Preserve the semantic migration formerly performed by the legacy DynamicForms
+        // service. The active Application adapters now use this initializer directly.
+        // Keep the conversion transactional so a failure cannot leave only part of the
+        // ownership backfill applied.
+        await _database.ExecuteTransactionAsync(connection =>
+        {
+            if (reusableColumnAdded)
+            {
+                foreach (var template in connection.Table<DynamicTemplateRow>().ToList())
+                {
+                    if (template.OwnerClientId is not null ||
+                        string.Equals(template.Name, "Fiche client", StringComparison.Ordinal))
+                    {
+                        template.IsReusable = false;
+                        connection.Update(template);
+                    }
+                }
+            }
+
+            var records = connection.Table<DynamicRecordRow>()
+                .Where(record => record.ExternalEntityId != Guid.Empty)
+                .ToList();
+
+            foreach (var record in records)
+            {
+                var template = connection.Find<DynamicTemplateRow>(record.TemplateId);
+                if (template is null ||
+                    template.WorkspaceId != record.WorkspaceId ||
+                    template.OwnerClientId is not null ||
+                    !string.Equals(template.Name, $"Fiche de {record.ExternalEntityId:N}", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                template.OwnerClientId = record.ExternalEntityId;
+                template.IsReusable = false;
+                connection.Update(template);
+            }
+        });
     }
-
-
 }
