@@ -578,12 +578,100 @@ static async Task TestClientUpdateAsync()
 
 static async Task TestClientDeleteAsync()
 {
-    await WithClientServiceAsync(async (_, service, _) =>
+    await WithClientServiceAsync(async (path, service, _) =>
     {
         var client = CreateClient("Alan", "Turing");
         await service.CreateAsync(client);
+
+        var now = DateTime.UtcNow;
+        var template = new EntityTemplate
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = client.WorkspaceId,
+            OwnerEntityId = client.Id,
+            OwnerEntityType = "Client",
+            IsReusable = false,
+            Name = $"Fiche de {client.Id:N}",
+            EntityType = "Client",
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        var block = new BlockDefinition
+        {
+            Id = Guid.NewGuid(),
+            TemplateId = template.Id,
+            Name = "Informations",
+            DisplayOrder = 0
+        };
+        var field = new FieldDefinition
+        {
+            Id = Guid.NewGuid(),
+            BlockDefinitionId = block.Id,
+            Label = "Note",
+            FieldType = FieldType.ShortText,
+            DisplayOrder = 0
+        };
+        var record = new EntityRecord
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = client.WorkspaceId,
+            TemplateId = template.Id,
+            ExternalEntityId = client.Id,
+            EntityType = "Client",
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        var instance = new BlockInstance
+        {
+            Id = Guid.NewGuid(),
+            EntityRecordId = record.Id,
+            BlockDefinitionId = block.Id,
+            Name = block.Name,
+            DisplayOrder = 0
+        };
+        var value = new FieldValue
+        {
+            Id = Guid.NewGuid(),
+            EntityRecordId = record.Id,
+            FieldDefinitionId = field.Id,
+            ValueJson = "\"conserver? non\"",
+            UpdatedAt = now
+        };
+        var meeting = new Meeting
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = client.WorkspaceId,
+            ContactId = client.Id,
+            StartAt = now,
+            EndAt = now.AddHours(1),
+            Title = "Rendez-vous lié",
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        using (var raw = new SQLite.SQLiteConnection(path))
+        {
+            raw.CreateTable<Meeting>();
+            raw.Insert(template);
+            raw.Insert(block);
+            raw.Insert(field);
+            raw.Insert(record);
+            raw.Insert(instance);
+            raw.Insert(value);
+            raw.Insert(meeting);
+        }
+
         await service.DeleteAsync(client.Id);
         Assert(await service.GetByIdAsync(client.Id) is null, "Le client supprimé est encore lisible.");
+
+        using var check = new SQLite.SQLiteConnection(path);
+        Assert(check.Find<EntityRecord>(record.Id) is null, "Le record dynamique du contact doit être supprimé.");
+        Assert(check.Find<FieldValue>(value.Id) is null, "Les valeurs du record doivent être supprimées.");
+        Assert(check.Find<BlockInstance>(instance.Id) is null, "Les instances de blocs doivent être supprimées.");
+        Assert(check.Find<EntityTemplate>(template.Id) is null, "Le template privé vide doit être supprimé.");
+        Assert(check.Find<BlockDefinition>(block.Id) is null, "Les définitions de blocs du template privé doivent être supprimées.");
+        Assert(check.Find<FieldDefinition>(field.Id) is null, "Les définitions de champs du template privé doivent être supprimées.");
+        Assert(check.Find<Meeting>(meeting.Id)?.ContactId is null, "Le rendez-vous doit être conservé et détaché du contact.");
     });
 }
 
