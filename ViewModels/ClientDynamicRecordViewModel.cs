@@ -9,17 +9,15 @@ using UltimateManager.Application.DynamicForms;
 namespace UltimateManager.ViewModels;
 
 public sealed class ClientDynamicRecordViewModel(
-    IDynamicFormService formService,
+    IDynamicFormQueries formQueries,
+    IDynamicFormCommands formCommands,
     IDynamicFieldValueSerializer serializer,
     IMapProvider mapProvider,
     IAutomaticBackupService automaticBackupService,
-    IMeetingService? meetingService = null,
-    IDynamicFormQueries? formQueries = null,
-    IDynamicFormCommands? formCommands = null) : ObservableObject
+    IMeetingService? meetingService = null) : ObservableObject
 {
-    private readonly IDynamicFormService _formService = formService;
-    private readonly IDynamicFormQueries? _formQueries = formQueries;
-    private readonly IDynamicFormCommands? _formCommands = formCommands;
+    private readonly IDynamicFormQueries _formQueries = formQueries;
+    private readonly IDynamicFormCommands _formCommands = formCommands;
     private readonly IDynamicFieldValueSerializer _serializer = serializer;
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
