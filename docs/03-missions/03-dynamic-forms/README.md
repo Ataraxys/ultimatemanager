@@ -2,7 +2,7 @@
 
 ## Statut
 
-**Planifiée — non démarrée.** Cette mission n’est pas implémentée par la réorganisation documentaire.
+**En cours — première tranche d’isolation livrée sur une branche de travail.** Le découpage du moteur SQLite est commencé ; la mission complète reste ouverte.
 
 ## Objectif
 
@@ -17,6 +17,7 @@ Séparer durablement la structure des formulaires et le contenu des fiches, tout
 - séparer `ValueJson` et `ConfigJson` ;
 - conserver les valeurs lors d’une évolution de structure ;
 - découper progressivement `SqliteDynamicFormService` par responsabilités ;
+- isoler la conversion pure des valeurs, la lecture du graphe template et l'initialisation SQLite dans des composants dédiés ;
 - tester Enregistrer/Annuler, les templates et la conservation des données.
 
 ## Prérequis
