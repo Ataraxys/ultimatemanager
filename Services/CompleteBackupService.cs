@@ -1,14 +1,7 @@
 using System.Text.Json;
-using SQLite;
-using UltimateManager.Models;
-using UltimateManager.Domain.Meetings;
-using UltimateManager.Infrastructure.Persistence.Mappers;
-using UltimateManager.Models.DynamicForms;
-using UltimateManager.Infrastructure.Persistence.Entities;
-using UltimateManager.Infrastructure.Persistence.Mappers;
 
-using UltimateManager.Infrastructure.Persistence;
 using UltimateManager.Application.Backups;
+using UltimateManager.Domain.DynamicForms;
 
 namespace UltimateManager.Services;
 
@@ -20,19 +13,16 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         WriteIndented = true
     };
 
-    private readonly ISqliteDatabase _database;
-    private readonly IWorkspaceContext _workspaceContext;
+    private readonly ICompleteBackupSnapshotReader _snapshotReader;
     private readonly IClientBackupSnapshotService _clientBackupSnapshotService;
     private readonly IDynamicFieldValueSerializer _valueSerializer;
     private readonly IBackupArchiveWriter _archiveWriter;
     private readonly IBackupAttachmentReader _attachmentReader;
     private readonly string _backupFilePath;
-    private readonly Lazy<Task> _initializationTask;
     private readonly SemaphoreSlim _backupLock = new(1, 1);
 
     public CompleteBackupService(
-        ISqliteDatabase database,
-        IWorkspaceContext workspaceContext,
+        ICompleteBackupSnapshotReader snapshotReader,
         IClientBackupSnapshotService clientBackupSnapshotService,
         IDynamicFieldValueSerializer valueSerializer,
         IBackupArchiveWriter archiveWriter,
@@ -44,14 +34,12 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
             throw new ArgumentException("Le chemin du fichier de sauvegarde est obligatoire.", nameof(backupFilePath));
         }
 
-        _database = database;
-        _workspaceContext = workspaceContext;
+        _snapshotReader = snapshotReader;
         _clientBackupSnapshotService = clientBackupSnapshotService;
         _valueSerializer = valueSerializer;
         _archiveWriter = archiveWriter;
         _attachmentReader = attachmentReader;
         _backupFilePath = Path.GetFullPath(backupFilePath);
-        _initializationTask = new Lazy<Task>(InitializeAsync, LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     public string BackupFilePath => _backupFilePath;
@@ -63,53 +51,15 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         await _backupLock.WaitAsync(cancellationToken);
         try
         {
-            await EnsureInitializedAsync(cancellationToken);
-            var snapshot = await _database.ReadAsync(async connection =>
-            {
-                var workspace = await connection.FindAsync<Workspace>(_workspaceContext.WorkspaceId)
-                    ?? throw new InvalidOperationException("L’espace de travail est introuvable.");
-                var meetingRows = await connection.Table<MeetingRow>()
-                    .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
-                    .ToListAsync();
-                var meetings = meetingRows.Select(MeetingMapper.ToDomain).ToList();
-                var clientRows = await connection.Table<ClientRow>()
-                    .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
-                    .ToListAsync();
-                var clients = clientRows.Select(ClientMapper.ToDomain).ToList();
-                var templates = await connection.Table<EntityTemplate>()
-                    .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
-                    .ToListAsync();
-                var blockTemplates = await connection.Table<BlockTemplate>()
-                    .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
-                    .ToListAsync();
-                var blockTemplateIds = blockTemplates.Select(item => item.Id).ToHashSet();
-                var blockTemplateFields = (await connection.Table<BlockTemplateField>().ToListAsync())
-                    .Where(item => blockTemplateIds.Contains(item.BlockTemplateId)).ToList();
-                var templateIds = templates.Select(item => item.Id).ToHashSet();
-                var blocks = (await connection.Table<BlockDefinition>().ToListAsync())
-                    .Where(item => templateIds.Contains(item.TemplateId)).ToList();
-                var blockIds = blocks.Select(item => item.Id).ToHashSet();
-                var fields = (await connection.Table<FieldDefinition>().ToListAsync())
-                    .Where(item => blockIds.Contains(item.BlockDefinitionId)).ToList();
-                var fieldIds = fields.Select(item => item.Id).ToHashSet();
-                var records = await connection.Table<EntityRecord>()
-                    .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
-                    .ToListAsync();
-                var recordIds = records.Select(item => item.Id).ToHashSet();
-                var recordBlocks = (await connection.Table<BlockInstance>().ToListAsync())
-                    .Where(item => recordIds.Contains(item.EntityRecordId)).ToList();
-                var values = (await connection.Table<FieldValue>().ToListAsync())
-                    .Where(item => recordIds.Contains(item.EntityRecordId) && fieldIds.Contains(item.FieldDefinitionId)).ToList();
-                return new BackupSnapshot(workspace, clients, templates, blocks, fields, records, recordBlocks, values, blockTemplates, blockTemplateFields, meetings);
-            }, cancellationToken);
+            var snapshot = await _snapshotReader.ReadAsync(cancellationToken);
 
-            var exportedValues = new List<FieldValue>(snapshot.Values.Count);
+            var exportedValues = new List<BackupFieldValue>(snapshot.Values.Count);
             var attachments = new List<(string EntryName, string FilePath, string FileName)>();
             var fieldTypes = snapshot.Fields.ToDictionary(field => field.Id, field => field.FieldType);
             foreach (var value in snapshot.Values)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var exportedValue = new FieldValue
+                var exportedValue = new BackupFieldValue
                 {
                     Id = value.Id,
                     EntityRecordId = value.EntityRecordId,
@@ -178,23 +128,6 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
     public Task<bool> PickAndRestoreAsync(CancellationToken cancellationToken = default) =>
         Task.FromException<bool>(new NotSupportedException(ICompleteBackupService.RestoreUnavailableMessage));
 
-    private async Task EnsureInitializedAsync(CancellationToken cancellationToken)
-    {
-        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
-        await _initializationTask.Value.WaitAsync(cancellationToken);
-    }
-
-    private async Task InitializeAsync()
-    {
-        await _database.InitializeAsync();
-        await _database.ExecuteWriteAsync(async connection =>
-        {
-            await connection.CreateTableAsync<BlockTemplate>();
-            await connection.CreateTableAsync<BlockTemplateField>();
-            await connection.CreateTableAsync<MeetingRow>();
-        });
-    }
-
     private static BackupArchiveEntry CreateJsonEntry<T>(string name, T value) =>
         new(name, (stream, cancellationToken) =>
             JsonSerializer.SerializeAsync(stream, value, SerializerOptions, cancellationToken));
@@ -212,17 +145,4 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         public DateTime CreatedAt { get; set; }
         public Guid WorkspaceId { get; set; }
     }
-
-    private sealed record BackupSnapshot(
-        Workspace Workspace,
-        List<Client> Clients,
-        List<EntityTemplate> Templates,
-        List<BlockDefinition> Blocks,
-        List<FieldDefinition> Fields,
-        List<EntityRecord> Records,
-        List<BlockInstance> RecordBlocks,
-        List<FieldValue> Values,
-        List<BlockTemplate> BlockTemplates,
-        List<BlockTemplateField> BlockTemplateFields,
-        List<Meeting> Meetings);
 }
