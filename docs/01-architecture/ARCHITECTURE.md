@@ -15,12 +15,12 @@ La séparation en projets est engagée, mais la migration des classes métier et
 - La persistance des contacts utilise maintenant `Client` (Domain) et `ClientRow` (Infrastructure), reliés par `ClientMapper`. Le schéma SQLite existant `Clients` et les propriétés sérialisées sont conservés.
 - Les références de projets respectent le sens Domain <- Application <- Infrastructure ; l'hôte MAUI référence les trois pour composer les adaptateurs.
 - Le port et l'adaptateur SQLite de l'agenda sont maintenant dans Application/Infrastructure ; la sauvegarde complète et le moteur de formulaires dynamiques restent encore dans l'hôte historique.
-- Le moteur dynamique est toujours principalement regroupé dans `SqliteDynamicFormService` et manipule encore des modèles SQLite sous `Models/DynamicForms`. Sa séparation en contrats Application, DTOs et adaptateurs Infrastructure est le prochain chantier majeur.
+- Le moteur dynamique est en cours d'extraction : les contrats `IDynamicFormQueries` / `IDynamicFormCommands`, les DTOs Application et les adaptateurs SQLite Infrastructure existent. Plusieurs ViewModels ont été migrés vers ces ports. `ClientDynamicRecordViewModel` conserve encore une dépendance/fallback vers `IDynamicFormService`; le harness SQLite est actuellement bloqué à la compilation par des appels de constructeurs de ViewModels non adaptés. La séparation n'est donc pas achevée.
 - Les projets sont donc réellement utilisés, mais l'architecture n'est pas encore achevée : les modèles SQLite de formulaires/rendez-vous et plusieurs services restent à extraire.
 
 ## Ordre de migration restant
 
-1. **Formulaires dynamiques** : séparer les lignes SQLite (`EntityTemplate`, `BlockDefinition`, `FieldDefinition`, `EntityRecord`, `BlockInstance`, `FieldValue`) des DTOs Application ; déplacer le moteur SQLite et garder les ViewModels sur les contrats.
+1. **Formulaires dynamiques** : terminer la migration des ViewModels et du harness vers les ports/DTOs Application ; isoler les derniers chemins legacy et supprimer l'enregistrement/service historique seulement après inventaire des consommateurs et CI verte.
 2. **Agenda** : extraction du modèle, du port et de l'adaptateur SQLite réalisée ; reste à séparer les libellés de présentation et à tester les migrations de schéma des rappels sur une base historique.
 3. **Sauvegardes** : isoler le format d'archive et les snapshots de la sélection de fichiers, du partage Android et des chemins MAUI.
 4. **Présentation** : extraire Views/ViewModels dans un projet Presentation ; remplacer les résolutions `App.Services` par l'injection constructeur et garder l'hôte MAUI comme composition root.
