@@ -10,6 +10,8 @@ global using UltimateManager.Application.Workspaces;
 global using UltimateManager.Application.Backups;
 global using UltimateManager.Application.Locations;
 global using UltimateManager.Infrastructure.Persistence;
+global using UltimateManager.Infrastructure.Persistence.DynamicForms;
+global using UltimateManager.Infrastructure.Persistence.Entities.DynamicForms;
 global using UltimateManager.Infrastructure.Persistence.Entities;
 global using UltimateManager.Infrastructure.Persistence.Mappers;
 global using UltimateManager.Infrastructure.Serialization;
