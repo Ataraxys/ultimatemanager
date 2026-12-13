@@ -5,7 +5,6 @@ namespace UltimateManager.Services;
 
 public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDisposable
 {
-    private readonly ISqliteDatabase _database;
     private readonly IWorkspaceContext _workspaceContext;
     private readonly SqliteDynamicFormQueryService _queryService;
     private readonly SqliteDynamicFormInitializer _initializer;
@@ -16,7 +15,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
     public SqliteDynamicFormService(ISqliteDatabase database, IWorkspaceContext workspaceContext)
     {
-        _database = database;
         _workspaceContext = workspaceContext;
         _queryService = new SqliteDynamicFormQueryService(database, workspaceContext, EnsureInitializedAsync);
         _initializer = new SqliteDynamicFormInitializer(database);
