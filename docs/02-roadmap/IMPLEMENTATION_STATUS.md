@@ -27,7 +27,7 @@
 | Suppression de tous les accès Service Locator depuis les pages | Partiel |
 | Modules métier isolés par domaine | Partiel |
 
-Les trois projets de couches existent, mais seul Domain contient actuellement du code métier (les Value Objects). Leur existence ne signifie pas que la Clean Architecture est achevée.
+Les trois projets de couches existent. Domain contient les Value Objects et le premier modèle métier Contact; les autres agrégats et les cas d’utilisation Application restent à migrer. Leur existence ne signifie pas que la Clean Architecture est achevée.
 
 ## Contacts et agenda
 
