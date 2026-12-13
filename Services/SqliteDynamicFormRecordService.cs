@@ -34,7 +34,7 @@ public async Task<EntityRecordModel?> GetRecordForExternalEntityAsync(
         Guid externalEntityId,
         CancellationToken cancellationToken = default)
     {
-        await EnsureInitializedAsync(cancellationToken);
+        await _ensureInitialized(cancellationToken);
         var record = await _database.ReadAsync(connection => connection.Table<EntityRecord>()
             .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId &&
                            item.ExternalEntityId == externalEntityId)
@@ -57,7 +57,7 @@ public async Task SaveFieldValuesAsync(
         IReadOnlyDictionary<Guid, string> values,
         CancellationToken cancellationToken = default)
     {
-        await EnsureInitializedAsync(cancellationToken);
+        await _ensureInitialized(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (values.Count == 0)
         {
@@ -162,7 +162,7 @@ public async Task<EntityRecordModel> GetOrCreateRecordAsync(
         Guid templateId,
         CancellationToken cancellationToken = default)
     {
-        await EnsureInitializedAsync(cancellationToken);
+        await _ensureInitialized(cancellationToken);
         var recordId = Guid.Empty;
         await _database.ExecuteTransactionAsync(connection =>
         {
@@ -254,7 +254,7 @@ private async Task EnsureBlockInstancesAsync(EntityRecord record)
 
 public async Task<EntityRecordModel?> GetRecordAsync(Guid recordId, CancellationToken cancellationToken = default)
     {
-        await EnsureInitializedAsync(cancellationToken);
+        await _ensureInitialized(cancellationToken);
         var record = await _database.ReadAsync(connection => connection.FindAsync<EntityRecord>(recordId), cancellationToken);
         if (record is null || record.WorkspaceId != _workspaceContext.WorkspaceId)
         {
