@@ -24,11 +24,22 @@ public sealed class SqliteMeetingService : IMeetingService
     private async Task InitializeAsync()
     {
         await _database.InitializeAsync();
+
+        // Capture the original schema before sqlite-net's CreateTableAsync. Depending
+        // on the sqlite-net version, it can append mapped columns to an existing table
+        // with SQLite's type default (0), which is not necessarily the domain default.
+        var columnsBeforeInitialization = await _database.ReadAsync(
+            connection => connection.GetTableInfoAsync("Meetings"));
+        var tableExisted = columnsBeforeInitialization.Count > 0;
+        var reminderEnabledWasMissing = tableExisted &&
+            columnsBeforeInitialization.All(column => column.Name != nameof(MeetingRow.ReminderEnabled));
+        var reminderMinutesWasMissing = tableExisted &&
+            columnsBeforeInitialization.All(column => column.Name != nameof(MeetingRow.ReminderMinutesBefore));
+
         await _database.ExecuteWriteAsync(connection => connection.CreateTableAsync<MeetingRow>());
 
-        // Reminder preferences were added after the original Meetings table shipped.
-        // CreateTableAsync does not add columns to an existing SQLite table, so migrate
-        // older installations additively while preserving all existing appointments.
+        // Preserve the established defaults for rows that predate each preference.
+        // This is safe because a missing column had no user-supplied values to retain.
         await _database.ExecuteTransactionAsync(connection =>
         {
             var reminderEnabledExists = connection.ExecuteScalar<int>(
@@ -39,6 +50,10 @@ public sealed class SqliteMeetingService : IMeetingService
                 connection.Execute(
                     "ALTER TABLE Meetings ADD COLUMN ReminderEnabled INTEGER NOT NULL DEFAULT 1");
             }
+            if (reminderEnabledWasMissing)
+            {
+                connection.Execute("UPDATE Meetings SET ReminderEnabled = 1");
+            }
 
             var reminderMinutesExists = connection.ExecuteScalar<int>(
                 "SELECT COUNT(*) FROM pragma_table_info('Meetings') WHERE name = ?",
@@ -47,6 +62,10 @@ public sealed class SqliteMeetingService : IMeetingService
             {
                 connection.Execute(
                     "ALTER TABLE Meetings ADD COLUMN ReminderMinutesBefore INTEGER NOT NULL DEFAULT 15");
+            }
+            if (reminderMinutesWasMissing)
+            {
+                connection.Execute("UPDATE Meetings SET ReminderMinutesBefore = 15");
             }
         });
     }
