@@ -25,8 +25,8 @@ Mission associée : [Mission 1 — Sécurisation SQLite](../03-missions/01-sqlit
 
 Mission associée : [Mission 2 — Isolation Workspace](../03-missions/02-workspace-isolation/README.md).
 
-- ajouter `WorkspaceId` aux contacts ;
-- filtrer toutes les lectures et écritures ;
+- vérifier la présence et la propagation de `WorkspaceId` (déjà présent sur le modèle Client) ;
+- compléter les contrôles de toutes les lectures, écritures, imports et exports ;
 - tester l’isolation ;
 - adapter imports et exports.
 
@@ -59,10 +59,11 @@ Mission associée : [Mission 3 — Formulaires dynamiques](../03-missions/03-dyn
 
 ### 7. Collaboration et groupes
 
-- utilisateurs ;
-- membres de Workspace ;
-- groupes ;
-- rôles et permissions.
+- backend/API authentifiée comme autorité pour les groupes collaboratifs ;
+- utilisateurs, membres de Workspace, rôles et permissions ;
+- associations de contacts via `GroupContactMembers` ;
+- arbitrer avant conception si des groupes personnels locaux SQLite doivent aussi exister ;
+- ne démarrer qu'après la stabilisation de l'isolation architecturale.
 
 ### 8. Tâches, projets et agenda
 
