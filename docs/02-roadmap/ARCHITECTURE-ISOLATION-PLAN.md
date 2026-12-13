@@ -52,30 +52,33 @@ Les scénarios de défaillance de fermeture/libération SQLite qui nécessitent 
 
 ### Écarts encore visibles à traiter
 
-- La commande Application `CreateTemplateAsync` a été ajoutée et `TemplatesViewModel` a été migré pour création, propagation et suppression ; la validation CI de cette tranche reste à confirmer.
-- `TemplateEditorViewModel` ne dépend plus de `IDynamicFormService` ; toutes ses opérations utilisent les ports Application. La CI du commit `a87f04a` est en attente.
-- `ClientDynamicRecordViewModel` conserve un fallback vers `IDynamicFormService` pour les anciens composition roots/harness. La composition MAUI doit utiliser les ports ; supprimer progressivement ce fallback en préservant les tests.
-- `SqliteDynamicFormService` est encore un service historique volumineux et reste enregistré dans `MauiProgram`. Il ne doit disparaître qu'après migration de tous ses consommateurs et de ses responsabilités.
+- `TemplatesViewModel` utilise les ports Application pour lecture, création, propagation et suppression ; la commande de création et son adaptateur SQLite sont présents.
+- `TemplateEditorViewModel` ne dépend plus de `IDynamicFormService` ; ses opérations utilisent les ports Application.
+- `ClientDynamicRecordViewModel` est désormais le dernier ViewModel de production identifié qui dépend encore de `IDynamicFormService` ; il possède des ports Application optionnels et plusieurs fallbacks legacy. Le migrer après adaptation du harness.
+- `SqliteDynamicFormService` reste un service historique volumineux enregistré dans `MauiProgram`. Ne retirer son enregistrement/service qu'après migration de `ClientDynamicRecordViewModel`, recherche globale des consommateurs et CI verte.
 - Le service de sauvegarde complète et la frontière snapshots / accès fichiers / partage MAUI restent à isoler.
 - Extraction d'un projet Presentation et clarification de la composition MAUI restent à faire ; supprimer progressivement les accès Service Locator / `App.Services`.
 - Les migrations SQLite ne sont pas encore centralisées dans un mécanisme entièrement versionné et journalisé.
-- La validation des 14 types d'objets dynamiques, les cycles de vie SQLite, les contacts et l'agenda doit être consolidée.
+- La validation des types d'objets dynamiques, les cycles de vie SQLite, les contacts et l'agenda doit être consolidée ; ne pas annoncer les scénarios du harness tant que le projet ne compile pas.
 - Aucun test manuel sur appareil ni benchmark chronométré n'est revendiqué à ce stade.
 
 ## 3. Ordre d'exécution obligatoire
 
 ### Phase A — Terminer DynamicForms (priorité immédiate)
 
-1. Ajouter `CreateTemplateAsync` à `IDynamicFormCommands` avec un DTO Application de sortie.
-2. Implémenter la commande dans `SqliteDynamicFormCommands` : transaction, Workspace actif, validation du nom/type, identifiants, date de création, initialisation du schéma via l'initialiseur partagé.
-3. Migrer `TemplatesViewModel.CreateAsync` vers la commande Application ; retirer son besoin d'`IDynamicFormService` pour cette opération.
-4. Ajouter des scénarios harness : création, relecture, Workspace, nom invalide/erreur, rollback si applicable.
-5. Vérifier `TemplateEditorViewModel` : retirer l'injection et le champ `IDynamicFormService` s'ils ne servent plus.
-6. Vérifier l'enregistrement DI MAUI et tous les ViewModels consommateurs. Faire échouer les tests si un chemin MAUI utilise encore le service historique pour une opération déjà migrée.
-7. Cartographier les méthodes encore appelées de `IDynamicFormService`. Migrer les derniers cas d'usage, puis retirer le fallback historique des ViewModels MAUI. Garder les doubles/adaptateurs de test hors du chemin de production.
-8. Quand aucun consommateur de production ne subsiste, supprimer l'enregistrement DI et retirer le service historique, ou le réduire à un adaptateur de compatibilité strictement justifié. Ne pas le supprimer avant preuve par recherche de références et build.
+État : contrats Application queries/commands, DTOs, adaptateurs SQLite et migration des ViewModels principaux déjà présents. Le harness est actuellement bloqué à la compilation sur les anciennes signatures de constructeurs.
 
-Critère de sortie A : aucun ViewModel de production ne dépend de `IDynamicFormService` ; toutes les lectures/écritures passent par les ports Application ; les tests de régression et build Android passent.
+1. Adapter les scénarios mémoire du harness avec des doubles/fakes Application fidèles ; ne pas retourner des DTO vides pour satisfaire artificiellement les tests.
+2. Adapter les scénarios SQLite avec les véritables `SqliteDynamicFormQueries` et `SqliteDynamicFormCommands`, partageant le même coordinator et le même Workspace du scénario.
+3. Mettre à jour les 13 appels historiques de constructeurs dans `Tests/SQLiteCoordinatorHarness/Program.cs` : 3 appels `ClientEditViewModel` (lignes 766, 837, 1324) et 10 appels `ClientDetailsViewModel` (lignes 911, 972, 1079, 1130, 1225, 1257, 1367, 1450, 1483, 1511). Injecter `IClientDetailsPersistenceService` là où requis.
+4. Préserver toutes les assertions métier, notamment la création atomique du contact, le remapping des identifiants de brouillon, le Workspace et la persistance des valeurs.
+5. Relancer le workflow CI ; attendre le résultat réel du harness et du build Android. Un échec de compilation signifie que les scénarios n'ont pas tourné.
+6. Corriger les erreurs fonctionnelles révélées par l'exécution sans supprimer/réduire les assertions.
+7. Migrer ensuite `ClientDynamicRecordViewModel` vers des ports Application obligatoires et supprimer tous ses fallbacks vers `IDynamicFormService`.
+8. Vérifier par recherche globale qu'aucun ViewModel/service de production n'utilise encore `IDynamicFormService`. Retirer l'enregistrement DI et le service historique seulement après cette preuve.
+9. Ajouter/compléter les tests Application dédiés à `CreateClientWithDraftAsync` : succès, Workspace, remapping, valeurs et rollback.
+
+Critère de sortie A : aucun ViewModel de production ne dépend de `IDynamicFormService` ; toutes les lectures/écritures passent par les ports Application ; les scénarios harness et builds pertinents passent avec preuves sur le HEAD courant.
 
 ### Phase B — Sauvegardes et fichiers
 
