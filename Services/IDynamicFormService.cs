@@ -11,29 +11,9 @@ public interface IDynamicFormService
 
     Task<EntityRecordModel?> GetRecordForExternalEntityAsync(Guid externalEntityId, CancellationToken cancellationToken = default);
 
-    Task<TemplateDefinition> CloneTemplateAsync(Guid sourceTemplateId, string name, CancellationToken cancellationToken = default, Guid? ownerClientId = null);
-
-    Task<TemplateDefinition> EnsureClientTemplateAsync(Guid externalEntityId, Guid sourceTemplateId, CancellationToken cancellationToken = default);
-
-    Task<EntityRecordModel> CreateClientWithDraftAsync(
-        Client client,
-        TemplateDefinition draft,
-        IReadOnlyDictionary<Guid, string> fieldValues,
-        CancellationToken cancellationToken = default);
-
-    Task<TemplateDefinition> CreateTemplateAsync(string name, string entityType = "Client", CancellationToken cancellationToken = default);
-
-    Task<TemplateDefinition> SaveClientTemplateAsync(Guid clientTemplateId, string name, CancellationToken cancellationToken = default) =>
-        CloneTemplateAsync(clientTemplateId, name, cancellationToken);
+    Task<TemplateDefinition> CloneTemplateAsync(Guid sourceTemplateId, string name, CancellationToken cancellationToken = default);
 
     Task DeleteTemplateAsync(Guid templateId, CancellationToken cancellationToken = default);
-
-    Task<int> ApplyTemplateToAllClientsAsync(Guid templateId, CancellationToken cancellationToken = default);
-
-    Task<int> ApplyTemplateToClientsAsync(
-        Guid templateId,
-        IReadOnlyCollection<Guid> clientIds,
-        CancellationToken cancellationToken = default);
 
     Task<BlockDefinition> AddBlockAsync(Guid templateId, string name, CancellationToken cancellationToken = default);
 
