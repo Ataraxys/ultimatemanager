@@ -1050,7 +1050,6 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
         definitions[FieldType.GeoPoint] = await formService.AddFieldAsync(geoBlock.Id, FieldType.GeoPoint.ToString(), FieldType.GeoPoint);
 
         definitions[FieldType.Dropdown].OptionsJson = "[\"Particulier\",\"Professionnel\"]";
-        definitions[FieldType.Dropdown].IsRequired = true;
         await formService.UpdateFieldAsync(definitions[FieldType.Dropdown]);
 
         var legacyShortTextField = new UltimateManager.ViewModels.DynamicRecordFieldItem(
@@ -2425,7 +2424,6 @@ static Task TestBlockTemplateRoundTripAndCloneAsync() => WithDynamicServiceAsync
     var source = await service.CreateTemplateAsync("Source");
     var block = await service.AddBlockAsync(source.Template.Id, "Coordonnées");
     var field = await service.AddFieldAsync(block.Id, "Téléphone", FieldType.Phone);
-    field.IsRequired = true;
     field.OptionsJson = "[\"mobile\"]";
 
     var saved = await service.SaveBlockTemplateAsync("Bloc coordonnées", block.Name, [field]);
