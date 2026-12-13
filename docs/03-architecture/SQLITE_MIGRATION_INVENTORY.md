@@ -129,3 +129,15 @@ Le scénario `90_PARTIALLY_MIGRATED_CLIENT_SCHEMA_RESUMES_WITHOUT_DATA_LOSS` sim
 - reste idempotente au second passage.
 
 Validation : harness SUCCESS sur le commit `bcf1af38f2e6c1cdab11a6c1dc904a9f76ba29fb`, scénarios 84 à 90 PASS, `failed=0`. Cette couverture traite un état intermédiaire représentatif de l'initialiseur Clients ; elle ne constitue pas encore une couverture exhaustive de toutes les interruptions possibles dans Workspace, DynamicForms et Meetings.
+
+
+## États intermédiaires d'initialisation — scénarios 91 et 92
+
+Les scénarios suivants couvrent les reprises après interruption au milieu d'une initialisation additive :
+
+- `91_PARTIALLY_MIGRATED_DYNAMIC_FORM_SCHEMA_RESUMES` : les colonnes `OwnerClientId` et `IsReusable` existent déjà, mais `IsSystem` et le reste de l'initialisation ne sont pas encore terminés. La reprise conserve les valeurs de réutilisabilité des modèles privé et partagé et ajoute la colonne manquante.
+- `92_PARTIALLY_MIGRATED_MEETING_SCHEMA_RESUMES` : `ReminderEnabled` existe déjà, mais `ReminderMinutesBefore` manque. Ce test a révélé que sqlite-net pouvait ajouter une colonne mappée avec une valeur technique à zéro au lieu de la valeur métier attendue.
+
+Correction de l'initialiseur Meetings : il capture désormais les colonnes présentes avant `CreateTableAsync`, puis applique dans une transaction les valeurs par défaut métier aux anciennes lignes pour chaque préférence qui était absente. Les valeurs existantes ne sont pas écrasées.
+
+Validation harness sur le commit `df171412cee97bcb1dcc1b63eeed2ac9d8d0e141` : scénarios 84 à 92 PASS, `failed=0`. La compilation Android de ce commit est encore en cours de validation séparément.
