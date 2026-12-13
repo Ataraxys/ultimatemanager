@@ -597,9 +597,14 @@ static async Task TestClientTableInitializationAsync()
 
 static async Task TestClientInitializationIdempotentAsync()
 {
-    await WithClientServiceAsync(async (_, service, _) =>
+    await WithClientServiceAsync(async (path, service, _) =>
     {
         await Task.WhenAll(service.GetAllAsync(), service.GetAllAsync(), service.SearchAsync("client"));
+        using var raw = new SQLite.SQLiteConnection(path);
+        var version = raw.ExecuteScalar<int>("SELECT MAX(Version) FROM SchemaMigrations");
+        var name = raw.ExecuteScalar<string>("SELECT Name FROM SchemaMigrations WHERE Version = 1");
+        Assert(version == 1 && name == "Initial contact schema compatibility",
+            "La migration initiale Contacts doit être enregistrée une seule fois dans l'historique versionné.");
     });
 }
 
