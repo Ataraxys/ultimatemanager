@@ -2,7 +2,7 @@ using UltimateManager.Models.DynamicForms;
 using UltimateManager.Models;
 using UltimateManager.Services;
 
-internal sealed class DynamicFormServiceStub : IDynamicFormService
+internal sealed class DynamicFormServiceStub : IClientDynamicFormService
 {
     public List<TemplateDefinition> TemplateDefinitions { get; } = [];
     public List<EntityTemplate> PersistedTemplates { get; } = [];
@@ -25,10 +25,13 @@ internal sealed class DynamicFormServiceStub : IDynamicFormService
     public Task<EntityRecordModel?> GetRecordForExternalEntityAsync(Guid externalEntityId, CancellationToken cancellationToken = default) =>
         Task.FromResult(ExistingRecord);
 
-    public Task<TemplateDefinition> CloneTemplateAsync(Guid sourceTemplateId, string name, CancellationToken cancellationToken = default, Guid? ownerClientId = null) =>
+    public Task<TemplateDefinition> CloneTemplateAsync(Guid sourceTemplateId, string name, CancellationToken cancellationToken = default) =>
         Task.FromResult(new TemplateDefinition());
 
     public Task<TemplateDefinition> EnsureClientTemplateAsync(Guid externalEntityId, Guid sourceTemplateId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new TemplateDefinition());
+
+    public Task<TemplateDefinition> SaveClientTemplateAsync(Guid clientTemplateId, string name, CancellationToken cancellationToken = default) =>
         Task.FromResult(new TemplateDefinition());
 
     public Task<EntityRecordModel> CreateClientWithDraftAsync(
