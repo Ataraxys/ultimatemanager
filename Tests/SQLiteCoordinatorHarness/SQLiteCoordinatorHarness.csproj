@@ -23,6 +23,7 @@
 	<Compile Include="..\..\src\UltimateManager.Application\Clients\IClientService.cs" Link="Production\IClientService.cs" />
 	<Compile Include="..\..\Services\IClientBackupService.cs" Link="Production\IClientBackupService.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\Backups\CompleteBackupService.cs" Link="Production\CompleteBackupService.cs" />
+	<Compile Include="..\..\src\UltimateManager.Application\Backups\ICompleteBackupService.cs" Link="Production\ICompleteBackupService.cs" />
 
 	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\SqliteClientService.cs" Link="Production\SqliteClientService.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\Clients\IClientDetailsPersistenceService.cs" Link="Production\IClientDetailsPersistenceService.cs" />
