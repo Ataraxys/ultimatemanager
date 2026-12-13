@@ -44,6 +44,7 @@
 		<Compile Remove="Tests\**\*.cs" />
 		<None Remove="Tests\**\*" />
 		<Compile Include="Tests\SQLiteCoordinatorHarness\ClientBackupStub.cs" />
+		<Compile Include="Tests\SQLiteCoordinatorHarness\DynamicFormApplicationTestDouble.cs" />
 		<!-- Source files in src are compiled by their own projects, not by the MAUI host. -->
 		<Compile Remove="src\**\*.cs" />
 	</ItemGroup>

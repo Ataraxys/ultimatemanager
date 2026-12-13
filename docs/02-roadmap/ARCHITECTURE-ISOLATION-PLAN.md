@@ -66,13 +66,13 @@ Les scénarios de défaillance de fermeture/libération SQLite qui nécessitent 
 
 ### Phase A — Terminer DynamicForms (priorité immédiate)
 
-État : contrats Application queries/commands, DTOs, adaptateurs SQLite et migration des ViewModels principaux déjà présents. Le harness est actuellement bloqué à la compilation sur les anciennes signatures de constructeurs.
+État : contrats Application queries/commands, DTOs, adaptateurs SQLite et migration des ViewModels principaux déjà présents. La dernière CI connue bloquait à la compilation sur les anciennes signatures ; ces appels sont maintenant adaptés dans le workspace, mais aucune compilation ou nouvelle CI n'a été exécutée. Le harness reste à valider.
 
-1. Adapter les scénarios mémoire du harness avec des doubles/fakes Application fidèles ; ne pas retourner des DTO vides pour satisfaire artificiellement les tests.
-2. Adapter les scénarios SQLite avec les véritables `SqliteDynamicFormQueries` et `SqliteDynamicFormCommands`, partageant le même coordinator et le même Workspace du scénario.
-3. Mettre à jour les 13 appels historiques de constructeurs dans `Tests/SQLiteCoordinatorHarness/Program.cs` : 3 appels `ClientEditViewModel` (lignes 766, 837, 1324) et 10 appels `ClientDetailsViewModel` (lignes 911, 972, 1079, 1130, 1225, 1257, 1367, 1450, 1483, 1511). Injecter `IClientDetailsPersistenceService` là où requis.
-4. Préserver toutes les assertions métier, notamment la création atomique du contact, le remapping des identifiants de brouillon, le Workspace et la persistance des valeurs.
-5. Relancer le workflow CI ; attendre le résultat réel du harness et du build Android. Un échec de compilation signifie que les scénarios n'ont pas tourné.
+1. **Adapté dans le workspace** : les scénarios mémoire utilisent un double Application qui matérialise les DTO, remappe les IDs de brouillon et conserve les valeurs.
+2. **Adapté dans le workspace** : les scénarios SQLite injectent les vrais `SqliteDynamicFormQueries` et `SqliteDynamicFormCommands` créés avec le même coordinator et Workspace.
+3. **Adapté dans le workspace** : les 13 appels de constructeurs concernés (3 `ClientEditViewModel`, 10 `ClientDetailsViewModel`) utilisent les contrats actuels et injectent la persistance des détails lorsqu'elle est requise.
+4. Les assertions métier existantes ont été conservées ; les compteurs des scénarios mémoire portent maintenant sur le double Application. Validation de ces assertions encore en attente d'exécution.
+5. **À faire immédiatement** : relancer le workflow CI et attendre le résultat du harness et du build Android. Un échec de compilation signifie que les scénarios n'ont pas tourné.
 6. Corriger les erreurs fonctionnelles révélées par l'exécution sans supprimer/réduire les assertions.
 7. Migrer ensuite `ClientDynamicRecordViewModel` vers des ports Application obligatoires et supprimer tous ses fallbacks vers `IDynamicFormService`.
 8. Vérifier par recherche globale qu'aucun ViewModel/service de production n'utilise encore `IDynamicFormService`. Retirer l'enregistrement DI et le service historique seulement après cette preuve.

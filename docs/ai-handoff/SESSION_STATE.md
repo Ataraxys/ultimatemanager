@@ -41,14 +41,12 @@ Dernier workflow diagnostiqué : `49040106516`.
 
 ## Prochaine séquence obligatoire
 
-1. Lire les contrats complets `IDynamicFormQueries`, `IDynamicFormCommands`, DTOs et signatures des ViewModels.
-2. Concevoir un adaptateur/doubles de test fidèles ; ne pas retourner des DTO vides pour satisfaire artificiellement les tests.
-3. Adapter les 13 appels de constructeurs dans le harness en préservant les assertions métier.
-4. Lancer CI et attendre les résultats ; ne pas déclarer les scénarios verts avant leur exécution.
-5. Traiter les erreurs fonctionnelles éventuelles et documenter les preuves.
-6. Migrer ensuite `ClientDynamicRecordViewModel` vers les ports Application obligatoires, supprimer les fallbacks legacy après inventaire global.
-7. Supprimer l'enregistrement legacy dans DI uniquement quand plus aucun consommateur réel ne l'utilise.
-8. Réviser l'architecture cible, l'état d'implémentation et les décisions après vérification du code.
+1. Lecture des contrats, adaptation des doubles Application et des 13 appels effectuées dans le workspace ; restent à compiler et exécuter.
+2. Lancer CI et attendre les résultats ; ne pas déclarer les scénarios verts avant leur exécution.
+3. Traiter les erreurs fonctionnelles éventuelles sans réduire les assertions, puis consigner les preuves.
+4. Migrer ensuite `ClientDynamicRecordViewModel` vers les ports Application obligatoires et supprimer les fallbacks legacy après inventaire global.
+5. Supprimer l'enregistrement legacy dans DI uniquement quand plus aucun consommateur réel ne l'utilise.
+6. Réviser l'architecture cible, l'état d'implémentation et les décisions après vérification du code.
 
 ## Architecture future et limites de décision
 

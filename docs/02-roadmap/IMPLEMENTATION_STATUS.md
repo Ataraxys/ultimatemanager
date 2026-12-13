@@ -20,7 +20,7 @@
 | Projet Presentation séparé | Planifié |
 | Composition dans un projet App dédié | Planifié |
 | Résolution de services sans Service Locator dans toutes les pages | Partiel |
-| Harness SQLite exécutable | Bloqué temporairement : le projet existe, mais la dernière CI échoue à la compilation sur les constructeurs ViewModels non adaptés |
+| Harness SQLite exécutable | Bloqué jusqu'à validation : la dernière CI observée échouait sur les constructeurs ViewModels ; les appels et doubles Application ont été adaptés dans le workspace, sans build ni nouveau run CI vérifié |
 | Suite de tests standard intégrée à la solution | Planifié |
 
 ## Domaine et contacts
@@ -159,7 +159,8 @@ Aucune fonctionnalité marquée Planifié ou Bloqué ne doit être présentée c
 - Dernier run ayant compilé l'application : build Android **SUCCESS**.
 - Harness : **FAILURE à la compilation**, avec appels de constructeurs obsolètes dans `Tests/SQLiteCoordinatorHarness/Program.cs` (3 appels ClientEditViewModel, 10 appels ClientDetailsViewModel).
 - Les scénarios du harness n'ont pas été exécutés dans ce run. Les résultats précédents ne constituent donc pas une validation des changements récents.
-- Priorité bloquante : adapter le harness aux ports `IDynamicFormQueries` / `IDynamicFormCommands` et à `IClientDetailsPersistenceService`, sans ajouter de dépendance historique dans les ViewModels de production.
+- Mise à jour locale non validée : les 13 appels ont été réadressés aux signatures Application actuelles ; les scénarios SQLite utilisent les adaptateurs réels partageant le coordinator/Workspace, et les scénarios mémoire un double Application. Aucun build ou run CI postérieur n'a été exécuté ; le harness reste donc **à valider**.
+- Prochaine action bloquante : exécuter le harness et CI, traiter les erreurs réelles sans réduire les assertions, et ne migrer `ClientDynamicRecordViewModel` qu'après succès.
 - Aucun feu vert pour démarrer Groupes. `develop` n'a pas été modifiée et la PR #9 n'a pas été mergée.
 
 
