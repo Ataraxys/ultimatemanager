@@ -24,10 +24,12 @@ public sealed class AutomaticBackupService(
     private CancellationTokenSource? _scheduledBackup;
     private bool _disposed;
 
+    /// <summary>
+    /// Queues a backup after a persisted change. The caller token is intentionally
+    /// not used: cancellation after a successful write must not suppress its backup.
+    /// </summary>
     public Task SaveAfterChangeAsync(CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
         CancellationTokenSource scheduled;
         lock (_sync)
         {
