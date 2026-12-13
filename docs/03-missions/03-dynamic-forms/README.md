@@ -2,7 +2,7 @@
 
 ## Statut
 
-**Planifiée — non démarrée.** Cette mission n’est pas implémentée par la réorganisation documentaire.
+**En cours — première tranche d’isolation livrée.** Cette mission n’est pas implémentée par la réorganisation documentaire.
 
 ## Objectif
 
