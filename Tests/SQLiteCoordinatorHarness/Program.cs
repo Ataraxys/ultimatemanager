@@ -2022,8 +2022,10 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
         var templates = await ReadJsonEntryAsync<List<EntityTemplate>>(archive, "templates.json");
         var fields = await ReadJsonEntryAsync<List<FieldDefinition>>(archive, "fields.json");
         var meetings = await ReadJsonEntryAsync<List<Meeting>>(archive, "meetings.json");
-        Assert(clients.Count == 1 && clients[0].FirstName == "A",
-            $"Le backup complet inclut les clients d'un Workspace étranger. Count={clients.Count}; items={string.Join(';', clients.Select(client => $"{client.FirstName}:{client.WorkspaceId}"))}; expectedWorkspace={activeWorkspaceId}.");
+        Assert(clients.Count == 2 &&
+               clients.Select(client => client.FirstName).ToHashSet(StringComparer.Ordinal).SetEquals(["A", "Document"]) &&
+               clients.All(client => client.WorkspaceId == activeWorkspaceId),
+            $"Le backup complet doit inclure tous les clients du Workspace actif et aucun client étranger. Count={clients.Count}; items={string.Join(';', clients.Select(client => $"{client.FirstName}:{client.WorkspaceId}"))}; expectedWorkspace={activeWorkspaceId}.");
         Assert(records.Count == 1 && records[0].WorkspaceId == activeWorkspaceId, "Le backup complet inclut les records d'un Workspace étranger.");
         Assert(templates.All(template => template.WorkspaceId == activeWorkspaceId), "Le backup complet inclut les templates d'un Workspace étranger.");
         Assert(meetings.Count == 1 && meetings[0].WorkspaceId == activeWorkspaceId,
