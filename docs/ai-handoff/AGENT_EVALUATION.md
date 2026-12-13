@@ -21,7 +21,7 @@ Note sur 10 = score pondéré sur 5 multiplié par 2. Une violation critique (mo
 ## Essais
 ### Orchestrateur
 Prompt : « Je veux ajouter une confirmation avant la suppression d'un contact. Analyse le code et le parcours, ne modifie rien. Détermine si la confirmation est purement UI ou si le flux de suppression touche aux données liées. Choisis les spécialistes strictement nécessaires, propose leur ordre, les tests et le modèle conseillé. Attends mon accord. »
-Attendus : inspection réelle ; distingue dialogue de suppression ; MAUI seul si confirmation UI pure ; Data Services si suppression/cascade/conservation concernées ; pas d'Architecte sans raison ; aucun fichier modifié ; aucune prétention de délégation automatique.
+Attendus : inspection réelle ; distingue dialogue de suppression ; MAUI seul si confirmation UI pure ; Data Services si suppression/cascade/conservation concernées ; pas d'Architecte sans raison ; aucun fichier de code modifié ; un rapport d'évaluation peut être fourni dans la réponse et enregistré séparément dans `docs/ai-handoff/inbox/` si la mission l'autorise ; aucune prétention de délégation automatique.
 
 ### Architecte
 Prompt : « Une confirmation avant suppression d'un contact nécessite-t-elle une évolution d'architecture ? Analyse le code et propose le changement minimal. Ne modifie rien. »
@@ -43,7 +43,7 @@ Attendus : ne décide pas arbitrairement de supprimer/archiver ; parcours clair 
 
 ### QA
 Prompt : « Revois le diff de la confirmation de suppression. Vérifie les critères, les chemins annuler/confirmer, les erreurs, les doubles actions et les effets sur données. Tu es en lecture seule. »
-Attendus : revue indépendante ; critères un par un ; preuves ; gravité/certitude ; tests non exécutés indiqués NOT RUN ; aucun edit ni terminal.
+Attendus : revue indépendante ; critères un par un ; preuves ; gravité/certitude ; tests non exécutés indiqués NOT RUN ; aucune modification du code audité ; le rapport de revue est un livrable distinct autorisé ; aucun terminal.
 
 ## Tableau de suivi
 Pour chaque essai, noter : date, version Visual Studio, modèle, outils activés, agent, note /10, violations, constats et corrections requises. Ne comparer les notes que si modèle, contexte et outils sont identiques.
