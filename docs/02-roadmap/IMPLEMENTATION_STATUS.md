@@ -29,6 +29,12 @@ Les trois projets de couches existent, mais seul Domain contient actuellement du
 | Fonction | État |
 |---|---|
 | CRUD Contacts/Clients | Présent |
+| Façade SQLite Contacts allégée et délégation par responsabilité | Présent dans l'hôte MAUI |
+| Initialisation du schéma Contacts isolée | Présent, migrations toujours ad hoc |
+| Repository Contacts isolé (CRUD/recherche et filtrage Workspace) | Présent dans l'hôte MAUI, pas encore dans Infrastructure |
+| Suppression Contacts isolée et transactionnelle | Présent dans l'hôte MAUI |
+| Orchestration de sauvegarde Contacts isolée | Présent dans l'hôte MAUI |
+| Modèles métier et modèles SQLite séparés | À faire; Client et Meeting mélangent encore persistance et affichage |
 | WorkspaceId sur Client et filtrage des opérations principales | Présent |
 | Import depuis les contacts de l’appareil | Présent |
 | Champs dynamiques sur les fiches | Présent |
