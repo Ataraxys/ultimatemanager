@@ -87,7 +87,8 @@ public static class ActiveDynamicFormTemplateMigrationTests
 
         var reusableTemplate = await ReadTemplateAsync("Modèle partagé");
         if (!string.IsNullOrWhiteSpace(reusableTemplate.OwnerClientId) || reusableTemplate.IsReusable != 1)
-            throw new InvalidOperationException("Le modèle partagé historique a été modifié à tort.");
+            throw new InvalidOperationException(
+                $"Le modèle partagé historique a été modifié à tort. OwnerClientId='{reusableTemplate.OwnerClientId ?? "<null>"}', IsReusable={reusableTemplate.IsReusable}.");
 
         await new SqliteDynamicFormSchemaInitializer(database, workspace).EnsureInitializedAsync();
 
