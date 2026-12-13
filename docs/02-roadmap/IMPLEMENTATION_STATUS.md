@@ -28,7 +28,7 @@
 | Fonction | État |
 |---|---|
 | Value Objects purs extraits dans Domain | Présent |
-| Modèle Client séparé de son modèle de persistance | Planifié |
+| Modèle Client séparé de son modèle de persistance | Présent |
 | Création, modification et suppression des clients | Présent |
 | Import depuis les contacts de l’appareil | Présent |
 | Champs personnalisés | Partiel |
