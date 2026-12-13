@@ -215,3 +215,36 @@ L'audit de l'architecte a correctement signalé que l'ancienne liste des prochai
 - Les commandes d'ajout de champ acceptent un libellé vide ; la validation UI n'impose plus le champ obligatoire/facultatif.
 - Une nouvelle CI sur le HEAD `2bc708f` est en cours au moment de cette note : harness et build Android doivent tous deux terminer avec succès avant de considérer cette tranche validée.
 - Aucun code Groupes, backend, synchronisation ou migration destructive n'a été commencé.
+
+
+
+## Reprise vérifiée — 13/12/2026, HEAD `09c48c3f3e7407619d36007ba79cfd72ad076446`
+
+Cette section remplace les statuts CI historiques ci-dessus lorsqu'ils se contredisent.
+
+- Branche contrôlée : `refactor/architecture-foundation`.
+- Harness SQLite/dynamic forms : workflow `49060345981`, **SUCCESS**. Résultat détaillé du harness : **79 PASS, 0 FAIL, 2 NOT_TESTED**. Les deux cas non testés restent les injections d'échec à la fermeture SQLite et à la libération du verrou.
+- Build MAUI Android : même workflow `49060345981`, **SUCCESS**.
+- Un second workflow `49060348935` sur le même SHA a également terminé **SUCCESS**.
+- PR #9 reste ouverte et en brouillon ; base `develop`. Aucun merge effectué et aucune modification de `develop`.
+
+### État opérationnel des phases d'isolation
+
+| Phase | État vérifié | Travail restant |
+|---|---|---|
+| A — DynamicForms | Migration des ViewModels de production vers les ports Application faite ; harness CI vert sur le HEAD contrôlé. | Retirer le service et les modèles historiques seulement après migration de leurs consommateurs de test/sauvegarde et preuve de compatibilité. |
+| B — Sauvegardes/fichiers | Writer ZIP et lecteur de pièces jointes isolés dans Infrastructure ; tests de publication atomique, annulation, doublons et traversal couverts par le harness vert. | `CompleteBackupService` reste dans MAUI et lit encore directement les anciennes entités `Models.DynamicForms`. Extraire d'abord la lecture du snapshot et son mapping, sans casser le format ZIP v3. |
+| C — Composition | Plusieurs résolutions Service Locator ont été supprimées et la dépendance de sauvegarde a été réduite à `IClientBackupSnapshotService`. | Audit exhaustif des pages/services restants et contrôles de frontières plus complets ; navigation runtime non validée. |
+| D — Migrations SQLite | Coordinateur et initialiseurs existants présents. | Pas encore de runner versionné/journalisé ; inventorier et couvrir les schémas historiques avant toute migration. |
+| E — Validation finale | Harness et build Android Release verts sur le HEAD contrôlé. | Scénarios NOT_TESTED, tests sur appareil, historique réel des bases et mesures de performance restent à traiter. |
+
+### Audit ciblé des entités DynamicForms historiques
+
+- `Models/DynamicForms/DynamicFormModels.cs` porte encore les attributs SQLite et les noms de tables historiques (`EntityTemplates`, `BlockDefinitions`, `FieldDefinitions`, `BlockTemplates`, `BlockTemplateFields`, `EntityRecords`, `BlockInstances`, `FieldValues`).
+- `Services/CompleteBackupService.cs` interroge directement ces types et les sérialise dans les entrées historiques du ZIP. Il est donc incorrect de déplacer simplement ce service dans Infrastructure : cela ferait dépendre cette couche des modèles MAUI.
+- `Services/SqliteDynamicFormService.cs` et son contrat legacy restent présents pour l'historique/harness ; ils ne sont plus enregistrés dans la composition MAUI.
+- Infrastructure possède déjà des lignes de persistance distinctes dans `src/UltimateManager.Infrastructure/Persistence/Entities/DynamicForms/DynamicFormRows.cs`, utilisées par les nouvelles queries/commands.
+- Prochaine tranche Phase B : définir un snapshot de sauvegarde indépendant des modèles MAUI, puis implémenter dans Infrastructure la lecture SQLite et le mapping des lignes historiques vers ce snapshot. Préserver strictement les noms de tables/colonnes existants et le format d'archive v3 ; ajouter des tests de round-trip/compatibilité avant de retirer les anciens modèles.
+- Les propriétés historiques `IsRequired` ne doivent pas être supprimées à l'aveugle : l'option obligatoire/facultatif a disparu de l'interface, mais les colonnes peuvent encore exister dans les bases et les archives anciennes. Leur retrait éventuel relève d'une migration explicite et rétrocompatible.
+
+**Règle inchangée : aucun développement Groupes avant validation des critères de sortie A à E.**
