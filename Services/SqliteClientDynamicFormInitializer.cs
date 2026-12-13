@@ -47,7 +47,7 @@ internal sealed class SqliteClientDynamicFormInitializer
         {
             foreach (var template in connection.Table<EntityTemplate>().ToList())
             {
-                if (template.OwnerClientId is not null || template.Name == "Fiche client")
+                if (template.OwnerEntityId is not null || template.Name == "Fiche client")
                 {
                     template.IsReusable = false;
                     connection.Update(template);
@@ -67,7 +67,8 @@ internal sealed class SqliteClientDynamicFormInitializer
                     continue;
                 }
 
-                template.OwnerClientId = record.ExternalEntityId;
+                template.OwnerEntityId = record.ExternalEntityId;
+                template.OwnerEntityType = "Client";
                 template.IsReusable = false;
                 connection.Update(template);
             }
@@ -135,7 +136,7 @@ internal sealed class SqliteClientDynamicFormInitializer
     {
         var templateIds = await _database.ReadAsync(connection => connection.Table<EntityTemplate>()
             .Where(template => template.WorkspaceId == _workspaceContext.WorkspaceId &&
-                               (template.OwnerClientId != null || !template.IsReusable) && template.EntityType == "Client")
+                               (template.OwnerEntityId != null || !template.IsReusable) && template.EntityType == "Client")
             .ToListAsync());
         foreach (var template in templateIds)
             await EnsureMeetingsObjectAsync(template.Id);
