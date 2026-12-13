@@ -225,7 +225,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         {
             await DisplayAlertAsync("Options invalides", exception.Message, "OK");
         }
-    }private async void OnDeleteFieldClicked(object? sender, EventArgs e)
+    }
+
+    private async void OnDeleteFieldClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
         {
