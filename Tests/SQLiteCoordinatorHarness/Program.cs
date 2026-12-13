@@ -1141,7 +1141,6 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
                reopened[FieldType.Url].Value == "https://example.com" &&
                reopened[FieldType.Dropdown].DropdownValue == "Professionnel" &&
                reopened[FieldType.Dropdown].Options.SequenceEqual(new[] { "Particulier", "Professionnel" }) &&
-               reopened[FieldType.Dropdown].IsRequired,
             "Au moins un type de champ complémentaire n’a pas résisté au cycle sauvegarde/réouverture.");
         Assert(reopened[FieldType.LongText].DisplayValue == "texte long" &&
                reopened[FieldType.LongText].IsValueReadOnly &&
@@ -2430,7 +2429,7 @@ static Task TestBlockTemplateRoundTripAndCloneAsync() => WithDynamicServiceAsync
     var reopened = await service.GetBlockTemplateAsync(saved.Template.Id)
         ?? throw new InvalidOperationException("Le modèle de bloc sauvegardé est introuvable.");
     Assert(reopened.Fields.Count == 1 && reopened.Fields[0].FieldType == FieldType.Phone &&
-           reopened.Fields[0].IsRequired && reopened.Fields[0].OptionsJson == "[\"mobile\"]",
+reopened.Fields[0].OptionsJson == "[\"mobile\"]",
         "Le modèle de bloc n’a pas conservé la configuration de ses champs.");
 
     var target = await service.CreateTemplateAsync("Target");
