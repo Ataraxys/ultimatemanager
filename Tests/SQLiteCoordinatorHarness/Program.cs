@@ -580,8 +580,7 @@ static async Task TestClientDeleteAsync()
 {
     await WithClientServiceAsync(async (path, service, _) =>
     {
-        var client = CreateClient("Alan", "Turing");
-        await service.CreateAsync(client);
+        var client = await service.CreateAsync(CreateClient("Alan", "Turing"));
 
         var now = DateTime.UtcNow;
         var template = new EntityTemplate
@@ -634,7 +633,7 @@ static async Task TestClientDeleteAsync()
             Id = Guid.NewGuid(),
             EntityRecordId = record.Id,
             FieldDefinitionId = field.Id,
-            ValueJson = "\"conserver? non\"",
+            ValueJson = "\"value\"",
             UpdatedAt = now
         };
         var meeting = new Meeting
