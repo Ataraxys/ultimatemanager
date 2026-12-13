@@ -30,8 +30,8 @@ public sealed class ZipBackupArchiveWriter : IBackupArchiveWriter
                 bufferSize: 81920, FileOptions.Asynchronous | FileOptions.WriteThrough))
             {
                 using (var archive = new ZipArchive(file, ZipArchiveMode.Create, leaveOpen: true))
-                    var entryNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 {
+                    var entryNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     foreach (var item in entries)
                     {
                         var normalizedName = item.EntryName.Replace('\\', '/');
