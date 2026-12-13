@@ -292,3 +292,36 @@ Les pourcentages ci-dessous sont des estimations d'avancement du chantier d'isol
 4. Terminer l'isolation des services fichiers/partage et traiter la restauration complète.
 5. Reprendre C, D et E; ne pas démarrer Groupes avant les critères de sortie.
 
+## Rapport de progression — mise à jour après découplage CRUD (13/12/2026)
+
+HEAD de code : `b1279c2191b8165abff7e7a3fc657ccf6e72024a` sur `refactor/architecture-foundation`.
+Avancement estimé selon les livrables et critères de sortie :
+
+| Phase | Avancement | État |
+|---|---:|---|
+| A — Isolation DynamicForms | 95 % | Implémentation migrée; CI précédente verte, vérification continue |
+| B — Sauvegardes et fichiers | 65 % | CRUD découplé du snapshot inline; restauration complète et audit restant |
+| C — Composition / Presentation | 35 % | Injection améliorée, extraction incomplète |
+| D — Migrations versionnées | 15 % | Inventaire fait, runner et fixtures historiques manquants |
+| E — Validation globale | 25 % | CI automatisée, appareil et validations complémentaires manquants |
+| **Global A à E** | **47 %** | Moyenne indicative, phases pondérées également |
+
+### Tranche ajoutée
+- `SqliteClientService` dépend maintenant de `IAutomaticBackupService`, et non de `IClientBackupSnapshotService`.
+- Après Create/Update/Delete, le service SQLite ne régénère plus le JSON inline : il met une sauvegarde automatique coalescée en file.
+- La génération du snapshot JSON reste exécutée par le traitement de sauvegarde complet; ses erreurs sont journalisées par `AutomaticBackupService`, sans transformer une mutation SQLite déjà validée en faux échec.
+- Le harness vérifie qu'une erreur configurée sur le snapshot n'empêche pas Create/Update/Delete, et que chaque mutation demande une sauvegarde automatique.
+- Les assertions Workspace du harness vérifient désormais le nombre de demandes de sauvegarde; le périmètre des archives par Workspace reste couvert par les scénarios de snapshot/ZIP.
+- Commits de la tranche : `47f5743`, `841a31c`, `4113112`, `b1279c2`.
+
+### Validation
+- Run #764 : harness **80 PASS, 0 FAIL**, scénarios 16 et 17 **NOT_TESTED**; scénario 82 PASS. Build Android Release **SUCCESS**, 0 warning, 0 error.
+- Run #771 : lancé sur le commit `4113112`, donc antérieur au dernier petit correctif qui remplace aussi les appels de Update/Delete. Ne pas l'utiliser comme preuve de validation du HEAD `b1279c2`.
+- Validation CI du HEAD `b1279c2` : à obtenir. Pas de test appareil réel déclaré.
+
+### Prochaines priorités
+1. Obtenir une CI sur le HEAD contenant le découplage des trois opérations CRUD.
+2. Examiner et fiabiliser la coalescence / annulation / cycle de vie de `AutomaticBackupService`.
+3. Finir l'isolation des adaptateurs de fichiers et définir une stratégie sûre de restauration.
+4. Poursuivre C et D, puis effectuer l'audit E. Groupes restent bloqués jusque-là.
+
