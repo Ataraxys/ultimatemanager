@@ -44,7 +44,7 @@ Le code contient des value objects pour adresse, téléphone, coordonnées, comm
 - Aucune relation métier entre contacts.
 - Aucun versionnement de définition.
 - `EntityType` est une chaîne libre.
-- `FieldDefinition.IsRequired` n’est pas appliqué par une validation métier centralisée.
+- Les champs dynamiques ne portent pas de propriété `IsRequired` : leur saisie reste facultative et aucune option « obligatoire / facultatif » n'est exposée.
 
 ## Modèle cible
 
