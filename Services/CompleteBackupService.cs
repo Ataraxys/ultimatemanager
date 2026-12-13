@@ -182,16 +182,6 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         }
     }
 
-    public async Task CreateAndShareAsync(CancellationToken cancellationToken = default)
-    {
-        await CreateAsync(cancellationToken);
-        await Share.Default.RequestAsync(new ShareFileRequest
-        {
-            Title = "Sauvegarde complète UltimateManager",
-            File = new ShareFile(BackupFilePath)
-        });
-    }
-
     public Task<bool> PickAndRestoreAsync(CancellationToken cancellationToken = default) =>
         Task.FromException<bool>(new NotSupportedException(ICompleteBackupService.RestoreUnavailableMessage));
 

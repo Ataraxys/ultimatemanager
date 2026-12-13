@@ -3,6 +3,7 @@ using Plugin.LocalNotification;
 using UltimateManager.Infrastructure.Serialization;
 using UltimateManager.Infrastructure.Persistence;
 using UltimateManager.Infrastructure.Persistence.DynamicForms;
+using UltimateManager.Infrastructure.Backups;
 using UltimateManager.Services;
 using UltimateManager.Application.DynamicForms;
 using UltimateManager.ViewModels;
@@ -28,6 +29,8 @@ namespace UltimateManager
             builder.Services.AddSingleton<ISqliteDatabase>(_ => new SQLiteDatabaseCoordinator(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")));
             builder.Services.AddSingleton<IClientService, SqliteClientService>();
             builder.Services.AddTransient<IClientDetailsPersistenceService, SqliteClientDetailsPersistenceService>();
+            builder.Services.AddSingleton<IClientBackupSnapshotWriter>(_ => new JsonClientBackupSnapshotWriter(
+                Path.Combine(FileSystem.AppDataDirectory, "clients-backup.json")));
             builder.Services.AddSingleton<ClientBackupService>();
             builder.Services.AddSingleton<IClientBackupService>(provider => provider.GetRequiredService<ClientBackupService>());
             builder.Services.AddSingleton<IClientBackupSnapshotService>(provider => provider.GetRequiredService<ClientBackupService>());
@@ -61,6 +64,8 @@ namespace UltimateManager
             builder.Services.AddTransient<ClientsViewModel>();
             builder.Services.AddTransient<AgendaViewModel>();
             builder.Services.AddTransient<MeetingEditorViewModel>();
+            builder.Services.AddTransient<Func<MeetingEditorViewModel>>(provider =>
+                provider.GetRequiredService<MeetingEditorViewModel>);
             builder.Services.AddTransient<ClientDetailsViewModel>();
             builder.Services.AddTransient<ClientEditViewModel>();
             builder.Services.AddTransient<TemplatesViewModel>();

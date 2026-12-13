@@ -20,7 +20,7 @@
 | Projet Presentation séparé | Planifié |
 | Composition dans un projet App dédié | Planifié |
 | Résolution de services sans Service Locator dans toutes les pages | Partiel |
-| Harness SQLite exécutable | Bloqué jusqu'à validation : la dernière CI observée échouait sur les constructeurs ViewModels ; les appels et doubles Application ont été adaptés dans le workspace, sans build ni nouveau run CI vérifié |
+| Harness SQLite exécutable | Bloqué : 79 scénarios déclarés; projet absent de `UltimateManager.slnx`, build ciblé refusé par VS et Test Explorer n'a exécuté aucun scénario |
 | Suite de tests standard intégrée à la solution | Planifié |
 
 ## Domaine et contacts
@@ -73,6 +73,7 @@
 | Métadonnées de synchronisation | Planifié |
 | Sauvegarde JSON legacy | Présent |
 | Sauvegarde ZIP complète | Présent |
+| Partage ZIP séparé de l'adaptateur de sauvegarde | Partiel; `ToolsPage` partage après `CreateAsync`, l'assemblage ZIP reste dans `CompleteBackupService` |
 | Restauration complète sûre et réversible | Partiel; restauration indisponible/protégée dans le parcours actuel |
 | Adaptateur de persistance distante | Planifié |
 | Mode local-only conservé | Présent |
@@ -151,6 +152,20 @@ L'ordre ci-dessous est aligné sur `docs/02-roadmap/ARCHITECTURE-ISOLATION-PLAN.
 Les détails, critères de sortie et preuves attendues sont maintenus dans `ARCHITECTURE-ISOLATION-PLAN.md`.
 
 Aucune fonctionnalité marquée Planifié ou Bloqué ne doit être présentée comme disponible.
+
+
+## Mise à jour locale de reprise — 13/12/2026
+
+- Les pages `AgendaPage`, `ClientDetailsPage` et `ClientEditPage` reçoivent une fabrique typée `Func<MeetingEditorViewModel>` au lieu de résoudre le ViewModel via `IServiceProvider`; `TemplatesPage` reçoit explicitement ses ports/services. `App` reçoit directement `AppShell`, et la propriété `AppShell.Services` a été supprimée.
+- Le scénario d'architecture `TestCleanArchitectureDependencyDirection` vérifie maintenant aussi statiquement l'absence de `IServiceProvider` et `GetRequiredService` dans `App`, `AppShell` et les pages principales ciblées. Cela ne couvre pas toutes les pages et n'a pas été exécuté.
+- `MauiProgram` déclare le delegate factory transient. La résolution/navigation Shell n'a pas été validée à l'exécution.
+- Les initialisations SQLite ont été inventoriées : tables/colonnes et backfills Client, Workspace, DynamicForms et Meeting sont répartis entre leurs services/initialiseurs; le service legacy DynamicForms applique aussi des changements de données et initialise le template système et les blocs Meeting. Aucun runner versionné n'a été introduit, faute de fixtures historiques représentatives et de résultats de tests.
+- Le harness déclare 79 scénarios, dont le round-trip des 13 types dynamiques non-Meeting et des scénarios séparés Meeting, Workspace, sauvegardes et migrations historiques Client/LogicalId. **Nombre réellement exécuté : 0 observé.**
+- Build de la solution en Debug via VS : **PASS**, logs observés : 4 projets réussis, 0 échec; MAUI compilé pour Android, iOS, Mac Catalyst et Windows. Avertissements `MVVMTK0045` présents dans plusieurs ViewModels/pages concernant l'AOT WinRT. Ce build ne comprend pas le harness absent de la solution et ne valide pas Android Release.
+- Harness : **BLOCKED / NOT RUN**. `run_build` sur `Tests/SQLiteCoordinatorHarness/SQLiteCoordinatorHarness.csproj` a renvoyé que le projet n'était pas dans la solution. `run_tests(Project=SQLiteCoordinatorHarness)` a rapporté « Les tests à exécuter sont introuvables » et 0 test exécuté. La solution `UltimateManager.slnx` ne référence que Domain, Application, Infrastructure et MAUI.
+- Tests framework standard, CI, validation manuelle appareil et benchmarks : **NOT RUN / non vérifiés**. Les réponses sans erreur de `get_errors` ne sont pas assimilées à un test ou un build.
+- Les phases A, B, C, D et E restent incomplètes ; ne pas migrer le dernier ViewModel ni retirer le service historique avant le feu vert du harness/CI. Aucun début de Groupes.
+- Complément Phase B : `CreateAndShareAsync` a été retiré de `ICompleteBackupService`/`CompleteBackupService`; `ToolsPage` exécute `CreateAsync()` puis `Share.Default.RequestAsync`. Le partage interactif est donc dans MAUI, mais l'assemblage de l'archive reste dans le service historique. Build Debug de la solution réussi, mais harness non inclus et aucun scénario fonctionnel exécuté.
 
 
 ## Dernier contrôle CI consigné — branche `refactor/architecture-foundation` (13/12/2026)

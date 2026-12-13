@@ -39,12 +39,12 @@ Dernier workflow diagnostiqué : `49040106516`.
 - Stratégie : doubles Application fidèles pour les scénarios mémoire ; véritables `SqliteDynamicFormQueries` et `SqliteDynamicFormCommands` pour les scénarios SQLite avec le même coordinator et Workspace ; injecter explicitement `IClientDetailsPersistenceService`.
 - Le détail du diagnostic a été consigné dans `ARCHITECTURE-ISOLATION-PLAN.md`.
 
-Depuis ce run historique, adaptation locale effectuée dans `Program.cs` : appels Application, doubles mémoire, adaptateurs SQLite partageant le coordinator/Workspace et injection de `IClientDetailsPersistenceService`. Un scénario 78 couvre maintenant `CreateClientWithDraftAsync` (succès, Workspace, remapping/valeur, visibilité inter-Workspace, rollback, rejet d'une répétition et annulation avant écriture). Ces changements n'ont pas été compilés ni exécutés ; aucun des scénarios n'est donc déclaré validé.
+Depuis ce run historique, adaptation locale effectuée dans `Program.cs` : appels Application, doubles mémoire, adaptateurs SQLite partageant le coordinator/Workspace et injection de `IClientDetailsPersistenceService`. Le scénario 78 couvre `CreateClientWithDraftAsync`; le scénario 79 couvre le writer snapshot JSON. Aucun scénario n'est déclaré validé.
 
 ## Prochaine séquence obligatoire
 
-1. Exécuter localement le harness modifié et traiter les erreurs sans réduire les assertions.
-2. Relancer la CI sur le code actuel ; confirmer que les scénarios (maintenant 78) tournent réellement et que les builds concernés passent.
+1. Rendre le harness standalone accessible à une validation Visual Studio (projet non référencé par `UltimateManager.slnx`) sans changer son type en faux test framework; construire puis exécuter réellement ses 79 scénarios.
+2. Relancer la CI sur le code actuel ; confirmer que les scénarios tournent réellement et que les builds concernés passent.
 3. Seulement après preuve verte : migrer `ClientDynamicRecordViewModel` vers les ports Application obligatoires et supprimer les fallbacks legacy après inventaire global.
 4. Supprimer l'enregistrement legacy en DI uniquement quand plus aucun consommateur de production ne l'utilise, puis vérifier les tests/builds.
 5. Réviser architecture cible, état d'implémentation et décisions à partir du code et des résultats observés.
@@ -70,3 +70,17 @@ Depuis ce run historique, adaptation locale effectuée dans `Program.cs` : appel
 - Ne jamais modifier `develop`, merger PR #9 ou changer de branche sans autorisation explicite.
 - Ne jamais utiliser la vraie base SQLite ni des données réelles pour les tests.
 - Ne jamais annoncer une mission terminée sans tests verts et preuves suffisantes.
+
+## Mise à jour de reprise — 13/12/2026
+
+Les changements locaux de composition de la poursuite sont partiels : `App` reçoit `AppShell` directement; `AppShell.Services` n'est plus exposé; `AgendaPage`, `ClientDetailsPage` et `ClientEditPage` reçoivent une factory `Func<MeetingEditorViewModel>`; `TemplatesPage` reçoit directement les dépendances nécessaires. Le scénario architectural existant vérifie statiquement l'absence de `IServiceProvider`/`GetRequiredService` dans ces parcours ciblés. Cela ne démontre ni l'activation des routes Shell ni le build.
+
+État de validation courant : le harness contient 79 scénarios déclarés (le point de reprise antérieur mentionnait 78 avant ajout du scénario snapshot JSON). Aucun scénario, test, build Android Release, test manuel ou CI n'a été exécuté/observé dans cette poursuite. Tout reste NOT RUN. Les retours vides de `get_errors` ne sont pas une preuve de compilation.
+
+Validation Visual Studio effectuée ensuite : build Debug de la solution **PASS**, logs affichent « 4 réussite(s), 0 échec(s) » et sorties MAUI Debug pour Android, iOS, Mac Catalyst et Windows. Plusieurs avertissements `MVVMTK0045` WinRT/AOT ont été consignés. Le harness ciblé n'a pas pu être compilé car il est absent de la solution (`Project ... was not found in the current solution`); Test Explorer a rapporté « Les tests à exécuter sont introuvables », 0 test exécuté. Android Release, CI, tests runtime et appareil restent NOT RUN. `UltimateManager.slnx` référence les projets Domain, Application, Infrastructure et MAUI, mais pas `Tests/SQLiteCoordinatorHarness`.
+
+Les migrations SQLite sont toujours dispersées. Le service `SqliteDynamicFormService` historique effectue également des backfills et crée/complète le template système et les structures Meeting; aucune migration versionnée n'a été ajoutée, car les fixtures historiques représentatives et la validation préalable manquent. Ne pas déplacer ces règles ni modifier le schéma tant que ce prérequis n'est pas satisfait.
+
+Suite obligatoire : exécuter le harness dans Visual Studio, traiter les échecs sans réduire les assertions, puis builds solution et Android Release. Après résultat vert seulement, migrer `ClientDynamicRecordViewModel` vers les ports obligatoires. Continuer séparément l'extraction de `CompleteBackupService`; ne pas déclarer B/C/D/E terminées et ne pas commencer Groupes.
+
+Complément sauvegardes : `ICompleteBackupService` expose maintenant `CreateAsync` sans commande de partage. `ToolsPage` crée puis partage l’archive via `Share.Default`; `AutomaticBackupService` continue à appeler uniquement `CreateAsync`. `CompleteBackupService` conserve toutefois la lecture SQLite, l’assemblage/sérialisation ZIP et la publication temporaire. Appels résiduels à `CreateAndShareAsync` non trouvés. Solution Debug compilée; aucun scénario harness exécuté.

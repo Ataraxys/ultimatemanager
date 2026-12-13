@@ -4,15 +4,12 @@ namespace UltimateManager
 {
     public partial class App : MauiApplication
     {
-        public static IServiceProvider Services { get; private set; } = null!;
-
         private readonly AppShell _appShell;
 
-        public App(IServiceProvider services)
+        public App(AppShell appShell)
         {
             InitializeComponent();
-            Services = services;
-            _appShell = services.GetRequiredService<AppShell>();
+            _appShell = appShell;
         }
 
         protected override Window CreateWindow(IActivationState? activationState)

@@ -1,39 +1,25 @@
 using System.Text.Json;
+using UltimateManager.Application.Backups;
 using UltimateManager.Models;
+using UltimateManager.Infrastructure.Backups;
 
 namespace UltimateManager.Services;
 
 public sealed class ClientBackupService : IClientBackupService, IClientBackupSnapshotService
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
-    {
-        WriteIndented = true
-    };
+    private readonly IClientBackupSnapshotWriter _snapshotWriter;
 
-    public string BackupFilePath => Path.Combine(FileSystem.AppDataDirectory, "clients-backup.json");
+    public ClientBackupService(IClientBackupSnapshotWriter? snapshotWriter = null)
+    {
+        _snapshotWriter = snapshotWriter ?? new JsonClientBackupSnapshotWriter(
+            Path.Combine(FileSystem.AppDataDirectory, "clients-backup.json"));
+    }
+
+    public string BackupFilePath => _snapshotWriter.BackupFilePath;
 
     public async Task RegenerateAsync(IEnumerable<Client> clients, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(clients);
-        var temporaryPath = BackupFilePath + ".tmp";
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(BackupFilePath)!);
-            await using (var stream = File.Create(temporaryPath))
-            {
-                await JsonSerializer.SerializeAsync(stream, clients, SerializerOptions, cancellationToken);
-                await stream.FlushAsync(cancellationToken);
-            }
-
-            File.Move(temporaryPath, BackupFilePath, true);
-        }
-        finally
-        {
-            if (File.Exists(temporaryPath))
-            {
-                File.Delete(temporaryPath);
-            }
-        }
+        await _snapshotWriter.RegenerateAsync(clients, cancellationToken);
     }
 
     public async Task ShareAsync(CancellationToken cancellationToken = default)
@@ -70,6 +56,9 @@ public sealed class ClientBackupService : IClientBackupService, IClientBackupSna
         }
 
         await using var stream = await file.OpenReadAsync();
-        return await JsonSerializer.DeserializeAsync<List<Client>>(stream, SerializerOptions, cancellationToken) ?? [];
+        return await JsonSerializer.DeserializeAsync<List<Client>>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web)
+        {
+            WriteIndented = true
+        }, cancellationToken) ?? [];
     }
 }

@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
+using UltimateManager.Application.Meetings;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
 using UltimateManager.ViewModels;
@@ -8,12 +8,22 @@ namespace UltimateManager.Views;
 public partial class ClientEditPage : ContentPage, IQueryAttributable
 {
     private readonly ClientEditViewModel _viewModel;
+    private readonly Func<MeetingEditorViewModel> _createMeetingEditorViewModel;
+    private readonly IClientService _clientService;
+    private readonly IAutomaticBackupService _automaticBackupService;
     private bool _hasClientQuery;
 
-    public ClientEditPage()
+    public ClientEditPage(
+        ClientEditViewModel viewModel,
+        IClientService clientService,
+        IAutomaticBackupService automaticBackupService,
+        Func<MeetingEditorViewModel> createMeetingEditorViewModel)
     {
         InitializeComponent();
-        _viewModel = App.Services.GetRequiredService<ClientEditViewModel>();
+        _viewModel = viewModel;
+        _clientService = clientService;
+        _automaticBackupService = automaticBackupService;
+        _createMeetingEditorViewModel = createMeetingEditorViewModel;
         BindingContext = _viewModel;
         _viewModel.Load(null);
     }
@@ -54,8 +64,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
             }
 
-            var clientService = App.Services.GetRequiredService<IClientService>();
-            var client = await clientService.GetByIdAsync(id);
+            var client = await _clientService.GetByIdAsync(id);
             _viewModel.Load(client, structureEditing);
             await _viewModel.LoadTemplateSelectionAsync(id);
         }
@@ -369,7 +378,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         try
         {
-            var viewModel = App.Services.GetRequiredService<MeetingEditorViewModel>();
+            var viewModel = _createMeetingEditorViewModel();
             var page = new MeetingEditorPage(viewModel, () => _viewModel.RefreshMeetingsAsync());
             await viewModel.LoadAsync(meetingId, _viewModel.ClientId);
             await Navigation.PushModalAsync(new NavigationPage(page));
@@ -431,7 +440,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 }
             }
 
-            await App.Services.GetRequiredService<IAutomaticBackupService>().SaveAfterChangeAsync();
+            await _automaticBackupService.SaveAfterChangeAsync();
 
             if (isNewClient)
             {

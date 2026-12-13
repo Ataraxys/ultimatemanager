@@ -1,4 +1,6 @@
-using Microsoft.Extensions.DependencyInjection;
+using UltimateManager.Application.Clients;
+using UltimateManager.Application.DynamicForms;
+using UltimateManager.Application.Backups;
 using UltimateManager.Models.DynamicForms;
 using UltimateManager.Services;
 using UltimateManager.ViewModels;
@@ -8,11 +10,21 @@ namespace UltimateManager.Views;
 public partial class TemplatesPage : ContentPage
 {
     private readonly TemplatesViewModel _viewModel;
+    private readonly IClientService _clientService;
+    private readonly IDynamicFormCommands _formCommands;
+    private readonly IAutomaticBackupService _backupService;
 
-    public TemplatesPage(TemplatesViewModel viewModel)
+    public TemplatesPage(
+        TemplatesViewModel viewModel,
+        IClientService clientService,
+        IDynamicFormCommands formCommands,
+        IAutomaticBackupService backupService)
     {
         InitializeComponent();
         _viewModel = viewModel;
+        _clientService = clientService;
+        _formCommands = formCommands;
+        _backupService = backupService;
         BindingContext = viewModel;
         _viewModel.AddRequested += OnAddRequested;
         _viewModel.TemplateSelected += OnTemplateSelected;
@@ -62,9 +74,9 @@ public partial class TemplatesPage : ContentPage
 
         var page = new TemplateClientSelectionPage(
             template,
-            App.Services.GetRequiredService<IClientService>(),
-            App.Services.GetRequiredService<IDynamicFormService>(),
-            App.Services.GetRequiredService<IAutomaticBackupService>());
+            _clientService,
+            _formCommands,
+            _backupService);
         await Navigation.PushModalAsync(new NavigationPage(page));
     }
 

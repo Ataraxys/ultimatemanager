@@ -9,7 +9,5 @@ public interface ICompleteBackupService
 
     Task CreateAsync(CancellationToken cancellationToken = default);
 
-    Task CreateAndShareAsync(CancellationToken cancellationToken = default);
-
     Task<bool> PickAndRestoreAsync(CancellationToken cancellationToken = default);
 }

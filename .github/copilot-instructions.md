@@ -63,7 +63,6 @@ Ces règles s'appliquent à toute intervention dans ce dépôt. En cas de contra
 - Enregistrer aussi une copie du rapport dans `docs/ai-handoff/inbox/` avec un nom unique daté si la mission l'autorise et que le workspace permet de modifier ce fichier. Ne jamais inventer un SHA ou prétendre qu'un rapport a été publié/commité.
 - Toute décision architecturale durable doit être reportée dans `docs/01-architecture/DECISIONS.md` et les documents impactés.
 
-
 ## 9. Exécution autonome de bout en bout (prioritaire pour les missions d'implémentation)
 - L'agent principal `.github/agents/ultimatemanager-orchestrator.agent.md` est un agent d'exécution, pas un simple routeur. Pour une demande « exécute le plan complet », il doit modifier le code, lancer les validations disponibles, corriger les échecs et enchaîner les phases autorisées sans demander « continue » entre chaque phase.
 - Ne jamais répondre uniquement par un plan lorsqu'une implémentation est explicitement demandée. Le plan est préparé en interne puis exécuté.

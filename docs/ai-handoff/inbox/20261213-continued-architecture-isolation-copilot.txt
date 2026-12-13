@@ -1,0 +1,81 @@
+RAPPORT AGENT — Poursuite de l’isolation architecturale — Copilot
+
+1. STATUT
+- Statut : PARTIAL / BLOCKED sur les validations requises.
+- Résumé factuel : reprise des phases A à E. Changements de composition MAUI ciblés et de contrôle architectural présents; partage interactif ZIP séparé de l'adaptateur de sauvegarde; inventaire SQLite revu; build Debug de la solution réussi. Le harness standalone n'a pas été compilé/exécuté; Test Explorer a lancé zéro test.
+- Critères de sortie atteints : aucun critère de phase A–E déclaré atteint.
+- Décision ou arbitrage requis : lancer le harness et les builds dans Visual Studio; préserver le gate avant migration du dernier ViewModel.
+
+2. OBJECTIF ET PÉRIMÈTRE
+- Demande : continuer la mission autorisée d’isolation A–E, sans démarrer Groupes.
+- Objectif observable : réduire les résolutions de services depuis pages/App, séparer le partage ZIP du service de création, inspecter les frontières et l’initialisation SQLite, mettre à jour le handoff avec preuves exactes.
+- Périmètre autorisé : composition MAUI ciblée, contrôle architectural du harness, état documentaire et rapport.
+- Périmètre exclu : opérations Git, terminal, migration SQLite sans fixtures/validation, début du module Groupes.
+- Écarts par rapport à la demande : A–E non achevées; validations non exécutées.
+
+3. FAITS ET DIAGNOSTIC
+- Faits vérifiés dans le code : App injecte maintenant AppShell directement. AppShell.Services supprimé. AgendaPage, ClientDetailsPage et ClientEditPage reçoivent Func<MeetingEditorViewModel>; TemplatesPage reçoit IClientService, IDynamicFormCommands et IAutomaticBackupService directement. MauiProgram enregistre la factory transient. TestCleanArchitectureDependencyDirection contient un contrôle statique de IServiceProvider/GetRequiredService dans ces fichiers ciblés. ICompleteBackupService n'expose plus CreateAndShareAsync; ToolsPage appelle CreateAsync puis Share.Default; AutomaticBackupService continue à appeler uniquement CreateAsync. La recherche ne trouve plus CreateAndShareAsync. La solution .slnx ne référence pas Tests/SQLiteCoordinatorHarness.
+- Les initialiseurs SQLite sont répartis : SqliteClientService effectue ALTER/backfill Client; LocalWorkspaceContext ajoute DefaultTemplateId et garantit un Workspace local; SqliteDynamicFormSchemaInitializer crée tables et colonnes DynamicForms; SqliteMeetingService crée sa table; CompleteBackupService ajoute des tables d’initialisation. Le service legacy SqliteDynamicFormService effectue également backfills/initialisation de templates et blocs système Meeting.
+- Le harness déclare 79 scénarios, dont le round-trip des 13 types dynamiques non-Meeting et des scénarios distincts Workspace, rendez-vous, sauvegarde et migrations Client/LogicalId.
+- Hypothèses non vérifiées : résolution DI et activation/navigation Shell après changement de signatures.
+- Documentation corrigée ou signalée comme obsolète : IMPLEMENTATION_STATUS.md, ARCHITECTURE-ISOLATION-PLAN.md et SESSION_STATE.md actualisés au sujet du décompte et de l’absence de preuves.
+
+4. FICHIERS
+- Créés : docs/ai-handoff/inbox/20261213-continued-architecture-isolation-copilot.txt.
+- Modifiés : App.xaml.cs, AppShell.xaml.cs, MauiProgram.cs, Views/AgendaPage.xaml.cs, Views/ClientDetailsPage.xaml.cs, Views/ClientEditPage.xaml.cs, Views/TemplatesPage.xaml.cs, Views/ToolsPage.xaml.cs, Services/ICompleteBackupService.cs, Services/CompleteBackupService.cs, Tests/SQLiteCoordinatorHarness/Program.cs, docs/02-roadmap/ARCHITECTURE-ISOLATION-PLAN.md, docs/02-roadmap/IMPLEMENTATION_STATUS.md, docs/ai-handoff/SESSION_STATE.md.
+- Supprimés : aucun.
+- Importants inspectés mais non modifiés : Services/SqliteDynamicFormService.cs, CompleteBackupService.cs, SqliteClientService.cs, LocalWorkspaceContext.cs, SqliteDynamicFormSchemaInitializer.cs, SqliteMeetingService.cs, tests de migration et de frontières.
+
+5. DÉCISIONS ET ARCHITECTURE
+- Décisions prises dans le périmètre autorisé : injection explicite/factory typée au lieu d’un IServiceProvider dans les parcours ciblés; création ZIP non interactive conservée dans le service et partage déplacé à ToolsPage; aucune migration versionnée généralisée ajoutée.
+- Justifications / compromis : les initialisations historiques comportent aussi des transformations de données et la création de structures métier; absence de fixtures historiques représentatives et aucune possibilité de validation observée ici. Centraliser maintenant pourrait changer le comportement ou perdre des données.
+- Compatibilité avec Domain / Application / Infrastructure / MAUI : les pages consomment des ports Application; MAUI demeure composition root.
+- Adaptateurs locaux/distants et identité Workspace : aucun changement.
+- Alternatives écartées : supprimer/migrer le service legacy avant harness vert; inventer un nouveau runner/schema version sans fixtures.
+- Décisions laissées ouvertes : stratégie complète de migrations versionnées après fixtures et tests; extraction du snapshot/assemblage ZIP et des accès fichiers/SQLite depuis CompleteBackupService.
+
+6. TESTS ET VÉRIFICATIONS
+- Build ciblé du harness : BLOCKED, `run_build` sur `Tests/SQLiteCoordinatorHarness/SQLiteCoordinatorHarness.csproj` répond « Project ... was not found in the current solution ».
+- Test Explorer ciblé : `run_tests(Project=SQLiteCoordinatorHarness)` — 0 test exécuté; sortie « Les tests à exécuter sont introuvables ».
+- Build solution Debug : PASS, logs Visual Studio « Build : 4 réussite(s), 0 échec(s) »; Domain, Application, Infrastructure et MAUI compilés. MAUI Debug a produit des sorties Android, iOS, Mac Catalyst et Windows. Avertissements `MVVMTK0045` liés à l'AOT WinRT observés dans AgendaViewModel, ClientDetailsViewModel, ClientEditViewModel et TemplateClientSelectionPage.
+- Environnement : Visual Studio Community 2026 indiqué par le contexte utilisateur; aucune exécution Test Explorer observée.
+- Résultat du harness : BLOCKED/NOT RUN; 0 scénario exécuté observé (79 déclarés dans le code).
+- Contrôle architectural statique : modifié mais NOT RUN.
+- Vérification de références CreateAndShareAsync : aucune référence restante trouvée (analyse statique, pas un test runtime).
+- Analyse d’erreurs IDE via get_errors : retour sans contenu; ce n’est ni un build ni une preuve PASS.
+- CI : NOT RUN / non consultée. Android Release : NOT RUN.
+- Test manuel appareil et benchmark : NOT RUN.
+
+7. BUILD
+- Commande : build solution intégré Visual Studio, Debug Any CPU (aucune commande shell).
+- Résultat : PASS, 4 projets réussis, 0 échec.
+- Warnings / erreurs : avertissements `MVVMTK0045` WinRT/AOT signalés, notamment dans les ViewModels Agenda/Contacts et la page de sélection de template; aucun échec de build rapporté.
+- Preuve : logs Build Visual Studio ont listé les DLL Domain/Application/Infrastructure et les sorties MAUI Debug Android/iOS/Mac Catalyst/Windows, puis `Build : 4 réussite(s), 0 échec(s)`.
+
+8. RISQUES ET IMPACTS
+- Régressions potentielles : factory DI, activation AppShell et routes Shell non exercées après changement des constructeurs.
+- Données / Workspace / SQLite / fichiers : pas de changement de schéma dans cette tranche. Les migrations sont toujours dispersées.
+- Schéma / migration / sauvegarde / rollback : extraction complète de CompleteBackupService non réalisée; lecture DB, assemblage ZIP et fichiers restent dans le service; partage déplacé vers MAUI; aucune restauration activée.
+- Sécurité / autorisations : aucun backend ou module Groupes créé.
+- Gravité, probabilité et atténuation : risque de composition modéré, à réduire par le build MAUI et validation navigation ciblée; risque données évité en ne déplaçant pas les migrations sans preuves.
+
+9. LIMITES ET NON-RÉALISÉ
+- Travail volontairement non réalisé : migration de ClientDynamicRecordViewModel, retrait de IDynamicFormService/SqliteDynamicFormService, extraction snapshot/assemblage ZIP complet, runner versionné, projet Presentation, Groupes.
+- Blocages : le gate exige un harness/CI verts avant évolution de Phase A; harness absent de la solution et non découvert par Test Explorer. Aucun terminal utilisé.
+- Hypothèses à vérifier : DI factory et navigation; compile complète du harness et app.
+- Décisions requises : aucune nouvelle décision produit; validation de l’utilisateur à effectuer dans Visual Studio.
+
+10. LIVRAISON ET SUITE
+- Branche : refactor/architecture-foundation fournie par contexte utilisateur, non vérifiée indépendamment.
+- Commit SHA : NOT AVAILABLE.
+- Rapport enregistré dans inbox : docs/ai-handoff/inbox/20261213-continued-architecture-isolation-copilot.txt.
+- Prochaine étape recommandée : ouvrir le projet standalone `Tests/SQLiteCoordinatorHarness/SQLiteCoordinatorHarness.csproj` dans Visual Studio et le définir comme projet de démarrage pour exécuter ses scénarios, sans terminal; corriger les échecs sans réduire les assertions. Puis valider Android Release et CI. Après résultat vert seulement, poursuivre la migration du dernier ViewModel.
+- Prérequis / approbation explicite : aucune approbation métier nouvelle; exécution des validations requise avant la migration conditionnée.
+
+## Addendum de poursuite — séparation du partage ZIP
+
+- Changement additionnel après le rapport initial : `CreateAndShareAsync` retiré du contrat/adaptateur; `ToolsPage` exécute `CreateAsync` puis `Share.Default.RequestAsync`; la création automatique reste non interactive.
+- Recherche statique : aucun appel `CreateAndShareAsync` restant.
+- Build solution Debug : PASS, 4 projets réussis et 0 échec; les sources MAUI ont été compilées pour Android/iOS/Mac Catalyst/Windows en configuration Debug. Avertissements MVVMTK0045 présents.
+- Harness ciblé : BLOCKED, le build tool indique que le projet n’est pas inclus dans la solution; Test Explorer n’a trouvé aucun cas et a exécuté 0 test. Les 79 scénarios restent non exécutés.
+- Android Release, CI et validation runtime : NOT RUN.

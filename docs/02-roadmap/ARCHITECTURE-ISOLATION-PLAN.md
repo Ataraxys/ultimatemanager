@@ -9,6 +9,12 @@ Dernière mise à jour documentaire : voir le HEAD actuel de la branche ; ne pas
 
 > Ce document est le point de reprise commun pour ChatGPT, Copilot et les agents. Il prime sur les anciennes listes de tâches lorsqu'elles décrivent un état antérieur. Mettre à jour ce fichier à chaque tranche significative, sans déclarer une étape terminée avant preuve dans le code et tests.
 
+> État local de la poursuite en cours : les changements de composition MAUI listés dans la mise à jour de session du 13/12/2026 sont présents dans le workspace, mais aucune compilation ni exécution du harness n'a été observée. Ils ne constituent donc pas une validation des phases C/E.
+
+> Complément Phase B : le partage interactif de l'archive ZIP a été déplacé de `CompleteBackupService` vers `ToolsPage`; le service conserve encore la lecture SQLite, la construction/sérialisation ZIP et les accès fichiers. Le changement n'a pas été compilé ni testé.
+
+> Validation Visual Studio de reprise : build solution Debug PASS (4 projets réussis, 0 échec; MAUI Debug compilé Android/iOS/Mac Catalyst/Windows). Le harness reste non compilé/non exécuté : il n'est pas référencé par `UltimateManager.slnx`; build ciblé refusé « Project ... was not found in the current solution » et Test Explorer a trouvé 0 test. Android Release, CI et tests runtime restent NOT RUN.
+
 ## 1. Objectif et règles non négociables
 
 Terminer la séparation des responsabilités et la sécurisation des données avant de commencer l'implémentation des Activités et Groupes.
@@ -57,6 +63,7 @@ Les scénarios de défaillance de fermeture/libération SQLite qui nécessitent 
 - `ClientDynamicRecordViewModel` est désormais le dernier ViewModel de production identifié qui dépend encore de `IDynamicFormService` ; il possède des ports Application optionnels et plusieurs fallbacks legacy. Le migrer après adaptation du harness.
 - `SqliteDynamicFormService` reste un service historique volumineux enregistré dans `MauiProgram`. Ne retirer son enregistrement/service qu'après migration de `ClientDynamicRecordViewModel`, recherche globale des consommateurs et CI verte.
 - Le service de sauvegarde complète et la frontière snapshots / accès fichiers / partage MAUI restent à isoler.
+- Le partage interactif de l'archive ZIP est maintenant côté `ToolsPage`; l'assemblage et la publication du fichier ZIP restent dans `CompleteBackupService`, qui dépend encore de SQLite et MAUI.
 - Extraction d'un projet Presentation et clarification de la composition MAUI restent à faire ; supprimer progressivement les accès Service Locator / `App.Services`.
 - Les migrations SQLite ne sont pas encore centralisées dans un mécanisme entièrement versionné et journalisé.
 - La validation des types d'objets dynamiques, les cycles de vie SQLite, les contacts et l'agenda doit être consolidée ; ne pas annoncer les scénarios du harness tant que le projet ne compile pas.
@@ -73,7 +80,7 @@ Les scénarios de défaillance de fermeture/libération SQLite qui nécessitent 
 3. **Adapté dans le workspace** : les 13 appels de constructeurs concernés (3 `ClientEditViewModel`, 10 `ClientDetailsViewModel`) utilisent les contrats actuels et injectent la persistance des détails lorsqu'elle est requise.
 4. Les assertions métier existantes ont été conservées ; les compteurs des scénarios mémoire portent maintenant sur le double Application. Validation de ces assertions encore en attente d'exécution.
 5. Ajouter/compléter les tests Application dédiés à `CreateClientWithDraftAsync` : succès, Workspace, remapping, valeurs, rollback, répétition et annulation. **Scénario ajouté localement ; exécution en attente.**
-6. **À faire avant toute migration de production suivante** : lancer le harness et CI et attendre le résultat. Un échec de compilation signifie que les scénarios n'ont pas tourné.
+6. **À faire avant toute migration de production suivante** : lancer le harness et CI et attendre le résultat. Un échec de compilation signifie que les scénarios n'ont pas tourné. État de reprise : harness BLOCKED/NOT RUN dans l'intégration VS actuelle (absent de la solution; 0 scénario exécuté); 79 scénarios sont déclarés dans le tableau du harness.
 7. Corriger les erreurs fonctionnelles révélées par l'exécution sans supprimer/réduire les assertions.
 8. **Après succès prouvé du harness/CI uniquement** : migrer `ClientDynamicRecordViewModel` vers des ports Application obligatoires et supprimer tous ses fallbacks vers `IDynamicFormService`.
 9. Vérifier par recherche globale qu'aucun ViewModel/service de production n'utilise encore `IDynamicFormService`. Retirer l'enregistrement DI et le service historique seulement après cette preuve.
@@ -88,6 +95,8 @@ Critère de sortie A : aucun ViewModel de production ne dépend de `IDynamicForm
 4. Garder les dialogues, sélecteurs de fichiers, partage et chemins plateforme dans l'hôte MAUI / adaptateurs plateforme.
 5. Garantir cohérence Workspace, snapshot immuable, nettoyage des fichiers temporaires et échec fermé en cas de restauration risquée.
 6. Ajouter des tests de sauvegarde, restauration autorisée, erreurs et nettoyage. Ne pas réactiver une restauration destructive non sécurisée.
+
+Avancement local : `CompleteBackupService.CreateAndShareAsync` a été retiré du contrat et de l'adaptateur; `ToolsPage` appelle maintenant `CreateAsync`, puis le partage MAUI. `AutomaticBackupService` continue d'utiliser `CreateAsync`. Les appels résiduels à `CreateAndShareAsync` n'ont pas été trouvés. Le build solution Debug a réussi, mais le harness autonome n'est pas dans la solution et n'a pas été compilé ni exécuté; l'assemblage ZIP et les accès fichiers/SQLite restent dans le service historique.
 
 Critère de sortie B : sauvegardes testables sans interface MAUI, frontières fichiers/plateforme explicites et aucun risque de mélanger les Workspaces.
 

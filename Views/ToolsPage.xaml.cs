@@ -50,7 +50,12 @@ public partial class ToolsPage : ContentPage
     {
         try
         {
-            await _completeBackupService.CreateAndShareAsync();
+            await _completeBackupService.CreateAsync();
+            await Share.Default.RequestAsync(new ShareFileRequest
+            {
+                Title = "Sauvegarde complète UltimateManager",
+                File = new ShareFile(_completeBackupService.BackupFilePath)
+            });
         }
         catch (Exception exception)
         {

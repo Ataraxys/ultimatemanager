@@ -1,17 +1,12 @@
 ﻿using UltimateManager.Views;
-using Microsoft.Extensions.DependencyInjection;
-using UltimateManager.Services;
 
 namespace UltimateManager
 {
     public partial class AppShell : Shell
     {
-        public IServiceProvider Services { get; }
-
-        public AppShell(ClientsPage clientsPage, AgendaPage agendaPage, IServiceProvider services)
+        public AppShell(ClientsPage clientsPage, AgendaPage agendaPage)
         {
             InitializeComponent();
-            Services = services;
             Routing.RegisterRoute("MeetingEditorPage", typeof(MeetingEditorPage));
             Routing.RegisterRoute("ClientDetailsPage", typeof(ClientDetailsPage));
             Routing.RegisterRoute("ClientEditPage", typeof(ClientEditPage));

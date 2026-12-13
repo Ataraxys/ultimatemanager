@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using UltimateManager.Application.DynamicForms;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
-using UltimateManager.Services;
+using UltimateManager.Application.Clients;
+using UltimateManager.Application.Backups;
 
 namespace UltimateManager.Views;
 
@@ -10,7 +12,7 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
 {
     private readonly EntityTemplate _template;
     private readonly IClientService _clientService;
-    private readonly IDynamicFormService _formService;
+    private readonly IDynamicFormCommands _formCommands;
     private readonly IAutomaticBackupService _backupService;
     private readonly ObservableCollection<SelectableClient> _allClients = [];
     private readonly ObservableCollection<SelectableClient> _visibleClients = [];
@@ -19,12 +21,12 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
     public TemplateClientSelectionPage(
         EntityTemplate template,
         IClientService clientService,
-        IDynamicFormService formService,
+        IDynamicFormCommands formCommands,
         IAutomaticBackupService backupService)
     {
         _template = template;
         _clientService = clientService;
-        _formService = formService;
+        _formCommands = formCommands;
         _backupService = backupService;
         Title = "Choisir les contacts";
 
@@ -116,7 +118,7 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
 
         try
         {
-            var count = await _formService.ApplyTemplateToClientsAsync(_template.Id, selectedIds);
+            var count = await _formCommands.ApplyTemplateToClientsAsync(_template.Id, selectedIds);
             if (count > 0) await _backupService.SaveAfterChangeAsync();
             await DisplayAlertAsync("Application terminée", $"Le modèle a été appliqué à {count} contact(s).", "OK");
             await Navigation.PopModalAsync();

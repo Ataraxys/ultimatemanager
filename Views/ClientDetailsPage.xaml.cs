@@ -1,20 +1,27 @@
 using UltimateManager.Models.DynamicForms;
 using UltimateManager.ViewModels;
-using Microsoft.Extensions.DependencyInjection;
+using UltimateManager.Application.Meetings;
 
 namespace UltimateManager.Views;
 
 public partial class ClientDetailsPage : ContentPage, IQueryAttributable
 {
     private readonly ClientDetailsViewModel _viewModel;
+    private readonly Func<MeetingEditorViewModel> _createMeetingEditorViewModel;
+    private readonly IClientService _clientService;
     private Guid _clientId;
     private Guid _loadedClientId;
     private bool _reloadOnAppearing;
 
-    public ClientDetailsPage()
+    public ClientDetailsPage(
+        ClientDetailsViewModel viewModel,
+        IClientService clientService,
+        Func<MeetingEditorViewModel> createMeetingEditorViewModel)
     {
         InitializeComponent();
-        _viewModel = App.Services.GetRequiredService<ClientDetailsViewModel>();
+        _viewModel = viewModel;
+        _clientService = clientService;
+        _createMeetingEditorViewModel = createMeetingEditorViewModel;
         BindingContext = _viewModel;
     }
 
@@ -217,7 +224,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
     {
         try
         {
-            var viewModel = App.Services.GetRequiredService<MeetingEditorViewModel>();
+            var viewModel = _createMeetingEditorViewModel();
             var page = new MeetingEditorPage(viewModel, () => _viewModel.RefreshMeetingsAsync());
             await viewModel.LoadAsync(meetingId, _clientId);
             await Navigation.PushModalAsync(new NavigationPage(page));
@@ -236,8 +243,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
             return;
         }
 
-        var service = App.Services.GetRequiredService<IClientService>();
-        await service.DeleteAsync(_clientId);
+        await _clientService.DeleteAsync(_clientId);
         await Shell.Current.GoToAsync("..");
     }
 }

@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
+using UltimateManager.Application.Meetings;
 using UltimateManager.Models;
 using UltimateManager.ViewModels;
 
@@ -7,13 +7,13 @@ namespace UltimateManager.Views;
 public partial class AgendaPage : ContentPage
 {
     private readonly AgendaViewModel _viewModel;
-    private readonly IServiceProvider _services;
+    private readonly Func<MeetingEditorViewModel> _createMeetingEditorViewModel;
 
-    public AgendaPage(AgendaViewModel viewModel, IServiceProvider services)
+    public AgendaPage(AgendaViewModel viewModel, Func<MeetingEditorViewModel> createMeetingEditorViewModel)
     {
         InitializeComponent();
         _viewModel = viewModel;
-        _services = services;
+        _createMeetingEditorViewModel = createMeetingEditorViewModel;
         BindingContext = viewModel;
     }
 
@@ -65,7 +65,7 @@ public partial class AgendaPage : ContentPage
     {
         try
         {
-            var viewModel = _services.GetRequiredService<MeetingEditorViewModel>();
+            var viewModel = _createMeetingEditorViewModel();
             var page = new MeetingEditorPage(viewModel, () => RefreshAgendaAsync());
             await viewModel.LoadAsync(meetingId);
             await Navigation.PushModalAsync(new NavigationPage(page));

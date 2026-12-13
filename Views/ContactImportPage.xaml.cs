@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using UltimateManager.Application.DynamicForms;
 using UltimateManager.Domain.ValueObjects;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
@@ -10,7 +11,8 @@ public partial class ContactImportPage : ContentPage
 {
     private readonly IContactImporter _importer;
     private readonly IClientService _clientService;
-    private readonly IDynamicFormService _dynamicFormService;
+    private readonly IDynamicFormQueries _dynamicFormQueries;
+    private readonly IDynamicFormCommands _dynamicFormCommands;
     private readonly IDynamicFieldValueSerializer _serializer;
     private readonly IAutomaticBackupService _automaticBackupService;
 
@@ -33,14 +35,16 @@ public partial class ContactImportPage : ContentPage
     public ContactImportPage(
         IContactImporter importer,
         IClientService clientService,
-        IDynamicFormService dynamicFormService,
+        IDynamicFormQueries dynamicFormQueries,
+        IDynamicFormCommands dynamicFormCommands,
         IDynamicFieldValueSerializer serializer,
         IAutomaticBackupService automaticBackupService)
     {
         InitializeComponent();
         _importer = importer;
         _clientService = clientService;
-        _dynamicFormService = dynamicFormService;
+        _dynamicFormQueries = dynamicFormQueries;
+        _dynamicFormCommands = dynamicFormCommands;
         _serializer = serializer;
         _automaticBackupService = automaticBackupService;
         BindingContext = this;
@@ -53,9 +57,20 @@ public partial class ContactImportPage : ContentPage
         {
             if (!_templatesLoaded)
             {
-                var templates = await _dynamicFormService.GetTemplatesAsync();
-                foreach (var template in templates.Where(item => string.Equals(item.Template.EntityType, "Client", StringComparison.OrdinalIgnoreCase)))
-                    AvailableTemplates.Add(template.Template);
+                var templates = await _dynamicFormQueries.GetTemplatesAsync();
+                foreach (var template in templates.Where(item => string.Equals(item.EntityType, "Client", StringComparison.OrdinalIgnoreCase)))
+                {
+                    AvailableTemplates.Add(new EntityTemplate
+                    {
+                        Id = template.Id,
+                        WorkspaceId = template.WorkspaceId,
+                        Name = template.Name,
+                        EntityType = template.EntityType,
+                        OwnerClientId = template.OwnerClientId,
+                        IsSystem = template.IsSystem,
+                        IsReusable = template.IsReusable
+                    });
+                }
                 SelectedTemplate = AvailableTemplates.FirstOrDefault(template => template.IsSystem) ?? AvailableTemplates.FirstOrDefault();
                 _templatesLoaded = true;
             }
@@ -112,7 +127,7 @@ public partial class ContactImportPage : ContentPage
             var existingClients = await _clientService.GetAllAsync();
             var selectedTemplate = SelectedTemplate is null
                 ? throw new InvalidOperationException("Sélectionnez un modèle de fiche avant l’importation.")
-                : await _dynamicFormService.GetTemplateAsync(SelectedTemplate.Id)
+                : await _dynamicFormQueries.GetTemplateAsync(SelectedTemplate.Id)
                     ?? throw new InvalidOperationException("Le modèle sélectionné n’est plus disponible.");
             var importedCount = 0;
 
@@ -121,9 +136,18 @@ public partial class ContactImportPage : ContentPage
                 var duplicate = FindDuplicate(existingClients, importedClient);
                 if (duplicate is null)
                 {
-                    var draft = selectedTemplate;
+                    var draftBlocks = selectedTemplate.Blocks.Select(block => new DynamicDraftBlockInput(
+                        block.Name,
+                        block.DisplayOrder,
+                        block.Fields.Select(field => new DynamicDraftFieldInput(
+                            field.Id,
+                            field.LogicalId,
+                            field.Label,
+                            field.FieldType,
+                            field.DisplayOrder,
+                            field.OptionsJson)).ToArray())).ToArray();
                     var values = new Dictionary<Guid, string>();
-                    var fields = draft.Blocks.SelectMany(block => block.Fields).ToList();
+                    var fields = selectedTemplate.Blocks.SelectMany(block => block.Fields).ToList();
                     var addressField = fields.FirstOrDefault(field => field.FieldType == FieldType.Address);
                     if (addressField is not null)
                         values[addressField.Id] = _serializer.Serialize(new AddressValue { Address = BuildAddress(importedClient) });
@@ -134,10 +158,7 @@ public partial class ContactImportPage : ContentPage
                     if (emailField is not null && !string.IsNullOrWhiteSpace(importedClient.Email))
                         values[emailField.Id] = _serializer.Serialize(new TextValue { Text = importedClient.Email });
 
-                    await _dynamicFormService.CreateClientWithDraftAsync(
-                        importedClient,
-                        draft,
-                        values);
+                    await _dynamicFormCommands.CreateClientWithDraftAsync(importedClient, draftBlocks, values);
                     existingClients = existingClients.Append(importedClient).ToList();
                     importedCount++;
                     continue;

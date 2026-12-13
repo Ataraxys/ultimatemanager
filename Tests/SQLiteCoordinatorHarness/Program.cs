@@ -2,6 +2,7 @@ using SQLitePCL;
 using System.Text.Json;
 using System.IO.Compression;
 using UltimateManager.Application.DynamicForms;
+using UltimateManager.Domain.Clients;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
 using UltimateManager.SQLiteCoordinatorHarness;
@@ -88,7 +89,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("75_APPLICATION_DYNAMIC_RECORD_LIFECYCLE_IDEMPOTENT_AND_WORKSPACE_SCOPED", TestApplicationDynamicRecordLifecycleAsync),
     ("76_APPLICATION_TEMPLATE_DELETE_SAFE_AND_WORKSPACE_SCOPED", TestApplicationTemplateDeleteAsync),
     ("77_APPLICATION_TEMPLATE_PROPAGATION_PRESERVES_VALUES_AND_CREATES_MISSING_RECORDS", TestApplicationTemplatePropagationAsync),
-    ("78_APPLICATION_CLIENT_DRAFT_CREATE_ATOMIC_WORKSPACE_REMAP_AND_ROLLBACK", TestApplicationClientDraftCreationAsync)
+    ("78_APPLICATION_CLIENT_DRAFT_CREATE_ATOMIC_WORKSPACE_REMAP_AND_ROLLBACK", TestApplicationClientDraftCreationAsync),
+    ("79_INFRASTRUCTURE_CLIENT_SNAPSHOT_JSON_ROUNDTRIP_ATOMIC_REPLACE_AND_CANCEL", TestClientSnapshotWriterAsync)
 };
 
 var failed = 0;
@@ -2692,6 +2694,18 @@ static Task TestCleanArchitectureDependencyDirection()
     Assert(presentationFiles.All(path => !File.ReadAllText(path).Contains("UltimateManager.Infrastructure", StringComparison.Ordinal) &&
                                          !File.ReadAllText(path).Contains("using SQLite", StringComparison.Ordinal)),
         "Views/ViewModels ne doivent pas dépendre directement d'Infrastructure ou de SQLite.");
+    var compositionFiles = new[]
+    {
+        Path.Combine(root, "App.xaml.cs"),
+        Path.Combine(root, "AppShell.xaml.cs"),
+        Path.Combine(root, "Views", "AgendaPage.xaml.cs"),
+        Path.Combine(root, "Views", "ClientDetailsPage.xaml.cs"),
+        Path.Combine(root, "Views", "ClientEditPage.xaml.cs"),
+        Path.Combine(root, "Views", "TemplatesPage.xaml.cs")
+    };
+    Assert(compositionFiles.All(path => !File.ReadAllText(path).Contains("IServiceProvider", StringComparison.Ordinal) &&
+                                        !File.ReadAllText(path).Contains("GetRequiredService", StringComparison.Ordinal)),
+        "Les parcours principaux de composition et de navigation ne doivent pas résoudre des services indirectement.");
     return Task.CompletedTask;
 }
 
@@ -3516,6 +3530,64 @@ static void Assert(bool condition, string message)
     if (!condition)
     {
         throw new InvalidOperationException(message);
+    }
+}
+
+static async Task TestClientSnapshotWriterAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var backupPath = Path.Combine(root, "clients-backup.json");
+    try
+    {
+        var writer = new UltimateManager.Infrastructure.Backups.JsonClientBackupSnapshotWriter(backupPath);
+        var workspaceId = Guid.NewGuid();
+        var firstClient = new Client
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = workspaceId,
+            Identity = "Snapshot initial",
+            FirstName = "Initial",
+            LastName = "Snapshot",
+            Email = "initial@example.test",
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        await writer.RegenerateAsync([firstClient]);
+        Assert(File.Exists(backupPath), "L'adaptateur doit publier le snapshot à son chemin injecté.");
+        var initialBytes = await File.ReadAllBytesAsync(backupPath);
+        var restored = JsonSerializer.Deserialize<List<Client>>(initialBytes, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert(restored is { Count: 1 } && restored[0].Id == firstClient.Id &&
+               restored[0].WorkspaceId == workspaceId && restored[0].Email == firstClient.Email,
+            "Le snapshot JSON doit préserver le format et les données de contact historiques.");
+
+        var replacementClient = new Client
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = workspaceId,
+            Identity = "Snapshot remplacé",
+            FirstName = "Remplacé",
+            LastName = "Snapshot",
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+        await writer.RegenerateAsync([replacementClient]);
+        var replacement = JsonSerializer.Deserialize<List<Client>>(
+            await File.ReadAllBytesAsync(backupPath), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert(replacement is { Count: 1 } && replacement[0].Id == replacementClient.Id,
+            "La publication atomique doit remplacer le snapshot précédent sans concaténer son contenu.");
+
+        var beforeCancellation = await File.ReadAllBytesAsync(backupPath);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        await AssertThrowsAsync<OperationCanceledException>(() => writer.RegenerateAsync([firstClient], cancellation.Token));
+        Assert((await File.ReadAllBytesAsync(backupPath)).SequenceEqual(beforeCancellation) &&
+               !File.Exists(backupPath + ".tmp"),
+            "Une annulation avant écriture doit préserver le snapshot publié et ne laisser aucun temporaire.");
+    }
+    finally
+    {
+        DeleteTemporaryDirectory(root);
     }
 }
 

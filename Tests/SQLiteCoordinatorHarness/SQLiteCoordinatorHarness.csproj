@@ -43,6 +43,8 @@
 	<Compile Include="..\..\Services\IDynamicFormService.cs" Link="Production\IDynamicFormService.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\Backups\IAutomaticBackupService.cs" Link="Production\IAutomaticBackupService.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\Backups\IClientBackupSnapshotService.cs" Link="Production\IClientBackupSnapshotService.cs" />
+	<Compile Include="..\..\src\UltimateManager.Application\Backups\IClientBackupSnapshotWriter.cs" Link="Production\IClientBackupSnapshotWriter.cs" />
+	<Compile Include="..\..\src\UltimateManager.Infrastructure\Backups\JsonClientBackupSnapshotWriter.cs" Link="Production\JsonClientBackupSnapshotWriter.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\Locations\IMapProvider.cs" Link="Production\IMapProvider.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\Locations\LocationResult.cs" Link="Production\LocationResult.cs" />
 	<Compile Include="..\..\src\UltimateManager.Infrastructure\Serialization\DynamicFieldValueSerializer.cs" Link="Production\DynamicFieldValueSerializer.cs" />
