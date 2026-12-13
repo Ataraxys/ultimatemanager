@@ -117,3 +117,14 @@ Complément sauvegardes : `ICompleteBackupService` expose maintenant `CreateAsyn
 - Contrôle architectural étendu à l'enregistrement DI des adaptateurs de sauvegarde et à l'absence du service legacy DynamicForms dans `MauiProgram`.
 - Après ces changements : build harness ciblé PASS (« Génération réussie »), build solution PASS (« Génération réussie »), Test Explorer 0 test découvert/exécuté. Erreurs de compilation transitoires sur placement du test 81 corrigées avant les builds réussis.
 - Les scénarios du harness, CI, Android Release, test appareil et benchmark restent NOT RUN. Phases B/C/D/E ne sont pas déclarées achevées.
+
+
+## État courant — extraction des sauvegardes, 13/12/2026
+
+- Branche autorisée : refactor/architecture-foundation.
+- HEAD observé : 81e75dbf8e5d49dee2a08bf25bdfde6243c8dc5e.
+- Phase B : snapshot complet et DTO v3 dans Application; lecteur SQLite dans Infrastructure; orchestrateur et interface de sauvegarde déplacés de MAUI vers Application; writer ZIP et lecteur des pièces jointes isolés dans Infrastructure.
+- CI 49062165518 : harness SUCCESS, RESULT failed=0; deux scénarios de défaillance injection (16 et 17) restent NOT_TESTED. Build Android Release IN_PROGRESS au dernier contrôle.
+- Le format ZIP v3 et le filtrage Workspace sont couverts par le scénario 46; writer ZIP atomique et lecture des pièces jointes par 80/81.
+- Phase B reste partielle : restauration désactivée et derniers effets secondaires de snapshot JSON à auditer. Phases C/D/E non terminées.
+- Ne pas commencer Groupes, ne pas modifier develop, ne pas merger PR #9.
