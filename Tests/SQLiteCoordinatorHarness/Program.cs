@@ -1929,7 +1929,7 @@ static async Task TestWorkspaceIsolationAndClientCascadeAsync()
         await clientsB.CreateAsync(workspaceBClient);
         Assert((await clientsB.GetAllAsync()).Select(client => client.Id).SequenceEqual([workspaceBClient.Id]),
             "Workspace B ne voit pas uniquement son propre client.");
-        Assert(backupA.SaveRequestCount == 2, "Les deux mutations du Workspace A doivent mettre une sauvegarde en file.");
+        Assert(backupA.SaveRequestCount == 3, "Les deux créations et la suppression du Workspace A doivent mettre trois sauvegardes en file.");
         Assert(backupB.SaveRequestCount == 1, "La mutation du Workspace B doit mettre une sauvegarde en file.");
     }
     finally
