@@ -20,6 +20,7 @@
 | Adaptateur Infrastructure SqliteContactRepository | Présent pour lectures, création, modification et recherche |
 | Adaptateur Infrastructure SqliteContactDeletionRepository | Présent; suppression transactionnelle du contact, rendez-vous liés et données dynamiques possédées |
 | Adaptateur Infrastructure SqliteContactBackupRepository | Présent; lecture du snapshot Workspace et conservation sans normalisation du TagsJson historique |
+| Catalogue global des migrations SQLite | Présent; un seul catalogue ordonné partagé par les initialiseurs Contacts et Dynamic Forms |
 | Initialiseur de schéma Contacts dans Infrastructure | Présent; conserve la table `Clients` et les colonnes historiques, exécuté via le gestionnaire versionné |
 | Façade MAUI Client compatible avec les ports Contact | Partiel; CRUD/recherche, initialisation et suppression délégués, orchestration de sauvegarde encore transitoire |
 | Contrat de contexte Workspace dans Application | Présent |
@@ -65,7 +66,7 @@ Le modèle et la table portent encore le nom historique `Client`. Le renommage v
 | Suppression de la notion obligatoire/facultatif dans l’éditeur | Présent |
 | Persistance des records séparée de la façade du moteur | Présent |
 | Mutations de structure séparées | Présent |
-| Initialisation générique séparée de l’initialisation Contacts | Présent |
+| Initialisation générique séparée de l’initialisation Contacts | Présent; les responsabilités métier restent séparées, le schéma est piloté par le catalogue global |
 | Opérations Contacts séparées du moteur générique | Présent |
 | Propriété de template générique `OwnerEntityId/OwnerEntityType` | Présent |
 | Migration de l’ancien `OwnerClientId` vers la propriété générique | Présent et couverte par test |
@@ -87,10 +88,11 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 | Services/adaptateurs SQLite métier déplacés dans Infrastructure | Partiel; repository, initialiseur de schéma, suppression et lecture de sauvegarde Contacts sont déplacés, autres adaptateurs encore dans l'hôte MAUI |
 | Connexions indépendantes évitées dans les services extraits | Présent pour les services testés |
 | Transactions multi-écritures | Présent pour plusieurs opérations critiques, à généraliser |
-| Initialisation répartie par responsabilité | Partiel; bootstrap Contacts passe par le runner versionné, Dynamic Forms et Workspace conservent leurs migrations ad hoc |
+| Initialisation répartie par responsabilité | Partiel; Contacts et Dynamic Forms passent par le catalogue versionné; Workspace conserve encore son bootstrap ad hoc |
 | Contrat de migration SQLite et runner transactionnel | Présent dans Infrastructure; historique `SchemaMigrations`, ordre contigu et versions inconnues refusées |
 | Migration initiale Contacts versionnée | Présent; mise à niveau additive de `Clients`, schéma et historique enregistrés dans la même transaction |
-| Migration versionnée de Dynamic Forms et Workspace | À faire; leurs évolutions de schéma restent ad hoc |
+| Migration versionnée de Dynamic Forms | Présent; création additive des tables, ajout des colonnes génériques et conversion de OwnerClientId legacy |
+| Migration versionnée de Workspace | À faire; son bootstrap et l’ajout de DefaultTemplateId restent ad hoc |
 | Clés étrangères explicites et contraintes d’intégrité | À faire |
 | Suppression logique et métadonnées de synchronisation | À faire |
 | Sauvegarde JSON historique des contacts | Présent |
@@ -107,6 +109,7 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 | Tests de régression Contacts, fiches, agenda et templates | Présent dans le harness |
 | Migration de l’ancien propriétaire de template | Présent, test dédié |
 | Tests du runner SQLite (idempotence, historique, rollback) | Scénarios ajoutés au harness; exécution non confirmée |
+| Test d’adoption du schéma Dynamic Forms legacy | Scénario ajouté au harness; exécution non confirmée |
 | Tests unitaires via framework standard | À faire |
 | Tests d’intégration organisés par adaptateur | À faire |
 | Builds Android/iOS automatisés sur la branche de refactorisation | À faire |
@@ -146,7 +149,7 @@ Le chat est prévu comme un module avec historique durable, pagination, auteur, 
 ## Ordre de travail retenu
 
 1. Terminer l’audit des dépendances métier et des responsabilités SQLite.
-2. Étendre le gestionnaire de migrations versionnées à Dynamic Forms et Workspace, puis ajouter des tests de migration depuis les schémas historiques.
+2. Étendre le gestionnaire de migrations versionnées à Workspace, puis ajouter des tests de migration depuis les schémas historiques.
 3. Stabiliser les contrats génériques du moteur dynamique et les contrats spécialisés Contacts.
 4. Déplacer les modèles de persistance puis les adaptateurs SQLite métier vers Infrastructure; le coordinateur, le contexte local Workspace et le bootstrap du schéma Contacts sont extraits; les ports de contexte et de sélection sont dans Application.
 5. Introduire les ports et cas d’utilisation Application, puis migrer les ViewModels.
