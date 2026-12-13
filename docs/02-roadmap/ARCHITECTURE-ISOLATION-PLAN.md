@@ -4,12 +4,12 @@ Dernière mise à jour : 2026-12-13
 Branche de travail : `refactor/architecture-foundation`  
 PR de suivi : https://github.com/Ataraxys/ultimatemanager/pull/9  
 Révision de référence initiale : `9a4c25c22360e54f0b32dc8e4825147864739aa0`  
-Dernière révision de code connue : `286b67e44789694afdc61d222de5c39f7c077b9f` (aucun nouveau changement de code validé depuis)  
+Dernière révision de code connue : `2bc708f58367a48ea2379457e9a95ca1e30cba8f` (migration du dernier ViewModel DynamicForms et retrait de l'enregistrement legacy DI)  
 Dernière mise à jour documentaire : voir le HEAD actuel de la branche ; ne pas supposer que cette révision est le HEAD
 
 > Ce document est le point de reprise commun pour ChatGPT, Copilot et les agents. Il prime sur les anciennes listes de tâches lorsqu'elles décrivent un état antérieur. Mettre à jour ce fichier à chaque tranche significative, sans déclarer une étape terminée avant preuve dans le code et tests.
 
-> État local de la poursuite en cours : les changements de composition MAUI listés dans la mise à jour de session du 13/12/2026 sont présents dans le workspace, mais aucune compilation ni exécution du harness n'a été observée. Ils ne constituent donc pas une validation des phases C/E.
+ > État de reprise : CI du commit `4bd9b3118a80d164775c18e1dc5210956f26efc7` exécutée : harness 79 PASS / 0 FAIL; le build Android était encore en cours au dernier contrôle. Une nouvelle CI sur HEAD `2bc708f` est en cours.
 
 > Complément Phase B : le partage interactif de l'archive ZIP a été déplacé de `CompleteBackupService` vers `ToolsPage`; le service conserve encore la lecture SQLite, la construction/sérialisation ZIP et les accès fichiers. Le changement n'a pas été compilé ni testé.
 
@@ -73,7 +73,7 @@ Les scénarios de défaillance de fermeture/libération SQLite qui nécessitent 
 
 ### Phase A — Terminer DynamicForms (priorité immédiate)
 
-État : contrats Application queries/commands, DTOs, adaptateurs SQLite et migration des ViewModels principaux déjà présents. La dernière CI connue bloquait à la compilation sur les anciennes signatures ; ces appels sont maintenant adaptés dans le workspace, mais aucune compilation ou nouvelle CI n'a été exécutée. Le harness reste à valider.
+État : ports Application queries/commands, DTOs et adaptateurs SQLite en place. Harness 79/79 PASS sur `4bd9b31`. `ClientDynamicRecordViewModel` a été migré vers les ports obligatoires et le binding legacy DI supprimé ; nouvelle CI sur le HEAD `2bc708f` en cours.
 
 1. **Adapté dans le workspace** : les scénarios mémoire utilisent un double Application qui matérialise les DTO, remappe les IDs de brouillon et conserve les valeurs.
 2. **Adapté dans le workspace** : les scénarios SQLite injectent les vrais `SqliteDynamicFormQueries` et `SqliteDynamicFormCommands` créés avec le même coordinator et Workspace.
@@ -82,8 +82,8 @@ Les scénarios de défaillance de fermeture/libération SQLite qui nécessitent 
 5. Ajouter/compléter les tests Application dédiés à `CreateClientWithDraftAsync` : succès, Workspace, remapping, valeurs, rollback, répétition et annulation. **Scénario ajouté localement ; exécution en attente.**
 6. **À faire avant toute migration de production suivante** : lancer le harness et CI et attendre le résultat. Un échec de compilation signifie que les scénarios n'ont pas tourné. État de reprise : harness BLOCKED/NOT RUN dans l'intégration VS actuelle (absent de la solution; 0 scénario exécuté); 79 scénarios sont déclarés dans le tableau du harness.
 7. Corriger les erreurs fonctionnelles révélées par l'exécution sans supprimer/réduire les assertions.
-8. **Après succès prouvé du harness/CI uniquement** : migrer `ClientDynamicRecordViewModel` vers des ports Application obligatoires et supprimer tous ses fallbacks vers `IDynamicFormService`.
-9. Vérifier par recherche globale qu'aucun ViewModel/service de production n'utilise encore `IDynamicFormService`. Retirer l'enregistrement DI et le service historique seulement après cette preuve.
+8. **Fait dans le code** : migrer `ClientDynamicRecordViewModel` vers les ports Application obligatoires et supprimer ses fallbacks vers `IDynamicFormService`.
+9. **Fait dans la composition MAUI** : retirer l'enregistrement DI legacy après recherche des consommateurs de production ciblés. Le service historique reste présent uniquement pour les scénarios de compatibilité du harness. Validation CI post-migration encore en cours.
 
 Critère de sortie A : aucun ViewModel de production ne dépend de `IDynamicFormService` ; toutes les lectures/écritures passent par les ports Application ; les scénarios harness et builds pertinents passent avec preuves sur le HEAD courant.
 
@@ -321,3 +321,14 @@ La solution de test doit conserver deux niveaux :
 2. Scénarios SQLite : véritables `SqliteDynamicFormQueries` et `SqliteDynamicFormCommands`, créés avec le même `ISqliteDatabase` et le même `IWorkspaceContext` que le service historique du scénario. Le ViewModel détail doit recevoir explicitement `IClientDetailsPersistenceService`.
 
 Ne pas contourner ces erreurs en ajoutant des constructeurs de compatibilité dans les ViewModels de production. Le ViewModel dynamique conserve encore son constructeur historique obligatoire et ses ports Application optionnels : sa migration reste une étape distincte, après adaptation et validation du harness.
+
+
+## Mise à jour CI et migration — 13/12/2026
+
+- Run `49055171345` sur `4bd9b3118a80d164775c18e1dc5210956f26efc7` : job SQLite harness **SUCCESS**, 79 PASS, 0 FAIL. Cas `16_CLOSE_FAILURE_INJECTION` et `17_RELEASE_FAILURE_INJECTION` restent `NOT_TESTED`, faute de seam d'injection.
+- Le scénario `79_INFRASTRUCTURE_CLIENT_SNAPSHOT_JSON_ROUNDTRIP_ATOMIC_REPLACE_AND_CANCEL` couvre le writer JSON Infrastructure.
+- Le scénario `68_BLANK_LABEL_FIELDS_KEEP_VALUES_BY_LOGICAL_ID` confirme les champs sans libellé et la conservation des valeurs par LogicalId.
+- Le dernier ViewModel de production `ClientDynamicRecordViewModel` a été migré vers les ports Application obligatoires. Les fallbacks et l'import `IDynamicFormService` ont été retirés.
+- `MauiProgram` ne contient plus l'enregistrement legacy `IDynamicFormService`/`SqliteDynamicFormService`. Les fichiers legacy restent temporairement présents pour les tests qui valident les comportements historiques ; suppression séparée après remplacement de ces tests.
+- La CI sur HEAD `2bc708f` est en cours : le harness et le build Android doivent finir avec succès avant de marquer A terminé.
+- Phases B, C, D et E non terminées. Aucun démarrage du module Groupes.
