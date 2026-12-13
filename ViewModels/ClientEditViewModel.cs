@@ -228,7 +228,7 @@ public partial class ClientEditViewModel(
             return;
         }
 
-        if (!_structureEditing || template.Id == Guid.Empty || template.OwnerClientId is not null)
+        if (!_structureEditing || template.Id == Guid.Empty || template.OwnerEntityId is not null)
             return;
 
         // Persist the current contact values before replacing its private structure.
