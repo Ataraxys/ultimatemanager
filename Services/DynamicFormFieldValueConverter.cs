@@ -11,7 +11,7 @@ namespace UltimateManager.Services;
 /// </summary>
 internal static class DynamicFormFieldValueConverter
 {
-    private static string ConvertFieldValue(FieldType sourceType, FieldType targetType, string? json)
+    internal static string Convert(FieldType sourceType, FieldType targetType, string? json)
     {
         if (string.IsNullOrWhiteSpace(json) || targetType == FieldType.Meetings)
             return string.Empty;
