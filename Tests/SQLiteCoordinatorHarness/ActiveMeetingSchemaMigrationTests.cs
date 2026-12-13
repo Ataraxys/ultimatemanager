@@ -78,7 +78,7 @@ public static class ActiveMeetingSchemaMigrationTests
         public bool IsAllDay { get; set; }
         public string Location { get; set; } = string.Empty;
         public string Notes { get; set; } = string.Empty;
-        public MeetingStatus Status { get; set; }
+        public UltimateManager.Domain.Meetings.MeetingStatus Status { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
     }
