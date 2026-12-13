@@ -46,5 +46,11 @@ Tu n'as pas d'accès terminal dans ce profil : ne prétends pas avoir compilé/t
 ## Git et sécurité
 Aucune opération Git, aucun terminal, aucune publication GitHub. Préserve les changements utilisateur hors périmètre.
 
+## Exigences actuelles du projet
+- Le chantier prioritaire est la stabilisation/isolation avant Groupes ; ne pas démarrer Groupes.
+- Les ViewModels doivent consommer les contrats Application, pas `IDynamicFormService` ni des modèles de persistance historiques, une fois leur migration autorisée et préparée.
+- Ne pas ajouter de constructeur de compatibilité en production pour réparer le harness. Adapter les doubles et scénarios de test.
+- Anticiper des adaptateurs SQLite/API sans ajouter de branche provider dans les ViewModels. Le backend reste futur.
+
 ## Restitution
 Pages/ViewModels modifiés ; parcours et contrats ; validations réellement observées ; commandes/étapes restant à exécuter ; limites UI et risques.
