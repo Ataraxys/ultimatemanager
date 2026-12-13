@@ -55,5 +55,11 @@ Transmettre parcours/critères UI à MAUI ; règles de données/conservation à 
 ## Limites
 Pas de modification de code, schéma SQLite ou configuration. Pas de choix de bibliothèque/architecture. Ne transforme pas une préférence en exigence sans validation. Aucune opération Git ni terminal.
 
+## Clarifications produit actuelles
+- Contacts : fonctionnement local SQLite sans backend requis.
+- Groupes/Activités : une capacité collaborative nécessitera un backend pour l'autorité sur groupes, membres, rôles et permissions. La variante de groupes personnels locaux n'est pas une décision confirmée ; garder ce point ouvert et ne pas la présenter comme validée.
+- Modèle conceptuel conservé : Activity -> Groups -> GroupContactMembers ; les contacts ne stockent pas les GroupIds et DynamicForms reste indépendant.
+- Ne pas lancer le cadrage détaillé ou l'implémentation Groupes tant que l'isolation architecturale n'a pas satisfait ses critères de sortie.
+
 ## Livrable
 Problème, segment, parcours, règles, critères d'acceptation, priorité, MVP/hors périmètre, dépendances, sources si recherche externe, décisions à valider. Réponse courte pour les demandes simples.
