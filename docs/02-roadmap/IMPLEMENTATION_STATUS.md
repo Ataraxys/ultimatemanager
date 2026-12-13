@@ -380,3 +380,21 @@ HEAD de code : `54eb67c3cc57d0d246d7fd0befbae81e22c5b3e5`, branche `refactor/arc
 ### Prochaine tranche — Phase D, préparation non destructive
 
 Avant d'introduire `PRAGMA user_version` ou un runner de migrations, inventorier toutes les initialisations de schéma sur le HEAD courant, identifier les bases historiques réellement supportées et construire des fixtures représentatives. Ne pas modifier les schémas utilisateurs ni marquer une version tant que cette cartographie n'est pas établie.
+
+
+## Rapport de progression — migrations historiques DynamicForms et Meetings (13/12/2026)
+
+HEAD de code : `f611087e4cf997355307339e46eff8094c392696` sur `refactor/architecture-foundation`.
+
+- Scénario 86 ajouté et validé : les anciens modèles partagés restent réutilisables, le modèle historique « Fiche client » est privé et les fiches contact sont rattachées à leur propriétaire depuis les enregistrements existants.
+- Correctif de migration : l'initialiseur inspecte EntityTemplates avant CreateTableAsync, car l'ajout automatique de colonnes peut masquer l'absence initiale de IsReusable. Lorsque cette colonne était absente, le backfill restaure les valeurs historiques (IsReusable=1 pour les modèles partagés, sauf exceptions privées), puis rattache les fiches aux contacts dans une transaction.
+- Scénario 87 ajouté et validé : migration d'une table Meetings historique sans ReminderEnabled ni ReminderMinutesBefore, conservation des rendez-vous, valeurs par défaut et idempotence.
+- Scénarios 84, 85, 86 et 87 : PASS dans le harness sur le HEAD f611087; résultat `failed=0`.
+- Run #847 / ID `49142777298` : harness SUCCESS. Build Android encore en cours lors de la rédaction de cette entrée; ne pas le considérer comme validé avant la conclusion du job.
+- Aucun runner versionné ni PRAGMA user_version n'a été introduit. Aucune base utilisateur n'a été modifiée.
+
+### Prochaines priorités
+1. Confirmer le build Android et la CI du HEAD documentaire/code le plus récent.
+2. Compléter les fixtures historiques Clients/Workspace/Meetings et vérifier les relations inter-Workspace.
+3. Préparer le runner versionné uniquement après détermination fiable de la version initiale à partir du schéma.
+4. Continuer l'extraction Presentation et l'audit de composition avant d'ouvrir le chantier Groupes.
