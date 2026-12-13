@@ -36,6 +36,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("25_CLIENT_REUSE_AFTER_EXCEPTION", TestClientReuseAfterExceptionAsync),
     ("26_CLIENT_NO_INDEPENDENT_CONNECTION", TestClientNoIndependentConnectionAsync),
     ("27_CLIENT_BACKUP_REGENERATION", TestClientBackupRegenerationAsync),
+    ("72_CLIENT_BACKUP_PRESERVES_RAW_LEGACY_TAGS_JSON", TestClientBackupPreservesRawLegacyTagsJsonAsync),
     ("28_CLIENT_HISTORICAL_DATA", TestClientHistoricalDataAsync),
     ("29_DYNAMIC_FIELD_BATCH_ROLLBACK", TestDynamicFieldBatchRollbackAsync),
     ("30_BLOCK_ADDED_AFTER_RECORD_CREATION_EDITABLE", TestBlockAddedAfterRecordEditableAsync),
@@ -739,6 +740,26 @@ static async Task TestClientBackupRegenerationAsync()
         await service.UpdateAsync(client);
         await service.DeleteAsync(client.Id);
         Assert(backup.RegenerationCount == 3 && backup.LastClients.Count == 0, "Les sauvegardes ne suivent pas les modifications CRUD.");
+    });
+}
+
+static async Task TestClientBackupPreservesRawLegacyTagsJsonAsync()
+{
+    await WithClientServiceAsync(async (path, service, backup) =>
+    {
+        _ = await service.GetAllAsync();
+        var legacy = CreateClient("Legacy", "Contact");
+        legacy.WorkspaceId = Guid.Empty;
+        legacy.TagsJson = "{malformed legacy json";
+        using (var raw = new SQLite.SQLiteConnection(path))
+        {
+            raw.Insert(legacy);
+        }
+
+        await service.CreateAsync(CreateClient("New", "Contact"));
+        var exported = backup.LastClients.Single(client => client.Id == legacy.Id);
+        Assert(exported.TagsJson == legacy.TagsJson,
+            "La sauvegarde doit préserver le TagsJson historique brut, même si son JSON est invalide.");
     });
 }
 
