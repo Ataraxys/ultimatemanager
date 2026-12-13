@@ -2,6 +2,7 @@ using System.Text.Json;
 using SQLite;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Domain.Entities;
+using UltimateManager.Infrastructure.Persistence;
 
 namespace UltimateManager.Infrastructure.Persistence.Contacts;
 
