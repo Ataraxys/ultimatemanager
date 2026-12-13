@@ -248,3 +248,14 @@ Cette section remplace les statuts CI historiques ci-dessus lorsqu'ils se contre
 - Les propriétés historiques `IsRequired` ne doivent pas être supprimées à l'aveugle : l'option obligatoire/facultatif a disparu de l'interface, mais les colonnes peuvent encore exister dans les bases et les archives anciennes. Leur retrait éventuel relève d'une migration explicite et rétrocompatible.
 
 **Règle inchangée : aucun développement Groupes avant validation des critères de sortie A à E.**
+
+
+## Reprise vérifiée — extraction sauvegardes (13/12/2026)
+
+- Branche refactor/architecture-foundation; HEAD observé : 81e75dbf8e5d49dee2a08bf25bdfde6243c8dc5e.
+- Phase B : ICompleteBackupSnapshotReader et les DTO de snapshot ZIP v3 sont dans Application; SqliteCompleteBackupSnapshotReader est dans Infrastructure et lit les tables historiques sans dépendre de Models.DynamicForms.
+- CompleteBackupService et ICompleteBackupService ont été déplacés dans Application. La logique MAUI restante se limite à l'enregistrement DI et au partage interactif dans ToolsPage; l'accès SQLite et la lecture des pièces jointes restent dans Infrastructure.
+- Les noms des entrées ZIP v3 et les propriétés sérialisées historiques sont préservés. Le scénario 46 vérifie le scope Workspace, les entrées, les clients, rendez-vous et pièces jointes; les scénarios 80/81 couvrent l'écriture ZIP atomique et le lecteur de pièces jointes.
+- CI sur le HEAD 81e75db, workflow 49062165518 : harness SUCCESS, RESULT failed=0; les scénarios 16 et 17 restent explicitement NOT_TESTED (injection d'échec fermeture/libération). Build Android Release encore IN_PROGRESS au dernier contrôle.
+- Phase B reste partielle : restauration complète toujours désactivée; les contrôles de compatibilité supplémentaires et le découplage des derniers effets secondaires de snapshot restent à examiner.
+- Phases C, D et E non terminées. Aucun code Groupes, aucun changement sur develop, PR #9 non mergée.
