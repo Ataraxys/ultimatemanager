@@ -43,6 +43,31 @@ Les flèches représentent les dépendances de compilation. Les adaptateurs dép
 - Les services SQLite métier, les modèles de tables, les cas d'utilisation et les ViewModels restent à migrer. Les projets Application et Infrastructure sont donc des frontières initiales, pas une séparation achevée.
 - Aucun schéma SQLite ni donnée utilisateur n'a été modifié dans cette tranche.
 
+## Audit de migration des modèles et adaptateurs SQLite
+
+L'extraction récente des responsabilités Contacts a séparé l'initialisation, les lectures/écritures, la suppression transactionnelle et la régénération des sauvegardes. Ces composants restent toutefois dans le projet MAUI historique : leur découpage améliore la lisibilité, mais ne constitue pas encore leur migration vers Infrastructure.
+
+Un déplacement direct de `SqliteClientRepository` vers Infrastructure est interdit dans l'état actuel :
+- `Client` est défini dans `Models/Client.cs` du projet MAUI ;
+- cette classe porte les attributs `[Table]`, `[PrimaryKey]` et `[Indexed]` de SQLite ;
+- elle mélange les données persistées avec des propriétés calculées d'affichage (`FullName` et `TagsDisplay`) ;
+- Infrastructure référence Domain et Application, mais ne doit pas référencer le projet MAUI.
+
+Le même mélange existe dans `Models/Meeting.cs` : le modèle persistant porte aussi des propriétés de présentation telles que `DateDisplay`, `TimeDisplay`, `ContactDisplay` et `StatusDisplay`.
+
+La migration doit donc se faire dans cet ordre, sans déplacer les classes historiques telles quelles :
+
+1. Définir les modèles métier Contact et Meeting dans Domain, sans attribut SQLite ni propriété d'affichage.
+2. Définir dans Infrastructure des lignes de persistance dédiées (`ClientRow`, `MeetingRow`) qui conservent exactement les noms de tables, colonnes, types et clés historiques.
+3. Définir dans Application les ports spécialisés, par exemple `IClientRepository` et `IMeetingRepository`, avec des contrats métier qui n'exposent aucun type SQLite.
+4. Implémenter les adaptateurs Infrastructure et leurs mappings explicites entre lignes SQLite et modèles métier.
+5. Conserver temporairement les façades `IClientService` et `IMeetingService` de compatibilité dans l'hôte MAUI ; les ViewModels seront migrés vers les cas d'utilisation Application dans une étape distincte.
+6. Ajouter des tests de compatibilité sur une base historique avant de supprimer les anciens modèles ou adaptateurs.
+
+Aucun renommage de table (`Clients` vers `Contacts`), aucune modification de clé, et aucune migration destructive ne doit être couplée à cette extraction de couches. Le renommage éventuel de `Client` vers `Contact` sera une décision métier et une migration séparée.
+
+**Règle de contrôle :** tant que les modèles de persistance ne sont pas séparés des modèles métier, un repository SQLite qui les utilise reste un adaptateur de l'hôte MAUI, même s'il est isolé dans un fichier dédié.
+
 ## Choix technologique des bases
 
 Le client MAUI conserve SQLite avec son adaptateur local. Le serveur distant, lorsqu'il sera construit, sera responsable de sa propre persistance. Si le backend est développé en .NET, Entity Framework Core et ses fournisseurs seront évalués à ce moment-là selon la base retenue, leur compatibilité de version, leur maintenance et leurs contraintes de déploiement. EF Core n'est pas ajouté au client MAUI dans cette étape.
