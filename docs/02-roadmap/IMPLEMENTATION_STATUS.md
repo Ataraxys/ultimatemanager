@@ -398,3 +398,12 @@ HEAD de code : `f611087e4cf997355307339e46eff8094c392696` sur `refactor/architec
 2. Compléter les fixtures historiques Clients/Workspace/Meetings et vérifier les relations inter-Workspace.
 3. Préparer le runner versionné uniquement après détermination fiable de la version initiale à partir du schéma.
 4. Continuer l'extraction Presentation et l'audit de composition avant d'ouvrir le chantier Groupes.
+
+## Complément — socle du runner SQLite (13/12/2026)
+
+- Ajout du contrat `ISqliteMigration` et du runner `SqliteMigrationRunner` dans Infrastructure.
+- Le runner applique les migrations manquantes dans une transaction unique; chaque `PRAGMA user_version` est écrit après l'application de la version correspondante.
+- Protection fail-closed : refus d'une base déjà peuplée mais encore en `user_version = 0`, d'une version future inconnue et d'une séquence de migrations avec un trou.
+- Scénario 88 `SQLITE_MIGRATION_RUNNER_FAIL_CLOSED_AND_ATOMIC` : PASS dans le harness sur le commit `d4b4e9cee63f64b3b11f9d2fbea0dca533cdc322`, avec `failed=0`.
+- Le runner n'est pas encore enregistré dans `MauiProgram` et ne remplace aucun initialiseur existant. Cette retenue est intentionnelle tant que le classificateur des bases historiques et les fixtures multi-générations ne sont pas établis.
+- CI du commit `d4b4e9c` : harness PASS; build Android encore en cours au moment de cette entrée.
