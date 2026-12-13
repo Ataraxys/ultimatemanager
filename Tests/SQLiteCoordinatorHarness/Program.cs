@@ -117,7 +117,7 @@ foreach (var (name, test) in tests)
     catch (Exception exception)
     {
         failed++;
-        Console.WriteLine($"FAIL {name}: {exception.GetType().Name}: {exception.Message}");
+        Console.WriteLine($"FAIL {name}: {exception}");
     }
     finally
     {
