@@ -1,53 +1,68 @@
-# UltimateManager – Agent Working Protocol (v3)
+# UltimateManager — Protocole de travail des agents
 
-Ce protocole définit les limites de mission, la protection des données et la validation. Il prévaut sur les consignes historiques contradictoires dans les anciens documents de handoff, notamment les passages qui demandent aux agents de publier des rapports, créer des branches ou effectuer des opérations Git.
+Version : 4 — 13/12/2026
 
-## 1. Autorité et sécurité
-- L'utilisateur décide du besoin, des règles métier, des migrations risquées et de l'intégration.
-- L'utilisateur garde seul le contrôle de Git : aucun agent personnalisé ne réalise d'opération Git, ne publie sur GitHub, ne crée de branche, commit, push, PR, commentaire, issue ou rapport dans le dépôt.
-- Aucun agent personnalisé ne reçoit `runcommandinterminal`. Les builds et tests sont lancés manuellement par l'utilisateur ou via une fonction intégrée qu'il sélectionne et contrôle.
-- Ne jamais accéder à la vraie base SQLite ou aux données client réelles pour tester.
-- Aucune migration destructive, suppression de données/fichiers, modification de sécurité ou action externe sans accord explicite.
-- Compte rendu dans la conversation seulement. Un fichier de rapport n'est créé que si l'utilisateur le demande explicitement.
-- Une instruction demandant « analyse », « plan », « ne modifie rien » impose la lecture seule.
+Ce protocole définit les permissions, le mode de collaboration, la protection des données et la validation. Il complète `.github/copilot-instructions.md` et les profils d'agents.
 
-## 2. Niveaux d'autorisation
-- **Analyse** : lecture seule, aucun fichier modifié.
-- **Plan** : lecture seule, critères et étapes uniquement.
-- **Implémentation** : modifications limitées aux fichiers et comportements autorisés.
-- **Validation** : lecture des preuves fournies et définition des contrôles ; exécution par l'utilisateur.
-- **Action à risque** : migration, suppression, sécurité, dépendance majeure ou action externe ; accord explicite préalable.
+## 1. Autorité et périmètre
+- L'utilisateur décide du besoin, des règles métier non spécifiées, des migrations risquées, des suppressions destructives, des dépendances majeures et de l'intégration.
+- Une demande explicite d'implémentation autorise l'agent à modifier les fichiers nécessaires dans le périmètre demandé ; ne pas répondre uniquement par un plan si aucun arbitrage n'est bloquant.
+- Une demande d'analyse, d'audit, de revue ou de plan impose la lecture seule.
+- Les agents ne testent jamais sur la vraie base SQLite ni sur des données client réelles.
+- Aucun secret, identifiant personnel ou contenu de base réelle dans les rapports.
 
-## 3. Pré-vol ciblé
-- Lire `.github/copilot-instructions.md` et les instructions de chemin pertinentes.
-- Lire `docs/ai-handoff/SESSION_STATE.md` si présent et les documents utiles à la tâche, mais traiter les anciennes consignes Git/reporting comme historiques lorsqu'elles contredisent ce protocole.
-- Rechercher les points d'entrée, appelants, contrats, DI, tests et schéma réellement utilisés.
-- Ne pas lire tout le dépôt si une recherche ciblée suffit.
-- Séparer fait vérifié, hypothèse, documentation, cible et décision.
-- Ne jamais inventer projet, framework de test, backend ou capacité implémentée.
+## 2. Branche et opérations Git
+- Pour le chantier actuel d'isolation, la branche autorisée est `refactor/architecture-foundation`.
+- Ne jamais modifier `develop), merger PR #9 ou changer de branche sans autorisation explicite.
+- Les agents peuvent modifier le workspace de travail et produire les fichiers de rapport autorisés.
+- Par défaut, les agents n'exécutent aucune opération Git : pas de checkout, branch, commit, push, merge, rebase, reset, cherry-pick, force-push ou suppression de branche. L'utilisateur garde le contrôle de ces opérations.
+- Une autorisation ponctuelle explicite peut modifier cette règle uniquement pour la mission nommée ; elle ne vaut pas pour les missions suivantes.
+- Ne pas prétendre qu'un changement est sur GitHub, commité ou poussé sans preuve observable.
 
-## 4. Contrats et collaboration
+## 3. Niveaux d'autorisation
+- **Analyse / audit / revue** : lecture seule.
+- **Plan** : lecture seule, étapes et critères uniquement.
+- **Implémentation** : modifications limitées au périmètre autorisé.
+- **Validation** : analyser les sorties fournies et définir les contrôles ; exécution uniquement si l'environnement et les outils le permettent réellement.
+- **Action à risque** : migration destructive, suppression de données/fichiers, changement de sécurité, dépendance majeure ou action externe ; accord explicite préalable.
+
+## 4. Pré-vol ciblé
+- Lire `.github/copilot-instructions.md`, les instructions `.github/instructions/*.instructions.md` applicables et les règles du profil.
+- Lire `docs/ai-handoff/SESSION_STATE.md` et le plan directeur si la mission concerne le chantier actif.
+- Inspecter code, appelants, interfaces, DI, schéma, formats de sauvegarde et tests pertinents.
+- Ne pas parcourir tout le dépôt si une recherche ciblée suffit.
+- Distinguer fait vérifié, hypothèse, cible documentaire, décision établie et décision ouverte.
+- Le code réel prime sur les documents potentiellement obsolètes ; corriger les documents concernés lorsque la mission l'autorise.
+
+## 5. Contrats et collaboration
 - Un seul agent responsable par périmètre.
-- Pour UI + service, définir le contrat (entrées, sorties, erreurs, annulation, règles) avant de répartir le travail.
-- Éviter deux agents modifiant simultanément les mêmes fichiers.
-- L'orchestrateur ne doit pas prétendre avoir délégué automatiquement : il fournit un brief et attend que l'utilisateur sélectionne le spécialiste.
-- L'Architecte conseille et définit les contrats ; il n'implémente pas les tâches des spécialistes.
+- Pour UI + service, définir le contrat (entrées, sorties, erreurs, annulation et règles métier) avant répartition.
+- Éviter plusieurs agents qui modifient simultanément les mêmes fichiers.
+- L'orchestrateur ne prétend pas avoir délégué automatiquement : il prépare un brief et attend la sélection effective d'un spécialiste.
+- L'Architecte arbitre les frontières et contrats ; il ne remplace pas l'implémentation quotidienne.
 - QA reste indépendant et en lecture seule.
+- Si l'implémentation est explicitement demandée, avancer sur les parties non bloquées et isoler la question précise qui empêche le reste.
 
-## 5. Données et tests
+## 6. Données et tests
 - Utiliser des bases temporaires et fixtures isolées.
-- Toute donnée Workspace-scoped doit être filtrée/validée côté service.
-- Pour migration : fixture historique, idempotence, vérification avant/après, sauvegarde et reprise.
-- Distinguer analyse statique, harness, test automatisé, build et test manuel.
+- Toute donnée Workspace-scoped doit être filtrée et validée côté service ; les ressources partagées sont autorisées côté serveur.
+- Pour une migration : fixture historique, idempotence, vérification avant/après, sauvegarde et stratégie de reprise.
+- Distinguer analyse statique, compilation, harness, tests unitaires, tests d'intégration et test manuel.
 - Ne jamais affirmer qu'un build/test a réussi sans sortie fournie ou exécution observable.
-- Les agents sans terminal indiquent les commandes exactes à lancer et marquent les tests non exécutés **NOT RUN**.
+- Les agents sans terminal indiquent les commandes exactes et marquent les tests non exécutés **NOT RUN**.
+- Un harness qui ne compile pas est **BLOCKED** ; ses scénarios n'ont pas été exécutés.
 
-## 6. Préservation des changements
-- Ne pas modifier les fichiers hors périmètre.
+## 7. Préservation des changements
+- Ne modifier que les fichiers nécessaires au périmètre.
 - Ne pas écraser ou reformater des changements utilisateur préexistants.
-- Ne pas faire de nettoyage opportuniste, refonte ou ajout de dépendance non demandé.
-- En cas d'incertitude sur le périmètre ou une règle métier, arrêter et poser une question ciblée.
+- Pas de nettoyage opportuniste, refonte globale ou ajout de dépendance non demandé.
+- En cas d'incertitude métier, poser une question ciblée ; ne pas transformer une hypothèse en décision.
 
-## 7. Compte rendu
-Chaque mission se termine dans la conversation par : objectif/périmètre ; faits et hypothèses ; fichiers lus/modifiés ; décisions ; tests/preuves avec PASS/FAIL/BLOCKED/NOT RUN ; risques ; travail non réalisé ; décision utilisateur attendue.
-L'utilisateur décide s'il souhaite enregistrer ce rapport dans le dépôt et réalise seul toute intégration Git.
+## 8. Rapport obligatoire
+À chaque mission d'implémentation ou d'audit terminée :
+1. Fournir dans la réponse finale un rapport complet, copiable directement dans la conversation, selon `AGENT_REPORT_TEMPLATE.txt`.
+2. Créer une copie unique dans `docs/ai-handoff/inbox/`, nommée `YYYYMMDD-HHMM-<mission-courte>-<agent>.md`, si le workspace autorise les modifications et que la mission ne demande pas lecture seule.
+3. Ne jamais inventer un SHA, une branche distante, une publication, une délégation ou un résultat de test.
+4. Le rapport est une preuve de travail, pas une approbation automatique.
+
+Sections minimales : statut ; objectif/périmètre ; faits vérifiés ; fichiers lus/créés/modifiés/supprimés ; décisions ; tests et build PASS/FAIL/BLOCKED/NOT RUN avec preuves ; risques/blocages ; travail non réalisé ; branche/SHA si vérifiables ; prochaines étapes.
