@@ -11,6 +11,8 @@ public interface IDynamicFormService
 
     Task<EntityRecordModel?> GetRecordForExternalEntityAsync(Guid externalEntityId, CancellationToken cancellationToken = default);
 
+    Task<TemplateDefinition> CreateTemplateAsync(string name, string entityType = "Entity", CancellationToken cancellationToken = default);
+
     Task<TemplateDefinition> CloneTemplateAsync(Guid sourceTemplateId, string name, CancellationToken cancellationToken = default);
 
     Task DeleteTemplateAsync(Guid templateId, CancellationToken cancellationToken = default);
