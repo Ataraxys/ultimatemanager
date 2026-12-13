@@ -37,6 +37,9 @@
 	<Compile Include="..\..\Services\IMapProvider.cs" Link="Production\IMapProvider.cs" />
 	<Compile Include="..\..\Services\LocationResult.cs" Link="Production\LocationResult.cs" />
 	<Compile Include="..\..\Services\DynamicFieldValueSerializer.cs" Link="Production\DynamicFieldValueSerializer.cs" />
+	<Compile Include="..\..\Services\DynamicFormFieldValueConverter.cs" Link="Production\DynamicFormFieldValueConverter.cs" />
+	<Compile Include="..\..\Services\SqliteTemplateReader.cs" Link="Production\SqliteTemplateReader.cs" />
+	<Compile Include="..\..\Services\SqliteDynamicFormInitializer.cs" Link="Production\SqliteDynamicFormInitializer.cs" />
 	<Compile Include="..\..\Services\SqliteDynamicFormService.cs" Link="Production\SqliteDynamicFormService.cs" />
 	<Compile Include="..\..\ViewModels\ClientDynamicRecordViewModel.cs" Link="Production\ClientDynamicRecordViewModel.cs" />
 	<Compile Include="..\..\ViewModels\ClientDetailsViewModel.cs" Link="Production\ClientDetailsViewModel.cs" />

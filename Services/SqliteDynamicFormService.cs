@@ -11,13 +11,17 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 {
     private readonly ISqliteDatabase _database;
     private readonly IWorkspaceContext _workspaceContext;
+    private readonly SqliteTemplateReader _templateReader;
+    private readonly SqliteDynamicFormInitializer _initializer;
     private readonly Task _initializationTask;
 
     public SqliteDynamicFormService(ISqliteDatabase database, IWorkspaceContext workspaceContext)
     {
         _database = database;
         _workspaceContext = workspaceContext;
-        _initializationTask = InitializeAsync();
+        _templateReader = new SqliteTemplateReader(database, workspaceContext);
+        _initializer = new SqliteDynamicFormInitializer(database, workspaceContext);
+        _initializationTask = _initializer.InitializeAsync();
     }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
@@ -597,7 +601,15 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                     connection.Insert(newBlock);
                     foreach (var sourceField in sourceBlock.Fields.OrderBy(item => item.DisplayOrder))
                     {
-                        var newField = new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = newBlock.Id, Label = sourceField.Label, FieldType = sourceField.FieldType, DisplayOrder = sourceField.DisplayOrder, OptionsJson = sourceField.OptionsJson };
+                        var newField = new FieldDefinition
+                        {
+                            Id = Guid.NewGuid(),
+                            BlockDefinitionId = newBlock.Id,
+                            Label = sourceField.Label,
+                            FieldType = sourceField.FieldType,
+                            DisplayOrder = sourceField.DisplayOrder,
+                            OptionsJson = sourceField.OptionsJson
+                        };
                         connection.Insert(newField);
                         var key = (sourceField.FieldType, Label: sourceField.Label.Trim().ToUpperInvariant());
                         string? valueJson = null;
@@ -856,6 +868,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
     public async Task UpdateBlockAsync(BlockDefinition block, CancellationToken cancellationToken = default)
     {
+        await EnsureInitializedAsync(cancellationToken);
         await _database.ExecuteTransactionAsync(connection =>
         {
             var existing = GetBlockInWorkspace(connection, block.Id, _workspaceContext.WorkspaceId)
@@ -869,6 +882,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
     public async Task UpdateFieldAsync(FieldDefinition field, CancellationToken cancellationToken = default)
     {
+        await EnsureInitializedAsync(cancellationToken);
         await _database.ExecuteTransactionAsync(connection =>
         {
             var existing = GetFieldInWorkspace(connection, field.Id, _workspaceContext.WorkspaceId)
@@ -881,7 +895,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                     .ToList();
                 foreach (var value in values)
                 {
-                    value.ValueJson = ConvertFieldValue(existing.FieldType, field.FieldType, value.ValueJson);
+                    value.ValueJson = DynamicFormFieldValueConverter.Convert(existing.FieldType, field.FieldType, value.ValueJson);
                     value.UpdatedAt = DateTime.UtcNow;
                     connection.Update(value);
                 }
@@ -894,123 +908,9 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         }, cancellationToken);
     }
 
-    private static string ConvertFieldValue(FieldType sourceType, FieldType targetType, string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json) || targetType == FieldType.Meetings)
-            return string.Empty;
-
-        if (sourceType == FieldType.Address && targetType == FieldType.GeoPoint)
-        {
-            try
-            {
-                using var addressDocument = JsonDocument.Parse(json);
-                if (addressDocument.RootElement.ValueKind != JsonValueKind.Object)
-                    return string.Empty;
-                var location = addressDocument.RootElement.EnumerateObject()
-                    .FirstOrDefault(property => string.Equals(property.Name, "Location", StringComparison.OrdinalIgnoreCase));
-                if (location.Value.ValueKind == JsonValueKind.Object)
-                {
-                    var point = JsonSerializer.Deserialize<GeoPointValue>(location.Value.GetRawText(), new JsonSerializerOptions(JsonSerializerDefaults.Web));
-                    return point is null ? string.Empty : JsonSerializer.Serialize(point, new JsonSerializerOptions(JsonSerializerDefaults.Web));
-                }
-            }
-            catch (JsonException) { }
-            return string.Empty;
-        }
-
-        if (sourceType == FieldType.GeoPoint && targetType == FieldType.Address)
-        {
-            try
-            {
-                var point = JsonSerializer.Deserialize<GeoPointValue>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web));
-                return point is null ? string.Empty : JsonSerializer.Serialize(new AddressValue { Location = point }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
-            }
-            catch (JsonException) { return string.Empty; }
-        }
-
-        string text;
-        try
-        {
-            using var document = JsonDocument.Parse(json);
-            var root = document.RootElement;
-            if (root.ValueKind == JsonValueKind.String)
-                text = root.GetString() ?? string.Empty;
-            else if (root.ValueKind == JsonValueKind.Number)
-                text = root.GetRawText();
-            else if (root.ValueKind is JsonValueKind.True or JsonValueKind.False)
-                text = root.GetBoolean() ? "true" : "false";
-            else if (root.ValueKind == JsonValueKind.Object)
-            {
-                string Read(string name)
-                {
-                    foreach (var property in root.EnumerateObject())
-                        if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
-                            return property.Value.ValueKind == JsonValueKind.String
-                                ? property.Value.GetString() ?? string.Empty
-                                : property.Value.ValueKind == JsonValueKind.Number ? property.Value.GetRawText() : string.Empty;
-                    return string.Empty;
-                }
-
-                text = sourceType switch
-                {
-                    FieldType.Phone => string.Join(" ", new[] { Read("CountryCode"), Read("Number") }.Where(item => !string.IsNullOrWhiteSpace(item))),
-                    FieldType.Address => Read("Address"),
-                    FieldType.GeoPoint => string.Join(", ", new[] { Read("Latitude"), Read("Longitude") }.Where(item => !string.IsNullOrWhiteSpace(item))),
-                    FieldType.Comment => Read("Text"),
-                    FieldType.Document => Read("FilePath"),
-                    _ => Read("Text")
-                };
-            }
-            else
-                text = string.Empty;
-        }
-        catch (JsonException)
-        {
-            text = json;
-        }
-
-        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-        return targetType switch
-        {
-            FieldType.ShortText or FieldType.LongText or FieldType.Number or FieldType.Email or FieldType.Url or FieldType.Dropdown =>
-                JsonSerializer.Serialize(text, options),
-            FieldType.Comment => JsonSerializer.Serialize(new CommentValue { Text = text }, options),
-            FieldType.Phone => JsonSerializer.Serialize(new PhoneNumberValue { Number = text }, options),
-            FieldType.Address => JsonSerializer.Serialize(new AddressValue { Address = text }, options),
-            FieldType.GeoPoint => TryParseGeoPoint(text, out var point)
-                ? JsonSerializer.Serialize(point, options)
-                : string.Empty,
-            FieldType.Document => JsonSerializer.Serialize(new DocumentValue
-            {
-                FilePath = text,
-                FileName = Path.GetFileName(text)
-            }, options),
-            FieldType.Date => DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var date)
-                ? JsonSerializer.Serialize(date)
-                : string.Empty,
-            FieldType.Checkbox => JsonSerializer.Serialize(
-                bool.TryParse(text, out var boolean) ? boolean :
-                string.Equals(text, "Oui", StringComparison.OrdinalIgnoreCase)),
-            _ => JsonSerializer.Serialize(text, options)
-        };
-    }
-
-    private static bool TryParseGeoPoint(string text, out GeoPointValue point)
-    {
-        point = new GeoPointValue();
-        var parts = text.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (parts.Length != 2 ||
-            !double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var latitude) ||
-            !double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var longitude) ||
-            latitude is < -90 or > 90 || longitude is < -180 or > 180)
-            return false;
-
-        point = new GeoPointValue { Latitude = latitude, Longitude = longitude };
-        return true;
-    }
-
     public async Task DeleteBlockAsync(Guid blockId, CancellationToken cancellationToken = default)
     {
+        await EnsureInitializedAsync(cancellationToken);
         await _database.ExecuteTransactionAsync(connection =>
         {
             var block = GetBlockInWorkspace(connection, blockId, _workspaceContext.WorkspaceId)
@@ -1027,6 +927,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
     public async Task DeleteFieldAsync(Guid fieldId, CancellationToken cancellationToken = default)
     {
+        await EnsureInitializedAsync(cancellationToken);
         await _database.ExecuteTransactionAsync(connection =>
         {
             var field = GetFieldInWorkspace(connection, fieldId, _workspaceContext.WorkspaceId)
@@ -1042,6 +943,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
     public async Task MoveBlockAsync(Guid templateId, Guid blockId, int offset, CancellationToken cancellationToken = default)
     {
+        await EnsureInitializedAsync(cancellationToken);
         await _database.ExecuteTransactionAsync(connection =>
         {
             var template = connection.Find<EntityTemplate>(templateId);
@@ -1066,6 +968,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
     public async Task MoveFieldAsync(Guid blockId, Guid fieldId, int offset, CancellationToken cancellationToken = default)
     {
+        await EnsureInitializedAsync(cancellationToken);
         await _database.ExecuteTransactionAsync(connection =>
         {
             var block = GetBlockInWorkspace(connection, blockId, _workspaceContext.WorkspaceId)
@@ -1407,33 +1310,8 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         items.Insert(targetIndex, item);
     }
 
-    private async Task<TemplateDefinition> LoadTemplateAsync(EntityTemplate template, CancellationToken cancellationToken)
-    {
-        return await _database.ReadAsync(async connection =>
-        {
-            var current = await connection.FindAsync<EntityTemplate>(template.Id);
-            if (current is null || current.WorkspaceId != _workspaceContext.WorkspaceId)
-            {
-                return null;
-            }
-
-            var blocks = await connection.Table<BlockDefinition>()
-                .Where(block => block.TemplateId == current.Id)
-                .OrderBy(block => block.DisplayOrder)
-                .ToListAsync();
-            var models = new List<BlockDefinitionModel>(blocks.Count);
-            foreach (var block in blocks)
-            {
-                var fields = await connection.Table<FieldDefinition>()
-                    .Where(field => field.BlockDefinitionId == block.Id)
-                    .OrderBy(field => field.DisplayOrder)
-                    .ToListAsync();
-                models.Add(new BlockDefinitionModel { Block = block, Fields = fields });
-            }
-
-            return new TemplateDefinition { Template = current, Blocks = models };
-        }, cancellationToken) ?? throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
-    }
+    private Task<TemplateDefinition> LoadTemplateAsync(EntityTemplate template, CancellationToken cancellationToken) =>
+        _templateReader.LoadAsync(template, cancellationToken);
 
     private async Task EnsureInitializedAsync(CancellationToken cancellationToken)
     {
@@ -1441,216 +1319,11 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         await _initializationTask.WaitAsync(cancellationToken);
     }
 
-    private async Task EnsureClientTableAsync(CancellationToken cancellationToken)
-    {
-        var exists = await _database.ReadAsync(async connection =>
-            await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Clients'") == 1,
-            cancellationToken);
-        if (exists)
-        {
-            var columns = await _database.ReadAsync(connection => connection.GetTableInfoAsync("Clients"), cancellationToken);
-            if (columns.All(column => column.Name != nameof(Client.WorkspaceId)))
-            {
-                await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
-                    "ALTER TABLE Clients ADD COLUMN WorkspaceId TEXT NOT NULL DEFAULT ''"), cancellationToken);
-            }
-        }
+    private Task EnsureClientTableAsync(CancellationToken cancellationToken) =>
+        _initializer.EnsureClientTableAsync(cancellationToken);
 
-        await _database.ExecuteWriteAsync(connection => connection.CreateTableAsync<Client>(), cancellationToken);
-        await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
-            "UPDATE Clients SET WorkspaceId = ? WHERE WorkspaceId IS NULL OR WorkspaceId = '' OR WorkspaceId = ?",
-            _workspaceContext.WorkspaceId,
-            Guid.Empty), cancellationToken);
-    }
-
-    private async Task InitializeAsync()
-    {
-        await _database.InitializeAsync();
-        var recordsTableExists = await _database.ReadAsync(async connection =>
-            await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'EntityRecords'") == 1);
-        if (recordsTableExists)
-        {
-            var existingRecordColumns = await _database.ReadAsync(connection => connection.GetTableInfoAsync("EntityRecords"));
-            if (existingRecordColumns.All(column => column.Name != nameof(EntityRecord.ExternalEntityId)))
-            {
-                await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
-                    "ALTER TABLE EntityRecords ADD COLUMN ExternalEntityId TEXT NOT NULL DEFAULT ''"));
-            }
-        }
-
-        await _database.ExecuteWriteAsync(async connection =>
-        {
-            await connection.CreateTableAsync<EntityTemplate>();
-            await connection.CreateTableAsync<BlockDefinition>();
-            await connection.CreateTableAsync<FieldDefinition>();
-            await connection.CreateTableAsync<EntityRecord>();
-            await connection.CreateTableAsync<BlockInstance>();
-            await connection.CreateTableAsync<FieldValue>();
-            await connection.CreateTableAsync<BlockTemplate>();
-            await connection.CreateTableAsync<BlockTemplateField>();
-        });
-
-        var templateColumns = await _database.ReadAsync(connection => connection.GetTableInfoAsync("EntityTemplates"));
-        if (templateColumns.All(column => column.Name != nameof(EntityTemplate.OwnerClientId)))
-        {
-            await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
-                "ALTER TABLE EntityTemplates ADD COLUMN OwnerClientId TEXT NULL"));
-        }
-
-        var reusableColumnAdded = templateColumns.All(column => column.Name != nameof(EntityTemplate.IsReusable));
-        var systemColumnAdded = templateColumns.All(column => column.Name != nameof(EntityTemplate.IsSystem));
-        if (reusableColumnAdded)
-        {
-            await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
-                "ALTER TABLE EntityTemplates ADD COLUMN IsReusable INTEGER NOT NULL DEFAULT 1"));
-        }
-
-        if (systemColumnAdded)
-        {
-            await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
-                "ALTER TABLE EntityTemplates ADD COLUMN IsSystem INTEGER NOT NULL DEFAULT 0"));
-        }
-
-        await _database.ExecuteTransactionAsync(connection =>
-        {
-            if (reusableColumnAdded)
-            {
-                foreach (var template in connection.Table<EntityTemplate>().ToList())
-                {
-                    if (template.OwnerClientId is not null ||
-                        template.Name == "Fiche client")
-                    {
-                        template.IsReusable = false;
-                        connection.Update(template);
-                    }
-                }
-            }
-
-            var records = connection.Table<EntityRecord>()
-                .Where(record => record.ExternalEntityId != Guid.Empty)
-                .ToList();
-            foreach (var record in records)
-            {
-                var template = connection.Find<EntityTemplate>(record.TemplateId);
-                if (template is null || template.WorkspaceId != record.WorkspaceId || template.OwnerClientId is not null ||
-                    template.Name != $"Fiche de {record.ExternalEntityId:N}")
-                {
-                    continue;
-                }
-
-                template.OwnerClientId = record.ExternalEntityId;
-                template.IsReusable = false;
-                connection.Update(template);
-            }
-        });
-
-        await EnsureBuiltInContactTemplateAsync();
-        await EnsurePrivateContactTemplatesHaveMeetingsAsync();
-    }
-
-    private async Task EnsureBuiltInContactTemplateAsync()
-    {
-        var existing = await _database.ReadAsync(connection => connection.Table<EntityTemplate>()
-            .Where(template => template.WorkspaceId == _workspaceContext.WorkspaceId && template.IsSystem).FirstOrDefaultAsync());
-        if (existing is not null)
-        {
-            await EnsureMeetingsObjectAsync(existing.Id);
-            return;
-        }
-
-        var now = DateTime.UtcNow;
-        var template = new EntityTemplate
-        {
-            Id = Guid.NewGuid(), WorkspaceId = _workspaceContext.WorkspaceId,
-            Name = "Contact téléphone", EntityType = "Client", IsReusable = true, IsSystem = true,
-            CreatedAt = now, UpdatedAt = now
-        };
-        var contactBlock = new BlockDefinition { Id = Guid.NewGuid(), TemplateId = template.Id, Name = "Coordonnées", DisplayOrder = 0 };
-        var notesBlock = new BlockDefinition { Id = Guid.NewGuid(), TemplateId = template.Id, Name = "Notes", DisplayOrder = 1 };
-        var meetingsBlock = new BlockDefinition { Id = Guid.NewGuid(), TemplateId = template.Id, Name = "Rendez-vous", DisplayOrder = 2 };
-        await _database.ExecuteTransactionAsync(connection =>
-        {
-            if (connection.Table<EntityTemplate>().Any(item => item.WorkspaceId == _workspaceContext.WorkspaceId && item.IsSystem)) return;
-            connection.Insert(template);
-            connection.Insert(contactBlock);
-            connection.Insert(notesBlock);
-            connection.Insert(meetingsBlock);
-            connection.Insert(new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = contactBlock.Id, Label = "Adresse", FieldType = FieldType.Address, DisplayOrder = 0 });
-            connection.Insert(new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = contactBlock.Id, Label = "Téléphone", FieldType = FieldType.Phone, DisplayOrder = 1 });
-            connection.Insert(new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = contactBlock.Id, Label = "Email", FieldType = FieldType.Email, DisplayOrder = 2 });
-            connection.Insert(new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = notesBlock.Id, Label = "Commentaire", FieldType = FieldType.Comment, DisplayOrder = 0 });
-            connection.Insert(new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = meetingsBlock.Id, Label = "Agenda", FieldType = FieldType.Meetings, DisplayOrder = 0 });
-        });
-    }
-
-    private async Task EnsurePrivateContactTemplatesHaveMeetingsAsync()
-    {
-        var templateIds = await _database.ReadAsync(connection => connection.Table<EntityTemplate>()
-            .Where(template => template.WorkspaceId == _workspaceContext.WorkspaceId &&
-                               (template.OwnerClientId != null || !template.IsReusable) && template.EntityType == "Client")
-            .ToListAsync());
-        foreach (var template in templateIds)
-            await EnsureMeetingsObjectAsync(template.Id);
-    }
-
-    private async Task EnsureMeetingsObjectAsync(Guid templateId)
-    {
-        await _database.ExecuteTransactionAsync(connection =>
-        {
-            var template = connection.Find<EntityTemplate>(templateId);
-            if (template is null || template.WorkspaceId != _workspaceContext.WorkspaceId) return;
-
-            var blocks = connection.Table<BlockDefinition>()
-                .Where(block => block.TemplateId == templateId).ToList();
-            var meetingsBlock = blocks.FirstOrDefault(block =>
-                string.Equals(block.Name, "Rendez-vous", StringComparison.OrdinalIgnoreCase));
-            if (meetingsBlock is null)
-            {
-                meetingsBlock = new BlockDefinition
-                {
-                    Id = Guid.NewGuid(),
-                    TemplateId = templateId,
-                    Name = "Rendez-vous",
-                    DisplayOrder = blocks.Count == 0 ? 0 : blocks.Max(block => block.DisplayOrder) + 1
-                };
-                connection.Insert(meetingsBlock);
-            }
-
-            var fields = connection.Table<FieldDefinition>()
-                .Where(field => field.BlockDefinitionId == meetingsBlock.Id).ToList();
-            if (!fields.Any(field => field.FieldType == FieldType.Meetings))
-            {
-                connection.Insert(new FieldDefinition
-                {
-                    Id = Guid.NewGuid(),
-                    BlockDefinitionId = meetingsBlock.Id,
-                    Label = "Agenda",
-                    FieldType = FieldType.Meetings,
-                    DisplayOrder = fields.Count == 0 ? 0 : fields.Max(field => field.DisplayOrder) + 1
-                });
-            }
-
-            var records = connection.Table<EntityRecord>()
-                .Where(record => record.WorkspaceId == _workspaceContext.WorkspaceId && record.TemplateId == templateId)
-                .ToList();
-            foreach (var record in records)
-            {
-                var hasInstance = connection.Table<BlockInstance>()
-                    .Any(instance => instance.EntityRecordId == record.Id && instance.BlockDefinitionId == meetingsBlock.Id);
-                if (!hasInstance)
-                {
-                    connection.Insert(new BlockInstance
-                    {
-                        Id = Guid.NewGuid(),
-                        EntityRecordId = record.Id,
-                        BlockDefinitionId = meetingsBlock.Id,
-                        Name = meetingsBlock.Name,
-                        DisplayOrder = meetingsBlock.DisplayOrder
-                    });
-                }
-            }
-        });
-    }
+    private Task EnsureMeetingsObjectAsync(Guid templateId) =>
+        _initializer.EnsureMeetingsObjectAsync(templateId);
 
     private static BlockDefinition? GetBlockInWorkspace(
         SQLiteConnection connection,
