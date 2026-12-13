@@ -9,6 +9,7 @@
 
   <ItemGroup>
 	<Using Include="UltimateManager.Domain.ValueObjects" />
+	<Using Include="UltimateManager.Domain.Enums" />
 	<Using Include="UltimateManager.Application.Abstractions" />
 	<Using Include="UltimateManager.Infrastructure.Persistence" />
 	<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
