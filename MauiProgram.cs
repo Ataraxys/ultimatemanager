@@ -40,7 +40,7 @@ namespace UltimateManager
             builder.Services.AddSingleton<ICompleteBackupService>(provider => new CompleteBackupService(
                 provider.GetRequiredService<ISqliteDatabase>(),
                 provider.GetRequiredService<IWorkspaceContext>(),
-                provider.GetRequiredService<IClientBackupService>(),
+                provider.GetRequiredService<IClientBackupSnapshotService>(),
                 provider.GetRequiredService<IDynamicFieldValueSerializer>(),
                 provider.GetRequiredService<IBackupArchiveWriter>(),
                 provider.GetRequiredService<IBackupAttachmentReader>(),
