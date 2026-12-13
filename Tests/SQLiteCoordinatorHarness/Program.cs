@@ -76,7 +76,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("65_DYNAMIC_FIELD_TYPE_CHANGE_PRESERVES_VALUE", TestDynamicFieldTypeChangePreservesValueAsync),
     ("66_MEETING_CRUD_AND_CONTACT_DETACH", TestMeetingCrudAndContactDetachAsync),
     ("67_MEETING_OBJECT_LOADS_EXISTING_CONTACT_MEETINGS", TestMeetingsObjectLoadsExistingContactMeetingsAsync),
-    ("68_LEGACY_TEMPLATE_OWNER_MIGRATES_TO_GENERIC_REFERENCE", TestLegacyTemplateOwnerMigratesToGenericReferenceAsync)
+    ("68_LEGACY_TEMPLATE_OWNER_MIGRATES_TO_GENERIC_REFERENCE", TestLegacyTemplateOwnerMigratesToGenericReferenceAsync),
+    ("69_WORKSPACE_CONTEXT_REUSES_EXISTING_SCHEMA", TestWorkspaceContextReusesExistingSchemaAsync)
 };
 
 var failed = 0;
@@ -105,6 +106,48 @@ foreach (var (name, test) in tests)
 
 Console.WriteLine($"RESULT failed={failed}");
 return failed == 0 ? 0 : 1;
+
+static async Task TestWorkspaceContextReusesExistingSchemaAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var coordinator = new SQLiteDatabaseCoordinator(Path.Combine(root, "workspace.db3"));
+    try
+    {
+        var existingId = Guid.NewGuid();
+        var legacyWorkspace = new Workspace
+        {
+            Id = existingId,
+            Name = "Workspace historique",
+            DefaultTemplateId = Guid.Empty,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        await coordinator.ExecuteWriteAsync(async connection =>
+        {
+            await connection.CreateTableAsync<Workspace>();
+            await connection.InsertAsync(legacyWorkspace);
+        });
+
+        var selectionStore = new WorkspaceSelectionStoreStub(null);
+        var context = new SqliteLocalWorkspaceContext(coordinator, selectionStore);
+        await context.EnsureInitializedAsync();
+
+        Assert(context.WorkspaceId == existingId,
+            "Le contexte n'a pas réutilisé le Workspace déjà présent dans le schéma historique.");
+        Assert(selectionStore.SelectedWorkspaceId == existingId,
+            "L'identifiant du Workspace actif n'a pas été enregistré dans le store de sélection.");
+
+        var persisted = await coordinator.ReadAsync(connection =>
+            connection.FindAsync<Workspace>(existingId));
+        Assert(persisted?.Name == "Workspace historique",
+            "La ligne historique du Workspace a été modifiée ou perdue.");
+    }
+    finally
+    {
+        try { await coordinator.DisposeAsync(); } catch { }
+        DeleteTemporaryDirectory(root);
+    }
+}
 
 static async Task TestConcurrentInitializationAsync()
 {
@@ -2966,6 +3009,15 @@ static void Assert(bool condition, string message)
     {
         throw new InvalidOperationException(message);
     }
+}
+
+sealed class WorkspaceSelectionStoreStub(Guid? selectedWorkspaceId) : IWorkspaceSelectionStore
+{
+    public Guid? SelectedWorkspaceId { get; private set; } = selectedWorkspaceId;
+
+    public Guid? GetSelectedWorkspaceId() => SelectedWorkspaceId;
+
+    public void SetSelectedWorkspaceId(Guid workspaceId) => SelectedWorkspaceId = workspaceId;
 }
 
 sealed class WorkspaceContextStub(Guid workspaceId) : IWorkspaceContext
