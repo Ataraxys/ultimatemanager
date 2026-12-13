@@ -1,0 +1,121 @@
+using UltimateManager.Models;
+using UltimateManager.Models.DynamicForms;
+
+namespace UltimateManager.Services;
+
+/// <summary>
+/// Contacts-facing facade. Generic dynamic-form behavior is delegated to the
+/// generic engine; only client-specific orchestration lives in this service.
+/// </summary>
+public sealed class SqliteClientDynamicFormService : IClientDynamicFormService, IAsyncDisposable
+{
+    private readonly SqliteDynamicFormService _generic;
+    private readonly SqliteClientDynamicFormOperations _operations;
+
+    public SqliteClientDynamicFormService(ISqliteDatabase database, IWorkspaceContext workspaceContext)
+        : this(new SqliteDynamicFormService(database, workspaceContext), database, workspaceContext)
+    {
+    }
+
+    public SqliteClientDynamicFormService(
+        SqliteDynamicFormService generic,
+        ISqliteDatabase database,
+        IWorkspaceContext workspaceContext)
+    {
+        _generic = generic;
+        _operations = new SqliteClientDynamicFormOperations(
+            database,
+            workspaceContext,
+            generic.EnsureInitializedAsync,
+            generic.EnsureClientTableAsync,
+            generic.EnsureMeetingsObjectAsync,
+            generic.GetTemplateAsync,
+            generic.GetRecordAsync);
+    }
+
+    public ValueTask DisposeAsync() => _generic.DisposeAsync();
+
+    public Task<IReadOnlyList<TemplateDefinition>> GetTemplatesAsync(CancellationToken cancellationToken = default) =>
+        _generic.GetTemplatesAsync(cancellationToken);
+
+    public Task<TemplateDefinition?> GetTemplateAsync(Guid templateId, CancellationToken cancellationToken = default) =>
+        _generic.GetTemplateAsync(templateId, cancellationToken);
+
+    public Task<EntityRecordModel?> GetRecordForExternalEntityAsync(Guid externalEntityId, CancellationToken cancellationToken = default) =>
+        _generic.GetRecordForExternalEntityAsync(externalEntityId, cancellationToken);
+
+    public Task<TemplateDefinition> CloneTemplateAsync(Guid sourceTemplateId, string name, CancellationToken cancellationToken = default) =>
+        _generic.CloneTemplateAsync(sourceTemplateId, name, cancellationToken);
+
+    public Task<TemplateDefinition> CreateTemplateAsync(string name, string entityType = "Client", CancellationToken cancellationToken = default) =>
+        _generic.CreateTemplateAsync(name, entityType, cancellationToken);
+
+    public Task DeleteTemplateAsync(Guid templateId, CancellationToken cancellationToken = default) =>
+        _generic.DeleteTemplateAsync(templateId, cancellationToken);
+
+    public Task<BlockDefinition> AddBlockAsync(Guid templateId, string name, CancellationToken cancellationToken = default) =>
+        _generic.AddBlockAsync(templateId, name, cancellationToken);
+
+    public Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(CancellationToken cancellationToken = default) =>
+        _generic.GetBlockTemplatesAsync(cancellationToken);
+
+    public Task<BlockTemplateDefinition?> GetBlockTemplateAsync(Guid blockTemplateId, CancellationToken cancellationToken = default) =>
+        _generic.GetBlockTemplateAsync(blockTemplateId, cancellationToken);
+
+    public Task<BlockTemplateDefinition> SaveBlockTemplateAsync(string name, string blockName, IReadOnlyList<FieldDefinition> fields, CancellationToken cancellationToken = default) =>
+        _generic.SaveBlockTemplateAsync(name, blockName, fields, cancellationToken);
+
+    public Task<BlockDefinitionModel> AddBlockFromTemplateAsync(Guid templateId, Guid blockTemplateId, CancellationToken cancellationToken = default) =>
+        _generic.AddBlockFromTemplateAsync(templateId, blockTemplateId, cancellationToken);
+
+    public Task<FieldDefinition> AddFieldAsync(Guid blockId, string label, FieldType fieldType, CancellationToken cancellationToken = default) =>
+        _generic.AddFieldAsync(blockId, label, fieldType, cancellationToken);
+
+    public Task UpdateBlockAsync(BlockDefinition block, CancellationToken cancellationToken = default) =>
+        _generic.UpdateBlockAsync(block, cancellationToken);
+
+    public Task UpdateFieldAsync(FieldDefinition field, CancellationToken cancellationToken = default) =>
+        _generic.UpdateFieldAsync(field, cancellationToken);
+
+    public Task DeleteBlockAsync(Guid blockId, CancellationToken cancellationToken = default) =>
+        _generic.DeleteBlockAsync(blockId, cancellationToken);
+
+    public Task DeleteFieldAsync(Guid fieldId, CancellationToken cancellationToken = default) =>
+        _generic.DeleteFieldAsync(fieldId, cancellationToken);
+
+    public Task MoveBlockAsync(Guid templateId, Guid blockId, int offset, CancellationToken cancellationToken = default) =>
+        _generic.MoveBlockAsync(templateId, blockId, offset, cancellationToken);
+
+    public Task MoveFieldAsync(Guid blockId, Guid fieldId, int offset, CancellationToken cancellationToken = default) =>
+        _generic.MoveFieldAsync(blockId, fieldId, offset, cancellationToken);
+
+    public Task SaveFieldValueAsync(Guid recordId, Guid fieldDefinitionId, string valueJson, CancellationToken cancellationToken = default) =>
+        _generic.SaveFieldValueAsync(recordId, fieldDefinitionId, valueJson, cancellationToken);
+
+    public Task SaveFieldValuesAsync(Guid recordId, IReadOnlyDictionary<Guid, string> values, CancellationToken cancellationToken = default) =>
+        _generic.SaveFieldValuesAsync(recordId, values, cancellationToken);
+
+    public Task<EntityRecordModel> CreateRecordAsync(Guid templateId, CancellationToken cancellationToken = default) =>
+        _generic.CreateRecordAsync(templateId, cancellationToken);
+
+    public Task<EntityRecordModel> GetOrCreateRecordAsync(Guid externalEntityId, Guid templateId, CancellationToken cancellationToken = default) =>
+        _generic.GetOrCreateRecordAsync(externalEntityId, templateId, cancellationToken);
+
+    public Task<EntityRecordModel?> GetRecordAsync(Guid recordId, CancellationToken cancellationToken = default) =>
+        _generic.GetRecordAsync(recordId, cancellationToken);
+
+    public Task<TemplateDefinition> EnsureClientTemplateAsync(Guid externalEntityId, Guid sourceTemplateId, CancellationToken cancellationToken = default) =>
+        _operations.EnsureClientTemplateAsync(externalEntityId, sourceTemplateId, cancellationToken);
+
+    public Task<EntityRecordModel> CreateClientWithDraftAsync(Client client, TemplateDefinition draft, IReadOnlyDictionary<Guid, string> fieldValues, CancellationToken cancellationToken = default) =>
+        _operations.CreateClientWithDraftAsync(client, draft, fieldValues, cancellationToken);
+
+    public Task<TemplateDefinition> SaveClientTemplateAsync(Guid clientTemplateId, string name, CancellationToken cancellationToken = default) =>
+        _operations.SaveClientTemplateAsync(clientTemplateId, name, cancellationToken);
+
+    public Task<int> ApplyTemplateToAllClientsAsync(Guid templateId, CancellationToken cancellationToken = default) =>
+        _operations.ApplyTemplateToAllClientsAsync(templateId, cancellationToken);
+
+    public Task<int> ApplyTemplateToClientsAsync(Guid templateId, IReadOnlyCollection<Guid> clientIds, CancellationToken cancellationToken = default) =>
+        _operations.ApplyTemplateToClientsAsync(templateId, clientIds, cancellationToken);
+}
