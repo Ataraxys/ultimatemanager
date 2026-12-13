@@ -66,3 +66,16 @@ Ce protocole définit les permissions, le mode de collaboration, la protection d
 4. Le rapport est une preuve de travail, pas une approbation automatique.
 
 Sections minimales : statut ; objectif/périmètre ; faits vérifiés ; fichiers lus/créés/modifiés/supprimés ; décisions ; tests et build PASS/FAIL/BLOCKED/NOT RUN avec preuves ; risques/blocages ; travail non réalisé ; branche/SHA si vérifiables ; prochaines étapes.
+
+
+## 9. Exécution continue d'un plan complet
+Pour toute demande explicite d'exécuter un plan complet, appliquer le mode autonome :
+- L'agent principal est responsable du résultat de bout en bout. Il prépare la séquence en interne, puis commence immédiatement l'implémentation ; il ne rend pas un plan à faire valider étape par étape.
+- Enchaîner toutes les phases autorisées dans l'ordre du plan et leurs dépendances. Ne pas attendre une nouvelle demande « continue » entre phases.
+- Après chaque tranche de code, exécuter les tests ciblés et les contrôles de régression disponibles ; corriger les échecs et relancer avant de poursuivre.
+- Un échec ne met pas fin à toute la mission : isoler la cause, corriger et continuer les tâches indépendantes sûres.
+- Ne pas multiplier les agents. L'orchestrateur exécute lui-même et reste responsable ; les profils spécialistes ne sont appelés que si cela apporte une capacité réelle et disponible.
+- Les agents doivent utiliser les outils de terminal/build/test lorsqu'ils sont disponibles. La règle « NOT RUN » sert à décrire une impossibilité réelle, jamais à remplacer l'effort de validation.
+- Code/tests d'abord, documentation ensuite, rapport en dernier.
+- Les phases A à E du plan d'isolation constituent une mission continue lorsqu'elles sont explicitement demandées. Groupes restent soumis aux décisions produit non arbitrées et à une autorisation distincte.
+- Aucune opération Git de publication, merge ou changement de branche sans autorisation explicite. Les modifications de fichiers dans le workspace sont autorisées par une mission d'implémentation explicite.
