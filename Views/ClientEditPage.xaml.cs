@@ -225,15 +225,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         {
             await DisplayAlertAsync("Options invalides", exception.Message, "OK");
         }
-    }
-
-    private async void OnFieldRequiredToggled(object? sender, ToggledEventArgs e)
-    {
-        if (sender is Switch { BindingContext: DynamicRecordFieldItem field } && field.IsRequired != e.Value)
-            await _viewModel.UpdateFieldRequiredAsync(field, e.Value);
-    }
-
-    private async void OnDeleteFieldClicked(object? sender, EventArgs e)
+    }private async void OnDeleteFieldClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
         {
