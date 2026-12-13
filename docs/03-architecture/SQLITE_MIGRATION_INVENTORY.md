@@ -117,3 +117,15 @@ Le scénario fait passer cette base par les initialiseurs actifs et vérifie :
 - Sur ce même HEAD, le harness est SUCCESS, mais le job Android échoue pendant le téléchargement des packs du workload MAUI avec des réponses HTTP 500 du service NuGet. L'échec intervient dans `dotnet workload install`, avant la compilation Android.
 - Le workflow a été ajusté pour réessayer jusqu'à trois fois l'installation complète du workload, avec temporisation progressive. Chaque tentative échouée est annulée par le gestionnaire de workloads avant la suivante. La CI de ce correctif doit encore confirmer si le retry absorbe l'incident réseau.
 - Aucun tag ou artefact de publication n'a encore été établi comme source d'une base SQLite réellement distribuée. La fixture 89 reste donc une reconstruction historique de code, et non une preuve d'une génération effectivement publiée. Le runner reste hors DI et aucune base utilisateur n'est automatiquement classifiée.
+
+
+## États intermédiaires d'initialisation — scénario 90
+
+Le scénario `90_PARTIALLY_MIGRATED_CLIENT_SCHEMA_RESUMES_WITHOUT_DATA_LOSS` simule une interruption après l'ajout de `WorkspaceId` et `TagsJson`, mais avant l'ajout et le backfill de `Identity`. Il vérifie que la reprise :
+- ajoute uniquement la colonne manquante ;
+- conserve le `WorkspaceId` déjà attribué ;
+- conserve les tags et les autres données historiques ;
+- reconstruit l'identité à partir du prénom et du nom ;
+- reste idempotente au second passage.
+
+Validation : harness SUCCESS sur le commit `bcf1af38f2e6c1cdab11a6c1dc904a9f76ba29fb`, scénarios 84 à 90 PASS, `failed=0`. Cette couverture traite un état intermédiaire représentatif de l'initialiseur Clients ; elle ne constitue pas encore une couverture exhaustive de toutes les interruptions possibles dans Workspace, DynamicForms et Meetings.
