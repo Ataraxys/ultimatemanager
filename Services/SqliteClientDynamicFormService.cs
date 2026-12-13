@@ -10,6 +10,7 @@ namespace UltimateManager.Services;
 public sealed class SqliteClientDynamicFormService : IClientDynamicFormService, IAsyncDisposable
 {
     private readonly SqliteDynamicFormService _generic;
+    private readonly SqliteClientDynamicFormInitializer _clientInitializer;
     private readonly SqliteClientDynamicFormOperations _operations;
 
     public SqliteClientDynamicFormService(ISqliteDatabase database, IWorkspaceContext workspaceContext)
@@ -23,32 +24,48 @@ public sealed class SqliteClientDynamicFormService : IClientDynamicFormService, 
         IWorkspaceContext workspaceContext)
     {
         _generic = generic;
+        _clientInitializer = new SqliteClientDynamicFormInitializer(
+            database,
+            workspaceContext,
+            generic.EnsureInitializedAsync);
         _operations = new SqliteClientDynamicFormOperations(
             database,
             workspaceContext,
-            generic.EnsureInitializedAsync,
-            generic.EnsureClientTableAsync,
-            generic.EnsureMeetingsObjectAsync,
+            _clientInitializer.EnsureInitializedAsync,
+            _clientInitializer.EnsureClientTableAsync,
+            _clientInitializer.EnsureMeetingsObjectAsync,
             generic.GetTemplateAsync,
             generic.GetRecordAsync);
     }
 
     public ValueTask DisposeAsync() => _generic.DisposeAsync();
 
-    public Task<IReadOnlyList<TemplateDefinition>> GetTemplatesAsync(CancellationToken cancellationToken = default) =>
-        _generic.GetTemplatesAsync(cancellationToken);
+    public async Task<IReadOnlyList<TemplateDefinition>> GetTemplatesAsync(CancellationToken cancellationToken = default)
+    {
+        await _clientInitializer.EnsureInitializedAsync(cancellationToken);
+        return await _generic.GetTemplatesAsync(cancellationToken);
+    }
 
-    public Task<TemplateDefinition?> GetTemplateAsync(Guid templateId, CancellationToken cancellationToken = default) =>
-        _generic.GetTemplateAsync(templateId, cancellationToken);
+    public async Task<TemplateDefinition?> GetTemplateAsync(Guid templateId, CancellationToken cancellationToken = default)
+    {
+        await _clientInitializer.EnsureInitializedAsync(cancellationToken);
+        return await _generic.GetTemplateAsync(templateId, cancellationToken);
+    }
 
-    public Task<EntityRecordModel?> GetRecordForExternalEntityAsync(Guid externalEntityId, CancellationToken cancellationToken = default) =>
-        _generic.GetRecordForExternalEntityAsync(externalEntityId, cancellationToken);
+    public async Task<EntityRecordModel?> GetRecordForExternalEntityAsync(Guid externalEntityId, CancellationToken cancellationToken = default)
+    {
+        await _clientInitializer.EnsureInitializedAsync(cancellationToken);
+        return await _generic.GetRecordForExternalEntityAsync(externalEntityId, cancellationToken);
+    }
 
     public Task<TemplateDefinition> CloneTemplateAsync(Guid sourceTemplateId, string name, CancellationToken cancellationToken = default) =>
         _generic.CloneTemplateAsync(sourceTemplateId, name, cancellationToken);
 
-    public Task<TemplateDefinition> CreateTemplateAsync(string name, string entityType = "Client", CancellationToken cancellationToken = default) =>
-        _generic.CreateTemplateAsync(name, entityType, cancellationToken);
+    public async Task<TemplateDefinition> CreateTemplateAsync(string name, string entityType = "Client", CancellationToken cancellationToken = default)
+    {
+        await _clientInitializer.EnsureInitializedAsync(cancellationToken);
+        return await _generic.CreateTemplateAsync(name, entityType, cancellationToken);
+    }
 
     public Task DeleteTemplateAsync(Guid templateId, CancellationToken cancellationToken = default) =>
         _generic.DeleteTemplateAsync(templateId, cancellationToken);
