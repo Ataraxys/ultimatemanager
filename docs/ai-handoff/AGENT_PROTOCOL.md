@@ -61,7 +61,7 @@ Ce protocole définit les permissions, le mode de collaboration, la protection d
 ## 8. Rapport obligatoire
 À chaque mission d'implémentation ou d'audit terminée :
 1. Fournir dans la réponse finale un rapport complet, copiable directement dans la conversation, selon `AGENT_REPORT_TEMPLATE.txt`.
-2. Créer une copie unique dans `docs/ai-handoff/inbox/`, nommée `YYYYMMDD-HHMM-<mission-courte>-<agent>.md`, si le workspace autorise les modifications et que la mission ne demande pas lecture seule.
+2. Créer une copie unique dans `docs/ai-handoff/inbox/`, nommée `YYYYMMDD-HHMM-<mission-courte>-<agent>.md`, si le workspace autorise les modifications. Pour une revue QA en lecture seule, cette permission concerne uniquement le fichier de rapport ; le code et les fichiers audités restent strictement inchangés.
 3. Ne jamais inventer un SHA, une branche distante, une publication, une délégation ou un résultat de test.
 4. Le rapport est une preuve de travail, pas une approbation automatique.
 
