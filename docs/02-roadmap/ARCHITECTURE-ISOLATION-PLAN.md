@@ -1,11 +1,11 @@
 # Plan directeur — Isolation architecturale avant Groupes
 
-Dernière mise à jour : 2026-12-12  
+Dernière mise à jour : 2026-12-13  
 Branche de travail : `refactor/architecture-foundation`  
 PR de suivi : https://github.com/Ataraxys/ultimatemanager/pull/9  
 Révision de référence initiale : `9a4c25c22360e54f0b32dc8e4825147864739aa0`  
-Dernière révision de code : `a87f04a8d90629b1edea0a3c313ddcd15b0b2128`  
-Dernière mise à jour documentaire : `d952f0b01571f1c873a6611417ab77fc1ca892ce`
+Dernière révision de code connue : `286b67e44789694afdc61d222de5c39f7c077b9f` (aucun nouveau changement de code validé depuis)  
+Dernière mise à jour documentaire : voir le HEAD actuel de la branche ; ne pas supposer que cette révision est le HEAD
 
 > Ce document est le point de reprise commun pour ChatGPT, Copilot et les agents. Il prime sur les anciennes listes de tâches lorsqu'elles décrivent un état antérieur. Mettre à jour ce fichier à chaque tranche significative, sans déclarer une étape terminée avant preuve dans le code et tests.
 
@@ -20,7 +20,7 @@ Terminer la séparation des responsabilités et la sécurisation des données av
 - Domain ne référence ni MAUI, ni SQLite, ni modèles de présentation.
 - Application expose des contrats et DTO indépendants de l'interface et de la persistance.
 - Les Contacts doivent pouvoir être servis par un adaptateur local SQLite ou distant API, sélectionné par le contexte de Workspace ; aucun ViewModel ni règle métier ne doit être couplé à un fournisseur.
-- Les groupes existent en portée locale SQLite et en portée partagée backend ; pour les groupes partagés, le backend est toujours l'autorité.
+- Les groupes collaboratifs nécessiteront un backend comme autorité ; la présence supplémentaire de groupes personnels locaux SQLite reste à arbitrer et ne doit pas être présentée comme une décision validée.
 - Infrastructure porte SQLite, les lignes de persistance, mappings, migrations et adaptateurs.
 - Presentation porte ViewModels et modèles d'affichage ; MAUI reste l'hôte/composition root et les intégrations plateforme.
 - Éviter les abstractions prématurées et la multiplication de projets : privilégier des frontières nettes et testables.
@@ -135,32 +135,27 @@ Critère de sortie D : installation neuve et upgrade depuis les schémas histori
 
 Ne pas implémenter les tables ni les écrans avant validation des phases A à E.
 
-### Décision validée par le propriétaire — groupes locaux ET groupes partagés backend (12/12/2026)
+### Portée du futur module Groupes — décision partielle, point ouvert
 
-UltimateManager doit proposer deux catégories de groupes, avec deux autorités de persistance distinctes :
+Le propriétaire a confirmé que la partie collaborative des Groupes nécessitera un backend. Pour les groupes partagés, le backend sera l'autorité pour les groupes, activités partagées, membres, rôles et permissions. Le mobile pourra conserver un cache SQLite hors ligne, sans autorité de sécurité ; les mutations partagées devront être validées par le serveur.
 
-1. **Groupes locaux** : créés et gérés dans SQLite, disponibles sans compte ni connexion. Ils appartiennent à un Workspace local et référencent les contacts locaux de ce Workspace. Ils ne sont pas publiés/synchronisés automatiquement.
-2. **Groupes partagés** : créés et gérés par le backend dans un Workspace partagé. Le serveur est l'autorité pour les groupes, les membres, les permissions et les règles d'accès. Le mobile peut conserver une copie/cache local pour lecture hors ligne ; les commandes hors ligne éventuelles sont mises en attente et revalidées par le serveur à la synchronisation.
+**Point non arbitré :** le produit doit-il aussi offrir des groupes personnels locaux, utilisables sans compte et persistés dans SQLite, en plus des groupes collaboratifs backend ? Ne pas traiter l'ancienne mention « groupes locaux ET groupes partagés : décision validée » comme une décision toujours valide.
 
-Modèle cible commun :
+Modèle conceptuel conservé :
 `Activity -> Groups -> GroupContactMembers`.
 
-Règles structurantes :
-- Un contact ne stocke jamais directement une liste de groupes.
+Règles structurantes confirmées :
+- Un Contact ne stocke jamais directement une liste de groupes.
 - DynamicForms reste indépendant des groupes.
-- Les groupes locaux ne nécessitent ni compte ni backend.
-- Les groupes partagés nécessitent une identité authentifiée et un Workspace distant ; le serveur contrôle les autorisations à chaque opération.
-- Une association d'un contact local à un groupe partagé exige que ce contact soit explicitement publié/créé ou lié à une identité de contact distante. Ne jamais supposer qu'un identifiant SQLite local est connu du serveur.
-- Les identifiants métier doivent rester stables entre appareils et environnements. Prévoir un identifiant global/remote stable et une correspondance explicite entre identités locales et distantes ; ne pas utiliser une clé SQLite auto-incrémentée comme identité partagée.
-- Les modèles de domaine et cas d'utilisation restent indépendants de SQLite et HTTP. Les adaptateurs locaux et distants implémentent des ports explicites ; ne pas mettre de branches SQLite/HTTP dans les ViewModels ou le Domain.
-- Les groupes partagés restent autoritaires côté serveur. Un cache mobile n'accorde jamais de droits et ne remplace jamais la validation serveur.
-- Les règles de Workspace doivent s'appliquer à chaque activité, groupe, contact et relation.
-- Ne pas synchroniser automatiquement les groupes locaux vers le cloud : toute conversion/partage ultérieur sera une action explicite avec règles de résolution des identités.
-- Les cardinalités, unicité d'appartenance, archivage, suppression, transfert entre activités et comportement à la suppression/désassociation d'un contact doivent être décidés avant le premier schéma.
-- Les relations devront être explicites et testables ; éviter les listes d'identifiants sérialisées dans les contacts.
+- Un contact local ne rejoint un groupe partagé qu'après publication/création ou liaison explicite avec une identité distante stable.
+- Ne jamais supposer qu'un identifiant SQLite local est une identité serveur.
+- Domain/Application restent indépendants de SQLite et HTTP ; les adaptateurs locaux et distants sont sélectionnés hors des ViewModels.
+- Le serveur vérifie toujours les permissions d'un groupe partagé ; le cache local n'accorde aucun droit.
+- Les règles de Workspace s'appliquent aux activités, groupes, contacts et associations.
+- Cardinalités, unicité d'appartenance, archivage, suppression, déplacement entre activités et comportement lors de la suppression/désassociation d'un contact restent à décider.
 
-Conséquence sur le chantier actuel : préparer dès maintenant les ports Application et la sélection d'adaptateurs pour permettre plusieurs sources de données, mais ne pas implémenter le backend ni les tables Groupes pendant l'isolation.
-
+Conséquence sur le chantier actuel : maintenir les frontières Application/Infrastructure compatibles avec plusieurs adaptateurs, mais ne pas implémenter le backend, les tables ou les écrans Groupes avant les critères de sortie A à E et une mission dédiée.
+ 
 ## 5. Règles pour Copilot et les agents
 
 Avant chaque mission :
