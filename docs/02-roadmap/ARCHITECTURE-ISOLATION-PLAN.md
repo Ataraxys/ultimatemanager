@@ -3,7 +3,7 @@
 Dernière mise à jour : 2026-12-13  
 Branche de travail : `refactor/architecture-foundation`  
 
-> Reprise vérifiée le 13/12/2026 : HEAD de la branche `3d30b9981f8e576c128cda6350b61dde0141bad9`. CI PR #9 associée à ce HEAD : harness SQLite/DynamicForms **90 PASS / 0 FAIL**, avec 2 scénarios `NOT_TESTED` (injection des échecs de fermeture/libération SQLite) ; build Android encore en cours au dernier contrôle. `develop` et cette branche ont divergé : poursuivre exclusivement sur cette branche, sans merge, rebase ni changement de base de PR sans autorisation explicite. Les PR #10/#13/#14/#15 faites sur `develop` ne constituent pas des modifications de cette branche.
+> Reprise vérifiée le 13/12/2026 : révision de code vérifiée `3d30b9981f8e576c128cda6350b61dde0141bad9` (puis commit documentaire `d5e24afc5295cbe8884c4fd1f44314980192c02f`). CI PR #9 associée à la révision de code : harness SQLite/DynamicForms **90 PASS / 0 FAIL**, avec 2 scénarios `NOT_TESTED` (injection des échecs de fermeture/libération SQLite) ; build Android encore en cours au dernier contrôle. `develop` et cette branche ont divergé : poursuivre exclusivement sur cette branche, sans merge, rebase ni changement de base de PR sans autorisation explicite. Les PR #10/#13/#14/#15 faites sur `develop` ne constituent pas des modifications de cette branche.
 PR de suivi : https://github.com/Ataraxys/ultimatemanager/pull/9  
 Révision de référence initiale : `9a4c25c22360e54f0b32dc8e4825147864739aa0`  
 Dernière révision de code connue : `2bc708f58367a48ea2379457e9a95ca1e30cba8f` (migration du dernier ViewModel DynamicForms et retrait de l'enregistrement legacy DI)  
