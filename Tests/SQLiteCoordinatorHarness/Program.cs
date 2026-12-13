@@ -62,6 +62,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("47_CLIENT_EDIT_SAVE_CREATES_DRAFT_ONCE_AND_LOADS_PERSISTED_TEMPLATE", TestClientEditSaveCreatesDraftOnceAsync),
     ("48_DYNAMIC_BLOCK_FIELD_DELETE_CASCADE", TestDynamicBlockFieldDeleteCascadeAsync),
     ("49_COMPLETE_BACKUP_FAILURE_CLEANS_TEMP", TestCompleteBackupFailureCleansTempAsync),
+    ("82_COMPLETE_BACKUP_SNAPSHOT_FAILURE_PREVENTS_ARCHIVE_PUBLICATION", TestCompleteBackupSnapshotFailurePreventsArchivePublicationAsync),
     ("50_MISSING_CLIENT_TEMPLATE_RECOVERY_PRESERVES_DATA", TestMissingClientTemplateRecoveryPreservesDataAsync),
     ("51_CROSS_WORKSPACE_TEMPLATE_REFERENCE_REJECTED", TestCrossWorkspaceTemplateReferenceRejectedAsync),
     ("52_MISSING_CLIENT_RECORD_CREATES_CLIENT_TEMPLATE", TestMissingClientRecordCreatesClientTemplateAsync),
@@ -1716,6 +1717,62 @@ static Task TestClientStarterTemplateAddressAndDeleteAsync() => WithDynamicServi
     Assert((await service.GetTemplateAsync(savedTemplate.Template.Id))?.Blocks.Count == 3,
         "La suppression du bloc du contact ne doit pas affecter la copie publiée.");
 });
+
+static async Task TestCompleteBackupSnapshotFailurePreventsArchivePublicationAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var previous = FileSystem.AppDataDirectory;
+    CompleteBackupService? service = null;
+    SQLiteDatabaseCoordinator? coordinator = null;
+    try
+    {
+        FileSystem.AppDataDirectory = root;
+        var databasePath = Path.Combine(root, "ultimate-manager.db3");
+        var workspaceId = Guid.NewGuid();
+        using (var seed = new SQLite.SQLiteConnection(databasePath))
+        {
+            seed.CreateTable<Workspace>();
+            seed.CreateTable<ClientRow>();
+            seed.CreateTable<EntityTemplate>();
+            seed.CreateTable<BlockDefinition>();
+            seed.CreateTable<FieldDefinition>();
+            seed.CreateTable<EntityRecord>();
+            seed.CreateTable<BlockInstance>();
+            seed.CreateTable<FieldValue>();
+            var now = DateTime.UtcNow;
+            seed.Insert(new Workspace { Id = workspaceId, Name = "Snapshot en échec", CreatedAt = now });
+            var client = CreateClient("Snapshot", "En échec");
+            client.WorkspaceId = workspaceId;
+            seed.Insert(ClientMapper.ToRow(client));
+        }
+
+        coordinator = CreateTestCoordinator(root);
+        var backup = new ClientBackupStub
+        {
+            RegenerationException = new IOException("Échec simulé de régénération du snapshot.")
+        };
+        var backupPath = Path.Combine(root, "UltimateManager-backup.zip");
+        service = CreateCompleteBackupService(coordinator, workspaceId, backupPath, backup);
+
+        await AssertThrowsAsync<IOException>(() => service.CreateAsync());
+        Assert(!File.Exists(backupPath),
+            "L'archive ZIP ne doit pas être publiée si la préparation du snapshot échoue.");
+        Assert(!File.Exists(backupPath + ".tmp"),
+            "Un échec de snapshot ne doit laisser aucun ZIP temporaire.");
+    }
+    finally
+    {
+        if (service is not null) await service.DisposeAsync();
+        if (coordinator is not null)
+        {
+            await coordinator.DisposeAsync();
+            TestCoordinatorRegistry.Remove(coordinator);
+        }
+
+        FileSystem.AppDataDirectory = previous;
+        DeleteTemporaryDirectory(root);
+    }
+}
 
 static async Task TestCompleteBackupFailureCleansTempAsync()
 {
@@ -3648,7 +3705,8 @@ static SQLiteDatabaseCoordinator CreateTestCoordinator(string root)
 static CompleteBackupService CreateCompleteBackupService(
     SQLiteDatabaseCoordinator coordinator,
     Guid workspaceId,
-    string backupFilePath)
+    string backupFilePath,
+    ClientBackupStub? clientBackup = null)
 {
     var workspaceContext = new WorkspaceContextStub(workspaceId);
     var snapshotReader = new UltimateManager.Infrastructure.Backups.SqliteCompleteBackupSnapshotReader(
@@ -3659,7 +3717,7 @@ static CompleteBackupService CreateCompleteBackupService(
             workspaceContext));
     return new CompleteBackupService(
         snapshotReader,
-        new ClientBackupStub(),
+        clientBackup ?? new ClientBackupStub(),
         new DynamicFieldValueSerializer(),
         new UltimateManager.Infrastructure.Backups.ZipBackupArchiveWriter(),
         new UltimateManager.Infrastructure.Backups.LocalBackupAttachmentReader(),
