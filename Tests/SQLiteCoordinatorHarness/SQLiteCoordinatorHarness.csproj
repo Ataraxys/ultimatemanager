@@ -43,6 +43,8 @@
 	<Compile Include="..\..\Services\IDynamicFormService.cs" Link="Production\IDynamicFormService.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\Backups\IAutomaticBackupService.cs" Link="Production\IAutomaticBackupService.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\Backups\IClientBackupSnapshotService.cs" Link="Production\IClientBackupSnapshotService.cs" />
+	<Compile Include="..\..\src\UltimateManager.Application\Backups\CompleteBackupSnapshot.cs" Link="Production\CompleteBackupSnapshot.cs" />
+	<Compile Include="..\..\src\UltimateManager.Infrastructure\Backups\SqliteCompleteBackupSnapshotReader.cs" Link="Production\SqliteCompleteBackupSnapshotReader.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\Backups\IClientBackupSnapshotWriter.cs" Link="Production\IClientBackupSnapshotWriter.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\Backups\BackupArchiveEntry.cs" Link="Production\BackupArchiveEntry.cs" />
 	<Compile Include="..\..\src\UltimateManager.Application\Backups\IBackupArchiveWriter.cs" Link="Production\IBackupArchiveWriter.cs" />
