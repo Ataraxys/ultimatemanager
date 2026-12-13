@@ -1102,66 +1102,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         }, cancellationToken);
     }
 
-    private async Task<BlockDefinition?> GetBlockInWorkspaceAsync(Guid blockId, CancellationToken cancellationToken)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        return await _database.ReadAsync(async connection =>
-        {
-            var block = await connection.FindAsync<BlockDefinition>(blockId);
-            if (block is null)
-            {
-                return null;
-            }
-
-            var template = await connection.FindAsync<EntityTemplate>(block.TemplateId);
-            return template?.WorkspaceId == _workspaceContext.WorkspaceId ? block : null;
-        }, cancellationToken);
-    }
-
-    private async Task<FieldDefinition?> GetFieldInWorkspaceAsync(Guid fieldId, CancellationToken cancellationToken)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        return await _database.ReadAsync(async connection =>
-        {
-            var field = await connection.FindAsync<FieldDefinition>(fieldId);
-            if (field is null)
-            {
-                return null;
-            }
-
-            var block = await connection.FindAsync<BlockDefinition>(field.BlockDefinitionId);
-            var template = block is null ? null : await connection.FindAsync<EntityTemplate>(block.TemplateId);
-            return template?.WorkspaceId == _workspaceContext.WorkspaceId ? field : null;
-        }, cancellationToken);
-    }
-
-    private static void MoveItem<T>(IList<T> items, Func<T, bool> predicate, int offset)
-    {
-        var currentIndex = -1;
-        for (var index = 0; index < items.Count; index++)
-        {
-            if (predicate(items[index]))
-            {
-                currentIndex = index;
-                break;
-            }
-        }
-        if (currentIndex < 0)
-        {
-            throw new InvalidOperationException("L’élément demandé n’existe pas.");
-        }
-
-        var targetIndex = Math.Clamp(currentIndex + offset, 0, items.Count - 1);
-        if (currentIndex == targetIndex)
-        {
-            return;
-        }
-
-        var item = items[currentIndex];
-        items.RemoveAt(currentIndex);
-        items.Insert(targetIndex, item);
-    }
-
     private Task<TemplateDefinition> LoadTemplateAsync(EntityTemplate template, CancellationToken cancellationToken) =>
         _templateReader.LoadAsync(template, cancellationToken);
 
@@ -1187,17 +1127,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         return template?.WorkspaceId == workspaceId && template.IsSystem == false ? block : null;
     }
 
-    private static FieldDefinition? GetFieldInWorkspace(
-        SQLiteConnection connection,
-        Guid fieldId,
-        Guid workspaceId)
-    {
-        var field = connection.Find<FieldDefinition>(fieldId);
-        return field is not null && GetBlockInWorkspace(connection, field.BlockDefinitionId, workspaceId) is not null
-            ? field
-            : null;
-    }
-
     private void TouchTemplate(SQLiteConnection connection, Guid templateId)
     {
         var template = connection.Find<EntityTemplate>(templateId);
@@ -1219,27 +1148,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         }
     }
 
-    private void TouchTemplateForField(SQLiteConnection connection, Guid fieldId)
-    {
-        var field = connection.Find<FieldDefinition>(fieldId);
-        if (field is not null)
-        {
-            TouchTemplateForBlock(connection, field.BlockDefinitionId);
-        }
-    }
-
-    private void EnsureTemplateHasAtMostOneRecord(SQLiteConnection connection, Guid templateId)
-    {
-        var records = connection.Table<EntityRecord>()
-            .Where(record => record.TemplateId == templateId)
-            .ToList();
-        if (records.Count > 1 || records.Any(record => record.WorkspaceId != _workspaceContext.WorkspaceId))
-        {
-            throw new InvalidOperationException(
-                "La structure est utilisée par plusieurs fiches. Clonez le template avant de supprimer des blocs ou champs.");
-        }
-    }
-
     private static void DeleteFieldValuesForBlock(SQLiteConnection connection, BlockDefinition block)
     {
         connection.Execute(
@@ -1247,15 +1155,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
             "AND FieldDefinitionId IN (SELECT Id FROM FieldDefinitions WHERE BlockDefinitionId = ?)",
             block.TemplateId,
             block.Id);
-    }
-
-    private static void DeleteFieldValuesForField(SQLiteConnection connection, Guid templateId, Guid fieldId)
-    {
-        connection.Execute(
-            "DELETE FROM FieldValues WHERE FieldDefinitionId = ? " +
-            "AND EntityRecordId IN (SELECT Id FROM EntityRecords WHERE TemplateId = ?)",
-            fieldId,
-            templateId);
     }
 
     private static void DeleteTemplateDefinitions(SQLiteConnection connection, Guid templateId)
@@ -1272,29 +1171,4 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         }
     }
 
-    private static void NormalizeBlockOrder(SQLiteConnection connection, Guid templateId)
-    {
-        var blocks = connection.Table<BlockDefinition>()
-            .Where(block => block.TemplateId == templateId)
-            .OrderBy(block => block.DisplayOrder)
-            .ToList();
-        for (var index = 0; index < blocks.Count; index++)
-        {
-            blocks[index].DisplayOrder = index;
-            connection.Update(blocks[index]);
-        }
-    }
-
-    private static void NormalizeFieldOrder(SQLiteConnection connection, Guid blockId)
-    {
-        var fields = connection.Table<FieldDefinition>()
-            .Where(field => field.BlockDefinitionId == blockId)
-            .OrderBy(field => field.DisplayOrder)
-            .ToList();
-        for (var index = 0; index < fields.Count; index++)
-        {
-            fields[index].DisplayOrder = index;
-            connection.Update(fields[index]);
-        }
-    }
 }
