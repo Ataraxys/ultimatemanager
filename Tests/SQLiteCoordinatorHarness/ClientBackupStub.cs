@@ -9,9 +9,16 @@ internal sealed class ClientBackupStub : IClientBackupService, IClientBackupSnap
 
     public IReadOnlyList<Client> LastClients { get; private set; } = [];
 
+    public Exception? RegenerationException { get; set; }
+
     public Task RegenerateAsync(IEnumerable<Client> clients, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (RegenerationException is not null)
+        {
+            throw RegenerationException;
+        }
+
         RegenerationCount++;
         LastClients = clients.ToList();
         return Task.CompletedTask;
