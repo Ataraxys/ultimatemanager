@@ -866,6 +866,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
     public async Task UpdateBlockAsync(BlockDefinition block, CancellationToken cancellationToken = default)
     {
+        await EnsureInitializedAsync(cancellationToken);
         await _database.ExecuteTransactionAsync(connection =>
         {
             var existing = GetBlockInWorkspace(connection, block.Id, _workspaceContext.WorkspaceId)
@@ -879,6 +880,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
     public async Task UpdateFieldAsync(FieldDefinition field, CancellationToken cancellationToken = default)
     {
+        await EnsureInitializedAsync(cancellationToken);
         await _database.ExecuteTransactionAsync(connection =>
         {
             var existing = GetFieldInWorkspace(connection, field.Id, _workspaceContext.WorkspaceId)
@@ -907,6 +909,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
     public async Task DeleteBlockAsync(Guid blockId, CancellationToken cancellationToken = default)
     {
+        await EnsureInitializedAsync(cancellationToken);
         await _database.ExecuteTransactionAsync(connection =>
         {
             var block = GetBlockInWorkspace(connection, blockId, _workspaceContext.WorkspaceId)
@@ -923,6 +926,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
     public async Task DeleteFieldAsync(Guid fieldId, CancellationToken cancellationToken = default)
     {
+        await EnsureInitializedAsync(cancellationToken);
         await _database.ExecuteTransactionAsync(connection =>
         {
             var field = GetFieldInWorkspace(connection, fieldId, _workspaceContext.WorkspaceId)
@@ -938,6 +942,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
     public async Task MoveBlockAsync(Guid templateId, Guid blockId, int offset, CancellationToken cancellationToken = default)
     {
+        await EnsureInitializedAsync(cancellationToken);
         await _database.ExecuteTransactionAsync(connection =>
         {
             var template = connection.Find<EntityTemplate>(templateId);
@@ -962,6 +967,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
     public async Task MoveFieldAsync(Guid blockId, Guid fieldId, int offset, CancellationToken cancellationToken = default)
     {
+        await EnsureInitializedAsync(cancellationToken);
         await _database.ExecuteTransactionAsync(connection =>
         {
             var block = GetBlockInWorkspace(connection, blockId, _workspaceContext.WorkspaceId)
