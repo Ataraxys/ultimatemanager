@@ -79,6 +79,7 @@ public sealed class SqliteClientService : IClientService
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
         await EnsureInitializedAsync(cancellationToken);
+        var deleted = false;
         await _database.ExecuteTransactionAsync(connection =>
         {
             var client = connection.Find<ClientRow>(id);
@@ -128,8 +129,12 @@ public sealed class SqliteClientService : IClientService
             }
 
             connection.Delete(client);
+            deleted = true;
         }, cancellationToken);
-        await QueueAutomaticBackupAsync();
+        if (deleted)
+        {
+            await QueueAutomaticBackupAsync();
+        }
     }
 
     public async Task<IReadOnlyList<Client>> SearchAsync(string searchText, CancellationToken cancellationToken = default)
