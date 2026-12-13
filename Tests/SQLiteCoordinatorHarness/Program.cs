@@ -98,6 +98,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("83_AUTOMATIC_BACKUP_RETRIES_TRANSIENT_FAILURES", TestAutomaticBackupRetriesTransientFailuresAsync),
     ("84_ACTIVE_DYNAMIC_FORM_INITIALIZER_MIGRATES_LEGACY_LOGICAL_ID", TestActiveDynamicFormInitializerMigratesLegacyLogicalIdAsync),
     ("85_ACTIVE_WORKSPACE_INITIALIZER_MIGRATES_DEFAULT_TEMPLATE_ID", TestActiveWorkspaceInitializerMigratesDefaultTemplateIdAsync),
+    ("86_ACTIVE_DYNAMIC_FORM_INITIALIZER_MIGRATES_LEGACY_TEMPLATE_OWNERSHIP", ActiveDynamicFormTemplateMigrationTests.LegacyTemplateOwnershipIsPreservedAsync),
 };
 
 var failed = 0;
