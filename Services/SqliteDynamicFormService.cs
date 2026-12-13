@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Globalization;
-using SQLite;
 using UltimateManager.Domain.ValueObjects;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
@@ -15,6 +14,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
     private readonly SqliteDynamicFormInitializer _initializer;
     private readonly SqliteDynamicFormStructureService _structureService;
     private readonly SqliteDynamicFormRecordService _recordService;
+    private readonly SqliteDynamicFormTemplateService _templateService;
     private readonly Task _initializationTask;
 
     public SqliteDynamicFormService(ISqliteDatabase database, IWorkspaceContext workspaceContext)
@@ -25,6 +25,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         _initializer = new SqliteDynamicFormInitializer(database);
         _initializationTask = _initializer.InitializeAsync();
         _structureService = new SqliteDynamicFormStructureService(database, workspaceContext, EnsureInitializedAsync, GetTemplateAsync);
+        _templateService = new SqliteDynamicFormTemplateService(database, workspaceContext, EnsureInitializedAsync, GetTemplateAsync, LoadTemplateAsync);
         _recordService = new SqliteDynamicFormRecordService(database, workspaceContext, EnsureInitializedAsync, GetTemplateAsync);
 
     }
@@ -58,109 +59,14 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
             : await LoadTemplateAsync(template, cancellationToken);
     }
 
-    public async Task<TemplateDefinition> CloneTemplateAsync(
-        Guid sourceTemplateId,
-        string name,
-        CancellationToken cancellationToken = default)
-    {
-        var source = await GetTemplateAsync(sourceTemplateId, cancellationToken)
-            ?? throw new InvalidOperationException("Le template source est introuvable.");
-        var clone = new EntityTemplate
-        {
-            Id = Guid.NewGuid(),
-            WorkspaceId = _workspaceContext.WorkspaceId,
-            IsReusable = true,
-            Name = name.Trim(),
-            EntityType = source.Template.EntityType,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
-        };
-        await _database.ExecuteTransactionAsync(connection =>
-        {
-            connection.Insert(clone);
-            foreach (var sourceBlock in source.Blocks)
-            {
-                var block = new BlockDefinition
-                {
-                    Id = Guid.NewGuid(),
-                    TemplateId = clone.Id,
-                    Name = sourceBlock.Block.Name,
-                    DisplayOrder = sourceBlock.Block.DisplayOrder
-                };
-                connection.Insert(block);
-                foreach (var sourceField in sourceBlock.Fields)
-                {
-                    connection.Insert(new FieldDefinition
-                    {
-                        Id = Guid.NewGuid(),
-                        BlockDefinitionId = block.Id,
-                        Label = sourceField.Label,
-                        FieldType = sourceField.FieldType,
-                        DisplayOrder = sourceField.DisplayOrder,
-                        OptionsJson = sourceField.OptionsJson
-                    });
-                }
-            }
-        }, cancellationToken);
+    public Task<TemplateDefinition> CloneTemplateAsync(Guid sourceTemplateId, string name, CancellationToken cancellationToken = default) =>
+        _templateService.CloneTemplateAsync(sourceTemplateId, name, cancellationToken);
 
-        return await GetTemplateAsync(clone.Id, cancellationToken)
-            ?? throw new InvalidOperationException("Le template cloné est introuvable.");
-    }
+    public Task<TemplateDefinition> CreateTemplateAsync(string name, string entityType = "Entity", CancellationToken cancellationToken = default) =>
+        _templateService.CreateTemplateAsync(name, entityType, cancellationToken);
 
-    
-
-    
-
-    
-
-
-    public async Task<TemplateDefinition> CreateTemplateAsync(
-        string name,
-        string entityType = "Entity",
-        CancellationToken cancellationToken = default)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        var now = DateTime.UtcNow;
-        var template = new EntityTemplate
-        {
-            Id = Guid.NewGuid(),
-            WorkspaceId = _workspaceContext.WorkspaceId,
-            Name = name.Trim(),
-            EntityType = entityType,
-            CreatedAt = now,
-            UpdatedAt = now
-        };
-        await _database.ExecuteWriteAsync(connection => connection.InsertAsync(template), cancellationToken);
-        return await LoadTemplateAsync(template, cancellationToken);
-    }
-
-    
-
-    public async Task DeleteTemplateAsync(Guid templateId, CancellationToken cancellationToken = default)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        await _database.ExecuteTransactionAsync(connection =>
-        {
-            var template = connection.Find<EntityTemplate>(templateId);
-            if (template is null || template.WorkspaceId != _workspaceContext.WorkspaceId)
-            {
-                throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
-            }
-
-            if (template.IsSystem)
-            {
-                throw new InvalidOperationException("Un modèle intégré ne peut pas être supprimé.");
-            }
-
-            if (connection.Table<EntityRecord>().Any(record => record.TemplateId == templateId))
-            {
-                throw new InvalidOperationException("Ce modèle est utilisé par une fiche et ne peut pas être supprimé.");
-            }
-
-            DeleteTemplateDefinitions(connection, templateId);
-            connection.Delete(template);
-        }, cancellationToken);
-    }
+    public Task DeleteTemplateAsync(Guid templateId, CancellationToken cancellationToken = default) =>
+        _templateService.DeleteTemplateAsync(templateId, cancellationToken);
 
     public Task<BlockDefinition> AddBlockAsync(Guid templateId, string name, CancellationToken cancellationToken = default) =>
         _structureService.AddBlockAsync(templateId, name, cancellationToken);
@@ -229,48 +135,5 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         await _initializationTask.WaitAsync(cancellationToken);
     }
 
-    private void TouchTemplate(SQLiteConnection connection, Guid templateId)
-    {
-        var template = connection.Find<EntityTemplate>(templateId);
-        if (template is null || template.WorkspaceId != _workspaceContext.WorkspaceId)
-        {
-            return;
-        }
-
-        template.UpdatedAt = DateTime.UtcNow;
-        connection.Update(template);
-    }
-
-    private void TouchTemplateForBlock(SQLiteConnection connection, Guid blockId)
-    {
-        var block = connection.Find<BlockDefinition>(blockId);
-        if (block is not null)
-        {
-            TouchTemplate(connection, block.TemplateId);
-        }
-    }
-
-    private static void DeleteFieldValuesForBlock(SQLiteConnection connection, BlockDefinition block)
-    {
-        connection.Execute(
-            "DELETE FROM FieldValues WHERE EntityRecordId IN (SELECT Id FROM EntityRecords WHERE TemplateId = ?) " +
-            "AND FieldDefinitionId IN (SELECT Id FROM FieldDefinitions WHERE BlockDefinitionId = ?)",
-            block.TemplateId,
-            block.Id);
-    }
-
-    private static void DeleteTemplateDefinitions(SQLiteConnection connection, Guid templateId)
-    {
-        var blocks = connection.Table<BlockDefinition>()
-            .Where(block => block.TemplateId == templateId)
-            .ToList();
-        foreach (var block in blocks)
-        {
-            DeleteFieldValuesForBlock(connection, block);
-            connection.Execute("DELETE FROM BlockInstances WHERE BlockDefinitionId = ?", block.Id);
-            connection.Execute("DELETE FROM FieldDefinitions WHERE BlockDefinitionId = ?", block.Id);
-            connection.Delete(block);
-        }
-    }
 
 }
