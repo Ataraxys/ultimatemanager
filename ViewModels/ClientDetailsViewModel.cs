@@ -9,13 +9,13 @@ namespace UltimateManager.ViewModels;
 
 public partial class ClientDetailsViewModel(
     IClientService clientService,
-    IDynamicFormService dynamicFormService,
+    IClientDynamicFormService dynamicFormService,
     ClientDynamicRecordViewModel dynamicRecordViewModel,
     IMapProvider mapProvider,
     IClientDetailsPersistenceService detailsPersistenceService) : ObservableObject
 {
     private readonly IClientService _clientService = clientService;
-    private readonly IDynamicFormService _dynamicFormService = dynamicFormService;
+    private readonly IClientDynamicFormService _dynamicFormService = dynamicFormService;
     private readonly ClientDynamicRecordViewModel _dynamicRecordViewModel = dynamicRecordViewModel;
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IClientDetailsPersistenceService _detailsPersistenceService = detailsPersistenceService;
