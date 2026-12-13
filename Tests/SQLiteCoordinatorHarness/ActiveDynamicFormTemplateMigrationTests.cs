@@ -69,26 +69,31 @@ public static class ActiveDynamicFormTemplateMigrationTests
 
         await new SqliteDynamicFormSchemaInitializer(database, workspace).EnsureInitializedAsync();
 
-        var migrated = await database.ReadAsync(connection =>
-            connection.Table<DynamicTemplateRow>().ToListAsync());
+        async Task<string?> ReadOwnerAsync(string templateName) =>
+            await database.ReadAsync(connection => connection.ExecuteScalarAsync<string?>(
+                "SELECT OwnerClientId FROM EntityTemplates WHERE Name = ?", templateName));
 
-        var legacyClientTemplate = migrated.Single(item => item.Name == $"Fiche de {clientId:N}");
-        var legacyGenericTemplate = migrated.Single(item => item.Name == "Fiche client");
-        var reusableTemplate = migrated.Single(item => item.Name == "Modèle partagé");
+        async Task<int> ReadReusableAsync(string templateName) =>
+            await database.ReadAsync(connection => connection.ExecuteScalarAsync<int>(
+                "SELECT IsReusable FROM EntityTemplates WHERE Name = ?", templateName));
 
-        if (legacyClientTemplate.OwnerClientId != clientId || legacyClientTemplate.IsReusable)
+        var clientTemplateName = $"Fiche de {clientId:N}";
+        var clientOwner = await ReadOwnerAsync(clientTemplateName);
+        if (!Guid.TryParse(clientOwner, out var migratedOwner) || migratedOwner != clientId ||
+            await ReadReusableAsync(clientTemplateName) != 0)
             throw new InvalidOperationException("La fiche historique du contact n'a pas récupéré son propriétaire et son statut privé.");
-        if (legacyGenericTemplate.IsReusable)
+        if (await ReadReusableAsync("Fiche client") != 0)
             throw new InvalidOperationException("L'ancien modèle « Fiche client » aurait dû être marqué non réutilisable.");
-        if (reusableTemplate.OwnerClientId is not null || !reusableTemplate.IsReusable)
+        if (await ReadOwnerAsync("Modèle partagé") is not null ||
+            await ReadReusableAsync("Modèle partagé") != 1)
             throw new InvalidOperationException("Le modèle partagé historique a été modifié à tort.");
 
         await new SqliteDynamicFormSchemaInitializer(database, workspace).EnsureInitializedAsync();
 
-        var afterSecondInitialization = await database.ReadAsync(connection =>
-            connection.Table<DynamicTemplateRow>().ToListAsync());
-        var secondPassClientTemplate = afterSecondInitialization.Single(item => item.Name == $"Fiche de {clientId:N}");
-        if (secondPassClientTemplate.OwnerClientId != clientId || secondPassClientTemplate.IsReusable)
+        var secondPassOwner = await ReadOwnerAsync(clientTemplateName);
+        if (!Guid.TryParse(secondPassOwner, out var secondPassMigratedOwner) ||
+            secondPassMigratedOwner != clientId ||
+            await ReadReusableAsync(clientTemplateName) != 0)
             throw new InvalidOperationException("La migration d'appartenance n'est pas idempotente.");
 
         await database.DisposeAsync();
