@@ -17,7 +17,6 @@
 	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\ISqliteDatabase.cs" Link="Production\ISqliteDatabase.cs" />
 	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\Migrations\ISqliteMigration.cs" Link="Production\ISqliteMigration.cs" />
 	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\Migrations\SqliteMigrationRunner.cs" Link="Production\SqliteMigrationRunner.cs" />
-	<Compile Include="SqliteMigrationRunnerTests.cs" />
 	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\SQLiteDatabaseCoordinator.cs" Link="Production\SQLiteDatabaseCoordinator.cs" />
 	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\Entities\Workspace.cs" Link="Production\Workspace.cs" />
 	<Compile Include="..\..\src\UltimateManager.Infrastructure\Persistence\Entities\ClientRow.cs" Link="Production\ClientRow.cs" />
