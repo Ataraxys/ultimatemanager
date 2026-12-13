@@ -20,7 +20,7 @@
 | Projet Presentation séparé | Planifié |
 | Composition dans un projet App dédié | Planifié |
 | Résolution de services sans Service Locator dans toutes les pages | Partiel |
-| Harness SQLite exécutable | Bloqué : 79 scénarios déclarés; projet absent de `UltimateManager.slnx`, build ciblé refusé par VS et Test Explorer n'a exécuté aucun scénario |
+| Harness SQLite exécutable | Présent : 79 scénarios exécutés en CI sur le HEAD `4bd9b31`, 79 PASS, 0 FAIL; deux scénarios explicitement NOT_TESTED |
 | Suite de tests standard intégrée à la solution | Planifié |
 
 ## Domaine et contacts
@@ -85,7 +85,7 @@
 |---|---|
 | Harness SQLite avec base temporaire | Présent |
 | Tests unitaires via framework standard | Planifié |
-| Tests d'intégration SQLite reproductibles | À valider : adaptation statique des constructeurs/doubles effectuée localement ; aucun run postérieur observé |
+| Tests d'intégration SQLite reproductibles | Présent : 79 scénarios du harness exécutés avec succès en CI sur `4bd9b31`; revalidation requise sur HEAD courant après migration ViewModel |
 | Tests de restauration | Partiel; couverture et restauration à finaliser |
 | Tests d'isolation dynamique | Partiel |
 | Tests d'isolation des contacts | Partiel |
@@ -117,14 +117,15 @@ L'ordre ci-dessous est aligné sur `docs/02-roadmap/ARCHITECTURE-ISOLATION-PLAN.
 	  - Un nouveau scénario Application pour `CreateClientWithDraftAsync` couvre succès, Workspace, remapping et valeur, rollback, répétition rejetée et annulation avant écriture.
    - **Validation manquante** : relancer le harness et CI et attendre l'exécution effective des scénarios. Ne pas migrer le dernier ViewModel avant le feu vert documenté.
 
-2. **Terminer l'isolation du dernier ViewModel DynamicForms.**
-   - Migrer `ClientDynamicRecordViewModel` vers des ports Application obligatoires.
-   - Retirer ses fallbacks vers `IDynamicFormService` après adaptation et validation du harness.
-   - Vérifier par recherche globale les consommateurs de production restants.
+2. **Terminer l'isolation du dernier ViewModel DynamicForms — fait dans le code, validation CI en cours.**
+   - `ClientDynamicRecordViewModel` dépend maintenant obligatoirement de `IDynamicFormQueries` et `IDynamicFormCommands`.
+   - Les fallbacks vers `IDynamicFormService` ont été retirés de ce ViewModel.
+   - L'enregistrement DI `IDynamicFormService -> SqliteDynamicFormService` a été retiré de `MauiProgram`.
+   - Les anciens ViewModels/pages de production ciblés ne référencent plus `IDynamicFormService`; le service historique et son contrat restent dans le dépôt pour les scénarios/historique, sans enregistrement dans la composition MAUI.
 
 3. **Retirer le service historique uniquement après preuve.**
-   - Retirer l'enregistrement DI `IDynamicFormService -> SqliteDynamicFormService` et le service legacy seulement si aucun consommateur de production ne subsiste et si les tests/builds sont verts.
-	  - Vérifier l'exécution du scénario Application ajouté pour `CreateClientWithDraftAsync` : succès, Workspace, remapping des IDs, valeurs, rollback, répétition et annulation.
+   - Retrait de l'enregistrement DI effectué après vérification des consommateurs de production ; suppression des fichiers legacy différée, car le harness conserve encore des scénarios qui testent le comportement historique.
+   - Le scénario Application `CreateClientWithDraftAsync` et le test du writer JSON ont passé dans le run `49055171345` (79 PASS, 0 FAIL).
 
 4. **Isoler les sauvegardes et les fichiers (Phase B du plan directeur).**
    - Clarifier les ports de sauvegarde/snapshot, l'assemblage indépendant de la plateforme et les adaptateurs fichiers/MAUI.
@@ -188,3 +189,15 @@ Les formulations antérieures qui marquaient comme validée la coexistence de gr
 ## Mise à jour de l'ordre opérationnel — 13/12/2026
 
 L'audit de l'architecte a correctement signalé que l'ancienne liste des prochaines étapes ne reflétait plus l'avancement : elle demandait encore l'extraction des entités, la définition initiale des ports et le déplacement du coordinateur, alors que ces éléments sont déjà présents au moins partiellement. La liste a été remplacée par l'ordre actif du plan directeur : adapter le harness, terminer `ClientDynamicRecordViewModel`, supprimer le service historique après preuve, puis sauvegardes/fichiers, composition/Presentation, migrations versionnées et validation complète. Groupes reste après les critères A à E.
+
+
+## Mise à jour vérifiée — 13/12/2026, reprise d'isolation
+
+- Branche : `refactor/architecture-foundation`; HEAD observé au moment de la mise à jour : `2bc708f58367a48ea2379457e9a95ca1e30cba8f`.
+- Harness CI `49055171345`, commit `4bd9b3118a80d164775c18e1dc5210956f26efc7` : **SUCCESS**, 79 PASS, 0 FAIL. Les cas 16 et 17 restent `NOT_TESTED` (injection de défaillance de fermeture et de libération du verrou non disponible).
+- Un test supplémentaire a validé le writer de snapshot JSON : round-trip, remplacement atomique et annulation.
+- `ClientDynamicRecordViewModel` a été migré vers des ports Application obligatoires ; ses chemins legacy ont été retirés. `MauiProgram` n'enregistre plus `IDynamicFormService`/`SqliteDynamicFormService`.
+- Le contrat et l'implémentation de snapshot JSON sont maintenant dans Application et Infrastructure.
+- Les commandes d'ajout de champ acceptent un libellé vide ; la validation UI n'impose plus le champ obligatoire/facultatif.
+- Une nouvelle CI sur le HEAD `2bc708f` est en cours au moment de cette note : harness et build Android doivent tous deux terminer avec succès avant de considérer cette tranche validée.
+- Aucun code Groupes, backend, synchronisation ou migration destructive n'a été commencé.
