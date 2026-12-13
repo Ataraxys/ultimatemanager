@@ -1892,7 +1892,7 @@ static async Task TestLegacyTemplateOwnerMigratesToGenericReferenceAsync()
             _ = await service.GetTemplatesAsync();
             var migrated = await coordinator.ReadAsync(connection => connection.FindAsync<EntityTemplate>(templateId));
             Assert(migrated is not null, "Le template historique a disparu pendant la migration.");
-            Assert(migrated.OwnerEntityId == clientId && migrated.OwnerEntityType == "Client",
+            Assert(migrated!.OwnerEntityId == clientId && migrated.OwnerEntityType == "Client",
                 "L'ancien OwnerClientId n'a pas été migré vers la référence générique.");
             var columns = await coordinator.ReadAsync(connection => connection.GetTableInfoAsync("EntityTemplates"));
             Assert(columns.Any(column => column.Name == "OwnerClientId"),
