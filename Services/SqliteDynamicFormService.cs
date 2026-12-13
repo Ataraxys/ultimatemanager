@@ -7,7 +7,7 @@ using UltimateManager.Models.DynamicForms;
 
 namespace UltimateManager.Services;
 
-public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDisposable
+public sealed class SqliteDynamicFormService : IClientDynamicFormService, IAsyncDisposable
 {
     private readonly ISqliteDatabase _database;
     private readonly IWorkspaceContext _workspaceContext;
@@ -60,8 +60,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
     public async Task<TemplateDefinition> CloneTemplateAsync(
         Guid sourceTemplateId,
         string name,
-        CancellationToken cancellationToken = default,
-        Guid? ownerClientId = null)
+        CancellationToken cancellationToken = default)
     {
         var source = await GetTemplateAsync(sourceTemplateId, cancellationToken)
             ?? throw new InvalidOperationException("Le template source est introuvable.");
@@ -69,8 +68,8 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         {
             Id = Guid.NewGuid(),
             WorkspaceId = _workspaceContext.WorkspaceId,
-            OwnerClientId = ownerClientId,
-            IsReusable = ownerClientId is null,
+            OwnerClientId = null,
+            IsReusable = true,
             Name = name.Trim(),
             EntityType = source.Template.EntityType,
             CreatedAt = DateTime.UtcNow,
