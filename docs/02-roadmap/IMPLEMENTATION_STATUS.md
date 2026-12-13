@@ -13,7 +13,7 @@
 | Extraction de Value Objects purs vers Domain | Présent |
 | Migration des entités métier vers Domain | À faire |
 | Cas d’utilisation et ports Application | À faire |
-| Adaptateurs SQLite dans Infrastructure | À faire |
+| Adaptateurs SQLite dans Infrastructure | Partiel; coordinateur déplacé, adaptateurs métier encore dans l'hôte MAUI |
 | Projet Presentation distinct | À faire |
 | Projet App distinct pour la composition MAUI | À faire |
 | Suppression de tous les accès Service Locator depuis les pages | Partiel |
@@ -62,7 +62,9 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 | Fonction | État |
 |---|---|
 | SQLite local | Présent |
-| Coordinateur SQLite partagé et sérialisation des accès | Présent |
+| Contrat SQLite et coordinateur extraits dans `UltimateManager.Infrastructure.Persistence` | Présent |
+| Chemin de base fourni par la composition MAUI (Infrastructure sans dépendance MAUI) | Présent |
+| Services/adaptateurs SQLite métier déplacés dans Infrastructure | À faire; ils résident encore dans l'hôte MAUI |
 | Connexions indépendantes évitées dans les services extraits | Présent pour les services testés |
 | Transactions multi-écritures | Présent pour plusieurs opérations critiques, à généraliser |
 | Initialisation répartie par responsabilité | Partiel; schéma générique et bootstrap Contacts séparés |
@@ -123,7 +125,7 @@ Le chat est prévu comme un module avec historique durable, pagination, auteur, 
 1. Terminer l’audit des dépendances métier et des responsabilités SQLite.
 2. Introduire un vrai gestionnaire de migrations versionnées et des tests de migration depuis les schémas historiques.
 3. Stabiliser les contrats génériques du moteur dynamique et les contrats spécialisés Contacts.
-4. Déplacer progressivement les modèles de persistance et adaptateurs SQLite vers Infrastructure.
+4. Déplacer les modèles de persistance puis les adaptateurs SQLite métier vers Infrastructure; le coordinateur et son contrat y sont maintenant extraits.
 5. Introduire les ports et cas d’utilisation Application, puis migrer les ViewModels.
 6. Extraire Presentation et clarifier la composition MAUI.
 7. Vérifier les builds et les parcours sur Android.
