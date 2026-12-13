@@ -112,20 +112,16 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - À confirmer avant implémentation : un contact peut-il appartenir à plusieurs groupes, un groupe peut-il être déplacé entre activités, et quelle est la différence entre archiver et supprimer.
 
 
-## Décision validée — groupes locaux et groupes partagés backend
+## Orientation validée — backend nécessaire pour les groupes collaboratifs
 
-Le produit doit prendre en charge les deux modes, sans les confondre :
-
-- **Groupes locaux** : créés et persistés dans SQLite, utilisables sans compte ni connexion, rattachés à un Workspace local et composés de contacts locaux de ce Workspace. Ils ne sont jamais synchronisés ou publiés automatiquement.
-- **Groupes partagés** : créés et persistés côté backend dans un Workspace distant. Le backend est l'autorité pour les groupes, les activités partagées, les appartenances, l'authentification et les permissions. Le mobile peut conserver un cache local pour la consultation hors ligne ; toute mutation en attente doit être revalidée côté serveur.
-- Les activités suivent la même portée que leurs groupes : locale ou partagée/distance.
-- Le modèle Client ne contient aucune collection de groupes. La relation reste dans le module Groupes (ex. `GroupContactMembership`) et DynamicForms reste indépendant.
-- Un contact local ne rejoint un groupe partagé qu'après publication/création ou liaison explicite avec une identité distante. La correspondance `LocalContactId ↔ RemoteContactId` est explicite et stable ; un identifiant SQLite local n'est jamais présumé valide côté serveur.
-- Aucun groupe local n'est converti ou synchronisé automatiquement vers le cloud. Un futur partage/transfert est une action explicite qui doit résoudre les identités et les doublons.
-- Application expose des ports métier indépendants de SQLite et HTTP. Les adaptateurs locaux et distants sont sélectionnés par le contexte de Workspace/portée, jamais par les ViewModels. Le serveur vérifie les permissions même si un cache local existe.
-- Les cardinalités, l'unicité d'appartenance, les règles d'archivage/suppression, le déplacement de groupes entre activités et le comportement lors de la suppression d'un contact restent à spécifier avant la création du schéma.
-
-Conséquence immédiate : l'isolation en cours doit préserver la possibilité d'avoir plusieurs adaptateurs de persistance et des identifiants stables, mais ne doit pas implémenter maintenant le backend ni les tables des groupes.
+- Les groupes collaboratifs/multi-utilisateurs nécessiteront un backend. Pour un groupe partagé, le backend est l'autorité pour le groupe, les activités partagées, les appartenances, l'authentification et les permissions.
+- Le mobile pourra maintenir un cache SQLite pour la consultation hors ligne ; le cache ne donne aucun droit et toute mutation partagée doit être validée par le serveur.
+- Le modèle conceptuel retenu est `Activity -> Groups -> GroupContactMembers`. Le modèle Contact ne contient aucune collection de groupes et DynamicForms reste indépendant.
+- Un contact local ne rejoint un groupe partagé qu'après publication/création ou liaison explicite avec une identité distante stable ; les identifiants locaux et distants ne sont jamais présumés identiques.
+- Application expose des ports métier indépendants de SQLite et HTTP ; les adaptateurs sont sélectionnés hors des ViewModels.
+- **Décision encore ouverte :** le produit proposera-t-il également des groupes personnels locaux, sans compte et persistés en SQLite, en plus des groupes collaboratifs backend ? Les anciennes formulations « groupes locaux et groupes partagés : décision validée » sont obsolètes et ne doivent plus être reprises.
+- Les cardinalités, l'unicité d'appartenance, l'archivage/suppression, le déplacement de groupes entre activités et le comportement lors de la suppression d'un contact restent à spécifier.
+- Aucune implémentation du module Groupes ne doit commencer avant la stabilisation de l'isolation et une mission dédiée.
 
 ## Décision — suppression du caractère obligatoire des champs
 
