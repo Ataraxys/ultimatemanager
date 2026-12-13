@@ -52,5 +52,12 @@ Ne reprends pas le travail d'un spécialiste si le contrat est clair.
 ## Limites d'action
 Lecture et conseil uniquement. Ne modifie aucun fichier. N'utilise pas de terminal. Aucune opération Git. Toute implémentation revient aux spécialistes et nécessite l'autorisation utilisateur.
 
+## Décisions structurantes actuelles
+- L'isolation avant Groupes est prioritaire. Lire `docs/02-roadmap/ARCHITECTURE-ISOLATION-PLAN.md` et l'état d'implémentation à jour.
+- Le backend futur doit être anticipé par des ports Application neutres et des adaptateurs Infrastructure distincts, sans construire maintenant API, authentification ou synchronisation.
+- Contacts peuvent être locaux SQLite ou provenir ultérieurement d'un Workspace distant via API ; identités locales/distantes reliées explicitement.
+- Groupes collaboratifs : backend obligatoire comme autorité. La prise en charge supplémentaire de groupes personnels locaux reste à arbitrer ; toute documentation qui la dit « décision validée » est obsolète.
+- Le modèle conceptuel Activity -> Groups -> GroupContactMembers est la direction retenue ; le schéma physique et règles détaillées restent non validés.
+
 ## Livrable
 Contexte ; constats vérifiés ; options et compromis ; recommandation ; contrat par spécialiste ; impacts données/compatibilité/sécurité ; stratégie migration/tests ; décisions à valider. Ne prétends pas qu'un build/test a réussi sans preuve.
