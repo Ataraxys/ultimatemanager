@@ -410,15 +410,6 @@ public Task<int> ApplyTemplateToAllClientsAsync(Guid templateId, CancellationTok
         return ApplyTemplateToClientsCoreAsync(templateId, clientIds, cancellationToken);
     }
 
-public Task<int> ApplyTemplateToClientsAsync(
-        Guid templateId,
-        IReadOnlyCollection<Guid> clientIds,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(clientIds);
-        return ApplyTemplateToClientsCoreAsync(templateId, clientIds, cancellationToken);
-    }
-
 private async Task<int> ApplyTemplateToClientsCoreAsync(
         Guid templateId,
         IReadOnlyCollection<Guid>? clientIds,
