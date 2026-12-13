@@ -2817,7 +2817,7 @@ static Task TestCleanArchitectureDependencyDirection()
                !source.Contains("GetRequiredService", StringComparison.Ordinal) &&
                !source.Contains("App.Services", StringComparison.Ordinal);
     }), "Views/ViewModels ne doivent pas résoudre des services indirectement via un Service Locator.");
-    var completeBackupService = File.ReadAllText(Path.Combine(root, "Services", "CompleteBackupService.cs"));
+    var completeBackupService = File.ReadAllText(Path.Combine(root, "src", "UltimateManager.Application", "Backups", "CompleteBackupService.cs"));
     Assert(completeBackupService.Contains("IClientBackupSnapshotService", StringComparison.Ordinal) &&
            !completeBackupService.Contains("IClientBackupService", StringComparison.Ordinal),
         "La sauvegarde complète doit dépendre du port Application étroit de snapshot, pas du service MAUI historique.");
