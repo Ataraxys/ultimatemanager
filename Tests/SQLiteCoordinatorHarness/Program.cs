@@ -96,6 +96,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("80_ZIP_ARCHIVE_WRITER_ATOMIC_PUBLICATION", TestZipBackupArchiveWriterAsync),
     ("81_LOCAL_BACKUP_ATTACHMENT_READER", TestLocalBackupAttachmentReaderAsync),
     ("83_AUTOMATIC_BACKUP_RETRIES_TRANSIENT_FAILURES", TestAutomaticBackupRetriesTransientFailuresAsync),
+    ("84_ACTIVE_DYNAMIC_FORM_INITIALIZER_MIGRATES_LEGACY_LOGICAL_ID", TestActiveDynamicFormInitializerMigratesLegacyLogicalIdAsync),
 };
 
 var failed = 0;
@@ -3038,6 +3039,60 @@ static async Task TestLegacyFieldLogicalIdMigrationAsync()
     {
         if (service is not null) await service.DisposeAsync();
         if (coordinator is not null) await coordinator.DisposeAsync();
+        DeleteTemporaryDirectory(root);
+    }
+}
+
+static async Task TestActiveDynamicFormInitializerMigratesLegacyLogicalIdAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var databasePath = Path.Combine(root, "legacy-active-dynamic-forms.db3");
+    var workspace = new WorkspaceContextStub(Guid.NewGuid());
+    var fieldId = Guid.NewGuid();
+    SQLiteDatabaseCoordinator? coordinator = null;
+    try
+    {
+        // This is the pre-LogicalId table shape found in historical databases.
+        using (var legacy = new SQLite.SQLiteConnection(databasePath))
+        {
+            legacy.CreateTable<LegacyFieldDefinition>();
+            legacy.Insert(new LegacyFieldDefinition
+            {
+                Id = fieldId,
+                BlockDefinitionId = Guid.NewGuid(),
+                Label = string.Empty,
+                FieldType = (int)FieldType.Comment,
+                DisplayOrder = 0,
+                IsRequired = false,
+                OptionsJson = "[]"
+            });
+        }
+
+        coordinator = new SQLiteDatabaseCoordinator(databasePath);
+        var initializer = new SqliteDynamicFormSchemaInitializer(coordinator, workspace);
+        await initializer.EnsureInitializedAsync();
+        await initializer.EnsureInitializedAsync();
+
+        var columns = await coordinator.ReadAsync(connection => connection.GetTableInfoAsync("FieldDefinitions"));
+        Assert(columns.Any(column => column.Name == nameof(DynamicFieldRow.LogicalId)),
+            "L'initialiseur DynamicForms actif doit ajouter LogicalId à une base historique.");
+
+        var logicalIdText = await coordinator.ReadAsync(connection =>
+            connection.ExecuteScalarAsync<string>(
+                "SELECT LogicalId FROM FieldDefinitions WHERE Id = ?", fieldId));
+        Assert(Guid.TryParse(logicalIdText, out var logicalId) && logicalId == fieldId,
+            "L'initialiseur actif doit reprendre l'identité historique sans dépendre du libellé.");
+
+        var fieldCount = await coordinator.ReadAsync(connection =>
+            connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM FieldDefinitions"));
+        Assert(fieldCount == 1, "La migration répétée ne doit ni supprimer ni dupliquer les champs.");
+    }
+    finally
+    {
+        if (coordinator is not null)
+        {
+            await coordinator.DisposeAsync();
+        }
         DeleteTemporaryDirectory(root);
     }
 }
