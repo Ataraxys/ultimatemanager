@@ -29,18 +29,23 @@ public sealed class SqliteMeetingService : IMeetingService
         // Reminder preferences were added after the original Meetings table shipped.
         // CreateTableAsync does not add columns to an existing SQLite table, so migrate
         // older installations additively while preserving all existing appointments.
-        await _database.ExecuteTransactionAsync(async connection =>
+        await _database.ExecuteTransactionAsync(connection =>
         {
-            var columns = await connection.GetTableInfoAsync("Meetings");
-            if (columns.All(column => column.Name != nameof(MeetingRow.ReminderEnabled)))
+            var reminderEnabledExists = connection.ExecuteScalar<int>(
+                "SELECT COUNT(*) FROM pragma_table_info('Meetings') WHERE name = ?",
+                nameof(MeetingRow.ReminderEnabled)) > 0;
+            if (!reminderEnabledExists)
             {
-                await connection.ExecuteAsync(
+                connection.Execute(
                     "ALTER TABLE Meetings ADD COLUMN ReminderEnabled INTEGER NOT NULL DEFAULT 1");
             }
 
-            if (columns.All(column => column.Name != nameof(MeetingRow.ReminderMinutesBefore)))
+            var reminderMinutesExists = connection.ExecuteScalar<int>(
+                "SELECT COUNT(*) FROM pragma_table_info('Meetings') WHERE name = ?",
+                nameof(MeetingRow.ReminderMinutesBefore)) > 0;
+            if (!reminderMinutesExists)
             {
-                await connection.ExecuteAsync(
+                connection.Execute(
                     "ALTER TABLE Meetings ADD COLUMN ReminderMinutesBefore INTEGER NOT NULL DEFAULT 15");
             }
         });
