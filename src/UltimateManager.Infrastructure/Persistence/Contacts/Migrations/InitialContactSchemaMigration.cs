@@ -1,11 +1,12 @@
 using SQLite;
+using UltimateManager.Infrastructure.Persistence.Migrations;
 
 namespace UltimateManager.Infrastructure.Persistence.Contacts.Migrations;
 
 /// <summary>
 /// Adopts and upgrades the legacy Clients table without renaming or dropping data.
 /// </summary>
-internal sealed class InitialContactSchemaMigration : Persistence.Migrations.ISqliteMigration
+internal sealed class InitialContactSchemaMigration : ISqliteMigration
 {
     private readonly Guid _workspaceId;
 
