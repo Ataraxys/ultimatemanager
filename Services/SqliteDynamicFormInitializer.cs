@@ -9,17 +9,21 @@ namespace UltimateManager.Services;
 /// </summary>
 internal sealed class SqliteDynamicFormInitializer
 {
+    private readonly IWorkspaceContext _workspaceContext;
     private readonly SqliteMigrationRunner _migrationRunner;
 
     public SqliteDynamicFormInitializer(ISqliteDatabase database, IWorkspaceContext workspaceContext)
     {
         ArgumentNullException.ThrowIfNull(database);
-        ArgumentNullException.ThrowIfNull(workspaceContext);
+        _workspaceContext = workspaceContext ?? throw new ArgumentNullException(nameof(workspaceContext));
         _migrationRunner = new SqliteMigrationRunner(
             database,
             SqliteMigrationCatalog.Create(workspaceContext));
     }
 
-    internal Task InitializeAsync(CancellationToken cancellationToken = default) =>
-        _migrationRunner.EnsureAppliedAsync(cancellationToken);
+    internal async Task InitializeAsync(CancellationToken cancellationToken = default)
+    {
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        await _migrationRunner.EnsureAppliedAsync(cancellationToken);
+    }
 }
