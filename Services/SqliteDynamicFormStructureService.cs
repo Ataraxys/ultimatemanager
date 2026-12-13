@@ -46,10 +46,10 @@ internal sealed class SqliteDynamicFormStructureService
         await _database.ExecuteTransactionAsync(connection =>
         {
             block.DisplayOrder = connection.Table<BlockDefinition>()
-                .Where(item => item.TemplateId == template.Template.Id)
+                .Where(item => item.TemplateId == template.Id)
                 .Count();
             connection.Insert(block);
-            TouchTemplate(connection, template.Template.Id);
+            TouchTemplate(connection, template.Id);
         }, cancellationToken);
         return block;
     }
