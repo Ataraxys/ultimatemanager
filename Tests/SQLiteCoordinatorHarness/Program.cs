@@ -747,8 +747,10 @@ static async Task TestClientDraftCreationAtomicAndRemapsValuesAsync()
 static async Task TestDraftTemplateSwitchAndCancelNoWritesAsync()
 {
     var service = new DynamicFormServiceStub();
+    var applicationForms = new DynamicFormApplicationTestDouble();
     var viewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
-        service,
+        applicationForms,
+        applicationForms,
         new DynamicFieldValueSerializer(),
         new MapProviderStub(),
         new AutomaticBackupStub());
@@ -790,12 +792,11 @@ static async Task TestClientEditSaveCreatesDraftOnceAsync()
     var actualTemplateId = Guid.NewGuid();
     var applicationForms = new DynamicFormApplicationTestDouble { NextCreatedTemplateId = actualTemplateId };
     var recordViewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
-        formService,
+        applicationForms,
+        applicationForms,
         new DynamicFieldValueSerializer(),
         new MapProviderStub(),
-        new AutomaticBackupStub(),
-        formQueries: applicationForms,
-        formCommands: applicationForms);
+        new AutomaticBackupStub());
     var viewModel = new UltimateManager.ViewModels.ClientEditViewModel(
         new ClientServiceStub(),
         new MapProviderStub(),
@@ -868,12 +869,11 @@ static async Task TestExistingClientDynamicRecordLoadsAndSavesAsync()
 
     var clientService = new ClientServiceStub();
     var editRecordViewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
-        formService,
+        applicationForms,
+        applicationForms,
         new DynamicFieldValueSerializer(),
         new MapProviderStub(),
-        new AutomaticBackupStub(),
-        formQueries: applicationForms,
-        formCommands: applicationForms);
+        new AutomaticBackupStub());
     var editViewModel = new UltimateManager.ViewModels.ClientEditViewModel(
         clientService,
         new MapProviderStub(),
@@ -946,12 +946,7 @@ static async Task TestClientDetailsMapLocationSavesToClientAsync()
             Result = new LocationResult(48.2, 2.2, "Nouvelle adresse")
         };
         var recordViewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
-            formService,
-            serializer,
-            mapProvider,
-            new AutomaticBackupStub(),
-            formQueries: formQueries,
-            formCommands: formCommands);
+            formQueries, formCommands, serializer, mapProvider, new AutomaticBackupStub());
         var viewModel = new UltimateManager.ViewModels.ClientDetailsViewModel(
             clientService,
             formQueries,
@@ -1010,12 +1005,7 @@ static async Task TestClientDetailsMapLocationSavesToClientAsync()
             "La sauvegarde n’a pas persisté toutes les valeurs du record chargé.");
 
         var reopenedRecordViewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
-            formService,
-            serializer,
-            mapProvider,
-            new AutomaticBackupStub(),
-            formQueries: formQueries,
-            formCommands: formCommands);
+            formQueries, formCommands, serializer, mapProvider, new AutomaticBackupStub());
         var reopenedViewModel = new UltimateManager.ViewModels.ClientDetailsViewModel(
             clientService,
             formQueries,
@@ -1124,9 +1114,7 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
         var record = await formService.GetOrCreateRecordAsync(client.Id, template.Template.Id);
         var mapProvider = new MapProviderStub();
         var initialRecordViewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
-            formService, serializer, mapProvider, automaticBackup,
-            formQueries: formQueries,
-            formCommands: formCommands);
+            formQueries, formCommands, serializer, mapProvider, automaticBackup);
         var initialViewModel = new UltimateManager.ViewModels.ClientDetailsViewModel(
             clientService, formQueries, formCommands, initialRecordViewModel, mapProvider, detailsPersistence);
         await initialViewModel.LoadAsync(client.Id);
@@ -1177,9 +1165,7 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
         }
 
         var reopenedRecordViewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
-            formService, serializer, mapProvider, automaticBackup,
-            formQueries: formQueries,
-            formCommands: formCommands);
+            formQueries, formCommands, serializer, mapProvider, automaticBackup);
         var reopenedViewModel = new UltimateManager.ViewModels.ClientDetailsViewModel(
             clientService, formQueries, formCommands, reopenedRecordViewModel, mapProvider, detailsPersistence);
         await reopenedViewModel.LoadAsync(client.Id);
@@ -1275,9 +1261,7 @@ static async Task TestClientDetailsCommentTestReopenAsync()
 
         var mapProvider = new MapProviderStub();
         var firstRecordVm = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
-            formService, serializer, mapProvider, automaticBackup,
-            formQueries: formQueries,
-            formCommands: formCommands);
+            formQueries, formCommands, serializer, mapProvider, automaticBackup);
         var firstVm = new UltimateManager.ViewModels.ClientDetailsViewModel(
             clientService, formQueries, formCommands, firstRecordVm, mapProvider, detailsPersistence);
         await firstVm.LoadAsync(client.Id);
@@ -1309,9 +1293,7 @@ static async Task TestClientDetailsCommentTestReopenAsync()
         Assert(savedComment?.Text == "test", $"SQLite contient un JSON commentaire inattendu : {savedJson}");
 
         var reopenedRecordVm = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
-            formService, serializer, mapProvider, automaticBackup,
-            formQueries: formQueries,
-            formCommands: formCommands);
+            formQueries, formCommands, serializer, mapProvider, automaticBackup);
         var reopenedVm = new UltimateManager.ViewModels.ClientDetailsViewModel(
             clientService, formQueries, formCommands, reopenedRecordVm, mapProvider, detailsPersistence);
         await reopenedVm.LoadAsync(client.Id);
@@ -1379,9 +1361,7 @@ static async Task TestClientAddedBlockFieldsSaveAndReopenAsync()
             "Le template client doit utiliser ses propres IDs de bloc et de champ, pas ceux du modèle source.");
 
         var structureRecordVm = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
-            formService, serializer, new MapProviderStub(), automaticBackup,
-            formQueries: formQueries,
-            formCommands: formCommands);
+            formQueries, formCommands, serializer, new MapProviderStub(), automaticBackup);
         var structureVm = new UltimateManager.ViewModels.ClientEditViewModel(
             clientService, new MapProviderStub(), formQueries, formCommands, structureRecordVm);
         structureVm.Load(client, structureEditing: true);
@@ -1424,9 +1404,7 @@ static async Task TestClientAddedBlockFieldsSaveAndReopenAsync()
             "La valeur du champ ajouté doit être persistée sous le même FieldDefinitionId et RecordId.");
 
         var detailsRecordVm = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
-            formService, serializer, new MapProviderStub(), automaticBackup,
-            formQueries: formQueries,
-            formCommands: formCommands);
+            formQueries, formCommands, serializer, new MapProviderStub(), automaticBackup);
         var detailsVm = new UltimateManager.ViewModels.ClientDetailsViewModel(
             clientService, formQueries, formCommands, detailsRecordVm, new MapProviderStub(), detailsPersistence);
         await detailsVm.LoadAsync(client.Id);
@@ -1509,9 +1487,7 @@ static async Task TestClientAddedBlockFieldsSaveAndReopenAsync()
             "Les valeurs finales attendues (dont LongText après seconde mise à jour) ne sont pas dans les FieldValues du même record.");
 
         var reopenedRecordVm = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
-            formService, serializer, new MapProviderStub(), automaticBackup,
-            formQueries: formQueries,
-            formCommands: formCommands);
+            formQueries, formCommands, serializer, new MapProviderStub(), automaticBackup);
         var reopenedDetailsVm = new UltimateManager.ViewModels.ClientDetailsViewModel(
             clientService, formQueries, formCommands, reopenedRecordVm, new MapProviderStub(), detailsPersistence);
         await reopenedDetailsVm.LoadAsync(client.Id);
@@ -1544,9 +1520,7 @@ static async Task TestClientAddedBlockFieldsSaveAndReopenAsync()
                    .Single(value => value.FieldDefinitionId == clientDefaultField.Id).ValueJson) == "valeur modèle modifiée",
             "La suppression du bloc doit retirer ses valeurs et préserver le record, son template et les autres données.");
         var reopenedAfterDeleteVm = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
-            formService, serializer, new MapProviderStub(), automaticBackup,
-            formQueries: formQueries,
-            formCommands: formCommands);
+            formQueries, formCommands, serializer, new MapProviderStub(), automaticBackup);
         var reopenedAfterDeleteDetailsVm = new UltimateManager.ViewModels.ClientDetailsViewModel(
             clientService, formQueries, formCommands, reopenedAfterDeleteVm, new MapProviderStub(), detailsPersistence);
         await reopenedAfterDeleteDetailsVm.LoadAsync(client.Id);
@@ -1574,9 +1548,7 @@ static async Task TestClientAddedBlockFieldsSaveAndReopenAsync()
             "La suppression du dernier bloc doit laisser un template et un record valides, sans contenu résiduel.");
 
         var reopenedEmptyRecordVm = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
-            formService, serializer, new MapProviderStub(), automaticBackup,
-            formQueries: formQueries,
-            formCommands: formCommands);
+            formQueries, formCommands, serializer, new MapProviderStub(), automaticBackup);
         var reopenedEmptyDetailsVm = new UltimateManager.ViewModels.ClientDetailsViewModel(
             clientService, formQueries, formCommands, reopenedEmptyRecordVm, new MapProviderStub(), detailsPersistence);
         await reopenedEmptyDetailsVm.LoadAsync(client.Id);
@@ -2054,6 +2026,35 @@ static (IDynamicFormQueries Queries, IDynamicFormCommands Commands) CreateDynami
     return (
         new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormQueries(database, workspace, initializer),
         new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormCommands(database, workspace, initializer));
+}
+
+static async Task WithDynamicServiceAndPortsAsync(
+    Func<SqliteDynamicFormService, IDynamicFormQueries, IDynamicFormCommands, Task> test)
+{
+    var root = CreateTemporaryDirectory();
+    var previous = FileSystem.AppDataDirectory;
+    SqliteDynamicFormService? service = null;
+    SQLiteDatabaseCoordinator? coordinator = null;
+    try
+    {
+        FileSystem.AppDataDirectory = root;
+        coordinator = CreateTestCoordinator(root);
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        service = new SqliteDynamicFormService(coordinator, workspace);
+        var (queries, commands) = CreateDynamicFormPorts(coordinator, workspace);
+        await test(service, queries, commands);
+    }
+    finally
+    {
+        if (service is not null) await service.DisposeAsync();
+        if (coordinator is not null)
+        {
+            await coordinator.DisposeAsync();
+            TestCoordinatorRegistry.Remove(coordinator);
+        }
+        FileSystem.AppDataDirectory = previous;
+        DeleteTemporaryDirectory(root);
+    }
 }
 
 static async Task WithDynamicServiceAsync(Func<SqliteDynamicFormService, Task> test)
@@ -2620,7 +2621,7 @@ static async Task TestDynamicFormWaitsForWorkspaceInitializationAsync()
     }
 }
 
-static Task TestDuplicateLegacyFieldValuesDoNotCrashLoadAsync() => WithDynamicServiceAsync(async service =>
+static Task TestDuplicateLegacyFieldValuesDoNotCrashLoadAsync() => WithDynamicServiceAndPortsAsync(async (service, queries, commands) =>
 {
     var template = await service.CreateTemplateAsync("Valeurs historiques dupliquées");
     var block = await service.AddBlockAsync(template.Template.Id, "Notes");
@@ -2643,10 +2644,7 @@ static Task TestDuplicateLegacyFieldValuesDoNotCrashLoadAsync() => WithDynamicSe
     var reloaded = await service.GetRecordAsync(record.Record.Id)
         ?? throw new InvalidOperationException("La fiche avec une valeur historique dupliquée est introuvable.");
     var viewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
-        service,
-        new DynamicFieldValueSerializer(),
-        new MapProviderStub(),
-        new AutomaticBackupStub());
+        queries, commands, new DynamicFieldValueSerializer(), new MapProviderStub(), new AutomaticBackupStub());
     await viewModel.LoadAsync(reloaded);
     var loadedField = viewModel.Blocks.SelectMany(item => item.Fields).Single();
     Assert(loadedField.Value == "valeur la plus récente",
@@ -3015,12 +3013,10 @@ static async Task TestMeetingsObjectLoadsExistingContactMeetingsAsync()
 
         var record = await formService.GetRecordForExternalEntityAsync(client.Id)
             ?? throw new InvalidOperationException("La fiche contact est introuvable.");
+        var (formQueries, formCommands) = CreateDynamicFormPorts(coordinator, workspace);
         var viewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
-            formService,
-            new DynamicFieldValueSerializer(),
-            new MapProviderStub(),
-            new AutomaticBackupStub(),
-            meetingService);
+            formQueries, formCommands, new DynamicFieldValueSerializer(),
+            new MapProviderStub(), new AutomaticBackupStub(), meetingService);
         await viewModel.LoadAsync(record);
         Assert(!viewModel.Blocks.SelectMany(item => item.Fields).Any(field => field.IsMeetings),
             "Un contact sans objet agenda ne doit pas recevoir artificiellement un champ d’affichage.");
