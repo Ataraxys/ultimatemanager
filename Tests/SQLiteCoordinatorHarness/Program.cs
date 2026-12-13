@@ -1546,7 +1546,7 @@ static async Task TestClientAddedBlockFieldsSaveAndReopenAsync()
         var reopenedAfterDeleteVm = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
             formService, serializer, new MapProviderStub(), automaticBackup);
         var reopenedAfterDeleteDetailsVm = new UltimateManager.ViewModels.ClientDetailsViewModel(
-            clientService, formService, reopenedAfterDeleteVm, new MapProviderStub(), detailsPersistence);
+            clientService, formQueries, formCommands, reopenedAfterDeleteVm, new MapProviderStub(), detailsPersistence);
         await reopenedAfterDeleteDetailsVm.LoadAsync(client.Id);
         Assert(reopenedAfterDeleteVm.RecordId == record.Record.Id &&
                reopenedAfterDeleteVm.TemplateId == clientTemplateId &&
@@ -1574,7 +1574,7 @@ static async Task TestClientAddedBlockFieldsSaveAndReopenAsync()
         var reopenedEmptyRecordVm = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
             formService, serializer, new MapProviderStub(), automaticBackup);
         var reopenedEmptyDetailsVm = new UltimateManager.ViewModels.ClientDetailsViewModel(
-            clientService, formService, reopenedEmptyRecordVm, new MapProviderStub(), detailsPersistence);
+            clientService, formQueries, formCommands, reopenedEmptyRecordVm, new MapProviderStub(), detailsPersistence);
         await reopenedEmptyDetailsVm.LoadAsync(client.Id);
         Assert(reopenedEmptyRecordVm.RecordId == record.Record.Id &&
                reopenedEmptyRecordVm.TemplateId == clientTemplateId &&
@@ -3767,6 +3767,80 @@ static async Task TestApplicationTemplatePropagationAsync()
     finally
     {
         if (legacyService is not null) await legacyService.DisposeAsync();
+        if (coordinator is not null)
+        {
+            await coordinator.DisposeAsync();
+            TestCoordinatorRegistry.Remove(coordinator);
+        }
+        FileSystem.AppDataDirectory = previous;
+        DeleteTemporaryDirectory(root);
+    }
+}
+
+static async Task TestApplicationClientDraftCreationAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var previous = FileSystem.AppDataDirectory;
+    SQLiteDatabaseCoordinator? coordinator = null;
+    try
+    {
+        FileSystem.AppDataDirectory = root;
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        coordinator = CreateTestCoordinator(root);
+        var initializer = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormSchemaInitializer(
+            coordinator, workspace);
+        var commands = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormCommands(
+            coordinator, workspace, initializer);
+        var queries = new UltimateManager.Infrastructure.Persistence.DynamicForms.SqliteDynamicFormQueries(
+            coordinator, workspace, initializer);
+        var clients = new SqliteClientService(coordinator, workspace, new ClientBackupStub());
+
+        var client = CreateClient("Draft", "Atomic");
+        var draftFieldId = Guid.NewGuid();
+        var logicalId = Guid.NewGuid();
+        var blocks = new[]
+        {
+            new DynamicDraftBlockInput("Coordonnées", 0,
+            [
+                new DynamicDraftFieldInput(
+                    draftFieldId, logicalId, "Adresse e-mail", FieldType.Email, 0, "[]")
+            ])
+        };
+        var values = new Dictionary<Guid, string> { [draftFieldId] = "\"draft@example.test\"" };
+
+        var templateId = await commands.CreateClientWithDraftAsync(client, blocks, values);
+        var persistedClient = await clients.GetByIdAsync(client.Id);
+        var template = await queries.GetTemplateAsync(templateId);
+        var record = await queries.GetRecordForExternalEntityAsync(client.Id);
+
+        Assert(persistedClient is not null && persistedClient.WorkspaceId == workspace.WorkspaceId,
+            "Le contact du brouillon n'a pas été créé dans le Workspace actif.");
+        Assert(template is not null && template.OwnerClientId == client.Id && !template.IsReusable &&
+               template.Blocks.Count == 1 && template.Blocks[0].Fields.Count == 1,
+            "Le brouillon doit créer un template privé avec sa structure.");
+        Assert(record is not null && record.TemplateId == templateId && record.ExternalEntityId == client.Id,
+            "Le record dynamique du brouillon n'est pas associé au contact et au template privés.");
+        var persistedField = template!.Blocks[0].Fields[0];
+        Assert(persistedField.Id != draftFieldId && persistedField.LogicalId == logicalId,
+            "L'ID technique du champ doit être remappé, tout en conservant son identité logique.");
+        Assert(record!.Blocks.SelectMany(block => block.Values).Single().FieldDefinitionId == persistedField.Id &&
+               record.Blocks.SelectMany(block => block.Values).Single().ValueJson == values[draftFieldId],
+            "La valeur du brouillon n'a pas été remappée vers le champ persistant.");
+
+        var rollbackClient = CreateClient("Draft", "Rollback");
+        var invalidBlocks = new[]
+        {
+            new DynamicDraftBlockInput("   ", 0, Array.Empty<DynamicDraftFieldInput>())
+        };
+        await AssertThrowsAsync<InvalidOperationException>(() =>
+            commands.CreateClientWithDraftAsync(rollbackClient, invalidBlocks, new Dictionary<Guid, string>()));
+        Assert(await clients.GetByIdAsync(rollbackClient.Id) is null,
+            "Un brouillon invalide doit annuler aussi la création du contact.");
+        Assert(await queries.GetRecordForExternalEntityAsync(rollbackClient.Id) is null,
+            "Un brouillon invalide ne doit laisser aucun record orphelin.");
+    }
+    finally
+    {
         if (coordinator is not null)
         {
             await coordinator.DisposeAsync();
