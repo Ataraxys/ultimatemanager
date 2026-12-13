@@ -101,6 +101,23 @@ Dernière exécution du harness après ajout du test de migration générique : 
 | Workflows métier | À faire |
 | API distante et synchronisation | À faire |
 
+## Conception des groupes et de la collaboration
+
+| Capacité cible | État |
+|---|---|
+| Groupe comme agrégat métier indépendant rattaché à un Workspace | Conçu, non implémenté |
+| Distinction Contact externe / Utilisateur authentifié | Règle d'architecture documentée, identité non implémentée |
+| Adhésions typées, rôles, invitations et permissions de groupe | À faire |
+| Tâches de groupe avec affectations et cycle de vie spécialisé | À faire |
+| Discussions persistées, participants et messages | À faire |
+| Documents partagés et liens métier explicites | À faire |
+| Activité de groupe et historique | À faire |
+| Temps réel, notifications et synchronisation multi-utilisateur | À faire |
+
+La conception cible est documentée dans [GROUP_COLLABORATION_DESIGN.md](../01-architecture/GROUP_COLLABORATION_DESIGN.md). Elle sépare Groups, Tasks, Discussions, Documents, Calendar/Events et Activity. Le moteur Dynamic Forms pourra personnaliser des champs descriptifs, mais ne portera ni les adhésions, ni les permissions, ni les messages ou le cycle de vie des tâches.
+
+Le chat est prévu comme un module avec historique durable, pagination, auteur, pièces jointes et marqueurs de lecture. Le temps réel n'est qu'un transport complémentaire ; il ne remplace ni la persistance ni la synchronisation. Un Contact externe n'obtient jamais automatiquement un compte ou un accès.
+
 ## Ordre de travail retenu
 
 1. Terminer l’audit des dépendances métier et des responsabilités SQLite.
