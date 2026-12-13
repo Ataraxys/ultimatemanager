@@ -9,6 +9,8 @@ namespace UltimateManager.Infrastructure.Persistence.Contacts;
 [Table("Clients")]
 internal sealed class ContactRow
 {
+    public ContactRow() { }
+
     [PrimaryKey]
     public Guid Id { get; set; }
     [Indexed]
