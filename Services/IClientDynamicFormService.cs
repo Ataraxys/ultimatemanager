@@ -9,6 +9,8 @@ namespace UltimateManager.Services;
 /// </summary>
 public interface IClientDynamicFormService : IDynamicFormService
 {
+    Task<TemplateDefinition> CreateTemplateAsync(string name, string entityType = "Client", CancellationToken cancellationToken = default);
+
     Task<TemplateDefinition> EnsureClientTemplateAsync(Guid externalEntityId, Guid sourceTemplateId, CancellationToken cancellationToken = default);
 
     Task<EntityRecordModel> CreateClientWithDraftAsync(
