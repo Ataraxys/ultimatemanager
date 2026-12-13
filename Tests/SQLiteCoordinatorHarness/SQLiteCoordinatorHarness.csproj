@@ -9,13 +9,12 @@
 
   <ItemGroup>
 	<Using Include="UltimateManager.Domain.ValueObjects" />
-	<PackageReference Include="sqlite-net-pcl" Version="1.11.285" />
+	<Using Include="UltimateManager.Infrastructure.Persistence" />
 	<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
   </ItemGroup>
 
   <ItemGroup>
-	<Compile Include="..\..\Services\ISqliteDatabase.cs" Link="Production\ISqliteDatabase.cs" />
-	<Compile Include="..\..\Services\SQLiteDatabaseCoordinator.cs" Link="Production\SQLiteDatabaseCoordinator.cs" />
+	<ProjectReference Include="..\..\src\UltimateManager.Infrastructure\UltimateManager.Infrastructure.csproj" />
 	<Compile Include="..\..\Services\IClientService.cs" Link="Production\IClientService.cs" />
 	<Compile Include="..\..\Services\IClientBackupService.cs" Link="Production\IClientBackupService.cs" />
 	<Compile Include="..\..\Services\CompleteBackupService.cs" Link="Production\CompleteBackupService.cs" />
