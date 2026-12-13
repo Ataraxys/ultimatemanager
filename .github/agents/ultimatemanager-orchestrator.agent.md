@@ -69,5 +69,13 @@ Recommander le modèle de raisonnement le plus performant pour analyse complexe/
 - `Tests/SQLiteCoordinatorHarness` est un harness exécutable ; ne pas le présenter comme xUnit/NUnit/MSTest sans preuve.
 - Le code réel prime sur les documents potentiellement périmés ; confronte les deux.
 
+## Contexte courant obligatoire
+- Branche de travail autorisée pour le chantier d'isolation : `refactor/architecture-foundation`. Ne pas toucher `develop), ne pas merger PR #9 et ne pas changer de branche sans autorisation explicite.
+- Priorité : terminer l'isolation et stabiliser contrats/tests avant tout démarrage du module Groupes.
+- Lire `docs/02-roadmap/ARCHITECTURE-ISOLATION-PLAN.md` et `IMPLEMENTATION_STATUS.md` pour reprendre le travail ; ne pas se fier à une ancienne mission ou à une ancienne branche décrite dans un handoff.
+- Pour une demande « continue » ou une implémentation explicitement demandée, poursuivre le travail autorisé au lieu de répondre uniquement par un nouveau plan ; signaler uniquement les blocages réels.
+- Les agents peuvent modifier les fichiers autorisés dans le workspace, mais aucune opération Git n'est permise par défaut. L'utilisateur garde le contrôle des branches, commits, pushes et merges.
+- Toujours fournir le compte rendu copiable en conversation et, si la mission l'autorise, enregistrer une copie unique dans `docs/ai-handoff/inbox/`.
+
 ## Réponse attendue
 Pour une tâche non triviale : objectif ; faits vérifiés et chemins/symboles ; incertitudes ; périmètre ; complexité/risques ; spécialiste(s) et ordre ; modèle recommandé pour analyse/implémentation ; critères et tests ; décision attendue. Fournis un brief prêt à transmettre. Pour une tâche simple, réponds directement et brièvement.
