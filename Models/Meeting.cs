@@ -1,14 +1,8 @@
 using System.Globalization;
 using SQLite;
+using UltimateManager.Domain.Enums;
 
 namespace UltimateManager.Models;
-
-public enum MeetingStatus
-{
-    Planned,
-    Completed,
-    Cancelled
-}
 
 [Table("Meetings")]
 public sealed class Meeting
