@@ -35,7 +35,8 @@ Les flèches représentent les dépendances de compilation. Les adaptateurs dép
 ## État de la première tranche
 
 - Les projets Domain, Application et Infrastructure sont créés et référencés par la solution.
-- Les Value Objects `TextValue`, `AddressValue`, `PhoneNumberValue`, `GeoPointValue`, `CommentValue` et `DocumentValue` ont été extraits vers Domain.
+- Les Value Objects `TextValue`, `AddressValue`, `PhoneNumberValue`, `GeoPointValue`, `CommentValue` et `DocumentValue` ainsi que les enums métier `FieldType` et `MeetingStatus` ont été extraits vers Domain.
+- Les valeurs numériques historiques des deux enums sont explicitement conservées et testées contre SQLite.
 - Les noms et types de propriétés sérialisées ont été conservés pour préserver le JSON historique.
 - Le contrat de contexte Workspace est maintenant dans Application.
 - Le contrat technique SQLite et le coordinateur de connexion sont extraits dans `UltimateManager.Infrastructure.Persistence`, sans dépendance MAUI; le chemin de base est fourni par la composition MAUI.
