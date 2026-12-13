@@ -15,7 +15,8 @@
 | Modèle métier Contact sans dépendance SQLite/MAUI | Présent; premier agrégat extrait |
 | Port Application IContactRepository | Présent; signatures limitées au modèle Domain |
 | Modèle de ligne SQLite ContactRow sur la table historique Clients | Présent; colonnes historiques conservées |
-| Adaptateur Infrastructure SqliteContactRepository | Présent pour lectures, création, modification et recherche |\n| Initialiseur de schéma Contacts dans Infrastructure | Présent; conserve la table `Clients` et les colonnes historiques, bootstrap délégué depuis MAUI |
+| Adaptateur Infrastructure SqliteContactRepository | Présent pour lectures, création, modification et recherche |
+| Initialiseur de schéma Contacts dans Infrastructure | Présent; conserve la table `Clients` et les colonnes historiques, bootstrap délégué depuis MAUI |
 | Façade MAUI Client compatible avec le port Contact | Partiel; CRUD/recherche et initialisation délégués, suppression reste transitoire |
 | Contrat de contexte Workspace dans Application | Présent |
 | Contrat de sélection du Workspace dans Application | Présent |
