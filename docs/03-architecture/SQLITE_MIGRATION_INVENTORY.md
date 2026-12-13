@@ -108,3 +108,12 @@ Le scénario fait passer cette base par les initialiseurs actifs et vérifie :
 
 **Limite de preuve :** il s'agit d'une génération reconstruite depuis l'historique du code, pas d'une copie vérifiée d'une base issue d'une version publiée et installée chez un utilisateur. Elle renforce la couverture de compatibilité, mais ne suffit pas à autoriser l'attribution automatique d'un numéro de migration aux bases historiques inconnues.
 
+
+
+## Mise à jour CI et registre complet — 13/12/2026
+
+- Le scénario 89 a été exécuté avec succès dans le job harness du run push #903 (HEAD `fee5cc0024fd52ecaec290bec95ad6a7925b5ff4`), avec les scénarios 84 à 89 et `failed=0`.
+- Le runner valide désormais la continuité du registre complet dès sa construction, y compris lorsque la base annonce déjà une version antérieure. Le test vérifie qu'un registre commençant à la version 3 est refusé pour une base à `user_version=2`, avant toute écriture.
+- Sur ce même HEAD, le harness est SUCCESS, mais le job Android échoue pendant le téléchargement des packs du workload MAUI avec des réponses HTTP 500 du service NuGet. L'échec intervient dans `dotnet workload install`, avant la compilation Android.
+- Le workflow a été ajusté pour réessayer jusqu'à trois fois l'installation complète du workload, avec temporisation progressive. Chaque tentative échouée est annulée par le gestionnaire de workloads avant la suivante. La CI de ce correctif doit encore confirmer si le retry absorbe l'incident réseau.
+- Aucun tag ou artefact de publication n'a encore été établi comme source d'une base SQLite réellement distribuée. La fixture 89 reste donc une reconstruction historique de code, et non une preuve d'une génération effectivement publiée. Le runner reste hors DI et aucune base utilisateur n'est automatiquement classifiée.
