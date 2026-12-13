@@ -1158,9 +1158,8 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
                reopened[FieldType.Comment].DisplayValue == "commentaire" &&
                reopened[FieldType.Document].DisplayValue == "document.pdf",
             "Chaque type de champ renseigné doit exposer sa valeur dans le rendu commun en lecture seule.");
-    }
 
-        definitions[FieldType.ShortText].FieldType = FieldType.Comment;
+definitions[FieldType.ShortText].FieldType = FieldType.Comment;
         await formService.UpdateFieldAsync(definitions[FieldType.ShortText]);
         var convertedRecord = await formService.GetRecordAsync(record.Record.Id)
             ?? throw new InvalidOperationException("La fiche convertie n’a pas été relue.");
@@ -1168,7 +1167,7 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
             .Single(item => item.FieldDefinitionId == definitions[FieldType.ShortText].Id);
         Assert(serializer.Deserialize<CommentValue>(convertedValue.ValueJson)?.Text == "texte",
             "Le changement de type ShortText vers Comment doit préserver le texte via le convertisseur dédié.");
-    
+    }
     finally
     {
         if (formService is not null)
