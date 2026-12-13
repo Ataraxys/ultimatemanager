@@ -361,3 +361,22 @@ HEAD de code : `54eb67c3cc57d0d246d7fd0befbae81e22c5b3e5`, branche `refactor/arc
 4. Continuer l'audit C (composition) et D (migrations versionnées), puis lancer la validation E.
 5. Aucun développement Groupes avant les critères de sortie A à E.
 
+
+
+## Validation vérifiée — reprise du 13/12/2026, HEAD `1147b3d2bf61eab2059f916faa1a19593710eeae`
+
+- Branche : `refactor/architecture-foundation`.
+- Workflow GitHub Actions #803 (run ID `49129660145`) : **SUCCESS** pour les deux jobs.
+  - Harness SQLite / DynamicForms : **SUCCESS**.
+  - Build MAUI Android : **SUCCESS**.
+- Résultat détaillé du harness : **81 PASS, 0 FAIL, 2 NOT_TESTED**.
+  - Le scénario `83_AUTOMATIC_BACKUP_RETRIES_TRANSIENT_FAILURES` est **PASS** : deux échecs transitoires simulés, puis réussite à la troisième tentative.
+  - Les scénarios 16 et 17 restent explicitement **NOT_TESTED** : injection d'échec de fermeture SQLite et de libération interne du verrou non disponible.
+  - Le scénario 82 relatif à l'absence de publication ZIP après échec du snapshot est **PASS**.
+- Le build Android valide la compilation MAUI Android sur ce SHA. Aucun test sur appareil physique n'est déclaré.
+- Le retry automatique est donc couvert par un test de régression exécuté en CI, et non seulement compilé.
+- PR #9 reste ouverte en brouillon. Aucun merge et aucune modification de `develop`.
+
+### Prochaine tranche — Phase D, préparation non destructive
+
+Avant d'introduire `PRAGMA user_version` ou un runner de migrations, inventorier toutes les initialisations de schéma sur le HEAD courant, identifier les bases historiques réellement supportées et construire des fixtures représentatives. Ne pas modifier les schémas utilisateurs ni marquer une version tant que cette cartographie n'est pas établie.
