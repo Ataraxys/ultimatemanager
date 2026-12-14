@@ -89,7 +89,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("78_CONTACT_DRAFT_CREATION_IS_ATOMIC_AND_REMAPS_VALUES", TestContactDraftCreationIsAtomicAndRemapsValuesAsync),
     ("79_SYSTEM_TEMPLATE_REJECTS_FIELD_ADDITION", TestSystemTemplateRejectsFieldAdditionAsync),
     ("80_APPLICATION_CONTACT_DETAILS_ACTIVE_WORKSPACE", ContactDetailsUseCaseTests.PersistsForActiveWorkspaceAsync),
-    ("81_APPLICATION_CONTACT_DETAILS_REJECTS_CROSS_WORKSPACE", ContactDetailsUseCaseTests.RejectsCrossWorkspaceContactAsync)
+    ("81_APPLICATION_CONTACT_DETAILS_REJECTS_CROSS_WORKSPACE", ContactDetailsUseCaseTests.RejectsCrossWorkspaceContactAsync),
+    ("82_CONTACT_BACKUP_ORCHESTRATION_PRESERVES_RAW_TAGS_AND_RUNS_AUTOMATIC_BACKUP", TestContactBackupOrchestrationPreservesRawTagsAsync)
 };
 
 var failed = 0;
@@ -118,6 +119,47 @@ foreach (var (name, test) in tests)
 
 Console.WriteLine($"RESULT failed={failed}");
 return failed == 0 ? 0 : 1;
+
+static async Task TestContactBackupOrchestrationPreservesRawTagsAsync()
+{
+    await WithCoordinatorAsync(async coordinator =>
+    {
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        var initializer = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactSchemaInitializer(coordinator, workspace);
+        await initializer.EnsureInitializedAsync();
+
+        var contactRepository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactRepository(coordinator, workspace);
+        var contactId = Guid.NewGuid();
+        var now = DateTime.UtcNow;
+        await contactRepository.CreateAsync(new UltimateManager.Domain.Entities.Contact
+        {
+            Id = contactId,
+            WorkspaceId = workspace.WorkspaceId,
+            Identity = "Backup raw tags",
+            FirstName = "Backup",
+            LastName = "Tags",
+            CreatedAt = now,
+            UpdatedAt = now
+        });
+
+        const string rawTagsJson = " [ \\"legacy\\" , \\"legacy\\" ] ";
+        await coordinator.ExecuteWriteAsync(connection => connection.ExecuteAsync(
+            "UPDATE Clients SET TagsJson = ? WHERE Id = ?", rawTagsJson, contactId));
+
+        var backup = new ClientBackupStub();
+        var automaticBackup = new AutomaticBackupStub();
+        var orchestrator = new SqliteClientBackupOrchestrator(
+            new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactBackupRepository(coordinator, workspace),
+            backup,
+            automaticBackup);
+
+        await orchestrator.SaveAfterChangeAsync();
+
+        Assert(backup.LastClients.Count == 1, "La sauvegarde doit contenir le contact du Workspace actif.");
+        Assert(backup.LastClients[0].TagsJson == rawTagsJson, "Le JSON historique des tags doit être préservé octet pour octet.");
+        Assert(automaticBackup.SaveAfterChangeCount == 1, "La sauvegarde automatique doit suivre la régénération JSON.");
+    });
+}
 
 static async Task TestSqliteMigrationsAreVersionedIdempotentAndAtomicAsync()
 {
