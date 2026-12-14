@@ -9,12 +9,12 @@ namespace UltimateManager.Services;
 /// </summary>
 public sealed class SqliteClientDynamicFormOperations
 {
-    private readonly ISqliteDatabase _database;
     private readonly IWorkspaceContext _workspaceContext;
     private readonly Func<CancellationToken, Task> _ensureInitialized;
     private readonly Func<CancellationToken, Task> _ensureClientTable;
     private readonly Func<Guid, Task> _ensureMeetingsObject;
     private readonly Func<Guid, CancellationToken, Task<TemplateDefinition?>> _getTemplate;
+    private readonly Func<CancellationToken, Task<IReadOnlyList<TemplateDefinition>>> _getTemplates;
     private readonly Func<Guid, CancellationToken, Task<EntityRecordModel?>> _getRecord;
     private readonly UltimateManager.Application.Abstractions.IContactDynamicFormRepository _contactDynamicForms;
     private readonly UltimateManager.Application.Abstractions.IContactDraftRepository _contactDrafts;
@@ -22,12 +22,12 @@ public sealed class SqliteClientDynamicFormOperations
     private readonly SqliteClientTemplateDistributionService _templateDistribution;
 
     public SqliteClientDynamicFormOperations(
-        ISqliteDatabase database,
         IWorkspaceContext workspaceContext,
         Func<CancellationToken, Task> ensureInitialized,
         Func<CancellationToken, Task> ensureClientTable,
         Func<Guid, Task> ensureMeetingsObject,
         Func<Guid, CancellationToken, Task<TemplateDefinition?>> getTemplate,
+        Func<CancellationToken, Task<IReadOnlyList<TemplateDefinition>>> getTemplates,
         Func<Guid, CancellationToken, Task<EntityRecordModel?>> getRecord,
         UltimateManager.Application.Abstractions.IContactDynamicFormRepository contactDynamicForms,
         UltimateManager.Application.Abstractions.IContactDraftRepository contactDrafts,
@@ -35,12 +35,12 @@ public sealed class SqliteClientDynamicFormOperations
         UltimateManager.Application.Abstractions.IContactTemplateDistributionRepository templateDistribution,
         UltimateManager.Application.Abstractions.IContactTemplateProvisioningRepository contactTemplateProvisioning)
     {
-        _database = database;
         _workspaceContext = workspaceContext;
         _ensureInitialized = ensureInitialized;
         _ensureClientTable = ensureClientTable;
         _ensureMeetingsObject = ensureMeetingsObject;
         _getTemplate = getTemplate;
+        _getTemplates = getTemplates;
         _getRecord = getRecord;
         _contactDynamicForms = contactDynamicForms ?? throw new ArgumentNullException(nameof(contactDynamicForms));
         _contactDrafts = contactDrafts ?? throw new ArgumentNullException(nameof(contactDrafts));
@@ -58,12 +58,8 @@ public async Task<TemplateDefinition> EnsureClientTemplateAsync(
         TemplateDefinition? source;
         if (sourceTemplateId == Guid.Empty)
         {
-            var defaultTemplate = await _database.ReadAsync(connection => connection.Table<EntityTemplate>()
-                .Where(template => template.WorkspaceId == _workspaceContext.WorkspaceId && template.IsSystem)
-                .FirstOrDefaultAsync(), cancellationToken);
-            source = defaultTemplate is null
-                ? null
-                : await _getTemplate(defaultTemplate.Id, cancellationToken);
+            var templates = await _getTemplates(cancellationToken);
+            source = templates.FirstOrDefault(template => template.Template.IsSystem);
         }
         else
         {
