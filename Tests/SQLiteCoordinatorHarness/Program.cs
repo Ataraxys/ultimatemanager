@@ -3490,7 +3490,6 @@ static void Assert(bool condition, string message)
 }
 
 [SQLite.Table("Meetings")]
-[SQLite.Table("Meetings")]
 sealed class LegacyMeetingSeedRow
 {
     public LegacyMeetingSeedRow() { }
