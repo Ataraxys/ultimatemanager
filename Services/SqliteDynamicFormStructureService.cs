@@ -166,6 +166,10 @@ internal sealed class SqliteDynamicFormStructureService
             {
                 throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
             }
+            if (template.IsSystem)
+            {
+                throw new InvalidOperationException("Un modèle intégré ne peut pas être modifié.");
+            }
 
             var blocks = connection.Table<BlockDefinition>()
                 .Where(block => block.TemplateId == templateId)
@@ -214,7 +218,7 @@ internal sealed class SqliteDynamicFormStructureService
             }
 
             var template = await connection.FindAsync<EntityTemplate>(block.TemplateId);
-            return template?.WorkspaceId == _workspaceContext.WorkspaceId ? block : null;
+            return template?.WorkspaceId == _workspaceContext.WorkspaceId && template.IsSystem == false ? block : null;
         }, cancellationToken);
     }
 
