@@ -85,7 +85,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("74_DYNAMIC_FORMS_MIGRATION_ADOPTS_LEGACY_SCHEMA", TestDynamicFormsMigrationAdoptsLegacySchemaAsync),
     ("75_LEGACY_CONTACT_TEMPLATE_OWNERSHIP_MIGRATION", TestLegacyContactTemplateOwnershipMigrationAsync),
     ("76_DOMAIN_APPLICATION_ARCHITECTURE_BOUNDARIES", ArchitectureBoundaryTests.DomainAndApplicationStayFrameworkIndependentAsync),
-    ("77_CONTACT_DYNAMIC_FORM_TEMPLATE_REPAIR_IS_WORKSPACE_SCOPED", TestContactDynamicFormTemplateRepairIsWorkspaceScopedAsync)
+    ("77_CONTACT_DYNAMIC_FORM_TEMPLATE_REPAIR_IS_WORKSPACE_SCOPED", TestContactDynamicFormTemplateRepairIsWorkspaceScopedAsync),
+    ("78_CONTACT_DRAFT_CREATION_IS_ATOMIC_AND_REMAPS_VALUES", TestContactDraftCreationIsAtomicAndRemapsValuesAsync)
 };
 
 var failed = 0;
@@ -259,6 +260,76 @@ static async Task TestLegacyContactTemplateOwnershipMigrationAsync()
         Assert(template.Count == 1 && template[0].OwnerEntityId == externalEntityId &&
                template[0].OwnerEntityType == "Client" && template[0].IsReusable == 0,
             "Le template historique nommé depuis l'identifiant externe doit devenir privé et possédé par le contact.");
+    });
+}
+
+static async Task TestContactDraftCreationIsAtomicAndRemapsValuesAsync()
+{
+    await WithCoordinatorAsync(async coordinator =>
+    {
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        var migrations = new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
+            coordinator,
+            UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationCatalog.Create(workspace));
+        await migrations.EnsureAppliedAsync();
+
+        var contactId = Guid.NewGuid();
+        var sourceFieldId = Guid.NewGuid();
+        var contact = new UltimateManager.Domain.Entities.Contact
+        {
+            Id = contactId,
+            Identity = "Contact transaction test",
+            Tags = ["test"],
+            CreatedAt = DateTime.UtcNow
+        };
+        var draft = new ContactDraftDefinition(
+            "Client",
+            [
+                new ContactDraftBlock("Informations", 0,
+                [
+                    new ContactDraftField(sourceFieldId, "Téléphone", FieldType.Phone, 0, "[]")
+                ])
+            ]);
+        var repository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactDraftRepository(
+            coordinator, workspace);
+        var recordId = await repository.CreateAsync(contact, draft,
+            new Dictionary<Guid, string> { [sourceFieldId] = "\"+32470000000\"" });
+
+        var counts = await coordinator.ReadAsync(async connection => new
+        {
+            Contacts = await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Clients WHERE Id = ?", contactId),
+            Templates = await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM EntityTemplates WHERE OwnerEntityId = ?", contactId),
+            Records = await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM EntityRecords WHERE Id = ? AND ExternalEntityId = ?", recordId, contactId),
+            Instances = await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM BlockInstances WHERE EntityRecordId = ?", recordId),
+            Values = await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM FieldValues WHERE EntityRecordId = ?", recordId),
+            Value = await connection.ExecuteScalarAsync<string>(
+                "SELECT fv.ValueJson FROM FieldValues fv INNER JOIN FieldDefinitions fd ON fd.Id = fv.FieldDefinitionId " +
+                "INNER JOIN BlockDefinitions bd ON bd.Id = fd.BlockDefinitionId WHERE fv.EntityRecordId = ? AND fd.Label = ?",
+                recordId, "Téléphone")
+        });
+        Assert(counts.Contacts == 1 && counts.Templates == 1 && counts.Records == 1 &&
+               counts.Instances == 1 && counts.Values == 1,
+            "Le contact et sa fiche dynamique doivent être créés ensemble.");
+        Assert(counts.Value == "\"+32470000000\"",
+            "La valeur doit être liée au nouvel identifiant de champ cloné.");
+
+        await AssertThrowsAsync<InvalidOperationException>(
+            () => repository.CreateAsync(contact, draft, new Dictionary<Guid, string>()));
+        var afterDuplicate = await coordinator.ReadAsync(connection =>
+            connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM EntityTemplates WHERE OwnerEntityId = ?", contactId));
+        Assert(afterDuplicate == 1, "Un échec de création ne doit laisser aucun template orphelin.");
+
+        var invalidContact = new UltimateManager.Domain.Entities.Contact
+        {
+            Id = Guid.NewGuid(),
+            Identity = "Invalid draft",
+            CreatedAt = DateTime.UtcNow
+        };
+        await AssertThrowsAsync<InvalidOperationException>(() => repository.CreateAsync(
+            invalidContact, draft, new Dictionary<Guid, string> { [Guid.NewGuid()] = "\"bad\"" }));
+        var invalidContactCount = await coordinator.ReadAsync(connection =>
+            connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Clients WHERE Id = ?", invalidContact.Id));
+        Assert(invalidContactCount == 0, "Une structure invalide ne doit pas créer le contact.");
     });
 }
 
