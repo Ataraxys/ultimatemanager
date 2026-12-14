@@ -18,6 +18,7 @@ public sealed class SqliteClientDynamicFormOperations
     private readonly Func<Guid, CancellationToken, Task<EntityRecordModel?>> _getRecord;
     private readonly UltimateManager.Application.Abstractions.IContactDynamicFormRepository _contactDynamicForms;
     private readonly UltimateManager.Application.Abstractions.IContactDraftRepository _contactDrafts;
+    private readonly UltimateManager.Application.Abstractions.IContactTemplateProvisioningRepository _contactTemplateProvisioning;
     private readonly SqliteClientTemplateDistributionService _templateDistribution;
 
     public SqliteClientDynamicFormOperations(
@@ -31,7 +32,8 @@ public sealed class SqliteClientDynamicFormOperations
         UltimateManager.Application.Abstractions.IContactDynamicFormRepository contactDynamicForms,
         UltimateManager.Application.Abstractions.IContactDraftRepository contactDrafts,
         UltimateManager.Application.Abstractions.IContactTemplateRepository contactTemplates,
-        UltimateManager.Application.Abstractions.IContactTemplateDistributionRepository templateDistribution)
+        UltimateManager.Application.Abstractions.IContactTemplateDistributionRepository templateDistribution,
+        UltimateManager.Application.Abstractions.IContactTemplateProvisioningRepository contactTemplateProvisioning)
     {
         _database = database;
         _workspaceContext = workspaceContext;
@@ -42,6 +44,7 @@ public sealed class SqliteClientDynamicFormOperations
         _getRecord = getRecord;
         _contactDynamicForms = contactDynamicForms ?? throw new ArgumentNullException(nameof(contactDynamicForms));
         _contactDrafts = contactDrafts ?? throw new ArgumentNullException(nameof(contactDrafts));
+        _contactTemplateProvisioning = contactTemplateProvisioning ?? throw new ArgumentNullException(nameof(contactTemplateProvisioning));
         _templateDistribution = new SqliteClientTemplateDistributionService(
             workspaceContext, ensureInitialized, ensureClientTable, getTemplate, contactTemplates, templateDistribution);
     }
@@ -67,124 +70,36 @@ public async Task<TemplateDefinition> EnsureClientTemplateAsync(
             source = await _getTemplate(sourceTemplateId, cancellationToken)
                 ?? throw new InvalidOperationException("Le template source est introuvable.");
         }
-        var now = DateTime.UtcNow;
-        var clientTemplate = new EntityTemplate
-        {
-            Id = Guid.NewGuid(),
-            WorkspaceId = _workspaceContext.WorkspaceId,
-            OwnerEntityId = externalEntityId,
-            OwnerEntityType = "Client",
-            IsReusable = false,
-            Name = $"Fiche de {externalEntityId:N}",
-            EntityType = source?.Template.EntityType ?? "Client",
-            CreatedAt = now,
-            UpdatedAt = now
-        };
-        var record = new EntityRecord
-        {
-            Id = Guid.NewGuid(),
-            WorkspaceId = _workspaceContext.WorkspaceId,
-            TemplateId = clientTemplate.Id,
-            ExternalEntityId = externalEntityId,
-            EntityType = clientTemplate.EntityType,
-            CreatedAt = now,
-            UpdatedAt = now
-        };
 
-        EntityRecord? existingRecord = null;
-        await _database.ExecuteTransactionAsync(connection =>
+        var snapshot = source is null ? null : new UltimateManager.Application.Abstractions.ReusableContactTemplateDefinition(
+            source.Template.EntityType,
+            source.Blocks.Select(block => new UltimateManager.Application.Abstractions.ReusableContactTemplateBlock(
+                block.Block.Id,
+                block.Block.Name,
+                block.Block.DisplayOrder,
+                block.Fields.Select(field => new UltimateManager.Application.Abstractions.ReusableContactTemplateField(
+                    field.Label,
+                    (UltimateManager.Domain.Enums.FieldType)(int)field.FieldType,
+                    field.DisplayOrder,
+                    field.OptionsJson)).ToList())).ToList());
+
+        var result = await _contactTemplateProvisioning.EnsurePrivateAsync(
+            _workspaceContext.WorkspaceId,
+            externalEntityId,
+            source?.Template.Id ?? Guid.Empty,
+            snapshot,
+            cancellationToken);
+
+        if (!result.WasCreated)
         {
-            existingRecord = connection.Table<EntityRecord>()
-                .Where(record => record.WorkspaceId == _workspaceContext.WorkspaceId &&
-                                 record.ExternalEntityId == externalEntityId)
-                .OrderByDescending(record => record.UpdatedAt)
-                .FirstOrDefault();
-            if (existingRecord is not null)
-            {
-                return;
-            }
-
-            connection.Insert(clientTemplate);
-            var instances = new List<BlockInstance>();
-            if (source is not null)
-            {
-                foreach (var sourceBlock in source.Blocks)
-                {
-                    var block = new BlockDefinition
-                    {
-                        Id = Guid.NewGuid(),
-                        TemplateId = clientTemplate.Id,
-                        Name = sourceBlock.Block.Name,
-                        DisplayOrder = sourceBlock.Block.DisplayOrder
-                    };
-                    connection.Insert(block);
-                    instances.Add(new BlockInstance
-                    {
-                        Id = Guid.NewGuid(),
-                        EntityRecordId = record.Id,
-                        BlockDefinitionId = block.Id,
-                        Name = block.Name,
-                        DisplayOrder = block.DisplayOrder
-                    });
-                    foreach (var sourceField in sourceBlock.Fields)
-                    {
-                        connection.Insert(new FieldDefinition
-                        {
-                            Id = Guid.NewGuid(),
-                            BlockDefinitionId = block.Id,
-                            Label = sourceField.Label,
-                            FieldType = sourceField.FieldType,
-                            DisplayOrder = sourceField.DisplayOrder,
-                            OptionsJson = sourceField.OptionsJson
-                        });
-                    }
-                }
-            }
-            else
-            {
-                var addressBlock = new BlockDefinition
-                {
-                    Id = Guid.NewGuid(),
-                    TemplateId = clientTemplate.Id,
-                    Name = "Adresse",
-                    DisplayOrder = 0
-                };
-                connection.Insert(addressBlock);
-                instances.Add(new BlockInstance
-                {
-                    Id = Guid.NewGuid(),
-                    EntityRecordId = record.Id,
-                    BlockDefinitionId = addressBlock.Id,
-                    Name = addressBlock.Name,
-                    DisplayOrder = addressBlock.DisplayOrder
-                });
-                connection.Insert(new FieldDefinition
-                {
-                    Id = Guid.NewGuid(),
-                    BlockDefinitionId = addressBlock.Id,
-                    Label = "Adresse",
-                    FieldType = FieldType.Address,
-                    DisplayOrder = 0
-                });
-            }
-
-            connection.Insert(record);
-            foreach (var instance in instances)
-            {
-                connection.Insert(instance);
-            }
-        }, cancellationToken);
-
-        if (existingRecord is not null)
-        {
-            await _contactDynamicForms.EnsureRecordTemplateExistsAsync(existingRecord.Id, cancellationToken);
-            await _ensureMeetingsObject(existingRecord.TemplateId);
-            return await _getTemplate(existingRecord.TemplateId, cancellationToken)
-                ?? throw new InvalidOperationException("Le template de la fiche client n’a pas pu être restauré.");
+            await _contactDynamicForms.EnsureRecordTemplateExistsAsync(result.RecordId, cancellationToken);
+            await _ensureMeetingsObject(result.TemplateId);
         }
 
-        return await _getTemplate(clientTemplate.Id, cancellationToken)
-            ?? throw new InvalidOperationException("Le template de la fiche client est introuvable.");
+        return await _getTemplate(result.TemplateId, cancellationToken)
+            ?? throw new InvalidOperationException(result.WasCreated
+                ? "Le template de la fiche client est introuvable."
+                : "Le template de la fiche client n’a pas pu être restauré.");
     }
 
 
