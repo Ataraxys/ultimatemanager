@@ -148,7 +148,7 @@ public sealed class SqliteDynamicFormBlockTemplateRepository : IDynamicFormBlock
 
     private static DynamicFormBlockTemplate ToApplication(
         BlockTemplateRow template, IReadOnlyList<BlockTemplateFieldRow> fields) =>
-        new(template.Id, template.Name, template.BlockName, template.CreatedAt, template.UpdatedAt,
+        new(template.Id, template.WorkspaceId, template.Name, template.BlockName, template.CreatedAt, template.UpdatedAt,
             fields.Select(field => new DynamicFormBlockTemplateField(
                 field.Id, field.Label, (FieldType)field.FieldType, field.DisplayOrder, field.OptionsJson)).ToList());
 }

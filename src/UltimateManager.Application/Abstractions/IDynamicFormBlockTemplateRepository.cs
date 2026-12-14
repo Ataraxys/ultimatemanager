@@ -14,7 +14,7 @@ public interface IDynamicFormBlockTemplateRepository
 }
 
 public sealed record DynamicFormBlockTemplate(
-    Guid Id, string Name, string BlockName, DateTime CreatedAt, DateTime UpdatedAt,
+    Guid Id, Guid WorkspaceId, string Name, string BlockName, DateTime CreatedAt, DateTime UpdatedAt,
     IReadOnlyList<DynamicFormBlockTemplateField> Fields);
 
 public sealed record DynamicFormBlockTemplateField(

@@ -72,7 +72,7 @@ internal sealed class SqliteDynamicFormStructureService
         {
             Template = new BlockTemplate
             {
-                Id = template.Id, WorkspaceId = Guid.Empty, Name = template.Name,
+                Id = template.Id, WorkspaceId = template.WorkspaceId, Name = template.Name,
                 BlockName = template.BlockName, CreatedAt = template.CreatedAt, UpdatedAt = template.UpdatedAt
             },
             Fields = template.Fields.Select(field => new BlockTemplateField
