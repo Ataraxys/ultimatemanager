@@ -48,6 +48,14 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                 throw new InvalidOperationException("Le modèle réutilisable est introuvable dans cet espace de travail.");
 
             // Legacy contacts may not yet have opened their dynamic record.
+            var sourceBlockIds = connection.Table<BlockDefinitionRow>()
+                .Where(block => block.TemplateId == templateId)
+                .Select(block => block.Id)
+                .ToHashSet();
+            if (definition.Blocks.Any(block => block.SourceId == Guid.Empty || !sourceBlockIds.Contains(block.SourceId)) ||
+                definition.Blocks.Select(block => block.SourceId).Distinct().Count() != definition.Blocks.Count)
+                throw new InvalidOperationException("La définition du modèle contient des blocs invalides.");
+
             var contacts = connection.Table<ContactRow>()
                 .Where(contact => contact.WorkspaceId == workspaceId)
                 .ToList()
@@ -95,7 +103,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                 .ToList();
 
             var sourceKeys = definition.Blocks.SelectMany(block => block.Fields)
-                .GroupBy(field => (field.FieldType, Label: Normalize(field.Label)))
+                .GroupBy(field => (FieldType: (int)field.FieldType, Label: Normalize(field.Label)))
                 .Where(group => group.Count() == 1)
                 .Select(group => group.Key)
                 .ToHashSet();
