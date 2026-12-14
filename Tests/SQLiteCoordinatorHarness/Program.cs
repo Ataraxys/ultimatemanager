@@ -2255,8 +2255,8 @@ static async Task TestWorkspaceIsolationAndClientCascadeAsync()
         var workspaceB = new WorkspaceContextStub(Guid.NewGuid());
         var backupA = new ClientBackupStub();
         var backupB = new ClientBackupStub();
-        var clientsA = new SqliteClientService(coordinator, workspaceA, backupA);
-        var clientsB = new SqliteClientService(coordinator, workspaceB, backupB);
+        var clientsA = new SqliteClientService(coordinator, workspaceA, new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactRepository(coordinator, workspaceA), backupA);
+        var clientsB = new SqliteClientService(coordinator, workspaceB, new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactRepository(coordinator, workspaceB), backupB);
         dynamicA = new SqliteClientDynamicFormService(coordinator, workspaceA);
         dynamicB = new SqliteClientDynamicFormService(coordinator, workspaceB);
 
@@ -2353,7 +2353,7 @@ static async Task TestLegacyClientSchemaMigrationIdempotentAsync()
         var coordinator = new SQLiteDatabaseCoordinator(path);
         TestCoordinatorRegistry.Add(coordinator);
         var backup = new ClientBackupStub();
-        var service = new SqliteClientService(coordinator, new WorkspaceContextStub(workspaceId), backup);
+        var service = new SqliteClientService(coordinator, new WorkspaceContextStub(workspaceId), new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactRepository(coordinator, new WorkspaceContextStub(workspaceId)), backup);
         var migrated = await service.GetByIdAsync(legacyClient.Id);
         Assert(migrated?.LastName == legacyClient.LastName && migrated.WorkspaceId == workspaceId,
             "La migration n'a pas conservé les données historiques ou affecté le Workspace courant.");
@@ -2365,7 +2365,7 @@ static async Task TestLegacyClientSchemaMigrationIdempotentAsync()
 
         var secondCoordinator = new SQLiteDatabaseCoordinator(path);
         TestCoordinatorRegistry.Add(secondCoordinator);
-        var secondService = new SqliteClientService(secondCoordinator, new WorkspaceContextStub(workspaceId), new ClientBackupStub());
+        var secondService = new SqliteClientService(secondCoordinator, new WorkspaceContextStub(workspaceId), new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactRepository(secondCoordinator, new WorkspaceContextStub(workspaceId)), new ClientBackupStub());
         var reloaded = await secondService.GetByIdAsync(legacyClient.Id);
         Assert(reloaded?.WorkspaceId == workspaceId, "La migration répétée n'a pas conservé le Workspace.");
         await secondCoordinator.DisposeAsync();
