@@ -210,7 +210,7 @@ static async Task TestDynamicFormsMigrationAdoptsLegacySchemaAsync()
             "La migration doit conserver et convertir le propriétaire legacy du template.");
         Assert(recordColumns.Any(column => column.Name == "ExternalEntityId"),
             "La migration doit ajouter ExternalEntityId aux anciens EntityRecords.");
-        Assert(migrationCount == 2, "Les deux migrations globales doivent être journalisées une seule fois.");
+        Assert(migrationCount == 3, "Les trois migrations globales doivent être journalisées une seule fois.");
     });
 }
 
@@ -661,7 +661,7 @@ static async Task TestClientInitializationIdempotentAsync()
         using var raw = new SQLite.SQLiteConnection(path);
         var version = raw.ExecuteScalar<int>("SELECT MAX(Version) FROM SchemaMigrations");
         var name = raw.ExecuteScalar<string>("SELECT Name FROM SchemaMigrations WHERE Version = 1");
-        Assert(version == 1 && name == "Initial contact schema compatibility",
+        Assert(version == 3 && name == "Initial contact schema compatibility",
             "La migration initiale Contacts doit être enregistrée une seule fois dans l'historique versionné.");
     });
 }
