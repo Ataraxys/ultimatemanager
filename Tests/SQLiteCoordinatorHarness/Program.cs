@@ -1066,7 +1066,7 @@ static async Task TestClientHistoricalDataAsync()
         var historical = CreateClient("Hedy", "Lamarr");
         historical.WorkspaceId = Guid.Empty;
         await coordinator.ExecuteWriteAsync(connection => connection.InsertAsync(historical));
-        var service = new SqliteClientService(coordinator, workspace, backup);
+        var service = new SqliteClientService(coordinator, workspace, new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactRepository(coordinator, workspace), backup);
         var result = await service.GetByIdAsync(historical.Id);
         Assert(result?.LastName == "Lamarr", "La donnée historique n'est pas compatible avec le service migré.");
     }
@@ -1375,7 +1375,7 @@ static async Task TestClientDetailsMapLocationSavesToClientAsync()
         var workspace = new WorkspaceContextStub(Guid.NewGuid());
         coordinator = CreateTestCoordinator(root);
         formService = new SqliteClientDynamicFormService(coordinator, workspace);
-        var clientService = new SqliteClientService(coordinator, workspace, new ClientBackupStub());
+        var clientService = new SqliteClientService(coordinator, workspace, new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactRepository(coordinator, workspace), new ClientBackupStub());
         var serializer = new DynamicFieldValueSerializer();
         var detailsPersistenceService = new SqliteClientDetailsPersistenceService(
             coordinator,
@@ -1546,7 +1546,7 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
         var workspace = new WorkspaceContextStub(Guid.NewGuid());
         coordinator = CreateTestCoordinator(root);
         formService = new SqliteClientDynamicFormService(coordinator, workspace);
-        var clientService = new SqliteClientService(coordinator, workspace, new ClientBackupStub());
+        var clientService = new SqliteClientService(coordinator, workspace, new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactRepository(coordinator, workspace), new ClientBackupStub());
         var serializer = new DynamicFieldValueSerializer();
         var backup = new ClientBackupStub();
         var automaticBackup = new AutomaticBackupStub();
@@ -1709,7 +1709,7 @@ static async Task TestClientDetailsCommentTestReopenAsync()
         var workspace = new WorkspaceContextStub(Guid.NewGuid());
         coordinator = CreateTestCoordinator(root);
         formService = new SqliteClientDynamicFormService(coordinator, workspace);
-        var clientService = new SqliteClientService(coordinator, workspace, new ClientBackupStub());
+        var clientService = new SqliteClientService(coordinator, workspace, new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactRepository(coordinator, workspace), new ClientBackupStub());
         var serializer = new DynamicFieldValueSerializer();
         var automaticBackup = new AutomaticBackupStub();
         var detailsPersistence = new SqliteClientDetailsPersistenceService(
@@ -1805,7 +1805,7 @@ static async Task TestClientAddedBlockFieldsSaveAndReopenAsync()
         var workspace = new WorkspaceContextStub(Guid.NewGuid());
         coordinator = CreateTestCoordinator(root);
         formService = new SqliteClientDynamicFormService(coordinator, workspace);
-        var clientService = new SqliteClientService(coordinator, workspace, new ClientBackupStub());
+        var clientService = new SqliteClientService(coordinator, workspace, new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactRepository(coordinator, workspace), new ClientBackupStub());
         var serializer = new DynamicFieldValueSerializer();
         var backup = new ClientBackupStub();
         var automaticBackup = new AutomaticBackupStub();
@@ -2908,7 +2908,7 @@ static async Task TestMeetingCrudAndContactDetachAsync()
         var workspace = new WorkspaceContextStub(Guid.NewGuid());
         formService = new SqliteClientDynamicFormService(coordinator, workspace);
         await formService.GetTemplatesAsync();
-        var clients = new SqliteClientService(coordinator, workspace, new ClientBackupStub());
+        var clients = new SqliteClientService(coordinator, workspace, new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactRepository(coordinator, workspace), new ClientBackupStub());
         var client = await clients.CreateAsync(CreateClient("Agenda", "Contact"));
         var meetings = new SqliteMeetingService(coordinator, workspace);
         var start = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Unspecified);
@@ -3414,7 +3414,7 @@ static async Task WithClientServiceAsync(Func<string, SqliteClientService, Clien
     var coordinator = new SQLiteDatabaseCoordinator(path);
     var workspace = new WorkspaceContextStub(Guid.NewGuid());
     var backup = new ClientBackupStub();
-    var service = new SqliteClientService(coordinator, workspace, backup);
+    var service = new SqliteClientService(coordinator, workspace, new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactRepository(coordinator, workspace), backup);
     var dynamicService = new SqliteClientDynamicFormService(coordinator, workspace);
     try
     {
