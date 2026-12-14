@@ -78,14 +78,14 @@ Le modèle et la table portent encore le nom historique `Client`. Le renommage v
 | Fonction | État |
 |---|---|
 | Ports Application IDynamicFormTemplateCatalog et IDynamicFormTemplateRepository avec DTO indépendants de SQLite/MAUI | Présents; lecture, création, clonage et suppression des templates génériques passent par des contrats Application |
-| Port Application IDynamicFormStructureRepository | Partiel; création de blocs et champs déléguée à Infrastructure via DTO Application; mise à jour, suppression, réordonnancement et modèles de blocs réutilisables restent dans l’adaptateur MAUI |
-| Adaptateurs Infrastructure SqliteDynamicFormTemplateCatalog et SqliteDynamicFormTemplateRepository | Présents; lecture workspace-scoped, création, clonage transactionnel et suppression protégée des templates via lignes SQLite propres à Infrastructure |
+| Port Application IDynamicFormStructureRepository | Présent pour ajout, modification, suppression et réordonnancement des blocs/champs; contrats indépendants de SQLite/MAUI |
+| Adaptateurs Infrastructure SqliteDynamicFormTemplateCatalog, SqliteDynamicFormTemplateRepository et SqliteDynamicFormStructureRepository | Présents; lecture, cycle de vie des templates, mutations de structure et conversion des valeurs via lignes SQLite propres à Infrastructure |
 | Façade MAUI des templates | Présente; lecture et mutations mappent les contrats Application vers les modèles historiques pour préserver les ViewModels |
 | Templates, blocs, champs et valeurs | Présent |
 | Valeurs JSON par champ | Présent |
 | Suppression de la notion obligatoire/facultatif dans l’éditeur | Présent |
 | Persistance des records séparée de la façade du moteur | Présent |
-| Mutations de structure séparées | Partiel; AddBlock/AddField sont dans Infrastructure derrière un port Application; les autres mutations restent à extraire |
+| Mutations de structure séparées | Présent pour les blocs/champs; transactions, isolation Workspace, protection des templates système, nettoyage des valeurs et conversion de types sont dans Infrastructure; modèles de blocs réutilisables encore dans MAUI |
 | Initialisation générique séparée de l’initialisation Contacts | Présent; les responsabilités métier restent séparées, le schéma est piloté par le catalogue global |
 | Opérations Contacts séparées du moteur générique | Partiel; façade MAUI injecte les cinq ports Application et le bootstrapper Infrastructure; aucun repository SQLite n’est construit par la façade, mais l’orchestration de provisionnement, draft et propagation reste dans MAUI |
 | Propriété de template générique `OwnerEntityId/OwnerEntityType` | Présent |
