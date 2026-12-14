@@ -707,8 +707,16 @@ static async Task TestClientInitializationIdempotentAsync()
         using var raw = new SQLite.SQLiteConnection(path);
         var version = raw.ExecuteScalar<int>("SELECT MAX(Version) FROM SchemaMigrations");
         var name = raw.ExecuteScalar<string>("SELECT Name FROM SchemaMigrations WHERE Version = 1");
+        var systemTemplates = raw.ExecuteScalar<int>("SELECT COUNT(*) FROM EntityTemplates WHERE IsSystem = 1");
+        var systemBlocks = raw.ExecuteScalar<int>(
+            "SELECT COUNT(*) FROM BlockDefinitions WHERE TemplateId IN (SELECT Id FROM EntityTemplates WHERE IsSystem = 1)");
+        var systemFields = raw.ExecuteScalar<int>(
+            "SELECT COUNT(*) FROM FieldDefinitions WHERE BlockDefinitionId IN " +
+            "(SELECT Id FROM BlockDefinitions WHERE TemplateId IN (SELECT Id FROM EntityTemplates WHERE IsSystem = 1))");
         Assert(version == 4 && name == "Initial contact schema compatibility",
-            "La migration initiale Contacts doit être enregistrée une seule fois dans l'historique versionné.");
+            "Les quatre migrations globales doivent être enregistrées une seule fois.");
+        Assert(systemTemplates == 1 && systemBlocks == 3 && systemFields == 5,
+            "Le bootstrapper doit créer une seule fiche système avec ses blocs et champs initiaux.");
     });
 }
 
