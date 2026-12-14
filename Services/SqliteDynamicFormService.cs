@@ -27,7 +27,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
     {
         _workspaceContext = workspaceContext;
         _structureRepository = structureRepository;
-        _queryService = new SqliteDynamicFormQueryService(database, workspaceContext, templateCatalog, EnsureInitializedAsync);
+        _queryService = new SqliteDynamicFormQueryService(templateCatalog, EnsureInitializedAsync);
         _initializer = new SqliteDynamicFormInitializer(database, workspaceContext);
         _initializationTask = _initializer.InitializeAsync();
         _structureService = new SqliteDynamicFormStructureService(blockTemplateRepository, EnsureInitializedAsync);
@@ -196,5 +196,4 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
         await _initializationTask.WaitAsync(cancellationToken);
     }
-
 }

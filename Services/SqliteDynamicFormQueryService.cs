@@ -4,24 +4,20 @@ using UltimateManager.Models.DynamicForms;
 namespace UltimateManager.Services;
 
 /// <summary>
-/// Compatibility query facade. The application catalog owns the read contract;
+/// Compatibility query facade. The Application catalog owns the read contract;
 /// this class maps it to the historical MAUI models still consumed by the UI.
 /// </summary>
 internal sealed class SqliteDynamicFormQueryService
 {
-    private readonly SqliteTemplateReader _templateReader;
     private readonly IDynamicFormTemplateCatalog _catalog;
     private readonly Func<CancellationToken, Task> _ensureInitialized;
 
     public SqliteDynamicFormQueryService(
-        ISqliteDatabase database,
-        IWorkspaceContext workspaceContext,
         IDynamicFormTemplateCatalog catalog,
         Func<CancellationToken, Task> ensureInitialized)
     {
-        _templateReader = new SqliteTemplateReader(database, workspaceContext);
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
-        _ensureInitialized = ensureInitialized;
+        _ensureInitialized = ensureInitialized ?? throw new ArgumentNullException(nameof(ensureInitialized));
     }
 
     internal async Task<IReadOnlyList<TemplateDefinition>> GetTemplatesAsync(
@@ -41,10 +37,17 @@ internal sealed class SqliteDynamicFormQueryService
         return template is null ? null : Map(template);
     }
 
-    internal Task<TemplateDefinition> LoadTemplateAsync(
+    internal async Task<TemplateDefinition> LoadTemplateAsync(
         EntityTemplate template,
-        CancellationToken cancellationToken) =>
-        _templateReader.LoadAsync(template, cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(template);
+        await _ensureInitialized(cancellationToken);
+        var current = await _catalog.GetByIdAsync(template.Id, cancellationToken);
+        return current is null
+            ? throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.")
+            : Map(current);
+    }
 
     private static TemplateDefinition Map(DynamicFormTemplate source) =>
         new()
