@@ -84,7 +84,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("73_SQLITE_MIGRATIONS_ARE_VERSIONED_IDEMPOTENT_AND_ATOMIC", TestSqliteMigrationsAreVersionedIdempotentAndAtomicAsync),
     ("74_DYNAMIC_FORMS_MIGRATION_ADOPTS_LEGACY_SCHEMA", TestDynamicFormsMigrationAdoptsLegacySchemaAsync),
     ("75_LEGACY_CONTACT_TEMPLATE_OWNERSHIP_MIGRATION", TestLegacyContactTemplateOwnershipMigrationAsync),
-    ("76_DOMAIN_APPLICATION_ARCHITECTURE_BOUNDARIES", ArchitectureBoundaryTests.DomainAndApplicationStayFrameworkIndependentAsync)
+    ("76_DOMAIN_APPLICATION_ARCHITECTURE_BOUNDARIES", ArchitectureBoundaryTests.DomainAndApplicationStayFrameworkIndependentAsync),
+    ("77_CONTACT_DYNAMIC_FORM_TEMPLATE_REPAIR_IS_WORKSPACE_SCOPED", TestContactDynamicFormTemplateRepairIsWorkspaceScopedAsync)
 };
 
 var failed = 0;
@@ -258,6 +259,64 @@ static async Task TestLegacyContactTemplateOwnershipMigrationAsync()
         Assert(template.Count == 1 && template[0].OwnerEntityId == externalEntityId &&
                template[0].OwnerEntityType == "Client" && template[0].IsReusable == 0,
             "Le template historique nommé depuis l'identifiant externe doit devenir privé et possédé par le contact.");
+    });
+}
+
+static async Task TestContactDynamicFormTemplateRepairIsWorkspaceScopedAsync()
+{
+    await WithCoordinatorAsync(async coordinator =>
+    {
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        var recordId = Guid.NewGuid();
+        var templateId = Guid.NewGuid();
+        var externalEntityId = Guid.NewGuid();
+        var createdAt = new DateTime(2024, 5, 6, 7, 8, 9, DateTimeKind.Utc);
+
+        var migrations = new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
+            coordinator,
+            UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationCatalog.Create(workspace));
+        await migrations.EnsureAppliedAsync();
+
+        await coordinator.ExecuteTransactionAsync(connection =>
+            connection.Execute(
+                "INSERT INTO EntityRecords (Id, WorkspaceId, TemplateId, ExternalEntityId, EntityType, CreatedAt, UpdatedAt) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                recordId, workspace.WorkspaceId, templateId, externalEntityId, "Client", createdAt, createdAt));
+
+        var repository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactDynamicFormRepository(
+            coordinator, workspace);
+        await repository.EnsureRecordTemplateExistsAsync(recordId);
+
+        var restored = await coordinator.ReadAsync(connection =>
+            connection.QueryAsync<LegacyTemplateMigrationResult>(
+                "SELECT OwnerEntityId, OwnerEntityType, IsReusable, IsSystem FROM EntityTemplates WHERE Id = ?",
+                templateId));
+        Assert(restored.Count == 1 && restored[0].OwnerEntityId == externalEntityId &&
+               restored[0].OwnerEntityType == "Client" && restored[0].IsReusable == 0,
+            "La réparation doit restaurer le template avec l’identifiant et le propriétaire du record.");
+        await repository.EnsureRecordTemplateExistsAsync(recordId);
+        var count = await coordinator.ReadAsync(connection =>
+            connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM EntityTemplates WHERE Id = ?", templateId));
+        Assert(count == 1, "La réparation doit être idempotente.");
+
+        var foreignTemplateId = Guid.NewGuid();
+        await coordinator.ExecuteTransactionAsync(connection =>
+        {
+            connection.Execute(
+                "INSERT INTO EntityTemplates (Id, WorkspaceId, OwnerEntityId, OwnerEntityType, IsReusable, IsSystem, Name, EntityType, CreatedAt, UpdatedAt) " +
+                "VALUES (?, ?, NULL, '', 1, 0, 'Foreign', 'Client', ?, ?)",
+                foreignTemplateId, Guid.NewGuid(), createdAt, createdAt);
+            connection.Execute(
+                "INSERT INTO EntityRecords (Id, WorkspaceId, TemplateId, ExternalEntityId, EntityType, CreatedAt, UpdatedAt) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                Guid.NewGuid(), workspace.WorkspaceId, foreignTemplateId, Guid.NewGuid(), "Client", createdAt, createdAt);
+        });
+
+        var foreignRecordId = await coordinator.ReadAsync(connection =>
+            connection.ExecuteScalarAsync<Guid>(
+                "SELECT Id FROM EntityRecords WHERE TemplateId = ?", foreignTemplateId));
+        await AssertThrowsAsync<InvalidOperationException>(
+            () => repository.EnsureRecordTemplateExistsAsync(foreignRecordId));
     });
 }
 
