@@ -13,21 +13,38 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
     private readonly SqliteDynamicFormStructureService _structureService;
     private readonly SqliteDynamicFormRecordService _recordService;
     private readonly SqliteDynamicFormTemplateService _templateService;
+    private readonly IDynamicFormStructureRepository _structureRepository;
     private readonly Task _initializationTask;
 
     public SqliteDynamicFormService(
         ISqliteDatabase database,
         IWorkspaceContext workspaceContext,
         IDynamicFormTemplateCatalog templateCatalog,
-        IDynamicFormTemplateRepository templateRepository)
+        IDynamicFormTemplateRepository templateRepository,
+        IDynamicFormStructureRepository structureRepository)
     {
         _workspaceContext = workspaceContext;
+        _structureRepository = structureRepository;
         _queryService = new SqliteDynamicFormQueryService(database, workspaceContext, templateCatalog, EnsureInitializedAsync);
         _initializer = new SqliteDynamicFormInitializer(database, workspaceContext);
         _initializationTask = _initializer.InitializeAsync();
         _structureService = new SqliteDynamicFormStructureService(database, workspaceContext, EnsureInitializedAsync, GetTemplateAsync);
         _templateService = new SqliteDynamicFormTemplateService(templateRepository, EnsureInitializedAsync);
         _recordService = new SqliteDynamicFormRecordService(database, workspaceContext, EnsureInitializedAsync, GetTemplateAsync);
+    }
+
+    public SqliteDynamicFormService(
+        ISqliteDatabase database,
+        IWorkspaceContext workspaceContext,
+        IDynamicFormTemplateCatalog templateCatalog,
+        IDynamicFormTemplateRepository templateRepository)
+        : this(
+            database,
+            workspaceContext,
+            templateCatalog,
+            templateRepository,
+            new SqliteDynamicFormStructureRepository(database, workspaceContext))
+    {
     }
 
     public SqliteDynamicFormService(
@@ -65,8 +82,17 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
     public Task DeleteTemplateAsync(Guid templateId, CancellationToken cancellationToken = default) =>
         _templateService.DeleteTemplateAsync(templateId, cancellationToken);
 
-    public Task<BlockDefinition> AddBlockAsync(Guid templateId, string name, CancellationToken cancellationToken = default) =>
-        _structureService.AddBlockAsync(templateId, name, cancellationToken);
+    public async Task<BlockDefinition> AddBlockAsync(Guid templateId, string name, CancellationToken cancellationToken = default)
+    {
+        var created = await _structureRepository.AddBlockAsync(templateId, name, cancellationToken);
+        return new BlockDefinition
+        {
+            Id = created.Id,
+            TemplateId = created.TemplateId,
+            Name = created.Name,
+            DisplayOrder = created.DisplayOrder
+        };
+    }
 
     public Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(CancellationToken cancellationToken = default) => _structureService.GetBlockTemplatesAsync(cancellationToken);
 
@@ -76,8 +102,19 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
     public Task<BlockDefinitionModel> AddBlockFromTemplateAsync(Guid templateId, Guid blockTemplateId, CancellationToken cancellationToken = default) => _structureService.AddBlockFromTemplateAsync(templateId, blockTemplateId, cancellationToken);
 
-    public Task<FieldDefinition> AddFieldAsync(Guid blockId, string label, FieldType fieldType, CancellationToken cancellationToken = default) =>
-        _structureService.AddFieldAsync(blockId, label, fieldType, cancellationToken);
+    public async Task<FieldDefinition> AddFieldAsync(Guid blockId, string label, FieldType fieldType, CancellationToken cancellationToken = default)
+    {
+        var created = await _structureRepository.AddFieldAsync(blockId, label, fieldType, cancellationToken);
+        return new FieldDefinition
+        {
+            Id = created.Id,
+            BlockDefinitionId = created.BlockId,
+            Label = created.Label,
+            FieldType = created.FieldType,
+            DisplayOrder = created.DisplayOrder,
+            OptionsJson = created.OptionsJson
+        };
+    }
 
     public Task UpdateBlockAsync(BlockDefinition block, CancellationToken cancellationToken = default) =>
         _structureService.UpdateBlockAsync(block, cancellationToken);
