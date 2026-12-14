@@ -207,6 +207,10 @@ public async Task<EntityRecordModel> CreateClientWithDraftAsync(
                     field.Id, field.Label, (UltimateManager.Domain.Enums.FieldType)(int)field.FieldType,
                     field.DisplayOrder, field.OptionsJson)).ToList())).ToList());
 
+        var now = DateTime.UtcNow;
+        client.WorkspaceId = _workspaceContext.WorkspaceId;
+        client.CreatedAt = client.CreatedAt == default ? now : client.CreatedAt;
+        client.UpdatedAt = now;
         var contact = SqliteClientRepository.Map(client);
         var recordId = await _contactDrafts.CreateAsync(contact, snapshot, fieldValues, cancellationToken);
         return await _getRecord(recordId, cancellationToken)
