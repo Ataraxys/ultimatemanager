@@ -87,6 +87,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("76_DOMAIN_APPLICATION_ARCHITECTURE_BOUNDARIES", ArchitectureBoundaryTests.DomainAndApplicationStayFrameworkIndependentAsync),
     ("77_CONTACT_DYNAMIC_FORM_TEMPLATE_REPAIR_IS_WORKSPACE_SCOPED", TestContactDynamicFormTemplateRepairIsWorkspaceScopedAsync),
     ("78_CONTACT_DRAFT_CREATION_IS_ATOMIC_AND_REMAPS_VALUES", TestContactDraftCreationIsAtomicAndRemapsValuesAsync)
+    ("79_SYSTEM_TEMPLATE_REJECTS_FIELD_ADDITION", TestSystemTemplateRejectsFieldAdditionAsync)
 };
 
 var failed = 0;
@@ -2541,6 +2542,28 @@ static async Task<T> ReadJsonEntryAsync<T>(ZipArchive archive, string entryName)
     return await JsonSerializer.DeserializeAsync<T>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web))
         ?? throw new InvalidDataException($"Entrée {entryName} illisible.");
 }
+
+static Task TestSystemTemplateRejectsFieldAdditionAsync() => WithDynamicServiceAndDatabaseAsync(async (service, coordinator) =>
+{
+    var template = await service.CreateTemplateAsync("Template système");
+    var block = await service.AddBlockAsync(template.Template.Id, "Bloc");
+
+    await coordinator.ExecuteTransactionAsync(connection =>
+    {
+        var persisted = connection.Find<EntityTemplate>(template.Template.Id)
+            ?? throw new InvalidOperationException("Le template de test est introuvable.");
+        persisted.IsSystem = true;
+        connection.Update(persisted);
+    });
+
+    await AssertThrowsAsync<InvalidOperationException>(
+        () => service.AddFieldAsync(block.Id, "Champ interdit", FieldType.ShortText));
+
+    var fields = await coordinator.ReadAsync(connection => connection.Table<FieldDefinition>()
+        .Where(field => field.BlockDefinitionId == block.Id)
+        .ToListAsync());
+    Assert(fields.Count == 0, "L'ajout refusé ne doit créer aucun champ.");
+});
 
 static async Task WithDynamicServiceAsync(Func<SqliteClientDynamicFormService, Task> test)
 {
