@@ -3514,15 +3514,18 @@ static SqliteClientDynamicFormService CreateClientDynamicFormService(
     IWorkspaceContext workspace)
 {
     var generic = new SqliteDynamicFormService(database, workspace);
+    var templateCatalog = new UltimateManager.Infrastructure.Persistence.SqliteDynamicFormTemplateCatalog(database, workspace);
+    var templateRepository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactTemplateRepository(database);
+    var distributionRepository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactTemplateDistributionRepository(database);
     return new SqliteClientDynamicFormService(
         generic,
         workspace,
         new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactDynamicFormBootstrapper(database, workspace),
         new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactDynamicFormRepository(database, workspace),
         new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactDraftRepository(database, workspace),
-        new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactTemplateRepository(database),
-        new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactTemplateDistributionRepository(database),
-        new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactTemplateProvisioningRepository(database));
+        new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactTemplateProvisioningRepository(database),
+        new UltimateManager.Application.UseCases.SaveReusableContactTemplate(templateCatalog, templateRepository),
+        new UltimateManager.Application.UseCases.ApplyReusableContactTemplate(templateCatalog, distributionRepository));
 }
 
 static SqliteClientService CreateClientService(
