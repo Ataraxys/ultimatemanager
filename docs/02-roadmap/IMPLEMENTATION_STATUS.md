@@ -125,22 +125,22 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 |---|---|
 | Harness SQLite exécutable sous .NET 10 | Présent |
 | Tests de concurrence, rollback et isolation | Présent dans le harness |
-| Tests de régression Contacts, fiches, agenda et templates | Présent dans le harness; scénario d’édition Contact couvre rollback transactionnel et valeurs dynamiques, exécution à confirmer |
+| Tests de régression Contacts, fiches, agenda et templates | Présents et exécutés sur le HEAD `b97b0e2`; scénarios de suppression, rollback, création, concurrence et propagation validés |
 | Migration de l’ancien propriétaire de template | Présent, test dédié |
-| Tests du runner SQLite (idempotence, historique, rollback) | Scénarios ajoutés au harness; exécution non confirmée |
-| Garde-fou de frontières architecturales | Test 76 ajouté au harness; contrôle les dépendances Domain → rien, Application → Domain et Infrastructure → Domain/Application, interdit les références MAUI/présentation dans les couches internes; vérifie aussi les imports du code source; exécution non confirmée |
-| Réparation du template dynamique Contact | Test 77 ajouté; vérifie restauration avec conservation des identifiants, idempotence et refus d’un template d’un autre Workspace; exécution non confirmée |
-| Création atomique Contact + draft dynamique | Test 78 ajouté; vérifie création cohérente, remappage des IDs de champs, absence de doublon après rejet et validation préalable des valeurs; exécution non confirmée |
+| Tests du runner SQLite (idempotence, historique, rollback) | Exécutés sur le HEAD `b97b0e2`; idempotence, historique contigu, versions inconnues et atomicité validés |
+| Garde-fou de frontières architecturales | Test 76 PASS sur `b97b0e2`; dépendances Domain/Application/Infrastructure et absence de fuites MAUI/présentation vérifiées |
+| Réparation du template dynamique Contact | Test 77 PASS sur `b97b0e2`; restauration, conservation des identifiants, idempotence et isolation Workspace vérifiées |
+| Création atomique Contact + draft dynamique | Test 78 PASS sur `b97b0e2`; création cohérente, remappage des IDs, rejet des doublons et des structures invalides vérifiés |
 | Propagation de modèles Contacts | Tests 61 et 63 couvrent la propagation globale, la reprise des anciennes colonnes, la conservation des valeurs et le ciblage de Contacts; exécution sur le HEAD courant non confirmée |
 | Provisionnement des templates privés Contacts | Tests 52 et 53 couvrent la création et la concurrence sur un record unique; exécution sur le HEAD courant non confirmée |
-| Test d’adoption du schéma Dynamic Forms legacy | Scénario ajouté au harness; exécution non confirmée |
-| Test de migration du schéma Workspace historique | Scénario ajouté au harness; exécution non confirmée |
+| Test d’adoption du schéma Dynamic Forms legacy | PASS sur `b97b0e2`; les colonnes GUID ajoutées utilisent désormais un GUID vide valide |
+| Test de migration du schéma Workspace historique | PASS sur `b97b0e2`; DefaultTemplateId est ajouté avec une valeur GUID lisible |
 | Tests unitaires via framework standard | À faire |
 | Tests d’intégration organisés par adaptateur | À faire |
 | Builds Android/iOS automatisés sur la branche de refactorisation | À faire |
 | Validation sur appareil Android réel | À faire |
 
-Dernière exécution historique connue : **68 PASS, 0 FAIL, 2 NOT_TESTED**. Ce résultat précède les scénarios de migration ajoutés depuis; aucun résultat d’exécution récent n’est disponible. Les deux scénarios historiquement non testés concernent l’injection d’échecs pendant la fermeture et la libération interne du coordinateur.
+Dernière exécution CI vérifiée : **76 PASS, 0 FAIL, 2 NOT_TESTED** sur `b97b0e29dfd189afac168f581e7fcd4bdbd6d73d` (.NET SDK 10.0.405, configuration Release). Le harness compile les projets Domain, Application, Infrastructure et les services MAUI explicitement liés. Les deux scénarios non testés concernent l’injection d’échecs pendant la fermeture et la libération interne du coordinateur; ils nécessitent des seams de test dédiés.
 
 ## Collaboration et fonctionnalités futures
 
@@ -175,7 +175,7 @@ Le chat est prévu comme un module avec historique durable, pagination, auteur, 
 
 1. Terminer l’audit des dépendances métier et des responsabilités SQLite; un garde-fou automatique Domain/Application vient d’être ajouté au harness.
 2. Étendre les tests de migration depuis plusieurs générations de schémas historiques et valider le bootstrap complet.
-3. Extraire les opérations Contacts de Dynamic Forms vers des ports Application et des adaptateurs Infrastructure sans faire remonter les modèles MAUI/SQLite dans les contrats; la réparation des templates orphelins est la réparation, la création de draft, la sauvegarde, la propagation et le provisionnement des templates privés sont désormais délégués à des ports Application/adaptateurs Infrastructure; les scénarios de régression correspondants existent dans le harness, mais leur exécution sur ce HEAD est à confirmer.
+3. Terminer l’extraction des opérations Contacts de Dynamic Forms vers des ports Application et des adaptateurs Infrastructure sans faire remonter les modèles MAUI/SQLite dans les contrats; la réparation, la création de draft, la sauvegarde, la propagation et le provisionnement des templates privés sont délégués à ces couches et les scénarios correspondants passent dans le harness.
 4. Déplacer les modèles de persistance puis les adaptateurs SQLite métier vers Infrastructure; le coordinateur, le contexte local Workspace et le bootstrap du schéma Contacts sont extraits; les ports de contexte et de sélection sont dans Application.
 5. Introduire les cas d’utilisation Application, puis migrer les ViewModels.
 6. Extraire Presentation et clarifier la composition MAUI.
