@@ -50,6 +50,8 @@
 
 Les trois projets de couches existent. Domain contient les Value Objects et les premiers modèles métier Contact/Meeting; Application expose les premiers ports. Un garde-fou de dépendances est désormais présent dans le harness pour empêcher les références inverses et les fuites MAUI/présentation. Les autres agrégats et les cas d’utilisation Application restent à migrer. Leur existence ne signifie pas que la Clean Architecture est achevée.
 
+| Cas d’utilisation Application SaveContactDetails | Présent; vérifie le Workspace actif puis orchestre la persistance via IContactDetailsRepository, sans dépendance MAUI/SQLite |
+
 ## Contacts et agenda
 
 | Fonction | État |
@@ -132,6 +134,7 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 | Migration de l’ancien propriétaire de template | Présent, test dédié |
 | Tests du runner SQLite (idempotence, historique, rollback) | Exécutés sur le HEAD `b97b0e2`; idempotence, historique contigu, versions inconnues et atomicité validés |
 | Garde-fou de frontières architecturales | Test 76 PASS sur `6d1e652`; dépendances Domain/Application/Infrastructure et absence de fuites MAUI/présentation vérifiées |
+| Tests du cas d’utilisation SaveContactDetails | Ajoutés : succès Workspace actif et rejet inter-Workspace; exécution CI en attente |
 | Réparation du template dynamique Contact | Test 77 PASS sur `6d1e652`; restauration, conservation des identifiants, idempotence et isolation Workspace vérifiées |
 | Création atomique Contact + draft dynamique | Test 78 PASS sur `6d1e652`; création cohérente, remappage des IDs, rejet des doublons et des structures invalides vérifiés |
 | Propagation de modèles Contacts | Tests 61 et 63 couvrent la propagation globale, la reprise des anciennes colonnes, la conservation des valeurs et le ciblage de Contacts; exécution sur le HEAD courant non confirmée |
