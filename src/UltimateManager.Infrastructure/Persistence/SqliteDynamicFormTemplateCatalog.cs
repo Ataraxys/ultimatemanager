@@ -1,5 +1,6 @@
 using SQLite;
 using UltimateManager.Application.Abstractions;
+using UltimateManager.Domain.Enums;
 using UltimateManager.Infrastructure.Persistence.DynamicForms.Rows;
 
 namespace UltimateManager.Infrastructure.Persistence;
@@ -88,7 +89,7 @@ public sealed class SqliteDynamicFormTemplateCatalog : IDynamicFormTemplateCatal
                     fields.Select(field => new DynamicFormTemplateField(
                         field.Id,
                         field.Label,
-                        field.FieldType,
+                        (FieldType)field.FieldType,
                         field.DisplayOrder,
                         field.OptionsJson)).ToArray()));
             }
