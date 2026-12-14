@@ -3,28 +3,22 @@ using UltimateManager.Domain.Enums;
 namespace UltimateManager.Application.Abstractions;
 
 /// <summary>
-/// Owns creation of generic dynamic-form blocks and fields.
+/// Owns dynamic-form structure mutations.
 /// Implementations must enforce workspace isolation and reject system templates.
 /// </summary>
 public interface IDynamicFormStructureRepository
 {
-    Task<DynamicFormStructureBlock> AddBlockAsync(
-        Guid templateId,
-        string name,
-        CancellationToken cancellationToken = default);
-
-    Task<DynamicFormStructureField> AddFieldAsync(
-        Guid blockId,
-        string label,
-        FieldType fieldType,
-        CancellationToken cancellationToken = default);
+    Task<DynamicFormStructureBlock> AddBlockAsync(Guid templateId, string name, CancellationToken cancellationToken = default);
+    Task<DynamicFormStructureField> AddFieldAsync(Guid blockId, string label, FieldType fieldType, CancellationToken cancellationToken = default);
+    Task UpdateBlockAsync(Guid blockId, string name, int displayOrder, CancellationToken cancellationToken = default);
+    Task UpdateFieldAsync(Guid fieldId, string label, FieldType fieldType, int displayOrder, string optionsJson, CancellationToken cancellationToken = default);
+    Task DeleteBlockAsync(Guid blockId, CancellationToken cancellationToken = default);
+    Task DeleteFieldAsync(Guid fieldId, CancellationToken cancellationToken = default);
+    Task MoveBlockAsync(Guid templateId, Guid blockId, int offset, CancellationToken cancellationToken = default);
+    Task MoveFieldAsync(Guid blockId, Guid fieldId, int offset, CancellationToken cancellationToken = default);
 }
 
-public sealed record DynamicFormStructureBlock(
-    Guid Id,
-    Guid TemplateId,
-    string Name,
-    int DisplayOrder);
+public sealed record DynamicFormStructureBlock(Guid Id, Guid TemplateId, string Name, int DisplayOrder);
 
 public sealed record DynamicFormStructureField(
     Guid Id,
