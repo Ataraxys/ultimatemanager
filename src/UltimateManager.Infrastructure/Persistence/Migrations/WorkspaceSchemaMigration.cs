@@ -26,7 +26,7 @@ internal sealed class WorkspaceSchemaMigration : ISqliteMigration
             .All(column => column.Name != nameof(WorkspaceRow.DefaultTemplateId)))
         {
             connection.Execute(
-                "ALTER TABLE Workspaces ADD COLUMN DefaultTemplateId TEXT NOT NULL DEFAULT ''");
+                "ALTER TABLE Workspaces ADD COLUMN DefaultTemplateId TEXT NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'");
         }
 
         connection.CreateTable<WorkspaceRow>();
