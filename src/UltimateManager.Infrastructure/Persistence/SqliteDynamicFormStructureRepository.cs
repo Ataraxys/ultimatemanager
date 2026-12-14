@@ -29,35 +29,33 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
     {
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
         var workspaceId = _workspaceContext.WorkspaceId;
-        var normalizedName = name?.Trim() ?? string.Empty;
+        var template = await _database.ReadAsync(
+            connection => connection.FindAsync<EntityTemplateRow>(templateId),
+            cancellationToken);
 
-        return await _database.ReadAsync(async connection =>
+        EnsureEditableTemplate(template, workspaceId);
+
+        var block = new BlockDefinitionRow
         {
-            var template = await connection.FindAsync<EntityTemplateRow>(templateId);
-            if (template is null || template.WorkspaceId != workspaceId)
-                throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
-            if (template.IsSystem)
-                throw new InvalidOperationException("Un modèle intégré ne peut pas être modifié.");
+            Id = Guid.NewGuid(),
+            TemplateId = templateId,
+            Name = name?.Trim() ?? string.Empty,
+            DisplayOrder = 0
+        };
 
-            var block = new BlockDefinitionRow
-            {
-                Id = Guid.NewGuid(),
-                TemplateId = template.Id,
-                Name = normalizedName,
-                DisplayOrder = 0
-            };
+        await _database.ExecuteTransactionAsync(transaction =>
+        {
+            var currentTemplate = transaction.Find<EntityTemplateRow>(templateId);
+            EnsureEditableTemplate(currentTemplate, workspaceId);
 
-            await _database.ExecuteTransactionAsync(transaction =>
-            {
-                block.DisplayOrder = transaction.Table<BlockDefinitionRow>()
-                    .Where(item => item.TemplateId == template.Id)
-                    .Count();
-                transaction.Insert(block);
-                TouchTemplate(transaction, template.Id, workspaceId);
-            }, cancellationToken);
-
-            return new DynamicFormStructureBlock(block.Id, block.TemplateId, block.Name, block.DisplayOrder);
+            block.DisplayOrder = transaction.Table<BlockDefinitionRow>()
+                .Where(item => item.TemplateId == templateId)
+                .Count();
+            transaction.Insert(block);
+            TouchTemplate(transaction, templateId, workspaceId);
         }, cancellationToken);
+
+        return new DynamicFormStructureBlock(block.Id, block.TemplateId, block.Name, block.DisplayOrder);
     }
 
     public async Task<DynamicFormStructureField> AddFieldAsync(
@@ -68,47 +66,62 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
     {
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
         var workspaceId = _workspaceContext.WorkspaceId;
-        var normalizedLabel = label?.Trim() ?? string.Empty;
+        var block = await _database.ReadAsync(
+            connection => connection.FindAsync<BlockDefinitionRow>(blockId),
+            cancellationToken);
+        var template = block is null
+            ? null
+            : await _database.ReadAsync(
+                connection => connection.FindAsync<EntityTemplateRow>(block.TemplateId),
+                cancellationToken);
 
-        return await _database.ReadAsync(async connection =>
+        EnsureEditableTemplate(template, workspaceId);
+        if (block is null)
+            throw new InvalidOperationException("Le bloc demandé n’existe pas dans cet espace de travail.");
+
+        var field = new FieldDefinitionRow
         {
-            var block = await connection.FindAsync<BlockDefinitionRow>(blockId);
-            var template = block is null
+            Id = Guid.NewGuid(),
+            BlockDefinitionId = block.Id,
+            Label = label?.Trim() ?? string.Empty,
+            FieldType = (int)fieldType,
+            DisplayOrder = 0,
+            OptionsJson = "[]"
+        };
+
+        await _database.ExecuteTransactionAsync(transaction =>
+        {
+            var currentBlock = transaction.Find<BlockDefinitionRow>(blockId);
+            var currentTemplate = currentBlock is null
                 ? null
-                : await connection.FindAsync<EntityTemplateRow>(block.TemplateId);
+                : transaction.Find<EntityTemplateRow>(currentBlock.TemplateId);
 
-            if (block is null || template is null || template.WorkspaceId != workspaceId)
+            EnsureEditableTemplate(currentTemplate, workspaceId);
+            if (currentBlock is null)
                 throw new InvalidOperationException("Le bloc demandé n’existe pas dans cet espace de travail.");
-            if (template.IsSystem)
-                throw new InvalidOperationException("Un modèle intégré ne peut pas être modifié.");
 
-            var field = new FieldDefinitionRow
-            {
-                Id = Guid.NewGuid(),
-                BlockDefinitionId = block.Id,
-                Label = normalizedLabel,
-                FieldType = (int)fieldType,
-                DisplayOrder = 0,
-                OptionsJson = "[]"
-            };
-
-            await _database.ExecuteTransactionAsync(transaction =>
-            {
-                field.DisplayOrder = transaction.Table<FieldDefinitionRow>()
-                    .Where(item => item.BlockDefinitionId == block.Id)
-                    .Count();
-                transaction.Insert(field);
-                TouchTemplate(transaction, template.Id, workspaceId);
-            }, cancellationToken);
-
-            return new DynamicFormStructureField(
-                field.Id,
-                field.BlockDefinitionId,
-                field.Label,
-                (FieldType)field.FieldType,
-                field.DisplayOrder,
-                field.OptionsJson);
+            field.DisplayOrder = transaction.Table<FieldDefinitionRow>()
+                .Where(item => item.BlockDefinitionId == blockId)
+                .Count();
+            transaction.Insert(field);
+            TouchTemplate(transaction, currentTemplate!.Id, workspaceId);
         }, cancellationToken);
+
+        return new DynamicFormStructureField(
+            field.Id,
+            field.BlockDefinitionId,
+            field.Label,
+            (FieldType)field.FieldType,
+            field.DisplayOrder,
+            field.OptionsJson);
+    }
+
+    private static void EnsureEditableTemplate(EntityTemplateRow? template, Guid workspaceId)
+    {
+        if (template is null || template.WorkspaceId != workspaceId)
+            throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
+        if (template.IsSystem)
+            throw new InvalidOperationException("Un modèle intégré ne peut pas être modifié.");
     }
 
     private static void TouchTemplate(SQLiteConnection connection, Guid templateId, Guid workspaceId)
