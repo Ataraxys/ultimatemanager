@@ -30,12 +30,12 @@ public sealed class SqliteClientDynamicFormService : IClientDynamicFormService, 
             workspaceContext,
             generic.EnsureInitializedAsync);
         _operations = new SqliteClientDynamicFormOperations(
-            database,
             workspaceContext,
             _clientInitializer.EnsureInitializedAsync,
             _clientInitializer.EnsureClientTableAsync,
             _clientInitializer.EnsureMeetingsObjectAsync,
             generic.GetTemplateAsync,
+            generic.GetTemplatesAsync,
             generic.GetRecordAsync,
             new SqliteContactDynamicFormRepository(database, workspaceContext),
             new SqliteContactDraftRepository(database, workspaceContext),
