@@ -9,19 +9,18 @@ public sealed class SqliteClientService : IClientService
     private readonly SqliteContactSchemaInitializer _initializer;
     private readonly SqliteClientRepository _repository;
     private readonly SqliteClientDeletionService _deletionService;
-    private readonly SqliteClientBackupOrchestrator _backupOrchestrator;
+    private readonly IClientBackupOrchestrator _backupOrchestrator;
 
     public SqliteClientService(
         SqliteContactSchemaInitializer initializer,
         IContactRepository contactRepository,
         IContactDeletionRepository contactDeletionRepository,
-        IContactBackupRepository contactBackupRepository,
-        IClientBackupService backupService)
+        IClientBackupOrchestrator backupOrchestrator)
     {
         _initializer = initializer ?? throw new ArgumentNullException(nameof(initializer));
         _repository = new SqliteClientRepository(contactRepository);
         _deletionService = new SqliteClientDeletionService(contactDeletionRepository);
-        _backupOrchestrator = new SqliteClientBackupOrchestrator(contactBackupRepository, backupService);
+        _backupOrchestrator = backupOrchestrator ?? throw new ArgumentNullException(nameof(backupOrchestrator));
     }
 
     public async Task<IReadOnlyList<Client>> GetAllAsync(CancellationToken cancellationToken = default)
@@ -40,7 +39,7 @@ public sealed class SqliteClientService : IClientService
     {
         await EnsureInitializedAsync(cancellationToken);
         var created = await _repository.CreateAsync(client, cancellationToken);
-        await _backupOrchestrator.RegenerateAsync(cancellationToken);
+        await _backupOrchestrator.SaveAfterChangeAsync(cancellationToken);
         return created;
     }
 
