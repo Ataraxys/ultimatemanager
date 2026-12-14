@@ -86,10 +86,10 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 | Contrat SQLite et coordinateur extraits dans `UltimateManager.Infrastructure.Persistence` | Présent |
 | Contexte local Workspace extrait dans Infrastructure avec conservation du schéma `Workspaces` | Présent; sélection initiale via ligne legacy puis migration versionnée, test dédié ajouté |
 | Chemin de base fourni par la composition MAUI (Infrastructure sans dépendance MAUI) | Présent |
-| Services/adaptateurs SQLite métier déplacés dans Infrastructure | Partiel; repository, initialiseur de schéma, suppression et lecture de sauvegarde Contacts sont déplacés, autres adaptateurs encore dans l'hôte MAUI |
+| Services/adaptateurs SQLite métier déplacés dans Infrastructure | Partiel; repository, initialiseur de schéma, suppression, lecture de sauvegarde et bootstrap dynamique Contacts sont déplacés, autres adaptateurs encore dans l'hôte MAUI |
 | Connexions indépendantes évitées dans les services extraits | Présent pour les services testés |
 | Transactions multi-écritures | Présent pour plusieurs opérations critiques, à généraliser |
-| Initialisation répartie par responsabilité | Partiel; Contacts et Dynamic Forms passent par le catalogue versionné; Workspace conserve encore son bootstrap ad hoc |
+| Initialisation répartie par responsabilité | Partiel; les évolutions de schéma Contacts, Dynamic Forms et Workspace passent par le catalogue versionné; la sélection Workspace utilise un bootstrap legacy minimal avant migration |
 | Contrat de migration SQLite et runner transactionnel | Présent dans Infrastructure; historique `SchemaMigrations`, ordre contigu et versions inconnues refusées |
 | Migration initiale Contacts versionnée | Présent; mise à niveau additive de `Clients`, schéma et historique enregistrés dans la même transaction |
 | Migration versionnée de Dynamic Forms | Présent; création additive des tables, ajout des colonnes génériques et conversion de OwnerClientId legacy |
