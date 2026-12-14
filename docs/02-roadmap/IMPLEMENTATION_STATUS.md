@@ -77,6 +77,9 @@ Le modèle et la table portent encore le nom historique `Client`. Le renommage v
 
 | Fonction | État |
 |---|---|
+| Port Application IDynamicFormTemplateCatalog et DTO de lecture indépendants de SQLite/MAUI | Présent; catalogue de lecture isolé |
+| Adaptateur Infrastructure SqliteDynamicFormTemplateCatalog | Présent; lecture workspace-scoped des templates, blocs et champs via lignes SQLite propres à Infrastructure |
+| Façade MAUI de lecture des templates | Présent; mappe le contrat Application vers les modèles historiques pour préserver les ViewModels |
 | Templates, blocs, champs et valeurs | Présent |
 | Valeurs JSON par champ | Présent |
 | Suppression de la notion obligatoire/facultatif dans l’éditeur | Présent |
@@ -125,7 +128,7 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 |---|---|
 | Harness SQLite exécutable sous .NET 10 | Présent |
 | Tests de concurrence, rollback et isolation | Présent dans le harness |
-| Tests de régression Contacts, fiches, agenda et templates | 76 PASS, 0 FAIL, 2 NOT_TESTED sur le HEAD `6d1e652`; scénarios de suppression, rollback, création, concurrence et propagation validés |
+| Tests de régression Contacts, fiches, agenda et templates | 76 PASS, 0 FAIL, 2 NOT_TESTED sur le HEAD `b1590da` (workflow #1015); scénarios de suppression, rollback, création, concurrence et propagation validés |
 | Migration de l’ancien propriétaire de template | Présent, test dédié |
 | Tests du runner SQLite (idempotence, historique, rollback) | Exécutés sur le HEAD `b97b0e2`; idempotence, historique contigu, versions inconnues et atomicité validés |
 | Garde-fou de frontières architecturales | Test 76 PASS sur `6d1e652`; dépendances Domain/Application/Infrastructure et absence de fuites MAUI/présentation vérifiées |
@@ -137,10 +140,10 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 | Test de migration du schéma Workspace historique | PASS sur `b97b0e2`; DefaultTemplateId est ajouté avec une valeur GUID lisible |
 | Tests unitaires via framework standard | À faire |
 | Tests d’intégration organisés par adaptateur | À faire |
-| Build Android MAUI Release automatisé sur la branche de refactorisation | PASS sur `6d1e652` (GitHub Actions); build iOS et validation appareil réel à faire |
+| Build Android MAUI Release automatisé sur la branche de refactorisation | PASS sur `b1590da` (workflow #1015); build iOS et validation appareil réel à faire |
 | Validation sur appareil Android réel | À faire |
 
-Dernière exécution CI vérifiée : workflow #1006, commit `ddabf144ff678395d514df8b470fc8fd637f530d` (14 décembre 2026). Le harness SQLite/Dynamic Forms et le build complet `UltimateManager.csproj` en `net10.0-android` Release sont tous deux **PASS** sur ce commit. Le dernier résultat détaillé du harness reste **76 PASS, 0 FAIL, 2 NOT_TESTED**; les deux cas non testés concernent l’injection d’échecs pendant la fermeture et la libération interne du coordinateur et nécessitent des seams dédiés. Le harness compile les projets Domain, Application, Infrastructure et les services MAUI explicitement liés. Les deux scénarios non testés concernent l’injection d’échecs pendant la fermeture et la libération interne du coordinateur; ils nécessitent des seams de test dédiés.
+Dernière exécution CI vérifiée : workflow #1015, commit `b1590da6710bb3451a1c444835bca8f1f1c95c64` (14 décembre 2026). Le harness SQLite/Dynamic Forms et le build complet `UltimateManager.csproj` en `net10.0-android` Release sont tous deux **PASS** sur ce commit. Le dernier résultat détaillé du harness reste **76 PASS, 0 FAIL, 2 NOT_TESTED**; les deux cas non testés concernent l’injection d’échecs pendant la fermeture et la libération interne du coordinateur et nécessitent des seams dédiés. Le harness compile les projets Domain, Application, Infrastructure et les services MAUI explicitement liés. Les deux scénarios non testés concernent l’injection d’échecs pendant la fermeture et la libération interne du coordinateur; ils nécessitent des seams de test dédiés.
 
 ## Collaboration et fonctionnalités futures
 
