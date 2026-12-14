@@ -22,6 +22,8 @@ public sealed record DynamicFormTemplateBlock(
 public sealed record DynamicFormTemplate(
     Guid Id,
     Guid WorkspaceId,
+    Guid? OwnerEntityId,
+    string OwnerEntityType,
     string Name,
     string EntityType,
     bool IsReusable,
