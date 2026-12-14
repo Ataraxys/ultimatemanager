@@ -29,61 +29,6 @@ internal sealed class SqliteDynamicFormStructureService
     private Task EnsureInitializedAsync(CancellationToken cancellationToken) =>
         _ensureInitialized(cancellationToken);
 
-    internal async Task<BlockDefinition> AddBlockAsync(
-        Guid templateId,
-        string name,
-        CancellationToken cancellationToken = default)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        var template = await _database.ReadAsync(connection => connection.FindAsync<EntityTemplate>(templateId), cancellationToken);
-        if (template is null || template.WorkspaceId != _workspaceContext.WorkspaceId)
-            throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
-        if (template.IsSystem) throw new InvalidOperationException("Un modèle intégré ne peut pas être modifié.");
-        var block = new BlockDefinition
-        {
-            Id = Guid.NewGuid(),
-            TemplateId = template.Id,
-            Name = name.Trim(),
-            DisplayOrder = 0
-        };
-        await _database.ExecuteTransactionAsync(connection =>
-        {
-            block.DisplayOrder = connection.Table<BlockDefinition>()
-                .Where(item => item.TemplateId == template.Id)
-                .Count();
-            connection.Insert(block);
-            TouchTemplate(connection, template.Id);
-        }, cancellationToken);
-        return block;
-    }
-
-    internal async Task<FieldDefinition> AddFieldAsync(
-        Guid blockId,
-        string label,
-        FieldType fieldType,
-        CancellationToken cancellationToken = default)
-    {
-        var block = await GetBlockInWorkspaceAsync(blockId, cancellationToken)
-            ?? throw new InvalidOperationException("Le bloc demandé n’existe pas dans cet espace de travail.");
-        var field = new FieldDefinition
-        {
-            Id = Guid.NewGuid(),
-            BlockDefinitionId = block.Id,
-            Label = label.Trim(),
-            FieldType = fieldType,
-            DisplayOrder = 0
-        };
-        await _database.ExecuteTransactionAsync(connection =>
-        {
-            field.DisplayOrder = connection.Table<FieldDefinition>()
-                .Where(item => item.BlockDefinitionId == block.Id)
-                .Count();
-            connection.Insert(field);
-            TouchTemplateForBlock(connection, block.Id);
-        }, cancellationToken);
-        return field;
-    }
-
     internal async Task UpdateBlockAsync(BlockDefinition block, CancellationToken cancellationToken = default)
     {
         await EnsureInitializedAsync(cancellationToken);
