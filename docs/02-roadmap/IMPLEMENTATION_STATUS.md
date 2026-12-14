@@ -86,7 +86,7 @@ Le modèle et la table portent encore le nom historique `Client`. Le renommage v
 | Persistance des records séparée de la façade du moteur | Présent |
 | Mutations de structure séparées | Présent |
 | Initialisation générique séparée de l’initialisation Contacts | Présent; les responsabilités métier restent séparées, le schéma est piloté par le catalogue global |
-| Opérations Contacts séparées du moteur générique | Partiel; réparation, création Contact + draft et sauvegarde d’un modèle réutilisable déléguées à des ports Application/adaptateurs Infrastructure; propagation vers les contacts reste dans MAUI |
+| Opérations Contacts séparées du moteur générique | Partiel; façade MAUI injecte les cinq ports Application et le bootstrapper Infrastructure; orchestration de provisionnement, draft et propagation reste dans MAUI, sans construction directe des repositories SQLite |
 | Propriété de template générique `OwnerEntityId/OwnerEntityType` | Présent |
 | Migration de l’ancien `OwnerClientId` vers la propriété générique | Présent et couverte par test |
 | Versionnement des templates et des structures | À faire |
