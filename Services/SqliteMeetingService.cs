@@ -1,20 +1,20 @@
-using UltimateManager.Infrastructure.Persistence.Meetings;
+using UltimateManager.Application.Abstractions;
 using DomainMeeting = UltimateManager.Domain.Entities.Meeting;
 using PresentationMeeting = UltimateManager.Models.Meeting;
 
 namespace UltimateManager.Services;
 
 /// <summary>
-/// Transitional MAUI adapter. Keeps the presentation-facing Meeting contract stable
-/// while delegating all persistence and workspace enforcement to Infrastructure.
+/// MAUI compatibility adapter. It maps Domain meetings to the presentation model;
+/// repository selection and SQLite composition are owned by the application host.
 /// </summary>
 public sealed class SqliteMeetingService : IMeetingService
 {
     private readonly IMeetingRepository _repository;
 
-    public SqliteMeetingService(ISqliteDatabase database, IWorkspaceContext workspaceContext)
+    public SqliteMeetingService(IMeetingRepository repository)
     {
-        _repository = new SqliteMeetingRepository(database, workspaceContext);
+        _repository = repository ?? throw new ArgumentNullException(nameof(repository));
     }
 
     public async Task<IReadOnlyList<PresentationMeeting>> GetBetweenAsync(

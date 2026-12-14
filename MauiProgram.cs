@@ -51,6 +51,7 @@ namespace UltimateManager
             builder.Services.AddSingleton<SqliteDynamicFormService>();
             builder.Services.AddSingleton<IDynamicFormService>(services => services.GetRequiredService<SqliteDynamicFormService>());
             builder.Services.AddSingleton<IClientDynamicFormService, SqliteClientDynamicFormService>();
+            builder.Services.AddSingleton<IMeetingRepository, SqliteMeetingRepository>();
             builder.Services.AddSingleton<IMeetingService, SqliteMeetingService>();
             builder.Services.AddSingleton<DynamicFieldValueSerializer>();
             builder.Services.AddSingleton<HttpClient>();
