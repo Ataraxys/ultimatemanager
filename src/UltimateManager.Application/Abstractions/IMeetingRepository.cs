@@ -8,6 +8,7 @@ namespace UltimateManager.Application.Abstractions;
 /// </summary>
 public interface IMeetingRepository
 {
+    Task<IReadOnlyList<Meeting>> GetAllAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Meeting>> GetBetweenAsync(DateTime startInclusive, DateTime endExclusive, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Meeting>> GetForContactAsync(Guid contactId, CancellationToken cancellationToken = default);
     Task<Meeting?> GetByIdAsync(Guid meetingId, CancellationToken cancellationToken = default);
