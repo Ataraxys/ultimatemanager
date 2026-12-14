@@ -91,7 +91,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("80_APPLICATION_CONTACT_DETAILS_ACTIVE_WORKSPACE", ContactDetailsUseCaseTests.PersistsForActiveWorkspaceAsync),
     ("81_APPLICATION_CONTACT_DETAILS_REJECTS_CROSS_WORKSPACE", ContactDetailsUseCaseTests.RejectsCrossWorkspaceContactAsync),
     ("82_CONTACT_BACKUP_ORCHESTRATION_PRESERVES_RAW_TAGS_AND_RUNS_AUTOMATIC_BACKUP", TestContactBackupOrchestrationPreservesRawTagsAsync),
-    ("83_SYSTEM_TEMPLATE_REJECTS_BLOCK_REORDERING", TestSystemTemplateRejectsBlockReorderingAsync)
+    ("83_SYSTEM_TEMPLATE_REJECTS_BLOCK_REORDERING", TestSystemTemplateRejectsBlockReorderingAsync),
+    ("84_STRUCTURE_REPOSITORY_ENFORCES_WORKSPACE_BOUNDARY", TestStructureRepositoryEnforcesWorkspaceBoundaryAsync)
 };
 
 var failed = 0;
@@ -120,6 +121,23 @@ foreach (var (name, test) in tests)
 
 Console.WriteLine($"RESULT failed={failed}");
 return failed == 0 ? 0 : 1;
+
+static Task TestStructureRepositoryEnforcesWorkspaceBoundaryAsync() => WithDynamicServiceAndDatabaseAsync(async (service, coordinator) =>
+{
+    var template = await service.CreateTemplateAsync("Template privé");
+    var otherWorkspaceRepository = new UltimateManager.Infrastructure.Persistence.SqliteDynamicFormStructureRepository(
+        coordinator,
+        new WorkspaceContextStub(Guid.NewGuid()));
+
+    await AssertThrowsAsync<InvalidOperationException>(
+        () => otherWorkspaceRepository.AddBlockAsync(template.Template.Id, "Bloc interdit"));
+
+    var blocks = await coordinator.ReadAsync(connection => connection.Table<BlockDefinition>()
+        .Where(block => block.TemplateId == template.Template.Id)
+        .ToListAsync());
+    Assert(blocks.Count == 0,
+        "Un repository utilisé depuis un autre Workspace ne doit pas créer de bloc.");
+});
 
 static Task TestSystemTemplateRejectsBlockReorderingAsync() => WithDynamicServiceAndDatabaseAsync(async (service, coordinator) =>
 {
