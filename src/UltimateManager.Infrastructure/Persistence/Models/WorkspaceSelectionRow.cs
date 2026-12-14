@@ -9,6 +9,7 @@ namespace UltimateManager.Infrastructure.Persistence.Models;
 [Table("Workspaces")]
 internal sealed class WorkspaceSelectionRow
 {
+    public WorkspaceSelectionRow() { }
     [PrimaryKey] public Guid Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
