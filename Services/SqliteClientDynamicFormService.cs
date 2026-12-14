@@ -2,6 +2,7 @@ using UltimateManager.Application.Abstractions;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
 using UltimateManager.Infrastructure.Persistence.Contacts;
+using UltimateManager.Application.UseCases;
 
 namespace UltimateManager.Services;
 
@@ -21,9 +22,9 @@ public sealed class SqliteClientDynamicFormService : IClientDynamicFormService, 
         SqliteContactDynamicFormBootstrapper bootstrapper,
         IContactDynamicFormRepository contactDynamicForms,
         IContactDraftRepository contactDrafts,
-        IContactTemplateRepository contactTemplates,
-        IContactTemplateDistributionRepository templateDistribution,
-        IContactTemplateProvisioningRepository contactTemplateProvisioning)
+        IContactTemplateProvisioningRepository contactTemplateProvisioning,
+        SaveReusableContactTemplate saveReusableTemplate,
+        ApplyReusableContactTemplate applyReusableTemplate)
     {
         _generic = generic ?? throw new ArgumentNullException(nameof(generic));
         _clientInitializer = new SqliteClientDynamicFormInitializer(
@@ -38,9 +39,9 @@ public sealed class SqliteClientDynamicFormService : IClientDynamicFormService, 
             generic.GetRecordAsync,
             contactDynamicForms,
             contactDrafts,
-            contactTemplates,
-            templateDistribution,
-            contactTemplateProvisioning);
+            contactTemplateProvisioning,
+            saveReusableTemplate,
+            applyReusableTemplate);
     }
 
     public ValueTask DisposeAsync() => _generic.DisposeAsync();

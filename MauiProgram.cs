@@ -44,6 +44,8 @@ namespace UltimateManager
             builder.Services.AddSingleton<IClientBackupOrchestrator, SqliteClientBackupOrchestrator>();
             builder.Services.AddSingleton<IContactDetailsRepository, SqliteContactDetailsRepository>();
             builder.Services.AddSingleton<SaveContactDetails>();
+            builder.Services.AddSingleton<SaveReusableContactTemplate>();
+            builder.Services.AddSingleton<ApplyReusableContactTemplate>();
             builder.Services.AddSingleton<SqliteDynamicFormTemplateCatalog>();
             builder.Services.AddSingleton<IDynamicFormTemplateCatalog>(services => services.GetRequiredService<SqliteDynamicFormTemplateCatalog>());
             builder.Services.AddSingleton<IDynamicFormTemplateRepository, SqliteDynamicFormTemplateRepository>();

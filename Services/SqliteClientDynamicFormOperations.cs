@@ -1,11 +1,12 @@
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
+using UltimateManager.Application.UseCases;
 
 namespace UltimateManager.Services;
 
 /// <summary>
-/// Owns Contacts-specific dynamic-form orchestration. It shares the application's
-/// SQLite coordinator, workspace context and initialization lifecycle.
+/// Transitional MAUI adapter: maps legacy Client/template models to Application
+/// contracts and delegates Contact-specific workflows to Application use cases.
 /// </summary>
 public sealed class SqliteClientDynamicFormOperations
 {
@@ -19,7 +20,8 @@ public sealed class SqliteClientDynamicFormOperations
     private readonly UltimateManager.Application.Abstractions.IContactDynamicFormRepository _contactDynamicForms;
     private readonly UltimateManager.Application.Abstractions.IContactDraftRepository _contactDrafts;
     private readonly UltimateManager.Application.Abstractions.IContactTemplateProvisioningRepository _contactTemplateProvisioning;
-    private readonly SqliteClientTemplateDistributionService _templateDistribution;
+    private readonly SaveReusableContactTemplate _saveReusableTemplate;
+    private readonly ApplyReusableContactTemplate _applyReusableTemplate;
 
     public SqliteClientDynamicFormOperations(
         IWorkspaceContext workspaceContext,
@@ -31,25 +33,25 @@ public sealed class SqliteClientDynamicFormOperations
         Func<Guid, CancellationToken, Task<EntityRecordModel?>> getRecord,
         UltimateManager.Application.Abstractions.IContactDynamicFormRepository contactDynamicForms,
         UltimateManager.Application.Abstractions.IContactDraftRepository contactDrafts,
-        UltimateManager.Application.Abstractions.IContactTemplateRepository contactTemplates,
-        UltimateManager.Application.Abstractions.IContactTemplateDistributionRepository templateDistribution,
-        UltimateManager.Application.Abstractions.IContactTemplateProvisioningRepository contactTemplateProvisioning)
+        UltimateManager.Application.Abstractions.IContactTemplateProvisioningRepository contactTemplateProvisioning,
+        SaveReusableContactTemplate saveReusableTemplate,
+        ApplyReusableContactTemplate applyReusableTemplate)
     {
-        _workspaceContext = workspaceContext;
-        _ensureInitialized = ensureInitialized;
-        _ensureClientTable = ensureClientTable;
-        _ensureMeetingsObject = ensureMeetingsObject;
-        _getTemplate = getTemplate;
-        _getTemplates = getTemplates;
-        _getRecord = getRecord;
+        _workspaceContext = workspaceContext ?? throw new ArgumentNullException(nameof(workspaceContext));
+        _ensureInitialized = ensureInitialized ?? throw new ArgumentNullException(nameof(ensureInitialized));
+        _ensureClientTable = ensureClientTable ?? throw new ArgumentNullException(nameof(ensureClientTable));
+        _ensureMeetingsObject = ensureMeetingsObject ?? throw new ArgumentNullException(nameof(ensureMeetingsObject));
+        _getTemplate = getTemplate ?? throw new ArgumentNullException(nameof(getTemplate));
+        _getTemplates = getTemplates ?? throw new ArgumentNullException(nameof(getTemplates));
+        _getRecord = getRecord ?? throw new ArgumentNullException(nameof(getRecord));
         _contactDynamicForms = contactDynamicForms ?? throw new ArgumentNullException(nameof(contactDynamicForms));
         _contactDrafts = contactDrafts ?? throw new ArgumentNullException(nameof(contactDrafts));
         _contactTemplateProvisioning = contactTemplateProvisioning ?? throw new ArgumentNullException(nameof(contactTemplateProvisioning));
-        _templateDistribution = new SqliteClientTemplateDistributionService(
-            workspaceContext, ensureInitialized, ensureClientTable, getTemplate, contactTemplates, templateDistribution);
+        _saveReusableTemplate = saveReusableTemplate ?? throw new ArgumentNullException(nameof(saveReusableTemplate));
+        _applyReusableTemplate = applyReusableTemplate ?? throw new ArgumentNullException(nameof(applyReusableTemplate));
     }
 
-public async Task<TemplateDefinition> EnsureClientTemplateAsync(
+    public async Task<TemplateDefinition> EnsureClientTemplateAsync(
         Guid externalEntityId,
         Guid sourceTemplateId,
         CancellationToken cancellationToken = default)
@@ -98,8 +100,7 @@ public async Task<TemplateDefinition> EnsureClientTemplateAsync(
                 : "Le template de la fiche client n’a pas pu être restauré.");
     }
 
-
-public async Task<EntityRecordModel> CreateClientWithDraftAsync(
+    public async Task<EntityRecordModel> CreateClientWithDraftAsync(
         Client client,
         TemplateDefinition draft,
         IReadOnlyDictionary<Guid, string> fieldValues,
@@ -130,15 +131,32 @@ public async Task<EntityRecordModel> CreateClientWithDraftAsync(
             ?? throw new InvalidOperationException("La fiche client enregistrée est introuvable.");
     }
 
+    internal async Task<TemplateDefinition> SaveClientTemplateAsync(
+        Guid clientTemplateId, string name, CancellationToken cancellationToken = default)
+    {
+        await _ensureInitialized(cancellationToken);
+        var reusableId = await _saveReusableTemplate.ExecuteAsync(
+            _workspaceContext.WorkspaceId, clientTemplateId, name, cancellationToken);
+        return await _getTemplate(reusableId, cancellationToken)
+            ?? throw new InvalidOperationException("Le modèle sauvegardé est introuvable.");
+    }
 
-internal Task<TemplateDefinition> SaveClientTemplateAsync(Guid clientTemplateId, string name, CancellationToken cancellationToken = default) =>
-        _templateDistribution.SaveClientTemplateAsync(clientTemplateId, name, cancellationToken);
+    internal async Task<int> ApplyTemplateToAllClientsAsync(
+        Guid templateId, CancellationToken cancellationToken = default)
+    {
+        await _ensureInitialized(cancellationToken);
+        await _ensureClientTable(cancellationToken);
+        return await _applyReusableTemplate.ExecuteAsync(
+            _workspaceContext.WorkspaceId, templateId, null, cancellationToken);
+    }
 
-    internal Task<int> ApplyTemplateToAllClientsAsync(Guid templateId, CancellationToken cancellationToken = default) =>
-        _templateDistribution.ApplyTemplateToAllClientsAsync(templateId, cancellationToken);
-
-    internal Task<int> ApplyTemplateToClientsAsync(Guid templateId, IReadOnlyCollection<Guid> clientIds, CancellationToken cancellationToken = default) =>
-        _templateDistribution.ApplyTemplateToClientsAsync(templateId, clientIds, cancellationToken);
-
-
+    internal async Task<int> ApplyTemplateToClientsAsync(
+        Guid templateId, IReadOnlyCollection<Guid> clientIds, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(clientIds);
+        await _ensureInitialized(cancellationToken);
+        await _ensureClientTable(cancellationToken);
+        return await _applyReusableTemplate.ExecuteAsync(
+            _workspaceContext.WorkspaceId, templateId, clientIds, cancellationToken);
+    }
 }
