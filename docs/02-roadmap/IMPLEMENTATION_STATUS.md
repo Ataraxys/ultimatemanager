@@ -38,7 +38,7 @@
 | Suppression de tous les accès Service Locator depuis les pages | Partiel |
 | Modules métier isolés par domaine | Partiel |
 
-Les trois projets de couches existent. Domain contient les Value Objects et le premier modèle métier Contact; les autres agrégats et les cas d’utilisation Application restent à migrer. Leur existence ne signifie pas que la Clean Architecture est achevée.
+Les trois projets de couches existent. Domain contient les Value Objects et les premiers modèles métier Contact/Meeting; Application expose les premiers ports. Un garde-fou de dépendances est désormais présent dans le harness pour empêcher les références inverses et les fuites MAUI/présentation. Les autres agrégats et les cas d’utilisation Application restent à migrer. Leur existence ne signifie pas que la Clean Architecture est achevée.
 
 ## Contacts et agenda
 
@@ -118,7 +118,7 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 | Tests de régression Contacts, fiches, agenda et templates | Présent dans le harness; scénario d’édition Contact couvre rollback transactionnel et valeurs dynamiques, exécution à confirmer |
 | Migration de l’ancien propriétaire de template | Présent, test dédié |
 | Tests du runner SQLite (idempotence, historique, rollback) | Scénarios ajoutés au harness; exécution non confirmée |
-| Garde-fou de frontières Domain/Application | Test 76 ajouté au harness; vérifie l'absence de références aux packages SQLite/MAUI et de dépendances de code vers les modèles/services de présentation; exécution non confirmée |
+| Garde-fou de frontières architecturales | Test 76 ajouté au harness; contrôle les dépendances Domain → rien, Application → Domain et Infrastructure → Domain/Application, interdit les références MAUI/présentation dans les couches internes; vérifie aussi les imports du code source; exécution non confirmée |
 | Test d’adoption du schéma Dynamic Forms legacy | Scénario ajouté au harness; exécution non confirmée |
 | Test de migration du schéma Workspace historique | Scénario ajouté au harness; exécution non confirmée |
 | Tests unitaires via framework standard | À faire |
