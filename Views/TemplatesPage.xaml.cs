@@ -50,13 +50,13 @@ public partial class TemplatesPage : ContentPage
     private async void OnApplyToSelectedClicked(object? sender, EventArgs e)
     {
         if (_viewModel.IsBusy || sender is not Button { BindingContext: EntityTemplate template } ||
-            template.OwnerClientId is not null)
+            template.OwnerEntityId is not null || !template.IsReusable)
             return;
 
         var page = new TemplateClientSelectionPage(
             template,
             App.Services.GetRequiredService<IClientService>(),
-            App.Services.GetRequiredService<IDynamicFormService>(),
+            App.Services.GetRequiredService<IClientDynamicFormService>(),
             App.Services.GetRequiredService<IAutomaticBackupService>());
         await Navigation.PushModalAsync(new NavigationPage(page));
     }
