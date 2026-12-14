@@ -30,16 +30,21 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         _recordService = new SqliteDynamicFormRecordService(database, workspaceContext, EnsureInitializedAsync, GetTemplateAsync);
     }
 
-    // Retains the existing constructor used by the regression harness and legacy callers.
-    public SqliteDynamicFormService(ISqliteDatabase database, IWorkspaceContext workspaceContext)
+    public SqliteDynamicFormService(
+        ISqliteDatabase database,
+        IWorkspaceContext workspaceContext,
+        IDynamicFormTemplateCatalog templateCatalog)
         : this(
             database,
             workspaceContext,
-            new SqliteDynamicFormTemplateCatalog(database, workspaceContext),
-            new SqliteDynamicFormTemplateRepository(
-                database,
-                workspaceContext,
-                new SqliteDynamicFormTemplateCatalog(database, workspaceContext)))
+            templateCatalog,
+            new SqliteDynamicFormTemplateRepository(database, workspaceContext, templateCatalog))
+    {
+    }
+
+    // Retains the existing constructor used by the regression harness and legacy callers.
+    public SqliteDynamicFormService(ISqliteDatabase database, IWorkspaceContext workspaceContext)
+        : this(database, workspaceContext, new SqliteDynamicFormTemplateCatalog(database, workspaceContext))
     {
     }
 
