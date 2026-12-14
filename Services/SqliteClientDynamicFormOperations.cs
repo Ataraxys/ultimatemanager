@@ -18,7 +18,7 @@ public sealed class SqliteClientDynamicFormOperations
     private readonly Func<CancellationToken, Task<IReadOnlyList<TemplateDefinition>>> _getTemplates;
     private readonly Func<Guid, CancellationToken, Task<EntityRecordModel?>> _getRecord;
     private readonly UltimateManager.Application.Abstractions.IContactDynamicFormRepository _contactDynamicForms;
-    private readonly UltimateManager.Application.Abstractions.IContactDraftRepository _contactDrafts;
+    private readonly CreateContactWithDraft _createContactWithDraft;
     private readonly UltimateManager.Application.Abstractions.IContactTemplateProvisioningRepository _contactTemplateProvisioning;
     private readonly SaveReusableContactTemplate _saveReusableTemplate;
     private readonly ApplyReusableContactTemplate _applyReusableTemplate;
@@ -32,7 +32,7 @@ public sealed class SqliteClientDynamicFormOperations
         Func<CancellationToken, Task<IReadOnlyList<TemplateDefinition>>> getTemplates,
         Func<Guid, CancellationToken, Task<EntityRecordModel?>> getRecord,
         UltimateManager.Application.Abstractions.IContactDynamicFormRepository contactDynamicForms,
-        UltimateManager.Application.Abstractions.IContactDraftRepository contactDrafts,
+        CreateContactWithDraft createContactWithDraft,
         UltimateManager.Application.Abstractions.IContactTemplateProvisioningRepository contactTemplateProvisioning,
         SaveReusableContactTemplate saveReusableTemplate,
         ApplyReusableContactTemplate applyReusableTemplate)
@@ -45,7 +45,7 @@ public sealed class SqliteClientDynamicFormOperations
         _getTemplates = getTemplates ?? throw new ArgumentNullException(nameof(getTemplates));
         _getRecord = getRecord ?? throw new ArgumentNullException(nameof(getRecord));
         _contactDynamicForms = contactDynamicForms ?? throw new ArgumentNullException(nameof(contactDynamicForms));
-        _contactDrafts = contactDrafts ?? throw new ArgumentNullException(nameof(contactDrafts));
+        _createContactWithDraft = createContactWithDraft ?? throw new ArgumentNullException(nameof(createContactWithDraft));
         _contactTemplateProvisioning = contactTemplateProvisioning ?? throw new ArgumentNullException(nameof(contactTemplateProvisioning));
         _saveReusableTemplate = saveReusableTemplate ?? throw new ArgumentNullException(nameof(saveReusableTemplate));
         _applyReusableTemplate = applyReusableTemplate ?? throw new ArgumentNullException(nameof(applyReusableTemplate));
@@ -126,7 +126,7 @@ public sealed class SqliteClientDynamicFormOperations
         client.CreatedAt = client.CreatedAt == default ? now : client.CreatedAt;
         client.UpdatedAt = now;
         var contact = SqliteClientRepository.Map(client);
-        var recordId = await _contactDrafts.CreateAsync(contact, snapshot, fieldValues, cancellationToken);
+        var recordId = await _createContactWithDraft.ExecuteAsync(contact, snapshot, fieldValues, cancellationToken);
         return await _getRecord(recordId, cancellationToken)
             ?? throw new InvalidOperationException("La fiche client enregistrée est introuvable.");
     }
