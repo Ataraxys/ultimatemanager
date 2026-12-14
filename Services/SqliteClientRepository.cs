@@ -43,7 +43,7 @@ internal sealed class SqliteClientRepository
     public async Task<IReadOnlyList<Client>> SearchAsync(string searchText, CancellationToken cancellationToken = default) =>
         (await _repository.SearchAsync(searchText, cancellationToken)).Select(Map).ToList();
 
-    private static Contact Map(Client client)
+    internal static Contact Map(Client client)
     {
         IReadOnlyList<string> tags;
         try { tags = JsonSerializer.Deserialize<List<string>>(client.TagsJson) ?? []; }
@@ -71,7 +71,7 @@ internal sealed class SqliteClientRepository
         };
     }
 
-    private static Client Map(Contact contact) => new()
+    internal static Client Map(Contact contact) => new()
     {
         Id = contact.Id,
         WorkspaceId = contact.WorkspaceId,
