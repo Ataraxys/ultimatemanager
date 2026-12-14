@@ -1,6 +1,4 @@
 using UltimateManager.Application.Abstractions;
-using UltimateManager.Infrastructure.Persistence;
-using UltimateManager.Infrastructure.Persistence.Contacts;
 using UltimateManager.Models;
 
 namespace UltimateManager.Services;
@@ -14,11 +12,10 @@ internal sealed class SqliteClientBackupOrchestrator
     private readonly IClientBackupService _backupService;
 
     public SqliteClientBackupOrchestrator(
-        ISqliteDatabase database,
-        IWorkspaceContext workspaceContext,
+        IContactBackupRepository repository,
         IClientBackupService backupService)
     {
-        _repository = new SqliteContactBackupRepository(database, workspaceContext);
+        _repository = repository ?? throw new ArgumentNullException(nameof(repository));
         _backupService = backupService ?? throw new ArgumentNullException(nameof(backupService));
     }
 
