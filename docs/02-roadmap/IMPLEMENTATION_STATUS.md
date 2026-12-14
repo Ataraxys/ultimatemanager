@@ -41,7 +41,7 @@
 | Contrat de contexte Workspace dans Application | Présent |
 | Contrat de sélection du Workspace dans Application | Présent |
 | Initialisation SQLite du Workspace dans Infrastructure | Présent; l'adaptateur MAUI ne gère plus que les préférences de sélection |
-| Cas d’utilisation métier et autres ports Application | À faire |
+| Cas d’utilisation métier et autres ports Application | Partiel; SaveContactDetails est présent et orchestre la sauvegarde des détails du Contact avec contrôle du Workspace actif |
 | Adaptateurs SQLite dans Infrastructure | Partiel; coordinateur et premier adaptateur Contact déplacés, autres adaptateurs encore dans l'hôte MAUI |
 | Projet Presentation distinct | À faire |
 | Projet App distinct pour la composition MAUI | À faire |
@@ -49,8 +49,6 @@
 | Modules métier isolés par domaine | Partiel |
 
 Les trois projets de couches existent. Domain contient les Value Objects et les premiers modèles métier Contact/Meeting; Application expose les premiers ports. Un garde-fou de dépendances est désormais présent dans le harness pour empêcher les références inverses et les fuites MAUI/présentation. Les autres agrégats et les cas d’utilisation Application restent à migrer. Leur existence ne signifie pas que la Clean Architecture est achevée.
-
-| Cas d’utilisation Application SaveContactDetails | Présent; vérifie le Workspace actif puis orchestre la persistance via IContactDetailsRepository, sans dépendance MAUI/SQLite |
 
 ## Contacts et agenda
 
