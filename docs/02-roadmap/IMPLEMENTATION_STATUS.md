@@ -37,12 +37,12 @@
 | Adaptateur Infrastructure SqliteContactTemplateProvisioningRepository | Présent; création atomique du template privé, record, blocs, champs et instances; vérifie l’appartenance Workspace du template source |
 | Catalogue global des migrations SQLite | Présent; un seul catalogue ordonné partagé par le contexte Workspace et les initialiseurs Contacts/Dynamic Forms |
 | Initialiseur de schéma Contacts dans Infrastructure | Présent; conserve la table `Clients` et les colonnes historiques, exécuté via le gestionnaire versionné |
-| Façade MAUI Client compatible avec les ports Contact | Partiel; CRUD/recherche consomment IContactRepository par injection, mapping Client/Contact confiné à l’adaptateur; initialisation, suppression et orchestration de sauvegarde restent transitoires |
+| Façade MAUI Client compatible avec les ports Contact | Partiel; CRUD/recherche, suppression et lecture du snapshot de sauvegarde consomment leurs ports Application injectés; mapping Client/Contact et sérialisation JSON historique restent dans l’hôte MAUI; initialisation du schéma encore transitoire |
 | Contrat de contexte Workspace dans Application | Présent |
 | Contrat de sélection du Workspace dans Application | Présent |
 | Initialisation SQLite du Workspace dans Infrastructure | Présent; l'adaptateur MAUI ne gère plus que les préférences de sélection |
 | Cas d’utilisation métier et autres ports Application | Partiel; SaveContactDetails est présent et orchestre la sauvegarde des détails du Contact avec contrôle du Workspace actif |
-| Adaptateurs SQLite dans Infrastructure | Partiel; coordinateur et premier adaptateur Contact déplacés, autres adaptateurs encore dans l'hôte MAUI |
+| Adaptateurs SQLite dans Infrastructure | Partiel; coordinateur, repositories Contact (CRUD, suppression, snapshot backup) et initialiseur de schéma déplacés; orchestrations JSON/backup encore dans l'hôte MAUI |
 | Projet Presentation distinct | À faire |
 | Projet App distinct pour la composition MAUI | À faire |
 | Suppression de tous les accès Service Locator depuis les pages | Partiel |
