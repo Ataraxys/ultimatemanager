@@ -121,6 +121,7 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 | Migration de l’ancien propriétaire de template | Présent, test dédié |
 | Tests du runner SQLite (idempotence, historique, rollback) | Scénarios ajoutés au harness; exécution non confirmée |
 | Garde-fou de frontières architecturales | Test 76 ajouté au harness; contrôle les dépendances Domain → rien, Application → Domain et Infrastructure → Domain/Application, interdit les références MAUI/présentation dans les couches internes; vérifie aussi les imports du code source; exécution non confirmée |
+| Réparation du template dynamique Contact | Test 77 ajouté; vérifie restauration avec conservation des identifiants, idempotence et refus d’un template d’un autre Workspace; exécution non confirmée |
 | Test d’adoption du schéma Dynamic Forms legacy | Scénario ajouté au harness; exécution non confirmée |
 | Test de migration du schéma Workspace historique | Scénario ajouté au harness; exécution non confirmée |
 | Tests unitaires via framework standard | À faire |
