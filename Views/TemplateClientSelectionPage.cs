@@ -19,7 +19,7 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
     public TemplateClientSelectionPage(
         EntityTemplate template,
         IClientService clientService,
-        IDynamicFormService formService,
+        IClientDynamicFormService formService,
         IAutomaticBackupService backupService)
     {
         _template = template;
