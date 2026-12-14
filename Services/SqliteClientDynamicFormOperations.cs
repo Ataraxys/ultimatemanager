@@ -30,7 +30,8 @@ public sealed class SqliteClientDynamicFormOperations
         Func<Guid, CancellationToken, Task<EntityRecordModel?>> getRecord,
         UltimateManager.Application.Abstractions.IContactDynamicFormRepository contactDynamicForms,
         UltimateManager.Application.Abstractions.IContactDraftRepository contactDrafts,
-        UltimateManager.Application.Abstractions.IContactTemplateRepository contactTemplates)
+        UltimateManager.Application.Abstractions.IContactTemplateRepository contactTemplates,
+        UltimateManager.Application.Abstractions.IContactTemplateDistributionRepository templateDistribution)
     {
         _database = database;
         _workspaceContext = workspaceContext;
@@ -42,7 +43,7 @@ public sealed class SqliteClientDynamicFormOperations
         _contactDynamicForms = contactDynamicForms ?? throw new ArgumentNullException(nameof(contactDynamicForms));
         _contactDrafts = contactDrafts ?? throw new ArgumentNullException(nameof(contactDrafts));
         _templateDistribution = new SqliteClientTemplateDistributionService(
-            database, workspaceContext, ensureInitialized, ensureClientTable, getTemplate, contactTemplates);
+            workspaceContext, ensureInitialized, ensureClientTable, getTemplate, contactTemplates, templateDistribution);
     }
 
 public async Task<TemplateDefinition> EnsureClientTemplateAsync(
