@@ -1,3 +1,5 @@
+using UltimateManager.Application.Abstractions;
+using UltimateManager.Infrastructure.Persistence;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
 
@@ -13,15 +15,27 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
     private readonly SqliteDynamicFormTemplateService _templateService;
     private readonly Task _initializationTask;
 
-    public SqliteDynamicFormService(ISqliteDatabase database, IWorkspaceContext workspaceContext)
+    public SqliteDynamicFormService(
+        ISqliteDatabase database,
+        IWorkspaceContext workspaceContext,
+        IDynamicFormTemplateCatalog templateCatalog)
     {
         _workspaceContext = workspaceContext;
-        _queryService = new SqliteDynamicFormQueryService(database, workspaceContext, EnsureInitializedAsync);
+        _queryService = new SqliteDynamicFormQueryService(database, workspaceContext, templateCatalog, EnsureInitializedAsync);
         _initializer = new SqliteDynamicFormInitializer(database, workspaceContext);
         _initializationTask = _initializer.InitializeAsync();
         _structureService = new SqliteDynamicFormStructureService(database, workspaceContext, EnsureInitializedAsync, GetTemplateAsync);
         _templateService = new SqliteDynamicFormTemplateService(database, workspaceContext, EnsureInitializedAsync, GetTemplateAsync, _queryService.LoadTemplateAsync);
         _recordService = new SqliteDynamicFormRecordService(database, workspaceContext, EnsureInitializedAsync, GetTemplateAsync);
+    }
+
+    // Retains the existing constructor used by the regression harness and legacy callers.
+    public SqliteDynamicFormService(ISqliteDatabase database, IWorkspaceContext workspaceContext)
+        : this(
+            database,
+            workspaceContext,
+            new SqliteDynamicFormTemplateCatalog(database, workspaceContext))
+    {
     }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
