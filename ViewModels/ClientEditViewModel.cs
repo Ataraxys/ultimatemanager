@@ -395,7 +395,7 @@ public partial class ClientEditViewModel(
     public Task SaveStructureAsync(CancellationToken cancellationToken = default) =>
         IsStructureEditing ? _dynamicRecordViewModel.SaveTemplateChangesAsync(cancellationToken) : Task.CompletedTask;
 
-    public async Task<TemplateDefinition> SaveCurrentStructureAsTemplateAsync(
+    public Task<TemplateDefinition> SaveCurrentStructureAsTemplateAsync(
         string name,
         CancellationToken cancellationToken = default)
     {
@@ -404,7 +404,7 @@ public partial class ClientEditViewModel(
             throw new InvalidOperationException("Enregistrez d’abord le contact pour sauvegarder sa structure comme modèle.");
         }
 
-        return await _dynamicFormService.SaveClientTemplateAsync(_workingTemplateId, name, cancellationToken);
+        return _dynamicFormService.SaveClientTemplateAsync(_workingTemplateId, name, cancellationToken);
     }
 
     public bool ValidateForSave()
