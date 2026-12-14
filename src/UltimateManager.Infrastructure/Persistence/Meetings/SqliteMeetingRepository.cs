@@ -3,6 +3,7 @@ using UltimateManager.Domain.Entities;
 using UltimateManager.Domain.Enums;
 using UltimateManager.Domain.ValueObjects;
 using UltimateManager.Infrastructure.Persistence.Contacts;
+using UltimateManager.Infrastructure.Persistence.Migrations;
 
 namespace UltimateManager.Infrastructure.Persistence.Meetings;
 
@@ -14,18 +15,19 @@ public sealed class SqliteMeetingRepository : IMeetingRepository
 {
     private readonly ISqliteDatabase _database;
     private readonly IWorkspaceContext _workspaceContext;
+    private readonly SqliteMigrationRunner _migrationRunner;
 
     public SqliteMeetingRepository(ISqliteDatabase database, IWorkspaceContext workspaceContext)
     {
         _database = database ?? throw new ArgumentNullException(nameof(database));
         _workspaceContext = workspaceContext ?? throw new ArgumentNullException(nameof(workspaceContext));
+        _migrationRunner = new SqliteMigrationRunner(_database, SqliteMigrationCatalog.Create(_workspaceContext));
     }
 
     private async Task EnsureInitializedAsync(CancellationToken cancellationToken)
     {
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
-        await _database.InitializeAsync(cancellationToken);
-        await _database.ExecuteWriteAsync(connection => connection.CreateTableAsync<MeetingRow>(), cancellationToken);
+        await _migrationRunner.EnsureAppliedAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<Meeting>> GetBetweenAsync(DateTime startInclusive, DateTime endExclusive, CancellationToken cancellationToken = default)
