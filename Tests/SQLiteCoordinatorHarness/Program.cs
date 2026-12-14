@@ -83,7 +83,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("72_CLIENT_BACKUP_PRESERVES_RAW_LEGACY_TAGS_JSON", TestClientBackupPreservesRawLegacyTagsJsonAsync),
     ("73_SQLITE_MIGRATIONS_ARE_VERSIONED_IDEMPOTENT_AND_ATOMIC", TestSqliteMigrationsAreVersionedIdempotentAndAtomicAsync),
     ("74_DYNAMIC_FORMS_MIGRATION_ADOPTS_LEGACY_SCHEMA", TestDynamicFormsMigrationAdoptsLegacySchemaAsync),
-    ("75_LEGACY_CONTACT_TEMPLATE_OWNERSHIP_MIGRATION", TestLegacyContactTemplateOwnershipMigrationAsync)
+    ("75_LEGACY_CONTACT_TEMPLATE_OWNERSHIP_MIGRATION", TestLegacyContactTemplateOwnershipMigrationAsync),
+    ("76_DOMAIN_APPLICATION_ARCHITECTURE_BOUNDARIES", ArchitectureBoundaryTests.DomainAndApplicationStayFrameworkIndependentAsync)
 };
 
 var failed = 0;
