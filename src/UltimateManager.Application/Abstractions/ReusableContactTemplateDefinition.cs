@@ -38,3 +38,17 @@ public interface IContactTemplateDistributionRepository
         IReadOnlyCollection<Guid>? contactIds,
         CancellationToken cancellationToken = default);
 }
+
+
+public sealed record ContactTemplateProvisioningResult(Guid RecordId, Guid TemplateId, bool WasCreated);
+
+/// <summary>Ensures a Contact has a private dynamic template and record.</summary>
+public interface IContactTemplateProvisioningRepository
+{
+    Task<ContactTemplateProvisioningResult> EnsurePrivateAsync(
+        Guid workspaceId,
+        Guid contactId,
+        Guid sourceTemplateId,
+        ReusableContactTemplateDefinition? source,
+        CancellationToken cancellationToken = default);
+}
