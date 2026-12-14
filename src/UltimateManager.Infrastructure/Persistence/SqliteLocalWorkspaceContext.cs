@@ -1,11 +1,12 @@
 using UltimateManager.Application.Abstractions;
+using UltimateManager.Infrastructure.Persistence.Migrations;
 using UltimateManager.Infrastructure.Persistence.Models;
 
 namespace UltimateManager.Infrastructure.Persistence;
 
 /// <summary>
-/// Initializes and exposes the active local workspace using SQLite and an application port.
-/// This adapter has no dependency on MAUI or any platform-specific preference API.
+/// Selects the active workspace using the legacy-compatible schema, then applies
+/// the single ordered database migration catalog.
 /// </summary>
 public sealed class SqliteLocalWorkspaceContext : IWorkspaceContext
 {
@@ -34,38 +35,25 @@ public sealed class SqliteLocalWorkspaceContext : IWorkspaceContext
     private async Task InitializeAsync()
     {
         await _database.InitializeAsync();
-        await _database.ExecuteWriteAsync(connection => connection.CreateTableAsync<WorkspaceRow>());
-
-        var workspaceColumns = await _database.ReadAsync(
-            connection => connection.GetTableInfoAsync("Workspaces"));
-
-        if (workspaceColumns.All(column => column.Name != nameof(WorkspaceRow.DefaultTemplateId)))
-        {
-            await _database.ExecuteWriteAsync(connection => connection.ExecuteAsync(
-                "ALTER TABLE Workspaces ADD COLUMN DefaultTemplateId TEXT NOT NULL DEFAULT ''"));
-        }
+        await _database.ExecuteWriteAsync(connection => connection.CreateTableAsync<WorkspaceSelectionRow>());
 
         var workspace = await _database.ExecuteWriteAsync(async connection =>
         {
             var active = _workspaceId == Guid.Empty
                 ? null
-                : await connection.FindAsync<WorkspaceRow>(_workspaceId);
+                : await connection.FindAsync<WorkspaceSelectionRow>(_workspaceId);
 
             if (active is not null)
-            {
                 return active;
-            }
 
-            var existing = await connection.Table<WorkspaceRow>()
+            var existing = await connection.Table<WorkspaceSelectionRow>()
                 .OrderBy(item => item.CreatedAt)
                 .FirstOrDefaultAsync();
 
             if (existing is not null)
-            {
                 return existing;
-            }
 
-            var created = new WorkspaceRow
+            var created = new WorkspaceSelectionRow
             {
                 Id = Guid.NewGuid(),
                 Name = "Espace personnel",
@@ -78,5 +66,10 @@ public sealed class SqliteLocalWorkspaceContext : IWorkspaceContext
 
         _workspaceId = workspace.Id;
         _selectionStore.SetSelectedWorkspaceId(_workspaceId);
+
+        var migrationRunner = new SqliteMigrationRunner(
+            _database,
+            SqliteMigrationCatalog.Create(this));
+        await migrationRunner.EnsureAppliedAsync();
     }
 }
