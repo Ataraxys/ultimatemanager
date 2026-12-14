@@ -37,7 +37,7 @@
 | Adaptateur Infrastructure SqliteContactTemplateProvisioningRepository | Présent; création atomique du template privé, record, blocs, champs et instances; vérifie l’appartenance Workspace du template source |
 | Catalogue global des migrations SQLite | Présent; un seul catalogue ordonné partagé par le contexte Workspace et les initialiseurs Contacts/Dynamic Forms |
 | Initialiseur de schéma Contacts dans Infrastructure | Présent; conserve la table `Clients` et les colonnes historiques, exécuté via le gestionnaire versionné |
-| Façade MAUI Client compatible avec les ports Contact | Partiel; CRUD/recherche, suppression et lecture du snapshot de sauvegarde consomment leurs ports Application injectés; mapping Client/Contact et sérialisation JSON historique restent dans l’hôte MAUI; initialisation du schéma encore transitoire |
+| Façade MAUI Client compatible avec les ports Contact | Partiel; CRUD/recherche, suppression et lecture du snapshot de sauvegarde consomment leurs ports Application injectés; l’initialiseur de schéma Infrastructure est désormais injecté depuis la composition racine MAUI; mapping Client/Contact et sérialisation JSON historique restent dans l’hôte MAUI |
 | Contrat de contexte Workspace dans Application | Présent |
 | Contrat de sélection du Workspace dans Application | Présent |
 | Initialisation SQLite du Workspace dans Infrastructure | Présent; l'adaptateur MAUI ne gère plus que les préférences de sélection |
