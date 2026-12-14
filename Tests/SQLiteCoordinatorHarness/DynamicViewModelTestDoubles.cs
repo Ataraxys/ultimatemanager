@@ -133,5 +133,12 @@ internal sealed class MapProviderStub : IMapProvider
 
 internal sealed class AutomaticBackupStub : IAutomaticBackupService
 {
-    public Task SaveAfterChangeAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public int SaveAfterChangeCount { get; private set; }
+
+    public Task SaveAfterChangeAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        SaveAfterChangeCount++;
+        return Task.CompletedTask;
+    }
 }
