@@ -31,6 +31,8 @@ namespace UltimateManager
             builder.Services.AddSingleton<IWorkspaceSelectionStore, MauiWorkspaceSelectionStore>();
             builder.Services.AddSingleton<IWorkspaceContext, SqliteLocalWorkspaceContext>();
             builder.Services.AddSingleton<IContactRepository, SqliteContactRepository>();
+            builder.Services.AddSingleton<IContactDeletionRepository, SqliteContactDeletionRepository>();
+            builder.Services.AddSingleton<IContactBackupRepository, SqliteContactBackupRepository>();
             builder.Services.AddSingleton<IContactDetailsRepository, SqliteContactDetailsRepository>();
             builder.Services.AddSingleton<SaveContactDetails>();
             builder.Services.AddSingleton<IDynamicFormTemplateCatalog, SqliteDynamicFormTemplateCatalog>();
