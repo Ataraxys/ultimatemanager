@@ -46,8 +46,11 @@
 	<Compile Include="..\..\Services\SqliteDynamicFormInitializer.cs" Link="Production\SqliteDynamicFormInitializer.cs" />
 	<Compile Include="..\..\Services\SqliteDynamicFormStructureService.cs" Link="Production\SqliteDynamicFormStructureService.cs" />
 	<Compile Include="..\..\Services\SqliteDynamicFormRecordService.cs" Link="Production\SqliteDynamicFormRecordService.cs" />
+	<Compile Include="..\..\Services\SqliteDynamicFormQueryService.cs" Link="Production\SqliteDynamicFormQueryService.cs" />
+	<Compile Include="..\..\Services\SqliteDynamicFormTemplateService.cs" Link="Production\SqliteDynamicFormTemplateService.cs" />
 	<Compile Include="..\..\Services\SqliteDynamicFormService.cs" Link="Production\SqliteDynamicFormService.cs" />
 	<Compile Include="..\..\Services\SqliteClientDynamicFormOperations.cs" Link="Production\SqliteClientDynamicFormOperations.cs" />
+	<Compile Include="..\..\Services\SqliteClientTemplateDistributionService.cs" Link="Production\SqliteClientTemplateDistributionService.cs" />
 	<Compile Include="..\..\Services\SqliteClientDynamicFormService.cs" Link="Production\SqliteClientDynamicFormService.cs" />
 	<Compile Include="..\..\Services\SqliteClientDynamicFormInitializer.cs" Link="Production\SqliteClientDynamicFormInitializer.cs" />
 	<Compile Include="..\..\ViewModels\ClientDynamicRecordViewModel.cs" Link="Production\ClientDynamicRecordViewModel.cs" />
