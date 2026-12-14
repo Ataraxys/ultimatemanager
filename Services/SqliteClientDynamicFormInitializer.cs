@@ -36,43 +36,8 @@ internal sealed class SqliteClientDynamicFormInitializer
     {
         await _ensureGenericInitialized(CancellationToken.None);
         await EnsureClientTableAsync(CancellationToken.None);
-        await MigrateLegacyClientTemplatesAsync();
         await EnsureBuiltInContactTemplateAsync();
         await EnsurePrivateContactTemplatesHaveMeetingsAsync();
-    }
-
-    private async Task MigrateLegacyClientTemplatesAsync()
-    {
-        await _database.ExecuteTransactionAsync(connection =>
-        {
-            foreach (var template in connection.Table<EntityTemplate>().ToList())
-            {
-                if (template.OwnerEntityId is not null || template.Name == "Fiche client")
-                {
-                    template.IsReusable = false;
-                    connection.Update(template);
-                }
-            }
-
-            var records = connection.Table<EntityRecord>()
-                .Where(record => record.ExternalEntityId != Guid.Empty)
-                .ToList();
-            foreach (var record in records)
-            {
-                var template = connection.Find<EntityTemplate>(record.TemplateId);
-                if (template is null || template.WorkspaceId != record.WorkspaceId ||
-                    template.OwnerEntityId is not null ||
-                    template.Name != $"Fiche de {record.ExternalEntityId:N}")
-                {
-                    continue;
-                }
-
-                template.OwnerEntityId = record.ExternalEntityId;
-                template.OwnerEntityType = "Client";
-                template.IsReusable = false;
-                connection.Update(template);
-            }
-        });
     }
 
     internal async Task EnsureClientTableAsync(CancellationToken cancellationToken)
