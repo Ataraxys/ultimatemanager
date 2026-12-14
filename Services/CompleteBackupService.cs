@@ -1,6 +1,5 @@
 using System.IO.Compression;
 using System.Text.Json;
-using SQLite;
 using UltimateManager.Infrastructure.Persistence.Meetings;
 using DomainMeeting = UltimateManager.Domain.Entities.Meeting;
 using PresentationMeeting = UltimateManager.Models.Meeting;
@@ -22,7 +21,6 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
     private readonly IClientBackupService _legacyBackupService;
     private readonly DynamicFieldValueSerializer _valueSerializer;
     private readonly IMeetingRepository _meetingRepository;
-    private readonly Lazy<Task> _initializationTask;
     private readonly SemaphoreSlim _backupLock = new(1, 1);
 
     public CompleteBackupService(
@@ -36,7 +34,6 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         _legacyBackupService = legacyBackupService;
         _valueSerializer = valueSerializer;
         _meetingRepository = new SqliteMeetingRepository(database, workspaceContext);
-        _initializationTask = new Lazy<Task>(InitializeAsync, LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     public string BackupFilePath => Path.Combine(FileSystem.AppDataDirectory, "UltimateManager-backup.zip");
@@ -193,17 +190,7 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
     private async Task EnsureInitializedAsync(CancellationToken cancellationToken)
     {
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
-        await _initializationTask.Value.WaitAsync(cancellationToken);
-    }
-
-    private async Task InitializeAsync()
-    {
-        await _database.InitializeAsync();
-        await _database.ExecuteWriteAsync(async connection =>
-        {
-            await connection.CreateTableAsync<BlockTemplate>();
-            await connection.CreateTableAsync<BlockTemplateField>();
-        });
+        await _database.InitializeAsync(cancellationToken);
     }
 
     private static PresentationMeeting MapMeeting(DomainMeeting meeting) => new()
