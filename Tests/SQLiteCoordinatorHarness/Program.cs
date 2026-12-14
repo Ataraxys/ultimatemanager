@@ -958,7 +958,7 @@ static async Task TestClientDeleteAsync()
         Assert(check.Find<EntityTemplate>(template.Id) is null, "Le template privé vide doit être supprimé.");
         Assert(check.Find<BlockDefinition>(block.Id) is null, "Les définitions de blocs du template privé doivent être supprimées.");
         Assert(check.Find<FieldDefinition>(field.Id) is null, "Les définitions de champs du template privé doivent être supprimées.");
-        Assert(check.Find<Meeting>(meeting.Id)?.ContactId is null, "Le rendez-vous doit être conservé et détaché du contact.");
+        Assert(check.Find<LegacyMeetingSeedRow>(meeting.Id)?.ContactId is null, "Le rendez-vous doit être conservé et détaché du contact.");
     });
 }
 
@@ -3489,6 +3489,7 @@ static void Assert(bool condition, string message)
     }
 }
 
+[SQLite.Table("Meetings")]
 [SQLite.Table("Meetings")]
 sealed class LegacyMeetingSeedRow
 {
