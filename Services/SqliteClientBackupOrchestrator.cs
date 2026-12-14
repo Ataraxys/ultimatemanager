@@ -6,20 +6,28 @@ namespace UltimateManager.Services;
 /// <summary>
 /// Coordinates legacy JSON backup regeneration from a lossless Infrastructure contact snapshot.
 /// </summary>
-internal sealed class SqliteClientBackupOrchestrator
+public interface IClientBackupOrchestrator
+{
+    Task SaveAfterChangeAsync(CancellationToken cancellationToken = default);
+}
+
+internal sealed class SqliteClientBackupOrchestrator : IClientBackupOrchestrator
 {
     private readonly IContactBackupRepository _repository;
     private readonly IClientBackupService _backupService;
+    private readonly IAutomaticBackupService? _automaticBackupService;
 
     public SqliteClientBackupOrchestrator(
         IContactBackupRepository repository,
-        IClientBackupService backupService)
+        IClientBackupService backupService,
+        IAutomaticBackupService? automaticBackupService = null)
     {
         _repository = repository ?? throw new ArgumentNullException(nameof(repository));
         _backupService = backupService ?? throw new ArgumentNullException(nameof(backupService));
+        _automaticBackupService = automaticBackupService;
     }
 
-    public async Task RegenerateAsync(CancellationToken cancellationToken = default)
+    public async Task SaveAfterChangeAsync(CancellationToken cancellationToken = default)
     {
         var snapshots = await _repository.GetWorkspaceContactsAsync(cancellationToken);
         var clients = snapshots.Select(snapshot => new Client
@@ -44,5 +52,9 @@ internal sealed class SqliteClientBackupOrchestrator
         }).ToList();
 
         await _backupService.RegenerateAsync(clients, cancellationToken);
+        if (_automaticBackupService is not null)
+        {
+            await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+        }
     }
 }
