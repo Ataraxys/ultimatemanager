@@ -142,7 +142,7 @@ static async Task TestContactBackupOrchestrationPreservesRawTagsAsync()
             UpdatedAt = now
         });
 
-        const string rawTagsJson = " [ \\"legacy\\" , \\"legacy\\" ] ";
+        const string rawTagsJson = """ [ "legacy" , "legacy" ] """;
         await coordinator.ExecuteWriteAsync(connection => connection.ExecuteAsync(
             "UPDATE Clients SET TagsJson = ? WHERE Id = ?", rawTagsJson, contactId));
 
