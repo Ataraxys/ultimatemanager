@@ -29,24 +29,34 @@ internal static class ArchitectureBoundaryTests
 
         var domainFiles = EnumerateSourceFiles(Path.Combine(root, "src", "UltimateManager.Domain"));
         var applicationFiles = EnumerateSourceFiles(Path.Combine(root, "src", "UltimateManager.Application"));
+        var violations = FindSourceViolations(root, domainFiles.Concat(applicationFiles), ForbiddenSourceTokens);
         var infrastructureFiles = EnumerateSourceFiles(Path.Combine(root, "src", "UltimateManager.Infrastructure"));
-        var violations = domainFiles.Concat(applicationFiles).Concat(infrastructureFiles)
-            .SelectMany(path => File.ReadLines(path)
-                .Select((line, index) => new { Path = path, Line = index + 1, Text = line.Trim() })
-                .Where(item => !item.Text.StartsWith("//", StringComparison.Ordinal) &&
-                               ForbiddenSourceTokens.Any(token => item.Text.Contains(token, StringComparison.Ordinal)))
-                .Select(item => $"{Path.GetRelativePath(root, item.Path)}:{item.Line}: {item.Text}"))
-            .ToArray();
+        var infrastructureViolations = FindSourceViolations(
+            root,
+            infrastructureFiles,
+            ["using Microsoft.Maui", "using UltimateManager.Models", "using UltimateManager.Services"]);
 
-        if (violations.Length > 0)
+        if (violations.Length > 0 || infrastructureViolations.Length > 0)
         {
             throw new InvalidOperationException(
                 "Architecture layers contain forbidden outward dependencies:" +
-                Environment.NewLine + string.Join(Environment.NewLine, violations));
+                Environment.NewLine + string.Join(Environment.NewLine, violations.Concat(infrastructureViolations)));
         }
 
         return Task.CompletedTask;
     }
+
+
+    private static string[] FindSourceViolations(
+        string root,
+        IEnumerable<string> paths,
+        IReadOnlyCollection<string> forbiddenTokens) =>
+        paths.SelectMany(path => File.ReadLines(path)
+            .Select((line, index) => new { Path = path, Line = index + 1, Text = line.Trim() })
+            .Where(item => !item.Text.StartsWith("//", StringComparison.Ordinal) &&
+                           forbiddenTokens.Any(token => item.Text.Contains(token, StringComparison.Ordinal)))
+            .Select(item => $"{Path.GetRelativePath(root, item.Path)}:{item.Line}: {item.Text}"))
+            .ToArray();
 
     private static void AssertProjectHasNoForbiddenPackages(
         string projectPath,
