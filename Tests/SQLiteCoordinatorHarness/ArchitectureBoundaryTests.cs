@@ -74,7 +74,7 @@ internal static class ArchitectureBoundaryTests
             .ToArray();
         var unexpectedReferences = projectReferences
             .Where(reference => !allowedProjectReferenceSuffixes.Any(allowed =>
-                reference.Replace('\\\\', '/').EndsWith(allowed, StringComparison.OrdinalIgnoreCase)))
+                reference.Replace('\\', '/').EndsWith(allowed, StringComparison.OrdinalIgnoreCase)))
             .ToArray();
         if (unexpectedReferences.Length > 0 || projectReferences.Length != allowedProjectReferenceSuffixes.Count)
             throw new InvalidOperationException(
