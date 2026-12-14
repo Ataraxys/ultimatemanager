@@ -10,7 +10,7 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
 {
     private readonly EntityTemplate _template;
     private readonly IClientService _clientService;
-    private readonly IDynamicFormService _formService;
+    private readonly IClientDynamicFormService _formService;
     private readonly IAutomaticBackupService _backupService;
     private readonly ObservableCollection<SelectableClient> _allClients = [];
     private readonly ObservableCollection<SelectableClient> _visibleClients = [];
