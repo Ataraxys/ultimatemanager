@@ -2,6 +2,7 @@
 using UltimateManager.Services;
 using UltimateManager.Application.UseCases;
 using UltimateManager.Infrastructure.Persistence.Contacts;
+using UltimateManager.Infrastructure.Persistence.Meetings;
 using UltimateManager.ViewModels;
 using UltimateManager.Views;
 

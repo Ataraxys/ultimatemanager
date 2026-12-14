@@ -4,6 +4,7 @@ using System.IO.Compression;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
 using UltimateManager.Services;
+using UltimateManager.Infrastructure.Persistence.Meetings;
 
 raw.SetProvider(new SQLite3Provider_e_sqlite3());
 
@@ -3011,7 +3012,7 @@ static async Task TestMeetingCrudAndContactDetachAsync()
         await formService.GetTemplatesAsync();
         var clients = CreateClientService(coordinator, workspace, new ClientBackupStub());
         var client = await clients.CreateAsync(CreateClient("Agenda", "Contact"));
-        var meetings = new SqliteMeetingService(coordinator, workspace);
+        var meetings = new SqliteMeetingService(new SqliteMeetingRepository(coordinator, workspace));
         var start = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Unspecified);
         var linked = await meetings.SaveAsync(new Meeting
         {
@@ -3081,7 +3082,7 @@ static async Task TestMeetingsObjectLoadsExistingContactMeetingsAsync()
             ?? throw new InvalidOperationException("Le modèle sans agenda est introuvable.");
         await formService.CreateClientWithDraftAsync(client, draft, new Dictionary<Guid, string>());
 
-        var meetingService = new SqliteMeetingService(coordinator, workspace);
+        var meetingService = new SqliteMeetingService(new SqliteMeetingRepository(coordinator, workspace));
         var start = new DateTime(2026, 12, 1, 14, 0, 0, DateTimeKind.Unspecified);
         var meeting = await meetingService.SaveAsync(new Meeting
         {
