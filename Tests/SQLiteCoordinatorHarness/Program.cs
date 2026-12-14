@@ -3313,6 +3313,7 @@ static void Assert(bool condition, string message)
 [SQLite.Table("Workspaces")]
 sealed class LegacyWorkspace
 {
+    public LegacyWorkspace() { }
     [SQLite.PrimaryKey] public Guid Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
@@ -3321,6 +3322,7 @@ sealed class LegacyWorkspace
 [SQLite.Table("EntityTemplates")]
 sealed class LegacyEntityTemplate
 {
+    public LegacyEntityTemplate() { }
     [SQLite.PrimaryKey] public Guid Id { get; set; }
     [SQLite.Indexed] public Guid WorkspaceId { get; set; }
     public Guid? OwnerClientId { get; set; }
@@ -3333,6 +3335,7 @@ sealed class LegacyEntityTemplate
 [SQLite.Table("EntityRecords")]
 sealed class LegacyEntityRecord
 {
+    public LegacyEntityRecord() { }
     [SQLite.PrimaryKey] public Guid Id { get; set; }
     [SQLite.Indexed] public Guid WorkspaceId { get; set; }
     [SQLite.Indexed] public Guid TemplateId { get; set; }
@@ -3343,6 +3346,7 @@ sealed class LegacyEntityRecord
 
 sealed class LegacyTemplateMigrationResult
 {
+    public LegacyTemplateMigrationResult() { }
     public Guid? OwnerEntityId { get; set; }
     public string OwnerEntityType { get; set; } = string.Empty;
     public int IsReusable { get; set; }
