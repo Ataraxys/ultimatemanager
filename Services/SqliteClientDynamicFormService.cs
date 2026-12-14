@@ -20,9 +20,8 @@ public sealed class SqliteClientDynamicFormService : IClientDynamicFormService, 
         SqliteDynamicFormService generic,
         IWorkspaceContext workspaceContext,
         SqliteContactDynamicFormBootstrapper bootstrapper,
-        IContactDynamicFormRepository contactDynamicForms,
         CreateContactWithDraft createContactWithDraft,
-        IContactTemplateProvisioningRepository contactTemplateProvisioning,
+        EnsurePrivateContactTemplate ensurePrivateTemplate,
         SaveReusableContactTemplate saveReusableTemplate,
         ApplyReusableContactTemplate applyReusableTemplate)
     {
@@ -37,11 +36,31 @@ public sealed class SqliteClientDynamicFormService : IClientDynamicFormService, 
             generic.GetTemplateAsync,
             generic.GetTemplatesAsync,
             generic.GetRecordAsync,
-            contactDynamicForms,
             createContactWithDraft,
-            contactTemplateProvisioning,
+            ensurePrivateTemplate,
             saveReusableTemplate,
             applyReusableTemplate);
+    }
+
+    // Compatibility constructor retained for the regression harness and existing callers.
+    public SqliteClientDynamicFormService(
+        SqliteDynamicFormService generic,
+        IWorkspaceContext workspaceContext,
+        SqliteContactDynamicFormBootstrapper bootstrapper,
+        IContactDynamicFormRepository contactDynamicForms,
+        CreateContactWithDraft createContactWithDraft,
+        IContactTemplateProvisioningRepository contactTemplateProvisioning,
+        SaveReusableContactTemplate saveReusableTemplate,
+        ApplyReusableContactTemplate applyReusableTemplate)
+        : this(
+            generic,
+            workspaceContext,
+            bootstrapper,
+            createContactWithDraft,
+            new EnsurePrivateContactTemplate(workspaceContext, contactTemplateProvisioning, contactDynamicForms),
+            saveReusableTemplate,
+            applyReusableTemplate)
+    {
     }
 
     public ValueTask DisposeAsync() => _generic.DisposeAsync();

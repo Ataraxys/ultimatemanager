@@ -17,9 +17,8 @@ public sealed class SqliteClientDynamicFormOperations
     private readonly Func<Guid, CancellationToken, Task<TemplateDefinition?>> _getTemplate;
     private readonly Func<CancellationToken, Task<IReadOnlyList<TemplateDefinition>>> _getTemplates;
     private readonly Func<Guid, CancellationToken, Task<EntityRecordModel?>> _getRecord;
-    private readonly UltimateManager.Application.Abstractions.IContactDynamicFormRepository _contactDynamicForms;
     private readonly CreateContactWithDraft _createContactWithDraft;
-    private readonly UltimateManager.Application.Abstractions.IContactTemplateProvisioningRepository _contactTemplateProvisioning;
+    private readonly EnsurePrivateContactTemplate _ensurePrivateTemplate;
     private readonly SaveReusableContactTemplate _saveReusableTemplate;
     private readonly ApplyReusableContactTemplate _applyReusableTemplate;
 
@@ -31,9 +30,8 @@ public sealed class SqliteClientDynamicFormOperations
         Func<Guid, CancellationToken, Task<TemplateDefinition?>> getTemplate,
         Func<CancellationToken, Task<IReadOnlyList<TemplateDefinition>>> getTemplates,
         Func<Guid, CancellationToken, Task<EntityRecordModel?>> getRecord,
-        UltimateManager.Application.Abstractions.IContactDynamicFormRepository contactDynamicForms,
         CreateContactWithDraft createContactWithDraft,
-        UltimateManager.Application.Abstractions.IContactTemplateProvisioningRepository contactTemplateProvisioning,
+        EnsurePrivateContactTemplate ensurePrivateTemplate,
         SaveReusableContactTemplate saveReusableTemplate,
         ApplyReusableContactTemplate applyReusableTemplate)
     {
@@ -44,9 +42,8 @@ public sealed class SqliteClientDynamicFormOperations
         _getTemplate = getTemplate ?? throw new ArgumentNullException(nameof(getTemplate));
         _getTemplates = getTemplates ?? throw new ArgumentNullException(nameof(getTemplates));
         _getRecord = getRecord ?? throw new ArgumentNullException(nameof(getRecord));
-        _contactDynamicForms = contactDynamicForms ?? throw new ArgumentNullException(nameof(contactDynamicForms));
         _createContactWithDraft = createContactWithDraft ?? throw new ArgumentNullException(nameof(createContactWithDraft));
-        _contactTemplateProvisioning = contactTemplateProvisioning ?? throw new ArgumentNullException(nameof(contactTemplateProvisioning));
+        _ensurePrivateTemplate = ensurePrivateTemplate ?? throw new ArgumentNullException(nameof(ensurePrivateTemplate));
         _saveReusableTemplate = saveReusableTemplate ?? throw new ArgumentNullException(nameof(saveReusableTemplate));
         _applyReusableTemplate = applyReusableTemplate ?? throw new ArgumentNullException(nameof(applyReusableTemplate));
     }
@@ -81,7 +78,7 @@ public sealed class SqliteClientDynamicFormOperations
                     field.DisplayOrder,
                     field.OptionsJson)).ToList())).ToList());
 
-        var result = await _contactTemplateProvisioning.EnsurePrivateAsync(
+        var result = await _ensurePrivateTemplate.ExecuteAsync(
             _workspaceContext.WorkspaceId,
             externalEntityId,
             source?.Template.Id ?? Guid.Empty,
@@ -89,10 +86,7 @@ public sealed class SqliteClientDynamicFormOperations
             cancellationToken);
 
         if (!result.WasCreated)
-        {
-            await _contactDynamicForms.EnsureRecordTemplateExistsAsync(result.RecordId, cancellationToken);
             await _ensureMeetingsObject(result.TemplateId);
-        }
 
         return await _getTemplate(result.TemplateId, cancellationToken)
             ?? throw new InvalidOperationException(result.WasCreated
