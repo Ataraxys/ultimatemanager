@@ -1,7 +1,7 @@
 using SQLite;
 using UltimateManager.Domain.Enums;
 
-namespace UltimateManager.Infrastructure.Persistence;
+namespace UltimateManager.Infrastructure.Persistence.Models;
 
 [Table("EntityTemplates")]
 internal sealed class DynamicFormTemplateRow
