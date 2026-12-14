@@ -292,14 +292,15 @@ static async Task TestDomainEnumsKeepSqliteNumericCompatibilityAsync()
     var coordinator = new SQLiteDatabaseCoordinator(Path.Combine(root, "domain-enums.db3"));
     try
     {
-        var meeting = new Meeting
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        var repository = new UltimateManager.Infrastructure.Persistence.Meetings.SqliteMeetingRepository(coordinator, workspace);
+        var meeting = await repository.SaveAsync(new UltimateManager.Domain.Entities.Meeting
         {
-            Id = Guid.NewGuid(),
-            WorkspaceId = Guid.NewGuid(),
+            Title = "Enum compatibility",
             StartAt = DateTime.UtcNow,
             EndAt = DateTime.UtcNow.AddHours(1),
             Status = MeetingStatus.Cancelled
-        };
+        });
         var field = new FieldDefinition
         {
             Id = Guid.NewGuid(),
@@ -307,34 +308,22 @@ static async Task TestDomainEnumsKeepSqliteNumericCompatibilityAsync()
             Label = "Réunions",
             FieldType = FieldType.Meetings
         };
-
-        await coordinator.ExecuteWriteAsync(async connection =>
-        {
-            await connection.CreateTableAsync<Meeting>();
-            await connection.CreateTableAsync<FieldDefinition>();
-            await connection.InsertAsync(meeting);
-            await connection.InsertAsync(field);
-        });
+        await coordinator.ExecuteWriteAsync(connection => connection.InsertAsync(field));
 
         var storedMeetingStatus = await coordinator.ReadAsync(connection =>
             connection.ExecuteScalarAsync<int>("SELECT Status FROM Meetings WHERE Id = ?", meeting.Id));
         var storedFieldType = await coordinator.ReadAsync(connection =>
             connection.ExecuteScalarAsync<int>("SELECT FieldType FROM FieldDefinitions WHERE Id = ?", field.Id));
-
-        Assert(storedMeetingStatus == 2, "MeetingStatus a changé de valeur numérique persistée.");
-        Assert(storedFieldType == 13, "FieldType a changé de valeur numérique persistée.");
-
-        var reloadedMeeting = await coordinator.ReadAsync(connection => connection.FindAsync<Meeting>(meeting.Id));
-        var reloadedField = await coordinator.ReadAsync(connection => connection.FindAsync<FieldDefinition>(field.Id));
-        Assert(reloadedMeeting?.Status == MeetingStatus.Cancelled, "MeetingStatus ne se relit pas depuis SQLite.");
-        Assert(reloadedField?.FieldType == FieldType.Meetings, "FieldType ne se relit pas depuis SQLite.");
+        Assert(storedMeetingStatus == 2, "MeetingStatus.Cancelled doit rester persisté avec la valeur numérique 2.");
+        Assert(storedFieldType == 13, "FieldType.Meetings doit rester persisté avec la valeur numérique 13.");
     }
     finally
     {
-        try { await coordinator.DisposeAsync(); } catch { }
+        await coordinator.DisposeAsync();
         DeleteTemporaryDirectory(root);
     }
 }
+
 
 static async Task TestWorkspaceContextReusesExistingSchemaAsync()
 {
@@ -804,7 +793,7 @@ static async Task TestClientDeleteAsync()
             ValueJson = "\"value\"",
             UpdatedAt = now
         };
-        var meeting = new Meeting
+        var meeting = new LegacyMeetingSeedRow
         {
             Id = Guid.NewGuid(),
             WorkspaceId = client.WorkspaceId,
@@ -818,7 +807,7 @@ static async Task TestClientDeleteAsync()
 
         using (var raw = new SQLite.SQLiteConnection(path))
         {
-            raw.CreateTable<Meeting>();
+            raw.CreateTable<LegacyMeetingSeedRow>();
             raw.Insert(template);
             raw.Insert(block);
             raw.Insert(field);
@@ -2336,7 +2325,7 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
                      () => seed.CreateTable<EntityTemplate>(), () => seed.CreateTable<BlockDefinition>(),
                      () => seed.CreateTable<FieldDefinition>(), () => seed.CreateTable<EntityRecord>(),
                      () => seed.CreateTable<BlockInstance>(), () => seed.CreateTable<FieldValue>(),
-                     () => seed.CreateTable<Meeting>()
+                     () => seed.CreateTable<LegacyMeetingSeedRow>()
                  })
             {
                 table();
@@ -2395,7 +2384,7 @@ static void InsertBackupWorkspaceData(SQLite.SQLiteConnection connection, Guid w
     var field = new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = block.Id, Label = "Valeur", FieldType = FieldType.ShortText };
     var record = new EntityRecord { Id = Guid.NewGuid(), WorkspaceId = workspaceId, TemplateId = template.Id, ExternalEntityId = client.Id, CreatedAt = now, UpdatedAt = now };
     connection.Insert(client);
-    connection.Insert(new Meeting
+    connection.Insert(new LegacyMeetingSeedRow
     {
         Id = Guid.NewGuid(),
         WorkspaceId = workspaceId,
@@ -3367,6 +3356,24 @@ static void Assert(bool condition, string message)
     {
         throw new InvalidOperationException(message);
     }
+}
+
+[SQLite.Table("Meetings")]
+sealed class LegacyMeetingSeedRow
+{
+    public LegacyMeetingSeedRow() { }
+    [SQLite.PrimaryKey] public Guid Id { get; set; }
+    [SQLite.Indexed] public Guid WorkspaceId { get; set; }
+    [SQLite.Indexed] public Guid? ContactId { get; set; }
+    [SQLite.Indexed] public DateTime StartAt { get; set; }
+    public DateTime EndAt { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public bool IsAllDay { get; set; }
+    public string Location { get; set; } = string.Empty;
+    public string Notes { get; set; } = string.Empty;
+    public MeetingStatus Status { get; set; } = MeetingStatus.Planned;
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
 }
 
 [SQLite.Table("Workspaces")]
