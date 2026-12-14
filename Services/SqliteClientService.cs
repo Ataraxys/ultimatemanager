@@ -14,12 +14,14 @@ public sealed class SqliteClientService : IClientService
         ISqliteDatabase database,
         IWorkspaceContext workspaceContext,
         IContactRepository contactRepository,
+        IContactDeletionRepository contactDeletionRepository,
+        IContactBackupRepository contactBackupRepository,
         IClientBackupService backupService)
     {
         _initializer = new SqliteClientPersistenceInitializer(database, workspaceContext);
         _repository = new SqliteClientRepository(contactRepository);
-        _deletionService = new SqliteClientDeletionService(database, workspaceContext);
-        _backupOrchestrator = new SqliteClientBackupOrchestrator(database, workspaceContext, backupService);
+        _deletionService = new SqliteClientDeletionService(contactDeletionRepository);
+        _backupOrchestrator = new SqliteClientBackupOrchestrator(contactBackupRepository, backupService);
     }
 
     public async Task<IReadOnlyList<Client>> GetAllAsync(CancellationToken cancellationToken = default)
