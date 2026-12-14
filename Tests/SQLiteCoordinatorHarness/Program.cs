@@ -1377,11 +1377,7 @@ static async Task TestClientDetailsMapLocationSavesToClientAsync()
         formService = new SqliteClientDynamicFormService(coordinator, workspace);
         var clientService = new SqliteClientService(new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactSchemaInitializer(coordinator, workspace),  new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactRepository(coordinator, workspace), new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactDeletionRepository(coordinator, workspace), new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactBackupRepository(coordinator, workspace), new ClientBackupStub());
         var serializer = new DynamicFieldValueSerializer();
-        var detailsPersistenceService = new SqliteClientDetailsPersistenceService(
-            coordinator,
-            workspace,
-            new ClientBackupStub(),
-            new AutomaticBackupStub());
+        var detailsPersistenceService = CreateClientDetailsPersistenceService(coordinator, workspace, new ClientBackupStub(), new AutomaticBackupStub());
         var client = CreateClient("Client", "Carte");
         client.Address = "Ancienne adresse";
         client.Latitude = 48.1;
@@ -1550,7 +1546,7 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
         var serializer = new DynamicFieldValueSerializer();
         var backup = new ClientBackupStub();
         var automaticBackup = new AutomaticBackupStub();
-        var detailsPersistence = new SqliteClientDetailsPersistenceService(coordinator, workspace, backup, automaticBackup);
+        var detailsPersistence = CreateClientDetailsPersistenceService(coordinator, workspace, backup, automaticBackup);
         var client = CreateClient("Client", "Informations");
         await clientService.CreateAsync(client);
 
@@ -1712,8 +1708,7 @@ static async Task TestClientDetailsCommentTestReopenAsync()
         var clientService = new SqliteClientService(new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactSchemaInitializer(coordinator, workspace),  new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactRepository(coordinator, workspace), new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactDeletionRepository(coordinator, workspace), new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactBackupRepository(coordinator, workspace), new ClientBackupStub());
         var serializer = new DynamicFieldValueSerializer();
         var automaticBackup = new AutomaticBackupStub();
-        var detailsPersistence = new SqliteClientDetailsPersistenceService(
-            coordinator, workspace, new ClientBackupStub(), automaticBackup);
+        var detailsPersistence = CreateClientDetailsPersistenceService(coordinator, workspace, new ClientBackupStub(), automaticBackup);
         var client = CreateClient("Client", "Commentaire");
         await clientService.CreateAsync(client);
 
@@ -1809,7 +1804,7 @@ static async Task TestClientAddedBlockFieldsSaveAndReopenAsync()
         var serializer = new DynamicFieldValueSerializer();
         var backup = new ClientBackupStub();
         var automaticBackup = new AutomaticBackupStub();
-        var detailsPersistence = new SqliteClientDetailsPersistenceService(coordinator, workspace, backup, automaticBackup);
+        var detailsPersistence = CreateClientDetailsPersistenceService(coordinator, workspace, backup, automaticBackup);
         var client = CreateClient("Client", "Blocs");
         await clientService.CreateAsync(client);
 
@@ -3405,6 +3400,19 @@ static async Task TestSaveAndReloadAfterRestartAsync()
         FileSystem.AppDataDirectory = previous;
         DeleteTemporaryDirectory(root);
     }
+}
+
+static SqliteClientDetailsPersistenceService CreateClientDetailsPersistenceService(
+    ISqliteDatabase database,
+    IWorkspaceContext workspace,
+    IClientBackupService backup,
+    IAutomaticBackupService automaticBackup)
+{
+    var contactDetailsRepository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactDetailsRepository(database, workspace);
+    var backupRepository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactBackupRepository(database, workspace);
+    var useCase = new UltimateManager.Application.UseCases.SaveContactDetails(contactDetailsRepository, workspace);
+    var orchestrator = new SqliteClientBackupOrchestrator(backupRepository, backup, automaticBackup);
+    return new SqliteClientDetailsPersistenceService(useCase, orchestrator);
 }
 
 static async Task WithClientServiceAsync(Func<string, SqliteClientService, ClientBackupStub, Task> test)
