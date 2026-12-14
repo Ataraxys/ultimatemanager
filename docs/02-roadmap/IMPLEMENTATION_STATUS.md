@@ -118,6 +118,7 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 | Tests de régression Contacts, fiches, agenda et templates | Présent dans le harness; scénario d’édition Contact couvre rollback transactionnel et valeurs dynamiques, exécution à confirmer |
 | Migration de l’ancien propriétaire de template | Présent, test dédié |
 | Tests du runner SQLite (idempotence, historique, rollback) | Scénarios ajoutés au harness; exécution non confirmée |
+| Garde-fou de frontières Domain/Application | Test 76 ajouté au harness; vérifie l'absence de références aux packages SQLite/MAUI et de dépendances de code vers les modèles/services de présentation; exécution non confirmée |
 | Test d’adoption du schéma Dynamic Forms legacy | Scénario ajouté au harness; exécution non confirmée |
 | Test de migration du schéma Workspace historique | Scénario ajouté au harness; exécution non confirmée |
 | Tests unitaires via framework standard | À faire |
@@ -158,11 +159,11 @@ Le chat est prévu comme un module avec historique durable, pagination, auteur, 
 
 ## Ordre de travail retenu
 
-1. Terminer l’audit des dépendances métier et des responsabilités SQLite.
+1. Terminer l’audit des dépendances métier et des responsabilités SQLite; un garde-fou automatique Domain/Application vient d’être ajouté au harness.
 2. Étendre les tests de migration depuis plusieurs générations de schémas historiques et valider le bootstrap complet.
-3. Continuer l’extraction de SqliteClientDynamicFormOperations et des modèles SQLite historiques, puis valider le cycle complet de migrations sur bases historiques.
+3. Extraire les opérations Contacts de Dynamic Forms vers des ports Application et des adaptateurs Infrastructure sans faire remonter les modèles MAUI/SQLite dans les contrats.
 4. Déplacer les modèles de persistance puis les adaptateurs SQLite métier vers Infrastructure; le coordinateur, le contexte local Workspace et le bootstrap du schéma Contacts sont extraits; les ports de contexte et de sélection sont dans Application.
-5. Introduire les ports et cas d’utilisation Application, puis migrer les ViewModels.
+5. Introduire les cas d’utilisation Application, puis migrer les ViewModels.
 6. Extraire Presentation et clarifier la composition MAUI.
 7. Vérifier les builds et les parcours sur Android.
 8. Concevoir Groups comme module métier indépendant, avec relations Workspace et règles d’appartenance explicites.
