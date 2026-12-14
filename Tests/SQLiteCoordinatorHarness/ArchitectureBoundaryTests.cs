@@ -19,10 +19,12 @@ internal static class ArchitectureBoundaryTests
         var root = FindRepositoryRoot();
         AssertProjectHasNoForbiddenPackages(
             Path.Combine(root, "src", "UltimateManager.Domain", "UltimateManager.Domain.csproj"),
-            "Domain");
+            "Domain",
+            []);
         AssertProjectHasNoForbiddenPackages(
             Path.Combine(root, "src", "UltimateManager.Application", "UltimateManager.Application.csproj"),
-            "Application");
+            "Application",
+            ["UltimateManager.Domain.csproj"]);
 
         var domainFiles = EnumerateSourceFiles(Path.Combine(root, "src", "UltimateManager.Domain"));
         var applicationFiles = EnumerateSourceFiles(Path.Combine(root, "src", "UltimateManager.Application"));
@@ -44,7 +46,10 @@ internal static class ArchitectureBoundaryTests
         return Task.CompletedTask;
     }
 
-    private static void AssertProjectHasNoForbiddenPackages(string projectPath, string layer)
+    private static void AssertProjectHasNoForbiddenPackages(
+        string projectPath,
+        string layer,
+        IReadOnlyCollection<string> allowedProjectReferenceSuffixes)
     {
         if (!File.Exists(projectPath))
             throw new FileNotFoundException($"Le projet {layer} est introuvable.", projectPath);
@@ -63,6 +68,17 @@ internal static class ArchitectureBoundaryTests
         if (forbidden.Length > 0)
             throw new InvalidOperationException(
                 $"{layer} references forbidden packages: {string.Join(", ", forbidden)}.");
+
+        var projectReferences = document.Descendants("ProjectReference")
+            .Select(element => (string?)element.Attribute("Include") ?? string.Empty)
+            .ToArray();
+        var unexpectedReferences = projectReferences
+            .Where(reference => !allowedProjectReferenceSuffixes.Any(allowed =>
+                reference.Replace('\\\\', '/').EndsWith(allowed, StringComparison.OrdinalIgnoreCase)))
+            .ToArray();
+        if (unexpectedReferences.Length > 0 || projectReferences.Length != allowedProjectReferenceSuffixes.Count)
+            throw new InvalidOperationException(
+                $"{layer} has an invalid project dependency graph: {string.Join(", ", projectReferences)}.");
     }
 
     private static IEnumerable<string> EnumerateSourceFiles(string directory) =>
