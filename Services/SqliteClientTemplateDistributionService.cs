@@ -1,6 +1,7 @@
 using System.Text.Json;
 using SQLite;
 using UltimateManager.Domain.ValueObjects;
+using UltimateManager.Application.Abstractions;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
 
@@ -17,19 +18,22 @@ internal sealed class SqliteClientTemplateDistributionService
     private readonly Func<CancellationToken, Task> _ensureInitialized;
     private readonly Func<CancellationToken, Task> _ensureClientTable;
     private readonly Func<Guid, CancellationToken, Task<TemplateDefinition?>> _getTemplate;
+    private readonly IContactTemplateRepository _contactTemplates;
 
     public SqliteClientTemplateDistributionService(
         ISqliteDatabase database,
         IWorkspaceContext workspaceContext,
         Func<CancellationToken, Task> ensureInitialized,
         Func<CancellationToken, Task> ensureClientTable,
-        Func<Guid, CancellationToken, Task<TemplateDefinition?>> getTemplate)
+        Func<Guid, CancellationToken, Task<TemplateDefinition?>> getTemplate,
+        IContactTemplateRepository contactTemplates)
     {
         _database = database;
         _workspaceContext = workspaceContext;
         _ensureInitialized = ensureInitialized;
         _ensureClientTable = ensureClientTable;
         _getTemplate = getTemplate;
+        _contactTemplates = contactTemplates ?? throw new ArgumentNullException(nameof(contactTemplates));
     }
 
     internal async Task<TemplateDefinition> SaveClientTemplateAsync(
@@ -50,48 +54,20 @@ internal sealed class SqliteClientTemplateDistributionService
                 throw new InvalidOperationException("Seule la structure privée d’un contact peut être sauvegardée comme modèle.");
             }
     
-            var now = DateTime.UtcNow;
-            var reusable = new EntityTemplate
-            {
-                Id = Guid.NewGuid(),
-                WorkspaceId = _workspaceContext.WorkspaceId,
-                OwnerEntityId = null,
-                OwnerEntityType = string.Empty,
-                IsReusable = true,
-                Name = name.Trim(),
-                EntityType = source.Template.EntityType,
-                CreatedAt = now,
-                UpdatedAt = now
-            };
-            await _database.ExecuteTransactionAsync(connection =>
-            {
-                connection.Insert(reusable);
-                foreach (var sourceBlock in source.Blocks)
-                {
-                    var block = new BlockDefinition
-                    {
-                        Id = Guid.NewGuid(),
-                        TemplateId = reusable.Id,
-                        Name = sourceBlock.Block.Name,
-                        DisplayOrder = sourceBlock.Block.DisplayOrder
-                    };
-                    connection.Insert(block);
-                    foreach (var sourceField in sourceBlock.Fields)
-                    {
-                        connection.Insert(new FieldDefinition
-                        {
-                            Id = Guid.NewGuid(),
-                            BlockDefinitionId = block.Id,
-                            Label = sourceField.Label,
-                            FieldType = sourceField.FieldType,
-                            DisplayOrder = sourceField.DisplayOrder,
-                            OptionsJson = sourceField.OptionsJson
-                        });
-                    }
-                }
-            }, cancellationToken);
-    
-            return await _getTemplate(reusable.Id, cancellationToken)
+            var snapshot = new ReusableContactTemplateDefinition(
+                source.Template.EntityType,
+                source.Blocks.Select(block => new ReusableContactTemplateBlock(
+                    block.Block.Name,
+                    block.Block.DisplayOrder,
+                    block.Fields.Select(field => new ReusableContactTemplateField(
+                        field.Label,
+                        (UltimateManager.Domain.Enums.FieldType)(int)field.FieldType,
+                        field.DisplayOrder,
+                        field.OptionsJson)).ToList())).ToList());
+            var reusableId = await _contactTemplates.SaveReusableAsync(
+                _workspaceContext.WorkspaceId, name, snapshot, cancellationToken);
+
+            return await _getTemplate(reusableId, cancellationToken)
                 ?? throw new InvalidOperationException("Le modèle sauvegardé est introuvable.");
         }
     
