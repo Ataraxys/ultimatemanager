@@ -21,6 +21,7 @@
 | Port Application IContactTemplateRepository et DTO de template réutilisable | Présents; sauvegarde d’un modèle privé sous forme réutilisable via contrat sans MAUI/SQLite |
 | Port Application IContactTemplateDistributionRepository | Présent; propagation d’un snapshot de modèle vers tous ou une sélection de Contacts sans exposer SQLite/MAUI |
 | Port Application IContactTemplateProvisioningRepository | Présent; garantit le template privé et le premier record d’un Contact sans exposer SQLite/MAUI |
+| Cas d’utilisation Application SaveReusableContactTemplate et ApplyReusableContactTemplate | Présents; validation du Workspace, de la propriété privée/réutilisable et orchestration de la sauvegarde/propagation sans modèles MAUI |
 | Modèle de ligne SQLite ContactRow sur la table historique Clients | Présent; colonnes historiques conservées |
 | Adaptateur Infrastructure SqliteContactRepository | Présent pour lectures, création, modification et recherche |
 | Adaptateur Infrastructure SqliteContactDeletionRepository | Présent; suppression transactionnelle du contact, rendez-vous liés et données dynamiques possédées |
@@ -88,7 +89,7 @@ Le modèle et la table portent encore le nom historique `Client`. Le renommage v
 | Persistance des records séparée de la façade du moteur | Présent |
 | Mutations de structure séparées | Présent pour les blocs/champs; transactions, isolation Workspace, protection des templates système, nettoyage des valeurs et conversion de types sont dans Infrastructure; modèles de blocs réutilisables également déplacés dans Infrastructure |
 | Initialisation générique séparée de l’initialisation Contacts | Présent; les responsabilités métier restent séparées, le schéma est piloté par le catalogue global |
-| Opérations Contacts séparées du moteur générique | Partiel; façade MAUI injecte les cinq ports Application et le bootstrapper Infrastructure; aucun repository SQLite n’est construit par la façade, mais l’orchestration de provisionnement, draft et propagation reste dans MAUI |
+| Opérations Contacts séparées du moteur générique | Partiel; façade MAUI injecte les ports Application et le bootstrapper Infrastructure; provisionnement et création de draft restent orchestrés dans MAUI, tandis que sauvegarde et propagation des modèles réutilisables passent désormais par des cas d’utilisation Application |
 | Propriété de template générique `OwnerEntityId/OwnerEntityType` | Présent |
 | Migration de l’ancien `OwnerClientId` vers la propriété générique | Présent et couverte par test |
 | Versionnement des templates et des structures | À faire |
@@ -130,7 +131,7 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 |---|---|
 | Harness SQLite exécutable sous .NET 10 | Présent |
 | Tests de concurrence, rollback et isolation | Présent dans le harness |
-| Tests de régression Contacts, fiches, agenda et templates | 76 PASS, 0 FAIL, 2 NOT_TESTED sur le HEAD `b1590da` (workflow #1015); scénarios de suppression, rollback, création, concurrence et propagation validés |
+| Tests de régression Contacts, fiches, agenda et templates | 84 PASS, 0 FAIL, 2 NOT_TESTED sur le commit `3a0927e` (workflow #49377622703); scénarios de suppression, rollback, création, concurrence, isolation Workspace et propagation validés |
 | Migration de l’ancien propriétaire de template | Présent, test dédié |
 | Tests du runner SQLite (idempotence, historique, rollback) | Exécutés sur le HEAD `b97b0e2`; idempotence, historique contigu, versions inconnues et atomicité validés |
 | Garde-fou de frontières architecturales | Test 76 PASS sur `6d1e652`; dépendances Domain/Application/Infrastructure et absence de fuites MAUI/présentation vérifiées |
