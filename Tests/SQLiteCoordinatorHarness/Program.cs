@@ -297,17 +297,16 @@ static async Task TestWorkspaceContextReusesExistingSchemaAsync()
     try
     {
         var existingId = Guid.NewGuid();
-        var legacyWorkspace = new Workspace
+        var legacyWorkspace = new LegacyWorkspace
         {
             Id = existingId,
             Name = "Workspace historique",
-            DefaultTemplateId = Guid.Empty,
             CreatedAt = DateTime.UtcNow
         };
 
         await coordinator.ExecuteWriteAsync(async connection =>
         {
-            await connection.CreateTableAsync<Workspace>();
+            await connection.CreateTableAsync<LegacyWorkspace>();
             await connection.InsertAsync(legacyWorkspace);
         });
 
@@ -324,6 +323,11 @@ static async Task TestWorkspaceContextReusesExistingSchemaAsync()
             connection.FindAsync<Workspace>(existingId));
         Assert(persisted?.Name == "Workspace historique",
             "La ligne historique du Workspace a été modifiée ou perdue.");
+        var columns = await coordinator.ReadAsync(connection => connection.GetTableInfoAsync("Workspaces"));
+        var migrationVersion = await coordinator.ReadAsync(connection =>
+            connection.ExecuteScalarAsync<int>("SELECT MAX(Version) FROM SchemaMigrations"));
+        Assert(columns.Any(column => column.Name == "DefaultTemplateId") && migrationVersion == 3,
+            "La colonne DefaultTemplateId doit être ajoutée par la migration Workspace versionnée.");
     }
     finally
     {
@@ -3304,6 +3308,14 @@ static void Assert(bool condition, string message)
     {
         throw new InvalidOperationException(message);
     }
+}
+
+[SQLite.Table("Workspaces")]
+sealed class LegacyWorkspace
+{
+    [SQLite.PrimaryKey] public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; }
 }
 
 [SQLite.Table("EntityTemplates")]
