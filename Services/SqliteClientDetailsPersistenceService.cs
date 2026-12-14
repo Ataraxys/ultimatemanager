@@ -1,19 +1,31 @@
-using SQLite;
+using UltimateManager.Application.Abstractions;
+using UltimateManager.Infrastructure.Persistence.Contacts;
 using UltimateManager.Models;
-using UltimateManager.Models.DynamicForms;
 
 namespace UltimateManager.Services;
 
-public sealed class SqliteClientDetailsPersistenceService(
-    ISqliteDatabase database,
-    IWorkspaceContext workspaceContext,
-    IClientBackupService clientBackupService,
-    IAutomaticBackupService automaticBackupService) : IClientDetailsPersistenceService
+/// <summary>
+/// MAUI orchestration facade. Transactional persistence is delegated to Infrastructure;
+/// backup generation remains an application-level side effect.
+/// </summary>
+public sealed class SqliteClientDetailsPersistenceService : IClientDetailsPersistenceService
 {
-    private readonly ISqliteDatabase _database = database;
-    private readonly IWorkspaceContext _workspaceContext = workspaceContext;
-    private readonly IClientBackupService _clientBackupService = clientBackupService;
-    private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
+    private readonly IContactDetailsRepository _detailsRepository;
+    private readonly SqliteClientRepository _clientRepository;
+    private readonly IClientBackupService _clientBackupService;
+    private readonly IAutomaticBackupService _automaticBackupService;
+
+    public SqliteClientDetailsPersistenceService(
+        ISqliteDatabase database,
+        IWorkspaceContext workspaceContext,
+        IClientBackupService clientBackupService,
+        IAutomaticBackupService automaticBackupService)
+    {
+        _detailsRepository = new SqliteContactDetailsRepository(database, workspaceContext);
+        _clientRepository = new SqliteClientRepository(database, workspaceContext);
+        _clientBackupService = clientBackupService ?? throw new ArgumentNullException(nameof(clientBackupService));
+        _automaticBackupService = automaticBackupService ?? throw new ArgumentNullException(nameof(automaticBackupService));
+    }
 
     public async Task SaveAsync(
         Client client,
@@ -23,87 +35,34 @@ public sealed class SqliteClientDetailsPersistenceService(
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(fieldValues);
-        if (client.Id == Guid.Empty || recordId == Guid.Empty)
-        {
-            throw new ArgumentException("L’identifiant du client et de sa fiche sont requis.");
-        }
 
-        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
-        await _database.InitializeAsync(cancellationToken);
-        await _database.ExecuteTransactionAsync(connection =>
-        {
-            var existingClient = connection.Find<Client>(client.Id);
-            if (existingClient is null || existingClient.WorkspaceId != _workspaceContext.WorkspaceId)
-            {
-                throw new InvalidOperationException("Le client n’existe pas dans l’espace de travail actif.");
-            }
+        var savedContact = await _detailsRepository.SaveAsync(
+            SqliteClientRepository.Map(client), recordId, fieldValues, cancellationToken);
+        var savedClient = SqliteClientRepository.Map(savedContact);
+        CopyValues(savedClient, client);
 
-            var record = connection.Find<EntityRecord>(recordId);
-            if (record is null ||
-                record.WorkspaceId != _workspaceContext.WorkspaceId ||
-                record.ExternalEntityId != client.Id)
-            {
-                throw new InvalidOperationException("La fiche dynamique n’appartient pas au client et à l’espace actifs.");
-            }
-
-            client.WorkspaceId = existingClient.WorkspaceId;
-            client.CreatedAt = existingClient.CreatedAt;
-            client.UpdatedAt = DateTime.UtcNow;
-            if (connection.Update(client) != 1)
-            {
-                throw new InvalidOperationException("La mise à jour du client n’a modifié aucune ligne SQLite.");
-            }
-
-            foreach (var (fieldDefinitionId, valueJson) in fieldValues)
-            {
-                var field = connection.Find<FieldDefinition>(fieldDefinitionId);
-                var block = field is null ? null : connection.Find<BlockDefinition>(field.BlockDefinitionId);
-                var template = block is null ? null : connection.Find<EntityTemplate>(block.TemplateId);
-                if (template is null ||
-                    template.WorkspaceId != _workspaceContext.WorkspaceId ||
-                    template.Id != record.TemplateId)
-                {
-                    throw new InvalidOperationException("La fiche ou l’un de ses champs n’existe pas dans l’espace actif.");
-                }
-
-                var existingValue = connection.Table<FieldValue>()
-                    .Where(item => item.EntityRecordId == recordId && item.FieldDefinitionId == fieldDefinitionId)
-                    .FirstOrDefault();
-                if (existingValue is null)
-                {
-                    connection.Insert(new FieldValue
-                    {
-                        Id = Guid.NewGuid(),
-                        EntityRecordId = recordId,
-                        FieldDefinitionId = fieldDefinitionId,
-                        ValueJson = valueJson,
-                        UpdatedAt = DateTime.UtcNow
-                    });
-                }
-                else
-                {
-                    var updated = connection.Execute(
-                        "UPDATE FieldValues SET ValueJson = ?, UpdatedAt = ? WHERE Id = ? AND EntityRecordId = ? AND FieldDefinitionId = ?",
-                        valueJson,
-                        DateTime.UtcNow,
-                        existingValue.Id,
-                        recordId,
-                        fieldDefinitionId);
-                    if (updated != 1)
-                    {
-                        throw new InvalidOperationException("La mise à jour de la valeur du champ n’a modifié aucune ligne SQLite.");
-                    }
-                }
-            }
-
-            record.UpdatedAt = DateTime.UtcNow;
-            connection.Update(record);
-        }, cancellationToken);
-
-        var workspaceClients = await _database.ReadAsync(connection => connection.Table<Client>()
-            .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
-            .ToListAsync(), cancellationToken);
+        var workspaceClients = await _clientRepository.GetAllAsync(cancellationToken);
         await _clientBackupService.RegenerateAsync(workspaceClients, cancellationToken);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
+
+    private static void CopyValues(Client source, Client target)
+    {
+        target.WorkspaceId = source.WorkspaceId;
+        target.Identity = source.Identity;
+        target.FirstName = source.FirstName;
+        target.LastName = source.LastName;
+        target.TagsJson = source.TagsJson;
+        target.PhoneNumber = source.PhoneNumber;
+        target.Email = source.Email;
+        target.Address = source.Address;
+        target.PostalCode = source.PostalCode;
+        target.City = source.City;
+        target.Country = source.Country;
+        target.Latitude = source.Latitude;
+        target.Longitude = source.Longitude;
+        target.Comment = source.Comment;
+        target.CreatedAt = source.CreatedAt;
+        target.UpdatedAt = source.UpdatedAt;
     }
 }
