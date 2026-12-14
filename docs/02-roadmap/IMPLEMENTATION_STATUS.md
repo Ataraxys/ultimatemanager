@@ -59,7 +59,7 @@ Les trois projets de couches existent. Domain contient les Value Objects et les 
 | Initialisation du schéma Contacts isolée | Présent dans Infrastructure; migration initiale Contacts versionnée et transactionnelle |
 | Repository Contacts isolé (CRUD/recherche et filtrage Workspace) | Adaptateur SQLite déplacé dans Infrastructure; façade Client de compatibilité dans MAUI |
 | Suppression Contacts isolée et transactionnelle | Adaptateur déplacé dans Infrastructure; façade de compatibilité MAUI conservée |
-| Orchestration de sauvegarde Contacts isolée | Présente dans MAUI comme orchestration; lecture SQLite déplacée dans Infrastructure, mapping legacy conservé |
+| Orchestration de sauvegarde Contacts isolée | Présente dans MAUI derrière IClientBackupOrchestrator; CRUD et sauvegarde des fiches dynamiques partagent le même snapshot lossless Infrastructure, la régénération JSON et la sauvegarde automatique suivent désormais le même chemin |
 | Lecture des rendez-vous dans la sauvegarde complète | Passe par IMeetingRepository; le format JSON `meetings.json` et son DTO MAUI restent compatibles |
 | Modèles métier et modèles SQLite séparés | Partiel; Contact/ContactRow et Meeting/MeetingRow séparés, Client historique reste à migrer |
 | WorkspaceId sur Client et filtrage des opérations principales | Présent |
@@ -117,7 +117,7 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 | Migration versionnée du schéma Meetings | Présent en V5; table historique conservée via `MeetingRow` |
 | Clés étrangères explicites et contraintes d’intégrité | À faire |
 | Suppression logique et métadonnées de synchronisation | À faire |
-| Sauvegarde JSON historique des contacts | Présent |
+| Sauvegarde JSON historique des contacts | Présent; les snapshots préservent TagsJson brut et les mutations Contacts (création, modification, suppression, détails) utilisent l’orchestration commune |
 | Archive de sauvegarde complète | Présent |
 | Restauration complète sûre et réversible | Bloqué/désactivé; le parcours refuse actuellement la restauration sans modifier la base |
 | Synchronisation locale/distante | À faire |
