@@ -1,24 +1,24 @@
 using UltimateManager.Application.Abstractions;
+using UltimateManager.Infrastructure.Persistence.Contacts;
 using UltimateManager.Models;
 
 namespace UltimateManager.Services;
 
 public sealed class SqliteClientService : IClientService
 {
-    private readonly SqliteClientPersistenceInitializer _initializer;
+    private readonly SqliteContactSchemaInitializer _initializer;
     private readonly SqliteClientRepository _repository;
     private readonly SqliteClientDeletionService _deletionService;
     private readonly SqliteClientBackupOrchestrator _backupOrchestrator;
 
     public SqliteClientService(
-        ISqliteDatabase database,
-        IWorkspaceContext workspaceContext,
+        SqliteContactSchemaInitializer initializer,
         IContactRepository contactRepository,
         IContactDeletionRepository contactDeletionRepository,
         IContactBackupRepository contactBackupRepository,
         IClientBackupService backupService)
     {
-        _initializer = new SqliteClientPersistenceInitializer(database, workspaceContext);
+        _initializer = initializer ?? throw new ArgumentNullException(nameof(initializer));
         _repository = new SqliteClientRepository(contactRepository);
         _deletionService = new SqliteClientDeletionService(contactDeletionRepository);
         _backupOrchestrator = new SqliteClientBackupOrchestrator(contactBackupRepository, backupService);
