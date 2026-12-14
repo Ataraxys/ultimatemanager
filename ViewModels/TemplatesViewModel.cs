@@ -66,7 +66,7 @@ public partial class TemplatesViewModel(IClientDynamicFormService formService, I
     public async Task<int> ApplyTemplateToAllClientsAsync(EntityTemplate template, CancellationToken cancellationToken = default)
     {
         if (IsBusy) return 0;
-        if (template.OwnerClientId is not null)
+        if (template.OwnerEntityId is not null || (!template.IsReusable && !template.IsSystem))
             throw new InvalidOperationException("Un modèle privé ne peut pas être propagé.");
         try
         {
