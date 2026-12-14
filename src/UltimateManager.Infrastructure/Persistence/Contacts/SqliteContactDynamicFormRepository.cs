@@ -1,4 +1,5 @@
 using UltimateManager.Application.Abstractions;
+using UltimateManager.Infrastructure.Persistence;
 using UltimateManager.Infrastructure.Persistence.DynamicForms.Rows;
 
 namespace UltimateManager.Infrastructure.Persistence.Contacts;
