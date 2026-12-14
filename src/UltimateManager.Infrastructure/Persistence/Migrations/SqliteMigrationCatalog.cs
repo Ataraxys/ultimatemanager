@@ -19,7 +19,8 @@ public static class SqliteMigrationCatalog
             new InitialContactSchemaMigration(workspaceContext),
             new DynamicFormsSchemaMigration(),
             new WorkspaceSchemaMigration(),
-            new LegacyContactTemplateOwnershipMigration()
+            new LegacyContactTemplateOwnershipMigration(),
+            new MeetingSchemaMigration()
         ];
     }
 }
