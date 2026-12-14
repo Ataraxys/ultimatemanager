@@ -1,6 +1,6 @@
 using System.Text.Json;
 using UltimateManager.Application.Abstractions;
-using UltimateManager.Domain.Entities;
+using Contact = UltimateManager.Domain.Entities.Contact;
 using UltimateManager.Infrastructure.Persistence.Contacts;
 using UltimateManager.Models;
 
