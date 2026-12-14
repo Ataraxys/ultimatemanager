@@ -3376,6 +3376,24 @@ sealed class LegacyMeetingSeedRow
     public DateTime UpdatedAt { get; set; }
 }
 
+[SQLite.Table("Meetings")]
+sealed class LegacyMeetingSeedRow
+{
+    public LegacyMeetingSeedRow() { }
+    [SQLite.PrimaryKey] public Guid Id { get; set; }
+    [SQLite.Indexed] public Guid WorkspaceId { get; set; }
+    [SQLite.Indexed] public Guid? ContactId { get; set; }
+    [SQLite.Indexed] public DateTime StartAt { get; set; }
+    public DateTime EndAt { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public bool IsAllDay { get; set; }
+    public string Location { get; set; } = string.Empty;
+    public string Notes { get; set; } = string.Empty;
+    public MeetingStatus Status { get; set; } = MeetingStatus.Planned;
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}
+
 [SQLite.Table("Workspaces")]
 sealed class LegacyWorkspace
 {
