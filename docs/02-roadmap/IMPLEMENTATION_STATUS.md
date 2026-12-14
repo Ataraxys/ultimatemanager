@@ -115,7 +115,7 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 |---|---|
 | Harness SQLite exécutable sous .NET 10 | Présent |
 | Tests de concurrence, rollback et isolation | Présent dans le harness |
-| Tests de régression Contacts, fiches, agenda et templates | Présent dans le harness |
+| Tests de régression Contacts, fiches, agenda et templates | Présent dans le harness; scénario d’édition Contact couvre rollback transactionnel et valeurs dynamiques, exécution à confirmer |
 | Migration de l’ancien propriétaire de template | Présent, test dédié |
 | Tests du runner SQLite (idempotence, historique, rollback) | Scénarios ajoutés au harness; exécution non confirmée |
 | Test d’adoption du schéma Dynamic Forms legacy | Scénario ajouté au harness; exécution non confirmée |
@@ -160,7 +160,7 @@ Le chat est prévu comme un module avec historique durable, pagination, auteur, 
 
 1. Terminer l’audit des dépendances métier et des responsabilités SQLite.
 2. Étendre les tests de migration depuis plusieurs générations de schémas historiques et valider le bootstrap complet.
-3. Extraire les autres accès SQLite directs de CompleteBackupService et des services Contacts, puis valider le cycle complet de migrations sur bases historiques.
+3. Continuer l’extraction de SqliteClientDynamicFormOperations et des modèles SQLite historiques, puis valider le cycle complet de migrations sur bases historiques.
 4. Déplacer les modèles de persistance puis les adaptateurs SQLite métier vers Infrastructure; le coordinateur, le contexte local Workspace et le bootstrap du schéma Contacts sont extraits; les ports de contexte et de sélection sont dans Application.
 5. Introduire les ports et cas d’utilisation Application, puis migrer les ViewModels.
 6. Extraire Presentation et clarifier la composition MAUI.
