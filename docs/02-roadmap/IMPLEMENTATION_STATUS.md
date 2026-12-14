@@ -17,6 +17,7 @@
 | Port Application IContactDeletionRepository | Présent; suppression isolée derrière un contrat sans dépendance SQLite |
 | Port Application IContactBackupRepository | Présent; snapshot de sauvegarde sans dépendance SQLite, préserve le JSON historique brut |
 | Port Application IContactDynamicFormRepository | Présent; réparation ciblée du parent Template d’un record Contact, sans modèle MAUI/SQLite dans le contrat |
+| Port Application IContactDraftRepository et DTO de draft | Présents; création d’un Contact et de sa fiche dynamique via contrat Domain/Application, sans modèles MAUI/SQLite |
 | Modèle de ligne SQLite ContactRow sur la table historique Clients | Présent; colonnes historiques conservées |
 | Adaptateur Infrastructure SqliteContactRepository | Présent pour lectures, création, modification et recherche |
 | Adaptateur Infrastructure SqliteContactDeletionRepository | Présent; suppression transactionnelle du contact, rendez-vous liés et données dynamiques possédées |
@@ -27,6 +28,7 @@
 | Contrat de service MAUI IMeetingService | Conservé; SqliteMeetingService mappe vers le repository sans SQL direct |
 | Bootstrapper Infrastructure SqliteContactDynamicFormBootstrapper | Présent; seed idempotent par Workspace du template système et complétion des blocs Rendez-vous sur les templates privés |
 | Adaptateur Infrastructure SqliteContactDynamicFormRepository | Présent; restaure transactionnellement un parent Template manquant en conservant les IDs et enfants historiques |
+| Adaptateur Infrastructure SqliteContactDraftRepository | Présent; transaction Contact + template privé + record + blocs + champs + valeurs initiales, remappage des IDs de champs |
 | Catalogue global des migrations SQLite | Présent; un seul catalogue ordonné partagé par le contexte Workspace et les initialiseurs Contacts/Dynamic Forms |
 | Initialiseur de schéma Contacts dans Infrastructure | Présent; conserve la table `Clients` et les colonnes historiques, exécuté via le gestionnaire versionné |
 | Façade MAUI Client compatible avec les ports Contact | Partiel; CRUD/recherche, initialisation et suppression délégués, orchestration de sauvegarde encore transitoire |
@@ -75,7 +77,7 @@ Le modèle et la table portent encore le nom historique `Client`. Le renommage v
 | Persistance des records séparée de la façade du moteur | Présent |
 | Mutations de structure séparées | Présent |
 | Initialisation générique séparée de l’initialisation Contacts | Présent; les responsabilités métier restent séparées, le schéma est piloté par le catalogue global |
-| Opérations Contacts séparées du moteur générique | Présent; réparation des templates de records déléguée à un port Application et un adaptateur Infrastructure, autres opérations encore dans MAUI |
+| Opérations Contacts séparées du moteur générique | Partiel; réparation des templates et création Contact + draft déléguées à des ports Application/adaptateurs Infrastructure; distribution des templates encore dans MAUI |
 | Propriété de template générique `OwnerEntityId/OwnerEntityType` | Présent |
 | Migration de l’ancien `OwnerClientId` vers la propriété générique | Présent et couverte par test |
 | Versionnement des templates et des structures | À faire |
@@ -122,6 +124,7 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 | Tests du runner SQLite (idempotence, historique, rollback) | Scénarios ajoutés au harness; exécution non confirmée |
 | Garde-fou de frontières architecturales | Test 76 ajouté au harness; contrôle les dépendances Domain → rien, Application → Domain et Infrastructure → Domain/Application, interdit les références MAUI/présentation dans les couches internes; vérifie aussi les imports du code source; exécution non confirmée |
 | Réparation du template dynamique Contact | Test 77 ajouté; vérifie restauration avec conservation des identifiants, idempotence et refus d’un template d’un autre Workspace; exécution non confirmée |
+| Création atomique Contact + draft dynamique | Test 78 ajouté; vérifie création cohérente, remappage des IDs de champs, absence de doublon après rejet et validation préalable des valeurs; exécution non confirmée |
 | Test d’adoption du schéma Dynamic Forms legacy | Scénario ajouté au harness; exécution non confirmée |
 | Test de migration du schéma Workspace historique | Scénario ajouté au harness; exécution non confirmée |
 | Tests unitaires via framework standard | À faire |
