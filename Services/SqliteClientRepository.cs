@@ -1,7 +1,6 @@
 using System.Text.Json;
 using UltimateManager.Application.Abstractions;
 using Contact = UltimateManager.Domain.Entities.Contact;
-using UltimateManager.Infrastructure.Persistence.Contacts;
 using UltimateManager.Models;
 
 namespace UltimateManager.Services;
@@ -14,9 +13,9 @@ internal sealed class SqliteClientRepository
 {
     private readonly IContactRepository _repository;
 
-    public SqliteClientRepository(ISqliteDatabase database, IWorkspaceContext workspaceContext)
+    public SqliteClientRepository(IContactRepository repository)
     {
-        _repository = new SqliteContactRepository(database, workspaceContext);
+        _repository = repository ?? throw new ArgumentNullException(nameof(repository));
     }
 
     public async Task<IReadOnlyList<Client>> GetAllAsync(CancellationToken cancellationToken = default) =>
