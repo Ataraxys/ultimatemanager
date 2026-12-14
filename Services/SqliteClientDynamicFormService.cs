@@ -1,3 +1,4 @@
+using UltimateManager.Application.Abstractions;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
 using UltimateManager.Infrastructure.Persistence.Contacts;
@@ -14,21 +15,19 @@ public sealed class SqliteClientDynamicFormService : IClientDynamicFormService, 
     private readonly SqliteClientDynamicFormInitializer _clientInitializer;
     private readonly SqliteClientDynamicFormOperations _operations;
 
-    public SqliteClientDynamicFormService(ISqliteDatabase database, IWorkspaceContext workspaceContext)
-        : this(new SqliteDynamicFormService(database, workspaceContext), database, workspaceContext)
-    {
-    }
-
     public SqliteClientDynamicFormService(
         SqliteDynamicFormService generic,
-        ISqliteDatabase database,
-        IWorkspaceContext workspaceContext)
+        IWorkspaceContext workspaceContext,
+        SqliteContactDynamicFormBootstrapper bootstrapper,
+        IContactDynamicFormRepository contactDynamicForms,
+        IContactDraftRepository contactDrafts,
+        IContactTemplateRepository contactTemplates,
+        IContactTemplateDistributionRepository templateDistribution,
+        IContactTemplateProvisioningRepository contactTemplateProvisioning)
     {
-        _generic = generic;
+        _generic = generic ?? throw new ArgumentNullException(nameof(generic));
         _clientInitializer = new SqliteClientDynamicFormInitializer(
-            database,
-            workspaceContext,
-            generic.EnsureInitializedAsync);
+            bootstrapper, generic.EnsureInitializedAsync);
         _operations = new SqliteClientDynamicFormOperations(
             workspaceContext,
             _clientInitializer.EnsureInitializedAsync,
@@ -37,11 +36,11 @@ public sealed class SqliteClientDynamicFormService : IClientDynamicFormService, 
             generic.GetTemplateAsync,
             generic.GetTemplatesAsync,
             generic.GetRecordAsync,
-            new SqliteContactDynamicFormRepository(database, workspaceContext),
-            new SqliteContactDraftRepository(database, workspaceContext),
-            new SqliteContactTemplateRepository(database),
-            new SqliteContactTemplateDistributionRepository(database),
-            new SqliteContactTemplateProvisioningRepository(database));
+            contactDynamicForms,
+            contactDrafts,
+            contactTemplates,
+            templateDistribution,
+            contactTemplateProvisioning);
     }
 
     public ValueTask DisposeAsync() => _generic.DisposeAsync();
