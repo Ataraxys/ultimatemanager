@@ -1,6 +1,9 @@
 using System.IO.Compression;
 using System.Text.Json;
 using SQLite;
+using UltimateManager.Domain.Entities;
+using UltimateManager.Infrastructure.Persistence.Meetings;
+using DomainMeeting = UltimateManager.Domain.Entities.Meeting;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
 
@@ -18,6 +21,7 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
     private readonly IWorkspaceContext _workspaceContext;
     private readonly IClientBackupService _legacyBackupService;
     private readonly DynamicFieldValueSerializer _valueSerializer;
+    private readonly IMeetingRepository _meetingRepository;
     private readonly Lazy<Task> _initializationTask;
     private readonly SemaphoreSlim _backupLock = new(1, 1);
 
@@ -31,6 +35,7 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         _workspaceContext = workspaceContext;
         _legacyBackupService = legacyBackupService;
         _valueSerializer = valueSerializer;
+        _meetingRepository = new SqliteMeetingRepository(database, workspaceContext);
         _initializationTask = new Lazy<Task>(InitializeAsync, LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
@@ -45,13 +50,11 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         try
         {
             await EnsureInitializedAsync(cancellationToken);
+            var meetings = (await _meetingRepository.GetAllAsync(cancellationToken)).Select(MapMeeting).ToList();
             var snapshot = await _database.ReadAsync(async connection =>
             {
                 var workspace = await connection.FindAsync<Workspace>(_workspaceContext.WorkspaceId)
                     ?? throw new InvalidOperationException("L’espace de travail est introuvable.");
-                var meetings = await connection.Table<Meeting>()
-                    .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
-                    .ToListAsync();
                 var clients = await connection.Table<Client>()
                     .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
                     .ToListAsync();
@@ -203,6 +206,22 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
             await connection.CreateTableAsync<Meeting>();
         });
     }
+
+    private static Models.Meeting MapMeeting(DomainMeeting meeting) => new()
+    {
+        Id = meeting.Id,
+        WorkspaceId = meeting.WorkspaceId,
+        ContactId = meeting.ContactId,
+        StartAt = meeting.StartAt,
+        EndAt = meeting.EndAt,
+        Title = meeting.Title,
+        IsAllDay = meeting.IsAllDay,
+        Location = meeting.Location,
+        Notes = meeting.Notes,
+        Status = meeting.Status,
+        CreatedAt = meeting.CreatedAt,
+        UpdatedAt = meeting.UpdatedAt
+    };
 
     private static async Task WriteJsonAsync<T>(ZipArchive archive, string name, T value, CancellationToken cancellationToken)
     {
