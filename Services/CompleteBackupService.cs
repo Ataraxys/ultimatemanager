@@ -203,7 +203,6 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         {
             await connection.CreateTableAsync<BlockTemplate>();
             await connection.CreateTableAsync<BlockTemplateField>();
-            await connection.CreateTableAsync<Meeting>();
         });
     }
 
