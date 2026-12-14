@@ -1051,13 +1051,32 @@ static async Task TestClientReuseAfterExceptionAsync()
 
 static Task TestClientNoIndependentConnectionAsync()
 {
-    var fields = typeof(SqliteClientService).GetFields(
+    const System.Reflection.BindingFlags flags =
         System.Reflection.BindingFlags.Instance |
         System.Reflection.BindingFlags.NonPublic |
-        System.Reflection.BindingFlags.Public);
-    Assert(fields.All(field => field.FieldType != typeof(SQLite.SQLiteAsyncConnection)), "SqliteClientService contient encore une connexion indépendante.");
-    var constructor = typeof(SqliteClientService).GetConstructor([typeof(ISqliteDatabase), typeof(IWorkspaceContext), typeof(IClientBackupService)]);
-    Assert(constructor is not null, "Le constructeur injectant ISqliteDatabase est absent.");
+        System.Reflection.BindingFlags.Public;
+
+    var serviceFields = typeof(SqliteClientService).GetFields(flags);
+    Assert(serviceFields.All(field =>
+        field.FieldType != typeof(SQLite.SQLiteAsyncConnection) &&
+        field.FieldType != typeof(ISqliteDatabase)),
+        "SqliteClientService ne doit posséder aucune connexion ni abstraction SQLite.");
+
+    var repositoryConstructor = typeof(SqliteClientRepository).GetConstructor([typeof(IContactRepository)]);
+    Assert(repositoryConstructor is not null,
+        "L'adaptateur Client doit recevoir IContactRepository, pas ouvrir sa propre connexion.");
+
+    var serviceConstructor = typeof(SqliteClientService).GetConstructors()
+        .SingleOrDefault(constructor =>
+        {
+            var parameters = constructor.GetParameters().Select(parameter => parameter.ParameterType).ToArray();
+            return parameters.Contains(typeof(IContactRepository)) &&
+                   parameters.Contains(typeof(IContactDeletionRepository)) &&
+                   parameters.Contains(typeof(IClientBackupOrchestrator));
+        });
+    Assert(serviceConstructor is not null,
+        "SqliteClientService doit recevoir les ports Contact et l'orchestrateur de sauvegarde par injection.");
+
     return Task.CompletedTask;
 }
 
