@@ -131,7 +131,7 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 |---|---|
 | Harness SQLite exécutable sous .NET 10 | Présent |
 | Tests de concurrence, rollback et isolation | Présent dans le harness |
-| Tests de régression Contacts, fiches, agenda et templates | 84 PASS, 0 FAIL, 2 NOT_TESTED sur le commit `3a0927e` (workflow #49377622703); scénarios de suppression, rollback, création, concurrence, isolation Workspace et propagation validés |
+| Tests de régression Contacts, fiches, agenda et templates | 82 PASS, 0 FAIL, 2 NOT_TESTED sur le commit `3a0927e` (workflow #49377622703); scénarios de suppression, rollback, création, concurrence, isolation Workspace et propagation validés |
 | Migration de l’ancien propriétaire de template | Présent, test dédié |
 | Tests du runner SQLite (idempotence, historique, rollback) | Exécutés sur le HEAD `b97b0e2`; idempotence, historique contigu, versions inconnues et atomicité validés |
 | Garde-fou de frontières architecturales | Test 76 PASS sur `6d1e652`; dépendances Domain/Application/Infrastructure et absence de fuites MAUI/présentation vérifiées |
