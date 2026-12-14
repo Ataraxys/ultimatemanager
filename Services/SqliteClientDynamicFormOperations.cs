@@ -17,6 +17,7 @@ public sealed class SqliteClientDynamicFormOperations
     private readonly Func<Guid, CancellationToken, Task<TemplateDefinition?>> _getTemplate;
     private readonly Func<Guid, CancellationToken, Task<EntityRecordModel?>> _getRecord;
     private readonly UltimateManager.Application.Abstractions.IContactDynamicFormRepository _contactDynamicForms;
+    private readonly UltimateManager.Application.Abstractions.IContactDraftRepository _contactDrafts;
     private readonly SqliteClientTemplateDistributionService _templateDistribution;
 
     public SqliteClientDynamicFormOperations(
@@ -27,7 +28,8 @@ public sealed class SqliteClientDynamicFormOperations
         Func<Guid, Task> ensureMeetingsObject,
         Func<Guid, CancellationToken, Task<TemplateDefinition?>> getTemplate,
         Func<Guid, CancellationToken, Task<EntityRecordModel?>> getRecord,
-        UltimateManager.Application.Abstractions.IContactDynamicFormRepository contactDynamicForms)
+        UltimateManager.Application.Abstractions.IContactDynamicFormRepository contactDynamicForms,
+        UltimateManager.Application.Abstractions.IContactDraftRepository contactDrafts)
     {
         _database = database;
         _workspaceContext = workspaceContext;
@@ -37,6 +39,7 @@ public sealed class SqliteClientDynamicFormOperations
         _getTemplate = getTemplate;
         _getRecord = getRecord;
         _contactDynamicForms = contactDynamicForms ?? throw new ArgumentNullException(nameof(contactDynamicForms));
+        _contactDrafts = contactDrafts ?? throw new ArgumentNullException(nameof(contactDrafts));
         _templateDistribution = new SqliteClientTemplateDistributionService(
             database, workspaceContext, ensureInitialized, ensureClientTable, getTemplate);
     }
@@ -195,102 +198,21 @@ public async Task<EntityRecordModel> CreateClientWithDraftAsync(
         await _ensureInitialized(cancellationToken);
         await _ensureClientTable(cancellationToken);
 
-        var sourceFields = draft.Blocks.SelectMany(block => block.Fields).ToList();
-        if (sourceFields.Select(field => field.Id).Distinct().Count() != sourceFields.Count ||
-            fieldValues.Keys.Any(fieldId => sourceFields.All(field => field.Id != fieldId)))
-        {
-            throw new InvalidOperationException("La structure de la fiche contient des champs invalides ou dupliqués.");
-        }
+        var snapshot = new UltimateManager.Application.Abstractions.ContactDraftDefinition(
+            draft.Template.EntityType,
+            draft.Blocks.Select(block => new UltimateManager.Application.Abstractions.ContactDraftBlock(
+                block.Block.Name,
+                block.Block.DisplayOrder,
+                block.Fields.Select(field => new UltimateManager.Application.Abstractions.ContactDraftField(
+                    field.Id, field.Label, (UltimateManager.Domain.Enums.FieldType)(int)field.FieldType,
+                    field.DisplayOrder, field.OptionsJson)).ToList())).ToList());
 
-        var now = DateTime.UtcNow;
-        client.WorkspaceId = _workspaceContext.WorkspaceId;
-        client.CreatedAt = client.CreatedAt == default ? now : client.CreatedAt;
-        client.UpdatedAt = now;
-        var template = new EntityTemplate
-        {
-            Id = Guid.NewGuid(),
-            WorkspaceId = _workspaceContext.WorkspaceId,
-            OwnerEntityId = client.Id,
-            OwnerEntityType = "Client",
-            IsReusable = false,
-            Name = $"Fiche de {client.Id:N}",
-            EntityType = string.IsNullOrWhiteSpace(draft.Template.EntityType) ? "Client" : draft.Template.EntityType,
-            CreatedAt = now,
-            UpdatedAt = now
-        };
-        var record = new EntityRecord
-        {
-            Id = Guid.NewGuid(),
-            WorkspaceId = _workspaceContext.WorkspaceId,
-            TemplateId = template.Id,
-            ExternalEntityId = client.Id,
-            EntityType = template.EntityType,
-            CreatedAt = now,
-            UpdatedAt = now
-        };
-        var clonedFields = new Dictionary<Guid, Guid>();
-
-        await _database.ExecuteTransactionAsync(connection =>
-        {
-            if (connection.Find<Client>(client.Id) is not null)
-            {
-                throw new InvalidOperationException("Un client portant cet identifiant existe déjà.");
-            }
-
-            connection.Insert(client);
-            connection.Insert(template);
-            connection.Insert(record);
-            foreach (var draftBlock in draft.Blocks.OrderBy(item => item.Block.DisplayOrder))
-            {
-                var block = new BlockDefinition
-                {
-                    Id = Guid.NewGuid(),
-                    TemplateId = template.Id,
-                    Name = draftBlock.Block.Name.Trim(),
-                    DisplayOrder = draftBlock.Block.DisplayOrder
-                };
-                connection.Insert(block);
-                connection.Insert(new BlockInstance
-                {
-                    Id = Guid.NewGuid(),
-                    EntityRecordId = record.Id,
-                    BlockDefinitionId = block.Id,
-                    Name = block.Name,
-                    DisplayOrder = block.DisplayOrder
-                });
-
-                foreach (var draftField in draftBlock.Fields.OrderBy(item => item.DisplayOrder))
-                {
-                    var field = new FieldDefinition
-                    {
-                        Id = Guid.NewGuid(),
-                        BlockDefinitionId = block.Id,
-                        Label = draftField.Label.Trim(),
-                        FieldType = draftField.FieldType,
-                        DisplayOrder = draftField.DisplayOrder,
-                        OptionsJson = draftField.OptionsJson
-                    };
-                    connection.Insert(field);
-                    clonedFields.Add(draftField.Id, field.Id);
-                }
-            }
-
-            foreach (var (draftFieldId, valueJson) in fieldValues)
-            {
-                connection.Insert(new FieldValue
-                {
-                    Id = Guid.NewGuid(),
-                    EntityRecordId = record.Id,
-                    FieldDefinitionId = clonedFields[draftFieldId],
-                    ValueJson = valueJson,
-                    UpdatedAt = now
-                });
-            }
-        }, cancellationToken);
-
-        return await _getRecord(record.Id, cancellationToken)
+        var contact = SqliteClientRepository.Map(client);
+        var recordId = await _contactDrafts.CreateAsync(contact, snapshot, fieldValues, cancellationToken);
+        return await _getRecord(recordId, cancellationToken)
             ?? throw new InvalidOperationException("La fiche client enregistrée est introuvable.");
     }
+
 
 internal Task<TemplateDefinition> SaveClientTemplateAsync(Guid clientTemplateId, string name, CancellationToken cancellationToken = default) =>
         _templateDistribution.SaveClientTemplateAsync(clientTemplateId, name, cancellationToken);
