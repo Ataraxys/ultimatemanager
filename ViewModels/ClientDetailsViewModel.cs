@@ -115,15 +115,16 @@ public partial class ClientDetailsViewModel(
         }
     }
 
-    public async Task BeginEditingAsync()
+    public Task BeginEditingAsync()
     {
         if (CurrentClient is null || IsEditing)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         _dynamicRecordViewModel.BeginEditing();
         IsEditing = true;
+        return Task.CompletedTask;
     }
 
     public async Task BeginContentEditingAsync()
