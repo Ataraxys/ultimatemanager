@@ -77,9 +77,9 @@ Le modèle et la table portent encore le nom historique `Client`. Le renommage v
 
 | Fonction | État |
 |---|---|
-| Port Application IDynamicFormTemplateCatalog et DTO de lecture indépendants de SQLite/MAUI | Présent; catalogue de lecture isolé |
-| Adaptateur Infrastructure SqliteDynamicFormTemplateCatalog | Présent; lecture workspace-scoped des templates, blocs et champs via lignes SQLite propres à Infrastructure |
-| Façade MAUI de lecture des templates | Présent; mappe le contrat Application vers les modèles historiques pour préserver les ViewModels |
+| Ports Application IDynamicFormTemplateCatalog et IDynamicFormTemplateRepository avec DTO indépendants de SQLite/MAUI | Présents; lecture, création, clonage et suppression des templates génériques passent par des contrats Application |
+| Adaptateurs Infrastructure SqliteDynamicFormTemplateCatalog et SqliteDynamicFormTemplateRepository | Présents; lecture workspace-scoped, création, clonage transactionnel et suppression protégée des templates via lignes SQLite propres à Infrastructure |
+| Façade MAUI des templates | Présente; lecture et mutations mappent les contrats Application vers les modèles historiques pour préserver les ViewModels |
 | Templates, blocs, champs et valeurs | Présent |
 | Valeurs JSON par champ | Présent |
 | Suppression de la notion obligatoire/facultatif dans l’éditeur | Présent |
