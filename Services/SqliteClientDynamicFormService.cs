@@ -1,5 +1,6 @@
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
+using UltimateManager.Infrastructure.Persistence.Contacts;
 
 namespace UltimateManager.Services;
 
@@ -35,7 +36,8 @@ public sealed class SqliteClientDynamicFormService : IClientDynamicFormService, 
             _clientInitializer.EnsureClientTableAsync,
             _clientInitializer.EnsureMeetingsObjectAsync,
             generic.GetTemplateAsync,
-            generic.GetRecordAsync);
+            generic.GetRecordAsync,
+            new SqliteContactDynamicFormRepository(database, workspaceContext));
     }
 
     public ValueTask DisposeAsync() => _generic.DisposeAsync();
