@@ -84,6 +84,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
     public async Task<BlockDefinition> AddBlockAsync(Guid templateId, string name, CancellationToken cancellationToken = default)
     {
+        await EnsureInitializedAsync(cancellationToken);
         var created = await _structureRepository.AddBlockAsync(templateId, name, cancellationToken);
         return new BlockDefinition
         {
@@ -104,6 +105,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
     public async Task<FieldDefinition> AddFieldAsync(Guid blockId, string label, FieldType fieldType, CancellationToken cancellationToken = default)
     {
+        await EnsureInitializedAsync(cancellationToken);
         var created = await _structureRepository.AddFieldAsync(blockId, label, fieldType, cancellationToken);
         return new FieldDefinition
         {
