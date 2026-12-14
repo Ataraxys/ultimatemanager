@@ -1,9 +1,9 @@
 using System.IO.Compression;
 using System.Text.Json;
 using SQLite;
-using UltimateManager.Domain.Entities;
 using UltimateManager.Infrastructure.Persistence.Meetings;
 using DomainMeeting = UltimateManager.Domain.Entities.Meeting;
+using PresentationMeeting = UltimateManager.Models.Meeting;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
 
@@ -207,7 +207,7 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         });
     }
 
-    private static Models.Meeting MapMeeting(DomainMeeting meeting) => new()
+    private static PresentationMeeting MapMeeting(DomainMeeting meeting) => new()
     {
         Id = meeting.Id,
         WorkspaceId = meeting.WorkspaceId,
