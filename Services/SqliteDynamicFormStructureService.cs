@@ -154,39 +154,6 @@ internal sealed class SqliteDynamicFormStructureService
         }, cancellationToken);
     }
 
-    private async Task<BlockDefinition?> GetBlockInWorkspaceAsync(Guid blockId, CancellationToken cancellationToken)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        return await _database.ReadAsync(async connection =>
-        {
-            var block = await connection.FindAsync<BlockDefinition>(blockId);
-            if (block is null)
-            {
-                return null;
-            }
-
-            var template = await connection.FindAsync<EntityTemplate>(block.TemplateId);
-            return template?.WorkspaceId == _workspaceContext.WorkspaceId && !template.IsSystem ? block : null;
-        }, cancellationToken);
-    }
-
-    private async Task<FieldDefinition?> GetFieldInWorkspaceAsync(Guid fieldId, CancellationToken cancellationToken)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        return await _database.ReadAsync(async connection =>
-        {
-            var field = await connection.FindAsync<FieldDefinition>(fieldId);
-            if (field is null)
-            {
-                return null;
-            }
-
-            var block = await connection.FindAsync<BlockDefinition>(field.BlockDefinitionId);
-            var template = block is null ? null : await connection.FindAsync<EntityTemplate>(block.TemplateId);
-            return template?.WorkspaceId == _workspaceContext.WorkspaceId ? field : null;
-        }, cancellationToken);
-    }
-
     private static BlockDefinition? GetBlockInWorkspace(
         SQLiteConnection connection,
         Guid blockId,
