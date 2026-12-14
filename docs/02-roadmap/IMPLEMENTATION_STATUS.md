@@ -125,22 +125,22 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 |---|---|
 | Harness SQLite exécutable sous .NET 10 | Présent |
 | Tests de concurrence, rollback et isolation | Présent dans le harness |
-| Tests de régression Contacts, fiches, agenda et templates | Présents et exécutés sur le HEAD `b97b0e2`; scénarios de suppression, rollback, création, concurrence et propagation validés |
+| Tests de régression Contacts, fiches, agenda et templates | 76 PASS, 0 FAIL, 2 NOT_TESTED sur le HEAD `6d1e652`; scénarios de suppression, rollback, création, concurrence et propagation validés |
 | Migration de l’ancien propriétaire de template | Présent, test dédié |
 | Tests du runner SQLite (idempotence, historique, rollback) | Exécutés sur le HEAD `b97b0e2`; idempotence, historique contigu, versions inconnues et atomicité validés |
-| Garde-fou de frontières architecturales | Test 76 PASS sur `b97b0e2`; dépendances Domain/Application/Infrastructure et absence de fuites MAUI/présentation vérifiées |
-| Réparation du template dynamique Contact | Test 77 PASS sur `b97b0e2`; restauration, conservation des identifiants, idempotence et isolation Workspace vérifiées |
-| Création atomique Contact + draft dynamique | Test 78 PASS sur `b97b0e2`; création cohérente, remappage des IDs, rejet des doublons et des structures invalides vérifiés |
+| Garde-fou de frontières architecturales | Test 76 PASS sur `6d1e652`; dépendances Domain/Application/Infrastructure et absence de fuites MAUI/présentation vérifiées |
+| Réparation du template dynamique Contact | Test 77 PASS sur `6d1e652`; restauration, conservation des identifiants, idempotence et isolation Workspace vérifiées |
+| Création atomique Contact + draft dynamique | Test 78 PASS sur `6d1e652`; création cohérente, remappage des IDs, rejet des doublons et des structures invalides vérifiés |
 | Propagation de modèles Contacts | Tests 61 et 63 couvrent la propagation globale, la reprise des anciennes colonnes, la conservation des valeurs et le ciblage de Contacts; exécution sur le HEAD courant non confirmée |
 | Provisionnement des templates privés Contacts | Tests 52 et 53 couvrent la création et la concurrence sur un record unique; exécution sur le HEAD courant non confirmée |
 | Test d’adoption du schéma Dynamic Forms legacy | PASS sur `b97b0e2`; les colonnes GUID ajoutées utilisent désormais un GUID vide valide |
 | Test de migration du schéma Workspace historique | PASS sur `b97b0e2`; DefaultTemplateId est ajouté avec une valeur GUID lisible |
 | Tests unitaires via framework standard | À faire |
 | Tests d’intégration organisés par adaptateur | À faire |
-| Builds Android/iOS automatisés sur la branche de refactorisation | À faire |
+| Build Android MAUI Release automatisé sur la branche de refactorisation | PASS sur `6d1e652` (GitHub Actions); build iOS et validation appareil réel à faire |
 | Validation sur appareil Android réel | À faire |
 
-Dernière exécution CI vérifiée : **76 PASS, 0 FAIL, 2 NOT_TESTED** sur `b97b0e29dfd189afac168f581e7fcd4bdbd6d73d` (.NET SDK 10.0.405, configuration Release). Le harness compile les projets Domain, Application, Infrastructure et les services MAUI explicitement liés. Les deux scénarios non testés concernent l’injection d’échecs pendant la fermeture et la libération interne du coordinateur; ils nécessitent des seams de test dédiés.
+Dernière exécution CI vérifiée : **76 PASS, 0 FAIL, 2 NOT_TESTED** sur `6d1e652b8799444d44d3609d7a0799a4652b7b29` (.NET 10, configuration Release). Le build complet `UltimateManager.csproj` en `net10.0-android` Release réussit également sur ce même commit (GitHub Actions, 14 décembre 2026). Le harness compile les projets Domain, Application, Infrastructure et les services MAUI explicitement liés. Les deux scénarios non testés concernent l’injection d’échecs pendant la fermeture et la libération interne du coordinateur; ils nécessitent des seams de test dédiés.
 
 ## Collaboration et fonctionnalités futures
 
