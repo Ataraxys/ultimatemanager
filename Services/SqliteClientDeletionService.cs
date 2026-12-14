@@ -1,6 +1,4 @@
 using UltimateManager.Application.Abstractions;
-using UltimateManager.Infrastructure.Persistence;
-using UltimateManager.Infrastructure.Persistence.Contacts;
 
 namespace UltimateManager.Services;
 
@@ -11,9 +9,9 @@ internal sealed class SqliteClientDeletionService
 {
     private readonly IContactDeletionRepository _repository;
 
-    public SqliteClientDeletionService(ISqliteDatabase database, IWorkspaceContext workspaceContext)
+    public SqliteClientDeletionService(IContactDeletionRepository repository)
     {
-        _repository = new SqliteContactDeletionRepository(database, workspaceContext);
+        _repository = repository ?? throw new ArgumentNullException(nameof(repository));
     }
 
     internal Task DeleteAsync(Guid id, CancellationToken cancellationToken = default) =>
