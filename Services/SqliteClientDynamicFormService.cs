@@ -38,7 +38,8 @@ public sealed class SqliteClientDynamicFormService : IClientDynamicFormService, 
             generic.GetTemplateAsync,
             generic.GetRecordAsync,
             new SqliteContactDynamicFormRepository(database, workspaceContext),
-            new SqliteContactDraftRepository(database, workspaceContext));
+            new SqliteContactDraftRepository(database, workspaceContext),
+            new SqliteContactTemplateRepository(database));
     }
 
     public ValueTask DisposeAsync() => _generic.DisposeAsync();
