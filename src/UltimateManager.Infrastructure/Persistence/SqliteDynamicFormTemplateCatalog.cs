@@ -97,6 +97,8 @@ public sealed class SqliteDynamicFormTemplateCatalog : IDynamicFormTemplateCatal
             return new DynamicFormTemplate(
                 template.Id,
                 template.WorkspaceId,
+                template.OwnerEntityId,
+                template.OwnerEntityType,
                 template.Name,
                 template.EntityType,
                 template.IsReusable,
