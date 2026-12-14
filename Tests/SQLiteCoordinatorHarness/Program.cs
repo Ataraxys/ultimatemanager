@@ -90,7 +90,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("79_SYSTEM_TEMPLATE_REJECTS_FIELD_ADDITION", TestSystemTemplateRejectsFieldAdditionAsync),
     ("80_APPLICATION_CONTACT_DETAILS_ACTIVE_WORKSPACE", ContactDetailsUseCaseTests.PersistsForActiveWorkspaceAsync),
     ("81_APPLICATION_CONTACT_DETAILS_REJECTS_CROSS_WORKSPACE", ContactDetailsUseCaseTests.RejectsCrossWorkspaceContactAsync),
-    ("82_CONTACT_BACKUP_ORCHESTRATION_PRESERVES_RAW_TAGS_AND_RUNS_AUTOMATIC_BACKUP", TestContactBackupOrchestrationPreservesRawTagsAsync)
+    ("82_CONTACT_BACKUP_ORCHESTRATION_PRESERVES_RAW_TAGS_AND_RUNS_AUTOMATIC_BACKUP", TestContactBackupOrchestrationPreservesRawTagsAsync),
+    ("83_SYSTEM_TEMPLATE_REJECTS_BLOCK_REORDERING", TestSystemTemplateRejectsBlockReorderingAsync)
 };
 
 var failed = 0;
@@ -119,6 +120,32 @@ foreach (var (name, test) in tests)
 
 Console.WriteLine($"RESULT failed={failed}");
 return failed == 0 ? 0 : 1;
+
+static Task TestSystemTemplateRejectsBlockReorderingAsync() => WithDynamicServiceAndDatabaseAsync(async (service, coordinator) =>
+{
+    var template = await service.CreateTemplateAsync("Template système");
+    var first = await service.AddBlockAsync(template.Template.Id, "Premier");
+    var second = await service.AddBlockAsync(template.Template.Id, "Second");
+
+    await coordinator.ExecuteTransactionAsync(connection =>
+    {
+        var persisted = connection.Find<EntityTemplate>(template.Template.Id)
+            ?? throw new InvalidOperationException("Le template de test est introuvable.");
+        persisted.IsSystem = true;
+        connection.Update(persisted);
+    });
+
+    await AssertThrowsAsync<InvalidOperationException>(
+        () => service.MoveBlockAsync(template.Template.Id, second.Id, -1));
+
+    var blocks = await coordinator.ReadAsync(connection => connection.Table<BlockDefinition>()
+        .Where(block => block.TemplateId == template.Template.Id)
+        .OrderBy(block => block.DisplayOrder)
+        .ToListAsync());
+    Assert(blocks.Count == 2, "Le refus de réordonnancement ne doit supprimer aucun bloc.");
+    Assert(blocks[0].Id == first.Id && blocks[1].Id == second.Id,
+        "Un template système doit conserver l'ordre de ses blocs après une tentative refusée.");
+});
 
 static async Task TestContactBackupOrchestrationPreservesRawTagsAsync()
 {
