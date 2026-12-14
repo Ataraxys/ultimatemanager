@@ -18,6 +18,7 @@
 | Port Application IContactBackupRepository | Présent; snapshot de sauvegarde sans dépendance SQLite, préserve le JSON historique brut |
 | Port Application IContactDynamicFormRepository | Présent; réparation ciblée du parent Template d’un record Contact, sans modèle MAUI/SQLite dans le contrat |
 | Port Application IContactDraftRepository et DTO de draft | Présents; création d’un Contact et de sa fiche dynamique via contrat Domain/Application, sans modèles MAUI/SQLite |
+| Port Application IContactTemplateRepository et DTO de template réutilisable | Présents; sauvegarde d’un modèle privé sous forme réutilisable via contrat sans MAUI/SQLite |
 | Modèle de ligne SQLite ContactRow sur la table historique Clients | Présent; colonnes historiques conservées |
 | Adaptateur Infrastructure SqliteContactRepository | Présent pour lectures, création, modification et recherche |
 | Adaptateur Infrastructure SqliteContactDeletionRepository | Présent; suppression transactionnelle du contact, rendez-vous liés et données dynamiques possédées |
@@ -29,6 +30,7 @@
 | Bootstrapper Infrastructure SqliteContactDynamicFormBootstrapper | Présent; seed idempotent par Workspace du template système et complétion des blocs Rendez-vous sur les templates privés |
 | Adaptateur Infrastructure SqliteContactDynamicFormRepository | Présent; restaure transactionnellement un parent Template manquant en conservant les IDs et enfants historiques |
 | Adaptateur Infrastructure SqliteContactDraftRepository | Présent; transaction Contact + template privé + record + blocs + champs + valeurs initiales, remappage des IDs de champs |
+| Adaptateur Infrastructure SqliteContactTemplateRepository | Présent; création transactionnelle d’un template réutilisable à partir d’un snapshot Application |
 | Catalogue global des migrations SQLite | Présent; un seul catalogue ordonné partagé par le contexte Workspace et les initialiseurs Contacts/Dynamic Forms |
 | Initialiseur de schéma Contacts dans Infrastructure | Présent; conserve la table `Clients` et les colonnes historiques, exécuté via le gestionnaire versionné |
 | Façade MAUI Client compatible avec les ports Contact | Partiel; CRUD/recherche, initialisation et suppression délégués, orchestration de sauvegarde encore transitoire |
@@ -77,7 +79,7 @@ Le modèle et la table portent encore le nom historique `Client`. Le renommage v
 | Persistance des records séparée de la façade du moteur | Présent |
 | Mutations de structure séparées | Présent |
 | Initialisation générique séparée de l’initialisation Contacts | Présent; les responsabilités métier restent séparées, le schéma est piloté par le catalogue global |
-| Opérations Contacts séparées du moteur générique | Partiel; réparation des templates et création Contact + draft déléguées à des ports Application/adaptateurs Infrastructure; distribution des templates encore dans MAUI |
+| Opérations Contacts séparées du moteur générique | Partiel; réparation, création Contact + draft et sauvegarde d’un modèle réutilisable déléguées à des ports Application/adaptateurs Infrastructure; propagation vers les contacts reste dans MAUI |
 | Propriété de template générique `OwnerEntityId/OwnerEntityType` | Présent |
 | Migration de l’ancien `OwnerClientId` vers la propriété générique | Présent et couverte par test |
 | Versionnement des templates et des structures | À faire |
@@ -167,7 +169,7 @@ Le chat est prévu comme un module avec historique durable, pagination, auteur, 
 
 1. Terminer l’audit des dépendances métier et des responsabilités SQLite; un garde-fou automatique Domain/Application vient d’être ajouté au harness.
 2. Étendre les tests de migration depuis plusieurs générations de schémas historiques et valider le bootstrap complet.
-3. Extraire les opérations Contacts de Dynamic Forms vers des ports Application et des adaptateurs Infrastructure sans faire remonter les modèles MAUI/SQLite dans les contrats; la réparation des templates orphelins est le premier cas extrait.
+3. Extraire les opérations Contacts de Dynamic Forms vers des ports Application et des adaptateurs Infrastructure sans faire remonter les modèles MAUI/SQLite dans les contrats; la réparation des templates orphelins est la réparation, la création de draft et la sauvegarde de modèles réutilisables sont désormais extraites.
 4. Déplacer les modèles de persistance puis les adaptateurs SQLite métier vers Infrastructure; le coordinateur, le contexte local Workspace et le bootstrap du schéma Contacts sont extraits; les ports de contexte et de sélection sont dans Application.
 5. Introduire les cas d’utilisation Application, puis migrer les ViewModels.
 6. Extraire Presentation et clarifier la composition MAUI.
