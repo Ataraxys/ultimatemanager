@@ -33,7 +33,7 @@ public partial class ContactImportPage : ContentPage
     public ContactImportPage(
         IContactImporter importer,
         IClientService clientService,
-        IDynamicFormService dynamicFormService,
+        IClientDynamicFormService dynamicFormService,
         DynamicFieldValueSerializer serializer,
         IAutomaticBackupService automaticBackupService)
     {
