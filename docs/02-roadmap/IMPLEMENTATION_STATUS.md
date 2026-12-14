@@ -92,6 +92,7 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 | Contrat de migration SQLite et runner transactionnel | Présent dans Infrastructure; historique `SchemaMigrations`, ordre contigu et versions inconnues refusées |
 | Migration initiale Contacts versionnée | Présent; mise à niveau additive de `Clients`, schéma et historique enregistrés dans la même transaction |
 | Migration versionnée de Dynamic Forms | Présent; création additive des tables, ajout des colonnes génériques et conversion de OwnerClientId legacy |
+| Migration de propriété des templates Contacts legacy | Présent en V4 dans Infrastructure; remplace le rattachement historique par nom par une référence générique workspace-scoped |
 | Migration versionnée de Workspace | Présent; ajout de `DefaultTemplateId` en V3 après sélection du Workspace legacy |
 | Clés étrangères explicites et contraintes d’intégrité | À faire |
 | Suppression logique et métadonnées de synchronisation | À faire |
@@ -151,7 +152,7 @@ Le chat est prévu comme un module avec historique durable, pagination, auteur, 
 
 1. Terminer l’audit des dépendances métier et des responsabilités SQLite.
 2. Étendre les tests de migration depuis plusieurs générations de schémas historiques et valider le bootstrap complet.
-3. Stabiliser les contrats génériques du moteur dynamique et les contrats spécialisés Contacts.
+3. Terminer l’extraction des migrations de données et du bootstrap des templates Contacts depuis l’hôte MAUI.
 4. Déplacer les modèles de persistance puis les adaptateurs SQLite métier vers Infrastructure; le coordinateur, le contexte local Workspace et le bootstrap du schéma Contacts sont extraits; les ports de contexte et de sélection sont dans Application.
 5. Introduire les ports et cas d’utilisation Application, puis migrer les ViewModels.
 6. Extraire Presentation et clarifier la composition MAUI.
