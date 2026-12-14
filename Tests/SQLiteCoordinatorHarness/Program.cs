@@ -211,7 +211,7 @@ static async Task TestDynamicFormsMigrationAdoptsLegacySchemaAsync()
             "La migration doit conserver et convertir le propriétaire legacy du template.");
         Assert(recordColumns.Any(column => column.Name == "ExternalEntityId"),
             "La migration doit ajouter ExternalEntityId aux anciens EntityRecords.");
-        Assert(migrationCount == 4, "Les quatre migrations globales doivent être journalisées une seule fois.");
+        Assert(migrationCount == 5, "Les cinq migrations globales doivent être journalisées une seule fois.");
     });
 }
 
@@ -372,7 +372,7 @@ static async Task TestWorkspaceContextReusesExistingSchemaAsync()
         var columns = await coordinator.ReadAsync(connection => connection.GetTableInfoAsync("Workspaces"));
         var migrationVersion = await coordinator.ReadAsync(connection =>
             connection.ExecuteScalarAsync<int>("SELECT MAX(Version) FROM SchemaMigrations"));
-        Assert(columns.Any(column => column.Name == "DefaultTemplateId") && migrationVersion == 4,
+        Assert(columns.Any(column => column.Name == "DefaultTemplateId") && migrationVersion == 5,
             "La colonne DefaultTemplateId doit être ajoutée par la migration Workspace versionnée.");
     }
     finally
@@ -713,7 +713,7 @@ static async Task TestClientInitializationIdempotentAsync()
         var systemFields = raw.ExecuteScalar<int>(
             "SELECT COUNT(*) FROM FieldDefinitions WHERE BlockDefinitionId IN " +
             "(SELECT Id FROM BlockDefinitions WHERE TemplateId IN (SELECT Id FROM EntityTemplates WHERE IsSystem = 1))");
-        Assert(version == 4 && name == "Initial contact schema compatibility",
+        Assert(version == 5 && name == "Initial contact schema compatibility",
             "Les quatre migrations globales doivent être enregistrées une seule fois.");
         Assert(systemTemplates == 1 && systemBlocks == 3 && systemFields == 5,
             "Le bootstrapper doit créer une seule fiche système avec ses blocs et champs initiaux.");
@@ -2782,6 +2782,11 @@ static async Task TestMeetingCrudAndContactDetachAsync()
         });
 
         var contactMeetings = await meetings.GetForContactAsync(client.Id);
+        var domainRepository = new UltimateManager.Infrastructure.Persistence.Meetings.SqliteMeetingRepository(coordinator, workspace);
+        var domainMeeting = await domainRepository.GetByIdAsync(linked.Id);
+        Assert(domainMeeting is not null && domainMeeting.Title == "Visite client" &&
+               domainMeeting.GetType().FullName == "UltimateManager.Domain.Entities.Meeting",
+            "Le repository doit retourner l'entité Domain et non le modèle de présentation MAUI.");
         var dayMeetings = await meetings.GetBetweenAsync(start.Date, start.Date.AddDays(1));
         var conflicts = await meetings.GetConflictsAsync(start.AddMinutes(30), start.AddHours(1).AddMinutes(30));
         Assert(contactMeetings.Count == 1 && contactMeetings[0].Id == linked.Id,
