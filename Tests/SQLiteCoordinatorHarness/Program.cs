@@ -3421,7 +3421,7 @@ static async Task TestSaveAndReloadAfterRestartAsync()
         var externalId = Guid.NewGuid();
         Guid templateId, fieldId, recordId;
         var firstCoordinator = CreateTestCoordinator(root);
-        var first = new SqliteClientDynamicFormService(firstCoordinator, workspace);
+        var first = CreateClientDynamicFormService(firstCoordinator, workspace);
         try
         {
             var template = await first.CreateTemplateAsync("Fiche");
@@ -3441,7 +3441,7 @@ static async Task TestSaveAndReloadAfterRestartAsync()
         }
 
         var secondCoordinator = CreateTestCoordinator(root);
-        var second = new SqliteClientDynamicFormService(secondCoordinator, workspace);
+        var second = CreateClientDynamicFormService(secondCoordinator, workspace);
         try
         {
             var reloaded = await second.GetOrCreateRecordAsync(externalId, templateId);
