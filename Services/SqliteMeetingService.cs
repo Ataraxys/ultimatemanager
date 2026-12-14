@@ -1,6 +1,6 @@
-using UltimateManager.Domain.Entities;
 using UltimateManager.Infrastructure.Persistence.Meetings;
-using UltimateManager.Models;
+using DomainMeeting = UltimateManager.Domain.Entities.Meeting;
+using PresentationMeeting = UltimateManager.PresentationMeeting;
 
 namespace UltimateManager.Services;
 
