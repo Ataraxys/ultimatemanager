@@ -23,16 +23,20 @@ public sealed class SqliteDynamicFormBlockTemplateRepository : IDynamicFormBlock
     {
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
         var workspaceId = _workspaceContext.WorkspaceId;
-        return await _database.ReadAsync(connection =>
+        return await _database.ReadAsync(async connection =>
         {
-            var templates = connection.Table<BlockTemplateRow>()
+            var templates = await connection.Table<BlockTemplateRow>()
                 .Where(item => item.WorkspaceId == workspaceId)
-                .OrderBy(item => item.Name).ToList();
-            return (IReadOnlyList<DynamicFormBlockTemplate>)templates
-                .Select(item => ToApplication(item, connection.Table<BlockTemplateFieldRow>()
-                    .Where(field => field.BlockTemplateId == item.Id)
-                    .OrderBy(field => field.DisplayOrder).ToList()))
-                .ToList();
+                .OrderBy(item => item.Name).ToListAsync();
+            var result = new List<DynamicFormBlockTemplate>(templates.Count);
+            foreach (var template in templates)
+            {
+                var fields = await connection.Table<BlockTemplateFieldRow>()
+                    .Where(field => field.BlockTemplateId == template.Id)
+                    .OrderBy(field => field.DisplayOrder).ToListAsync();
+                result.Add(ToApplication(template, fields));
+            }
+            return (IReadOnlyList<DynamicFormBlockTemplate>)result;
         }, cancellationToken);
     }
 
@@ -40,13 +44,13 @@ public sealed class SqliteDynamicFormBlockTemplateRepository : IDynamicFormBlock
     {
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
         var workspaceId = _workspaceContext.WorkspaceId;
-        return await _database.ReadAsync(connection =>
+        return await _database.ReadAsync(async connection =>
         {
-            var template = connection.Find<BlockTemplateRow>(id);
+            var template = await connection.FindAsync<BlockTemplateRow>(id);
             if (template is null || template.WorkspaceId != workspaceId) return null;
-            var fields = connection.Table<BlockTemplateFieldRow>()
+            var fields = await connection.Table<BlockTemplateFieldRow>()
                 .Where(field => field.BlockTemplateId == id)
-                .OrderBy(field => field.DisplayOrder).ToList();
+                .OrderBy(field => field.DisplayOrder).ToListAsync();
             return ToApplication(template, fields);
         }, cancellationToken);
     }
@@ -92,8 +96,7 @@ public sealed class SqliteDynamicFormBlockTemplateRepository : IDynamicFormBlock
     {
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
         var workspaceId = _workspaceContext.WorkspaceId;
-        var blockId = Guid.NewGuid();
-        var createdFields = new List<DynamicFormBlockTemplateField>();
+        DynamicFormBlockTemplateBlock? created = null;
 
         await _database.ExecuteTransactionAsync(connection =>
         {
@@ -113,12 +116,13 @@ public sealed class SqliteDynamicFormBlockTemplateRepository : IDynamicFormBlock
 
             var block = new BlockDefinitionRow
             {
-                Id = blockId, TemplateId = target.Id, Name = source.BlockName,
+                Id = Guid.NewGuid(), TemplateId = target.Id, Name = source.BlockName,
                 DisplayOrder = connection.Table<BlockDefinitionRow>()
                     .Where(item => item.TemplateId == target.Id).Count()
             };
             connection.Insert(block);
 
+            var createdFields = new List<DynamicFormBlockTemplateField>(sourceFields.Count);
             foreach (var sourceField in sourceFields)
             {
                 var field = new FieldDefinitionRow
@@ -134,16 +138,11 @@ public sealed class SqliteDynamicFormBlockTemplateRepository : IDynamicFormBlock
 
             target.UpdatedAt = DateTime.UtcNow;
             connection.Update(target);
-        }, cancellationToken);
-
-        var result = await _database.ReadAsync(connection =>
-        {
-            var block = connection.Find<BlockDefinitionRow>(blockId)
-                ?? throw new InvalidOperationException("Le bloc créé est introuvable.");
-            return new DynamicFormBlockTemplateBlock(
+            created = new DynamicFormBlockTemplateBlock(
                 block.Id, block.TemplateId, block.Name, block.DisplayOrder, createdFields);
         }, cancellationToken);
-        return result;
+
+        return created ?? throw new InvalidOperationException("Le bloc créé est introuvable.");
     }
 
     private static DynamicFormBlockTemplate ToApplication(
