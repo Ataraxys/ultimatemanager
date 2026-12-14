@@ -29,6 +29,16 @@ internal sealed class SqliteDynamicFormStructureService
     private Task EnsureInitializedAsync(CancellationToken cancellationToken) =>
         _ensureInitialized(cancellationToken);
 
+    private void TouchTemplate(SQLiteConnection connection, Guid templateId)
+    {
+        var template = connection.Find<EntityTemplate>(templateId);
+        if (template is null || template.WorkspaceId != _workspaceContext.WorkspaceId)
+            return;
+
+        template.UpdatedAt = DateTime.UtcNow;
+        connection.Update(template);
+    }
+
     internal async Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(CancellationToken cancellationToken = default)
     {
         await EnsureInitializedAsync(cancellationToken);
