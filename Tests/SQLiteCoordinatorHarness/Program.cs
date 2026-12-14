@@ -86,8 +86,10 @@ var tests = new (string Name, Func<Task> Test)[]
     ("75_LEGACY_CONTACT_TEMPLATE_OWNERSHIP_MIGRATION", TestLegacyContactTemplateOwnershipMigrationAsync),
     ("76_DOMAIN_APPLICATION_ARCHITECTURE_BOUNDARIES", ArchitectureBoundaryTests.DomainAndApplicationStayFrameworkIndependentAsync),
     ("77_CONTACT_DYNAMIC_FORM_TEMPLATE_REPAIR_IS_WORKSPACE_SCOPED", TestContactDynamicFormTemplateRepairIsWorkspaceScopedAsync),
-    ("78_CONTACT_DRAFT_CREATION_IS_ATOMIC_AND_REMAPS_VALUES", TestContactDraftCreationIsAtomicAndRemapsValuesAsync)
-    ("79_SYSTEM_TEMPLATE_REJECTS_FIELD_ADDITION", TestSystemTemplateRejectsFieldAdditionAsync)
+    ("78_CONTACT_DRAFT_CREATION_IS_ATOMIC_AND_REMAPS_VALUES", TestContactDraftCreationIsAtomicAndRemapsValuesAsync),
+    ("79_SYSTEM_TEMPLATE_REJECTS_FIELD_ADDITION", TestSystemTemplateRejectsFieldAdditionAsync),
+    ("80_APPLICATION_CONTACT_DETAILS_ACTIVE_WORKSPACE", ContactDetailsUseCaseTests.PersistsForActiveWorkspaceAsync),
+    ("81_APPLICATION_CONTACT_DETAILS_REJECTS_CROSS_WORKSPACE", ContactDetailsUseCaseTests.RejectsCrossWorkspaceContactAsync)
 };
 
 var failed = 0;
