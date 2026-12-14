@@ -11,20 +11,14 @@ namespace UltimateManager.Services;
 public sealed class SqliteClientDetailsPersistenceService : IClientDetailsPersistenceService
 {
     private readonly SaveContactDetails _saveContactDetails;
-    private readonly IContactRepository _contactRepository;
-    private readonly IClientBackupService _clientBackupService;
-    private readonly IAutomaticBackupService _automaticBackupService;
+    private readonly IClientBackupOrchestrator _backupOrchestrator;
 
     public SqliteClientDetailsPersistenceService(
         SaveContactDetails saveContactDetails,
-        IContactRepository contactRepository,
-        IClientBackupService clientBackupService,
-        IAutomaticBackupService automaticBackupService)
+        IClientBackupOrchestrator backupOrchestrator)
     {
         _saveContactDetails = saveContactDetails ?? throw new ArgumentNullException(nameof(saveContactDetails));
-        _contactRepository = contactRepository ?? throw new ArgumentNullException(nameof(contactRepository));
-        _clientBackupService = clientBackupService ?? throw new ArgumentNullException(nameof(clientBackupService));
-        _automaticBackupService = automaticBackupService ?? throw new ArgumentNullException(nameof(automaticBackupService));
+        _backupOrchestrator = backupOrchestrator ?? throw new ArgumentNullException(nameof(backupOrchestrator));
     }
 
     public async Task SaveAsync(
@@ -41,10 +35,7 @@ public sealed class SqliteClientDetailsPersistenceService : IClientDetailsPersis
         var savedClient = SqliteClientRepository.Map(savedContact);
         CopyValues(savedClient, client);
 
-        var workspaceContacts = await _contactRepository.GetAllAsync(cancellationToken);
-        var workspaceClients = workspaceContacts.Select(SqliteClientRepository.Map).ToList();
-        await _clientBackupService.RegenerateAsync(workspaceClients, cancellationToken);
-        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+        await _backupOrchestrator.SaveAfterChangeAsync(cancellationToken);
     }
 
     private static void CopyValues(Client source, Client target)
