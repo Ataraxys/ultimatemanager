@@ -1,3 +1,4 @@
+using UltimateManager.Application.Abstractions;
 using UltimateManager.Models;
 
 namespace UltimateManager.Services;
@@ -12,10 +13,11 @@ public sealed class SqliteClientService : IClientService
     public SqliteClientService(
         ISqliteDatabase database,
         IWorkspaceContext workspaceContext,
+        IContactRepository contactRepository,
         IClientBackupService backupService)
     {
         _initializer = new SqliteClientPersistenceInitializer(database, workspaceContext);
-        _repository = new SqliteClientRepository(database, workspaceContext);
+        _repository = new SqliteClientRepository(contactRepository);
         _deletionService = new SqliteClientDeletionService(database, workspaceContext);
         _backupOrchestrator = new SqliteClientBackupOrchestrator(database, workspaceContext, backupService);
     }
