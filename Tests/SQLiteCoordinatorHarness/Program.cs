@@ -82,7 +82,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("71_DOMAIN_MEETING_TIME_RANGE_RULES", TestDomainMeetingTimeRangeRules),
     ("72_CLIENT_BACKUP_PRESERVES_RAW_LEGACY_TAGS_JSON", TestClientBackupPreservesRawLegacyTagsJsonAsync),
     ("73_SQLITE_MIGRATIONS_ARE_VERSIONED_IDEMPOTENT_AND_ATOMIC", TestSqliteMigrationsAreVersionedIdempotentAndAtomicAsync),
-    ("74_DYNAMIC_FORMS_MIGRATION_ADOPTS_LEGACY_SCHEMA", TestDynamicFormsMigrationAdoptsLegacySchemaAsync)
+    ("74_DYNAMIC_FORMS_MIGRATION_ADOPTS_LEGACY_SCHEMA", TestDynamicFormsMigrationAdoptsLegacySchemaAsync),
+    ("75_LEGACY_CONTACT_TEMPLATE_OWNERSHIP_MIGRATION", TestLegacyContactTemplateOwnershipMigrationAsync)
 };
 
 var failed = 0;
@@ -210,7 +211,52 @@ static async Task TestDynamicFormsMigrationAdoptsLegacySchemaAsync()
             "La migration doit conserver et convertir le propriétaire legacy du template.");
         Assert(recordColumns.Any(column => column.Name == "ExternalEntityId"),
             "La migration doit ajouter ExternalEntityId aux anciens EntityRecords.");
-        Assert(migrationCount == 3, "Les trois migrations globales doivent être journalisées une seule fois.");
+        Assert(migrationCount == 4, "Les quatre migrations globales doivent être journalisées une seule fois.");
+    });
+}
+
+static async Task TestLegacyContactTemplateOwnershipMigrationAsync()
+{
+    await WithCoordinatorAsync(async coordinator =>
+    {
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        var templateId = Guid.NewGuid();
+        var externalEntityId = Guid.NewGuid();
+        await coordinator.ExecuteTransactionAsync(connection =>
+        {
+            connection.CreateTable<LegacyEntityTemplate>();
+            connection.CreateTable<LegacyEntityRecordWithExternalEntityId>();
+            connection.Insert(new LegacyEntityTemplate
+            {
+                Id = templateId,
+                WorkspaceId = workspace.WorkspaceId,
+                Name = $"Fiche de {externalEntityId:N}",
+                EntityType = "Client",
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            });
+            connection.Insert(new LegacyEntityRecordWithExternalEntityId
+            {
+                Id = Guid.NewGuid(),
+                WorkspaceId = workspace.WorkspaceId,
+                TemplateId = templateId,
+                ExternalEntityId = externalEntityId,
+                EntityType = "Client",
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            });
+        });
+
+        var runner = new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
+            coordinator,
+            UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationCatalog.Create(workspace));
+        await runner.EnsureAppliedAsync();
+
+        var template = await coordinator.ReadAsync(connection => connection.QueryAsync<LegacyTemplateMigrationResult>(
+            "SELECT OwnerEntityId, OwnerEntityType, IsReusable, IsSystem FROM EntityTemplates WHERE Id = ?", templateId));
+        Assert(template.Count == 1 && template[0].OwnerEntityId == externalEntityId &&
+               template[0].OwnerEntityType == "Client" && template[0].IsReusable == 0,
+            "Le template historique nommé depuis l'identifiant externe doit devenir privé et possédé par le contact.");
     });
 }
 
@@ -326,7 +372,7 @@ static async Task TestWorkspaceContextReusesExistingSchemaAsync()
         var columns = await coordinator.ReadAsync(connection => connection.GetTableInfoAsync("Workspaces"));
         var migrationVersion = await coordinator.ReadAsync(connection =>
             connection.ExecuteScalarAsync<int>("SELECT MAX(Version) FROM SchemaMigrations"));
-        Assert(columns.Any(column => column.Name == "DefaultTemplateId") && migrationVersion == 3,
+        Assert(columns.Any(column => column.Name == "DefaultTemplateId") && migrationVersion == 4,
             "La colonne DefaultTemplateId doit être ajoutée par la migration Workspace versionnée.");
     }
     finally
@@ -661,7 +707,7 @@ static async Task TestClientInitializationIdempotentAsync()
         using var raw = new SQLite.SQLiteConnection(path);
         var version = raw.ExecuteScalar<int>("SELECT MAX(Version) FROM SchemaMigrations");
         var name = raw.ExecuteScalar<string>("SELECT Name FROM SchemaMigrations WHERE Version = 1");
-        Assert(version == 3 && name == "Initial contact schema compatibility",
+        Assert(version == 4 && name == "Initial contact schema compatibility",
             "La migration initiale Contacts doit être enregistrée une seule fois dans l'historique versionné.");
     });
 }
@@ -3327,6 +3373,19 @@ sealed class LegacyEntityTemplate
     [SQLite.Indexed] public Guid WorkspaceId { get; set; }
     public Guid? OwnerClientId { get; set; }
     public string Name { get; set; } = string.Empty;
+    public string EntityType { get; set; } = "Client";
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}
+
+[SQLite.Table("EntityRecords")]
+sealed class LegacyEntityRecordWithExternalEntityId
+{
+    public LegacyEntityRecordWithExternalEntityId() { }
+    [SQLite.PrimaryKey] public Guid Id { get; set; }
+    [SQLite.Indexed] public Guid WorkspaceId { get; set; }
+    [SQLite.Indexed] public Guid TemplateId { get; set; }
+    [SQLite.Indexed] public Guid ExternalEntityId { get; set; }
     public string EntityType { get; set; } = "Client";
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
