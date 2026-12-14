@@ -1,6 +1,6 @@
 using SQLite;
 using UltimateManager.Application.Abstractions;
-using UltimateManager.Infrastructure.Persistence.Models;
+using UltimateManager.Infrastructure.Persistence.DynamicForms.Rows;
 
 namespace UltimateManager.Infrastructure.Persistence;
 
@@ -27,7 +27,7 @@ public sealed class SqliteDynamicFormTemplateCatalog : IDynamicFormTemplateCatal
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
         var workspaceId = _workspaceContext.WorkspaceId;
 
-        var rows = await _database.ReadAsync(connection => connection.Table<DynamicFormTemplateRow>()
+        var rows = await _database.ReadAsync(connection => connection.Table<EntityTemplateRow>()
             .Where(template => template.WorkspaceId == workspaceId &&
                                (template.IsReusable || template.IsSystem) &&
                                template.OwnerEntityId == null)
@@ -49,7 +49,7 @@ public sealed class SqliteDynamicFormTemplateCatalog : IDynamicFormTemplateCatal
         var workspaceId = _workspaceContext.WorkspaceId;
 
         var row = await _database.ReadAsync(
-            connection => connection.FindAsync<DynamicFormTemplateRow>(templateId),
+            connection => connection.FindAsync<EntityTemplateRow>(templateId),
             cancellationToken);
 
         if (row is null || row.WorkspaceId != workspaceId)
@@ -64,11 +64,11 @@ public sealed class SqliteDynamicFormTemplateCatalog : IDynamicFormTemplateCatal
         CancellationToken cancellationToken) =>
         _database.ReadAsync(async connection =>
         {
-            var template = await connection.FindAsync<DynamicFormTemplateRow>(templateId);
+            var template = await connection.FindAsync<EntityTemplateRow>(templateId);
             if (template is null || template.WorkspaceId != workspaceId)
                 throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
 
-            var blocks = await connection.Table<DynamicFormBlockRow>()
+            var blocks = await connection.Table<BlockDefinitionRow>()
                 .Where(block => block.TemplateId == template.Id)
                 .OrderBy(block => block.DisplayOrder)
                 .ToListAsync();
@@ -76,7 +76,7 @@ public sealed class SqliteDynamicFormTemplateCatalog : IDynamicFormTemplateCatal
             var blockResults = new List<DynamicFormTemplateBlock>(blocks.Count);
             foreach (var block in blocks)
             {
-                var fields = await connection.Table<DynamicFormFieldRow>()
+                var fields = await connection.Table<FieldDefinitionRow>()
                     .Where(field => field.BlockDefinitionId == block.Id)
                     .OrderBy(field => field.DisplayOrder)
                     .ToListAsync();
