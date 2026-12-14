@@ -30,6 +30,15 @@ public sealed class SqliteMeetingRepository : IMeetingRepository
         await _migrationRunner.EnsureAppliedAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Meeting>> GetAllAsync(CancellationToken cancellationToken = default)
+    {
+        await EnsureInitializedAsync(cancellationToken);
+        var rows = await _database.ReadAsync(connection => connection.Table<MeetingRow>()
+            .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
+            .OrderBy(item => item.StartAt).ToListAsync(), cancellationToken);
+        return rows.Select(Map).ToList();
+    }
+
     public async Task<IReadOnlyList<Meeting>> GetBetweenAsync(DateTime startInclusive, DateTime endExclusive, CancellationToken cancellationToken = default)
     {
         var range = MeetingTimeRange.Create(startInclusive, endExclusive);
