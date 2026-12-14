@@ -118,23 +118,42 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         };
     }
 
-    public Task UpdateBlockAsync(BlockDefinition block, CancellationToken cancellationToken = default) =>
-        _structureService.UpdateBlockAsync(block, cancellationToken);
+    public async Task UpdateBlockAsync(BlockDefinition block, CancellationToken cancellationToken = default)
+    {
+        await EnsureInitializedAsync(cancellationToken);
+        await _structureRepository.UpdateBlockAsync(block.Id, block.Name, block.DisplayOrder, cancellationToken);
+    }
 
-    public Task UpdateFieldAsync(FieldDefinition field, CancellationToken cancellationToken = default) =>
-        _structureService.UpdateFieldAsync(field, cancellationToken);
+    public async Task UpdateFieldAsync(FieldDefinition field, CancellationToken cancellationToken = default)
+    {
+        await EnsureInitializedAsync(cancellationToken);
+        await _structureRepository.UpdateFieldAsync(
+            field.Id, field.Label, field.FieldType, field.DisplayOrder, field.OptionsJson, cancellationToken);
+    }
 
-    public Task DeleteBlockAsync(Guid blockId, CancellationToken cancellationToken = default) =>
-        _structureService.DeleteBlockAsync(blockId, cancellationToken);
+    public async Task DeleteBlockAsync(Guid blockId, CancellationToken cancellationToken = default)
+    {
+        await EnsureInitializedAsync(cancellationToken);
+        await _structureRepository.DeleteBlockAsync(blockId, cancellationToken);
+    }
 
-    public Task DeleteFieldAsync(Guid fieldId, CancellationToken cancellationToken = default) =>
-        _structureService.DeleteFieldAsync(fieldId, cancellationToken);
+    public async Task DeleteFieldAsync(Guid fieldId, CancellationToken cancellationToken = default)
+    {
+        await EnsureInitializedAsync(cancellationToken);
+        await _structureRepository.DeleteFieldAsync(fieldId, cancellationToken);
+    }
 
-    public Task MoveBlockAsync(Guid templateId, Guid blockId, int offset, CancellationToken cancellationToken = default) =>
-        _structureService.MoveBlockAsync(templateId, blockId, offset, cancellationToken);
+    public async Task MoveBlockAsync(Guid templateId, Guid blockId, int offset, CancellationToken cancellationToken = default)
+    {
+        await EnsureInitializedAsync(cancellationToken);
+        await _structureRepository.MoveBlockAsync(templateId, blockId, offset, cancellationToken);
+    }
 
-    public Task MoveFieldAsync(Guid blockId, Guid fieldId, int offset, CancellationToken cancellationToken = default) =>
-        _structureService.MoveFieldAsync(blockId, fieldId, offset, cancellationToken);
+    public async Task MoveFieldAsync(Guid blockId, Guid fieldId, int offset, CancellationToken cancellationToken = default)
+    {
+        await EnsureInitializedAsync(cancellationToken);
+        await _structureRepository.MoveFieldAsync(blockId, fieldId, offset, cancellationToken);
+    }
 
     // Aucune suppression ni écrasement : seules les instances absentes sont créées.
 
