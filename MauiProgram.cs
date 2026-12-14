@@ -1,5 +1,7 @@
 ﻿using Microsoft.Extensions.Logging;
 using UltimateManager.Services;
+using UltimateManager.Application.UseCases;
+using UltimateManager.Infrastructure.Persistence.Contacts;
 using UltimateManager.ViewModels;
 using UltimateManager.Views;
 
@@ -28,6 +30,9 @@ namespace UltimateManager
             builder.Services.AddSingleton<IAutomaticBackupService, AutomaticBackupService>();
             builder.Services.AddSingleton<IWorkspaceSelectionStore, MauiWorkspaceSelectionStore>();
             builder.Services.AddSingleton<IWorkspaceContext, SqliteLocalWorkspaceContext>();
+            builder.Services.AddSingleton<IContactRepository, SqliteContactRepository>();
+            builder.Services.AddSingleton<IContactDetailsRepository, SqliteContactDetailsRepository>();
+            builder.Services.AddSingleton<SaveContactDetails>();
             builder.Services.AddSingleton<IDynamicFormTemplateCatalog, SqliteDynamicFormTemplateCatalog>();
             builder.Services.AddSingleton<SqliteDynamicFormService>();
             builder.Services.AddSingleton<IDynamicFormService>(services => services.GetRequiredService<SqliteDynamicFormService>());
