@@ -10,7 +10,7 @@ public partial class ContactImportPage : ContentPage
 {
     private readonly IContactImporter _importer;
     private readonly IClientService _clientService;
-    private readonly IDynamicFormService _dynamicFormService;
+    private readonly IClientDynamicFormService _dynamicFormService;
     private readonly DynamicFieldValueSerializer _serializer;
     private readonly IAutomaticBackupService _automaticBackupService;
 
