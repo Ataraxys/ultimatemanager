@@ -169,6 +169,10 @@ internal sealed class SqliteDynamicFormStructureService
             {
                 throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
             }
+            if (template.IsSystem)
+            {
+                throw new InvalidOperationException("Un modèle intégré ne peut pas être modifié.");
+            }
 
             var blocks = connection.Table<BlockDefinition>()
                 .Where(block => block.TemplateId == templateId)
