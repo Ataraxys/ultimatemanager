@@ -16,6 +16,7 @@ public sealed class SqliteClientDynamicFormOperations
     private readonly Func<Guid, Task> _ensureMeetingsObject;
     private readonly Func<Guid, CancellationToken, Task<TemplateDefinition?>> _getTemplate;
     private readonly Func<Guid, CancellationToken, Task<EntityRecordModel?>> _getRecord;
+    private readonly UltimateManager.Application.Abstractions.IContactDynamicFormRepository _contactDynamicForms;
     private readonly SqliteClientTemplateDistributionService _templateDistribution;
 
     public SqliteClientDynamicFormOperations(
@@ -25,7 +26,8 @@ public sealed class SqliteClientDynamicFormOperations
         Func<CancellationToken, Task> ensureClientTable,
         Func<Guid, Task> ensureMeetingsObject,
         Func<Guid, CancellationToken, Task<TemplateDefinition?>> getTemplate,
-        Func<Guid, CancellationToken, Task<EntityRecordModel?>> getRecord)
+        Func<Guid, CancellationToken, Task<EntityRecordModel?>> getRecord,
+        UltimateManager.Application.Abstractions.IContactDynamicFormRepository contactDynamicForms)
     {
         _database = database;
         _workspaceContext = workspaceContext;
@@ -34,6 +36,7 @@ public sealed class SqliteClientDynamicFormOperations
         _ensureMeetingsObject = ensureMeetingsObject;
         _getTemplate = getTemplate;
         _getRecord = getRecord;
+        _contactDynamicForms = contactDynamicForms ?? throw new ArgumentNullException(nameof(contactDynamicForms));
         _templateDistribution = new SqliteClientTemplateDistributionService(
             database, workspaceContext, ensureInitialized, ensureClientTable, getTemplate);
     }
@@ -169,7 +172,7 @@ public async Task<TemplateDefinition> EnsureClientTemplateAsync(
 
         if (existingRecord is not null)
         {
-            await EnsureExistingRecordTemplateAsync(existingRecord, cancellationToken);
+            await _contactDynamicForms.EnsureRecordTemplateExistsAsync(existingRecord.Id, cancellationToken);
             await _ensureMeetingsObject(existingRecord.TemplateId);
             return await _getTemplate(existingRecord.TemplateId, cancellationToken)
                 ?? throw new InvalidOperationException("Le template de la fiche client n’a pas pu être restauré.");
@@ -179,56 +182,6 @@ public async Task<TemplateDefinition> EnsureClientTemplateAsync(
             ?? throw new InvalidOperationException("Le template de la fiche client est introuvable.");
     }
 
-private async Task EnsureExistingRecordTemplateAsync(
-        EntityRecord record,
-        CancellationToken cancellationToken)
-    {
-        await _database.ExecuteTransactionAsync(connection =>
-        {
-            var currentRecord = connection.Find<EntityRecord>(record.Id);
-            if (currentRecord is null || currentRecord.WorkspaceId != _workspaceContext.WorkspaceId)
-            {
-                throw new InvalidOperationException("La fiche client n’existe plus dans cet espace de travail.");
-            }
-
-            if (currentRecord.TemplateId == Guid.Empty)
-            {
-                throw new InvalidOperationException("La fiche client ne contient pas d’identifiant de template valide.");
-            }
-
-            var template = connection.Find<EntityTemplate>(currentRecord.TemplateId);
-            if (template is not null)
-            {
-                if (template.WorkspaceId != currentRecord.WorkspaceId)
-                {
-                    throw new InvalidOperationException(
-                        "Le template associé à cette fiche appartient à un autre espace de travail.");
-                }
-
-                return;
-            }
-
-            // Restore only the missing parent row. Reusing the original ID keeps
-            // any surviving block definitions and field values associated.
-            var now = DateTime.UtcNow;
-            connection.Insert(new EntityTemplate
-            {
-                Id = currentRecord.TemplateId,
-                WorkspaceId = currentRecord.WorkspaceId,
-                OwnerEntityId = currentRecord.ExternalEntityId == Guid.Empty
-                    ? null
-                    : currentRecord.ExternalEntityId,
-                OwnerEntityType = currentRecord.ExternalEntityId == Guid.Empty ? string.Empty : "Client",
-                IsReusable = false,
-                Name = $"Fiche de {currentRecord.ExternalEntityId:N}",
-                EntityType = string.IsNullOrWhiteSpace(currentRecord.EntityType)
-                    ? "Client"
-                    : currentRecord.EntityType,
-                CreatedAt = currentRecord.CreatedAt == default ? now : currentRecord.CreatedAt,
-                UpdatedAt = now
-            });
-        }, cancellationToken);
-    }
 
 public async Task<EntityRecordModel> CreateClientWithDraftAsync(
         Client client,
