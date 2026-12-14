@@ -25,10 +25,12 @@ internal static class ArchitectureBoundaryTests
             Path.Combine(root, "src", "UltimateManager.Application", "UltimateManager.Application.csproj"),
             "Application",
             ["UltimateManager.Domain.csproj"]);
+        AssertInfrastructureProjectBoundary(root);
 
         var domainFiles = EnumerateSourceFiles(Path.Combine(root, "src", "UltimateManager.Domain"));
         var applicationFiles = EnumerateSourceFiles(Path.Combine(root, "src", "UltimateManager.Application"));
-        var violations = domainFiles.Concat(applicationFiles)
+        var infrastructureFiles = EnumerateSourceFiles(Path.Combine(root, "src", "UltimateManager.Infrastructure"));
+        var violations = domainFiles.Concat(applicationFiles).Concat(infrastructureFiles)
             .SelectMany(path => File.ReadLines(path)
                 .Select((line, index) => new { Path = path, Line = index + 1, Text = line.Trim() })
                 .Where(item => !item.Text.StartsWith("//", StringComparison.Ordinal) &&
@@ -39,7 +41,7 @@ internal static class ArchitectureBoundaryTests
         if (violations.Length > 0)
         {
             throw new InvalidOperationException(
-                "Domain/Application contain infrastructure or presentation dependencies:" +
+                "Architecture layers contain forbidden outward dependencies:" +
                 Environment.NewLine + string.Join(Environment.NewLine, violations));
         }
 
@@ -79,6 +81,41 @@ internal static class ArchitectureBoundaryTests
         if (unexpectedReferences.Length > 0 || projectReferences.Length != allowedProjectReferenceSuffixes.Count)
             throw new InvalidOperationException(
                 $"{layer} has an invalid project dependency graph: {string.Join(", ", projectReferences)}.");
+    }
+
+
+    private static void AssertInfrastructureProjectBoundary(string root)
+    {
+        var projectPath = Path.Combine(root, "src", "UltimateManager.Infrastructure", "UltimateManager.Infrastructure.csproj");
+        if (!File.Exists(projectPath))
+            throw new FileNotFoundException("Le projet Infrastructure est introuvable.", projectPath);
+
+        var document = XDocument.Load(projectPath);
+        var projectReferences = document.Descendants("ProjectReference")
+            .Select(element => Path.GetFileName((string?)element.Attribute("Include") ?? string.Empty))
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        var expectedReferences = new[]
+        {
+            "UltimateManager.Application.csproj",
+            "UltimateManager.Domain.csproj"
+        }.OrderBy(name => name, StringComparer.OrdinalIgnoreCase).ToArray();
+
+        if (!projectReferences.SequenceEqual(expectedReferences, StringComparer.OrdinalIgnoreCase))
+            throw new InvalidOperationException(
+                $"Infrastructure must reference only Application and Domain. Found: {string.Join(", ", projectReferences)}.");
+
+        var packageIds = document.Descendants("PackageReference")
+            .Select(element => (string?)element.Attribute("Include") ?? string.Empty)
+            .ToArray();
+        var forbiddenPackages = packageIds.Where(id =>
+            id.StartsWith("Microsoft.Maui", StringComparison.OrdinalIgnoreCase) ||
+            id.StartsWith("CommunityToolkit.Maui", StringComparison.OrdinalIgnoreCase) ||
+            id.StartsWith("CommunityToolkit.Mvvm", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (forbiddenPackages.Length > 0)
+            throw new InvalidOperationException(
+                $"Infrastructure references presentation packages: {string.Join(", ", forbiddenPackages)}.");
     }
 
     private static IEnumerable<string> EnumerateSourceFiles(string directory) =>
