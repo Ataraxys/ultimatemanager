@@ -100,7 +100,7 @@ public sealed class SqliteDynamicFormTemplateRepository : IDynamicFormTemplateRe
                         Id = Guid.NewGuid(),
                         BlockDefinitionId = block.Id,
                         Label = sourceField.Label,
-                        FieldType = sourceField.FieldType,
+                        FieldType = (int)sourceField.FieldType,
                         DisplayOrder = sourceField.DisplayOrder,
                         OptionsJson = sourceField.OptionsJson
                     });
