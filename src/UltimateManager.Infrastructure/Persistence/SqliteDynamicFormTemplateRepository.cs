@@ -1,5 +1,6 @@
 using SQLite;
 using UltimateManager.Application.Abstractions;
+using UltimateManager.Infrastructure.Persistence.Models;
 
 namespace UltimateManager.Infrastructure.Persistence;
 
