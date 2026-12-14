@@ -1,28 +1,28 @@
 using UltimateManager.Application.Abstractions;
-using UltimateManager.Infrastructure.Persistence.Contacts;
+using UltimateManager.Application.UseCases;
 using UltimateManager.Models;
 
 namespace UltimateManager.Services;
 
 /// <summary>
-/// MAUI orchestration facade. Transactional persistence is delegated to Infrastructure;
-/// backup generation remains an application-level side effect.
+/// MAUI orchestration facade. Contact persistence is coordinated by an Application use case;
+/// backup generation remains an application-host side effect.
 /// </summary>
 public sealed class SqliteClientDetailsPersistenceService : IClientDetailsPersistenceService
 {
-    private readonly IContactDetailsRepository _detailsRepository;
-    private readonly SqliteClientRepository _clientRepository;
+    private readonly SaveContactDetails _saveContactDetails;
+    private readonly IContactRepository _contactRepository;
     private readonly IClientBackupService _clientBackupService;
     private readonly IAutomaticBackupService _automaticBackupService;
 
     public SqliteClientDetailsPersistenceService(
-        ISqliteDatabase database,
-        IWorkspaceContext workspaceContext,
+        SaveContactDetails saveContactDetails,
+        IContactRepository contactRepository,
         IClientBackupService clientBackupService,
         IAutomaticBackupService automaticBackupService)
     {
-        _detailsRepository = new SqliteContactDetailsRepository(database, workspaceContext);
-        _clientRepository = new SqliteClientRepository(database, workspaceContext);
+        _saveContactDetails = saveContactDetails ?? throw new ArgumentNullException(nameof(saveContactDetails));
+        _contactRepository = contactRepository ?? throw new ArgumentNullException(nameof(contactRepository));
         _clientBackupService = clientBackupService ?? throw new ArgumentNullException(nameof(clientBackupService));
         _automaticBackupService = automaticBackupService ?? throw new ArgumentNullException(nameof(automaticBackupService));
     }
@@ -36,12 +36,13 @@ public sealed class SqliteClientDetailsPersistenceService : IClientDetailsPersis
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(fieldValues);
 
-        var savedContact = await _detailsRepository.SaveAsync(
+        var savedContact = await _saveContactDetails.ExecuteAsync(
             SqliteClientRepository.Map(client), recordId, fieldValues, cancellationToken);
         var savedClient = SqliteClientRepository.Map(savedContact);
         CopyValues(savedClient, client);
 
-        var workspaceClients = await _clientRepository.GetAllAsync(cancellationToken);
+        var workspaceContacts = await _contactRepository.GetAllAsync(cancellationToken);
+        var workspaceClients = workspaceContacts.Select(SqliteClientRepository.Map).ToList();
         await _clientBackupService.RegenerateAsync(workspaceClients, cancellationToken);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
