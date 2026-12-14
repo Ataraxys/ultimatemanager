@@ -217,7 +217,7 @@ internal sealed class SqliteDynamicFormStructureService
             }
 
             var template = await connection.FindAsync<EntityTemplate>(block.TemplateId);
-            return template?.WorkspaceId == _workspaceContext.WorkspaceId ? block : null;
+            return template?.WorkspaceId == _workspaceContext.WorkspaceId && !template.IsSystem ? block : null;
         }, cancellationToken);
     }
 
