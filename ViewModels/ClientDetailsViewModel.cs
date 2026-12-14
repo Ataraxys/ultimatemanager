@@ -127,10 +127,7 @@ public partial class ClientDetailsViewModel(
         return Task.CompletedTask;
     }
 
-    public async Task BeginContentEditingAsync()
-    {
-        await BeginEditingAsync();
-    }
+    public Task BeginContentEditingAsync() => BeginEditingAsync();
 
     public async Task<Guid> GetTemplateIdAsync(CancellationToken cancellationToken = default)
     {
