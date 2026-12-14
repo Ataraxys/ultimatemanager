@@ -41,7 +41,8 @@ public sealed class TemplateEditorViewModel(
             throw new InvalidOperationException("Les modèles intégrés sont verrouillés et ne peuvent pas être modifiés.");
         TemplateId = template.Template.Id;
         TemplateName = template.Template.Name;
-        _isContactTemplate = template.Template.OwnerClientId is not null;
+        _isContactTemplate = template.Template.OwnerEntityId is not null &&
+                             string.Equals(template.Template.OwnerEntityType, "Client", StringComparison.OrdinalIgnoreCase);
         Blocks.Clear();
         foreach (var block in template.Blocks)
         {
