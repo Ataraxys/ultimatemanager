@@ -1,6 +1,6 @@
 using UltimateManager.Infrastructure.Persistence.Meetings;
 using DomainMeeting = UltimateManager.Domain.Entities.Meeting;
-using PresentationMeeting = UltimateManager.PresentationMeeting;
+using PresentationMeeting = UltimateManager.Models.Meeting;
 
 namespace UltimateManager.Services;
 
@@ -17,24 +17,24 @@ public sealed class SqliteMeetingService : IMeetingService
         _repository = new SqliteMeetingRepository(database, workspaceContext);
     }
 
-    public async Task<IReadOnlyList<Models.Meeting>> GetBetweenAsync(
+    public async Task<IReadOnlyList<PresentationMeeting>> GetBetweenAsync(
         DateTime startInclusive, DateTime endExclusive, CancellationToken cancellationToken = default) =>
         (await _repository.GetBetweenAsync(startInclusive, endExclusive, cancellationToken)).Select(Map).ToList();
 
-    public async Task<IReadOnlyList<Models.Meeting>> GetForContactAsync(
+    public async Task<IReadOnlyList<PresentationMeeting>> GetForContactAsync(
         Guid contactId, CancellationToken cancellationToken = default) =>
         (await _repository.GetForContactAsync(contactId, cancellationToken)).Select(Map).ToList();
 
-    public async Task<Models.Meeting?> GetByIdAsync(Guid meetingId, CancellationToken cancellationToken = default) =>
+    public async Task<PresentationMeeting?> GetByIdAsync(Guid meetingId, CancellationToken cancellationToken = default) =>
         (await _repository.GetByIdAsync(meetingId, cancellationToken)) is { } meeting ? Map(meeting) : null;
 
-    public async Task<IReadOnlyList<Models.Meeting>> GetConflictsAsync(
+    public async Task<IReadOnlyList<PresentationMeeting>> GetConflictsAsync(
         DateTime startInclusive, DateTime endExclusive, Guid? excludeMeetingId = null,
         CancellationToken cancellationToken = default) =>
         (await _repository.GetConflictsAsync(startInclusive, endExclusive, excludeMeetingId, cancellationToken))
             .Select(Map).ToList();
 
-    public async Task<Models.Meeting> SaveAsync(Models.Meeting meeting, CancellationToken cancellationToken = default)
+    public async Task<PresentationMeeting> SaveAsync(PresentationMeeting meeting, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(meeting);
         var saved = await _repository.SaveAsync(Map(meeting), cancellationToken);
@@ -48,7 +48,7 @@ public sealed class SqliteMeetingService : IMeetingService
     public Task DetachContactAsync(Guid contactId, CancellationToken cancellationToken = default) =>
         _repository.DetachContactAsync(contactId, cancellationToken);
 
-    private static Meeting Map(Models.Meeting meeting) => new()
+    private static DomainMeeting Map(PresentationMeeting meeting) => new()
     {
         Id = meeting.Id, WorkspaceId = meeting.WorkspaceId, ContactId = meeting.ContactId,
         StartAt = meeting.StartAt, EndAt = meeting.EndAt, Title = meeting.Title,
@@ -56,7 +56,7 @@ public sealed class SqliteMeetingService : IMeetingService
         Status = meeting.Status, CreatedAt = meeting.CreatedAt, UpdatedAt = meeting.UpdatedAt
     };
 
-    private static Models.Meeting Map(Meeting meeting) => new()
+    private static PresentationMeeting Map(DomainMeeting meeting) => new()
     {
         Id = meeting.Id, WorkspaceId = meeting.WorkspaceId, ContactId = meeting.ContactId,
         StartAt = meeting.StartAt, EndAt = meeting.EndAt, Title = meeting.Title,
@@ -64,7 +64,7 @@ public sealed class SqliteMeetingService : IMeetingService
         Status = meeting.Status, CreatedAt = meeting.CreatedAt, UpdatedAt = meeting.UpdatedAt
     };
 
-    private static void CopyPersistenceValues(Meeting source, Models.Meeting target)
+    private static void CopyPersistenceValues(DomainMeeting source, PresentationMeeting target)
     {
         target.Id = source.Id;
         target.WorkspaceId = source.WorkspaceId;
