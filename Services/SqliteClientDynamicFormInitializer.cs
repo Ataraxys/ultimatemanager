@@ -14,12 +14,11 @@ internal sealed class SqliteClientDynamicFormInitializer
     private readonly Task _initializationTask;
 
     public SqliteClientDynamicFormInitializer(
-        ISqliteDatabase database,
-        IWorkspaceContext workspaceContext,
+        SqliteContactDynamicFormBootstrapper bootstrapper,
         Func<CancellationToken, Task> ensureGenericInitialized)
     {
+        _bootstrapper = bootstrapper ?? throw new ArgumentNullException(nameof(bootstrapper));
         _ensureGenericInitialized = ensureGenericInitialized ?? throw new ArgumentNullException(nameof(ensureGenericInitialized));
-        _bootstrapper = new SqliteContactDynamicFormBootstrapper(database, workspaceContext);
         _initializationTask = InitializeCoreAsync();
     }
 
