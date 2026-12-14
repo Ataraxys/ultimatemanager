@@ -15,7 +15,7 @@ internal sealed class DynamicFormsSchemaMigration : ISqliteMigration
     public void Apply(SQLiteConnection connection)
     {
         EnsureColumn(connection, "EntityRecords", nameof(EntityRecordRow.ExternalEntityId),
-            "TEXT NOT NULL DEFAULT ''");
+            "TEXT NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'");
 
         EnsureColumn(connection, "EntityTemplates", nameof(EntityTemplateRow.OwnerEntityId), "TEXT NULL");
         EnsureColumn(connection, "EntityTemplates", nameof(EntityTemplateRow.OwnerEntityType),
