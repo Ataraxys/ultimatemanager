@@ -1,6 +1,6 @@
 using SQLite;
 using UltimateManager.Application.Abstractions;
-using UltimateManager.Infrastructure.Persistence.Models;
+using UltimateManager.Infrastructure.Persistence.DynamicForms.Rows;
 
 namespace UltimateManager.Infrastructure.Persistence;
 
@@ -36,7 +36,7 @@ public sealed class SqliteDynamicFormTemplateRepository : IDynamicFormTemplateRe
             throw new ArgumentException("Le type d’entité est requis.", nameof(entityType));
 
         var now = DateTime.UtcNow;
-        var template = new DynamicFormTemplateRow
+        var template = new EntityTemplateRow
         {
             Id = Guid.NewGuid(),
             WorkspaceId = _workspaceContext.WorkspaceId,
@@ -68,7 +68,7 @@ public sealed class SqliteDynamicFormTemplateRepository : IDynamicFormTemplateRe
             ?? throw new InvalidOperationException("Le template source est introuvable.");
 
         var now = DateTime.UtcNow;
-        var clone = new DynamicFormTemplateRow
+        var clone = new EntityTemplateRow
         {
             Id = Guid.NewGuid(),
             WorkspaceId = _workspaceContext.WorkspaceId,
@@ -84,7 +84,7 @@ public sealed class SqliteDynamicFormTemplateRepository : IDynamicFormTemplateRe
             connection.Insert(clone);
             foreach (var sourceBlock in source.Blocks)
             {
-                var block = new DynamicFormBlockRow
+                var block = new BlockDefinitionRow
                 {
                     Id = Guid.NewGuid(),
                     TemplateId = clone.Id,
@@ -95,7 +95,7 @@ public sealed class SqliteDynamicFormTemplateRepository : IDynamicFormTemplateRe
 
                 foreach (var sourceField in sourceBlock.Fields)
                 {
-                    connection.Insert(new DynamicFormFieldRow
+                    connection.Insert(new FieldDefinitionRow
                     {
                         Id = Guid.NewGuid(),
                         BlockDefinitionId = block.Id,
@@ -119,15 +119,15 @@ public sealed class SqliteDynamicFormTemplateRepository : IDynamicFormTemplateRe
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
         await _database.ExecuteTransactionAsync(connection =>
         {
-            var template = connection.Find<DynamicFormTemplateRow>(templateId);
+            var template = connection.Find<EntityTemplateRow>(templateId);
             if (template is null || template.WorkspaceId != _workspaceContext.WorkspaceId)
                 throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
             if (template.IsSystem)
                 throw new InvalidOperationException("Un modèle intégré ne peut pas être supprimé.");
-            if (connection.Table<DynamicFormEntityRecordRow>().Any(record => record.TemplateId == templateId))
+            if (connection.Table<EntityRecordRow>().Any(record => record.TemplateId == templateId))
                 throw new InvalidOperationException("Ce modèle est utilisé par une fiche et ne peut pas être supprimé.");
 
-            var blocks = connection.Table<DynamicFormBlockRow>()
+            var blocks = connection.Table<BlockDefinitionRow>()
                 .Where(block => block.TemplateId == templateId)
                 .ToList();
             foreach (var block in blocks)
