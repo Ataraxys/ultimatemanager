@@ -109,7 +109,7 @@ public sealed class SqliteDynamicFormTemplateCatalog : IDynamicFormTemplateCatal
         }, cancellationToken);
 
     [Table("EntityTemplates")]
-    private sealed class TemplateRow
+    public sealed class TemplateRow
     {
         [PrimaryKey] public Guid Id { get; set; }
         [Indexed] public Guid WorkspaceId { get; set; }
@@ -124,7 +124,7 @@ public sealed class SqliteDynamicFormTemplateCatalog : IDynamicFormTemplateCatal
     }
 
     [Table("BlockDefinitions")]
-    private sealed class BlockRow
+    public sealed class BlockRow
     {
         [PrimaryKey] public Guid Id { get; set; }
         [Indexed] public Guid TemplateId { get; set; }
@@ -133,7 +133,7 @@ public sealed class SqliteDynamicFormTemplateCatalog : IDynamicFormTemplateCatal
     }
 
     [Table("FieldDefinitions")]
-    private sealed class FieldRow
+    public sealed class FieldRow
     {
         [PrimaryKey] public Guid Id { get; set; }
         [Indexed] public Guid BlockDefinitionId { get; set; }
