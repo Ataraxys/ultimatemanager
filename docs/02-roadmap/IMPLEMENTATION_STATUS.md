@@ -86,7 +86,7 @@ Le modèle et la table portent encore le nom historique `Client`. Le renommage v
 | Persistance des records séparée de la façade du moteur | Présent |
 | Mutations de structure séparées | Présent |
 | Initialisation générique séparée de l’initialisation Contacts | Présent; les responsabilités métier restent séparées, le schéma est piloté par le catalogue global |
-| Opérations Contacts séparées du moteur générique | Partiel; façade MAUI injecte les cinq ports Application et le bootstrapper Infrastructure; orchestration de provisionnement, draft et propagation reste dans MAUI, sans construction directe des repositories SQLite |
+| Opérations Contacts séparées du moteur générique | Partiel; façade MAUI injecte les cinq ports Application et le bootstrapper Infrastructure; aucun repository SQLite n’est construit par la façade, mais l’orchestration de provisionnement, draft et propagation reste dans MAUI |
 | Propriété de template générique `OwnerEntityId/OwnerEntityType` | Présent |
 | Migration de l’ancien `OwnerClientId` vers la propriété générique | Présent et couverte par test |
 | Versionnement des templates et des structures | À faire |
@@ -132,8 +132,8 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 | Migration de l’ancien propriétaire de template | Présent, test dédié |
 | Tests du runner SQLite (idempotence, historique, rollback) | Exécutés sur le HEAD `b97b0e2`; idempotence, historique contigu, versions inconnues et atomicité validés |
 | Garde-fou de frontières architecturales | Test 76 PASS sur `6d1e652`; dépendances Domain/Application/Infrastructure et absence de fuites MAUI/présentation vérifiées |
-| Tests du cas d’utilisation SaveContactDetails | Ajoutés : succès Workspace actif et rejet inter-Workspace; exécution CI en attente |
-| Test de l’orchestration de sauvegarde Contacts | Scénario 82 ajouté : préservation exacte du TagsJson historique et déclenchement de la sauvegarde automatique; exécution CI en cours |
+| Tests du cas d’utilisation SaveContactDetails | Ajoutés : succès Workspace actif et rejet inter-Workspace; harness de régression validé sur le commit `358e5e1` |
+| Test de l’orchestration de sauvegarde Contacts | Scénario 82 ajouté : préservation exacte du TagsJson historique et déclenchement de la sauvegarde automatique; harness de régression validé sur le commit `358e5e1` |
 | Réparation du template dynamique Contact | Test 77 PASS sur `6d1e652`; restauration, conservation des identifiants, idempotence et isolation Workspace vérifiées |
 | Création atomique Contact + draft dynamique | Test 78 PASS sur `6d1e652`; création cohérente, remappage des IDs, rejet des doublons et des structures invalides vérifiés |
 | Propagation de modèles Contacts | Tests 61 et 63 couvrent la propagation globale, la reprise des anciennes colonnes, la conservation des valeurs et le ciblage de Contacts; exécution sur le HEAD courant non confirmée |
@@ -142,10 +142,10 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 | Test de migration du schéma Workspace historique | PASS sur `b97b0e2`; DefaultTemplateId est ajouté avec une valeur GUID lisible |
 | Tests unitaires via framework standard | À faire |
 | Tests d’intégration organisés par adaptateur | À faire |
-| Build Android MAUI Release automatisé sur la branche de refactorisation | PASS sur `b1590da` (workflow #1015); build iOS et validation appareil réel à faire |
+| Build Android MAUI Release automatisé sur la branche de refactorisation | PASS sur `358e5e1` (workflow #1065); build iOS et validation appareil réel à faire |
 | Validation sur appareil Android réel | À faire |
 
-Dernière exécution CI vérifiée : workflow #1015, commit `b1590da6710bb3451a1c444835bca8f1f1c95c64` (14 décembre 2026). Le harness SQLite/Dynamic Forms et le build complet `UltimateManager.csproj` en `net10.0-android` Release sont tous deux **PASS** sur ce commit. Le dernier résultat détaillé du harness reste **76 PASS, 0 FAIL, 2 NOT_TESTED**; les deux cas non testés concernent l’injection d’échecs pendant la fermeture et la libération interne du coordinateur et nécessitent des seams dédiés. Le harness compile les projets Domain, Application, Infrastructure et les services MAUI explicitement liés. Les deux scénarios non testés concernent l’injection d’échecs pendant la fermeture et la libération interne du coordinateur; ils nécessitent des seams de test dédiés.
+Dernière exécution CI vérifiée : workflow #1065, commit `358e5e1a742b54a893a9dfd1328b19c50112adae` (14 décembre 2026). Le harness SQLite/Dynamic Forms et le build `net10.0-android` Release sont tous deux **PASS** sur ce commit. Cette exécution valide notamment la composition de la façade Dynamic Forms Contacts avec ses cinq ports Application et le bootstrapper Infrastructure injectés. Le résultat détaillé du nombre de scénarios n’a pas été relevé dans cette exécution; ne pas lui attribuer les compteurs d’un ancien workflow. Le harness compile les projets Domain, Application, Infrastructure et les services MAUI explicitement liés.
 
 ## Collaboration et fonctionnalités futures
 
