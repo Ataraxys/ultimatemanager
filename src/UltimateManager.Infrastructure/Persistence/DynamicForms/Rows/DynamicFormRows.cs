@@ -5,6 +5,7 @@ namespace UltimateManager.Infrastructure.Persistence.DynamicForms.Rows;
 [Table("EntityTemplates")]
 internal sealed class EntityTemplateRow
 {
+    public EntityTemplateRow() { }
     [PrimaryKey] public Guid Id { get; set; }
     [Indexed] public Guid WorkspaceId { get; set; }
     public Guid? OwnerEntityId { get; set; }
@@ -20,6 +21,7 @@ internal sealed class EntityTemplateRow
 [Table("BlockDefinitions")]
 internal sealed class BlockDefinitionRow
 {
+    public BlockDefinitionRow() { }
     [PrimaryKey] public Guid Id { get; set; }
     [Indexed] public Guid TemplateId { get; set; }
     public string Name { get; set; } = string.Empty;
@@ -29,6 +31,7 @@ internal sealed class BlockDefinitionRow
 [Table("FieldDefinitions")]
 internal sealed class FieldDefinitionRow
 {
+    public FieldDefinitionRow() { }
     [PrimaryKey] public Guid Id { get; set; }
     [Indexed] public Guid BlockDefinitionId { get; set; }
     public string Label { get; set; } = string.Empty;
@@ -40,6 +43,7 @@ internal sealed class FieldDefinitionRow
 [Table("EntityRecords")]
 internal sealed class EntityRecordRow
 {
+    public EntityRecordRow() { }
     [PrimaryKey] public Guid Id { get; set; }
     [Indexed] public Guid WorkspaceId { get; set; }
     [Indexed] public Guid TemplateId { get; set; }
@@ -52,6 +56,7 @@ internal sealed class EntityRecordRow
 [Table("BlockInstances")]
 internal sealed class BlockInstanceRow
 {
+    public BlockInstanceRow() { }
     [PrimaryKey] public Guid Id { get; set; }
     [Indexed] public Guid EntityRecordId { get; set; }
     [Indexed] public Guid BlockDefinitionId { get; set; }
@@ -62,6 +67,7 @@ internal sealed class BlockInstanceRow
 [Table("FieldValues")]
 internal sealed class FieldValueRow
 {
+    public FieldValueRow() { }
     [PrimaryKey] public Guid Id { get; set; }
     [Indexed] public Guid EntityRecordId { get; set; }
     [Indexed] public Guid FieldDefinitionId { get; set; }
@@ -72,6 +78,7 @@ internal sealed class FieldValueRow
 [Table("BlockTemplates")]
 internal sealed class BlockTemplateRow
 {
+    public BlockTemplateRow() { }
     [PrimaryKey] public Guid Id { get; set; }
     [Indexed] public Guid WorkspaceId { get; set; }
     public string Name { get; set; } = string.Empty;
@@ -83,6 +90,7 @@ internal sealed class BlockTemplateRow
 [Table("BlockTemplateFields")]
 internal sealed class BlockTemplateFieldRow
 {
+    public BlockTemplateFieldRow() { }
     [PrimaryKey] public Guid Id { get; set; }
     [Indexed] public Guid BlockTemplateId { get; set; }
     public string Label { get; set; } = string.Empty;
