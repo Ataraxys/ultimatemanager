@@ -108,38 +108,4 @@ public sealed class SqliteDynamicFormTemplateCatalog : IDynamicFormTemplateCatal
                 blockResults);
         }, cancellationToken);
 
-    [Table("EntityTemplates")]
-    public sealed class TemplateRow
-    {
-        [PrimaryKey] public Guid Id { get; set; }
-        [Indexed] public Guid WorkspaceId { get; set; }
-        public Guid? OwnerEntityId { get; set; }
-        public string OwnerEntityType { get; set; } = string.Empty;
-        public bool IsReusable { get; set; }
-        public bool IsSystem { get; set; }
-        public string Name { get; set; } = string.Empty;
-        public string EntityType { get; set; } = "Entity";
-        public DateTime CreatedAt { get; set; }
-        public DateTime UpdatedAt { get; set; }
-    }
-
-    [Table("BlockDefinitions")]
-    public sealed class BlockRow
-    {
-        [PrimaryKey] public Guid Id { get; set; }
-        [Indexed] public Guid TemplateId { get; set; }
-        public string Name { get; set; } = string.Empty;
-        public int DisplayOrder { get; set; }
-    }
-
-    [Table("FieldDefinitions")]
-    public sealed class FieldRow
-    {
-        [PrimaryKey] public Guid Id { get; set; }
-        [Indexed] public Guid BlockDefinitionId { get; set; }
-        public string Label { get; set; } = string.Empty;
-        public FieldType FieldType { get; set; }
-        public int DisplayOrder { get; set; }
-        public string OptionsJson { get; set; } = "[]";
-    }
 }
