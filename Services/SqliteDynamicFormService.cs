@@ -22,7 +22,8 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         IDynamicFormTemplateCatalog templateCatalog,
         IDynamicFormTemplateRepository templateRepository,
         IDynamicFormStructureRepository structureRepository,
-        IDynamicFormBlockTemplateRepository blockTemplateRepository)
+        IDynamicFormBlockTemplateRepository blockTemplateRepository,
+        IDynamicFormRecordRepository recordRepository)
     {
         _workspaceContext = workspaceContext;
         _structureRepository = structureRepository;
@@ -31,7 +32,20 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         _initializationTask = _initializer.InitializeAsync();
         _structureService = new SqliteDynamicFormStructureService(blockTemplateRepository, EnsureInitializedAsync);
         _templateService = new SqliteDynamicFormTemplateService(templateRepository, EnsureInitializedAsync);
-        _recordService = new SqliteDynamicFormRecordService(database, workspaceContext, EnsureInitializedAsync, GetTemplateAsync);
+        _recordService = new SqliteDynamicFormRecordService(recordRepository);
+    }
+
+    // Compatibility constructor for existing harnesses and callers; production DI injects the port.
+    public SqliteDynamicFormService(
+        ISqliteDatabase database,
+        IWorkspaceContext workspaceContext,
+        IDynamicFormTemplateCatalog templateCatalog,
+        IDynamicFormTemplateRepository templateRepository,
+        IDynamicFormStructureRepository structureRepository,
+        IDynamicFormBlockTemplateRepository blockTemplateRepository)
+        : this(database, workspaceContext, templateCatalog, templateRepository, structureRepository,
+            blockTemplateRepository, new SqliteDynamicFormRecordRepository(database, workspaceContext, templateCatalog))
+    {
     }
 
     public SqliteDynamicFormService(
