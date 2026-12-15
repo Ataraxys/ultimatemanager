@@ -15,7 +15,7 @@ La migration vers une Clean Architecture modulaire est engagée et partiellement
 ### Application — `src/UltimateManager.Application`
 
 - Référence uniquement Domain.
-- Définit les ports de persistance et de contexte nécessaires aux cas d'utilisation.
+- Définit les ports de persistance, de contexte et d'initialisation nécessaires aux cas d'utilisation et à l'hôte applicatif, dont `IContactSchemaInitializer`.
 - Contient notamment les contrats Contact, Workspace, sauvegarde et Dynamic Forms.
 - Contient des cas d'utilisation tels que `SaveContactDetails`, `CreateContactWithDraft`, `EnsurePrivateContactTemplate`, `SaveReusableContactTemplate` et `ApplyReusableContactTemplate`.
 - Vérifie les invariants applicatifs, dont l'appartenance au Workspace actif, avant de déléguer les opérations transactionnelles aux ports.
@@ -35,7 +35,7 @@ L'hôte MAUI reste temporairement responsable de la composition DI dans `MauiPro
 Il contient aussi des façades de compatibilité qui adaptent les anciens modèles de présentation aux contrats Application. Par exemple :
 
 - `SqliteClientRepository` mappe le modèle MAUI `Client` vers l'entité Domain `Contact` et délègue les accès au port `IContactRepository`.
-- `SqliteClientService` orchestre l'initialisation, les opérations Contact et la sauvegarde automatique.
+- `SqliteClientService` orchestre les opérations Contact et la sauvegarde automatique ; il dépend du port Application `IContactSchemaInitializer`, implémenté par `SqliteContactSchemaInitializer` dans Infrastructure, plutôt que de connaître directement le mécanisme de migration SQLite.
 - `SqliteClientDetailsPersistenceService` délègue la sauvegarde à `SaveContactDetails`.
 - `SqliteClientDynamicFormOperations` adapte encore les modèles historiques MAUI aux contrats Application pour les opérations spécifiques Contacts.
 - `SqliteDynamicFormService` expose le moteur générique aux consommateurs MAUI tout en déléguant les opérations de persistance aux repositories Infrastructure.
