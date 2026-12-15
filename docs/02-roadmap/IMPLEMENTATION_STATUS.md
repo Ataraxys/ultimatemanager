@@ -133,7 +133,7 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 |---|---|
 | Harness SQLite exécutable sous .NET 10 | Présent |
 | Tests de concurrence, rollback et isolation | Présent dans le harness |
-| Tests de régression Contacts, fiches, agenda et templates | 82 PASS, 0 FAIL, 2 NOT_TESTED sur le commit `3a0927e` (workflow #49377622703); scénarios de suppression, rollback, création, concurrence, isolation Workspace et propagation validés |
+| Tests de régression Contacts, fiches, agenda, templates et frontières architecturales | 85 PASS, 0 FAIL, 2 NOT_TESTED sur le commit `c27a11d` (workflow #1125); le scénario 85 vérifie le snapshot de sauvegarde complet (Contacts + rendez-vous) et son isolation Workspace |
 | Migration de l’ancien propriétaire de template | Présent, test dédié |
 | Tests du runner SQLite (idempotence, historique, rollback) | Exécutés sur le HEAD `b97b0e2`; idempotence, historique contigu, versions inconnues et atomicité validés |
 | Garde-fou de frontières architecturales | Test 76 PASS sur `6d1e652`; dépendances Domain/Application/Infrastructure et absence de fuites MAUI/présentation vérifiées |
@@ -150,7 +150,7 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 | Build Android MAUI Release automatisé sur la branche de refactorisation | PASS sur `358e5e1` (workflow #1065); build iOS et validation appareil réel à faire |
 | Validation sur appareil Android réel | À faire |
 
-Dernière exécution CI vérifiée : workflow #1065, commit `358e5e1a742b54a893a9dfd1328b19c50112adae` (14 décembre 2026). Le harness SQLite/Dynamic Forms et le build `net10.0-android` Release sont tous deux **PASS** sur ce commit. Cette exécution valide notamment la composition de la façade Dynamic Forms Contacts avec ses cinq ports Application et le bootstrapper Infrastructure injectés. Le résultat détaillé du nombre de scénarios n’a pas été relevé dans cette exécution; ne pas lui attribuer les compteurs d’un ancien workflow. Le harness compile les projets Domain, Application, Infrastructure et les services MAUI explicitement liés.
+Dernière exécution CI vérifiée : workflow #1125, commit `c27a11d7196a0777aa15fb9b305736aba9734840` (15 décembre 2026). Le harness SQLite/Dynamic Forms et le build `net10.0-android` Release sont tous deux **PASS**. Le harness exécute 85 scénarios : 85 PASS, 0 FAIL et 2 NOT_TESTED (injections de panne de fermeture/libération SQLite non disponibles sans seam de test). Le scénario 85 vérifie qu’un snapshot de sauvegarde complet contient uniquement les Contacts et rendez-vous du Workspace demandé. Le build Android Release est exécuté sur GitHub Actions avec .NET 10 et le workload MAUI Android. Le harness compile les projets Domain, Application, Infrastructure et les services MAUI explicitement liés.
 
 ## Collaboration et fonctionnalités futures
 
