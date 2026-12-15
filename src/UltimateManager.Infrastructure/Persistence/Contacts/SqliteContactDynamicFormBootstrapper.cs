@@ -8,7 +8,7 @@ namespace UltimateManager.Infrastructure.Persistence.Contacts;
 /// Performs idempotent, workspace-scoped bootstrap of built-in contact templates and
 /// meetings structures. This is intentionally a per-workspace bootstrap, not a global migration.
 /// </summary>
-public sealed class SqliteContactDynamicFormBootstrapper
+public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBootstrapper
 {
     private readonly ISqliteDatabase _database;
     private readonly IWorkspaceContext _workspaceContext;

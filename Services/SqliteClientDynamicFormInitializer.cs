@@ -1,5 +1,4 @@
 using UltimateManager.Application.Abstractions;
-using UltimateManager.Infrastructure.Persistence.Contacts;
 
 namespace UltimateManager.Services;
 
@@ -10,11 +9,11 @@ namespace UltimateManager.Services;
 internal sealed class SqliteClientDynamicFormInitializer
 {
     private readonly Func<CancellationToken, Task> _ensureGenericInitialized;
-    private readonly SqliteContactDynamicFormBootstrapper _bootstrapper;
+    private readonly IContactDynamicFormBootstrapper _bootstrapper;
     private readonly Task _initializationTask;
 
     public SqliteClientDynamicFormInitializer(
-        SqliteContactDynamicFormBootstrapper bootstrapper,
+        IContactDynamicFormBootstrapper bootstrapper,
         Func<CancellationToken, Task> ensureGenericInitialized)
     {
         _bootstrapper = bootstrapper ?? throw new ArgumentNullException(nameof(bootstrapper));

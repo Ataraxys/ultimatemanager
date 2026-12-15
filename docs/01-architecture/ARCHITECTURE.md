@@ -15,7 +15,7 @@ La migration vers une Clean Architecture modulaire est engagée et partiellement
 ### Application — `src/UltimateManager.Application`
 
 - Référence uniquement Domain.
-- Définit les ports de persistance, de contexte et d'initialisation nécessaires aux cas d'utilisation et à l'hôte applicatif, dont `IContactSchemaInitializer`.
+- Définit les ports de persistance, de contexte et d'initialisation nécessaires aux cas d'utilisation et à l'hôte applicatif, dont `IContactSchemaInitializer` et `IContactDynamicFormBootstrapper`.
 - Contient notamment les contrats Contact, Workspace, sauvegarde et Dynamic Forms.
 - Contient des cas d'utilisation tels que `SaveContactDetails`, `CreateContactWithDraft`, `EnsurePrivateContactTemplate`, `SaveReusableContactTemplate` et `ApplyReusableContactTemplate`.
 - Vérifie les invariants applicatifs, dont l'appartenance au Workspace actif, avant de déléguer les opérations transactionnelles aux ports.
@@ -38,6 +38,7 @@ Il contient aussi des façades de compatibilité qui adaptent les anciens modèl
 - `SqliteClientService` orchestre les opérations Contact et la sauvegarde automatique ; il dépend du port Application `IContactSchemaInitializer`, implémenté par `SqliteContactSchemaInitializer` dans Infrastructure, plutôt que de connaître directement le mécanisme de migration SQLite.
 - `SqliteClientDetailsPersistenceService` délègue la sauvegarde à `SaveContactDetails`.
 - `SqliteClientDynamicFormOperations` adapte encore les modèles historiques MAUI aux contrats Application pour les opérations spécifiques Contacts.
+- `SqliteClientDynamicFormInitializer` orchestre le démarrage des formulaires dynamiques via le port Application `IContactDynamicFormBootstrapper`, implémenté par Infrastructure ; le détail du bootstrap SQLite reste hors de l'hôte.
 - `SqliteDynamicFormService` expose le moteur générique aux consommateurs MAUI tout en déléguant les opérations de persistance aux repositories Infrastructure.
 
 Ces façades sont transitoires : elles ne doivent pas devenir le lieu où réintroduire des règles métier ou du SQL.

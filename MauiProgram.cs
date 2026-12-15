@@ -42,7 +42,7 @@ namespace UltimateManager
             builder.Services.AddSingleton<ICompleteBackupSnapshotRepository, SqliteCompleteBackupSnapshotRepository>();
             builder.Services.AddSingleton<IContactDeletionRepository, SqliteContactDeletionRepository>();
             builder.Services.AddSingleton<IContactBackupRepository, SqliteContactBackupRepository>();
-            builder.Services.AddSingleton<SqliteContactDynamicFormBootstrapper>();
+            builder.Services.AddSingleton<IContactDynamicFormBootstrapper, SqliteContactDynamicFormBootstrapper>();
             builder.Services.AddSingleton<IContactDynamicFormRepository, SqliteContactDynamicFormRepository>();
             builder.Services.AddSingleton<IContactDraftRepository, SqliteContactDraftRepository>();
             builder.Services.AddSingleton<IContactTemplateRepository, SqliteContactTemplateRepository>();
@@ -65,7 +65,7 @@ namespace UltimateManager
             builder.Services.AddSingleton<IClientDynamicFormService>(services => new SqliteClientDynamicFormService(
                 services.GetRequiredService<SqliteDynamicFormService>(),
                 services.GetRequiredService<IWorkspaceContext>(),
-                services.GetRequiredService<SqliteContactDynamicFormBootstrapper>(),
+                services.GetRequiredService<IContactDynamicFormBootstrapper>(),
                 services.GetRequiredService<CreateContactWithDraft>(),
                 services.GetRequiredService<EnsurePrivateContactTemplate>(),
                 services.GetRequiredService<SaveReusableContactTemplate>(),

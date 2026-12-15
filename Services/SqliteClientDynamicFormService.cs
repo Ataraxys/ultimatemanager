@@ -1,7 +1,6 @@
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
-using UltimateManager.Infrastructure.Persistence.Contacts;
 using UltimateManager.Application.UseCases;
 
 namespace UltimateManager.Services;
@@ -19,7 +18,7 @@ public sealed class SqliteClientDynamicFormService : IClientDynamicFormService, 
     public SqliteClientDynamicFormService(
         SqliteDynamicFormService generic,
         IWorkspaceContext workspaceContext,
-        SqliteContactDynamicFormBootstrapper bootstrapper,
+        IContactDynamicFormBootstrapper bootstrapper,
         CreateContactWithDraft createContactWithDraft,
         EnsurePrivateContactTemplate ensurePrivateTemplate,
         SaveReusableContactTemplate saveReusableTemplate,
