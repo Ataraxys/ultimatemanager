@@ -38,6 +38,7 @@
 		<Compile Include="..\..\Services\IDynamicFormQueryService.cs" Link="Production\IDynamicFormQueryService.cs" />
 	<Compile Include="..\..\Services\IClientDynamicFormCreationService.cs" Link="Production\IClientDynamicFormCreationService.cs" />
 	<Compile Include="..\..\Services\IClientDynamicFormQueryService.cs" Link="Production\IClientDynamicFormQueryService.cs" />
+	<Compile Include="..\..\Services\IClientDynamicFormEditingService.cs" Link="Production\IClientDynamicFormEditingService.cs" />
 	<Compile Include="..\..\Services\IDynamicFormTemplateEditorService.cs" Link="Production\IDynamicFormTemplateEditorService.cs" />
 	<Compile Include="..\..\Services\IClientTemplateCatalogManagementService.cs" Link="Production\IClientTemplateCatalogManagementService.cs" />
 	<Compile Include="..\..\Services\IDynamicFormRecordService.cs" Link="Production\IDynamicFormRecordService.cs" />
