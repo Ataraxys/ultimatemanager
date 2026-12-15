@@ -93,7 +93,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("81_APPLICATION_CONTACT_DETAILS_REJECTS_CROSS_WORKSPACE", ContactDetailsUseCaseTests.RejectsCrossWorkspaceContactAsync),
     ("82_CONTACT_BACKUP_ORCHESTRATION_PRESERVES_RAW_TAGS_AND_RUNS_AUTOMATIC_BACKUP", TestContactBackupOrchestrationPreservesRawTagsAsync),
     ("83_SYSTEM_TEMPLATE_REJECTS_BLOCK_REORDERING", TestSystemTemplateRejectsBlockReorderingAsync),
-    ("84_STRUCTURE_REPOSITORY_ENFORCES_WORKSPACE_BOUNDARY", TestStructureRepositoryEnforcesWorkspaceBoundaryAsync)
+    ("84_STRUCTURE_REPOSITORY_ENFORCES_WORKSPACE_BOUNDARY", TestStructureRepositoryEnforcesWorkspaceBoundaryAsync),
+    ("85_COMPLETE_BACKUP_SNAPSHOT_INCLUDES_CONTACTS_MEETINGS_AND_IS_WORKSPACE_SCOPED", TestCompleteBackupSnapshotIsWorkspaceScopedAsync)
 };
 
 var failed = 0;
@@ -122,6 +123,64 @@ foreach (var (name, test) in tests)
 
 Console.WriteLine($"RESULT failed={failed}");
 return failed == 0 ? 0 : 1;
+
+static Task TestCompleteBackupSnapshotIsWorkspaceScopedAsync() => WithCoordinatorAsync(async coordinator =>
+{
+    var firstWorkspaceId = Guid.NewGuid();
+    var secondWorkspaceId = Guid.NewGuid();
+    var firstWorkspace = new WorkspaceContextStub(firstWorkspaceId);
+    var secondWorkspace = new WorkspaceContextStub(secondWorkspaceId);
+
+    await new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactSchemaInitializer(
+        coordinator, firstWorkspace).EnsureInitializedAsync();
+    await coordinator.ExecuteTransactionAsync(connection =>
+    {
+        connection.Insert(new UltimateManager.Infrastructure.Persistence.Models.WorkspaceRow
+        {
+            Id = firstWorkspaceId, Name = "Premier espace", CreatedAt = DateTime.UtcNow
+        });
+        connection.Insert(new UltimateManager.Infrastructure.Persistence.Models.WorkspaceRow
+        {
+            Id = secondWorkspaceId, Name = "Second espace", CreatedAt = DateTime.UtcNow
+        });
+    });
+    await new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactSchemaInitializer(
+        coordinator, secondWorkspace).EnsureInitializedAsync();
+
+    var firstContacts = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactRepository(coordinator, firstWorkspace);
+    var secondContacts = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactRepository(coordinator, secondWorkspace);
+    var firstContact = await firstContacts.CreateAsync(new UltimateManager.Domain.Entities.Contact
+    {
+        Id = Guid.NewGuid(), FirstName = "Alice", LastName = "Premier espace", CreatedAt = DateTime.UtcNow
+    });
+    await secondContacts.CreateAsync(new UltimateManager.Domain.Entities.Contact
+    {
+        Id = Guid.NewGuid(), FirstName = "Bob", LastName = "Second espace", CreatedAt = DateTime.UtcNow
+    });
+
+    var firstMeetings = new UltimateManager.Infrastructure.Persistence.Meetings.SqliteMeetingRepository(coordinator, firstWorkspace);
+    var secondMeetings = new UltimateManager.Infrastructure.Persistence.Meetings.SqliteMeetingRepository(coordinator, secondWorkspace);
+    var firstStart = DateTime.UtcNow.AddDays(1);
+    var secondStart = DateTime.UtcNow.AddDays(2);
+    await firstMeetings.SaveAsync(new UltimateManager.Domain.Entities.Meeting
+    {
+        ContactId = firstContact.Id, Title = "Rendez-vous du premier espace",
+        StartAt = firstStart, EndAt = firstStart.AddHours(1)
+    });
+    await secondMeetings.SaveAsync(new UltimateManager.Domain.Entities.Meeting
+    {
+        Title = "Rendez-vous du second espace", StartAt = secondStart, EndAt = secondStart.AddHours(1)
+    });
+
+    var snapshot = await new UltimateManager.Infrastructure.Persistence.SqliteCompleteBackupSnapshotRepository(
+        coordinator, firstWorkspace).GetAsync();
+
+    Assert(snapshot.WorkspaceId == firstWorkspaceId, "Le snapshot doit identifier le workspace demandé.");
+    Assert(snapshot.Contacts.Count == 1 && snapshot.Contacts[0].FirstName == "Alice",
+        "Le snapshot doit inclure les contacts du workspace courant uniquement.");
+    Assert(snapshot.Meetings.Count == 1 && snapshot.Meetings[0].Title == "Rendez-vous du premier espace",
+        "Le snapshot doit inclure les rendez-vous du workspace courant uniquement.");
+});
 
 static Task TestStructureRepositoryEnforcesWorkspaceBoundaryAsync() => WithDynamicServiceAndDatabaseAsync(async (service, coordinator) =>
 {
