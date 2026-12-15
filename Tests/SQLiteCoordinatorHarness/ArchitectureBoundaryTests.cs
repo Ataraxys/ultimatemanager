@@ -108,7 +108,7 @@ internal static class ArchitectureBoundaryTests
 
         var document = XDocument.Load(projectPath);
         var projectReferences = document.Descendants("ProjectReference")
-            .Select(element => Path.GetFileName(((string?)element.Attribute("Include") ?? string.Empty).Replace('\\\\', '/')))
+            .Select(element => Path.GetFileName(((string?)element.Attribute("Include") ?? string.Empty).Replace('\\', '/')))
             .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
         var expectedReferences = new[]
