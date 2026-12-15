@@ -12,11 +12,13 @@ public partial class ClientEditViewModel(
     IClientService clientService,
     IMapProvider mapProvider,
     IClientDynamicFormEditingService dynamicFormService,
+    IClientTemplateAssignmentService templateAssignmentService,
     ClientDynamicRecordViewModel dynamicRecordViewModel) : ObservableValidator
 {
     private readonly IClientService _clientService = clientService;
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IClientDynamicFormEditingService _dynamicFormService = dynamicFormService;
+    private readonly IClientTemplateAssignmentService _templateAssignmentService = templateAssignmentService;
     private readonly ClientDynamicRecordViewModel _dynamicRecordViewModel = dynamicRecordViewModel;
     private Guid _clientId;
     private DateTime _createdAt;
@@ -235,7 +237,7 @@ public partial class ClientEditViewModel(
         if (!await _dynamicRecordViewModel.SaveAsync(cancellationToken, persistAllValues: true))
             throw new InvalidOperationException("Les valeurs actuelles de la fiche n’ont pas pu être sauvegardées.");
 
-        await _dynamicFormService.ApplyTemplateToClientsAsync(template.Id, [_clientId], cancellationToken);
+        await _templateAssignmentService.ApplyTemplateToClientsAsync(template.Id, [_clientId], cancellationToken);
         await _dynamicRecordViewModel.SaveBackupAfterChangeAsync(cancellationToken);
         var record = await _dynamicFormService.GetRecordForExternalEntityAsync(_clientId, cancellationToken)
             ?? throw new InvalidOperationException("La fiche du contact n’a pas pu être rechargée.");
