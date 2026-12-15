@@ -83,6 +83,7 @@ namespace UltimateManager
             builder.Services.AddSingleton<IClientDynamicFormEditingService>(services => services.GetRequiredService<SqliteClientDynamicFormService>());
             builder.Services.AddSingleton<IClientDynamicRecordEditingService>(services => services.GetRequiredService<SqliteClientDynamicFormService>());
             builder.Services.AddSingleton<IClientTemplateCatalogManagementService>(services => services.GetRequiredService<SqliteClientDynamicFormService>());
+            builder.Services.AddSingleton<IClientTemplateAssignmentService>(services => services.GetRequiredService<SqliteClientDynamicFormService>());
             builder.Services.AddSingleton<IDynamicFormTemplateEditorService>(services => services.GetRequiredService<SqliteClientDynamicFormService>());
             builder.Services.AddSingleton<IDynamicFormRecordService>(services => services.GetRequiredService<SqliteDynamicFormService>());
             builder.Services.AddSingleton<IMeetingRepository, SqliteMeetingRepository>();
