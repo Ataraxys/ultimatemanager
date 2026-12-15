@@ -68,7 +68,8 @@ namespace UltimateManager
                 services.GetRequiredService<IDynamicFormBlockTemplateRepository>(),
                 services.GetRequiredService<IDynamicFormRecordRepository>()));
             builder.Services.AddSingleton<IDynamicFormService>(services => services.GetRequiredService<SqliteDynamicFormService>());
-            builder.Services.AddSingleton<IClientDynamicFormService>(services => new SqliteClientDynamicFormService(
+            builder.Services.AddSingleton<IDynamicFormQueryService>(services => services.GetRequiredService<SqliteDynamicFormService>());
+            builder.Services.AddSingleton<SqliteClientDynamicFormService>(services => new SqliteClientDynamicFormService(
                 services.GetRequiredService<SqliteDynamicFormService>(),
                 services.GetRequiredService<IWorkspaceContext>(),
                 services.GetRequiredService<IContactDynamicFormBootstrapper>(),
@@ -76,6 +77,8 @@ namespace UltimateManager
                 services.GetRequiredService<EnsurePrivateContactTemplate>(),
                 services.GetRequiredService<SaveReusableContactTemplate>(),
                 services.GetRequiredService<ApplyReusableContactTemplate>()));
+            builder.Services.AddSingleton<IClientDynamicFormService>(services => services.GetRequiredService<SqliteClientDynamicFormService>());
+            builder.Services.AddSingleton<IClientDynamicFormCreationService>(services => services.GetRequiredService<SqliteClientDynamicFormService>());
             builder.Services.AddSingleton<IMeetingRepository, SqliteMeetingRepository>();
             builder.Services.AddSingleton<IMeetingService, SqliteMeetingService>();
             builder.Services.AddSingleton<DynamicFieldValueSerializer>();
