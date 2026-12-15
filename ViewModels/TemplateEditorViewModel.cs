@@ -7,10 +7,10 @@ using UltimateManager.Services;
 namespace UltimateManager.ViewModels;
 
 public sealed class TemplateEditorViewModel(
-    IClientDynamicFormService formService,
+    IDynamicFormTemplateEditorService formService,
     IAutomaticBackupService automaticBackupService) : ObservableObject
 {
-    private readonly IClientDynamicFormService _formService = formService;
+    private readonly IDynamicFormTemplateEditorService _formService = formService;
     private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
     private bool _isContactTemplate;
 
