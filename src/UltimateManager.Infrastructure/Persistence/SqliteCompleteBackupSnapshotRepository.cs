@@ -29,6 +29,7 @@ public sealed class SqliteCompleteBackupSnapshotRepository : ICompleteBackupSnap
     public async Task<CompleteBackupSnapshot> GetAsync(CancellationToken cancellationToken = default)
     {
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        await _database.InitializeAsync(cancellationToken);
         var workspaceId = _workspaceContext.WorkspaceId;
         if (workspaceId == Guid.Empty)
             throw new InvalidOperationException("Aucun espace de travail actif.");
