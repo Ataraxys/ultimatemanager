@@ -2,6 +2,7 @@ using System.Text.Json;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Infrastructure.Persistence.DynamicForms.Rows;
 using UltimateManager.Infrastructure.Persistence.Models;
+using UltimateManager.Infrastructure.Persistence.Migrations;
 
 namespace UltimateManager.Infrastructure.Persistence;
 
