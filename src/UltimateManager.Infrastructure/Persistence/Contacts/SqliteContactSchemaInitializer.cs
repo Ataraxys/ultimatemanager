@@ -6,7 +6,7 @@ namespace UltimateManager.Infrastructure.Persistence.Contacts;
 /// <summary>
 /// Ensures the versioned contact schema is applied while preserving the legacy Clients table.
 /// </summary>
-public sealed class SqliteContactSchemaInitializer
+public sealed class SqliteContactSchemaInitializer : IContactSchemaInitializer
 {
     private readonly IWorkspaceContext _workspaceContext;
     private readonly SqliteMigrationRunner _migrationRunner;
