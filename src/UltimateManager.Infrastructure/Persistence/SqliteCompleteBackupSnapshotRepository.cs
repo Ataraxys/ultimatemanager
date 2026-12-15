@@ -1,49 +1,58 @@
 using System.Text.Json;
 using UltimateManager.Application.Abstractions;
+using UltimateManager.Domain.Entities;
+using UltimateManager.Infrastructure.Persistence.Contacts;
 using UltimateManager.Infrastructure.Persistence.DynamicForms.Rows;
+using UltimateManager.Infrastructure.Persistence.Meetings;
 using UltimateManager.Infrastructure.Persistence.Models;
 using UltimateManager.Infrastructure.Persistence.Migrations;
 
 namespace UltimateManager.Infrastructure.Persistence;
 
 /// <summary>
-/// Reads all persisted backup sections inside one SQLite read operation.
-/// SQLite rows and legacy table details are kept inside Infrastructure.
+/// Reads every persisted backup section during one serialized SQLite read operation.
+/// The database coordinator prevents writes from interleaving with this capture.
+/// SQLite rows and legacy table details stay inside Infrastructure.
 /// </summary>
 public sealed class SqliteCompleteBackupSnapshotRepository : ICompleteBackupSnapshotRepository
 {
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
     private readonly ISqliteDatabase _database;
     private readonly IWorkspaceContext _workspaceContext;
-    private readonly IContactRepository _contactRepository;
     private readonly SqliteMigrationRunner _migrationRunner;
 
     public SqliteCompleteBackupSnapshotRepository(
         ISqliteDatabase database,
-        IWorkspaceContext workspaceContext,
-        IContactRepository contactRepository)
+        IWorkspaceContext workspaceContext)
     {
         _database = database ?? throw new ArgumentNullException(nameof(database));
         _workspaceContext = workspaceContext ?? throw new ArgumentNullException(nameof(workspaceContext));
-        _contactRepository = contactRepository ?? throw new ArgumentNullException(nameof(contactRepository));
         _migrationRunner = new SqliteMigrationRunner(database, SqliteMigrationCatalog.Create(workspaceContext));
     }
 
     public async Task<CompleteBackupSnapshot> GetAsync(CancellationToken cancellationToken = default)
     {
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
-        await _database.InitializeAsync(cancellationToken);
         await _migrationRunner.EnsureAppliedAsync(cancellationToken);
         var workspaceId = _workspaceContext.WorkspaceId;
         if (workspaceId == Guid.Empty)
             throw new InvalidOperationException("Aucun espace de travail actif.");
 
-        var contacts = await _contactRepository.GetAllAsync(cancellationToken);
+        // Do not call other repositories here: they would acquire the coordinator lock again.
+        // Reading all sections in this callback keeps the capture isolated from concurrent writes.
         return await _database.ReadAsync(async connection =>
         {
             cancellationToken.ThrowIfCancellationRequested();
             var workspace = await connection.FindAsync<WorkspaceRow>(workspaceId)
                 ?? throw new InvalidOperationException("L’espace de travail est introuvable.");
+
+            var contactRows = await connection.Table<ContactRow>()
+                .Where(item => item.WorkspaceId == workspaceId).ToListAsync();
+            var contacts = contactRows.Select(MapContact).ToList();
+
+            var meetingRows = await connection.Table<MeetingRow>()
+                .Where(item => item.WorkspaceId == workspaceId).OrderBy(item => item.StartAt).ToListAsync();
+            var meetings = meetingRows.Select(MapMeeting).ToList();
 
             var templates = await connection.Table<EntityTemplateRow>()
                 .Where(item => item.WorkspaceId == workspaceId).ToListAsync();
@@ -75,6 +84,7 @@ public sealed class SqliteCompleteBackupSnapshotRepository : ICompleteBackupSnap
                 workspace.Id,
                 JsonSerializer.Serialize(workspace, SerializerOptions),
                 contacts,
+                meetings,
                 JsonSerializer.Serialize(templates, SerializerOptions),
                 JsonSerializer.Serialize(blocks, SerializerOptions),
                 JsonSerializer.Serialize(fields, SerializerOptions),
@@ -86,4 +96,48 @@ public sealed class SqliteCompleteBackupSnapshotRepository : ICompleteBackupSnap
                 fields.ToDictionary(field => field.Id, field => field.FieldType));
         }, cancellationToken);
     }
+
+    private static Contact MapContact(ContactRow row)
+    {
+        IReadOnlyList<string> tags;
+        try { tags = JsonSerializer.Deserialize<List<string>>(row.TagsJson) ?? []; }
+        catch (JsonException) { tags = []; }
+
+        return new Contact
+        {
+            Id = row.Id,
+            WorkspaceId = row.WorkspaceId,
+            Identity = row.Identity,
+            FirstName = row.FirstName,
+            LastName = row.LastName,
+            Tags = tags,
+            PhoneNumber = row.PhoneNumber,
+            Email = row.Email,
+            Address = row.Address,
+            PostalCode = row.PostalCode,
+            City = row.City,
+            Country = row.Country,
+            Latitude = row.Latitude,
+            Longitude = row.Longitude,
+            Comment = row.Comment,
+            CreatedAt = row.CreatedAt,
+            UpdatedAt = row.UpdatedAt
+        };
+    }
+
+    private static Meeting MapMeeting(MeetingRow row) => new()
+    {
+        Id = row.Id,
+        WorkspaceId = row.WorkspaceId,
+        ContactId = row.ContactId,
+        StartAt = row.StartAt,
+        EndAt = row.EndAt,
+        Title = row.Title,
+        IsAllDay = row.IsAllDay,
+        Location = row.Location,
+        Notes = row.Notes,
+        Status = row.Status,
+        CreatedAt = row.CreatedAt,
+        UpdatedAt = row.UpdatedAt
+    };
 }

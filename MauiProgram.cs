@@ -1,6 +1,9 @@
 ﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection;
 using UltimateManager.Services;
+using UltimateManager.Application.Abstractions;
 using UltimateManager.Application.UseCases;
+using UltimateManager.Infrastructure.Persistence;
 using UltimateManager.Infrastructure.Persistence.Contacts;
 using UltimateManager.Infrastructure.Persistence.Meetings;
 using UltimateManager.ViewModels;
@@ -30,8 +33,7 @@ namespace UltimateManager
             builder.Services.AddSingleton<ICompleteBackupService>(services => new CompleteBackupService(
                 services.GetRequiredService<ICompleteBackupSnapshotRepository>(),
                 services.GetRequiredService<IClientBackupService>(),
-                services.GetRequiredService<DynamicFieldValueSerializer>(),
-                services.GetRequiredService<IMeetingRepository>()));
+                services.GetRequiredService<DynamicFieldValueSerializer>()));
             builder.Services.AddSingleton<IAutomaticBackupService, AutomaticBackupService>();
             builder.Services.AddSingleton<IWorkspaceSelectionStore, MauiWorkspaceSelectionStore>();
             builder.Services.AddSingleton<IWorkspaceContext, SqliteLocalWorkspaceContext>();

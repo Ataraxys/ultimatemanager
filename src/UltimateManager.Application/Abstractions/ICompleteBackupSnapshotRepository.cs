@@ -3,7 +3,7 @@ using UltimateManager.Domain.Entities;
 namespace UltimateManager.Application.Abstractions;
 
 /// <summary>
-/// Provides a workspace-scoped, consistent read model for a complete local backup.
+/// Provides a workspace-scoped snapshot of all data required for a complete local backup.
 /// Archive serialization and attachment handling remain responsibilities of the host.
 /// </summary>
 public interface ICompleteBackupSnapshotRepository
@@ -13,12 +13,13 @@ public interface ICompleteBackupSnapshotRepository
 
 /// <summary>
 /// Persistence-neutral snapshot payload. JSON sections preserve the legacy archive contract;
-/// contacts use the canonical Domain model and are mapped by the MAUI compatibility layer.
+/// contacts and meetings use canonical Domain models and are mapped by the MAUI compatibility layer.
 /// </summary>
 public sealed record CompleteBackupSnapshot(
     Guid WorkspaceId,
     string WorkspaceJson,
     IReadOnlyList<Contact> Contacts,
+    IReadOnlyList<Meeting> Meetings,
     string TemplatesJson,
     string BlocksJson,
     string FieldsJson,

@@ -2,8 +2,6 @@ using System.IO.Compression;
 using System.Text.Json;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Infrastructure.Persistence;
-using UltimateManager.Infrastructure.Persistence.Meetings;
-using UltimateManager.Infrastructure.Persistence.Contacts;
 using DomainContact = UltimateManager.Domain.Entities.Contact;
 using DomainMeeting = UltimateManager.Domain.Entities.Meeting;
 using PresentationMeeting = UltimateManager.Models.Meeting;
@@ -23,19 +21,16 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
     private readonly ICompleteBackupSnapshotRepository _snapshotRepository;
     private readonly IClientBackupService _legacyBackupService;
     private readonly DynamicFieldValueSerializer _valueSerializer;
-    private readonly IMeetingRepository _meetingRepository;
     private readonly SemaphoreSlim _backupLock = new(1, 1);
 
     public CompleteBackupService(
         ICompleteBackupSnapshotRepository snapshotRepository,
         IClientBackupService legacyBackupService,
-        DynamicFieldValueSerializer valueSerializer,
-        IMeetingRepository meetingRepository)
+        DynamicFieldValueSerializer valueSerializer)
     {
         _snapshotRepository = snapshotRepository ?? throw new ArgumentNullException(nameof(snapshotRepository));
         _legacyBackupService = legacyBackupService ?? throw new ArgumentNullException(nameof(legacyBackupService));
         _valueSerializer = valueSerializer ?? throw new ArgumentNullException(nameof(valueSerializer));
-        _meetingRepository = meetingRepository ?? throw new ArgumentNullException(nameof(meetingRepository));
     }
 
     // Compatibility overload for existing harnesses and legacy callers.
@@ -45,11 +40,9 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         IClientBackupService legacyBackupService,
         DynamicFieldValueSerializer valueSerializer)
         : this(
-            new SqliteCompleteBackupSnapshotRepository(database, workspaceContext,
-                new SqliteContactRepository(database, workspaceContext)),
+            new SqliteCompleteBackupSnapshotRepository(database, workspaceContext),
             legacyBackupService,
-            valueSerializer,
-            new SqliteMeetingRepository(database, workspaceContext))
+            valueSerializer)
     {
     }
 
@@ -64,7 +57,7 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         try
         {
             var persisted = await _snapshotRepository.GetAsync(cancellationToken);
-            var meetings = (await _meetingRepository.GetAllAsync(cancellationToken)).Select(MapMeeting).ToList();
+            var meetings = persisted.Meetings.Select(MapMeeting).ToList();
             var workspace = Deserialize<Workspace>(persisted.WorkspaceJson);
             var clients = persisted.Contacts.Select(MapClient).ToList();
             var templates = Deserialize<List<EntityTemplate>>(persisted.TemplatesJson);
