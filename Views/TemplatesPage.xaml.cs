@@ -56,7 +56,7 @@ public partial class TemplatesPage : ContentPage
         var page = new TemplateClientSelectionPage(
             template,
             App.Services.GetRequiredService<IClientService>(),
-            App.Services.GetRequiredService<IClientDynamicFormService>(),
+            App.Services.GetRequiredService<IClientTemplateAssignmentService>(),
             App.Services.GetRequiredService<IAutomaticBackupService>());
         await Navigation.PushModalAsync(new NavigationPage(page));
     }
