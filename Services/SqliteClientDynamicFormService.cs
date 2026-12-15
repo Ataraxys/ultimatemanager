@@ -10,7 +10,7 @@ namespace UltimateManager.Services;
 /// generic engine; only client-specific orchestration lives in this service.
 /// </summary>
 public sealed class SqliteClientDynamicFormService : IClientDynamicFormService,
-    IClientDynamicRecordEditingService, IClientDynamicFormCreationService, IClientDynamicFormQueryService, IClientDynamicFormEditingService, IClientTemplateCatalogManagementService, IDynamicFormTemplateEditorService, IAsyncDisposable
+    IClientDynamicRecordEditingService, IClientDynamicFormCreationService, IClientDynamicFormQueryService, IClientDynamicFormEditingService, IClientTemplateCatalogManagementService, IClientTemplateAssignmentService, IDynamicFormTemplateEditorService, IAsyncDisposable
 {
     private readonly SqliteDynamicFormService _generic;
     private readonly SqliteClientDynamicFormInitializer _clientInitializer;
