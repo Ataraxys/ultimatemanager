@@ -33,6 +33,7 @@
 	<Compile Include="..\..\Services\IMeetingService.cs" Link="Production\IMeetingService.cs" />
 	<Compile Include="..\..\Services\SqliteMeetingService.cs" Link="Production\SqliteMeetingService.cs" />
 	<Compile Include="..\..\Models\DynamicForms\DynamicFormModels.cs" Link="Production\DynamicFormModels.cs" />
+	<Compile Include="..\..\Models\Backup\BackupArchiveModels.cs" Link="Production\BackupArchiveModels.cs" />
 	<Compile Include="..\..\Models\DynamicForms\DynamicFormAggregates.cs" Link="Production\DynamicFormAggregates.cs" />
 		<Compile Include="..\..\Services\IDynamicFormService.cs" Link="Production\IDynamicFormService.cs" />
 	<Compile Include="..\..\Services\IClientDynamicFormService.cs" Link="Production\IClientDynamicFormService.cs" />
