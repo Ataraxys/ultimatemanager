@@ -1,6 +1,10 @@
 using System.IO.Compression;
 using System.Text.Json;
+using UltimateManager.Application.Abstractions;
+using UltimateManager.Infrastructure.Persistence;
 using UltimateManager.Infrastructure.Persistence.Meetings;
+using UltimateManager.Infrastructure.Persistence.Contacts;
+using UltimateManager.Domain.Entities;
 using DomainMeeting = UltimateManager.Domain.Entities.Meeting;
 using PresentationMeeting = UltimateManager.Models.Meeting;
 using UltimateManager.Models;
@@ -16,22 +20,19 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         WriteIndented = true
     };
 
-    private readonly ISqliteDatabase _database;
-    private readonly IWorkspaceContext _workspaceContext;
+    private readonly ICompleteBackupSnapshotRepository _snapshotRepository;
     private readonly IClientBackupService _legacyBackupService;
     private readonly DynamicFieldValueSerializer _valueSerializer;
     private readonly IMeetingRepository _meetingRepository;
     private readonly SemaphoreSlim _backupLock = new(1, 1);
 
     public CompleteBackupService(
-        ISqliteDatabase database,
-        IWorkspaceContext workspaceContext,
+        ICompleteBackupSnapshotRepository snapshotRepository,
         IClientBackupService legacyBackupService,
         DynamicFieldValueSerializer valueSerializer,
         IMeetingRepository meetingRepository)
     {
-        _database = database ?? throw new ArgumentNullException(nameof(database));
-        _workspaceContext = workspaceContext ?? throw new ArgumentNullException(nameof(workspaceContext));
+        _snapshotRepository = snapshotRepository ?? throw new ArgumentNullException(nameof(snapshotRepository));
         _legacyBackupService = legacyBackupService ?? throw new ArgumentNullException(nameof(legacyBackupService));
         _valueSerializer = valueSerializer ?? throw new ArgumentNullException(nameof(valueSerializer));
         _meetingRepository = meetingRepository ?? throw new ArgumentNullException(nameof(meetingRepository));
@@ -43,7 +44,11 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         IWorkspaceContext workspaceContext,
         IClientBackupService legacyBackupService,
         DynamicFieldValueSerializer valueSerializer)
-        : this(database, workspaceContext, legacyBackupService, valueSerializer,
+        : this(
+            new SqliteCompleteBackupSnapshotRepository(database, workspaceContext,
+                new SqliteContactRepository(database, workspaceContext)),
+            legacyBackupService,
+            valueSerializer,
             new SqliteMeetingRepository(database, workspaceContext))
     {
     }
@@ -58,47 +63,22 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         var temporaryPath = BackupFilePath + ".tmp";
         try
         {
-            await EnsureInitializedAsync(cancellationToken);
+            var persisted = await _snapshotRepository.GetAsync(cancellationToken);
             var meetings = (await _meetingRepository.GetAllAsync(cancellationToken)).Select(MapMeeting).ToList();
-            var snapshot = await _database.ReadAsync(async connection =>
-            {
-                var workspace = await connection.FindAsync<Workspace>(_workspaceContext.WorkspaceId)
-                    ?? throw new InvalidOperationException("L’espace de travail est introuvable.");
-                var clients = await connection.Table<Client>()
-                    .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
-                    .ToListAsync();
-                var templates = await connection.Table<EntityTemplate>()
-                    .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
-                    .ToListAsync();
-                var blockTemplates = await connection.Table<BlockTemplate>()
-                    .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
-                    .ToListAsync();
-                var blockTemplateIds = blockTemplates.Select(item => item.Id).ToHashSet();
-                var blockTemplateFields = (await connection.Table<BlockTemplateField>().ToListAsync())
-                    .Where(item => blockTemplateIds.Contains(item.BlockTemplateId)).ToList();
-                var templateIds = templates.Select(item => item.Id).ToHashSet();
-                var blocks = (await connection.Table<BlockDefinition>().ToListAsync())
-                    .Where(item => templateIds.Contains(item.TemplateId)).ToList();
-                var blockIds = blocks.Select(item => item.Id).ToHashSet();
-                var fields = (await connection.Table<FieldDefinition>().ToListAsync())
-                    .Where(item => blockIds.Contains(item.BlockDefinitionId)).ToList();
-                var fieldIds = fields.Select(item => item.Id).ToHashSet();
-                var records = await connection.Table<EntityRecord>()
-                    .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
-                    .ToListAsync();
-                var recordIds = records.Select(item => item.Id).ToHashSet();
-                var recordBlocks = (await connection.Table<BlockInstance>().ToListAsync())
-                    .Where(item => recordIds.Contains(item.EntityRecordId)).ToList();
-                var values = (await connection.Table<FieldValue>().ToListAsync())
-                    .Where(item => recordIds.Contains(item.EntityRecordId) && fieldIds.Contains(item.FieldDefinitionId)).ToList();
-                return new BackupSnapshot(workspace, clients, templates, blocks, fields, records, recordBlocks, values, blockTemplates, blockTemplateFields, meetings);
-            }, cancellationToken);
+            var workspace = Deserialize<Workspace>(persisted.WorkspaceJson);
+            var clients = persisted.Contacts.Select(MapClient).ToList();
+            var templates = Deserialize<List<EntityTemplate>>(persisted.TemplatesJson);
+            var blocks = Deserialize<List<BlockDefinition>>(persisted.BlocksJson);
+            var fields = Deserialize<List<FieldDefinition>>(persisted.FieldsJson);
+            var records = Deserialize<List<EntityRecord>>(persisted.RecordsJson);
+            var recordBlocks = Deserialize<List<BlockInstance>>(persisted.RecordBlocksJson);
+            var values = Deserialize<List<FieldValue>>(persisted.ValuesJson);
+            var blockTemplates = Deserialize<List<BlockTemplate>>(persisted.BlockTemplatesJson);
+            var blockTemplateFields = Deserialize<List<BlockTemplateField>>(persisted.BlockTemplateFieldsJson);
 
             Directory.CreateDirectory(Path.GetDirectoryName(BackupFilePath)!);
             if (File.Exists(temporaryPath))
-            {
                 File.Delete(temporaryPath);
-            }
 
             await using (var fileStream = File.Create(temporaryPath))
             using (var archive = new ZipArchive(fileStream, ZipArchiveMode.Create))
@@ -107,23 +87,23 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
                 {
                     FormatVersion = CurrentFormatVersion,
                     CreatedAt = DateTime.UtcNow,
-                    WorkspaceId = snapshot.Workspace.Id
+                    WorkspaceId = persisted.WorkspaceId
                 }, cancellationToken);
-                await WriteJsonAsync(archive, "workspace.json", snapshot.Workspace, cancellationToken);
-                await WriteJsonAsync(archive, "meetings.json", snapshot.Meetings, cancellationToken);
-                await WriteJsonAsync(archive, "clients.json", snapshot.Clients, cancellationToken);
-                await WriteJsonAsync(archive, "templates.json", snapshot.Templates, cancellationToken);
-                await WriteJsonAsync(archive, "blocks.json", snapshot.Blocks, cancellationToken);
-                await WriteJsonAsync(archive, "block-templates.json", snapshot.BlockTemplates, cancellationToken);
-                await WriteJsonAsync(archive, "block-template-fields.json", snapshot.BlockTemplateFields, cancellationToken);
-                await WriteJsonAsync(archive, "fields.json", snapshot.Fields, cancellationToken);
-                await WriteJsonAsync(archive, "records.json", snapshot.Records, cancellationToken);
-                await WriteJsonAsync(archive, "record-blocks.json", snapshot.RecordBlocks, cancellationToken);
+                await WriteJsonAsync(archive, "workspace.json", workspace, cancellationToken);
+                await WriteJsonAsync(archive, "meetings.json", meetings, cancellationToken);
+                await WriteJsonAsync(archive, "clients.json", clients, cancellationToken);
+                await WriteJsonAsync(archive, "templates.json", templates, cancellationToken);
+                await WriteJsonAsync(archive, "blocks.json", blocks, cancellationToken);
+                await WriteJsonAsync(archive, "block-templates.json", blockTemplates, cancellationToken);
+                await WriteJsonAsync(archive, "block-template-fields.json", blockTemplateFields, cancellationToken);
+                await WriteJsonAsync(archive, "fields.json", fields, cancellationToken);
+                await WriteJsonAsync(archive, "records.json", records, cancellationToken);
+                await WriteJsonAsync(archive, "record-blocks.json", recordBlocks, cancellationToken);
 
-                var exportedValues = new List<FieldValue>(snapshot.Values.Count);
+                var exportedValues = new List<FieldValue>(values.Count);
                 var attachments = new List<(string EntryName, string FilePath)>();
-                var fieldTypes = snapshot.Fields.ToDictionary(field => field.Id, field => field.FieldType);
-                foreach (var value in snapshot.Values)
+                var fieldTypes = persisted.FieldTypes;
+                foreach (var value in values)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var exportedValue = new FieldValue
@@ -134,13 +114,12 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
                         ValueJson = value.ValueJson,
                         UpdatedAt = value.UpdatedAt
                     };
-                    if (fieldTypes.GetValueOrDefault(value.FieldDefinitionId) == FieldType.Document)
+                    if (fieldTypes.TryGetValue(value.FieldDefinitionId, out var fieldType) &&
+                        fieldType == (int)FieldType.Document)
                     {
                         var document = _valueSerializer.Deserialize<DocumentValue>(value.ValueJson);
                         if (document is null)
-                        {
                             throw new InvalidDataException("Une valeur de document est invalide et ne peut pas être sauvegardée.");
-                        }
 
                         if (!File.Exists(document.FilePath))
                         {
@@ -173,15 +152,12 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
             }
 
             File.Move(temporaryPath, BackupFilePath, true);
-            await _legacyBackupService.RegenerateAsync(snapshot.Clients, cancellationToken);
+            await _legacyBackupService.RegenerateAsync(clients, cancellationToken);
         }
         finally
         {
             if (File.Exists(temporaryPath))
-            {
                 File.Delete(temporaryPath);
-            }
-
             _backupLock.Release();
         }
     }
@@ -199,11 +175,30 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
     public Task<bool> PickAndRestoreAsync(CancellationToken cancellationToken = default) =>
         Task.FromException<bool>(new NotSupportedException(ICompleteBackupService.RestoreUnavailableMessage));
 
-    private async Task EnsureInitializedAsync(CancellationToken cancellationToken)
+    private static T Deserialize<T>(string json) =>
+        JsonSerializer.Deserialize<T>(json, SerializerOptions)
+        ?? throw new InvalidDataException($"Une section de la sauvegarde ({typeof(T).Name}) est invalide.");
+
+    private static Client MapClient(Contact contact) => new()
     {
-        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
-        await _database.InitializeAsync(cancellationToken);
-    }
+        Id = contact.Id,
+        WorkspaceId = contact.WorkspaceId,
+        Identity = contact.Identity,
+        FirstName = contact.FirstName,
+        LastName = contact.LastName,
+        TagsJson = JsonSerializer.Serialize(contact.Tags),
+        PhoneNumber = contact.PhoneNumber,
+        Email = contact.Email,
+        Address = contact.Address,
+        PostalCode = contact.PostalCode,
+        City = contact.City,
+        Country = contact.Country,
+        Latitude = contact.Latitude,
+        Longitude = contact.Longitude,
+        Comment = contact.Comment,
+        CreatedAt = contact.CreatedAt,
+        UpdatedAt = contact.UpdatedAt
+    };
 
     private static PresentationMeeting MapMeeting(DomainMeeting meeting) => new()
     {
@@ -241,17 +236,4 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         public DateTime CreatedAt { get; set; }
         public Guid WorkspaceId { get; set; }
     }
-
-    private sealed record BackupSnapshot(
-        Workspace Workspace,
-        List<Client> Clients,
-        List<EntityTemplate> Templates,
-        List<BlockDefinition> Blocks,
-        List<FieldDefinition> Fields,
-        List<EntityRecord> Records,
-        List<BlockInstance> RecordBlocks,
-        List<FieldValue> Values,
-        List<BlockTemplate> BlockTemplates,
-        List<BlockTemplateField> BlockTemplateFields,
-        List<Meeting> Meetings);
 }
