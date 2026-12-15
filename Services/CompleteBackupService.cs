@@ -5,8 +5,9 @@ using UltimateManager.Infrastructure.Persistence;
 using DomainContact = UltimateManager.Domain.Entities.Contact;
 using DomainMeeting = UltimateManager.Domain.Entities.Meeting;
 using PresentationMeeting = UltimateManager.Models.Meeting;
+using UltimateManager.Domain.Enums;
 using UltimateManager.Models;
-using UltimateManager.Models.DynamicForms;
+using UltimateManager.Models.Backup;
 
 namespace UltimateManager.Services;
 
@@ -58,16 +59,16 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         {
             var persisted = await _snapshotRepository.GetAsync(cancellationToken);
             var meetings = persisted.Meetings.Select(MapMeeting).ToList();
-            var workspace = Deserialize<Workspace>(persisted.WorkspaceJson);
+            var workspace = Deserialize<BackupArchiveWorkspace>(persisted.WorkspaceJson);
             var clients = persisted.Contacts.Select(MapClient).ToList();
-            var templates = Deserialize<List<EntityTemplate>>(persisted.TemplatesJson);
-            var blocks = Deserialize<List<BlockDefinition>>(persisted.BlocksJson);
-            var fields = Deserialize<List<FieldDefinition>>(persisted.FieldsJson);
-            var records = Deserialize<List<EntityRecord>>(persisted.RecordsJson);
-            var recordBlocks = Deserialize<List<BlockInstance>>(persisted.RecordBlocksJson);
-            var values = Deserialize<List<FieldValue>>(persisted.ValuesJson);
-            var blockTemplates = Deserialize<List<BlockTemplate>>(persisted.BlockTemplatesJson);
-            var blockTemplateFields = Deserialize<List<BlockTemplateField>>(persisted.BlockTemplateFieldsJson);
+            var templates = Deserialize<List<BackupArchiveEntityTemplate>>(persisted.TemplatesJson);
+            var blocks = Deserialize<List<BackupArchiveBlockDefinition>>(persisted.BlocksJson);
+            var fields = Deserialize<List<BackupArchiveFieldDefinition>>(persisted.FieldsJson);
+            var records = Deserialize<List<BackupArchiveEntityRecord>>(persisted.RecordsJson);
+            var recordBlocks = Deserialize<List<BackupArchiveBlockInstance>>(persisted.RecordBlocksJson);
+            var values = Deserialize<List<BackupArchiveFieldValue>>(persisted.ValuesJson);
+            var blockTemplates = Deserialize<List<BackupArchiveBlockTemplate>>(persisted.BlockTemplatesJson);
+            var blockTemplateFields = Deserialize<List<BackupArchiveBlockTemplateField>>(persisted.BlockTemplateFieldsJson);
 
             Directory.CreateDirectory(Path.GetDirectoryName(BackupFilePath)!);
             if (File.Exists(temporaryPath))
@@ -93,13 +94,13 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
                 await WriteJsonAsync(archive, "records.json", records, cancellationToken);
                 await WriteJsonAsync(archive, "record-blocks.json", recordBlocks, cancellationToken);
 
-                var exportedValues = new List<FieldValue>(values.Count);
+                var exportedValues = new List<BackupArchiveFieldValue>(values.Count);
                 var attachments = new List<(string EntryName, string FilePath)>();
                 var fieldTypes = persisted.FieldTypes;
                 foreach (var value in values)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    var exportedValue = new FieldValue
+                    var exportedValue = new BackupArchiveFieldValue
                     {
                         Id = value.Id,
                         EntityRecordId = value.EntityRecordId,
