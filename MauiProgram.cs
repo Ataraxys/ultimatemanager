@@ -79,6 +79,10 @@ namespace UltimateManager
                 services.GetRequiredService<ApplyReusableContactTemplate>()));
             builder.Services.AddSingleton<IClientDynamicFormService>(services => services.GetRequiredService<SqliteClientDynamicFormService>());
             builder.Services.AddSingleton<IClientDynamicFormCreationService>(services => services.GetRequiredService<SqliteClientDynamicFormService>());
+            builder.Services.AddSingleton<IClientDynamicFormQueryService>(services => services.GetRequiredService<SqliteClientDynamicFormService>());
+            builder.Services.AddSingleton<IClientTemplateCatalogManagementService>(services => services.GetRequiredService<SqliteClientDynamicFormService>());
+            builder.Services.AddSingleton<IDynamicFormTemplateEditorService>(services => services.GetRequiredService<SqliteClientDynamicFormService>());
+            builder.Services.AddSingleton<IDynamicFormRecordService>(services => services.GetRequiredService<SqliteDynamicFormService>());
             builder.Services.AddSingleton<IMeetingRepository, SqliteMeetingRepository>();
             builder.Services.AddSingleton<IMeetingService, SqliteMeetingService>();
             builder.Services.AddSingleton<DynamicFieldValueSerializer>();
