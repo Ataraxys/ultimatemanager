@@ -15,6 +15,7 @@ public sealed class SqliteCompleteBackupSnapshotRepository : ICompleteBackupSnap
     private readonly ISqliteDatabase _database;
     private readonly IWorkspaceContext _workspaceContext;
     private readonly IContactRepository _contactRepository;
+    private readonly SqliteMigrationRunner _migrationRunner;
 
     public SqliteCompleteBackupSnapshotRepository(
         ISqliteDatabase database,
@@ -24,12 +25,14 @@ public sealed class SqliteCompleteBackupSnapshotRepository : ICompleteBackupSnap
         _database = database ?? throw new ArgumentNullException(nameof(database));
         _workspaceContext = workspaceContext ?? throw new ArgumentNullException(nameof(workspaceContext));
         _contactRepository = contactRepository ?? throw new ArgumentNullException(nameof(contactRepository));
+        _migrationRunner = new SqliteMigrationRunner(database, SqliteMigrationCatalog.Create(workspaceContext));
     }
 
     public async Task<CompleteBackupSnapshot> GetAsync(CancellationToken cancellationToken = default)
     {
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
         await _database.InitializeAsync(cancellationToken);
+        await _migrationRunner.EnsureAppliedAsync(cancellationToken);
         var workspaceId = _workspaceContext.WorkspaceId;
         if (workspaceId == Guid.Empty)
             throw new InvalidOperationException("Aucun espace de travail actif.");

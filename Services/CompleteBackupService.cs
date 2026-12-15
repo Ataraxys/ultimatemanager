@@ -4,7 +4,7 @@ using UltimateManager.Application.Abstractions;
 using UltimateManager.Infrastructure.Persistence;
 using UltimateManager.Infrastructure.Persistence.Meetings;
 using UltimateManager.Infrastructure.Persistence.Contacts;
-using UltimateManager.Domain.Entities;
+using DomainContact = UltimateManager.Domain.Entities.Contact;
 using DomainMeeting = UltimateManager.Domain.Entities.Meeting;
 using PresentationMeeting = UltimateManager.Models.Meeting;
 using UltimateManager.Models;
@@ -179,7 +179,7 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         JsonSerializer.Deserialize<T>(json, SerializerOptions)
         ?? throw new InvalidDataException($"Une section de la sauvegarde ({typeof(T).Name}) est invalide.");
 
-    private static Client MapClient(Contact contact) => new()
+    private static Client MapClient(DomainContact contact) => new()
     {
         Id = contact.Id,
         WorkspaceId = contact.WorkspaceId,
