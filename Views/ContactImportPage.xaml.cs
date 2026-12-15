@@ -10,7 +10,8 @@ public partial class ContactImportPage : ContentPage
 {
     private readonly IContactImporter _importer;
     private readonly IClientService _clientService;
-    private readonly IClientDynamicFormService _dynamicFormService;
+    private readonly IDynamicFormQueryService _dynamicFormQueryService;
+    private readonly IClientDynamicFormCreationService _clientDynamicFormCreationService;
     private readonly DynamicFieldValueSerializer _serializer;
     private readonly IAutomaticBackupService _automaticBackupService;
 
@@ -33,14 +34,16 @@ public partial class ContactImportPage : ContentPage
     public ContactImportPage(
         IContactImporter importer,
         IClientService clientService,
-        IClientDynamicFormService dynamicFormService,
+        IDynamicFormQueryService dynamicFormQueryService,
+        IClientDynamicFormCreationService clientDynamicFormCreationService,
         DynamicFieldValueSerializer serializer,
         IAutomaticBackupService automaticBackupService)
     {
         InitializeComponent();
         _importer = importer;
         _clientService = clientService;
-        _dynamicFormService = dynamicFormService;
+        _dynamicFormQueryService = dynamicFormQueryService;
+        _clientDynamicFormCreationService = clientDynamicFormCreationService;
         _serializer = serializer;
         _automaticBackupService = automaticBackupService;
         BindingContext = this;
@@ -53,7 +56,7 @@ public partial class ContactImportPage : ContentPage
         {
             if (!_templatesLoaded)
             {
-                var templates = await _dynamicFormService.GetTemplatesAsync();
+                var templates = await _dynamicFormQueryService.GetTemplatesAsync();
                 foreach (var template in templates.Where(item => string.Equals(item.Template.EntityType, "Client", StringComparison.OrdinalIgnoreCase)))
                     AvailableTemplates.Add(template.Template);
                 SelectedTemplate = AvailableTemplates.FirstOrDefault(template => template.IsSystem) ?? AvailableTemplates.FirstOrDefault();
@@ -112,7 +115,7 @@ public partial class ContactImportPage : ContentPage
             var existingClients = await _clientService.GetAllAsync();
             var selectedTemplate = SelectedTemplate is null
                 ? throw new InvalidOperationException("Sélectionnez un modèle de fiche avant l’importation.")
-                : await _dynamicFormService.GetTemplateAsync(SelectedTemplate.Id)
+                : await _dynamicFormQueryService.GetTemplateAsync(SelectedTemplate.Id)
                     ?? throw new InvalidOperationException("Le modèle sélectionné n’est plus disponible.");
             var importedCount = 0;
 
@@ -134,7 +137,7 @@ public partial class ContactImportPage : ContentPage
                     if (emailField is not null && !string.IsNullOrWhiteSpace(importedClient.Email))
                         values[emailField.Id] = _serializer.Serialize(new TextValue { Text = importedClient.Email });
 
-                    await _dynamicFormService.CreateClientWithDraftAsync(
+                    await _clientDynamicFormCreationService.CreateClientWithDraftAsync(
                         importedClient,
                         draft,
                         values);
