@@ -26,6 +26,11 @@ internal static class ArchitectureBoundaryTests
             "Application",
             ["UltimateManager.Domain.csproj"]);
         AssertInfrastructureProjectBoundary(root);
+        AssertMauiCompositionBoundary(root);
+
+        var viewModelFiles = EnumerateSourceFiles(Path.Combine(root, "ViewModels"));
+        var viewModelViolations = FindSourceViolations(root, viewModelFiles,
+            ["using UltimateManager.Infrastructure", "UltimateManager.Infrastructure.", "using SQLite;", "SQLiteConnection", "SQLiteAsyncConnection"]);
 
         var domainFiles = EnumerateSourceFiles(Path.Combine(root, "src", "UltimateManager.Domain"));
         var applicationFiles = EnumerateSourceFiles(Path.Combine(root, "src", "UltimateManager.Application"));
@@ -36,11 +41,11 @@ internal static class ArchitectureBoundaryTests
             infrastructureFiles,
             ["using Microsoft.Maui", "using UltimateManager.Models", "using UltimateManager.Services"]);
 
-        if (violations.Length > 0 || infrastructureViolations.Length > 0)
+        if (violations.Length > 0 || infrastructureViolations.Length > 0 || viewModelViolations.Length > 0)
         {
             throw new InvalidOperationException(
                 "Architecture layers contain forbidden outward dependencies:" +
-                Environment.NewLine + string.Join(Environment.NewLine, violations.Concat(infrastructureViolations)));
+                Environment.NewLine + string.Join(Environment.NewLine, violations.Concat(infrastructureViolations).Concat(viewModelViolations)));
         }
 
         return Task.CompletedTask;
@@ -93,6 +98,30 @@ internal static class ArchitectureBoundaryTests
                 $"{layer} has an invalid project dependency graph: {string.Join(", ", projectReferences)}.");
     }
 
+
+
+    private static void AssertMauiCompositionBoundary(string root)
+    {
+        var projectPath = Path.Combine(root, "UltimateManager.csproj");
+        if (!File.Exists(projectPath))
+            throw new FileNotFoundException("Le projet hôte MAUI est introuvable.", projectPath);
+
+        var document = XDocument.Load(projectPath);
+        var projectReferences = document.Descendants("ProjectReference")
+            .Select(element => Path.GetFileName(((string?)element.Attribute("Include") ?? string.Empty).Replace('\\\\', '/')))
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        var expectedReferences = new[]
+        {
+            "UltimateManager.Application.csproj",
+            "UltimateManager.Domain.csproj",
+            "UltimateManager.Infrastructure.csproj"
+        }.OrderBy(name => name, StringComparer.OrdinalIgnoreCase).ToArray();
+
+        if (!projectReferences.SequenceEqual(expectedReferences, StringComparer.OrdinalIgnoreCase))
+            throw new InvalidOperationException(
+                $"The MAUI composition root must reference only Domain, Application and Infrastructure. Found: {string.Join(", ", projectReferences)}.");
+    }
 
     private static void AssertInfrastructureProjectBoundary(string root)
     {
