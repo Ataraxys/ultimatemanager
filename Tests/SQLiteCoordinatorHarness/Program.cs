@@ -1468,6 +1468,7 @@ static async Task TestClientEditSaveCreatesDraftOnceAsync()
         new ClientServiceStub(),
         new MapProviderStub(),
         formService,
+        formService,
         recordViewModel);
     var template = CreateDraftTemplate("Default", ("Email", FieldType.Email));
 
@@ -1538,6 +1539,7 @@ static async Task TestExistingClientDynamicRecordLoadsAndSavesAsync()
     var editViewModel = new UltimateManager.ViewModels.ClientEditViewModel(
         clientService,
         new MapProviderStub(),
+        formService,
         formService,
         editRecordViewModel);
     editViewModel.Load(client, structureEditing: true);
@@ -2019,7 +2021,7 @@ static async Task TestClientAddedBlockFieldsSaveAndReopenAsync()
         var structureRecordVm = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
             formService, serializer, new MapProviderStub(), automaticBackup);
         var structureVm = new UltimateManager.ViewModels.ClientEditViewModel(
-            clientService, new MapProviderStub(), formService, structureRecordVm);
+            clientService, new MapProviderStub(), formService, formService, structureRecordVm);
         structureVm.Load(client, structureEditing: true);
         await structureVm.LoadTemplateSelectionAsync(client.Id);
         Assert(structureRecordVm.RecordId == record.Record.Id && structureRecordVm.TemplateId == clientTemplateId,
