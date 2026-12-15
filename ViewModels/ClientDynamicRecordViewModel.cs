@@ -9,7 +9,7 @@ using UltimateManager.Services;
 namespace UltimateManager.ViewModels;
 
 public sealed class ClientDynamicRecordViewModel(
-    IDynamicFormRecordService formService,
+    IDynamicFormService formService,
     DynamicFieldValueSerializer serializer,
     IMapProvider mapProvider,
     IAutomaticBackupService automaticBackupService,
