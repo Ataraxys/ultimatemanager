@@ -6,7 +6,7 @@ using UltimateManager.Models.DynamicForms;
 
 namespace UltimateManager.Services;
 
-public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDisposable
+public sealed class SqliteDynamicFormService : IDynamicFormService, IDynamicFormRecordService, IDynamicFormTemplateEditorService, IAsyncDisposable
 {
     private readonly SqliteDynamicFormQueryService _queryService;
     private readonly SqliteDynamicFormInitializer _initializer;
