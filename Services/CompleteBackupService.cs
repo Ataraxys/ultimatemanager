@@ -27,13 +27,25 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         ISqliteDatabase database,
         IWorkspaceContext workspaceContext,
         IClientBackupService legacyBackupService,
-        DynamicFieldValueSerializer valueSerializer)
+        DynamicFieldValueSerializer valueSerializer,
+        IMeetingRepository meetingRepository)
     {
-        _database = database;
-        _workspaceContext = workspaceContext;
-        _legacyBackupService = legacyBackupService;
-        _valueSerializer = valueSerializer;
-        _meetingRepository = new SqliteMeetingRepository(database, workspaceContext);
+        _database = database ?? throw new ArgumentNullException(nameof(database));
+        _workspaceContext = workspaceContext ?? throw new ArgumentNullException(nameof(workspaceContext));
+        _legacyBackupService = legacyBackupService ?? throw new ArgumentNullException(nameof(legacyBackupService));
+        _valueSerializer = valueSerializer ?? throw new ArgumentNullException(nameof(valueSerializer));
+        _meetingRepository = meetingRepository ?? throw new ArgumentNullException(nameof(meetingRepository));
+    }
+
+    // Compatibility overload for existing harnesses and legacy callers.
+    public CompleteBackupService(
+        ISqliteDatabase database,
+        IWorkspaceContext workspaceContext,
+        IClientBackupService legacyBackupService,
+        DynamicFieldValueSerializer valueSerializer)
+        : this(database, workspaceContext, legacyBackupService, valueSerializer,
+            new SqliteMeetingRepository(database, workspaceContext))
+    {
     }
 
     public string BackupFilePath => Path.Combine(FileSystem.AppDataDirectory, "UltimateManager-backup.zip");
