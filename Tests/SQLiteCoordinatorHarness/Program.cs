@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.IO.Compression;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
+using UltimateManager.Models.Backup;
 using UltimateManager.Services;
 using UltimateManager.Infrastructure.Persistence.Meetings;
 
@@ -2669,8 +2670,8 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
         Assert(!File.Exists(service.BackupFilePath + ".tmp"), "Le fichier temporaire n'a pas été déplacé/nettoyé.");
         using var archive = ZipFile.OpenRead(service.BackupFilePath);
         var clients = await ReadJsonEntryAsync<List<Client>>(archive, "clients.json");
-        var records = await ReadJsonEntryAsync<List<EntityRecord>>(archive, "records.json");
-        var templates = await ReadJsonEntryAsync<List<EntityTemplate>>(archive, "templates.json");
+        var records = await ReadJsonEntryAsync<List<BackupArchiveEntityRecord>>(archive, "records.json");
+        var templates = await ReadJsonEntryAsync<List<BackupArchiveEntityTemplate>>(archive, "templates.json");
         var meetings = await ReadJsonEntryAsync<List<Meeting>>(archive, "meetings.json");
         Assert(clients.Count == 1 && clients[0].FirstName == "A",
             $"Le backup complet inclut les clients d'un Workspace étranger. Count={clients.Count}; items={string.Join(';', clients.Select(client => $"{client.FirstName}:{client.WorkspaceId}"))}; expectedWorkspace={activeWorkspaceId}.");
