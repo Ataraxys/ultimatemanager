@@ -209,7 +209,7 @@ static Task TestSystemTemplateRejectsBlockReorderingAsync() => WithDynamicServic
     var firstBlock = await repository.AddBlockAsync(template.Template.Id, "Premier");
     var secondBlock = await repository.AddBlockAsync(template.Template.Id, "Second");
     var firstField = await repository.AddFieldAsync(firstBlock.Id, "Commentaire", FieldType.Comment);
-    var secondField = await repository.AddFieldAsync(firstBlock.Id, "Texte", FieldType.LongText);
+    var secondField = await repository.AddFieldAsync(firstBlock.Id, "Texte", FieldType.ShortText);
 
     await coordinator.ExecuteTransactionAsync(connection =>
     {
@@ -224,7 +224,7 @@ static Task TestSystemTemplateRejectsBlockReorderingAsync() => WithDynamicServic
         () => repository.AddBlockAsync(template.Template.Id, "Bloc interdit"),
         () => repository.AddFieldAsync(firstBlock.Id, "Champ interdit", FieldType.Comment),
         () => repository.UpdateBlockAsync(firstBlock.Id, "Nom modifié", 1),
-        () => repository.UpdateFieldAsync(firstField.Id, "Libellé modifié", FieldType.LongText, 1, "[]"),
+        () => repository.UpdateFieldAsync(firstField.Id, "Libellé modifié", FieldType.ShortText, 1, "[]"),
         () => repository.DeleteBlockAsync(secondBlock.Id),
         () => repository.DeleteFieldAsync(secondField.Id),
         () => repository.MoveBlockAsync(template.Template.Id, secondBlock.Id, -1),
@@ -1746,7 +1746,7 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
         var definitions = new Dictionary<FieldType, FieldDefinition>();
         foreach (var type in new[]
                  {
-                     FieldType.ShortText, FieldType.LongText, FieldType.Number, FieldType.Date,
+                     FieldType.ShortText, FieldType.ShortText, FieldType.Number, FieldType.Date,
                      FieldType.Phone, FieldType.Address, FieldType.Checkbox, FieldType.Dropdown,
                      FieldType.Comment, FieldType.Document, FieldType.Email, FieldType.Url
                  })
@@ -1763,7 +1763,7 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
             new FieldValue { ValueJson = "\"ancienne chaîne JSON\"" },
             serializer);
         var legacyLongTextField = new UltimateManager.ViewModels.DynamicRecordFieldItem(
-            definitions[FieldType.LongText],
+            definitions[FieldType.ShortText],
             new FieldValue { ValueJson = "ancien texte brut" },
             serializer);
         Assert(legacyShortTextField.Value == "ancienne chaîne JSON" && legacyLongTextField.Value == "ancien texte brut",
@@ -1781,11 +1781,11 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
         var fields = initialViewModel.EditableDynamicBlocks.SelectMany(item => item.Fields).ToDictionary(field => field.FieldType);
         Assert(fields[FieldType.ShortText].IsSimpleEditing &&
                !fields[FieldType.ShortText].IsLongTextEditing &&
-               fields[FieldType.LongText].IsLongTextEditing &&
-               !fields[FieldType.LongText].IsSimpleEditing,
+               fields[FieldType.ShortText].IsLongTextEditing &&
+               !fields[FieldType.ShortText].IsSimpleEditing,
             "En mode édition, ShortText doit sélectionner Entry et LongText doit sélectionner Editor.");
         fields[FieldType.ShortText].UpdateTextValue("texte");
-        fields[FieldType.LongText].UpdateTextValue("texte long");
+        fields[FieldType.ShortText].UpdateTextValue("texte long");
         fields[FieldType.Number].UpdateTextValue("123.45");
         fields[FieldType.Date].DateValue = new DateTime(2024, 5, 6);
         fields[FieldType.Dropdown].DropdownValue = "Professionnel";
@@ -1813,7 +1813,7 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
         foreach (var (type, expectedText) in new Dictionary<FieldType, string>
                  {
                      [FieldType.ShortText] = "texte",
-                     [FieldType.LongText] = "texte long",
+                     [FieldType.ShortText] = "texte long",
                      [FieldType.Email] = "test@example.com",
                      [FieldType.Url] = "https://example.com"
                  })
@@ -1829,7 +1829,7 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
         await reopenedViewModel.LoadAsync(client.Id);
         var reopened = reopenedViewModel.EditableDynamicBlocks.SelectMany(item => item.Fields).ToDictionary(field => field.FieldType);
         Assert(reopened[FieldType.ShortText].Value == "texte" &&
-               reopened[FieldType.LongText].Value == "texte long" &&
+               reopened[FieldType.ShortText].Value == "texte long" &&
                reopened[FieldType.Number].Value == "123.45" &&
                reopened[FieldType.Date].DateValue == new DateTime(2024, 5, 6) &&
                reopened[FieldType.Phone].CountryCode == "+33" &&
@@ -1848,11 +1848,11 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
                reopened[FieldType.Dropdown].DropdownValue == "Professionnel" &&
                reopened[FieldType.Dropdown].Options.SequenceEqual(new[] { "Particulier", "Professionnel" }),
             "Au moins un type de champ complémentaire n’a pas résisté au cycle sauvegarde/réouverture.");
-        Assert(reopened[FieldType.LongText].DisplayValue == "texte long" &&
-               reopened[FieldType.LongText].IsValueReadOnly &&
+        Assert(reopened[FieldType.ShortText].DisplayValue == "texte long" &&
+               reopened[FieldType.ShortText].IsValueReadOnly &&
                reopened[FieldType.ShortText].IsValueReadOnly &&
                !reopened[FieldType.ShortText].IsSimpleEditing &&
-               !reopened[FieldType.LongText].IsLongTextEditing &&
+               !reopened[FieldType.ShortText].IsLongTextEditing &&
                reopened[FieldType.Address].DisplayValue == "1 rue du Test, GPS : 48.8566, 2.3522" &&
                reopened[FieldType.Address].IsValueReadOnly,
             "ShortText, LongText et Adresse doivent partager le même rendu de lecture basé sur leur valeur associée.");
@@ -2026,9 +2026,9 @@ static async Task TestClientAddedBlockFieldsSaveAndReopenAsync()
 
         var addedBlock = await structureRecordVm.AddBlockAsync("Bloc ajouté après création");
         await structureRecordVm.AddFieldAsync(addedBlock, FieldType.Comment, "Commentaire ajouté");
-        await structureRecordVm.AddFieldAsync(addedBlock, FieldType.LongText, string.Empty);
+        await structureRecordVm.AddFieldAsync(addedBlock, FieldType.ShortText, string.Empty);
         var addedField = addedBlock.Fields.Single(field => field.FieldType == FieldType.Comment);
-        var addedLongTextField = addedBlock.Fields.Single(field => field.FieldType == FieldType.LongText);
+        var addedLongTextField = addedBlock.Fields.Single(field => field.FieldType == FieldType.ShortText);
         Assert(addedLongTextField.Label == string.Empty,
             "Un libellé facultatif vide doit rester vide et ne pas être remplacé par le type du champ.");
         await structureVm.SaveStructureAsync();
@@ -2263,10 +2263,10 @@ static Task TestDeleteBlockRemovesFieldValuesByIdAsync() => WithDynamicServiceAn
 {
     var template = await service.CreateTemplateAsync("Suppression de bloc");
     var blockToDelete = await service.AddBlockAsync(template.Template.Id, "À supprimer");
-    var longTextField = await service.AddFieldAsync(blockToDelete.Id, "Note longue", FieldType.LongText);
+    var longTextField = await service.AddFieldAsync(blockToDelete.Id, "Note longue", FieldType.ShortText);
     var fieldToDelete = await service.AddFieldAsync(blockToDelete.Id, "Objet supprimé", FieldType.ShortText);
     var retainedBlock = await service.AddBlockAsync(template.Template.Id, "À conserver");
-    var retainedField = await service.AddFieldAsync(retainedBlock.Id, "Note conservée", FieldType.LongText);
+    var retainedField = await service.AddFieldAsync(retainedBlock.Id, "Note conservée", FieldType.ShortText);
     var record = await service.CreateRecordAsync(template.Template.Id);
     await service.SaveFieldValuesAsync(record.Record.Id, new Dictionary<Guid, string>
     {
@@ -2826,7 +2826,7 @@ static Task TestBlockAddedAfterRecordEditableAsync() => WithDynamicServiceAsync(
     var externalId = Guid.NewGuid();
     var record = await service.GetOrCreateRecordAsync(externalId, template.Template.Id);
     var newBlock = await service.AddBlockAsync(template.Template.Id, "Recent");
-    var newField = await service.AddFieldAsync(newBlock.Id, "B", FieldType.LongText);
+    var newField = await service.AddFieldAsync(newBlock.Id, "B", FieldType.ShortText);
     var otherField = await service.AddFieldAsync(newBlock.Id, "C", FieldType.Checkbox);
     await service.SaveFieldValuesAsync(record.Record.Id, new Dictionary<Guid, string>
     {
