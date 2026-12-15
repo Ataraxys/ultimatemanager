@@ -2,7 +2,7 @@ using UltimateManager.Models.DynamicForms;
 using UltimateManager.Models;
 using UltimateManager.Services;
 
-internal sealed class DynamicFormServiceStub : IClientDynamicFormService, IClientDynamicFormEditingService, IClientDynamicRecordEditingService
+internal sealed class DynamicFormServiceStub : IClientDynamicFormService, IClientDynamicFormEditingService, IClientDynamicRecordEditingService, IClientTemplateAssignmentService
 {
     public List<TemplateDefinition> TemplateDefinitions { get; } = [];
     public List<EntityTemplate> PersistedTemplates { get; } = [];
