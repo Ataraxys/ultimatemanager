@@ -6,9 +6,9 @@ using UltimateManager.Services;
 
 namespace UltimateManager.ViewModels;
 
-public partial class TemplatesViewModel(IClientDynamicFormService formService, IAutomaticBackupService automaticBackupService) : ObservableObject
+public partial class TemplatesViewModel(IClientTemplateCatalogManagementService formService, IAutomaticBackupService automaticBackupService) : ObservableObject
 {
-    private readonly IClientDynamicFormService _formService = formService;
+    private readonly IClientTemplateCatalogManagementService _formService = formService;
     private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
 
     public ObservableCollection<EntityTemplate> Templates { get; } = [];
