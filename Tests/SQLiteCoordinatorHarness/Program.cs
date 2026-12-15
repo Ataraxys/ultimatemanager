@@ -2686,8 +2686,10 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
             "Le DTO d'archive block ne respecte pas le contrat JSON historique.");
         Assert(fields.Count == 1 && fields[0].FieldType == (int)FieldType.ShortText,
             "Le type de champ doit rester un entier compatible avec le format d'archive historique.");
-        Assert(recordBlocks.Count == 1 && values.Count == 1 && blockTemplates.Count == 0 && blockTemplateFields.Count == 0,
-            "Les sections de valeurs et blocs d’enregistrement doivent être exportées, et les sections de modèles de blocs vides doivent rester désérialisables.");
+        Assert(recordBlocks.Count == 1 && recordBlocks[0].Name == "Données" &&
+               values.Count == 1 && values[0].ValueJson == "\"A\"" &&
+               blockTemplates.Count == 0 && blockTemplateFields.Count == 0,
+            "Les sections de valeurs et blocs d’enregistrement doivent conserver leurs données, et les sections de modèles de blocs vides doivent rester désérialisables.");
         Assert(clients.Count == 1 && clients[0].FirstName == "A",
             $"Le backup complet inclut les clients d'un Workspace étranger. Count={clients.Count}; items={string.Join(';', clients.Select(client => $"{client.FirstName}:{client.WorkspaceId}"))}; expectedWorkspace={activeWorkspaceId}.");
         Assert(records.Count == 1 && records[0].WorkspaceId == activeWorkspaceId, "Le backup complet inclut les records d'un Workspace étranger.");
