@@ -30,7 +30,7 @@ La migration vers une Clean Architecture modulaire est engagée et partiellement
 
 ### Hôte MAUI — `UltimateManager.csproj`
 
-L'hôte MAUI reste temporairement responsable de la composition DI dans `MauiProgram.cs), de la navigation, des Views, des ViewModels et de plusieurs modèles historiques.
+L'hôte MAUI reste temporairement responsable de la composition DI dans `MauiProgram.cs`, de la navigation, des Views, des ViewModels et de plusieurs modèles historiques.
 
 Il contient aussi des façades de compatibilité qui adaptent les anciens modèles de présentation aux contrats Application. Par exemple :
 
@@ -58,7 +58,7 @@ La dette architecturale restante est donc principalement dans le contrat de pré
 
 Le fichier `Models/DynamicForms/DynamicFormModels.cs` mélange également des lignes de persistance historiques annotées SQLite et des agrégats utilisés par la présentation. Il ne faut pas déplacer ce fichier en bloc vers Application ou Infrastructure : ses responsabilités doivent d'abord être séparées et chaque usage réel vérifié.
 
-La sauvegarde complète conserve une dépendance supplémentaire à ces anciens types : `CompleteBackupService` désérialise les sections JSON du snapshot Infrastructure dans les modèles MAUI historiques avant de produire l'archive ZIP. Cela contribue à préserver le format de sauvegarde existant, mais confond encore modèle de table et format d'échange. Toute extraction devra introduire des DTO d'archive explicites et vérifier la compatibilité des fichiers ZIP produits ; elle ne doit pas modifier le schéma SQLite. La restauration complète restant désactivée, aucune nouvelle capacité de restauration ne doit être déduite de ce travail.
+La sauvegarde complète utilise désormais des DTO d'archive explicites (`BackupArchive*`) dans l'hôte MAUI pour les sections dynamiques du ZIP. Ces types n'ont pas d'attributs SQLite et reproduisent les propriétés historiques, y compris les valeurs numériques de `FieldType`. `CompleteBackupService` ne désérialise donc plus ces sections dans les modèles MAUI annotés SQLite. Le harness vérifie la désérialisation des sections avec les DTO dédiés et le filtrage Workspace. Les noms des entrées ZIP, la version de format 2, les noms JSON et le schéma SQLite restent inchangés. Les anciens modèles demeurent nécessaires ailleurs dans l'interface et ne sont pas supprimés. La restauration complète restant désactivée, aucune nouvelle capacité de restauration ne doit être déduite de ce travail.
 
 Ordre de migration retenu :
 
