@@ -92,7 +92,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("80_APPLICATION_CONTACT_DETAILS_ACTIVE_WORKSPACE", ContactDetailsUseCaseTests.PersistsForActiveWorkspaceAsync),
     ("81_APPLICATION_CONTACT_DETAILS_REJECTS_CROSS_WORKSPACE", ContactDetailsUseCaseTests.RejectsCrossWorkspaceContactAsync),
     ("82_CONTACT_BACKUP_ORCHESTRATION_PRESERVES_RAW_TAGS_AND_RUNS_AUTOMATIC_BACKUP", TestContactBackupOrchestrationPreservesRawTagsAsync),
-    ("83_SYSTEM_TEMPLATE_REJECTS_BLOCK_REORDERING", TestSystemTemplateRejectsBlockReorderingAsync),
+    ("83_SYSTEM_TEMPLATE_REJECTS_ALL_STRUCTURE_MUTATIONS", TestSystemTemplateRejectsBlockReorderingAsync),
     ("84_STRUCTURE_REPOSITORY_ENFORCES_WORKSPACE_BOUNDARY", TestStructureRepositoryEnforcesWorkspaceBoundaryAsync),
     ("85_COMPLETE_BACKUP_SNAPSHOT_INCLUDES_CONTACTS_MEETINGS_AND_IS_WORKSPACE_SCOPED", TestCompleteBackupSnapshotIsWorkspaceScopedAsync)
 };
