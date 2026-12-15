@@ -1,18 +1,17 @@
 using UltimateManager.Application.Abstractions;
-using UltimateManager.Infrastructure.Persistence.Contacts;
 using UltimateManager.Models;
 
 namespace UltimateManager.Services;
 
 public sealed class SqliteClientService : IClientService
 {
-    private readonly SqliteContactSchemaInitializer _initializer;
+    private readonly IContactSchemaInitializer _initializer;
     private readonly SqliteClientRepository _repository;
     private readonly SqliteClientDeletionService _deletionService;
     private readonly IClientBackupOrchestrator _backupOrchestrator;
 
     public SqliteClientService(
-        SqliteContactSchemaInitializer initializer,
+        IContactSchemaInitializer initializer,
         IContactRepository contactRepository,
         IContactDeletionRepository contactDeletionRepository,
         IClientBackupOrchestrator backupOrchestrator)
