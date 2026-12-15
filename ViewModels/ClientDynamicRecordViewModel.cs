@@ -9,13 +9,13 @@ using UltimateManager.Services;
 namespace UltimateManager.ViewModels;
 
 public sealed class ClientDynamicRecordViewModel(
-    IDynamicFormService formService,
+    IDynamicFormRecordService formService,
     DynamicFieldValueSerializer serializer,
     IMapProvider mapProvider,
     IAutomaticBackupService automaticBackupService,
     IMeetingService? meetingService = null) : ObservableObject
 {
-    private readonly IDynamicFormService _formService = formService;
+    private readonly IDynamicFormRecordService _formService = formService;
     private readonly DynamicFieldValueSerializer _serializer = serializer;
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
