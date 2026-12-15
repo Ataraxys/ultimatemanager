@@ -42,6 +42,32 @@ Il contient aussi des façades de compatibilité qui adaptent les anciens modèl
 
 Ces façades sont transitoires : elles ne doivent pas devenir le lieu où réintroduire des règles métier ou du SQL.
 
+### Frontière Dynamic Forms — état détaillé
+
+Le moteur générique possède déjà des contrats Application indépendants de MAUI :
+
+- `IDynamicFormTemplateCatalog` et ses read models `DynamicFormTemplate*` ;
+- `IDynamicFormTemplateRepository` ;
+- `IDynamicFormStructureRepository` ;
+- `IDynamicFormBlockTemplateRepository` ;
+- `IDynamicFormRecordRepository` et le read model `DynamicFormRecord`.
+
+Les adaptateurs Infrastructure implémentent ces ports. Les services `SqliteDynamicFormQueryService`, `SqliteDynamicFormTemplateService`, `SqliteDynamicFormStructureService` et `SqliteDynamicFormRecordService` réalisent ensuite le mapping vers les anciens modèles consommés par les écrans.
+
+La dette architecturale restante est donc principalement dans le contrat de présentation : `IDynamicFormService` et `IClientDynamicFormService` sont encore déclarés dans le projet MAUI et exposent `TemplateDefinition`, `EntityRecordModel`, `BlockDefinition` et d'autres modèles historiques. Plusieurs ViewModels consomment ces contrats.
+
+Le fichier `Models/DynamicForms/DynamicFormModels.cs` mélange également des lignes de persistance historiques annotées SQLite et des agrégats utilisés par la présentation. Il ne faut pas déplacer ce fichier en bloc vers Application ou Infrastructure : ses responsabilités doivent d'abord être séparées et chaque usage réel vérifié.
+
+Ordre de migration retenu :
+
+1. inventorier les consommateurs des contrats et modèles historiques ;
+2. distinguer les modèles de présentation des anciennes lignes SQLite ;
+3. faire consommer aux ViewModels des contrats de présentation explicites, sans exposer de repositories ;
+4. isoler les lignes de persistance historiques et supprimer uniquement celles dont l'usage et la compatibilité sont démontrés ;
+5. envisager un projet Presentation seulement si la séparation obtenue correspond à une vraie frontière de dépendances.
+
+Aucun changement de schéma SQLite ni création de module métier n'est requis pour cette étape.
+
 ## Flux de dépendances
 
 Le graphe de références des projets est le suivant :
