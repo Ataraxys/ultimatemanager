@@ -45,7 +45,7 @@ public sealed class SqliteClientDynamicFormService : IClientDynamicFormService, 
     public SqliteClientDynamicFormService(
         SqliteDynamicFormService generic,
         IWorkspaceContext workspaceContext,
-        SqliteContactDynamicFormBootstrapper bootstrapper,
+        IContactDynamicFormBootstrapper bootstrapper,
         IContactDynamicFormRepository contactDynamicForms,
         CreateContactWithDraft createContactWithDraft,
         IContactTemplateProvisioningRepository contactTemplateProvisioning,
