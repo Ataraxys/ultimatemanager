@@ -2673,6 +2673,21 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
         var records = await ReadJsonEntryAsync<List<BackupArchiveEntityRecord>>(archive, "records.json");
         var templates = await ReadJsonEntryAsync<List<BackupArchiveEntityTemplate>>(archive, "templates.json");
         var meetings = await ReadJsonEntryAsync<List<Meeting>>(archive, "meetings.json");
+        var workspace = await ReadJsonEntryAsync<BackupArchiveWorkspace>(archive, "workspace.json");
+        var blocks = await ReadJsonEntryAsync<List<BackupArchiveBlockDefinition>>(archive, "blocks.json");
+        var fields = await ReadJsonEntryAsync<List<BackupArchiveFieldDefinition>>(archive, "fields.json");
+        var recordBlocks = await ReadJsonEntryAsync<List<BackupArchiveBlockInstance>>(archive, "record-blocks.json");
+        var values = await ReadJsonEntryAsync<List<BackupArchiveFieldValue>>(archive, "values.json");
+        var blockTemplates = await ReadJsonEntryAsync<List<BackupArchiveBlockTemplate>>(archive, "block-templates.json");
+        var blockTemplateFields = await ReadJsonEntryAsync<List<BackupArchiveBlockTemplateField>>(archive, "block-template-fields.json");
+        Assert(workspace.Id == activeWorkspaceId && workspace.Name == "Actif",
+            "Le DTO d'archive workspace ne respecte pas le contrat JSON historique.");
+        Assert(blocks.Count == 1 && blocks[0].Name == "Données",
+            "Le DTO d'archive block ne respecte pas le contrat JSON historique.");
+        Assert(fields.Count == 1 && fields[0].FieldType == (int)FieldType.ShortText,
+            "Le type de champ doit rester un entier compatible avec le format d'archive historique.");
+        Assert(recordBlocks.Count == 0 && values.Count == 0 && blockTemplates.Count == 0 && blockTemplateFields.Count == 0,
+            "Les sections d'archive vides doivent rester désérialisables avec les DTO dédiés.");
         Assert(clients.Count == 1 && clients[0].FirstName == "A",
             $"Le backup complet inclut les clients d'un Workspace étranger. Count={clients.Count}; items={string.Join(';', clients.Select(client => $"{client.FirstName}:{client.WorkspaceId}"))}; expectedWorkspace={activeWorkspaceId}.");
         Assert(records.Count == 1 && records[0].WorkspaceId == activeWorkspaceId, "Le backup complet inclut les records d'un Workspace étranger.");
