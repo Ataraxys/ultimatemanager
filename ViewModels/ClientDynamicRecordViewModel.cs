@@ -15,7 +15,7 @@ public sealed class ClientDynamicRecordViewModel(
     IAutomaticBackupService automaticBackupService,
     IMeetingService? meetingService = null) : ObservableObject
 {
-    private readonly IDynamicFormRecordService _formService = formService;
+    private readonly IDynamicFormService _formService = formService;
     private readonly DynamicFieldValueSerializer _serializer = serializer;
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
