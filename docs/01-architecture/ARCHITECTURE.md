@@ -58,6 +58,8 @@ La dette architecturale restante est donc principalement dans le contrat de pré
 
 Le fichier `Models/DynamicForms/DynamicFormModels.cs` mélange également des lignes de persistance historiques annotées SQLite et des agrégats utilisés par la présentation. Il ne faut pas déplacer ce fichier en bloc vers Application ou Infrastructure : ses responsabilités doivent d'abord être séparées et chaque usage réel vérifié.
 
+La sauvegarde complète conserve une dépendance supplémentaire à ces anciens types : `CompleteBackupService` désérialise les sections JSON du snapshot Infrastructure dans les modèles MAUI historiques avant de produire l'archive ZIP. Cela contribue à préserver le format de sauvegarde existant, mais confond encore modèle de table et format d'échange. Toute extraction devra introduire des DTO d'archive explicites et vérifier la compatibilité des fichiers ZIP produits ; elle ne doit pas modifier le schéma SQLite. La restauration complète restant désactivée, aucune nouvelle capacité de restauration ne doit être déduite de ce travail.
+
 Ordre de migration retenu :
 
 1. inventorier les consommateurs des contrats et modèles historiques ;
