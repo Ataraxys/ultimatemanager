@@ -6,10 +6,9 @@ using UltimateManager.Services;
 
 namespace UltimateManager.ViewModels;
 
-public partial class ClientsViewModel(IClientService clientService, IDynamicFormService dynamicFormService) : ObservableObject
+public partial class ClientsViewModel(IClientService clientService) : ObservableObject
 {
     private readonly IClientService _clientService = clientService;
-    private readonly IDynamicFormService _dynamicFormService = dynamicFormService;
     private CancellationTokenSource? _searchCancellation;
 
     public ObservableCollection<Client> Clients { get; } = [];
