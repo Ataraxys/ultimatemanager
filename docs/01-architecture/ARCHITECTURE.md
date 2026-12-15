@@ -25,7 +25,7 @@ La migration vers une Clean Architecture modulaire est engagée et partiellement
 - Référence Application et Domain, sans dépendance au projet MAUI.
 - Implémente les ports avec les adaptateurs SQLite.
 - Contient les modèles de persistance distincts des entités Domain, le coordinateur SQLite, le contexte Workspace, les repositories et les migrations versionnées.
-- Centralise les migrations dans un catalogue ordonné et un runner transactionnel. Les migrations inconnues ou non contiguës sont refusées.
+- Centralise les migrations dans un catalogue ordonné et un runner transactionnel partagé par les services Contact et Dynamic Forms. Les migrations inconnues ou non contiguës sont refusées.
 - Porte les opérations transactionnelles de persistance et les garanties d'isolation Workspace.
 
 ### Hôte MAUI — `UltimateManager.csproj`
@@ -39,7 +39,7 @@ Il contient aussi des façades de compatibilité qui adaptent les anciens modèl
 - `SqliteClientDetailsPersistenceService` délègue la sauvegarde à `SaveContactDetails`.
 - `SqliteClientDynamicFormOperations` adapte encore les modèles historiques MAUI aux contrats Application pour les opérations spécifiques Contacts.
 - `SqliteClientDynamicFormInitializer` orchestre le démarrage des formulaires dynamiques via le port Application `IContactDynamicFormBootstrapper`, implémenté par Infrastructure ; le détail du bootstrap SQLite reste hors de l'hôte.
-- `SqliteDynamicFormService` expose le moteur générique aux consommateurs MAUI tout en déléguant les opérations de persistance aux repositories Infrastructure.
+- `SqliteDynamicFormService` expose le moteur générique aux consommateurs MAUI tout en déléguant les opérations de persistance aux repositories Infrastructure ; son initialisation utilise le même `IContactSchemaInitializer` singleton que `SqliteClientService`.
 
 Ces façades sont transitoires : elles ne doivent pas devenir le lieu où réintroduire des règles métier ou du SQL.
 
@@ -54,6 +54,8 @@ Le moteur générique possède déjà des contrats Application indépendants de 
 - `IDynamicFormRecordRepository` et le read model `DynamicFormRecord`.
 
 Les adaptateurs Infrastructure implémentent ces ports. Les services `SqliteDynamicFormQueryService`, `SqliteDynamicFormTemplateService`, `SqliteDynamicFormStructureService` et `SqliteDynamicFormRecordService` réalisent ensuite le mapping vers les anciens modèles consommés par les écrans.
+
+Le schéma SQLite global est initialisé par un seul service singleton partagé : cela évite que les façades Contact et Dynamic Forms construisent chacune leur propre runner de migrations. Le bootstrap des données système reste séparé et idempotent via `IContactDynamicFormBootstrapper`.
 
 La dette architecturale restante est donc principalement dans le contrat de présentation : `IDynamicFormService` et `IClientDynamicFormService` sont encore déclarés dans le projet MAUI et exposent `TemplateDefinition`, `EntityRecordModel`, `BlockDefinition` et d'autres modèles historiques. Plusieurs ViewModels consomment ces contrats.
 

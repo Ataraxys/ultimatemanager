@@ -1,29 +1,28 @@
 using UltimateManager.Application.Abstractions;
-using UltimateManager.Infrastructure.Persistence.Migrations;
+using UltimateManager.Infrastructure.Persistence;
+using UltimateManager.Infrastructure.Persistence.Contacts;
 
 namespace UltimateManager.Services;
 
 /// <summary>
-/// Compatibility initializer for the generic dynamic-form engine.
-/// Schema ownership is centralized in Infrastructure's migration catalog.
+/// Compatibility facade for generic Dynamic Forms initialization.
+/// The shared Application port owns the global schema initialization contract.
 /// </summary>
 internal sealed class SqliteDynamicFormInitializer
 {
-    private readonly IWorkspaceContext _workspaceContext;
-    private readonly SqliteMigrationRunner _migrationRunner;
+    private readonly IContactSchemaInitializer _schemaInitializer;
 
+    public SqliteDynamicFormInitializer(IContactSchemaInitializer schemaInitializer)
+    {
+        _schemaInitializer = schemaInitializer ?? throw new ArgumentNullException(nameof(schemaInitializer));
+    }
+
+    // Compatibility constructor for legacy callers; production DI shares one schema initializer.
     public SqliteDynamicFormInitializer(ISqliteDatabase database, IWorkspaceContext workspaceContext)
+        : this(new SqliteContactSchemaInitializer(database, workspaceContext))
     {
-        ArgumentNullException.ThrowIfNull(database);
-        _workspaceContext = workspaceContext ?? throw new ArgumentNullException(nameof(workspaceContext));
-        _migrationRunner = new SqliteMigrationRunner(
-            database,
-            SqliteMigrationCatalog.Create(workspaceContext));
     }
 
-    internal async Task InitializeAsync(CancellationToken cancellationToken = default)
-    {
-        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
-        await _migrationRunner.EnsureAppliedAsync(cancellationToken);
-    }
+    internal Task InitializeAsync(CancellationToken cancellationToken = default) =>
+        _schemaInitializer.EnsureInitializedAsync(cancellationToken);
 }

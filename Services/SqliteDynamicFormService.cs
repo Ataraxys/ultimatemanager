@@ -1,5 +1,6 @@
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Infrastructure.Persistence;
+using UltimateManager.Infrastructure.Persistence.Contacts;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
 
@@ -7,7 +8,6 @@ namespace UltimateManager.Services;
 
 public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDisposable
 {
-    private readonly IWorkspaceContext _workspaceContext;
     private readonly SqliteDynamicFormQueryService _queryService;
     private readonly SqliteDynamicFormInitializer _initializer;
     private readonly SqliteDynamicFormStructureService _structureService;
@@ -17,6 +17,25 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
     private readonly Task _initializationTask;
 
     public SqliteDynamicFormService(
+        IContactSchemaInitializer schemaInitializer,
+        IDynamicFormTemplateCatalog templateCatalog,
+        IDynamicFormTemplateRepository templateRepository,
+        IDynamicFormStructureRepository structureRepository,
+        IDynamicFormBlockTemplateRepository blockTemplateRepository,
+        IDynamicFormRecordRepository recordRepository)
+    {
+        ArgumentNullException.ThrowIfNull(schemaInitializer);
+        _structureRepository = structureRepository ?? throw new ArgumentNullException(nameof(structureRepository));
+        _queryService = new SqliteDynamicFormQueryService(templateCatalog, EnsureInitializedAsync);
+        _initializer = new SqliteDynamicFormInitializer(schemaInitializer);
+        _initializationTask = _initializer.InitializeAsync();
+        _structureService = new SqliteDynamicFormStructureService(blockTemplateRepository, EnsureInitializedAsync);
+        _templateService = new SqliteDynamicFormTemplateService(templateRepository, EnsureInitializedAsync);
+        _recordService = new SqliteDynamicFormRecordService(recordRepository);
+    }
+
+    // Compatibility constructor for existing harnesses and callers.
+    public SqliteDynamicFormService(
         ISqliteDatabase database,
         IWorkspaceContext workspaceContext,
         IDynamicFormTemplateCatalog templateCatalog,
@@ -24,15 +43,14 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         IDynamicFormStructureRepository structureRepository,
         IDynamicFormBlockTemplateRepository blockTemplateRepository,
         IDynamicFormRecordRepository recordRepository)
+        : this(
+            new SqliteContactSchemaInitializer(database, workspaceContext),
+            templateCatalog,
+            templateRepository,
+            structureRepository,
+            blockTemplateRepository,
+            recordRepository)
     {
-        _workspaceContext = workspaceContext;
-        _structureRepository = structureRepository;
-        _queryService = new SqliteDynamicFormQueryService(templateCatalog, EnsureInitializedAsync);
-        _initializer = new SqliteDynamicFormInitializer(database, workspaceContext);
-        _initializationTask = _initializer.InitializeAsync();
-        _structureService = new SqliteDynamicFormStructureService(blockTemplateRepository, EnsureInitializedAsync);
-        _templateService = new SqliteDynamicFormTemplateService(templateRepository, EnsureInitializedAsync);
-        _recordService = new SqliteDynamicFormRecordService(recordRepository);
     }
 
     // Compatibility constructor for existing harnesses and callers; production DI injects the port.
@@ -193,7 +211,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
     internal async Task EnsureInitializedAsync(CancellationToken cancellationToken)
     {
-        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
         await _initializationTask.WaitAsync(cancellationToken);
     }
 }

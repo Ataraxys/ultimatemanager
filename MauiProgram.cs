@@ -60,7 +60,13 @@ namespace UltimateManager
             builder.Services.AddSingleton<IDynamicFormStructureRepository, SqliteDynamicFormStructureRepository>();
             builder.Services.AddSingleton<IDynamicFormBlockTemplateRepository, SqliteDynamicFormBlockTemplateRepository>();
             builder.Services.AddSingleton<IDynamicFormRecordRepository, SqliteDynamicFormRecordRepository>();
-            builder.Services.AddSingleton<SqliteDynamicFormService>();
+            builder.Services.AddSingleton<SqliteDynamicFormService>(services => new SqliteDynamicFormService(
+                services.GetRequiredService<IContactSchemaInitializer>(),
+                services.GetRequiredService<IDynamicFormTemplateCatalog>(),
+                services.GetRequiredService<IDynamicFormTemplateRepository>(),
+                services.GetRequiredService<IDynamicFormStructureRepository>(),
+                services.GetRequiredService<IDynamicFormBlockTemplateRepository>(),
+                services.GetRequiredService<IDynamicFormRecordRepository>()));
             builder.Services.AddSingleton<IDynamicFormService>(services => services.GetRequiredService<SqliteDynamicFormService>());
             builder.Services.AddSingleton<IClientDynamicFormService>(services => new SqliteClientDynamicFormService(
                 services.GetRequiredService<SqliteDynamicFormService>(),
