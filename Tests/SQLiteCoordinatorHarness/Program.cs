@@ -202,8 +202,14 @@ static Task TestStructureRepositoryEnforcesWorkspaceBoundaryAsync() => WithDynam
 static Task TestSystemTemplateRejectsBlockReorderingAsync() => WithDynamicServiceAndDatabaseAsync(async (service, coordinator) =>
 {
     var template = await service.CreateTemplateAsync("Template système");
-    var first = await service.AddBlockAsync(template.Template.Id, "Premier");
-    var second = await service.AddBlockAsync(template.Template.Id, "Second");
+    var repository = new UltimateManager.Infrastructure.Persistence.SqliteDynamicFormStructureRepository(
+        coordinator,
+        new WorkspaceContextStub(template.Template.WorkspaceId));
+
+    var firstBlock = await repository.AddBlockAsync(template.Template.Id, "Premier");
+    var secondBlock = await repository.AddBlockAsync(template.Template.Id, "Second");
+    var firstField = await repository.AddFieldAsync(firstBlock.Id, "Commentaire", FieldType.Comment);
+    var secondField = await repository.AddFieldAsync(firstBlock.Id, "Texte", FieldType.LongText);
 
     await coordinator.ExecuteTransactionAsync(connection =>
     {
@@ -213,18 +219,36 @@ static Task TestSystemTemplateRejectsBlockReorderingAsync() => WithDynamicServic
         connection.Update(persisted);
     });
 
-    await AssertThrowsAsync<InvalidOperationException>(
-        () => service.MoveBlockAsync(template.Template.Id, second.Id, -1));
+    var rejectedMutations = new Func<Task>[]
+    {
+        () => repository.AddBlockAsync(template.Template.Id, "Bloc interdit"),
+        () => repository.AddFieldAsync(firstBlock.Id, "Champ interdit", FieldType.Comment),
+        () => repository.UpdateBlockAsync(firstBlock.Id, "Nom modifié", 1),
+        () => repository.UpdateFieldAsync(firstField.Id, "Libellé modifié", FieldType.LongText, 1, "[]"),
+        () => repository.DeleteBlockAsync(secondBlock.Id),
+        () => repository.DeleteFieldAsync(secondField.Id),
+        () => repository.MoveBlockAsync(template.Template.Id, secondBlock.Id, -1),
+        () => repository.MoveFieldAsync(firstBlock.Id, secondField.Id, -1)
+    };
+
+    foreach (var mutation in rejectedMutations)
+        await AssertThrowsAsync<InvalidOperationException>(mutation);
 
     var blocks = await coordinator.ReadAsync(connection => connection.Table<BlockDefinition>()
         .Where(block => block.TemplateId == template.Template.Id)
         .OrderBy(block => block.DisplayOrder)
         .ToListAsync());
-    Assert(blocks.Count == 2, "Le refus de réordonnancement ne doit supprimer aucun bloc.");
-    Assert(blocks[0].Id == first.Id && blocks[1].Id == second.Id,
-        "Un template système doit conserver l'ordre de ses blocs après une tentative refusée.");
-});
+    var fields = await coordinator.ReadAsync(connection => connection.Table<FieldDefinition>()
+        .Where(field => field.BlockDefinitionId == firstBlock.Id)
+        .OrderBy(field => field.DisplayOrder)
+        .ToListAsync());
 
+    Assert(blocks.Count == 2 && blocks[0].Id == firstBlock.Id && blocks[1].Id == secondBlock.Id,
+        "Aucune mutation refusée ne doit modifier, supprimer ou réordonner les blocs d'un template système.");
+    Assert(fields.Count == 2 && fields[0].Id == firstField.Id && fields[1].Id == secondField.Id,
+        "Aucune mutation refusée ne doit modifier, supprimer ou réordonner les champs d'un template système.");
+});
+ 
 static async Task TestContactBackupOrchestrationPreservesRawTagsAsync()
 {
     await WithCoordinatorAsync(async coordinator =>
