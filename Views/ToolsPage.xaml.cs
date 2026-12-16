@@ -125,12 +125,23 @@ public partial class ToolsPage : ContentPage
         if (!string.IsNullOrWhiteSpace(importedClient.PhoneNumber))
         {
             var normalizedPhone = NormalizePhone(importedClient.PhoneNumber);
-            return clients.FirstOrDefault(client => NormalizePhone(client.PhoneNumber) == normalizedPhone);
+            if (!string.IsNullOrWhiteSpace(normalizedPhone))
+            {
+                var byPhone = clients.FirstOrDefault(client =>
+                    NormalizePhone(client.PhoneNumber) == normalizedPhone);
+                if (byPhone is not null)
+                    return byPhone;
+            }
         }
 
-        return clients.FirstOrDefault(client =>
-            !string.IsNullOrWhiteSpace(importedClient.Email) &&
-            string.Equals(client.Email, importedClient.Email, StringComparison.OrdinalIgnoreCase));
+        if (!string.IsNullOrWhiteSpace(importedClient.Email))
+        {
+            var normalizedEmail = importedClient.Email.Trim();
+            return clients.FirstOrDefault(client =>
+                string.Equals(client.Email?.Trim(), normalizedEmail, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return null;
     }
 
     private static string NormalizePhone(string phoneNumber) =>
