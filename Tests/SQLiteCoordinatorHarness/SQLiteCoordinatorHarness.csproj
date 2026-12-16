@@ -24,7 +24,7 @@
 	<Compile Include="..\..\Services\CompleteBackupService.cs" Link="Production\CompleteBackupService.cs" />
 	<Compile Include="..\..\Services\ICompleteBackupService.cs" Link="Production\ICompleteBackupService.cs" />
 	<Compile Include="..\..\Services\SqliteClientService.cs" Link="Production\SqliteClientService.cs" />
-	<Compile Include="..\..\Services\SqliteClientRepository.cs" Link="Production\SqliteClientRepository.cs" />
+	<Compile Include="..\..\Services\ClientContactMapper.cs" Link="Production\ClientContactMapper.cs" />
 	<Compile Include="..\..\Services\SqliteClientBackupOrchestrator.cs" Link="Production\SqliteClientBackupOrchestrator.cs" />
 	<Compile Include="..\..\Services\IClientDetailsPersistenceService.cs" Link="Production\IClientDetailsPersistenceService.cs" />
 	<Compile Include="..\..\Services\SqliteClientDetailsPersistenceService.cs" Link="Production\SqliteClientDetailsPersistenceService.cs" />
