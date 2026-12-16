@@ -11,7 +11,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormStructureEditingServi
     private readonly SqliteDynamicFormStructureService _structureService;
     private readonly SqliteDynamicFormRecordService _recordService;
     private readonly SqliteDynamicFormTemplateService _templateService;
-    private readonly IDynamicFormStructureRepository _structureRepository;
     private readonly Task _initializationTask;
 
     public SqliteDynamicFormService(
@@ -23,11 +22,12 @@ public sealed class SqliteDynamicFormService : IDynamicFormStructureEditingServi
         IDynamicFormRecordRepository recordRepository)
     {
         ArgumentNullException.ThrowIfNull(schemaInitializer);
-        _structureRepository = structureRepository ?? throw new ArgumentNullException(nameof(structureRepository));
+        ArgumentNullException.ThrowIfNull(structureRepository);
         _queryService = new SqliteDynamicFormQueryService(templateCatalog, EnsureInitializedAsync);
         _initializer = new SqliteDynamicFormInitializer(schemaInitializer);
         _initializationTask = _initializer.InitializeAsync();
-        _structureService = new SqliteDynamicFormStructureService(blockTemplateRepository, EnsureInitializedAsync);
+        _structureService = new SqliteDynamicFormStructureService(
+            structureRepository, blockTemplateRepository, EnsureInitializedAsync);
         _templateService = new SqliteDynamicFormTemplateService(templateRepository, EnsureInitializedAsync);
         _recordService = new SqliteDynamicFormRecordService(recordRepository);
     }
@@ -49,78 +49,41 @@ public sealed class SqliteDynamicFormService : IDynamicFormStructureEditingServi
     public Task DeleteTemplateAsync(Guid templateId, CancellationToken cancellationToken = default) =>
         _templateService.DeleteTemplateAsync(templateId, cancellationToken);
 
-    public async Task<BlockDefinition> AddBlockAsync(Guid templateId, string name, CancellationToken cancellationToken = default)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        var created = await _structureRepository.AddBlockAsync(templateId, name, cancellationToken);
-        return new BlockDefinition
-        {
-            Id = created.Id,
-            TemplateId = created.TemplateId,
-            Name = created.Name,
-            DisplayOrder = created.DisplayOrder
-        };
-    }
+    public Task<BlockDefinition> AddBlockAsync(Guid templateId, string name, CancellationToken cancellationToken = default) =>
+        _structureService.AddBlockAsync(templateId, name, cancellationToken);
 
-    public Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(CancellationToken cancellationToken = default) => _structureService.GetBlockTemplatesAsync(cancellationToken);
+    public Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(CancellationToken cancellationToken = default) =>
+        _structureService.GetBlockTemplatesAsync(cancellationToken);
 
-    public Task<BlockTemplateDefinition?> GetBlockTemplateAsync(Guid blockTemplateId, CancellationToken cancellationToken = default) => _structureService.GetBlockTemplateAsync(blockTemplateId, cancellationToken);
+    public Task<BlockTemplateDefinition?> GetBlockTemplateAsync(Guid blockTemplateId, CancellationToken cancellationToken = default) =>
+        _structureService.GetBlockTemplateAsync(blockTemplateId, cancellationToken);
 
-    public Task<BlockTemplateDefinition> SaveBlockTemplateAsync(string name, string blockName, IReadOnlyList<FieldDefinition> fields, CancellationToken cancellationToken = default) => _structureService.SaveBlockTemplateAsync(name, blockName, fields, cancellationToken);
+    public Task<BlockTemplateDefinition> SaveBlockTemplateAsync(string name, string blockName, IReadOnlyList<FieldDefinition> fields, CancellationToken cancellationToken = default) =>
+        _structureService.SaveBlockTemplateAsync(name, blockName, fields, cancellationToken);
 
-    public Task<BlockDefinitionModel> AddBlockFromTemplateAsync(Guid templateId, Guid blockTemplateId, CancellationToken cancellationToken = default) => _structureService.AddBlockFromTemplateAsync(templateId, blockTemplateId, cancellationToken);
+    public Task<BlockDefinitionModel> AddBlockFromTemplateAsync(Guid templateId, Guid blockTemplateId, CancellationToken cancellationToken = default) =>
+        _structureService.AddBlockFromTemplateAsync(templateId, blockTemplateId, cancellationToken);
 
-    public async Task<FieldDefinition> AddFieldAsync(Guid blockId, string label, FieldType fieldType, CancellationToken cancellationToken = default)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        var created = await _structureRepository.AddFieldAsync(blockId, label, fieldType, cancellationToken);
-        return new FieldDefinition
-        {
-            Id = created.Id,
-            BlockDefinitionId = created.BlockId,
-            Label = created.Label,
-            FieldType = created.FieldType,
-            DisplayOrder = created.DisplayOrder,
-            OptionsJson = created.OptionsJson
-        };
-    }
+    public Task<FieldDefinition> AddFieldAsync(Guid blockId, string label, FieldType fieldType, CancellationToken cancellationToken = default) =>
+        _structureService.AddFieldAsync(blockId, label, fieldType, cancellationToken);
 
-    public async Task UpdateBlockAsync(BlockDefinition block, CancellationToken cancellationToken = default)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        await _structureRepository.UpdateBlockAsync(block.Id, block.Name, block.DisplayOrder, cancellationToken);
-    }
+    public Task UpdateBlockAsync(BlockDefinition block, CancellationToken cancellationToken = default) =>
+        _structureService.UpdateBlockAsync(block, cancellationToken);
 
-    public async Task UpdateFieldAsync(FieldDefinition field, CancellationToken cancellationToken = default)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        await _structureRepository.UpdateFieldAsync(
-            field.Id, field.Label, field.FieldType, field.DisplayOrder, field.OptionsJson, cancellationToken);
-    }
+    public Task UpdateFieldAsync(FieldDefinition field, CancellationToken cancellationToken = default) =>
+        _structureService.UpdateFieldAsync(field, cancellationToken);
 
-    public async Task DeleteBlockAsync(Guid blockId, CancellationToken cancellationToken = default)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        await _structureRepository.DeleteBlockAsync(blockId, cancellationToken);
-    }
+    public Task DeleteBlockAsync(Guid blockId, CancellationToken cancellationToken = default) =>
+        _structureService.DeleteBlockAsync(blockId, cancellationToken);
 
-    public async Task DeleteFieldAsync(Guid fieldId, CancellationToken cancellationToken = default)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        await _structureRepository.DeleteFieldAsync(fieldId, cancellationToken);
-    }
+    public Task DeleteFieldAsync(Guid fieldId, CancellationToken cancellationToken = default) =>
+        _structureService.DeleteFieldAsync(fieldId, cancellationToken);
 
-    public async Task MoveBlockAsync(Guid templateId, Guid blockId, int offset, CancellationToken cancellationToken = default)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        await _structureRepository.MoveBlockAsync(templateId, blockId, offset, cancellationToken);
-    }
+    public Task MoveBlockAsync(Guid templateId, Guid blockId, int offset, CancellationToken cancellationToken = default) =>
+        _structureService.MoveBlockAsync(templateId, blockId, offset, cancellationToken);
 
-    public async Task MoveFieldAsync(Guid blockId, Guid fieldId, int offset, CancellationToken cancellationToken = default)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        await _structureRepository.MoveFieldAsync(blockId, fieldId, offset, cancellationToken);
-    }
+    public Task MoveFieldAsync(Guid blockId, Guid fieldId, int offset, CancellationToken cancellationToken = default) =>
+        _structureService.MoveFieldAsync(blockId, fieldId, offset, cancellationToken);
 
     // Aucune suppression ni écrasement : seules les instances absentes sont créées.
 
