@@ -1,6 +1,4 @@
 using UltimateManager.Application.Abstractions;
-using UltimateManager.Infrastructure.Persistence;
-using UltimateManager.Infrastructure.Persistence.Contacts;
 
 namespace UltimateManager.Services;
 
@@ -17,11 +15,6 @@ internal sealed class SqliteDynamicFormInitializer
         _schemaInitializer = schemaInitializer ?? throw new ArgumentNullException(nameof(schemaInitializer));
     }
 
-    // Compatibility constructor for legacy callers; production DI shares one schema initializer.
-    public SqliteDynamicFormInitializer(ISqliteDatabase database, IWorkspaceContext workspaceContext)
-        : this(new SqliteContactSchemaInitializer(database, workspaceContext))
-    {
-    }
 
     internal Task InitializeAsync(CancellationToken cancellationToken = default) =>
         _schemaInitializer.EnsureInitializedAsync(cancellationToken);
