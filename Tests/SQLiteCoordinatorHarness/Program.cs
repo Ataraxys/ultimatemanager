@@ -2522,6 +2522,18 @@ static async Task TestMeetingCrudAndContactDetachAsync()
             StartAt = start.AddHours(2),
             EndAt = start.AddHours(3)
         });
+        var foreignMeeting = new Meeting
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = Guid.NewGuid(),
+            Title = "Rendez-vous étranger",
+            StartAt = start.AddHours(4),
+            EndAt = start.AddHours(5),
+            ContactId = client.Id,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+        await coordinator.ExecuteTransactionAsync(connection => connection.Insert(foreignMeeting));
 
         var contactMeetings = await meetings.GetForContactAsync(client.Id);
         var dayMeetings = await meetings.GetBetweenAsync(start.Date, start.Date.AddDays(1));
@@ -2537,6 +2549,12 @@ static async Task TestMeetingCrudAndContactDetachAsync()
         var preserved = await meetings.GetByIdAsync(linked.Id);
         Assert(preserved is not null && preserved.ContactId is null,
             "La suppression d’un contact doit détacher ses rendez-vous sans les supprimer.");
+        var preservedForeignMeeting = await coordinator.ReadAsync(connection =>
+            connection.FindAsync<Meeting>(foreignMeeting.Id));
+        Assert(preservedForeignMeeting is not null &&
+               preservedForeignMeeting.WorkspaceId == foreignMeeting.WorkspaceId &&
+               preservedForeignMeeting.ContactId == client.Id,
+            "La suppression d’un contact ne doit pas détacher un rendez-vous d’un autre Workspace.");
     }
     finally
     {
