@@ -1,7 +1,6 @@
 using System.IO.Compression;
 using System.Text.Json;
 using UltimateManager.Application.Abstractions;
-using UltimateManager.Infrastructure.Persistence;
 using DomainContact = UltimateManager.Domain.Entities.Contact;
 using DomainMeeting = UltimateManager.Domain.Entities.Meeting;
 using PresentationMeeting = UltimateManager.Models.Meeting;
@@ -32,19 +31,6 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         _snapshotRepository = snapshotRepository ?? throw new ArgumentNullException(nameof(snapshotRepository));
         _legacyBackupService = legacyBackupService ?? throw new ArgumentNullException(nameof(legacyBackupService));
         _valueSerializer = valueSerializer ?? throw new ArgumentNullException(nameof(valueSerializer));
-    }
-
-    // Compatibility overload for existing harnesses and legacy callers.
-    public CompleteBackupService(
-        ISqliteDatabase database,
-        IWorkspaceContext workspaceContext,
-        IClientBackupService legacyBackupService,
-        DynamicFieldValueSerializer valueSerializer)
-        : this(
-            new SqliteCompleteBackupSnapshotRepository(database, workspaceContext),
-            legacyBackupService,
-            valueSerializer)
-    {
     }
 
     public string BackupFilePath => Path.Combine(FileSystem.AppDataDirectory, "UltimateManager-backup.zip");
