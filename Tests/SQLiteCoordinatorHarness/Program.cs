@@ -79,7 +79,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("68_TEMPLATE_LIFECYCLE_COPY_AND_DELETE", TestTemplateLifecycleCopyAndDeleteAsync),
     ("69_TEMPLATE_PROPAGATION_AMBIGUOUS_LEGACY_VALUES", TestTemplatePropagationAmbiguousLegacyValuesAsync),
     ("70_TEMPLATE_PROPAGATION_CROSS_WORKSPACE_REFERENCE", TestTemplatePropagationCrossWorkspaceReferenceAsync),
-    ("71_TEMPLATE_PROPAGATION_CLEANS_ORPHANED_VALUES", TestTemplatePropagationCleansOrphanedValuesAsync)
+    ("71_TEMPLATE_PROPAGATION_CLEANS_ORPHANED_VALUES", TestTemplatePropagationCleansOrphanedValuesAsync),
+    ("72_TEMPLATE_PROPAGATION_IGNORES_FOREIGN_CLIENT_REFERENCES", TestTemplatePropagationIgnoresForeignClientReferencesAsync)
 };
 
 var failed = 0;
@@ -2533,6 +2534,49 @@ static Task TestTemplatePropagationCrossWorkspaceReferenceAsync() => WithDynamic
     Assert(check.Table<FieldValue>().Any(value => value.EntityRecordId == record.Record.Id &&
         value.FieldDefinitionId == previousField.Id && value.ValueJson.Contains("donnée privée")),
         "La valeur historique de l'autre workspace doit rester intacte.");
+});
+
+static Task TestTemplatePropagationIgnoresForeignClientReferencesAsync() => WithDynamicServiceAsync(async service =>
+{
+    var target = await service.CreateTemplateAsync("Modèle cible");
+    var targetBlock = await service.AddBlockAsync(target.Template.Id, "Coordonnées");
+    var targetPhone = await service.AddFieldAsync(targetBlock.Id, "Téléphone", FieldType.Phone);
+    var previous = await service.CreateTemplateAsync("Ancien modèle");
+    var foreignClientId = Guid.NewGuid();
+    var recordId = Guid.NewGuid();
+    var workspaceId = target.Template.WorkspaceId;
+    using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
+    {
+        raw.Insert(new Client
+        {
+            Id = foreignClientId,
+            WorkspaceId = Guid.NewGuid(),
+            Identity = "Client étranger",
+            PhoneNumber = "+32 400 00 00 00",
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        });
+        raw.Insert(new EntityRecord
+        {
+            Id = recordId,
+            WorkspaceId = workspaceId,
+            TemplateId = previous.Template.Id,
+            ExternalEntityId = foreignClientId,
+            EntityType = "Client",
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        });
+    }
+
+    var updated = await service.ApplyTemplateToClientsAsync(target.Template.Id, [foreignClientId]);
+    Assert(updated == 0, "Un record référençant un client d'un autre workspace doit être ignoré.");
+    using var check = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3"));
+    var persisted = check.Find<EntityRecord>(recordId)
+        ?? throw new InvalidOperationException("Le record historique doit rester intact.");
+    Assert(persisted.TemplateId == previous.Template.Id,
+        "La propagation ne doit pas migrer un record rattaché à un client étranger.");
+    Assert(!check.Table<FieldValue>().Any(value => value.EntityRecordId == recordId && value.FieldDefinitionId == targetPhone.Id),
+        "Aucune valeur issue du client étranger ne doit être importée.");
 });
 
 static Task TestTemplatePropagationCleansOrphanedValuesAsync() => WithDynamicServiceAsync(async service =>
