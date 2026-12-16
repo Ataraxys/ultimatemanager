@@ -1824,15 +1824,16 @@ static async Task TestCompleteBackupRejectsCrossWorkspaceGraphReferencesAsync()
         }
 
         coordinator = CreateTestCoordinator(root);
-        service = new CompleteBackupService(
+        var backupService = new CompleteBackupService(
             coordinator,
             new WorkspaceContextStub(activeWorkspaceId),
             new ClientBackupStub(),
             new DynamicFieldValueSerializer());
+        service = backupService;
 
-        await AssertThrowsAsync<InvalidDataException>(() => service.CreateAsync());
-        Assert(!File.Exists(service.BackupFilePath), "Une archive incohérente ne doit jamais être publiée.");
-        Assert(!File.Exists(service.BackupFilePath + ".tmp"), "Le rejet doit laisser le dossier sans ZIP temporaire.");
+        await AssertThrowsAsync<InvalidDataException>(() => backupService.CreateAsync());
+        Assert(!File.Exists(backupService.BackupFilePath), "Une archive incohérente ne doit jamais être publiée.");
+        Assert(!File.Exists(backupService.BackupFilePath + ".tmp"), "Le rejet doit laisser le dossier sans ZIP temporaire.");
     }
     finally
     {
