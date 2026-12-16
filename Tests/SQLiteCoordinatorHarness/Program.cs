@@ -78,7 +78,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("67_MEETING_OBJECT_LOADS_EXISTING_CONTACT_MEETINGS", TestMeetingsObjectLoadsExistingContactMeetingsAsync),
     ("68_TEMPLATE_LIFECYCLE_COPY_AND_DELETE", TestTemplateLifecycleCopyAndDeleteAsync),
     ("69_TEMPLATE_PROPAGATION_AMBIGUOUS_LEGACY_VALUES", TestTemplatePropagationAmbiguousLegacyValuesAsync),
-    ("70_TEMPLATE_PROPAGATION_CROSS_WORKSPACE_REFERENCE", TestTemplatePropagationCrossWorkspaceReferenceAsync)
+    ("70_TEMPLATE_PROPAGATION_CROSS_WORKSPACE_REFERENCE", TestTemplatePropagationCrossWorkspaceReferenceAsync),
+    ("71_TEMPLATE_PROPAGATION_CLEANS_ORPHANED_VALUES", TestTemplatePropagationCleansOrphanedValuesAsync)
 };
 
 var failed = 0;
@@ -2532,6 +2533,48 @@ static Task TestTemplatePropagationCrossWorkspaceReferenceAsync() => WithDynamic
     Assert(check.Table<FieldValue>().Any(value => value.EntityRecordId == record.Record.Id &&
         value.FieldDefinitionId == previousField.Id && value.ValueJson.Contains("donnée privée")),
         "La valeur historique de l'autre workspace doit rester intacte.");
+});
+
+static Task TestTemplatePropagationCleansOrphanedValuesAsync() => WithDynamicServiceAsync(async service =>
+{
+    var target = await service.CreateTemplateAsync("Nouveau modèle");
+    var targetBlock = await service.AddBlockAsync(target.Template.Id, "Coordonnées");
+    await service.AddFieldAsync(targetBlock.Id, "Email", FieldType.Email);
+
+    var previous = await service.CreateTemplateAsync("Ancien modèle");
+    var previousBlock = await service.AddBlockAsync(previous.Template.Id, "Anciennes coordonnées");
+    var previousField = await service.AddFieldAsync(previousBlock.Id, "Email", FieldType.Email);
+    var client = CreateClient("Valeurs", "Orphelines");
+    var previousDefinition = await service.GetTemplateAsync(previous.Template.Id)
+        ?? throw new InvalidOperationException("L'ancien modèle est introuvable.");
+    await service.CreateClientWithDraftAsync(client, previousDefinition,
+        new Dictionary<Guid, string> { [previousField.Id] = "\"email@example.test\"" });
+
+    var record = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche source est introuvable.");
+    var orphanFieldId = Guid.NewGuid();
+    using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
+    {
+        raw.Insert(new FieldValue
+        {
+            Id = Guid.NewGuid(),
+            EntityRecordId = record.Record.Id,
+            FieldDefinitionId = orphanFieldId,
+            ValueJson = "\"ancienne valeur sans définition\"",
+            UpdatedAt = DateTime.UtcNow
+        });
+    }
+
+    var updated = await service.ApplyTemplateToClientsAsync(target.Template.Id, [client.Id]);
+    Assert(updated == 1, "La fiche doit être propagée malgré une valeur orpheline.");
+    var migrated = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche propagée est introuvable.");
+    Assert(migrated.Blocks.SelectMany(item => item.Values).Any(value => value.ValueJson == "\"email@example.test\""),
+        "La valeur valide doit être migrée vers le nouveau champ.");
+    using var check = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3"));
+    Assert(!check.Table<FieldValue>().Any(value => value.EntityRecordId == record.Record.Id &&
+        value.FieldDefinitionId == orphanFieldId),
+        "La propagation doit supprimer les valeurs historiques sans définition de champ.");
 });
 
 static Task TestTemplatePropagationAmbiguousLegacyValuesAsync() => WithDynamicServiceAsync(async service =>
