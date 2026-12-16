@@ -87,23 +87,41 @@ public sealed class SqliteDynamicFormService : IDynamicFormStructureEditingServi
 
     // Aucune suppression ni écrasement : seules les instances absentes sont créées.
 
-    public Task<EntityRecordModel?> GetRecordForExternalEntityAsync(Guid externalEntityId, CancellationToken cancellationToken = default) =>
-        _recordService.GetRecordForExternalEntityAsync(externalEntityId, cancellationToken);
+    public async Task<EntityRecordModel?> GetRecordForExternalEntityAsync(Guid externalEntityId, CancellationToken cancellationToken = default)
+    {
+        await EnsureInitializedAsync(cancellationToken);
+        return await _recordService.GetRecordForExternalEntityAsync(externalEntityId, cancellationToken);
+    }
 
-    public Task SaveFieldValueAsync(Guid recordId, Guid fieldDefinitionId, string valueJson, CancellationToken cancellationToken = default) =>
-        _recordService.SaveFieldValueAsync(recordId, fieldDefinitionId, valueJson, cancellationToken);
+    public async Task SaveFieldValueAsync(Guid recordId, Guid fieldDefinitionId, string valueJson, CancellationToken cancellationToken = default)
+    {
+        await EnsureInitializedAsync(cancellationToken);
+        await _recordService.SaveFieldValueAsync(recordId, fieldDefinitionId, valueJson, cancellationToken);
+    }
 
-    public Task SaveFieldValuesAsync(Guid recordId, IReadOnlyDictionary<Guid, string> values, CancellationToken cancellationToken = default) =>
-        _recordService.SaveFieldValuesAsync(recordId, values, cancellationToken);
+    public async Task SaveFieldValuesAsync(Guid recordId, IReadOnlyDictionary<Guid, string> values, CancellationToken cancellationToken = default)
+    {
+        await EnsureInitializedAsync(cancellationToken);
+        await _recordService.SaveFieldValuesAsync(recordId, values, cancellationToken);
+    }
 
-    public Task<EntityRecordModel> CreateRecordAsync(Guid templateId, CancellationToken cancellationToken = default) =>
-        _recordService.CreateRecordAsync(templateId, cancellationToken);
+    public async Task<EntityRecordModel> CreateRecordAsync(Guid templateId, CancellationToken cancellationToken = default)
+    {
+        await EnsureInitializedAsync(cancellationToken);
+        return await _recordService.CreateRecordAsync(templateId, cancellationToken);
+    }
 
-    public Task<EntityRecordModel> GetOrCreateRecordAsync(Guid externalEntityId, Guid templateId, CancellationToken cancellationToken = default) =>
-        _recordService.GetOrCreateRecordAsync(externalEntityId, templateId, cancellationToken);
+    public async Task<EntityRecordModel> GetOrCreateRecordAsync(Guid externalEntityId, Guid templateId, CancellationToken cancellationToken = default)
+    {
+        await EnsureInitializedAsync(cancellationToken);
+        return await _recordService.GetOrCreateRecordAsync(externalEntityId, templateId, cancellationToken);
+    }
 
-    public Task<EntityRecordModel?> GetRecordAsync(Guid recordId, CancellationToken cancellationToken = default) =>
-        _recordService.GetRecordAsync(recordId, cancellationToken);
+    public async Task<EntityRecordModel?> GetRecordAsync(Guid recordId, CancellationToken cancellationToken = default)
+    {
+        await EnsureInitializedAsync(cancellationToken);
+        return await _recordService.GetRecordAsync(recordId, cancellationToken);
+    }
 
     internal async Task EnsureInitializedAsync(CancellationToken cancellationToken)
     {
