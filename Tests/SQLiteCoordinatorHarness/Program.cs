@@ -2216,6 +2216,9 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAsy
         "Le modèle système de contact doit être présent avec un champ téléphone.");
     await AssertThrowsAsync<InvalidOperationException>(() => service.DeleteTemplateAsync(system.Template.Id));
     await AssertThrowsAsync<InvalidOperationException>(() => service.AddBlockAsync(system.Template.Id, "Interdit"));
+    var systemBlockId = system.Blocks[0].Block.Id;
+    await AssertThrowsAsync<InvalidOperationException>(() => service.AddFieldAsync(systemBlockId, "Interdit", FieldType.Text));
+    await AssertThrowsAsync<InvalidOperationException>(() => service.MoveBlockAsync(system.Template.Id, systemBlockId, 1));
 
     var reusable = await service.CreateTemplateAsync("Modèle propagation");
     var block = await service.AddBlockAsync(reusable.Template.Id, "Coordonnées");
