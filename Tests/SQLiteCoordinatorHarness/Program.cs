@@ -1194,9 +1194,8 @@ static Task TestClientNoIndependentConnectionAsync()
         field.FieldType != typeof(ISqliteDatabase)),
         "SqliteClientService ne doit posséder aucune connexion ni abstraction SQLite.");
 
-    var repositoryConstructor = typeof(SqliteClientRepository).GetConstructor([typeof(IContactRepository)]);
-    Assert(repositoryConstructor is not null,
-        "L'adaptateur Client doit recevoir IContactRepository, pas ouvrir sa propre connexion.");
+    Assert(typeof(SqliteClientRepository).IsAbstract && typeof(SqliteClientRepository).IsSealed,
+        "Le mapping Client/Contact doit être un composant statique sans responsabilité de persistance.");
 
     var directoryConstructor = typeof(ContactDirectory).GetConstructors()
         .SingleOrDefault(constructor =>
