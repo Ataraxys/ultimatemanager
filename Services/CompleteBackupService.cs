@@ -70,15 +70,48 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
                 var blockIds = blocks.Select(item => item.Id).ToHashSet();
                 var fields = (await connection.Table<FieldDefinition>().ToListAsync())
                     .Where(item => blockIds.Contains(item.BlockDefinitionId)).ToList();
-                var fieldIds = fields.Select(item => item.Id).ToHashSet();
                 var records = await connection.Table<EntityRecord>()
                     .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
                     .ToListAsync();
-                var recordIds = records.Select(item => item.Id).ToHashSet();
+                var recordById = records.ToDictionary(item => item.Id);
+                foreach (var record in records)
+                {
+                    if (!templateIds.Contains(record.TemplateId))
+                    {
+                        throw new InvalidDataException(
+                            "Une fiche du Workspace actif référence un modèle absent de ce Workspace. La sauvegarde complète est annulée.");
+                    }
+                }
+
+                var recordIds = recordById.Keys.ToHashSet();
+                var blockById = blocks.ToDictionary(item => item.Id);
                 var recordBlocks = (await connection.Table<BlockInstance>().ToListAsync())
                     .Where(item => recordIds.Contains(item.EntityRecordId)).ToList();
+                foreach (var instance in recordBlocks)
+                {
+                    if (!recordById.TryGetValue(instance.EntityRecordId, out var record) ||
+                        !blockById.TryGetValue(instance.BlockDefinitionId, out var block) ||
+                        block.TemplateId != record.TemplateId)
+                    {
+                        throw new InvalidDataException(
+                            "Une instance de bloc référence une définition étrangère ou incohérente. La sauvegarde complète est annulée.");
+                    }
+                }
+
+                var fieldById = fields.ToDictionary(item => item.Id);
                 var values = (await connection.Table<FieldValue>().ToListAsync())
-                    .Where(item => recordIds.Contains(item.EntityRecordId) && fieldIds.Contains(item.FieldDefinitionId)).ToList();
+                    .Where(item => recordIds.Contains(item.EntityRecordId)).ToList();
+                foreach (var value in values)
+                {
+                    if (!recordById.TryGetValue(value.EntityRecordId, out var record) ||
+                        !fieldById.TryGetValue(value.FieldDefinitionId, out var field) ||
+                        !blockById.TryGetValue(field.BlockDefinitionId, out var block) ||
+                        block.TemplateId != record.TemplateId)
+                    {
+                        throw new InvalidDataException(
+                            "Une valeur de champ référence une définition étrangère ou incohérente. La sauvegarde complète est annulée.");
+                    }
+                }
                 return new BackupSnapshot(workspace, clients, templates, blocks, fields, records, recordBlocks, values, blockTemplates, blockTemplateFields, meetings);
             }, cancellationToken);
 
