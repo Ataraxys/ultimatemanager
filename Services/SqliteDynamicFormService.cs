@@ -18,6 +18,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
     private readonly SqliteFieldValueService _fieldValueService;
     private readonly SqliteDynamicRecordService _recordService;
     private readonly SqliteClientTemplateService _clientTemplateService;
+    private readonly SqliteClientCreationService _clientCreationService;
     private readonly Task _initializationTask;
 
     public SqliteDynamicFormService(ISqliteDatabase database, IWorkspaceContext workspaceContext)
@@ -36,6 +37,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
         _fieldValueService = new SqliteFieldValueService(database, workspaceContext, EnsureInitializedAsync);
         _recordService = new SqliteDynamicRecordService(database, workspaceContext, EnsureInitializedAsync, GetTemplateAsync);
         _clientTemplateService = new SqliteClientTemplateService(database, workspaceContext, EnsureInitializedAsync, GetTemplateAsync, EnsureMeetingsObjectAsync);
+        _clientCreationService = new SqliteClientCreationService(database, workspaceContext, EnsureInitializedAsync, EnsureClientTableAsync, GetRecordAsync);
     }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
@@ -129,113 +131,12 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
 
     
 
-    public async Task<EntityRecordModel> CreateClientWithDraftAsync(
+        public Task<EntityRecordModel> CreateClientWithDraftAsync(
         Client client,
         TemplateDefinition draft,
         IReadOnlyDictionary<Guid, string> fieldValues,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(client);
-        ArgumentNullException.ThrowIfNull(draft);
-        ArgumentNullException.ThrowIfNull(fieldValues);
-        await EnsureInitializedAsync(cancellationToken);
-        await EnsureClientTableAsync(cancellationToken);
-
-        var sourceFields = draft.Blocks.SelectMany(block => block.Fields).ToList();
-        if (sourceFields.Select(field => field.Id).Distinct().Count() != sourceFields.Count ||
-            fieldValues.Keys.Any(fieldId => sourceFields.All(field => field.Id != fieldId)))
-        {
-            throw new InvalidOperationException("La structure de la fiche contient des champs invalides ou dupliqués.");
-        }
-
-        var now = DateTime.UtcNow;
-        client.WorkspaceId = _workspaceContext.WorkspaceId;
-        client.CreatedAt = client.CreatedAt == default ? now : client.CreatedAt;
-        client.UpdatedAt = now;
-        var template = new EntityTemplate
-        {
-            Id = Guid.NewGuid(),
-            WorkspaceId = _workspaceContext.WorkspaceId,
-            OwnerClientId = client.Id,
-            IsReusable = false,
-            Name = $"Fiche de {client.Id:N}",
-            EntityType = string.IsNullOrWhiteSpace(draft.Template.EntityType) ? "Client" : draft.Template.EntityType,
-            CreatedAt = now,
-            UpdatedAt = now
-        };
-        var record = new EntityRecord
-        {
-            Id = Guid.NewGuid(),
-            WorkspaceId = _workspaceContext.WorkspaceId,
-            TemplateId = template.Id,
-            ExternalEntityId = client.Id,
-            EntityType = template.EntityType,
-            CreatedAt = now,
-            UpdatedAt = now
-        };
-        var clonedFields = new Dictionary<Guid, Guid>();
-
-        await _database.ExecuteTransactionAsync(connection =>
-        {
-            if (connection.Find<Client>(client.Id) is not null)
-            {
-                throw new InvalidOperationException("Un client portant cet identifiant existe déjà.");
-            }
-
-            connection.Insert(client);
-            connection.Insert(template);
-            connection.Insert(record);
-            foreach (var draftBlock in draft.Blocks.OrderBy(item => item.Block.DisplayOrder))
-            {
-                var block = new BlockDefinition
-                {
-                    Id = Guid.NewGuid(),
-                    TemplateId = template.Id,
-                    Name = draftBlock.Block.Name.Trim(),
-                    DisplayOrder = draftBlock.Block.DisplayOrder
-                };
-                connection.Insert(block);
-                connection.Insert(new BlockInstance
-                {
-                    Id = Guid.NewGuid(),
-                    EntityRecordId = record.Id,
-                    BlockDefinitionId = block.Id,
-                    Name = block.Name,
-                    DisplayOrder = block.DisplayOrder
-                });
-
-                foreach (var draftField in draftBlock.Fields.OrderBy(item => item.DisplayOrder))
-                {
-                    var field = new FieldDefinition
-                    {
-                        Id = Guid.NewGuid(),
-                        BlockDefinitionId = block.Id,
-                        Label = draftField.Label.Trim(),
-                        FieldType = draftField.FieldType,
-                        DisplayOrder = draftField.DisplayOrder,
-                        OptionsJson = draftField.OptionsJson
-                    };
-                    connection.Insert(field);
-                    clonedFields.Add(draftField.Id, field.Id);
-                }
-            }
-
-            foreach (var (draftFieldId, valueJson) in fieldValues)
-            {
-                connection.Insert(new FieldValue
-                {
-                    Id = Guid.NewGuid(),
-                    EntityRecordId = record.Id,
-                    FieldDefinitionId = clonedFields[draftFieldId],
-                    ValueJson = valueJson,
-                    UpdatedAt = now
-                });
-            }
-        }, cancellationToken);
-
-        return await GetRecordAsync(record.Id, cancellationToken)
-            ?? throw new InvalidOperationException("La fiche client enregistrée est introuvable.");
-    }
+        CancellationToken cancellationToken = default) =>
+        _clientCreationService.CreateClientWithDraftAsync(client, draft, fieldValues, cancellationToken);
 
     public async Task<TemplateDefinition> CreateTemplateAsync(
         string name,
