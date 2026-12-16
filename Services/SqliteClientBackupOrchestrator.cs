@@ -16,6 +16,9 @@ internal sealed class SqliteClientBackupOrchestrator : IClientBackupOrchestrator
     private readonly IContactBackupRepository _repository;
     private readonly IClientBackupService _backupService;
     private readonly IAutomaticBackupService? _automaticBackupService;
+    // Serialize the entire snapshot-to-publication pipeline, not just file writing.
+    // Otherwise an older snapshot could wait and overwrite a newer completed backup.
+    private readonly SemaphoreSlim _saveGate = new(1, 1);
 
     public SqliteClientBackupOrchestrator(
         IContactBackupRepository repository,
@@ -29,32 +32,40 @@ internal sealed class SqliteClientBackupOrchestrator : IClientBackupOrchestrator
 
     public async Task SaveAfterChangeAsync(CancellationToken cancellationToken = default)
     {
-        var snapshots = await _repository.GetWorkspaceContactsAsync(cancellationToken);
-        var clients = snapshots.Select(snapshot => new Client
+        await _saveGate.WaitAsync(cancellationToken);
+        try
         {
-            Id = snapshot.Id,
-            WorkspaceId = snapshot.WorkspaceId,
-            Identity = snapshot.Identity,
-            FirstName = snapshot.FirstName,
-            LastName = snapshot.LastName,
-            TagsJson = snapshot.TagsJson,
-            PhoneNumber = snapshot.PhoneNumber,
-            Email = snapshot.Email,
-            Address = snapshot.Address,
-            PostalCode = snapshot.PostalCode,
-            City = snapshot.City,
-            Country = snapshot.Country,
-            Latitude = snapshot.Latitude,
-            Longitude = snapshot.Longitude,
-            Comment = snapshot.Comment,
-            CreatedAt = snapshot.CreatedAt,
-            UpdatedAt = snapshot.UpdatedAt
-        }).ToList();
+            var snapshots = await _repository.GetWorkspaceContactsAsync(cancellationToken);
+            var clients = snapshots.Select(snapshot => new Client
+            {
+                Id = snapshot.Id,
+                WorkspaceId = snapshot.WorkspaceId,
+                Identity = snapshot.Identity,
+                FirstName = snapshot.FirstName,
+                LastName = snapshot.LastName,
+                TagsJson = snapshot.TagsJson,
+                PhoneNumber = snapshot.PhoneNumber,
+                Email = snapshot.Email,
+                Address = snapshot.Address,
+                PostalCode = snapshot.PostalCode,
+                City = snapshot.City,
+                Country = snapshot.Country,
+                Latitude = snapshot.Latitude,
+                Longitude = snapshot.Longitude,
+                Comment = snapshot.Comment,
+                CreatedAt = snapshot.CreatedAt,
+                UpdatedAt = snapshot.UpdatedAt
+            }).ToList();
 
-        await _backupService.RegenerateAsync(clients, cancellationToken);
-        if (_automaticBackupService is not null)
+            await _backupService.RegenerateAsync(clients, cancellationToken);
+            if (_automaticBackupService is not null)
+            {
+                await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+            }
+        }
+        finally
         {
-            await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+            _saveGate.Release();
         }
     }
 }
