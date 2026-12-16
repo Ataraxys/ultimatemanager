@@ -36,6 +36,7 @@
 	<Compile Include="..\..\Models\Backup\BackupArchiveModels.cs" Link="Production\BackupArchiveModels.cs" />
 	<Compile Include="..\..\Models\DynamicForms\DynamicFormAggregates.cs" Link="Production\DynamicFormAggregates.cs" />
 		<Compile Include="..\..\Services\IDynamicFormQueryService.cs" Link="Production\IDynamicFormQueryService.cs" />
+	<Compile Include="..\..\Services\IDynamicFormStructureEditingService.cs" Link="Production\IDynamicFormStructureEditingService.cs" />
 	<Compile Include="..\..\Services\IClientDynamicFormCreationService.cs" Link="Production\IClientDynamicFormCreationService.cs" />
 	<Compile Include="..\..\Services\IClientDynamicFormQueryService.cs" Link="Production\IClientDynamicFormQueryService.cs" />
 	<Compile Include="..\..\Services\IClientDynamicFormEditingService.cs" Link="Production\IClientDynamicFormEditingService.cs" />
