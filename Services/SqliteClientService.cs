@@ -207,7 +207,8 @@ public sealed class SqliteClientService : IClientService
             "SELECT COUNT(*) FROM BlockInstances bi " +
             "INNER JOIN EntityRecords er ON er.Id = bi.EntityRecordId " +
             "INNER JOIN BlockDefinitions bd ON bd.Id = bi.BlockDefinitionId " +
-            "WHERE bd.TemplateId = ? AND er.WorkspaceId <> (SELECT WorkspaceId FROM EntityTemplates WHERE Id = ?)",
+            "WHERE bd.TemplateId = ? AND (er.WorkspaceId <> (SELECT WorkspaceId FROM EntityTemplates WHERE Id = ?) OR er.TemplateId <> ?)",
+            templateId,
             templateId,
             templateId);
         var foreignValues = connection.ExecuteScalar<int>(
@@ -215,7 +216,8 @@ public sealed class SqliteClientService : IClientService
             "INNER JOIN EntityRecords er ON er.Id = fv.EntityRecordId " +
             "INNER JOIN FieldDefinitions fd ON fd.Id = fv.FieldDefinitionId " +
             "INNER JOIN BlockDefinitions bd ON bd.Id = fd.BlockDefinitionId " +
-            "WHERE bd.TemplateId = ? AND er.WorkspaceId <> (SELECT WorkspaceId FROM EntityTemplates WHERE Id = ?)",
+            "WHERE bd.TemplateId = ? AND (er.WorkspaceId <> (SELECT WorkspaceId FROM EntityTemplates WHERE Id = ?) OR er.TemplateId <> ?)",
+            templateId,
             templateId,
             templateId);
         return foreignInstances > 0 || foreignValues > 0;
