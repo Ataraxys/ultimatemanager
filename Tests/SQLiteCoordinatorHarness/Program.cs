@@ -81,7 +81,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("70_TEMPLATE_PROPAGATION_CROSS_WORKSPACE_REFERENCE", TestTemplatePropagationCrossWorkspaceReferenceAsync),
     ("71_TEMPLATE_PROPAGATION_CLEANS_ORPHANED_VALUES", TestTemplatePropagationCleansOrphanedValuesAsync),
     ("72_TEMPLATE_PROPAGATION_IGNORES_FOREIGN_CLIENT_REFERENCES", TestTemplatePropagationIgnoresForeignClientReferencesAsync),
-    ("73_DYNAMIC_RECORD_REJECTS_CROSS_WORKSPACE_TEMPLATE", TestDynamicRecordRejectsCrossWorkspaceTemplateAsync)
+    ("73_DYNAMIC_RECORD_REJECTS_CROSS_WORKSPACE_TEMPLATE", TestDynamicRecordRejectsCrossWorkspaceTemplateAsync),
+    ("74_FIELD_TYPE_CONVERSION_IGNORES_FOREIGN_WORKSPACE_VALUES", TestFieldTypeConversionIgnoresForeignWorkspaceValuesAsync)
 };
 
 var failed = 0;
@@ -2343,6 +2344,51 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAsy
         "L’email historique du client doit être migré dans le nouveau champ dynamique.");
 });
 
+static Task TestFieldTypeConversionIgnoresForeignWorkspaceValuesAsync() => WithDynamicServiceAsync(async service =>
+{
+    var template = await service.CreateTemplateAsync("Isolation conversion");
+    var block = await service.AddBlockAsync(template.Template.Id, "Données");
+    var field = await service.AddFieldAsync(block.Id, "Valeur", FieldType.ShortText);
+    var localRecord = await service.CreateRecordAsync(template.Template.Id);
+    await service.SaveFieldValueAsync(localRecord.Record.Id, field.Id, "\\"valeur locale\\"");
+
+    var foreignWorkspaceId = Guid.NewGuid();
+    var foreignRecord = new EntityRecord
+    {
+        Id = Guid.NewGuid(),
+        WorkspaceId = foreignWorkspaceId,
+        TemplateId = template.Template.Id,
+        ExternalEntityId = Guid.NewGuid(),
+        CreatedAt = DateTime.UtcNow,
+        UpdatedAt = DateTime.UtcNow
+    };
+    var foreignUpdatedAt = new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+    var foreignValue = new FieldValue
+    {
+        Id = Guid.NewGuid(),
+        EntityRecordId = foreignRecord.Id,
+        FieldDefinitionId = field.Id,
+        ValueJson = "\\"valeur étrangère\\"",
+        UpdatedAt = foreignUpdatedAt
+    };
+
+    using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
+    {
+        raw.Insert(foreignRecord);
+        raw.Insert(foreignValue);
+    }
+
+    field.FieldType = FieldType.Phone;
+    await service.UpdateFieldAsync(field);
+
+    using var check = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3"));
+    var preserved = check.Find<FieldValue>(foreignValue.Id);
+    Assert(preserved is not null &&
+           preserved.ValueJson == foreignValue.ValueJson &&
+           preserved.UpdatedAt == foreignUpdatedAt,
+        "La conversion du type de champ ne doit ni convertir ni toucher les valeurs d'un autre Workspace.");
+});
+ 
 static Task TestDynamicFieldTypeChangePreservesValueAsync() => WithDynamicServiceAsync(async service =>
 {
     var template = await service.CreateTemplateAsync("Conversion types");
