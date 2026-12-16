@@ -3,20 +3,10 @@ using UltimateManager.Models.DynamicForms;
 namespace UltimateManager.Services;
 
 /// <summary>
-/// Structural editing operations used by the template editor presentation.
+/// Template-specific operations layered on the shared dynamic-form structure editor.
 /// </summary>
-public interface IDynamicFormTemplateEditorService : IDynamicFormQueryService
+public interface IDynamicFormTemplateEditorService : IDynamicFormStructureEditingService
 {
     Task<TemplateDefinition> CloneTemplateAsync(Guid sourceTemplateId, string name, CancellationToken cancellationToken = default);
     Task<TemplateDefinition> SaveClientTemplateAsync(Guid clientTemplateId, string name, CancellationToken cancellationToken = default);
-    Task<BlockDefinition> AddBlockAsync(Guid templateId, string name, CancellationToken cancellationToken = default);
-    Task<BlockTemplateDefinition> SaveBlockTemplateAsync(string name, string blockName, IReadOnlyList<FieldDefinition> fields, CancellationToken cancellationToken = default);
-    Task<BlockDefinitionModel> AddBlockFromTemplateAsync(Guid templateId, Guid blockTemplateId, CancellationToken cancellationToken = default);
-    Task<FieldDefinition> AddFieldAsync(Guid blockId, string label, FieldType fieldType, CancellationToken cancellationToken = default);
-    Task UpdateBlockAsync(BlockDefinition block, CancellationToken cancellationToken = default);
-    Task UpdateFieldAsync(FieldDefinition field, CancellationToken cancellationToken = default);
-    Task DeleteBlockAsync(Guid blockId, CancellationToken cancellationToken = default);
-    Task DeleteFieldAsync(Guid fieldId, CancellationToken cancellationToken = default);
-    Task MoveBlockAsync(Guid templateId, Guid blockId, int offset, CancellationToken cancellationToken = default);
-    Task MoveFieldAsync(Guid blockId, Guid fieldId, int offset, CancellationToken cancellationToken = default);
 }
