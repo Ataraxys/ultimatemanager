@@ -3640,9 +3640,10 @@ static SqliteClientService CreateClientService(
     var initializer = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactSchemaInitializer(database, workspace);
     var contacts = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactRepository(database, workspace);
     var deletion = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactDeletionRepository(database, workspace);
+    var directory = new UltimateManager.Application.UseCases.ContactDirectory(initializer, contacts, deletion);
     var snapshots = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactBackupRepository(database, workspace);
     var backupOrchestrator = new SqliteClientBackupOrchestrator(snapshots, backup);
-    return new SqliteClientService(initializer, contacts, deletion, backupOrchestrator);
+    return new SqliteClientService(directory, backupOrchestrator);
 }
 
 static SqliteClientDetailsPersistenceService CreateClientDetailsPersistenceService(
