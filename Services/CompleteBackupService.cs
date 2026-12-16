@@ -46,7 +46,7 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
             var persisted = await _snapshotRepository.GetAsync(cancellationToken);
             var meetings = persisted.Meetings.Select(MapMeeting).ToList();
             var workspace = Deserialize<BackupArchiveWorkspace>(persisted.WorkspaceJson);
-            var clients = persisted.Contacts.Select(MapClient).ToList();
+            var clients = persisted.Contacts.Select(SqliteClientRepository.Map).ToList();
             var templates = Deserialize<List<BackupArchiveEntityTemplate>>(persisted.TemplatesJson);
             var blocks = Deserialize<List<BackupArchiveBlockDefinition>>(persisted.BlocksJson);
             var fields = Deserialize<List<BackupArchiveFieldDefinition>>(persisted.FieldsJson);
@@ -158,27 +158,6 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
     private static T Deserialize<T>(string json) =>
         JsonSerializer.Deserialize<T>(json, SerializerOptions)
         ?? throw new InvalidDataException($"Une section de la sauvegarde ({typeof(T).Name}) est invalide.");
-
-    private static Client MapClient(DomainContact contact) => new()
-    {
-        Id = contact.Id,
-        WorkspaceId = contact.WorkspaceId,
-        Identity = contact.Identity,
-        FirstName = contact.FirstName,
-        LastName = contact.LastName,
-        TagsJson = JsonSerializer.Serialize(contact.Tags),
-        PhoneNumber = contact.PhoneNumber,
-        Email = contact.Email,
-        Address = contact.Address,
-        PostalCode = contact.PostalCode,
-        City = contact.City,
-        Country = contact.Country,
-        Latitude = contact.Latitude,
-        Longitude = contact.Longitude,
-        Comment = contact.Comment,
-        CreatedAt = contact.CreatedAt,
-        UpdatedAt = contact.UpdatedAt
-    };
 
     private static PresentationMeeting MapMeeting(DomainMeeting meeting) => new()
     {
