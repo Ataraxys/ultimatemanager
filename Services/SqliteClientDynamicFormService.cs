@@ -9,7 +9,7 @@ namespace UltimateManager.Services;
 /// Contacts-facing facade. Generic dynamic-form behavior is delegated to the
 /// generic engine; only client-specific orchestration lives in this service.
 /// </summary>
-public sealed class SqliteClientDynamicFormService : IClientDynamicFormService,
+public sealed class SqliteClientDynamicFormService :
     IClientDynamicRecordEditingService, IClientDynamicFormCreationService, IClientDynamicFormQueryService, IClientDynamicFormEditingService, IClientTemplateCatalogManagementService, IClientTemplateAssignmentService, IDynamicFormTemplateEditorService, IAsyncDisposable
 {
     private readonly SqliteDynamicFormService _generic;
