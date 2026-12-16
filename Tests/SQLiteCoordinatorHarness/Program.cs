@@ -462,12 +462,85 @@ static async Task TestClientUpdateAsync()
 
 static async Task TestClientDeleteAsync()
 {
-    await WithClientServiceAsync(async (_, service, _) =>
+    await WithClientServiceAsync(async (databasePath, service, _) =>
     {
         var client = CreateClient("Alan", "Turing");
         await service.CreateAsync(client);
+
+        var now = DateTime.UtcNow;
+        var privateTemplate = new EntityTemplate
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = client.WorkspaceId,
+            OwnerClientId = client.Id,
+            IsReusable = false,
+            Name = $"Fiche de {client.Id:N}",
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        var block = new BlockDefinition
+        {
+            Id = Guid.NewGuid(),
+            TemplateId = privateTemplate.Id,
+            Name = "Coordonnées"
+        };
+        var field = new FieldDefinition
+        {
+            Id = Guid.NewGuid(),
+            BlockDefinitionId = block.Id,
+            Label = "Téléphone",
+            FieldType = FieldType.ShortText
+        };
+        var foreignWorkspaceId = Guid.NewGuid();
+        var foreignTemplate = new EntityTemplate
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = foreignWorkspaceId,
+            Name = "Modèle étranger",
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        var foreignRecord = new EntityRecord
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = foreignWorkspaceId,
+            TemplateId = foreignTemplate.Id,
+            ExternalEntityId = Guid.NewGuid(),
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        var foreignValue = new FieldValue
+        {
+            Id = Guid.NewGuid(),
+            EntityRecordId = foreignRecord.Id,
+            FieldDefinitionId = field.Id,
+            ValueJson = "\\"valeur étrangère à conserver\\"",
+            UpdatedAt = now
+        };
+
+        using (var raw = new SQLite.SQLiteConnection(databasePath))
+        {
+            raw.Insert(privateTemplate);
+            raw.Insert(block);
+            raw.Insert(field);
+            raw.Insert(foreignTemplate);
+            raw.Insert(foreignRecord);
+            raw.Insert(foreignValue);
+        }
+
         await service.DeleteAsync(client.Id);
         Assert(await service.GetByIdAsync(client.Id) is null, "Le client supprimé est encore lisible.");
+
+        using var check = new SQLite.SQLiteConnection(databasePath);
+        Assert(check.Find<EntityTemplate>(privateTemplate.Id) is null,
+            "Le template privé devenu inutilisé doit être supprimé.");
+        Assert(check.Find<FieldDefinition>(field.Id) is null,
+            "La définition du champ du template privé doit être supprimée.");
+        var preservedForeignValue = check.Find<FieldValue>(foreignValue.Id);
+        Assert(preservedForeignValue is not null &&
+               preservedForeignValue.EntityRecordId == foreignRecord.Id &&
+               preservedForeignValue.ValueJson == "\\"valeur étrangère à conserver\\"",
+            "La suppression du template local ne doit pas effacer une valeur rattachée à un record étranger.");
     });
 }
 
