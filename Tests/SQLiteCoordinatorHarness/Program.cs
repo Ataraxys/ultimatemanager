@@ -75,7 +75,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("64_CLIENT_IDENTITY_AND_TAGS", TestClientIdentityAndTags),
     ("65_DYNAMIC_FIELD_TYPE_CHANGE_PRESERVES_VALUE", TestDynamicFieldTypeChangePreservesValueAsync),
     ("66_MEETING_CRUD_AND_CONTACT_DETACH", TestMeetingCrudAndContactDetachAsync),
-    ("67_MEETING_OBJECT_LOADS_EXISTING_CONTACT_MEETINGS", TestMeetingsObjectLoadsExistingContactMeetingsAsync)
+    ("67_MEETING_OBJECT_LOADS_EXISTING_CONTACT_MEETINGS", TestMeetingsObjectLoadsExistingContactMeetingsAsync),
+    ("68_TEMPLATE_LIFECYCLE_COPY_AND_DELETE", TestTemplateLifecycleCopyAndDeleteAsync)
 };
 
 var failed = 0;
@@ -2489,6 +2490,36 @@ static Task TestTemplateAppliesOnlyToSelectedClientsAsync() => WithDynamicServic
         "Les contacts sélectionnés doivent recevoir une nouvelle structure privée dérivée du modèle.");
     Assert(secondRecord.Record.TemplateId == secondOriginalRecord.Record.TemplateId,
         "Un contact non sélectionné ne doit pas être modifié.");
+});
+
+static Task TestTemplateLifecycleCopyAndDeleteAsync() => WithDynamicServiceAsync(async service =>
+{
+    var source = await service.CreateTemplateAsync("Modèle source");
+    var block = await service.AddBlockAsync(source.Template.Id, "Coordonnées");
+    var field = await service.AddFieldAsync(block.Id, "Téléphone", FieldType.Phone);
+    var privateOwnerId = Guid.NewGuid();
+
+    var privateClone = await service.CloneTemplateAsync(
+        source.Template.Id,
+        "Structure privée",
+        ownerClientId: privateOwnerId);
+    Assert(privateClone.Template.OwnerClientId == privateOwnerId && !privateClone.Template.IsReusable,
+        "Un clonage avec propriétaire doit produire un modèle privé.");
+    var clonedField = privateClone.Blocks.SelectMany(item => item.Fields).Single();
+    Assert(clonedField.Label == field.Label && clonedField.FieldType == field.FieldType,
+        "Le clonage doit recopier les définitions de champs.");
+
+    var reusable = await service.SaveClientTemplateAsync(privateClone.Template.Id, "Modèle réutilisable");
+    Assert(reusable.Template.OwnerClientId is null && reusable.Template.IsReusable,
+        "La sauvegarde d'une structure privée doit créer un modèle réutilisable.");
+    var reusableField = reusable.Blocks.SelectMany(item => item.Fields).Single();
+    Assert(reusableField.Id != clonedField.Id && reusableField.Label == clonedField.Label,
+        "La copie réutilisable doit créer de nouvelles identités de champs en conservant leur définition.");
+
+    await service.DeleteTemplateAsync(reusable.Template.Id);
+    await AssertThrowsAsync<InvalidOperationException>(() => service.DeleteTemplateAsync(source.Template.Id));
+    Assert(await service.GetTemplateAsync(source.Template.Id) is not null,
+        "Un modèle encore référencé par une fiche ne doit pas être supprimé.");
 });
 
 static Task TestClientIdentityAndTags()
