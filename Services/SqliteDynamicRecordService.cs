@@ -115,14 +115,29 @@ internal sealed class SqliteDynamicRecordService
     internal async Task<EntityRecordModel?> GetRecordAsync(Guid recordId, CancellationToken cancellationToken = default)
     {
         await _ensureInitializedAsync(cancellationToken);
-        var record = await _database.ReadAsync(connection => connection.FindAsync<EntityRecord>(recordId), cancellationToken);
-        if (record is null || record.WorkspaceId != _workspaceContext.WorkspaceId) return null;
+        var recordContext = await _database.ReadAsync(async connection =>
+        {
+            var currentRecord = await connection.FindAsync<EntityRecord>(recordId);
+            if (currentRecord is null)
+                return (Record: (EntityRecord?)null, Template: (EntityTemplate?)null);
+
+            var template = await connection.FindAsync<EntityTemplate>(currentRecord.TemplateId);
+            return (Record: currentRecord, Template: template);
+        }, cancellationToken);
+        var record = recordContext.Record;
+        if (record is null ||
+            record.WorkspaceId != _workspaceContext.WorkspaceId ||
+            recordContext.Template is null ||
+            recordContext.Template.WorkspaceId != _workspaceContext.WorkspaceId)
+            return null;
 
         await EnsureBlockInstancesAsync(record, cancellationToken);
         return await _database.ReadAsync(async connection =>
         {
             var currentRecord = await connection.FindAsync<EntityRecord>(recordId);
             if (currentRecord is null || currentRecord.WorkspaceId != _workspaceContext.WorkspaceId) return null;
+            var currentTemplate = await connection.FindAsync<EntityTemplate>(currentRecord.TemplateId);
+            if (currentTemplate is null || currentTemplate.WorkspaceId != _workspaceContext.WorkspaceId) return null;
 
             var allBlocks = await connection.Table<BlockInstance>().Where(block => block.EntityRecordId == recordId)
                 .OrderBy(block => block.DisplayOrder).ToListAsync();
@@ -147,6 +162,9 @@ internal sealed class SqliteDynamicRecordService
     {
         await _database.ExecuteTransactionAsync(connection =>
         {
+            var template = connection.Find<EntityTemplate>(record.TemplateId);
+            if (template is null || template.WorkspaceId != _workspaceContext.WorkspaceId) return;
+
             var definitions = connection.Table<BlockDefinition>().Where(definition => definition.TemplateId == record.TemplateId)
                 .OrderBy(definition => definition.DisplayOrder).ToList();
             var existingIds = connection.Table<BlockInstance>().Where(block => block.EntityRecordId == record.Id)
