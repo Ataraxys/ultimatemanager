@@ -15,6 +15,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
     private readonly SqliteDynamicFormInitializer _initializer;
     private readonly SqliteDynamicFormStructureService _structureService;
     private readonly SqliteBlockTemplateService _blockTemplateService;
+    private readonly SqliteFieldValueService _fieldValueService;
     private readonly Task _initializationTask;
 
     public SqliteDynamicFormService(ISqliteDatabase database, IWorkspaceContext workspaceContext)
@@ -30,6 +31,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
             workspaceContext,
             EnsureInitializedAsync,
             GetTemplateAsync);
+        _fieldValueService = new SqliteFieldValueService(database, workspaceContext, EnsureInitializedAsync);
     }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
@@ -741,79 +743,18 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
     public Task MoveFieldAsync(Guid blockId, Guid fieldId, int offset, CancellationToken cancellationToken = default) =>
         _structureService.MoveFieldAsync(blockId, fieldId, offset, cancellationToken);
 
-    public async Task SaveFieldValueAsync(
+    public Task SaveFieldValueAsync(
         Guid recordId,
         Guid fieldDefinitionId,
         string valueJson,
-        CancellationToken cancellationToken = default)
-    {
-        await SaveFieldValuesAsync(recordId, new Dictionary<Guid, string> { [fieldDefinitionId] = valueJson }, cancellationToken);
-    }
+        CancellationToken cancellationToken = default) =>
+        _fieldValueService.SaveFieldValueAsync(recordId, fieldDefinitionId, valueJson, cancellationToken);
 
-    public async Task SaveFieldValuesAsync(
+    public Task SaveFieldValuesAsync(
         Guid recordId,
         IReadOnlyDictionary<Guid, string> values,
-        CancellationToken cancellationToken = default)
-    {
-        await EnsureInitializedAsync(cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (values.Count == 0)
-        {
-            return;
-        }
-
-        await _database.ExecuteTransactionAsync(connection =>
-        {
-            var record = connection.Find<EntityRecord>(recordId);
-            if (record is null || record.WorkspaceId != _workspaceContext.WorkspaceId)
-            {
-                throw new InvalidOperationException("La fiche demandée n’existe pas dans cet espace de travail.");
-            }
-
-            foreach (var (fieldDefinitionId, valueJson) in values)
-            {
-                var field = connection.Find<FieldDefinition>(fieldDefinitionId);
-                var block = field is null ? null : connection.Find<BlockDefinition>(field.BlockDefinitionId);
-                var template = block is null ? null : connection.Find<EntityTemplate>(block.TemplateId);
-                if (template is null || template.WorkspaceId != _workspaceContext.WorkspaceId || template.Id != record.TemplateId)
-                {
-                    throw new InvalidOperationException("La fiche ou le champ demandé n’existe pas dans cet espace de travail.");
-                }
-
-                var value = connection.Table<FieldValue>()
-                    .Where(item => item.EntityRecordId == recordId && item.FieldDefinitionId == fieldDefinitionId)
-                    .FirstOrDefault();
-                if (value is null)
-                {
-                    connection.Insert(new FieldValue
-                    {
-                        Id = Guid.NewGuid(),
-                        EntityRecordId = recordId,
-                        FieldDefinitionId = fieldDefinitionId,
-                        ValueJson = valueJson,
-                        UpdatedAt = DateTime.UtcNow
-                    });
-                }
-                else
-                {
-                    var updated = connection.Execute(
-                        "UPDATE FieldValues SET ValueJson = ?, UpdatedAt = ? WHERE Id = ? AND EntityRecordId = ? AND FieldDefinitionId = ?",
-                        valueJson,
-                        DateTime.UtcNow,
-                        value.Id,
-                        recordId,
-                        fieldDefinitionId);
-                    if (updated != 1)
-                    {
-                        throw new InvalidOperationException("La mise à jour de la valeur du champ n’a modifié aucune ligne SQLite.");
-                    }
-                }
-            }
-
-            record.UpdatedAt = DateTime.UtcNow;
-            connection.Update(record);
-        });
-    }
+        CancellationToken cancellationToken = default) =>
+        _fieldValueService.SaveFieldValuesAsync(recordId, values, cancellationToken);
 
     public async Task<EntityRecordModel> CreateRecordAsync(Guid templateId, CancellationToken cancellationToken = default)
     {
