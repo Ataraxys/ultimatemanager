@@ -116,6 +116,13 @@ public sealed class SqliteClientService : IClientService
                     continue;
                 }
 
+                if (HasForeignTemplateReferences(connection, template.Id))
+                {
+                    // Preserve the template graph when malformed legacy records in
+                    // another workspace still reference its blocks or fields.
+                    continue;
+                }
+
                 DeleteTemplateDefinitions(connection, template.Id);
                 connection.Delete(template);
             }
@@ -192,6 +199,26 @@ public sealed class SqliteClientService : IClientService
                 .ToListAsync(),
             cancellationToken);
         await _backupService.RegenerateAsync(clients, cancellationToken);
+    }
+
+    private static bool HasForeignTemplateReferences(SQLiteConnection connection, Guid templateId)
+    {
+        var foreignInstances = connection.ExecuteScalar<int>(
+            "SELECT COUNT(*) FROM BlockInstances bi " +
+            "INNER JOIN EntityRecords er ON er.Id = bi.EntityRecordId " +
+            "INNER JOIN BlockDefinitions bd ON bd.Id = bi.BlockDefinitionId " +
+            "WHERE bd.TemplateId = ? AND er.WorkspaceId <> (SELECT WorkspaceId FROM EntityTemplates WHERE Id = ?)",
+            templateId,
+            templateId);
+        var foreignValues = connection.ExecuteScalar<int>(
+            "SELECT COUNT(*) FROM FieldValues fv " +
+            "INNER JOIN EntityRecords er ON er.Id = fv.EntityRecordId " +
+            "INNER JOIN FieldDefinitions fd ON fd.Id = fv.FieldDefinitionId " +
+            "INNER JOIN BlockDefinitions bd ON bd.Id = fd.BlockDefinitionId " +
+            "WHERE bd.TemplateId = ? AND er.WorkspaceId <> (SELECT WorkspaceId FROM EntityTemplates WHERE Id = ?)",
+            templateId,
+            templateId);
+        return foreignInstances > 0 || foreignValues > 0;
     }
 
     private static void DeleteTemplateDefinitions(SQLiteConnection connection, Guid templateId)
