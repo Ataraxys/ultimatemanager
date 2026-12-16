@@ -32,6 +32,10 @@ internal static class ArchitectureBoundaryTests
         var viewModelViolations = FindSourceViolations(root, viewModelFiles,
             ["using UltimateManager.Infrastructure", "UltimateManager.Infrastructure.", "using SQLite;", "SQLiteConnection", "SQLiteAsyncConnection"]);
 
+        var serviceFiles = EnumerateSourceFiles(Path.Combine(root, "Services"));
+        var serviceViolations = FindSourceViolations(root, serviceFiles,
+            ["using UltimateManager.Infrastructure", "UltimateManager.Infrastructure."]);
+
         var domainFiles = EnumerateSourceFiles(Path.Combine(root, "src", "UltimateManager.Domain"));
         var applicationFiles = EnumerateSourceFiles(Path.Combine(root, "src", "UltimateManager.Application"));
         var violations = FindSourceViolations(root, domainFiles.Concat(applicationFiles), ForbiddenSourceTokens);
@@ -41,11 +45,11 @@ internal static class ArchitectureBoundaryTests
             infrastructureFiles,
             ["using Microsoft.Maui", "using UltimateManager.Models", "using UltimateManager.Services"]);
 
-        if (violations.Length > 0 || infrastructureViolations.Length > 0 || viewModelViolations.Length > 0)
+        if (violations.Length > 0 || infrastructureViolations.Length > 0 || viewModelViolations.Length > 0 || serviceViolations.Length > 0)
         {
             throw new InvalidOperationException(
                 "Architecture layers contain forbidden outward dependencies:" +
-                Environment.NewLine + string.Join(Environment.NewLine, violations.Concat(infrastructureViolations).Concat(viewModelViolations)));
+                Environment.NewLine + string.Join(Environment.NewLine, violations.Concat(infrastructureViolations).Concat(viewModelViolations).Concat(serviceViolations)));
         }
 
         return Task.CompletedTask;
