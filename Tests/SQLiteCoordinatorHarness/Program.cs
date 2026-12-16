@@ -77,7 +77,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("66_MEETING_CRUD_AND_CONTACT_DETACH", TestMeetingCrudAndContactDetachAsync),
     ("67_MEETING_OBJECT_LOADS_EXISTING_CONTACT_MEETINGS", TestMeetingsObjectLoadsExistingContactMeetingsAsync),
     ("68_TEMPLATE_LIFECYCLE_COPY_AND_DELETE", TestTemplateLifecycleCopyAndDeleteAsync),
-    ("69_TEMPLATE_PROPAGATION_AMBIGUOUS_LEGACY_VALUES", TestTemplatePropagationAmbiguousLegacyValuesAsync)
+    ("69_TEMPLATE_PROPAGATION_AMBIGUOUS_LEGACY_VALUES", TestTemplatePropagationAmbiguousLegacyValuesAsync),
+    ("70_TEMPLATE_PROPAGATION_CROSS_WORKSPACE_REFERENCE", TestTemplatePropagationCrossWorkspaceReferenceAsync)
 };
 
 var failed = 0;
@@ -2491,6 +2492,46 @@ static Task TestTemplateAppliesOnlyToSelectedClientsAsync() => WithDynamicServic
         "Les contacts sélectionnés doivent recevoir une nouvelle structure privée dérivée du modèle.");
     Assert(secondRecord.Record.TemplateId == secondOriginalRecord.Record.TemplateId,
         "Un contact non sélectionné ne doit pas être modifié.");
+});
+
+static Task TestTemplatePropagationCrossWorkspaceReferenceAsync() => WithDynamicServiceAsync(async service =>
+{
+    var target = await service.CreateTemplateAsync("Modèle du workspace courant");
+    var targetBlock = await service.AddBlockAsync(target.Template.Id, "Coordonnées");
+    await service.AddFieldAsync(targetBlock.Id, "Email", FieldType.Email);
+
+    var previous = await service.CreateTemplateAsync("Modèle historique");
+    var previousBlock = await service.AddBlockAsync(previous.Template.Id, "Données privées");
+    var previousField = await service.AddFieldAsync(previousBlock.Id, "Secret", FieldType.ShortText);
+    var client = CreateClient("Workspace", "Isolation");
+    var previousDefinition = await service.GetTemplateAsync(previous.Template.Id)
+        ?? throw new InvalidOperationException("Le modèle historique est introuvable.");
+    await service.CreateClientWithDraftAsync(client, previousDefinition,
+        new Dictionary<Guid, string> { [previousField.Id] = "\"donnée privée\" " });
+
+    var record = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche historique est introuvable.");
+    var foreignWorkspaceId = Guid.NewGuid();
+    using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
+    {
+        var foreignTemplate = raw.Find<EntityTemplate>(previous.Template.Id)
+            ?? throw new InvalidOperationException("Le modèle à isoler est introuvable.");
+        foreignTemplate.WorkspaceId = foreignWorkspaceId;
+        raw.Update(foreignTemplate);
+    }
+
+    var updated = await service.ApplyTemplateToClientsAsync(target.Template.Id, [client.Id]);
+    Assert(updated == 0, "Une fiche liée à un modèle d'un autre workspace doit être ignorée.");
+    using var check = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3"));
+    var persistedRecord = check.Find<EntityRecord>(record.Record.Id)
+        ?? throw new InvalidOperationException("La fiche historique a été supprimée.");
+    Assert(persistedRecord.TemplateId == previous.Template.Id,
+        "La propagation ne doit pas rattacher la fiche à un modèle d'un autre workspace.");
+    Assert(check.Find<EntityTemplate>(previous.Template.Id)?.WorkspaceId == foreignWorkspaceId,
+        "La propagation ne doit pas modifier le modèle appartenant à l'autre workspace.");
+    Assert(check.Table<FieldValue>().Any(value => value.EntityRecordId == record.Record.Id &&
+        value.FieldDefinitionId == previousField.Id && value.ValueJson.Contains("donnée privée")),
+        "La valeur historique de l'autre workspace doit rester intacte.");
 });
 
 static Task TestTemplatePropagationAmbiguousLegacyValuesAsync() => WithDynamicServiceAsync(async service =>
