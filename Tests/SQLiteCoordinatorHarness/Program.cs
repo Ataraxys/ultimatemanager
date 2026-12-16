@@ -97,7 +97,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("84_STRUCTURE_REPOSITORY_ENFORCES_WORKSPACE_BOUNDARY", TestStructureRepositoryEnforcesWorkspaceBoundaryAsync),
     ("85_COMPLETE_BACKUP_SNAPSHOT_INCLUDES_CONTACTS_MEETINGS_AND_IS_WORKSPACE_SCOPED", TestCompleteBackupSnapshotIsWorkspaceScopedAsync),
     ("86_APPLICATION_CONTACT_DIRECTORY_DELEGATES_OPERATIONS", ContactDirectoryTests.DelegatesContactOperationsAfterSchemaInitializationAsync),
-    ("87_APPLICATION_CONTACT_DIRECTORY_REJECTS_INVALID_IDS", ContactDirectoryTests.RejectsInvalidIdentifiersBeforePersistenceAsync)
+    ("87_APPLICATION_CONTACT_DIRECTORY_REJECTS_INVALID_IDS", ContactDirectoryTests.RejectsInvalidIdentifiersBeforePersistenceAsync),
+    ("88_CLIENT_BACKUP_SNAPSHOT_PIPELINE_IS_SERIALIZED", TestClientBackupSnapshotPipelineIsSerializedAsync)
 };
 
 var failed = 0;
@@ -291,6 +292,21 @@ static async Task TestContactBackupOrchestrationPreservesRawTagsAsync()
         Assert(backup.LastClients[0].TagsJson == rawTagsJson, "Le JSON historique des tags doit être préservé octet pour octet.");
         Assert(automaticBackup.SaveAfterChangeCount == 1, "La sauvegarde automatique doit suivre la régénération JSON.");
     });
+}
+
+static async Task TestClientBackupSnapshotPipelineIsSerializedAsync()
+{
+    var repository = new ConcurrencyProbeContactBackupRepository();
+    var backup = new ClientBackupStub();
+    var orchestrator = new SqliteClientBackupOrchestrator(repository, backup);
+
+    await Task.WhenAll(Enumerable.Range(0, 8)
+        .Select(_ => orchestrator.SaveAfterChangeAsync()));
+
+    Assert(repository.MaximumConcurrentReads == 1,
+        "Deux snapshots de sauvegarde ne doivent jamais être lus en parallèle.");
+    Assert(backup.RegenerationCount == 8,
+        "Chaque demande de sauvegarde doit publier exactement un snapshot.");
 }
 
 static async Task TestSqliteMigrationsAreVersionedIdempotentAndAtomicAsync()
@@ -3875,6 +3891,42 @@ sealed class HarnessSqliteMigration(
     public int Version { get; } = version;
     public string Name { get; } = name;
     public void Apply(SQLite.SQLiteConnection connection) => apply(connection);
+}
+
+sealed class ConcurrencyProbeContactBackupRepository : IContactBackupRepository
+{
+    private int _activeReads;
+    private int _maximumConcurrentReads;
+
+    public int MaximumConcurrentReads => Volatile.Read(ref _maximumConcurrentReads);
+
+    public async Task<IReadOnlyList<UltimateManager.Application.Abstractions.ContactBackupSnapshot>>
+        GetWorkspaceContactsAsync(CancellationToken cancellationToken = default)
+    {
+        var active = Interlocked.Increment(ref _activeReads);
+        UpdateMaximum(active);
+        try
+        {
+            await Task.Delay(30, cancellationToken);
+            return [];
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _activeReads);
+        }
+    }
+
+    private void UpdateMaximum(int active)
+    {
+        while (true)
+        {
+            var current = Volatile.Read(ref _maximumConcurrentReads);
+            if (active <= current)
+                return;
+            if (Interlocked.CompareExchange(ref _maximumConcurrentReads, active, current) == current)
+                return;
+        }
+    }
 }
 
 sealed class WorkspaceSelectionStoreStub(Guid? selectedWorkspaceId) : IWorkspaceSelectionStore
