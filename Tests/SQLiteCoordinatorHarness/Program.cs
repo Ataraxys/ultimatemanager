@@ -80,7 +80,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("69_TEMPLATE_PROPAGATION_AMBIGUOUS_LEGACY_VALUES", TestTemplatePropagationAmbiguousLegacyValuesAsync),
     ("70_TEMPLATE_PROPAGATION_CROSS_WORKSPACE_REFERENCE", TestTemplatePropagationCrossWorkspaceReferenceAsync),
     ("71_TEMPLATE_PROPAGATION_CLEANS_ORPHANED_VALUES", TestTemplatePropagationCleansOrphanedValuesAsync),
-    ("72_TEMPLATE_PROPAGATION_IGNORES_FOREIGN_CLIENT_REFERENCES", TestTemplatePropagationIgnoresForeignClientReferencesAsync)
+    ("72_TEMPLATE_PROPAGATION_IGNORES_FOREIGN_CLIENT_REFERENCES", TestTemplatePropagationIgnoresForeignClientReferencesAsync),
+    ("73_DYNAMIC_RECORD_REJECTS_CROSS_WORKSPACE_TEMPLATE", TestDynamicRecordRejectsCrossWorkspaceTemplateAsync)
 };
 
 var failed = 0;
@@ -2534,6 +2535,33 @@ static Task TestTemplatePropagationCrossWorkspaceReferenceAsync() => WithDynamic
     Assert(check.Table<FieldValue>().Any(value => value.EntityRecordId == record.Record.Id &&
         value.FieldDefinitionId == previousField.Id && value.ValueJson.Contains("donnée privée")),
         "La valeur historique de l'autre workspace doit rester intacte.");
+});
+
+static Task TestDynamicRecordRejectsCrossWorkspaceTemplateAsync() => WithDynamicServiceAsync(async service =>
+{
+    var template = await service.CreateTemplateAsync("Modèle du workspace courant");
+    var firstBlock = await service.AddBlockAsync(template.Template.Id, "Bloc initial");
+    var record = await service.GetOrCreateRecordAsync(Guid.NewGuid(), template.Template.Id);
+    var lateBlock = await service.AddBlockAsync(template.Template.Id, "Bloc ajouté ensuite");
+    var foreignWorkspaceId = Guid.NewGuid();
+
+    using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
+    {
+        var persistedTemplate = raw.Find<EntityTemplate>(template.Template.Id)
+            ?? throw new InvalidOperationException("Le modèle de test est introuvable.");
+        persistedTemplate.WorkspaceId = foreignWorkspaceId;
+        raw.Update(persistedTemplate);
+    }
+
+    var loaded = await service.GetRecordAsync(record.Record.Id);
+    Assert(loaded is null, "Une fiche dont le modèle appartient à un autre workspace ne doit pas être chargée.");
+
+    using var check = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3"));
+    Assert(!check.Table<BlockInstance>().Any(item =>
+            item.EntityRecordId == record.Record.Id && item.BlockDefinitionId == lateBlock.Id),
+        "La réconciliation ne doit pas créer d'instance à partir d'un modèle étranger.");
+    Assert(check.Find<EntityTemplate>(template.Template.Id)?.WorkspaceId == foreignWorkspaceId,
+        "La lecture ne doit pas modifier le modèle étranger.");
 });
 
 static Task TestTemplatePropagationIgnoresForeignClientReferencesAsync() => WithDynamicServiceAsync(async service =>
