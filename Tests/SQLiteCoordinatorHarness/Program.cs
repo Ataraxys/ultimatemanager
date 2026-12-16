@@ -514,7 +514,7 @@ static async Task TestClientDeleteAsync()
             Id = Guid.NewGuid(),
             EntityRecordId = foreignRecord.Id,
             FieldDefinitionId = field.Id,
-            ValueJson = "\\"valeur étrangère à conserver\\"",
+            ValueJson = "valeur étrangère à conserver",
             UpdatedAt = now
         };
 
@@ -539,7 +539,7 @@ static async Task TestClientDeleteAsync()
         var preservedForeignValue = check.Find<FieldValue>(foreignValue.Id);
         Assert(preservedForeignValue is not null &&
                preservedForeignValue.EntityRecordId == foreignRecord.Id &&
-               preservedForeignValue.ValueJson == "\\"valeur étrangère à conserver\\"",
+               preservedForeignValue.ValueJson == "valeur étrangère à conserver",
             "La suppression du template local ne doit pas effacer une valeur rattachée à un record étranger.");
     });
 }
