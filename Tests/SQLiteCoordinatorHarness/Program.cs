@@ -2396,7 +2396,10 @@ static async Task TestCompleteBackupFailureCleansTempAsync()
         }
 
         coordinator = CreateTestCoordinator(root);
-        service = new CompleteBackupService(coordinator, new WorkspaceContextStub(workspaceId), new ClientBackupStub(), new DynamicFieldValueSerializer());
+        service = new CompleteBackupService(
+            new UltimateManager.Infrastructure.Persistence.SqliteCompleteBackupSnapshotRepository(coordinator, new WorkspaceContextStub(workspaceId)),
+            new ClientBackupStub(),
+            new DynamicFieldValueSerializer());
         await AssertThrowsAsync<FileNotFoundException>(() => service.CreateAsync());
         Assert(!File.Exists(service.BackupFilePath + ".tmp"), "Un échec de backup a laissé un ZIP temporaire.");
         Assert(!File.Exists(service.BackupFilePath), "Un backup final ne doit pas être publié après échec.");
@@ -2673,8 +2676,7 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
 
         coordinator = CreateTestCoordinator(root);
         service = new CompleteBackupService(
-            coordinator,
-            new WorkspaceContextStub(activeWorkspaceId),
+            new UltimateManager.Infrastructure.Persistence.SqliteCompleteBackupSnapshotRepository(coordinator, new WorkspaceContextStub(activeWorkspaceId)),
             new ClientBackupStub(),
             new DynamicFieldValueSerializer());
         await service.CreateAsync();
@@ -3413,8 +3415,7 @@ static async Task TestCompleteBackupRestoreFailsClosedAsync()
         var before = CaptureBackupDatabase(databasePath);
         coordinator = CreateTestCoordinator(root);
         service = new CompleteBackupService(
-            coordinator,
-            new WorkspaceContextStub(Guid.NewGuid()),
+            new UltimateManager.Infrastructure.Persistence.SqliteCompleteBackupSnapshotRepository(coordinator, new WorkspaceContextStub(Guid.NewGuid())),
             new ClientBackupStub(),
             new DynamicFieldValueSerializer());
 
