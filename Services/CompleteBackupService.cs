@@ -1,7 +1,6 @@
 using System.IO.Compression;
 using System.Text.Json;
 using UltimateManager.Application.Abstractions;
-using DomainContact = UltimateManager.Domain.Entities.Contact;
 using DomainMeeting = UltimateManager.Domain.Entities.Meeting;
 using PresentationMeeting = UltimateManager.Models.Meeting;
 using UltimateManager.Domain.Enums;
