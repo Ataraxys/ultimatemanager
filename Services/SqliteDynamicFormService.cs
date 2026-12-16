@@ -289,10 +289,14 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                 }
             }
 
+            // Only migrate records whose external client still belongs to this workspace.
+            // Legacy/orphan records must not resolve an external ID to another workspace's client.
+            var workspaceClientIds = clients.Select(client => client.Id).ToHashSet();
             var records = connection.Table<EntityRecord>()
                 .Where(record => record.WorkspaceId == _workspaceContext.WorkspaceId && record.EntityType == "Client")
                 .ToList()
-                .Where(record => targetIds is null || targetIds.Contains(record.ExternalEntityId))
+                .Where(record => workspaceClientIds.Contains(record.ExternalEntityId) &&
+                                 (targetIds is null || targetIds.Contains(record.ExternalEntityId)))
                 .ToList();
             var uniqueSourceKeys = source.Blocks.SelectMany(block => block.Fields)
                 .GroupBy(field => (field.FieldType, Label: field.Label.Trim().ToUpperInvariant()))
@@ -345,7 +349,7 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                         if (valueJson is null)
                         {
                             var legacyClient = connection.Find<Client>(record.ExternalEntityId);
-                            if (legacyClient is not null)
+                            if (legacyClient is not null && legacyClient.WorkspaceId == _workspaceContext.WorkspaceId)
                             {
                                 valueJson = sourceField.FieldType switch
                                 {
