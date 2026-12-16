@@ -313,7 +313,10 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                     .Select(group => group.Single());
                 var oldValueByKey = uniqueOldFields
                     .Join(oldValues, field => field.Id, value => value.FieldDefinitionId, (field, value) => new { Key = (field.FieldType, Label: field.Label.Trim().ToUpperInvariant()), value.ValueJson })
-                    .ToDictionary(item => item.Key, item => item.ValueJson);
+                    .GroupBy(item => item.Key)
+                    // Historical duplicate values are ambiguous: do not pick one arbitrarily or abort propagation.
+                    .Where(group => group.Count() == 1)
+                    .ToDictionary(group => group.Key, group => group.Single().ValueJson);
 
                 var now = DateTime.UtcNow;
                 var replacement = new EntityTemplate { Id = Guid.NewGuid(), WorkspaceId = _workspaceContext.WorkspaceId, OwnerClientId = record.ExternalEntityId, IsReusable = false, Name = $"Fiche de {record.ExternalEntityId:N}", EntityType = source.Template.EntityType, CreatedAt = now, UpdatedAt = now };
