@@ -2605,7 +2605,7 @@ static async Task TestLegacyTemplateOwnerMigratesToGenericReferenceAsync()
         }
 
         var coordinator = CreateTestCoordinator(root);
-        var service = new SqliteDynamicFormService(coordinator, new WorkspaceContextStub(workspaceId));
+        var service = CreateGenericDynamicFormService(coordinator, new WorkspaceContextStub(workspaceId));
         try
         {
             _ = await service.GetTemplatesAsync();
@@ -3624,11 +3624,26 @@ static async Task TestSaveAndReloadAfterRestartAsync()
     }
 }
 
+static SqliteDynamicFormService CreateGenericDynamicFormService(
+    ISqliteDatabase database,
+    IWorkspaceContext workspace)
+{
+    var catalog = new UltimateManager.Infrastructure.Persistence.SqliteDynamicFormTemplateCatalog(database, workspace);
+    var templateRepository = new UltimateManager.Infrastructure.Persistence.SqliteDynamicFormTemplateRepository(database, workspace, catalog);
+    return new SqliteDynamicFormService(
+        new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactSchemaInitializer(database, workspace),
+        catalog,
+        templateRepository,
+        new UltimateManager.Infrastructure.Persistence.SqliteDynamicFormStructureRepository(database, workspace),
+        new UltimateManager.Infrastructure.Persistence.SqliteDynamicFormBlockTemplateRepository(database, workspace),
+        new UltimateManager.Infrastructure.Persistence.SqliteDynamicFormRecordRepository(database, workspace, catalog));
+}
+
 static SqliteClientDynamicFormService CreateClientDynamicFormService(
     ISqliteDatabase database,
     IWorkspaceContext workspace)
 {
-    var generic = new SqliteDynamicFormService(database, workspace);
+    var generic = CreateGenericDynamicFormService(database, workspace);
     var templateCatalog = new UltimateManager.Infrastructure.Persistence.SqliteDynamicFormTemplateCatalog(database, workspace);
     var templateRepository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactTemplateRepository(database);
     var distributionRepository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactTemplateDistributionRepository(database);
