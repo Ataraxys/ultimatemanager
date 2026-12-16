@@ -76,7 +76,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("65_DYNAMIC_FIELD_TYPE_CHANGE_PRESERVES_VALUE", TestDynamicFieldTypeChangePreservesValueAsync),
     ("66_MEETING_CRUD_AND_CONTACT_DETACH", TestMeetingCrudAndContactDetachAsync),
     ("67_MEETING_OBJECT_LOADS_EXISTING_CONTACT_MEETINGS", TestMeetingsObjectLoadsExistingContactMeetingsAsync),
-    ("68_TEMPLATE_LIFECYCLE_COPY_AND_DELETE", TestTemplateLifecycleCopyAndDeleteAsync)
+    ("68_TEMPLATE_LIFECYCLE_COPY_AND_DELETE", TestTemplateLifecycleCopyAndDeleteAsync),
+    ("69_TEMPLATE_PROPAGATION_AMBIGUOUS_LEGACY_VALUES", TestTemplatePropagationAmbiguousLegacyValuesAsync)
 };
 
 var failed = 0;
@@ -2490,6 +2491,43 @@ static Task TestTemplateAppliesOnlyToSelectedClientsAsync() => WithDynamicServic
         "Les contacts sélectionnés doivent recevoir une nouvelle structure privée dérivée du modèle.");
     Assert(secondRecord.Record.TemplateId == secondOriginalRecord.Record.TemplateId,
         "Un contact non sélectionné ne doit pas être modifié.");
+});
+
+static Task TestTemplatePropagationAmbiguousLegacyValuesAsync() => WithDynamicServiceAsync(async service =>
+{
+    var targetTemplate = await service.CreateTemplateAsync("Modèle cible");
+    var targetBlock = await service.AddBlockAsync(targetTemplate.Template.Id, "Coordonnées");
+    await service.AddFieldAsync(targetBlock.Id, "Email", FieldType.Email);
+
+    var previousTemplate = await service.CreateTemplateAsync("Ancien modèle");
+    var previousBlock = await service.AddBlockAsync(previousTemplate.Template.Id, "Anciennes coordonnées");
+    var previousField = await service.AddFieldAsync(previousBlock.Id, "Email", FieldType.Email);
+    var client = CreateClient("Valeurs", "Ambiguës");
+    var previousDefinition = await service.GetTemplateAsync(previousTemplate.Template.Id)
+        ?? throw new InvalidOperationException("L'ancien modèle est introuvable.");
+    await service.CreateClientWithDraftAsync(client, previousDefinition,
+        new Dictionary<Guid, string> { [previousField.Id] = "\"première-valeur\"" });
+
+    var record = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche source est introuvable.");
+    using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
+    {
+        raw.Insert(new FieldValue
+        {
+            Id = Guid.NewGuid(),
+            EntityRecordId = record.Record.Id,
+            FieldDefinitionId = previousField.Id,
+            ValueJson = "\"seconde-valeur\"",
+            UpdatedAt = DateTime.UtcNow
+        });
+    }
+
+    var updated = await service.ApplyTemplateToClientsAsync(targetTemplate.Template.Id, [client.Id]);
+    Assert(updated == 1, "La propagation doit continuer malgré des valeurs historiques ambiguës.");
+    var migrated = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche propagée est introuvable.");
+    Assert(!migrated.Blocks.SelectMany(item => item.Values).Any(),
+        "Une valeur ambiguë ne doit pas être choisie arbitrairement pendant la migration.");
 });
 
 static Task TestTemplateLifecycleCopyAndDeleteAsync() => WithDynamicServiceAsync(async service =>
