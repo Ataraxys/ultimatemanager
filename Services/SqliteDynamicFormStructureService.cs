@@ -105,8 +105,14 @@ internal sealed class SqliteDynamicFormStructureService
             existing.Label = field.Label.Trim();
             if (existing.FieldType != field.FieldType)
             {
+                var localRecordIds = connection.Table<EntityRecord>()
+                    .Where(record => record.TemplateId == block.TemplateId &&
+                                     record.WorkspaceId == _workspaceContext.WorkspaceId)
+                    .Select(record => record.Id)
+                    .ToList();
                 var values = connection.Table<FieldValue>()
-                    .Where(value => value.FieldDefinitionId == existing.Id)
+                    .Where(value => value.FieldDefinitionId == existing.Id &&
+                                    localRecordIds.Contains(value.EntityRecordId))
                     .ToList();
                 foreach (var value in values)
                 {
