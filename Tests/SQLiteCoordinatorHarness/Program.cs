@@ -82,7 +82,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("71_TEMPLATE_PROPAGATION_CLEANS_ORPHANED_VALUES", TestTemplatePropagationCleansOrphanedValuesAsync),
     ("72_TEMPLATE_PROPAGATION_IGNORES_FOREIGN_CLIENT_REFERENCES", TestTemplatePropagationIgnoresForeignClientReferencesAsync),
     ("73_DYNAMIC_RECORD_REJECTS_CROSS_WORKSPACE_TEMPLATE", TestDynamicRecordRejectsCrossWorkspaceTemplateAsync),
-    ("74_FIELD_TYPE_CONVERSION_IGNORES_FOREIGN_WORKSPACE_VALUES", TestFieldTypeConversionIgnoresForeignWorkspaceValuesAsync)
+    ("74_FIELD_TYPE_CONVERSION_IGNORES_FOREIGN_WORKSPACE_VALUES", TestFieldTypeConversionIgnoresForeignWorkspaceValuesAsync),
+    ("75_BLOCK_AND_FIELD_DELETION_REJECT_FOREIGN_REFERENCES", TestBlockAndFieldDeletionRejectForeignReferencesAsync)
 };
 
 var failed = 0;
@@ -1632,6 +1633,68 @@ static Task TestDynamicBlockFieldDeleteCascadeAsync() => WithDynamicServiceAsync
     Assert(afterBlockDelete.Blocks.Count == 0, "L'instance du bloc supprimé reste présente.");
     Assert(afterBlockDelete.Blocks.SelectMany(item => item.Values).All(value => value.FieldDefinitionId != retainedField.Id),
         "La suppression du bloc a laissé des valeurs orphelines.");
+});
+
+static Task TestBlockAndFieldDeletionRejectForeignReferencesAsync() => WithDynamicServiceAndDatabaseAsync(async (service, database) =>
+{
+    var template = await service.CreateTemplateAsync("Références étrangères");
+    var block = await service.AddBlockAsync(template.Template.Id, "Bloc local");
+    var field = await service.AddFieldAsync(block.Id, "Champ local", FieldType.ShortText);
+    var foreignWorkspaceId = Guid.NewGuid();
+    var foreignTemplate = new EntityTemplate
+    {
+        Id = Guid.NewGuid(),
+        WorkspaceId = foreignWorkspaceId,
+        Name = "Modèle étranger",
+        CreatedAt = DateTime.UtcNow,
+        UpdatedAt = DateTime.UtcNow
+    };
+    var foreignRecord = new EntityRecord
+    {
+        Id = Guid.NewGuid(),
+        WorkspaceId = foreignWorkspaceId,
+        TemplateId = foreignTemplate.Id,
+        ExternalEntityId = Guid.NewGuid(),
+        CreatedAt = DateTime.UtcNow,
+        UpdatedAt = DateTime.UtcNow
+    };
+    var foreignInstance = new BlockInstance
+    {
+        Id = Guid.NewGuid(),
+        EntityRecordId = foreignRecord.Id,
+        BlockDefinitionId = block.Id,
+        Name = "Référence étrangère"
+    };
+    var foreignValue = new FieldValue
+    {
+        Id = Guid.NewGuid(),
+        EntityRecordId = foreignRecord.Id,
+        FieldDefinitionId = field.Id,
+        ValueJson = "valeur étrangère",
+        UpdatedAt = DateTime.UtcNow
+    };
+
+    await database.ExecuteWriteAsync(connection =>
+    {
+        connection.Insert(foreignTemplate);
+        connection.Insert(foreignRecord);
+        connection.Insert(foreignInstance);
+        connection.Insert(foreignValue);
+    });
+
+    await AssertThrowsAsync<InvalidOperationException>(() => service.DeleteBlockAsync(block.Id));
+    await AssertThrowsAsync<InvalidOperationException>(() => service.DeleteFieldAsync(field.Id));
+
+    var preserved = await database.ReadAsync(async connection => new
+    {
+        Block = await connection.FindAsync<BlockDefinition>(block.Id),
+        Field = await connection.FindAsync<FieldDefinition>(field.Id),
+        Instance = await connection.FindAsync<BlockInstance>(foreignInstance.Id),
+        Value = await connection.FindAsync<FieldValue>(foreignValue.Id)
+    });
+    Assert(preserved.Block is not null && preserved.Field is not null &&
+           preserved.Instance is not null && preserved.Value?.ValueJson == "valeur étrangère",
+        "Une suppression locale doit refuser de détruire une définition référencée par des données étrangères.");
 });
 
 static Task TestDeleteBlockRemovesFieldValuesByIdAsync() => WithDynamicServiceAndDatabaseAsync(async (service, database) =>
