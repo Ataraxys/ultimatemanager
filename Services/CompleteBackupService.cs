@@ -45,7 +45,7 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
             var persisted = await _snapshotRepository.GetAsync(cancellationToken);
             var meetings = persisted.Meetings.Select(MapMeeting).ToList();
             var workspace = Deserialize<BackupArchiveWorkspace>(persisted.WorkspaceJson);
-            var clients = persisted.Contacts.Select(SqliteClientRepository.Map).ToList();
+            var clients = persisted.Contacts.Select(ClientContactMapper.Map).ToList();
             var templates = Deserialize<List<BackupArchiveEntityTemplate>>(persisted.TemplatesJson);
             var blocks = Deserialize<List<BackupArchiveBlockDefinition>>(persisted.BlocksJson);
             var fields = Deserialize<List<BackupArchiveFieldDefinition>>(persisted.FieldsJson);

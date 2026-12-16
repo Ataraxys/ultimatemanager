@@ -1194,7 +1194,7 @@ static Task TestClientNoIndependentConnectionAsync()
         field.FieldType != typeof(ISqliteDatabase)),
         "SqliteClientService ne doit posséder aucune connexion ni abstraction SQLite.");
 
-    Assert(typeof(SqliteClientRepository).IsAbstract && typeof(SqliteClientRepository).IsSealed,
+    Assert(typeof(ClientContactMapper).IsAbstract && typeof(ClientContactMapper).IsSealed,
         "Le mapping Client/Contact doit être un composant statique sans responsabilité de persistance.");
 
     var directoryConstructor = typeof(ContactDirectory).GetConstructors()

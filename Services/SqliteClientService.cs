@@ -21,18 +21,18 @@ public sealed class SqliteClientService : IClientService
     }
 
     public async Task<IReadOnlyList<Client>> GetAllAsync(CancellationToken cancellationToken = default) =>
-        (await _directory.GetAllAsync(cancellationToken)).Select(SqliteClientRepository.Map).ToList();
+        (await _directory.GetAllAsync(cancellationToken)).Select(ClientContactMapper.Map).ToList();
 
     public async Task<Client?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         (await _directory.GetByIdAsync(id, cancellationToken)) is { } contact
-            ? SqliteClientRepository.Map(contact)
+            ? ClientContactMapper.Map(contact)
             : null;
 
     public async Task<Client> CreateAsync(Client client, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(client);
-        var created = SqliteClientRepository.Map(await _directory.CreateAsync(
-            SqliteClientRepository.Map(client), cancellationToken));
+        var created = ClientContactMapper.Map(await _directory.CreateAsync(
+            ClientContactMapper.Map(client), cancellationToken));
         await _backupOrchestrator.SaveAfterChangeAsync(cancellationToken);
         return created;
     }
@@ -40,8 +40,8 @@ public sealed class SqliteClientService : IClientService
     public async Task<Client> UpdateAsync(Client client, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(client);
-        var updated = SqliteClientRepository.Map(await _directory.UpdateAsync(
-            SqliteClientRepository.Map(client), cancellationToken));
+        var updated = ClientContactMapper.Map(await _directory.UpdateAsync(
+            ClientContactMapper.Map(client), cancellationToken));
         await _backupOrchestrator.SaveAfterChangeAsync(cancellationToken);
         return updated;
     }
@@ -53,5 +53,5 @@ public sealed class SqliteClientService : IClientService
     }
 
     public async Task<IReadOnlyList<Client>> SearchAsync(string searchText, CancellationToken cancellationToken = default) =>
-        (await _directory.SearchAsync(searchText, cancellationToken)).Select(SqliteClientRepository.Map).ToList();
+        (await _directory.SearchAsync(searchText, cancellationToken)).Select(ClientContactMapper.Map).ToList();
 }

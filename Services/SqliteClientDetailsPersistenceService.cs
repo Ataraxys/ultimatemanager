@@ -31,8 +31,8 @@ public sealed class SqliteClientDetailsPersistenceService : IClientDetailsPersis
         ArgumentNullException.ThrowIfNull(fieldValues);
 
         var savedContact = await _saveContactDetails.ExecuteAsync(
-            SqliteClientRepository.Map(client), recordId, fieldValues, cancellationToken);
-        var savedClient = SqliteClientRepository.Map(savedContact);
+            ClientContactMapper.Map(client), recordId, fieldValues, cancellationToken);
+        var savedClient = ClientContactMapper.Map(savedContact);
         CopyValues(savedClient, client);
 
         await _backupOrchestrator.SaveAfterChangeAsync(cancellationToken);

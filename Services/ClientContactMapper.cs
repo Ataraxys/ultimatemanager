@@ -8,7 +8,7 @@ namespace UltimateManager.Services;
 /// Maps the legacy MAUI Client presentation model to and from the Domain Contact entity.
 /// Persistence is owned by Application use cases and Infrastructure repositories.
 /// </summary>
-internal static class SqliteClientRepository
+internal static class ClientContactMapper
 {
     internal static Contact Map(Client client)
     {

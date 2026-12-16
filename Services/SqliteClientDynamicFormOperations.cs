@@ -119,7 +119,7 @@ public sealed class SqliteClientDynamicFormOperations
         client.WorkspaceId = _workspaceContext.WorkspaceId;
         client.CreatedAt = client.CreatedAt == default ? now : client.CreatedAt;
         client.UpdatedAt = now;
-        var contact = SqliteClientRepository.Map(client);
+        var contact = ClientContactMapper.Map(client);
         var recordId = await _createContactWithDraft.ExecuteAsync(contact, snapshot, fieldValues, cancellationToken);
         return await _getRecord(recordId, cancellationToken)
             ?? throw new InvalidOperationException("La fiche client enregistrée est introuvable.");
