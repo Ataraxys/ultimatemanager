@@ -103,6 +103,8 @@ internal sealed class SqliteDynamicFormStructureService
             var existing = GetFieldInWorkspace(connection, field.Id, _workspaceContext.WorkspaceId)
                 ?? throw new InvalidOperationException("Le champ demandé n’existe pas dans cet espace de travail.");
             existing.Label = field.Label.Trim();
+            var block = connection.Find<BlockDefinition>(existing.BlockDefinitionId)
+                ?? throw new InvalidOperationException("Le bloc du champ n’existe plus.");
             if (existing.FieldType != field.FieldType)
             {
                 var localRecordIds = connection.Table<EntityRecord>()
