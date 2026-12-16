@@ -534,15 +534,16 @@ static async Task TestClientDeleteAsync()
         Assert(await service.GetByIdAsync(client.Id) is null, "Le client supprimé est encore lisible.");
 
         using var check = new SQLite.SQLiteConnection(databasePath);
-        Assert(check.Find<EntityTemplate>(privateTemplate.Id) is null,
-            "Le template privé devenu inutilisé doit être supprimé.");
-        Assert(check.Find<FieldDefinition>(field.Id) is null,
-            "La définition du champ du template privé doit être supprimée.");
+        Assert(check.Find<EntityTemplate>(privateTemplate.Id) is not null &&
+               check.Find<BlockDefinition>(block.Id) is not null &&
+               check.Find<FieldDefinition>(field.Id) is not null,
+            "Le graphe du modèle doit être conservé tant qu'une donnée étrangère le référence.");
         var preservedForeignValue = check.Find<FieldValue>(foreignValue.Id);
         Assert(preservedForeignValue is not null &&
                preservedForeignValue.EntityRecordId == foreignRecord.Id &&
+               preservedForeignValue.FieldDefinitionId == field.Id &&
                preservedForeignValue.ValueJson == "valeur étrangère à conserver",
-            "La suppression du template local ne doit pas effacer une valeur rattachée à un record étranger.");
+            "La suppression du client ne doit ni effacer ni orpheliner une valeur étrangère.");
     });
 }
 
