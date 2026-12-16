@@ -377,7 +377,9 @@ public sealed class SqliteDynamicFormService : IDynamicFormService, IAsyncDispos
                 connection.Execute("DELETE FROM BlockInstances WHERE EntityRecordId = ?", record.Id);
                 foreach (var block in connection.Table<BlockDefinition>().Where(item => item.TemplateId == replacement.Id).ToList())
                     connection.Insert(new BlockInstance { Id = Guid.NewGuid(), EntityRecordId = record.Id, BlockDefinitionId = block.Id, Name = block.Name, DisplayOrder = block.DisplayOrder });
-                connection.Execute("DELETE FROM FieldValues WHERE EntityRecordId = ? AND FieldDefinitionId IN (SELECT Id FROM FieldDefinitions WHERE BlockDefinitionId IN (SELECT Id FROM BlockDefinitions WHERE TemplateId = ?))", record.Id, oldTemplate.Id);
+                // All values for this record were either migrated to the replacement fields or intentionally discarded as ambiguous/obsolete.
+                // Remove orphaned legacy values too; otherwise they remain permanently detached from any field definition.
+                connection.Execute("DELETE FROM FieldValues WHERE EntityRecordId = ?", record.Id);
                 record.TemplateId = replacement.Id;
                 record.EntityType = replacement.EntityType;
                 record.UpdatedAt = now;
