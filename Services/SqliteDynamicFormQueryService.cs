@@ -25,7 +25,7 @@ internal sealed class SqliteDynamicFormQueryService
     {
         await _ensureInitialized(cancellationToken);
         var templates = await _catalog.GetAvailableAsync(cancellationToken);
-        return templates.Select(Map).ToArray();
+        return templates.Select(DynamicFormTemplatePresentationMapper.ToPresentation).ToArray();
     }
 
     internal async Task<TemplateDefinition?> GetTemplateAsync(
@@ -34,7 +34,7 @@ internal sealed class SqliteDynamicFormQueryService
     {
         await _ensureInitialized(cancellationToken);
         var template = await _catalog.GetByIdAsync(templateId, cancellationToken);
-        return template is null ? null : Map(template);
+        return template is null ? null : DynamicFormTemplatePresentationMapper.ToPresentation(template);
     }
 
     internal async Task<TemplateDefinition> LoadTemplateAsync(
@@ -46,43 +46,6 @@ internal sealed class SqliteDynamicFormQueryService
         var current = await _catalog.GetByIdAsync(template.Id, cancellationToken);
         return current is null
             ? throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.")
-            : Map(current);
+            : DynamicFormTemplatePresentationMapper.ToPresentation(current);
     }
-
-    private static TemplateDefinition Map(DynamicFormTemplate source) =>
-        new()
-        {
-            Template = new EntityTemplate
-            {
-                Id = source.Id,
-                WorkspaceId = source.WorkspaceId,
-                OwnerEntityId = source.OwnerEntityId,
-                OwnerEntityType = source.OwnerEntityType,
-                IsReusable = source.IsReusable,
-                IsSystem = source.IsSystem,
-                Name = source.Name,
-                EntityType = source.EntityType,
-                CreatedAt = source.CreatedAt,
-                UpdatedAt = source.UpdatedAt
-            },
-            Blocks = source.Blocks.Select(block => new BlockDefinitionModel
-            {
-                Block = new BlockDefinition
-                {
-                    Id = block.Id,
-                    TemplateId = source.Id,
-                    Name = block.Name,
-                    DisplayOrder = block.DisplayOrder
-                },
-                Fields = block.Fields.Select(field => new FieldDefinition
-                {
-                    Id = field.Id,
-                    BlockDefinitionId = block.Id,
-                    Label = field.Label,
-                    FieldType = field.FieldType,
-                    DisplayOrder = field.DisplayOrder,
-                    OptionsJson = field.OptionsJson
-                }).ToList()
-            }).ToList()
-        };
 }
