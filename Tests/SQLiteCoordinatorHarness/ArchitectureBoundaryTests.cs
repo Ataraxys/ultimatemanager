@@ -9,6 +9,8 @@ internal static class ArchitectureBoundaryTests
         "using Microsoft.Maui",
         "using UltimateManager.Models",
         "using UltimateManager.Services",
+        "using UltimateManager.Infrastructure",
+        "UltimateManager.Infrastructure.",
         "SQLiteConnection",
         "SQLiteAsyncConnection",
         "[Table("
