@@ -201,16 +201,10 @@ public sealed class SqliteClientService : IClientService
             .ToList();
         foreach (var block in blocks)
         {
-            var fieldIds = connection.Table<FieldDefinition>()
-                .Where(field => field.BlockDefinitionId == block.Id)
-                .ToList()
-                .Select(field => field.Id)
-                .ToArray();
-            foreach (var fieldId in fieldIds)
-            {
-                connection.Execute("DELETE FROM FieldValues WHERE FieldDefinitionId = ?", fieldId);
-            }
-
+            // FieldValues belong to EntityRecords, not to field definitions alone.
+            // Client records were already removed by their own IDs above. Deleting by
+            // FieldDefinitionId here could erase a malformed legacy value belonging to
+            // a record in another workspace that happens to reference this definition.
             connection.Execute("DELETE FROM FieldDefinitions WHERE BlockDefinitionId = ?", block.Id);
             connection.Delete(block);
         }
