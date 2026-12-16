@@ -1674,7 +1674,7 @@ static Task TestBlockAndFieldDeletionRejectForeignReferencesAsync() => WithDynam
         UpdatedAt = DateTime.UtcNow
     };
 
-    await database.ExecuteWriteAsync(connection =>
+    await database.ExecuteTransactionAsync(connection =>
     {
         connection.Insert(foreignTemplate);
         connection.Insert(foreignRecord);
