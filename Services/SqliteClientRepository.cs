@@ -1,47 +1,15 @@
 using System.Text.Json;
-using UltimateManager.Application.Abstractions;
 using Contact = UltimateManager.Domain.Entities.Contact;
 using UltimateManager.Models;
 
 namespace UltimateManager.Services;
 
 /// <summary>
-/// Compatibility adapter for the existing MAUI Client model.
-/// All SQLite access is delegated to the Infrastructure contact repository.
+/// Maps the legacy MAUI Client presentation model to and from the Domain Contact entity.
+/// Persistence is owned by Application use cases and Infrastructure repositories.
 /// </summary>
-internal sealed class SqliteClientRepository
+internal static class SqliteClientRepository
 {
-    private readonly IContactRepository _repository;
-
-    public SqliteClientRepository(IContactRepository repository)
-    {
-        _repository = repository ?? throw new ArgumentNullException(nameof(repository));
-    }
-
-    public async Task<IReadOnlyList<Client>> GetAllAsync(CancellationToken cancellationToken = default) =>
-        (await _repository.GetAllAsync(cancellationToken)).Select(Map).ToList();
-
-    public async Task<Client?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
-    {
-        var contact = await _repository.GetByIdAsync(id, cancellationToken);
-        return contact is null ? null : Map(contact);
-    }
-
-    public async Task<Client> CreateAsync(Client client, CancellationToken cancellationToken = default)
-    {
-        var created = await _repository.CreateAsync(Map(client), cancellationToken);
-        return Map(created);
-    }
-
-    public async Task<Client> UpdateAsync(Client client, CancellationToken cancellationToken = default)
-    {
-        var updated = await _repository.UpdateAsync(Map(client), cancellationToken);
-        return Map(updated);
-    }
-
-    public async Task<IReadOnlyList<Client>> SearchAsync(string searchText, CancellationToken cancellationToken = default) =>
-        (await _repository.SearchAsync(searchText, cancellationToken)).Select(Map).ToList();
-
     internal static Contact Map(Client client)
     {
         IReadOnlyList<string> tags;
