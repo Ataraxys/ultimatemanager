@@ -55,6 +55,16 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
                 var clients = await connection.Table<Client>()
                     .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
                     .ToListAsync();
+                var clientIds = clients.Select(item => item.Id).ToHashSet();
+                foreach (var meeting in meetings)
+                {
+                    if (meeting.ContactId is Guid contactId && !clientIds.Contains(contactId))
+                    {
+                        throw new InvalidDataException(
+                            "Un rendez-vous du Workspace actif référence un contact absent ou appartenant à un autre Workspace. La sauvegarde complète est annulée.");
+                    }
+                }
+
                 var templates = await connection.Table<EntityTemplate>()
                     .Where(item => item.WorkspaceId == _workspaceContext.WorkspaceId)
                     .ToListAsync();
