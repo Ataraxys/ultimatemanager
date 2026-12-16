@@ -67,7 +67,6 @@ namespace UltimateManager
                 services.GetRequiredService<IDynamicFormStructureRepository>(),
                 services.GetRequiredService<IDynamicFormBlockTemplateRepository>(),
                 services.GetRequiredService<IDynamicFormRecordRepository>()));
-            builder.Services.AddSingleton<IDynamicFormService>(services => services.GetRequiredService<SqliteDynamicFormService>());
             builder.Services.AddSingleton<IDynamicFormQueryService>(services => services.GetRequiredService<SqliteDynamicFormService>());
             builder.Services.AddSingleton<SqliteClientDynamicFormService>(services => new SqliteClientDynamicFormService(
                 services.GetRequiredService<SqliteDynamicFormService>(),
@@ -77,7 +76,6 @@ namespace UltimateManager
                 services.GetRequiredService<EnsurePrivateContactTemplate>(),
                 services.GetRequiredService<SaveReusableContactTemplate>(),
                 services.GetRequiredService<ApplyReusableContactTemplate>()));
-            builder.Services.AddSingleton<IClientDynamicFormService>(services => services.GetRequiredService<SqliteClientDynamicFormService>());
             builder.Services.AddSingleton<IClientDynamicFormCreationService>(services => services.GetRequiredService<SqliteClientDynamicFormService>());
             builder.Services.AddSingleton<IClientDynamicFormQueryService>(services => services.GetRequiredService<SqliteClientDynamicFormService>());
             builder.Services.AddSingleton<IClientDynamicFormEditingService>(services => services.GetRequiredService<SqliteClientDynamicFormService>());
