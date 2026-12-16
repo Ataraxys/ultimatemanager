@@ -2517,6 +2517,7 @@ static Task TestTemplateLifecycleCopyAndDeleteAsync() => WithDynamicServiceAsync
         "La copie réutilisable doit créer de nouvelles identités de champs en conservant leur définition.");
 
     await service.DeleteTemplateAsync(reusable.Template.Id);
+    await service.GetOrCreateRecordAsync(Guid.NewGuid(), source.Template.Id);
     await AssertThrowsAsync<InvalidOperationException>(() => service.DeleteTemplateAsync(source.Template.Id));
     Assert(await service.GetTemplateAsync(source.Template.Id) is not null,
         "Un modèle encore référencé par une fiche ne doit pas être supprimé.");
