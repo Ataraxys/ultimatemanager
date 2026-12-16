@@ -2540,7 +2540,7 @@ static Task TestTemplatePropagationCrossWorkspaceReferenceAsync() => WithDynamic
 static Task TestDynamicRecordRejectsCrossWorkspaceTemplateAsync() => WithDynamicServiceAsync(async service =>
 {
     var template = await service.CreateTemplateAsync("Modèle du workspace courant");
-    var firstBlock = await service.AddBlockAsync(template.Template.Id, "Bloc initial");
+    await service.AddBlockAsync(template.Template.Id, "Bloc initial");
     var record = await service.GetOrCreateRecordAsync(Guid.NewGuid(), template.Template.Id);
     var lateBlock = await service.AddBlockAsync(template.Template.Id, "Bloc ajouté ensuite");
     var foreignWorkspaceId = Guid.NewGuid();
