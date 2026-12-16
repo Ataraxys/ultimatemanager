@@ -84,7 +84,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("73_DYNAMIC_RECORD_REJECTS_CROSS_WORKSPACE_TEMPLATE", TestDynamicRecordRejectsCrossWorkspaceTemplateAsync),
     ("74_FIELD_TYPE_CONVERSION_IGNORES_FOREIGN_WORKSPACE_VALUES", TestFieldTypeConversionIgnoresForeignWorkspaceValuesAsync),
     ("75_BLOCK_AND_FIELD_DELETION_REJECT_FOREIGN_REFERENCES", TestBlockAndFieldDeletionRejectForeignReferencesAsync),
-    ("76_COMPLETE_BACKUP_REJECTS_CROSS_WORKSPACE_GRAPH_REFERENCES", TestCompleteBackupRejectsCrossWorkspaceGraphReferencesAsync)
+    ("76_COMPLETE_BACKUP_REJECTS_CROSS_WORKSPACE_GRAPH_REFERENCES", TestCompleteBackupRejectsCrossWorkspaceGraphReferencesAsync),
+    ("77_COMPLETE_BACKUP_REJECTS_FOREIGN_MEETING_CONTACT", TestCompleteBackupRejectsForeignMeetingContactAsync)
 };
 
 var failed = 0;
@@ -1778,6 +1779,75 @@ static Task TestClientStarterTemplateAddressAndDeleteAsync() => WithDynamicServi
     Assert((await service.GetTemplateAsync(savedTemplate.Template.Id))?.Blocks.Count == 3,
         "La suppression du bloc du contact ne doit pas affecter la copie publiée.");
 });
+
+static async Task TestCompleteBackupRejectsForeignMeetingContactAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var previous = FileSystem.AppDataDirectory;
+    CompleteBackupService? service = null;
+    SQLiteDatabaseCoordinator? coordinator = null;
+    try
+    {
+        FileSystem.AppDataDirectory = root;
+        var activeWorkspaceId = Guid.NewGuid();
+        var foreignWorkspaceId = Guid.NewGuid();
+        var foreignClient = CreateClient("Contact étranger", "Client");
+        foreignClient.WorkspaceId = foreignWorkspaceId;
+        var now = DateTime.UtcNow;
+        using (var seed = new SQLite.SQLiteConnection(Path.Combine(root, "ultimate-manager.db3")))
+        {
+            seed.CreateTable<Workspace>();
+            seed.CreateTable<Client>();
+            seed.CreateTable<EntityTemplate>();
+            seed.CreateTable<BlockDefinition>();
+            seed.CreateTable<FieldDefinition>();
+            seed.CreateTable<EntityRecord>();
+            seed.CreateTable<BlockInstance>();
+            seed.CreateTable<FieldValue>();
+            seed.CreateTable<BlockTemplate>();
+            seed.CreateTable<BlockTemplateField>();
+            seed.CreateTable<Meeting>();
+            seed.Insert(new Workspace { Id = activeWorkspaceId, Name = "Actif", CreatedAt = now });
+            seed.Insert(new Workspace { Id = foreignWorkspaceId, Name = "Étranger", CreatedAt = now });
+            seed.Insert(foreignClient);
+            seed.Insert(new Meeting
+            {
+                Id = Guid.NewGuid(),
+                WorkspaceId = activeWorkspaceId,
+                ContactId = foreignClient.Id,
+                Title = "Référence invalide",
+                StartAt = now.AddHours(1),
+                EndAt = now.AddHours(2),
+                CreatedAt = now,
+                UpdatedAt = now
+            });
+        }
+
+        coordinator = CreateTestCoordinator(root);
+        var backupService = new CompleteBackupService(
+            coordinator,
+            new WorkspaceContextStub(activeWorkspaceId),
+            new ClientBackupStub(),
+            new DynamicFieldValueSerializer());
+        service = backupService;
+
+        await AssertThrowsAsync<InvalidDataException>(() => backupService.CreateAsync());
+        Assert(!File.Exists(backupService.BackupFilePath), "Un rendez-vous lié à un contact étranger ne doit pas être exporté.");
+        Assert(!File.Exists(backupService.BackupFilePath + ".tmp"), "Le rejet doit nettoyer l'archive temporaire.");
+    }
+    finally
+    {
+        if (service is not null) await service.DisposeAsync();
+        if (coordinator is not null)
+        {
+            await coordinator.DisposeAsync();
+            TestCoordinatorRegistry.Remove(coordinator);
+        }
+
+        FileSystem.AppDataDirectory = previous;
+        DeleteTemporaryDirectory(root);
+    }
+}
 
 static async Task TestCompleteBackupRejectsCrossWorkspaceGraphReferencesAsync()
 {
