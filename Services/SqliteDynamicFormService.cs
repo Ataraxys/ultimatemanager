@@ -1,6 +1,4 @@
 using UltimateManager.Application.Abstractions;
-using UltimateManager.Infrastructure.Persistence;
-using UltimateManager.Infrastructure.Persistence.Contacts;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
 
@@ -32,71 +30,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormStructureEditingServi
         _structureService = new SqliteDynamicFormStructureService(blockTemplateRepository, EnsureInitializedAsync);
         _templateService = new SqliteDynamicFormTemplateService(templateRepository, EnsureInitializedAsync);
         _recordService = new SqliteDynamicFormRecordService(recordRepository);
-    }
-
-    // Compatibility constructor for existing harnesses and callers.
-    public SqliteDynamicFormService(
-        ISqliteDatabase database,
-        IWorkspaceContext workspaceContext,
-        IDynamicFormTemplateCatalog templateCatalog,
-        IDynamicFormTemplateRepository templateRepository,
-        IDynamicFormStructureRepository structureRepository,
-        IDynamicFormBlockTemplateRepository blockTemplateRepository,
-        IDynamicFormRecordRepository recordRepository)
-        : this(
-            new SqliteContactSchemaInitializer(database, workspaceContext),
-            templateCatalog,
-            templateRepository,
-            structureRepository,
-            blockTemplateRepository,
-            recordRepository)
-    {
-    }
-
-    // Compatibility constructor for existing harnesses and callers; production DI injects the port.
-    public SqliteDynamicFormService(
-        ISqliteDatabase database,
-        IWorkspaceContext workspaceContext,
-        IDynamicFormTemplateCatalog templateCatalog,
-        IDynamicFormTemplateRepository templateRepository,
-        IDynamicFormStructureRepository structureRepository,
-        IDynamicFormBlockTemplateRepository blockTemplateRepository)
-        : this(database, workspaceContext, templateCatalog, templateRepository, structureRepository,
-            blockTemplateRepository, new SqliteDynamicFormRecordRepository(database, workspaceContext, templateCatalog))
-    {
-    }
-
-    public SqliteDynamicFormService(
-        ISqliteDatabase database,
-        IWorkspaceContext workspaceContext,
-        IDynamicFormTemplateCatalog templateCatalog,
-        IDynamicFormTemplateRepository templateRepository)
-        : this(
-            database,
-            workspaceContext,
-            templateCatalog,
-            templateRepository,
-            new SqliteDynamicFormStructureRepository(database, workspaceContext),
-            new SqliteDynamicFormBlockTemplateRepository(database, workspaceContext))
-    {
-    }
-
-    public SqliteDynamicFormService(
-        ISqliteDatabase database,
-        IWorkspaceContext workspaceContext,
-        IDynamicFormTemplateCatalog templateCatalog)
-        : this(
-            database,
-            workspaceContext,
-            templateCatalog,
-            new SqliteDynamicFormTemplateRepository(database, workspaceContext, templateCatalog))
-    {
-    }
-
-    // Retains the existing constructor used by the regression harness and legacy callers.
-    public SqliteDynamicFormService(ISqliteDatabase database, IWorkspaceContext workspaceContext)
-        : this(database, workspaceContext, new SqliteDynamicFormTemplateCatalog(database, workspaceContext))
-    {
     }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
