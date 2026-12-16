@@ -1198,16 +1198,26 @@ static Task TestClientNoIndependentConnectionAsync()
     Assert(repositoryConstructor is not null,
         "L'adaptateur Client doit recevoir IContactRepository, pas ouvrir sa propre connexion.");
 
+    var directoryConstructor = typeof(ContactDirectory).GetConstructors()
+        .SingleOrDefault(constructor =>
+        {
+            var parameters = constructor.GetParameters().Select(parameter => parameter.ParameterType).ToArray();
+            return parameters.Contains(typeof(IContactSchemaInitializer)) &&
+                   parameters.Contains(typeof(IContactRepository)) &&
+                   parameters.Contains(typeof(IContactDeletionRepository));
+        });
+    Assert(directoryConstructor is not null,
+        "ContactDirectory doit recevoir les ports de schéma, de lecture/écriture et de suppression.");
+
     var serviceConstructor = typeof(SqliteClientService).GetConstructors()
         .SingleOrDefault(constructor =>
         {
             var parameters = constructor.GetParameters().Select(parameter => parameter.ParameterType).ToArray();
-            return parameters.Contains(typeof(IContactRepository)) &&
-                   parameters.Contains(typeof(IContactDeletionRepository)) &&
+            return parameters.Contains(typeof(ContactDirectory)) &&
                    parameters.Contains(typeof(IClientBackupOrchestrator));
         });
     Assert(serviceConstructor is not null,
-        "SqliteClientService doit recevoir les ports Contact et l'orchestrateur de sauvegarde par injection.");
+        "SqliteClientService doit déléguer à ContactDirectory et conserver uniquement l'orchestration de sauvegarde.");
 
     return Task.CompletedTask;
 }
