@@ -10,17 +10,49 @@ public sealed class ClientBackupService : IClientBackupService
         WriteIndented = true
     };
 
+    // The service is registered as a singleton, but several client mutations can
+    // request a backup concurrently. Serialize publication of the shared backup file.
+    private readonly SemaphoreSlim _regenerationGate = new(1, 1);
+
     public string BackupFilePath => Path.Combine(FileSystem.AppDataDirectory, "clients-backup.json");
 
     public async Task RegenerateAsync(IEnumerable<Client> clients, CancellationToken cancellationToken = default)
     {
-        var temporaryPath = BackupFilePath + ".tmp";
-        await using (var stream = File.Create(temporaryPath))
-        {
-            await JsonSerializer.SerializeAsync(stream, clients, SerializerOptions, cancellationToken);
-        }
+        ArgumentNullException.ThrowIfNull(clients);
 
-        File.Move(temporaryPath, BackupFilePath, true);
+        await _regenerationGate.WaitAsync(cancellationToken);
+        var temporaryPath = $"{BackupFilePath}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            var directory = Path.GetDirectoryName(BackupFilePath)
+                ?? throw new InvalidOperationException("Le dossier de sauvegarde est introuvable.");
+            Directory.CreateDirectory(directory);
+
+            // Materialize the input while holding the gate so lazy enumerables are
+            // fully consumed before the backup is published.
+            var snapshot = clients.ToList();
+            await using (var stream = File.Create(temporaryPath))
+            {
+                await JsonSerializer.SerializeAsync(stream, snapshot, SerializerOptions, cancellationToken);
+                await stream.FlushAsync(cancellationToken);
+            }
+
+            // The final rename is atomic on the same volume; readers never observe
+            // a partially serialized JSON file.
+            File.Move(temporaryPath, BackupFilePath, true);
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(temporaryPath))
+                    File.Delete(temporaryPath);
+            }
+            finally
+            {
+                _regenerationGate.Release();
+            }
+        }
     }
 
     public async Task ShareAsync(CancellationToken cancellationToken = default)
