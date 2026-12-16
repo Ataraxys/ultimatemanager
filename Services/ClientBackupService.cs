@@ -21,10 +21,12 @@ public sealed class ClientBackupService : IClientBackupService
         ArgumentNullException.ThrowIfNull(clients);
 
         await _regenerationGate.WaitAsync(cancellationToken);
-        var temporaryPath = $"{BackupFilePath}.{Guid.NewGuid():N}.tmp";
+        string? temporaryPath = null;
         try
         {
-            var directory = Path.GetDirectoryName(BackupFilePath)
+            var backupFilePath = BackupFilePath;
+            temporaryPath = $"{backupFilePath}.{Guid.NewGuid():N}.tmp";
+            var directory = Path.GetDirectoryName(backupFilePath)
                 ?? throw new InvalidOperationException("Le dossier de sauvegarde est introuvable.");
             Directory.CreateDirectory(directory);
 
@@ -39,13 +41,13 @@ public sealed class ClientBackupService : IClientBackupService
 
             // The final rename is atomic on the same volume; readers never observe
             // a partially serialized JSON file.
-            File.Move(temporaryPath, BackupFilePath, true);
+            File.Move(temporaryPath, backupFilePath, true);
         }
         finally
         {
             try
             {
-                if (File.Exists(temporaryPath))
+                if (temporaryPath is not null && File.Exists(temporaryPath))
                     File.Delete(temporaryPath);
             }
             finally
