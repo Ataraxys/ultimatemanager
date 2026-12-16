@@ -2350,7 +2350,7 @@ static Task TestFieldTypeConversionIgnoresForeignWorkspaceValuesAsync() => WithD
     var block = await service.AddBlockAsync(template.Template.Id, "Données");
     var field = await service.AddFieldAsync(block.Id, "Valeur", FieldType.ShortText);
     var localRecord = await service.CreateRecordAsync(template.Template.Id);
-    await service.SaveFieldValueAsync(localRecord.Record.Id, field.Id, "\\"valeur locale\\"");
+    await service.SaveFieldValueAsync(localRecord.Record.Id, field.Id, "123");
 
     var foreignWorkspaceId = Guid.NewGuid();
     var foreignRecord = new EntityRecord
@@ -2368,7 +2368,7 @@ static Task TestFieldTypeConversionIgnoresForeignWorkspaceValuesAsync() => WithD
         Id = Guid.NewGuid(),
         EntityRecordId = foreignRecord.Id,
         FieldDefinitionId = field.Id,
-        ValueJson = "\\"valeur étrangère\\"",
+        ValueJson = "456",
         UpdatedAt = foreignUpdatedAt
     };
 
