@@ -63,7 +63,7 @@ public sealed class SqliteClientDynamicFormOperations
         else
         {
             source = await _getTemplate(sourceTemplateId, cancellationToken)
-                ?? throw new InvalidOperationException("Le template source est introuvable.");
+                ?? throw new InvalidOperationException("Le template source est introuvable dans cet espace de travail ou appartient à un autre espace de travail.");
         }
 
         var snapshot = source is null ? null : new UltimateManager.Application.Abstractions.ReusableContactTemplateDefinition(
