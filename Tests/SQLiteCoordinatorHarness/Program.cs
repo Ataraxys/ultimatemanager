@@ -102,8 +102,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("89_CLIENT_BACKUP_SNAPSHOT_PIPELINE_IS_SERIALIZED", TestClientBackupSnapshotPipelineIsSerializedAsync),
     ("90_TEMPLATE_PROPAGATION_HANDLES_AMBIGUOUS_AND_ORPHANED_VALUES", TestTemplatePropagationHandlesAmbiguousAndOrphanedValuesAsync),
     ("91_CONTACT_DETAILS_REJECTS_NON_CLIENT_RECORD", TestContactDetailsRejectsNonClientRecordAsync),
-    ("92_CONTACT_TEMPLATE_REPAIR_REJECTS_NON_CLIENT_RECORD", TestContactTemplateRepairRejectsNonClientRecordAsync),
-    ("93_CONTACT_PROVISIONING_IGNORES_NON_CLIENT_RECORD", TestContactProvisioningIgnoresNonClientRecordAsync)
+    ("92_CONTACT_TEMPLATE_AND_PROVISIONING_REJECT_NON_CLIENT_RECORD", TestContactTemplateRepairRejectsNonClientRecordAsync)
 };
 
 var failed = 0;
@@ -1789,60 +1788,48 @@ static async Task TestContactTemplateRepairRejectsNonClientRecordAsync()
             UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationCatalog.Create(workspace));
         await migrations.EnsureAppliedAsync();
 
-        var recordId = Guid.NewGuid();
-        var templateId = Guid.NewGuid();
-        var contactId = Guid.NewGuid();
         var now = DateTime.UtcNow;
+        var repairRecordId = Guid.NewGuid();
+        var repairTemplateId = Guid.NewGuid();
+        var repairContactId = Guid.NewGuid();
         await coordinator.ExecuteTransactionAsync(connection =>
             connection.Execute(
                 "INSERT INTO EntityRecords (Id, WorkspaceId, TemplateId, ExternalEntityId, EntityType, CreatedAt, UpdatedAt) " +
                 "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                recordId, workspace.WorkspaceId, templateId, contactId, "Supplier", now, now));
+                repairRecordId, workspace.WorkspaceId, repairTemplateId, repairContactId, "Supplier", now, now));
 
-        var repository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactDynamicFormRepository(
+        var dynamicRepository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactDynamicFormRepository(
             coordinator, workspace);
         await AssertThrowsAsync<InvalidOperationException>(
-            () => repository.EnsureRecordTemplateExistsAsync(recordId));
+            () => dynamicRepository.EnsureRecordTemplateExistsAsync(repairRecordId));
 
-        var templateCount = await coordinator.ReadAsync(connection =>
-            connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM EntityTemplates WHERE Id = ?", templateId));
-        Assert(templateCount == 0,
+        var repairedTemplateCount = await coordinator.ReadAsync(connection =>
+            connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM EntityTemplates WHERE Id = ?", repairTemplateId));
+        Assert(repairedTemplateCount == 0,
             "La réparation d’une fiche Supplier ne doit pas créer un template Contact.");
-    });
-}
-
-static async Task TestContactProvisioningIgnoresNonClientRecordAsync()
-{
-    await WithCoordinatorAsync(async coordinator =>
-    {
-        var workspace = new WorkspaceContextStub(Guid.NewGuid());
-        var migrations = new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
-            coordinator,
-            UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationCatalog.Create(workspace));
-        await migrations.EnsureAppliedAsync();
 
         var contactId = Guid.NewGuid();
         var supplierRecordId = Guid.NewGuid();
-        var now = DateTime.UtcNow;
         await coordinator.ExecuteTransactionAsync(connection =>
             connection.Execute(
                 "INSERT INTO EntityRecords (Id, WorkspaceId, TemplateId, ExternalEntityId, EntityType, CreatedAt, UpdatedAt) " +
                 "VALUES (?, ?, ?, ?, ?, ?, ?)",
                 supplierRecordId, workspace.WorkspaceId, Guid.NewGuid(), contactId, "Supplier", now, now));
 
-        var repository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactTemplateProvisioningRepository(
+        var provisioningRepository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactTemplateProvisioningRepository(
             coordinator);
-        var result = await repository.EnsurePrivateAsync(
+        var result = await provisioningRepository.EnsurePrivateAsync(
             workspace.WorkspaceId, contactId, Guid.Empty, null);
 
-        var records = await coordinator.ReadAsync(connection =>
-            connection.QueryAsync<UltimateManager.Infrastructure.Persistence.DynamicForms.Rows.EntityRecordRow>(
-                "SELECT * FROM EntityRecords WHERE WorkspaceId = ? AND ExternalEntityId = ? ORDER BY EntityType",
-                workspace.WorkspaceId, contactId));
-        Assert(result.WasCreated && result.RecordId != supplierRecordId,
-            "Un record Supplier ne doit pas être réutilisé comme fiche Client.");
-        Assert(records.Count == 2 && records.Any(record => record.Id == supplierRecordId && record.EntityType == "Supplier") &&
-               records.Any(record => record.Id == result.RecordId && record.EntityType == "Client"),
+        var supplierCount = await coordinator.ReadAsync(connection =>
+            connection.ExecuteScalarAsync<int>(
+                "SELECT COUNT(*) FROM EntityRecords WHERE Id = ? AND EntityType = 'Supplier' AND ExternalEntityId = ?",
+                supplierRecordId, contactId));
+        var clientCount = await coordinator.ReadAsync(connection =>
+            connection.ExecuteScalarAsync<int>(
+                "SELECT COUNT(*) FROM EntityRecords WHERE Id = ? AND EntityType = 'Client' AND ExternalEntityId = ?",
+                result.RecordId, contactId));
+        Assert(result.WasCreated && result.RecordId != supplierRecordId && supplierCount == 1 && clientCount == 1,
             "Le provisionnement doit conserver le Supplier et créer un record Client distinct.");
     });
 }
