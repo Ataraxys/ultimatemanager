@@ -1,0 +1,57 @@
+# Décisions et questions ouvertes — UltimateManager
+
+## Décisions établies
+
+- La cible est .NET MAUI .NET 10.
+- L'application reste local-first et utilisable offline.
+- Les identifiants métier sont des Guid.
+- Les données sont isolées par Workspace ; `Client.WorkspaceId` est déjà présent dans le modèle actuel.
+- Les valeurs des champs personnalisés sont séparées de la configuration de structure.
+- Le champ autonome « Coordonnées GPS » n'est plus proposé à la création : les coordonnées appartiennent au Value Object Adresse. `GeoPointValue` reste le type interne de `AddressValue.Location`; la prise en charge de `FieldType.GeoPoint` est conservée temporairement pour lire les anciennes fiches sans perte de données.
+- Un champ dynamique de type Adresse reste un Value Object fortement typé. L'interface expose une adresse complète et deux coordonnées distinctes.
+- Les templates et les fiches sont indépendants.
+- L'édition des données et l'édition de la structure sont deux responsabilités distinctes.
+- Chaque contact possède un template privé ; aucun template global n'est appliqué automatiquement.
+- OpenStreetMap est le fournisseur cartographique de départ préféré, derrière une abstraction remplaçable.
+- Aucune suppression automatique de donnée métier sans règle de conservation explicite.
+- La restauration SQLite et celle des fichiers doivent être coordonnées par une stratégie temporaire, réversible et journalisée.
+
+## Décision structurante — architecture et persistance
+
+UltimateManager adopte une Clean Architecture modulaire avec Ports & Adapters et DDD pragmatique. Les projets `UltimateManager.Domain`, `UltimateManager.Application` et `UltimateManager.Infrastructure` sont créés ; l'extraction des composants existants se fait progressivement.
+
+La persistance mobile cible est **local-first** :
+- mode LocalOnly : SQLite et fichiers locaux, sans compte ni serveur ;
+- mode ConnectedOfflineFirst : SQLite local reste disponible et une API authentifiée sert de frontière vers les données distantes ;
+- synchronisation différée via Outbox/ChangeLog, idempotence et résolution des conflits ;
+- le mobile ne se connecte pas directement aux bases SQL de production.
+
+Les contrats Application sont définis selon les capacités métier (repositories spécialisés, stockage de fichiers, contexte d'exécution), et ne doivent exposer ni `SQLiteConnection`, ni `DbContext`, ni `HttpClient`. Ne pas créer une abstraction générique de connexion qui prétendrait rendre SQL et HTTP interchangeables.
+
+La composition DI choisit les adaptateurs au démarrage. Les ViewModels et le Domain ne connaissent pas le fournisseur.
+
+## Clé Google Maps (Android)
+
+En local, copier `GoogleMaps.Local.props.example` en `GoogleMaps.Local.props` à la racine du projet, puis renseigner `GoogleMapsApiKey`. Le fichier réel est ignoré par Git. En CI, mapper le secret vers `GOOGLE_MAPS_API_KEY` uniquement pendant le build et ne pas l'écrire dans les journaux.
+
+Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cloud à l'API nécessaire, au nom de package Android et aux empreintes de certificats de signature, et appliquer des quotas. Toute clé déjà publiée doit être révoquée et remplacée.
+
+## État observé à ne pas confondre avec la cible
+
+- Le projet MAUI contient encore les Views, ViewModels, modèles SQLite et services.
+- `Client` est encore un modèle annoté SQLite utilisé directement par plusieurs couches.
+- Les services SQLite utilisent le coordinateur centralisé ; les migrations ne sont pas encore regroupées dans un runner versionné.
+- Le code cartographique enregistre actuellement Google comme fournisseur.
+- Les utilisateurs, groupes, permissions, API distante et synchronisation ne sont pas implémentés.
+- Les projets Domain/Application/Infrastructure existent, mais le code n'a pas encore été extrait.
+
+## Décisions à prendre plus tard
+
+- Frameworks de tests unitaires et d'intégration compatibles .NET 10.
+- Fournisseur d'identité et protocole d'authentification.
+- API serveur et technologie de persistance serveur.
+- Politique de conflits et règles de synchronisation offline.
+- Modèle exact de rôles et permissions.
+- Politique de partage des templates.
+- Stratégie de versionnement des structures dynamiques et de conservation des données.
+- Périmètre des fonctions cloud selon les offres commerciales.

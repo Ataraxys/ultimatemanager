@@ -1,0 +1,332 @@
+using SQLite;
+using UltimateManager.Application.Abstractions;
+using UltimateManager.Infrastructure.Persistence.DynamicForms.Rows;
+
+namespace UltimateManager.Infrastructure.Persistence;
+
+/// <summary>
+/// SQLite adapter for dynamic-form records. All persistence rows and workspace guards
+/// remain in Infrastructure; returned data is expressed through Application read models.
+/// </summary>
+public sealed class SqliteDynamicFormRecordRepository : IDynamicFormRecordRepository
+{
+    private readonly ISqliteDatabase _database;
+    private readonly IWorkspaceContext _workspaceContext;
+    private readonly IDynamicFormTemplateCatalog _templateCatalog;
+
+    public SqliteDynamicFormRecordRepository(
+        ISqliteDatabase database,
+        IWorkspaceContext workspaceContext,
+        IDynamicFormTemplateCatalog templateCatalog)
+    {
+        _database = database ?? throw new ArgumentNullException(nameof(database));
+        _workspaceContext = workspaceContext ?? throw new ArgumentNullException(nameof(workspaceContext));
+        _templateCatalog = templateCatalog ?? throw new ArgumentNullException(nameof(templateCatalog));
+    }
+
+    public async Task<DynamicFormRecord?> GetRecordForExternalEntityAsync(
+        Guid externalEntityId,
+        CancellationToken cancellationToken = default)
+    {
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+        var records = await _database.ReadAsync(connection => connection.Table<EntityRecordRow>()
+            .Where(item => item.WorkspaceId == workspaceId && item.ExternalEntityId == externalEntityId)
+            .OrderByDescending(item => item.UpdatedAt)
+            .ToListAsync(), cancellationToken);
+        if (records.Select(item => item.EntityType).Distinct(StringComparer.OrdinalIgnoreCase).Skip(1).Any())
+            throw new InvalidOperationException(
+                "Plusieurs types d'entités partagent cet identifiant. Le type d'entité doit être précisé.");
+        return records.Count == 0 ? null : await GetRecordAsync(records[0].Id, cancellationToken);
+    }
+
+    public async Task<DynamicFormRecord?> GetRecordForExternalEntityAsync(
+        Guid externalEntityId,
+        string entityType,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(entityType);
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+        var record = await _database.ReadAsync(connection => connection.Table<EntityRecordRow>()
+            .Where(item => item.WorkspaceId == workspaceId &&
+                item.ExternalEntityId == externalEntityId &&
+                item.EntityType == entityType)
+            .OrderByDescending(item => item.UpdatedAt)
+            .FirstOrDefaultAsync(), cancellationToken);
+        return record is null ? null : await GetRecordAsync(record.Id, cancellationToken);
+    }
+
+    public async Task SaveFieldValuesAsync(
+        Guid recordId,
+        IReadOnlyDictionary<Guid, string> values,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (values.Count == 0)
+            return;
+
+        var workspaceId = _workspaceContext.WorkspaceId;
+        await _database.ExecuteTransactionAsync(connection =>
+        {
+            var record = connection.Find<EntityRecordRow>(recordId);
+            if (record is null || record.WorkspaceId != workspaceId)
+                throw new InvalidOperationException("La fiche demandée n’existe pas dans cet espace de travail.");
+
+            foreach (var (fieldDefinitionId, valueJson) in values)
+            {
+                var field = connection.Find<FieldDefinitionRow>(fieldDefinitionId);
+                var block = field is null ? null : connection.Find<BlockDefinitionRow>(field.BlockDefinitionId);
+                var template = block is null ? null : connection.Find<EntityTemplateRow>(block.TemplateId);
+                if (template is null || template.WorkspaceId != workspaceId || template.Id != record.TemplateId)
+                    throw new InvalidOperationException("La fiche ou le champ demandé n’existe pas dans cet espace de travail.");
+                if (!string.Equals(template.EntityType, record.EntityType, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Le type d’entité de la fiche ne correspond pas au type du modèle associé.");
+
+                var value = connection.Table<FieldValueRow>()
+                    .Where(item => item.EntityRecordId == recordId && item.FieldDefinitionId == fieldDefinitionId)
+                    .FirstOrDefault();
+                var now = DateTime.UtcNow;
+                if (value is null)
+                {
+                    connection.Insert(new FieldValueRow
+                    {
+                        Id = Guid.NewGuid(),
+                        EntityRecordId = recordId,
+                        FieldDefinitionId = fieldDefinitionId,
+                        ValueJson = valueJson,
+                        UpdatedAt = now
+                    });
+                }
+                else
+                {
+                    var updated = connection.Execute(
+                        "UPDATE FieldValues SET ValueJson = ?, UpdatedAt = ? WHERE Id = ? AND EntityRecordId = ? AND FieldDefinitionId = ?",
+                        valueJson, now, value.Id, recordId, fieldDefinitionId);
+                    if (updated != 1)
+                        throw new InvalidOperationException("La mise à jour de la valeur du champ n’a modifié aucune ligne SQLite.");
+                }
+            }
+
+            record.UpdatedAt = DateTime.UtcNow;
+            connection.Update(record);
+        }, cancellationToken);
+    }
+
+    public async Task<DynamicFormRecord> CreateRecordAsync(
+        Guid templateId,
+        CancellationToken cancellationToken = default)
+    {
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        var template = await _templateCatalog.GetByIdAsync(templateId, cancellationToken)
+            ?? throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
+        var workspaceId = _workspaceContext.WorkspaceId;
+        var now = DateTime.UtcNow;
+        var record = new EntityRecordRow
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = workspaceId,
+            TemplateId = template.Id,
+            EntityType = template.EntityType,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        var blocks = template.Blocks.Select(block => new BlockInstanceRow
+        {
+            Id = Guid.NewGuid(),
+            EntityRecordId = record.Id,
+            BlockDefinitionId = block.Id,
+            Name = block.Name,
+            DisplayOrder = block.DisplayOrder
+        }).ToArray();
+
+        await _database.ExecuteTransactionAsync(connection =>
+        {
+            var currentTemplate = connection.Find<EntityTemplateRow>(templateId);
+            EnsureTemplate(currentTemplate, workspaceId);
+            connection.Insert(record);
+            foreach (var block in blocks)
+                connection.Insert(block);
+        }, cancellationToken);
+
+        return new DynamicFormRecord(record.Id, record.WorkspaceId, record.TemplateId,
+            record.ExternalEntityId, record.EntityType, record.CreatedAt, record.UpdatedAt,
+            blocks.Select(ToApplicationBlock).ToArray());
+    }
+
+    public async Task<DynamicFormRecord> GetOrCreateRecordAsync(
+        Guid externalEntityId,
+        Guid templateId,
+        CancellationToken cancellationToken = default)
+    {
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+        var recordId = Guid.Empty;
+
+        await _database.ExecuteTransactionAsync(connection =>
+        {
+            var template = connection.Find<EntityTemplateRow>(templateId);
+            EnsureTemplate(template, workspaceId);
+            var existing = connection.Table<EntityRecordRow>()
+                .Where(item => item.WorkspaceId == workspaceId &&
+                    item.ExternalEntityId == externalEntityId &&
+                    item.EntityType == template!.EntityType)
+                .OrderByDescending(item => item.UpdatedAt)
+                .FirstOrDefault();
+            if (existing is not null)
+            {
+                if (existing.TemplateId != templateId)
+                    throw new InvalidOperationException(
+                        "Cette fiche possède déjà des données associées à un autre modèle. " +
+                        "Le changement de modèle est bloqué tant qu'une migration qui conserve ces données n'est pas disponible.");
+                recordId = existing.Id;
+                return;
+            }
+            var now = DateTime.UtcNow;
+            var record = new EntityRecordRow
+            {
+                Id = Guid.NewGuid(),
+                WorkspaceId = workspaceId,
+                TemplateId = templateId,
+                ExternalEntityId = externalEntityId,
+                EntityType = template!.EntityType,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+            recordId = record.Id;
+            connection.Insert(record);
+
+            foreach (var definition in connection.Table<BlockDefinitionRow>()
+                .Where(item => item.TemplateId == templateId)
+                .OrderBy(item => item.DisplayOrder)
+                .ToList())
+            {
+                connection.Insert(new BlockInstanceRow
+                {
+                    Id = Guid.NewGuid(),
+                    EntityRecordId = record.Id,
+                    BlockDefinitionId = definition.Id,
+                    Name = definition.Name,
+                    DisplayOrder = definition.DisplayOrder
+                });
+            }
+        }, cancellationToken);
+
+        if (recordId == Guid.Empty)
+            throw new InvalidOperationException("La création de la fiche a échoué.");
+
+        return await GetRecordAsync(recordId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche dynamique existante est inaccessible.");
+    }
+
+    public async Task<DynamicFormRecord?> GetRecordAsync(
+        Guid recordId,
+        CancellationToken cancellationToken = default)
+    {
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+        var record = await _database.ReadAsync(
+            connection => connection.FindAsync<EntityRecordRow>(recordId), cancellationToken);
+        if (record is null || record.WorkspaceId != workspaceId)
+            return null;
+
+        await EnsureBlockInstancesAsync(record, workspaceId, cancellationToken);
+        return await _database.ReadAsync(async connection =>
+        {
+            var currentRecord = await connection.FindAsync<EntityRecordRow>(recordId);
+            if (currentRecord is null || currentRecord.WorkspaceId != workspaceId)
+                return null;
+
+            var allBlocks = await connection.Table<BlockInstanceRow>()
+                .Where(block => block.EntityRecordId == recordId)
+                .OrderBy(block => block.DisplayOrder)
+                .ToListAsync();
+            var definitions = await connection.Table<BlockDefinitionRow>()
+                .Where(definition => definition.TemplateId == currentRecord.TemplateId)
+                .ToListAsync();
+            var definitionIds = definitions.Select(definition => definition.Id).ToHashSet();
+            var blocks = allBlocks
+                .Where(block => definitionIds.Contains(block.BlockDefinitionId))
+                .GroupBy(block => block.BlockDefinitionId)
+                .Select(group => group.OrderBy(block => block.Id).First())
+                .OrderBy(block => block.DisplayOrder)
+                .ToList();
+            var values = await connection.Table<FieldValueRow>()
+                .Where(value => value.EntityRecordId == recordId)
+                .ToListAsync();
+
+            var resultBlocks = new List<DynamicFormRecordBlock>(blocks.Count);
+            foreach (var block in blocks)
+            {
+                var fields = await connection.Table<FieldDefinitionRow>()
+                    .Where(field => field.BlockDefinitionId == block.BlockDefinitionId)
+                    .ToListAsync();
+                var fieldIds = fields.Select(field => field.Id).ToHashSet();
+                resultBlocks.Add(new DynamicFormRecordBlock(
+                    block.Id,
+                    block.BlockDefinitionId,
+                    block.Name,
+                    block.DisplayOrder,
+                    values.Where(value => fieldIds.Contains(value.FieldDefinitionId))
+                        .Select(ToApplicationValue).ToArray()));
+            }
+
+            return new DynamicFormRecord(
+                currentRecord.Id, currentRecord.WorkspaceId, currentRecord.TemplateId,
+                currentRecord.ExternalEntityId, currentRecord.EntityType,
+                currentRecord.CreatedAt, currentRecord.UpdatedAt, resultBlocks);
+        }, cancellationToken);
+    }
+
+    private async Task EnsureBlockInstancesAsync(
+        EntityRecordRow record,
+        Guid workspaceId,
+        CancellationToken cancellationToken)
+    {
+        await _database.ExecuteTransactionAsync(connection =>
+        {
+            var currentRecord = connection.Find<EntityRecordRow>(record.Id);
+            if (currentRecord is null || currentRecord.WorkspaceId != workspaceId)
+                throw new InvalidOperationException("La fiche demandée n’existe pas dans cet espace de travail.");
+            var template = connection.Find<EntityTemplateRow>(currentRecord.TemplateId);
+            EnsureTemplate(template, workspaceId);
+            if (!string.Equals(template!.EntityType, currentRecord.EntityType, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Le type d’entité de la fiche ne correspond pas au type du modèle associé.");
+
+            var definitions = connection.Table<BlockDefinitionRow>()
+                .Where(definition => definition.TemplateId == currentRecord.TemplateId)
+                .OrderBy(definition => definition.DisplayOrder)
+                .ToList();
+            var existingIds = connection.Table<BlockInstanceRow>()
+                .Where(block => block.EntityRecordId == currentRecord.Id)
+                .ToList()
+                .Select(block => block.BlockDefinitionId)
+                .ToHashSet();
+            foreach (var definition in definitions.Where(definition => !existingIds.Contains(definition.Id)))
+            {
+                connection.Insert(new BlockInstanceRow
+                {
+                    Id = Guid.NewGuid(),
+                    EntityRecordId = currentRecord.Id,
+                    BlockDefinitionId = definition.Id,
+                    Name = definition.Name,
+                    DisplayOrder = definition.DisplayOrder
+                });
+            }
+        }, cancellationToken);
+    }
+
+    private static void EnsureTemplate(EntityTemplateRow? template, Guid workspaceId)
+    {
+        if (template is null || template.WorkspaceId != workspaceId)
+            throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
+    }
+
+    private static DynamicFormRecordBlock ToApplicationBlock(BlockInstanceRow block) =>
+        new(block.Id, block.BlockDefinitionId, block.Name, block.DisplayOrder, []);
+
+    private static DynamicFormRecordFieldValue ToApplicationValue(FieldValueRow value) =>
+        new(value.Id, value.FieldDefinitionId, value.ValueJson, value.UpdatedAt);
+}

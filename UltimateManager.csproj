@@ -1,0 +1,91 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<Import Project="GoogleMaps.Local.props" Condition="Exists('GoogleMaps.Local.props')" />
+
+	<PropertyGroup>
+		<TargetFrameworks>net10.0-android</TargetFrameworks>
+		<TargetFrameworks Condition="!$([MSBuild]::IsOSPlatform('linux'))">$(TargetFrameworks);net10.0-ios;net10.0-maccatalyst</TargetFrameworks>
+		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-windows10.0.19041.0</TargetFrameworks>
+		<OutputType>Exe</OutputType>
+		<RootNamespace>UltimateManager</RootNamespace>
+		<UseMaui>true</UseMaui>
+		<UseMaterial3>true</UseMaterial3>
+		<SingleProject>true</SingleProject>
+		<PublishRootPath Condition="'$(PublishRootPath)' == ''">D:\Android\Build\publish</PublishRootPath>
+		<PublishDir>$(PublishRootPath)\$(MSBuildProjectName)\$(Configuration)\$(TargetFramework)\$(RuntimeIdentifier)\</PublishDir>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<MauiXamlInflator>SourceGen</MauiXamlInflator>
+		<ApplicationTitle>UltimateManager</ApplicationTitle>
+		<ApplicationId>com.companyname.ultimatemanager</ApplicationId>
+		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+		<ApplicationVersion>1</ApplicationVersion>
+		<WindowsPackageType>None</WindowsPackageType>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">15.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">23.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
+		<TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
+		<GoogleMapsApiKey Condition="'$(GoogleMapsApiKey)' == ''">$(GOOGLE_MAPS_API_KEY)</GoogleMapsApiKey>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#176B57" />
+		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />
+		<MauiImage Include="Resources\Images\*" />
+		<MauiImage Update="Resources\Images\dotnet_bot.png" Resize="True" BaseSize="300,185" />
+		<MauiFont Include="Resources\Fonts\*" />
+		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Include=".github\copilot-instructions.md" />
+		<None Include="Tests\SQLiteCoordinatorHarness\SQLiteCoordinatorHarness.csproj" />
+		<Compile Remove="Tests\**\*.cs" />
+		<None Remove="Tests\**\*" />
+		<Compile Include="Tests\SQLiteCoordinatorHarness\ClientBackupStub.cs" />
+		<!-- Source files in src are compiled by their own projects, not by the MAUI host. -->
+		<Compile Remove="src\**\*.cs" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Using Include="UltimateManager.Domain.ValueObjects" />
+		<Using Include="UltimateManager.Domain.Enums" />
+		<Using Include="UltimateManager.Application.Abstractions" />
+		<Using Include="UltimateManager.Infrastructure.Persistence" />
+		<ProjectReference Include="src\UltimateManager.Domain\UltimateManager.Domain.csproj" />
+		<ProjectReference Include="src\UltimateManager.Application\UltimateManager.Application.csproj" />
+		<ProjectReference Include="src\UltimateManager.Infrastructure\UltimateManager.Infrastructure.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+		<PackageReference Include="Microsoft.Maui.Controls.Maps" Version="$(MauiVersion)" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
+		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+		<PackageReference Include="sqlite-net-pcl" Version="1.11.285" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<MauiXaml Update="Views\ClientEditPage.xaml" Inflator="SourceGen" />
+		<MauiXaml Update="Views\ContactImportPage.xaml" Inflator="SourceGen" />
+		<MauiXaml Update="Views\TemplateEditorPage.xaml">
+			<Generator>MSBuild:Compile</Generator>
+		</MauiXaml>
+		<MauiXaml Update="Views\TemplatesPage.xaml">
+			<Generator>MSBuild:Compile</Generator>
+		</MauiXaml>
+	</ItemGroup>
+
+	<Target Name="GenerateGoogleMapsApiKeyResource" BeforeTargets="PrepareForBuild" Condition="'$(TargetFramework)' == 'net10.0-android'">
+		<PropertyGroup>
+			<_GoogleMapsApiKeyResource>$(IntermediateOutputPath)Platforms\Android\Resources\values\google_maps.xml</_GoogleMapsApiKeyResource>
+		</PropertyGroup>
+		<MakeDir Directories="$(IntermediateOutputPath)Platforms\Android\Resources\values" />
+		<WriteLinesToFile File="$(_GoogleMapsApiKeyResource)" Lines="&lt;resources&gt;&lt;string name=&quot;google_maps_api_key&quot; translatable=&quot;false&quot;&gt;$(GoogleMapsApiKey)&lt;/string&gt;&lt;/resources&gt;" Overwrite="true" Encoding="UTF-8" />
+		<ItemGroup>
+			<AndroidResource Include="$(_GoogleMapsApiKeyResource)" />
+		</ItemGroup>
+	</Target>
+
+</Project>

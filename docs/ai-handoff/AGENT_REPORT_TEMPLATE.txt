@@ -1,0 +1,72 @@
+RAPPORT AGENT — [MISSION / CORRECTION / AUDIT]
+
+1. STATUT
+- Statut : DONE / PARTIAL / BLOCKED
+- Résumé :
+- Décision ou approbation requise :
+
+2. OBJECTIF ET PÉRIMÈTRE
+- Demande :
+- Objectif :
+- Périmètre autorisé :
+- Périmètre interdit :
+- Écarts par rapport à la demande :
+
+3. DIAGNOSTIC ET CONSTAT
+- Faits observés dans le dépôt :
+- Cause racine / diagnostic :
+- Déductions techniques :
+- Hypothèses non vérifiées :
+
+4. MODIFICATIONS
+- Fichiers créés :
+- Fichiers modifiés :
+- Fichiers supprimés :
+- Description précise des changements :
+- Fichiers importants inspectés mais non modifiés :
+
+5. DÉCISIONS TECHNIQUES
+- Décisions :
+- Justifications :
+- Alternatives écartées :
+- Compatibilité avec l'architecture et les décisions existantes :
+
+6. TESTS ET VÉRIFICATIONS
+Pour chaque contrôle, indiquer PASS / FAIL / BLOCKED / NOT RUN.
+- Test ou commande :
+- Environnement / configuration :
+- Résultat :
+- Preuve / sortie pertinente :
+- Raison si non exécuté ou bloqué :
+
+7. BUILD
+- Commande exacte :
+- Résultat : PASS / FAIL / BLOCKED / NOT RUN
+- Warnings / erreurs :
+- Preuve / sortie pertinente :
+
+8. RISQUES ET IMPACTS
+- Régressions potentielles :
+- Intégrité des données / impact SQLite :
+- Schéma / migration / sauvegarde :
+- Sécurité / confidentialité :
+- Gravité et probabilité :
+- Atténuations ou tests :
+
+9. LIMITES ET POINTS NON TRAITÉS
+- Travail volontairement non réalisé :
+- Problèmes restants :
+- Décisions requises :
+- Hypothèses non vérifiées :
+
+10. PROCHAINE RECOMMANDATION
+- Étape recommandée :
+- Prérequis :
+- Approbation explicite requise :
+
+IMPORTANT
+- Le rapport est une preuve, pas une approbation automatique.
+- Ne jamais prétendre qu'une commande, un test ou un build a réussi sans l'avoir réellement exécuté et vérifié.
+- Distinguer clairement PASS, FAIL, BLOCKED et NOT RUN.
+- Ne jamais inclure secrets, identifiants, données personnelles/client ou contenu de base de données réelle.
+- L'utilisateur décide s'il souhaite enregistrer ce compte rendu dans le dépôt et réalise seul toute opération Git.

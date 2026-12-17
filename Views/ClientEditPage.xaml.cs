@@ -1,0 +1,427 @@
+using Microsoft.Extensions.DependencyInjection;
+using UltimateManager.Models;
+using UltimateManager.Models.DynamicForms;
+using UltimateManager.ViewModels;
+
+namespace UltimateManager.Views;
+
+public partial class ClientEditPage : ContentPage, IQueryAttributable
+{
+    private readonly ClientEditViewModel _viewModel;
+    private bool _hasClientQuery;
+
+    public ClientEditPage()
+    {
+        InitializeComponent();
+        _viewModel = App.Services.GetRequiredService<ClientEditViewModel>();
+        BindingContext = _viewModel;
+        _viewModel.Load(null);
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        if (!_hasClientQuery && !_viewModel.IsTemplateSelectionLoaded)
+        {
+            await _viewModel.LoadTemplateSelectionAsync(Guid.Empty);
+        }
+    }
+
+    public async void ApplyQueryAttributes(IDictionary<string, object> query)
+    {
+        try
+        {
+            _hasClientQuery = false;
+            if (!query.TryGetValue("id", out var value) || !Guid.TryParse(value?.ToString(), out var id))
+            {
+                _viewModel.Load(null);
+                return;
+            }
+
+            _hasClientQuery = true;
+            var modeValue = query.TryGetValue("mode", out var mode) ? mode?.ToString() : "content";
+            var structureEditing = string.Equals(modeValue, "structure", StringComparison.OrdinalIgnoreCase);
+            if (!structureEditing && !string.Equals(modeValue, "content", StringComparison.OrdinalIgnoreCase))
+            {
+                await Shell.Current.GoToAsync("..");
+                return;
+            }
+
+            var clientService = App.Services.GetRequiredService<Services.IClientService>();
+            var client = await clientService.GetByIdAsync(id);
+            _viewModel.Load(client, structureEditing);
+            await _viewModel.LoadTemplateSelectionAsync(id);
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Chargement impossible", exception.Message, "OK");
+        }
+    }
+
+    private async void OnTemplateChanged(object? sender, EventArgs e)
+    {
+        if (sender is Picker { SelectedItem: EntityTemplate template })
+        {
+            await _viewModel.SelectTemplateAsync(template);
+        }
+    }
+
+    private async void OnAddBlockClicked(object? sender, EventArgs e)
+    {
+        var action = await DisplayActionSheetAsync(
+            "Ajouter un bloc",
+            "Annuler",
+            null,
+            "Créer de zéro",
+            "Depuis un modèle");
+
+        if (action == "Créer de zéro")
+        {
+            var name = await DisplayPromptAsync("Nouveau bloc", "Nom du bloc", "Ajouter", "Annuler");
+            if (!string.IsNullOrWhiteSpace(name))
+                await _viewModel.AddBlockAsync(name);
+            return;
+        }
+
+        if (action != "Depuis un modèle") return;
+
+        var templates = await _viewModel.GetBlockTemplatesAsync();
+        if (templates.Count == 0)
+        {
+            await DisplayAlertAsync("Aucun modèle de bloc", "Créez d’abord un modèle depuis le bouton « Modèle » d’un bloc existant.", "OK");
+            return;
+        }
+
+        var choices = templates.Select((template, index) => new
+        {
+            Label = $"{template.Template.Name} — {template.Template.BlockName} ({index + 1})",
+            Template = template
+        }).ToList();
+        var selected = await DisplayActionSheetAsync(
+            "Choisir un modèle de bloc",
+            "Annuler",
+            null,
+            choices.Select(choice => choice.Label).ToArray());
+        var choice = choices.FirstOrDefault(item => item.Label == selected);
+        if (choice is not null)
+            await _viewModel.AddBlockFromTemplateAsync(choice.Template.Template.Id);
+    }
+
+    private async void OnSaveBlockAsTemplateClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: DynamicRecordBlockItem block }) return;
+
+        var name = await DisplayPromptAsync(
+            "Enregistrer le modèle de bloc",
+            "Nom du modèle réutilisable",
+            "Enregistrer",
+            "Annuler",
+            block.Name);
+        if (string.IsNullOrWhiteSpace(name)) return;
+
+        try
+        {
+            await _viewModel.SaveBlockAsTemplateAsync(block, name.Trim());
+            await DisplayAlertAsync("Modèle enregistré", "Ce bloc est maintenant disponible dans « Depuis un modèle ».", "OK");
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Enregistrement impossible", exception.Message, "OK");
+        }
+    }
+
+    private async void OnDeleteBlockClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: DynamicRecordBlockItem block } ||
+            !await DisplayAlertAsync("Supprimer le bloc", $"Supprimer « {block.Name} » ?", "Supprimer", "Annuler"))
+        {
+            return;
+        }
+
+        await _viewModel.DeleteBlockAsync(block);
+    }
+
+    private async void OnSaveStructureAsTemplateClicked(object? sender, EventArgs e)
+    {
+        var name = await DisplayPromptAsync(
+            "Sauvegarder comme modèle",
+            "Nom du modèle réutilisable",
+            "Sauvegarder",
+            "Annuler",
+            $"Fiche de {_viewModel.Identity}".Trim());
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
+
+        try
+        {
+            await _viewModel.SaveCurrentStructureAsTemplateAsync(name.Trim());
+            await DisplayAlertAsync("Modèle sauvegardé", "Il est maintenant disponible lors de la création d’un autre contact.", "OK");
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Sauvegarde impossible", exception.Message, "OK");
+        }
+    }
+
+    private async void OnMoveBlockUpClicked(object? sender, EventArgs e) => await MoveBlockAsync(sender, -1);
+
+    private async void OnMoveBlockDownClicked(object? sender, EventArgs e) => await MoveBlockAsync(sender, 1);
+
+    private async Task MoveBlockAsync(object? sender, int offset)
+    {
+        if (sender is Button { BindingContext: DynamicRecordBlockItem block })
+        {
+            await _viewModel.MoveBlockAsync(block, offset);
+        }
+    }
+
+    private async void OnAddFieldClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: DynamicRecordBlockItem block })
+        {
+            return;
+        }
+
+        var fieldTypes = new Dictionary<string, FieldType>
+        {
+            ["Texte court"] = FieldType.ShortText,
+            ["Texte long"] = FieldType.LongText,
+            ["Nombre"] = FieldType.Number,
+            ["Date"] = FieldType.Date,
+            ["Téléphone"] = FieldType.Phone,
+            ["Adresse"] = FieldType.Address,
+            ["Coordonnées GPS"] = FieldType.GeoPoint,
+            ["Email"] = FieldType.Email,
+            ["URL"] = FieldType.Url,
+            ["Case à cocher"] = FieldType.Checkbox,
+            ["Liste déroulante"] = FieldType.Dropdown,
+            ["Commentaire"] = FieldType.Comment,
+            ["Document"] = FieldType.Document,
+            ["Agenda / rendez-vous"] = FieldType.Meetings
+        };
+        var selectedType = await DisplayActionSheetAsync("Type de l’objet", "Annuler", null, fieldTypes.Keys.ToArray());
+        if (selectedType is null || !fieldTypes.TryGetValue(selectedType, out var fieldType))
+        {
+            return;
+        }
+
+        var label = await DisplayPromptAsync("Libellé de l’objet", "Libellé facultatif", "Ajouter", "Annuler");
+        if (label is not null)
+        {
+            await _viewModel.AddFieldAsync(block, fieldType, label);
+        }
+    }
+
+    private async void OnFieldOptionsUnfocused(object? sender, FocusEventArgs e)
+    {
+        if (sender is not Entry { BindingContext: DynamicRecordFieldItem field }) return;
+        try
+        {
+            await _viewModel.UpdateFieldOptionsAsync(field, field.OptionsText);
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Options invalides", exception.Message, "OK");
+        }
+    }
+
+    private async void OnDeleteFieldClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
+        {
+            return;
+        }
+
+        var block = _viewModel.FindBlock(field);
+        if (block is null || !await DisplayAlertAsync("Supprimer l’objet", $"Supprimer « {field.Label} » ?", "Supprimer", "Annuler"))
+        {
+            return;
+        }
+
+        await _viewModel.DeleteFieldAsync(block, field);
+    }
+
+    private async void OnMoveFieldUpClicked(object? sender, EventArgs e) => await MoveFieldAsync(sender, -1);
+
+    private async void OnMoveFieldDownClicked(object? sender, EventArgs e) => await MoveFieldAsync(sender, 1);
+
+    private async Task MoveFieldAsync(object? sender, int offset)
+    {
+        if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
+        {
+            return;
+        }
+
+        var block = _viewModel.FindBlock(field);
+        if (block is not null)
+        {
+            await _viewModel.MoveFieldAsync(block, field, offset);
+        }
+    }
+
+    private async void OnCallDynamicFieldClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: DynamicRecordFieldItem field })
+            await _viewModel.CallDynamicFieldAsync(field);
+    }
+
+    private async void OnOpenDynamicFieldClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: DynamicRecordFieldItem field })
+            await _viewModel.OpenExternalFieldAsync(field);
+    }
+
+    private async void OnPickLocationClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: DynamicRecordFieldItem field })
+        {
+            await _viewModel.PickDynamicLocationAsync(field);
+        }
+    }
+
+    private async void OnOpenMapClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: DynamicRecordFieldItem field })
+        {
+            await _viewModel.OpenDynamicMapAsync(field);
+        }
+    }
+
+    private async void OnOpenDocumentClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: DynamicRecordFieldItem field } ||
+            string.IsNullOrWhiteSpace(field.DocumentPath)) return;
+        try
+        {
+            await Launcher.Default.OpenAsync(new OpenFileRequest("Ouvrir le document", new ReadOnlyFile(field.DocumentPath)));
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Ouverture impossible", exception.Message, "OK");
+        }
+    }
+
+    private async void OnPickDocumentClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
+        {
+            return;
+        }
+
+        var file = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Sélectionner un document" });
+        if (file is null)
+        {
+            return;
+        }
+
+        var documentsDirectory = Path.Combine(FileSystem.AppDataDirectory, "documents");
+        Directory.CreateDirectory(documentsDirectory);
+        var destination = Path.Combine(documentsDirectory, $"{Guid.NewGuid()}_{file.FileName}");
+        await using var source = await file.OpenReadAsync();
+        await using var target = File.Create(destination);
+        await source.CopyToAsync(target);
+        field.DocumentPath = destination;
+    }
+
+    private async void OnAddMeetingClicked(object? sender, EventArgs e) =>
+        await OpenMeetingEditorAsync(null);
+
+    private async void OnMeetingClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: UltimateManager.Models.Meeting meeting })
+            await OpenMeetingEditorAsync(meeting.Id);
+    }
+
+    private async Task OpenMeetingEditorAsync(Guid? meetingId)
+    {
+        if (_viewModel.IsNewClient)
+        {
+            await DisplayAlertAsync("Contact non enregistré", "Enregistrez d’abord le contact avant de lui ajouter un rendez-vous.", "OK");
+            return;
+        }
+
+        try
+        {
+            var viewModel = App.Services.GetRequiredService<MeetingEditorViewModel>();
+            var page = new MeetingEditorPage(viewModel, () => _viewModel.RefreshMeetingsAsync());
+            await viewModel.LoadAsync(meetingId, _viewModel.ClientId);
+            await Navigation.PushModalAsync(new NavigationPage(page));
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Rendez-vous indisponible", exception.Message, "OK");
+        }
+    }
+
+    private async void OnSaveClicked(object? sender, EventArgs e)
+    {
+        var isNewClient = !_viewModel.IsEditing;
+        try
+        {
+            if (!_viewModel.ValidateForSave())
+            {
+                await DisplayAlertAsync("Vérifier les champs", "Vérifiez l’identité et les coordonnées avant d’enregistrer.", "OK");
+                return;
+            }
+
+            if (isNewClient)
+            {
+                if (!await _viewModel.SaveAsync())
+                {
+                    await DisplayAlertAsync("Enregistrement impossible", "La fiche client n’a pas pu être enregistrée.", "OK");
+                    return;
+                }
+            }
+
+            else
+            {
+                await _viewModel.SaveStructureAsync();
+                if (!await _viewModel.SaveDynamicAsync())
+                {
+                    await DisplayAlertAsync("Enregistrement impossible", "Les valeurs de la fiche n’ont pas pu être enregistrées.", "OK");
+                    return;
+                }
+
+                if (!await _viewModel.SaveAsync())
+                {
+                    await DisplayAlertAsync("Vérifier les champs", "Vérifiez l’identité et les coordonnées avant d’enregistrer.", "OK");
+                    return;
+                }
+            }
+
+            await App.Services.GetRequiredService<Services.IAutomaticBackupService>().SaveAfterChangeAsync();
+
+            if (isNewClient)
+            {
+                await DisplayAlertAsync(
+                    "Sauvegarde recommandée",
+                    "Une sauvegarde de vos clients a été créée. Utilisez l’action « Sauvegarder » et placez ce fichier sur un drive si possible pour ne pas le perdre.",
+                    "Compris");
+            }
+
+            await Shell.Current.GoToAsync(isNewClient ? $"../ClientDetailsPage?id={_viewModel.ClientId}" : "..");
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Enregistrement impossible", exception.Message, "OK");
+        }
+    }
+
+    private async void OnCancelClicked(object? sender, EventArgs e)
+    {
+        if (_viewModel.IsStructureEditing && !await DisplayAlertAsync(
+                "Quitter l’édition de structure",
+                "Les changements de blocs et de champs sont appliqués au fur et à mesure. Les valeurs non enregistrées seront abandonnées. Continuer ?",
+                "Quitter",
+                "Rester"))
+        {
+            return;
+        }
+
+        _viewModel.CancelDraft();
+        await Shell.Current.GoToAsync("..");
+    }
+
+}

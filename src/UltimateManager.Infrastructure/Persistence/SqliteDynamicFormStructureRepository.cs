@@ -1,0 +1,325 @@
+using SQLite;
+using UltimateManager.Application.Abstractions;
+using UltimateManager.Domain.Enums;
+using UltimateManager.Infrastructure.Persistence.DynamicForms.Rows;
+
+namespace UltimateManager.Infrastructure.Persistence;
+
+/// <summary>
+/// SQLite implementation of dynamic-form structure mutations.
+/// Workspace checks, protected-template rules and dependent-row cleanup live here.
+/// </summary>
+public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructureRepository
+{
+    private readonly ISqliteDatabase _database;
+    private readonly IWorkspaceContext _workspaceContext;
+
+    public SqliteDynamicFormStructureRepository(ISqliteDatabase database, IWorkspaceContext workspaceContext)
+    {
+        _database = database ?? throw new ArgumentNullException(nameof(database));
+        _workspaceContext = workspaceContext ?? throw new ArgumentNullException(nameof(workspaceContext));
+    }
+
+    public async Task<DynamicFormStructureBlock> AddBlockAsync(Guid templateId, string name, CancellationToken cancellationToken = default)
+    {
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+        var template = await _database.ReadAsync(connection => connection.FindAsync<EntityTemplateRow>(templateId), cancellationToken);
+        EnsureEditableTemplate(template, workspaceId);
+
+        var block = new BlockDefinitionRow
+        {
+            Id = Guid.NewGuid(),
+            TemplateId = templateId,
+            Name = name?.Trim() ?? string.Empty
+        };
+
+        await _database.ExecuteTransactionAsync(transaction =>
+        {
+            EnsureEditableTemplate(transaction.Find<EntityTemplateRow>(templateId), workspaceId);
+            block.DisplayOrder = transaction.Table<BlockDefinitionRow>().Where(item => item.TemplateId == templateId).Count();
+            transaction.Insert(block);
+            TouchTemplate(transaction, templateId, workspaceId);
+        }, cancellationToken);
+
+        return new DynamicFormStructureBlock(block.Id, block.TemplateId, block.Name, block.DisplayOrder);
+    }
+
+    public async Task<DynamicFormStructureField> AddFieldAsync(Guid blockId, string label, FieldType fieldType, CancellationToken cancellationToken = default)
+    {
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+        var block = await _database.ReadAsync(connection => connection.FindAsync<BlockDefinitionRow>(blockId), cancellationToken);
+        var template = block is null ? null : await _database.ReadAsync(
+            connection => connection.FindAsync<EntityTemplateRow>(block.TemplateId), cancellationToken);
+        EnsureEditableTemplate(template, workspaceId);
+        if (block is null)
+            throw new InvalidOperationException("Le bloc demandé n’existe pas dans cet espace de travail.");
+
+        var field = new FieldDefinitionRow
+        {
+            Id = Guid.NewGuid(),
+            BlockDefinitionId = block.Id,
+            Label = label?.Trim() ?? string.Empty,
+            FieldType = (int)fieldType,
+            OptionsJson = "[]"
+        };
+
+        await _database.ExecuteTransactionAsync(transaction =>
+        {
+            var currentBlock = transaction.Find<BlockDefinitionRow>(blockId);
+            var currentTemplate = currentBlock is null ? null : transaction.Find<EntityTemplateRow>(currentBlock.TemplateId);
+            EnsureEditableTemplate(currentTemplate, workspaceId);
+            if (currentBlock is null)
+                throw new InvalidOperationException("Le bloc demandé n’existe pas dans cet espace de travail.");
+            field.DisplayOrder = transaction.Table<FieldDefinitionRow>()
+                .Where(item => item.BlockDefinitionId == blockId).Count();
+            transaction.Insert(field);
+            TouchTemplate(transaction, currentTemplate!.Id, workspaceId);
+        }, cancellationToken);
+
+        return ToApplicationField(field);
+    }
+
+    public async Task UpdateBlockAsync(Guid blockId, string name, int displayOrder, CancellationToken cancellationToken = default)
+    {
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+        await _database.ExecuteTransactionAsync(transaction =>
+        {
+            var block = GetEditableBlock(transaction, blockId, workspaceId);
+            block.Name = name?.Trim() ?? string.Empty;
+            block.DisplayOrder = displayOrder;
+            transaction.Update(block);
+            TouchTemplate(transaction, block.TemplateId, workspaceId);
+        }, cancellationToken);
+    }
+
+    public async Task UpdateFieldAsync(Guid fieldId, string label, FieldType fieldType, int displayOrder, string optionsJson, CancellationToken cancellationToken = default)
+    {
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+        await _database.ExecuteTransactionAsync(transaction =>
+        {
+            var field = transaction.Find<FieldDefinitionRow>(fieldId)
+                ?? throw new InvalidOperationException("Le champ demandé n’existe pas dans cet espace de travail.");
+            var block = GetEditableBlock(transaction, field.BlockDefinitionId, workspaceId);
+            var oldType = (FieldType)field.FieldType;
+            if (oldType != fieldType)
+            {
+                // A malformed legacy reference must not let one Workspace rewrite another Workspace's values.
+                var values = transaction.Query<FieldValueRow>(
+                    "SELECT * FROM FieldValues WHERE FieldDefinitionId = ? " +
+                    "AND EntityRecordId IN (SELECT Id FROM EntityRecords WHERE TemplateId = ? AND WorkspaceId = ?)",
+                    field.Id, block.TemplateId, workspaceId);
+                foreach (var value in values)
+                {
+                    value.ValueJson = DynamicFormFieldValueConverter.Convert(oldType, fieldType, value.ValueJson);
+                    value.UpdatedAt = DateTime.UtcNow;
+                    transaction.Update(value);
+                }
+            }
+
+            field.Label = label?.Trim() ?? string.Empty;
+            field.FieldType = (int)fieldType;
+            field.DisplayOrder = displayOrder;
+            field.OptionsJson = optionsJson ?? "[]";
+            transaction.Update(field);
+            TouchTemplate(transaction, block.TemplateId, workspaceId);
+        }, cancellationToken);
+    }
+
+    public async Task DeleteBlockAsync(Guid blockId, CancellationToken cancellationToken = default)
+    {
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+        await _database.ExecuteTransactionAsync(transaction =>
+        {
+            var block = GetEditableBlock(transaction, blockId, workspaceId);
+            EnsureTemplateHasAtMostOneRecord(transaction, block.TemplateId, workspaceId);
+            EnsureNoForeignWorkspaceReferencesToBlock(transaction, block.Id, workspaceId);
+            transaction.Execute(
+                "DELETE FROM FieldValues WHERE EntityRecordId IN " +
+                "(SELECT Id FROM EntityRecords WHERE TemplateId = ? AND WorkspaceId = ?) " +
+                "AND FieldDefinitionId IN (SELECT Id FROM FieldDefinitions WHERE BlockDefinitionId = ?)",
+                block.TemplateId, workspaceId, block.Id);
+            transaction.Execute(
+                "DELETE FROM BlockInstances WHERE BlockDefinitionId = ? " +
+                "AND EntityRecordId IN (SELECT Id FROM EntityRecords WHERE TemplateId = ? AND WorkspaceId = ?)",
+                block.Id, block.TemplateId, workspaceId);
+            transaction.Execute("DELETE FROM FieldDefinitions WHERE BlockDefinitionId = ?", block.Id);
+            transaction.Delete(block);
+            NormalizeBlockOrder(transaction, block.TemplateId);
+            TouchTemplate(transaction, block.TemplateId, workspaceId);
+        }, cancellationToken);
+    }
+
+    public async Task DeleteFieldAsync(Guid fieldId, CancellationToken cancellationToken = default)
+    {
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+        await _database.ExecuteTransactionAsync(transaction =>
+        {
+            var field = transaction.Find<FieldDefinitionRow>(fieldId)
+                ?? throw new InvalidOperationException("Le champ demandé n’existe pas dans cet espace de travail.");
+            var block = GetEditableBlock(transaction, field.BlockDefinitionId, workspaceId);
+            EnsureTemplateHasAtMostOneRecord(transaction, block.TemplateId, workspaceId);
+            EnsureNoForeignWorkspaceReferencesToField(transaction, field.Id, workspaceId);
+            transaction.Execute(
+                "DELETE FROM FieldValues WHERE FieldDefinitionId = ? " +
+                "AND EntityRecordId IN (SELECT Id FROM EntityRecords WHERE TemplateId = ? AND WorkspaceId = ?)",
+                field.Id, block.TemplateId, workspaceId);
+            transaction.Delete(field);
+            NormalizeFieldOrder(transaction, block.Id);
+            TouchTemplate(transaction, block.TemplateId, workspaceId);
+        }, cancellationToken);
+    }
+
+    public async Task MoveBlockAsync(Guid templateId, Guid blockId, int offset, CancellationToken cancellationToken = default)
+    {
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+        await _database.ExecuteTransactionAsync(transaction =>
+        {
+            EnsureEditableTemplate(transaction.Find<EntityTemplateRow>(templateId), workspaceId);
+            var blocks = transaction.Table<BlockDefinitionRow>().Where(item => item.TemplateId == templateId)
+                .OrderBy(item => item.DisplayOrder).ToList();
+            MoveItem(blocks, item => item.Id == blockId, offset);
+            for (var index = 0; index < blocks.Count; index++)
+            {
+                blocks[index].DisplayOrder = index;
+                transaction.Update(blocks[index]);
+            }
+            TouchTemplate(transaction, templateId, workspaceId);
+        }, cancellationToken);
+    }
+
+    public async Task MoveFieldAsync(Guid blockId, Guid fieldId, int offset, CancellationToken cancellationToken = default)
+    {
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+        await _database.ExecuteTransactionAsync(transaction =>
+        {
+            var block = GetEditableBlock(transaction, blockId, workspaceId);
+            var fields = transaction.Table<FieldDefinitionRow>().Where(item => item.BlockDefinitionId == blockId)
+                .OrderBy(item => item.DisplayOrder).ToList();
+            MoveItem(fields, item => item.Id == fieldId, offset);
+            for (var index = 0; index < fields.Count; index++)
+            {
+                fields[index].DisplayOrder = index;
+                transaction.Update(fields[index]);
+            }
+            TouchTemplate(transaction, block.TemplateId, workspaceId);
+        }, cancellationToken);
+    }
+
+    private static DynamicFormStructureField ToApplicationField(FieldDefinitionRow field) =>
+        new(field.Id, field.BlockDefinitionId, field.Label, (FieldType)field.FieldType, field.DisplayOrder, field.OptionsJson);
+
+    private static void EnsureEditableTemplate(EntityTemplateRow? template, Guid workspaceId)
+    {
+        if (template is null || template.WorkspaceId != workspaceId)
+            throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
+        if (template.IsSystem)
+            throw new InvalidOperationException("Un modèle intégré ne peut pas être modifié.");
+    }
+
+    private static BlockDefinitionRow GetEditableBlock(SQLiteConnection transaction, Guid blockId, Guid workspaceId)
+    {
+        var block = transaction.Find<BlockDefinitionRow>(blockId)
+            ?? throw new InvalidOperationException("Le bloc demandé n’existe pas dans cet espace de travail.");
+        EnsureEditableTemplate(transaction.Find<EntityTemplateRow>(block.TemplateId), workspaceId);
+        return block;
+    }
+
+    private static void EnsureTemplateHasAtMostOneRecord(SQLiteConnection transaction, Guid templateId, Guid workspaceId)
+    {
+        var records = transaction.Table<EntityRecordRow>().Where(record => record.TemplateId == templateId).ToList();
+        if (records.Count > 1 || records.Any(record => record.WorkspaceId != workspaceId))
+            throw new InvalidOperationException(
+                "La structure est utilisée par plusieurs fiches. Clonez le template avant de supprimer des blocs ou champs.");
+    }
+
+    private static void EnsureNoForeignWorkspaceReferencesToBlock(
+        SQLiteConnection transaction,
+        Guid blockId,
+        Guid workspaceId)
+    {
+        var foreignInstances = transaction.ExecuteScalar<int>(
+            "SELECT COUNT(*) FROM BlockInstances bi " +
+            "INNER JOIN EntityRecords er ON er.Id = bi.EntityRecordId " +
+            "WHERE bi.BlockDefinitionId = ? AND er.WorkspaceId <> ?",
+            blockId, workspaceId);
+        var foreignValues = transaction.ExecuteScalar<int>(
+            "SELECT COUNT(*) FROM FieldValues fv " +
+            "INNER JOIN EntityRecords er ON er.Id = fv.EntityRecordId " +
+            "INNER JOIN FieldDefinitions fd ON fd.Id = fv.FieldDefinitionId " +
+            "WHERE fd.BlockDefinitionId = ? AND er.WorkspaceId <> ?",
+            blockId, workspaceId);
+        if (foreignInstances > 0 || foreignValues > 0)
+            throw new InvalidOperationException(
+                "Le bloc est référencé par des données d’un autre espace de travail. La suppression est refusée.");
+    }
+
+    private static void EnsureNoForeignWorkspaceReferencesToField(
+        SQLiteConnection transaction,
+        Guid fieldId,
+        Guid workspaceId)
+    {
+        var foreignValues = transaction.ExecuteScalar<int>(
+            "SELECT COUNT(*) FROM FieldValues fv " +
+            "INNER JOIN EntityRecords er ON er.Id = fv.EntityRecordId " +
+            "WHERE fv.FieldDefinitionId = ? AND er.WorkspaceId <> ?",
+            fieldId, workspaceId);
+        if (foreignValues > 0)
+            throw new InvalidOperationException(
+                "Le champ est référencé par des données d’un autre espace de travail. La suppression est refusée.");
+    }
+
+    private static void NormalizeBlockOrder(SQLiteConnection transaction, Guid templateId)
+    {
+        var blocks = transaction.Table<BlockDefinitionRow>().Where(item => item.TemplateId == templateId)
+            .OrderBy(item => item.DisplayOrder).ToList();
+        for (var index = 0; index < blocks.Count; index++)
+        {
+            blocks[index].DisplayOrder = index;
+            transaction.Update(blocks[index]);
+        }
+    }
+
+    private static void NormalizeFieldOrder(SQLiteConnection transaction, Guid blockId)
+    {
+        var fields = transaction.Table<FieldDefinitionRow>().Where(item => item.BlockDefinitionId == blockId)
+            .OrderBy(item => item.DisplayOrder).ToList();
+        for (var index = 0; index < fields.Count; index++)
+        {
+            fields[index].DisplayOrder = index;
+            transaction.Update(fields[index]);
+        }
+    }
+
+    private static void MoveItem<T>(IList<T> items, Func<T, bool> predicate, int offset)
+    {
+        var currentIndex = -1;
+        for (var index = 0; index < items.Count; index++)
+            if (predicate(items[index])) { currentIndex = index; break; }
+        if (currentIndex < 0)
+            throw new InvalidOperationException("L’élément demandé n’existe pas.");
+
+        var targetIndex = Math.Clamp(currentIndex + offset, 0, items.Count - 1);
+        if (currentIndex == targetIndex)
+            return;
+        var item = items[currentIndex];
+        items.RemoveAt(currentIndex);
+        items.Insert(targetIndex, item);
+    }
+
+    private static void TouchTemplate(SQLiteConnection transaction, Guid templateId, Guid workspaceId)
+    {
+        var template = transaction.Find<EntityTemplateRow>(templateId);
+        if (template is null || template.WorkspaceId != workspaceId)
+            return;
+        template.UpdatedAt = DateTime.UtcNow;
+        transaction.Update(template);
+    }
+}
