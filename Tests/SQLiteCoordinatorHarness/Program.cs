@@ -2896,7 +2896,7 @@ static Task TestSystemTemplateRejectsFieldAdditionAsync() => WithDynamicServiceA
     Assert(fields.Count == 0, "L'ajout refusé ne doit créer aucun champ.");
 });
 
-static async Task WithDynamicServiceAsync(Func<SqliteClientDynamicFormService, WorkspaceContextStub, Task> test)
+static async Task WithDynamicServiceAndWorkspaceAsync(Func<SqliteClientDynamicFormService, WorkspaceContextStub, Task> test)
 {
     var root = CreateTemporaryDirectory();
     var previous = FileSystem.AppDataDirectory;
@@ -3166,7 +3166,7 @@ static async Task TestUsedTemplatesRemainAvailableAsync()
     }
 }
 
-static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAsync(async (service, workspace) =>
+static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAndWorkspaceAsync(async (service, workspace) =>
 {
     var catalog = await service.GetTemplatesAsync();
     var system = catalog.Single(item => item.Template.IsSystem);
