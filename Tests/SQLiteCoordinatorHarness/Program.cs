@@ -103,7 +103,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("90_TEMPLATE_PROPAGATION_HANDLES_AMBIGUOUS_AND_ORPHANED_VALUES", TestTemplatePropagationHandlesAmbiguousAndOrphanedValuesAsync),
     ("91_CONTACT_DETAILS_REJECTS_NON_CLIENT_RECORD", TestContactDetailsRejectsNonClientRecordAsync),
     ("92_CONTACT_TEMPLATE_AND_PROVISIONING_REJECT_NON_CLIENT_RECORD", TestContactTemplateRepairRejectsNonClientRecordAsync),
-    ("93_DYNAMIC_RECORDS_ARE_SCOPED_BY_ENTITY_TYPE", TestDynamicRecordsAreScopedByEntityTypeAsync)
+    ("93_DYNAMIC_RECORDS_ARE_SCOPED_BY_ENTITY_TYPE", TestDynamicRecordsAreScopedByEntityTypeAsync),
+    ("94_DYNAMIC_RECORDS_REJECT_TEMPLATE_ENTITY_TYPE_MISMATCH", TestDynamicRecordsRejectTemplateEntityTypeMismatchAsync)
 };
 
 var failed = 0;
@@ -165,6 +166,46 @@ static async Task TestDynamicRecordsAreScopedByEntityTypeAsync()
 
         await AssertThrowsAsync<InvalidOperationException>(
             () => service.GetRecordForExternalEntityAsync(externalId));
+    }
+    finally
+    {
+        if (service is not null)
+            await service.DisposeAsync();
+        if (coordinator is not null)
+        {
+            await coordinator.DisposeAsync();
+            TestCoordinatorRegistry.Remove(coordinator);
+        }
+        FileSystem.AppDataDirectory = previous;
+        DeleteTemporaryDirectory(root);
+    }
+}
+
+static async Task TestDynamicRecordsRejectTemplateEntityTypeMismatchAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var previous = FileSystem.AppDataDirectory;
+    SQLiteDatabaseCoordinator? coordinator = null;
+    SqliteDynamicFormService? service = null;
+    try
+    {
+        FileSystem.AppDataDirectory = root;
+        coordinator = CreateTestCoordinator(root);
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        service = CreateGenericDynamicFormService(coordinator, workspace);
+
+        var template = await service.CreateTemplateAsync("Client", "Client");
+        var block = await service.AddBlockAsync(template.Template.Id, "Coordonnées");
+        var field = await service.AddFieldAsync(block.Id, "Nom", FieldType.ShortText);
+        var record = await service.GetOrCreateRecordAsync(Guid.NewGuid(), template.Template.Id);
+
+        using (var raw = new SQLite.SQLiteConnection(Path.Combine(root, "ultimate-manager.db3")))
+            raw.Execute("UPDATE EntityRecords SET EntityType = ? WHERE Id = ?", "Supplier", record.Record.Id);
+
+        await AssertThrowsAsync<InvalidOperationException>(
+            () => service.SaveFieldValueAsync(record.Record.Id, field.Id, "\\"nom\\\""));
+        await AssertThrowsAsync<InvalidOperationException>(
+            () => service.GetRecordAsync(record.Record.Id));
     }
     finally
     {
