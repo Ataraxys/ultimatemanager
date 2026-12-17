@@ -82,6 +82,8 @@ public sealed class SqliteDynamicFormRecordRepository : IDynamicFormRecordReposi
                 var template = block is null ? null : connection.Find<EntityTemplateRow>(block.TemplateId);
                 if (template is null || template.WorkspaceId != workspaceId || template.Id != record.TemplateId)
                     throw new InvalidOperationException("La fiche ou le champ demandé n’existe pas dans cet espace de travail.");
+                if (!string.Equals(template.EntityType, record.EntityType, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Le type d’entité de la fiche ne correspond pas au type du modèle associé.");
 
                 var value = connection.Table<FieldValueRow>()
                     .Where(item => item.EntityRecordId == recordId && item.FieldDefinitionId == fieldDefinitionId)
@@ -288,6 +290,11 @@ public sealed class SqliteDynamicFormRecordRepository : IDynamicFormRecordReposi
             var currentRecord = connection.Find<EntityRecordRow>(record.Id);
             if (currentRecord is null || currentRecord.WorkspaceId != workspaceId)
                 throw new InvalidOperationException("La fiche demandée n’existe pas dans cet espace de travail.");
+            var template = connection.Find<EntityTemplateRow>(currentRecord.TemplateId);
+            EnsureTemplate(template, workspaceId);
+            if (!string.Equals(template!.EntityType, currentRecord.EntityType, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Le type d’entité de la fiche ne correspond pas au type du modèle associé.");
+
             var definitions = connection.Table<BlockDefinitionRow>()
                 .Where(definition => definition.TemplateId == currentRecord.TemplateId)
                 .OrderBy(definition => definition.DisplayOrder)
