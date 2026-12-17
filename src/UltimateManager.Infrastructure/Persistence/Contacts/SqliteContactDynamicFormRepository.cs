@@ -28,8 +28,9 @@ public sealed class SqliteContactDynamicFormRepository : IContactDynamicFormRepo
         await _database.ExecuteTransactionAsync(connection =>
         {
             var record = connection.Find<EntityRecordRow>(recordId);
-            if (record is null || record.WorkspaceId != _workspaceContext.WorkspaceId)
-                throw new InvalidOperationException("La fiche client n’existe plus dans cet espace de travail.");
+            if (record is null || record.WorkspaceId != _workspaceContext.WorkspaceId ||
+                !string.Equals(record.EntityType, "Client", StringComparison.Ordinal))
+                throw new InvalidOperationException("La fiche client n’existe plus dans cet espace de travail ou ne correspond pas à un Client.");
 
             if (record.TemplateId == Guid.Empty)
                 throw new InvalidOperationException("La fiche client ne contient pas d’identifiant de template valide.");
