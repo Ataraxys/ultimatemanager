@@ -1128,6 +1128,26 @@ static async Task TestClientDeleteAsync()
             CreatedAt = now,
             UpdatedAt = now
         };
+        // Simulate malformed legacy data: a record in another Workspace references
+        // this template's field definition. Its value must not be erased by contact cleanup.
+        var foreignRecord = new EntityRecord
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = Guid.NewGuid(),
+            TemplateId = Guid.NewGuid(),
+            ExternalEntityId = Guid.NewGuid(),
+            EntityType = "Client",
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        var foreignValue = new FieldValue
+        {
+            Id = Guid.NewGuid(),
+            EntityRecordId = foreignRecord.Id,
+            FieldDefinitionId = field.Id,
+            ValueJson = "\"foreign-value\"",
+            UpdatedAt = now
+        };
 
         using (var raw = new SQLite.SQLiteConnection(path))
         {
@@ -1139,6 +1159,8 @@ static async Task TestClientDeleteAsync()
             raw.Insert(instance);
             raw.Insert(value);
             raw.Insert(meeting);
+            raw.Insert(foreignRecord);
+            raw.Insert(foreignValue);
         }
 
         await service.DeleteAsync(client.Id);
@@ -1151,6 +1173,8 @@ static async Task TestClientDeleteAsync()
         Assert(check.Find<EntityTemplate>(template.Id) is null, "Le template privé vide doit être supprimé.");
         Assert(check.Find<BlockDefinition>(block.Id) is null, "Les définitions de blocs du template privé doivent être supprimées.");
         Assert(check.Find<FieldDefinition>(field.Id) is null, "Les définitions de champs du template privé doivent être supprimées.");
+        Assert(check.Find<FieldValue>(foreignValue.Id) is not null,
+            "Une valeur appartenant à un record d'un autre Workspace ne doit pas être supprimée.");
         Assert(check.Find<LegacyMeetingSeedRow>(meeting.Id)?.ContactId is null, "Le rendez-vous doit être conservé et détaché du contact.");
     });
 }
