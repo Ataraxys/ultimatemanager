@@ -93,6 +93,12 @@ public sealed class SqliteDynamicFormService : IDynamicFormStructureEditingServi
         return await _recordService.GetRecordForExternalEntityAsync(externalEntityId, cancellationToken);
     }
 
+    public async Task<EntityRecordModel?> GetRecordForExternalEntityAsync(Guid externalEntityId, string entityType, CancellationToken cancellationToken = default)
+    {
+        await EnsureInitializedAsync(cancellationToken);
+        return await _recordService.GetRecordForExternalEntityAsync(externalEntityId, entityType, cancellationToken);
+    }
+
     public async Task SaveFieldValueAsync(Guid recordId, Guid fieldDefinitionId, string valueJson, CancellationToken cancellationToken = default)
     {
         await EnsureInitializedAsync(cancellationToken);

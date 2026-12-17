@@ -102,7 +102,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("89_CLIENT_BACKUP_SNAPSHOT_PIPELINE_IS_SERIALIZED", TestClientBackupSnapshotPipelineIsSerializedAsync),
     ("90_TEMPLATE_PROPAGATION_HANDLES_AMBIGUOUS_AND_ORPHANED_VALUES", TestTemplatePropagationHandlesAmbiguousAndOrphanedValuesAsync),
     ("91_CONTACT_DETAILS_REJECTS_NON_CLIENT_RECORD", TestContactDetailsRejectsNonClientRecordAsync),
-    ("92_CONTACT_TEMPLATE_AND_PROVISIONING_REJECT_NON_CLIENT_RECORD", TestContactTemplateRepairRejectsNonClientRecordAsync)
+    ("92_CONTACT_TEMPLATE_AND_PROVISIONING_REJECT_NON_CLIENT_RECORD", TestContactTemplateRepairRejectsNonClientRecordAsync),
+    ("93_DYNAMIC_RECORDS_ARE_SCOPED_BY_ENTITY_TYPE", TestDynamicRecordsAreScopedByEntityTypeAsync)
 };
 
 var failed = 0;
@@ -131,6 +132,53 @@ foreach (var (name, test) in tests)
 
 Console.WriteLine($"RESULT failed={failed}");
 return failed == 0 ? 0 : 1;
+
+static async Task TestDynamicRecordsAreScopedByEntityTypeAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var previous = FileSystem.AppDataDirectory;
+    SQLiteDatabaseCoordinator? coordinator = null;
+    SqliteDynamicFormService? service = null;
+    try
+    {
+        FileSystem.AppDataDirectory = root;
+        coordinator = CreateTestCoordinator(root);
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        service = CreateGenericDynamicFormService(coordinator, workspace);
+
+        var externalId = Guid.NewGuid();
+        var clientTemplate = await service.CreateTemplateAsync("Client", "Client");
+        var supplierTemplate = await service.CreateTemplateAsync("Supplier", "Supplier");
+
+        var clientRecord = await service.GetOrCreateRecordAsync(externalId, clientTemplate.Template.Id);
+        var supplierRecord = await service.GetOrCreateRecordAsync(externalId, supplierTemplate.Template.Id);
+
+        Assert(clientRecord.Record.Id != supplierRecord.Record.Id,
+            "Deux types d'entités partageant un identifiant externe doivent avoir des fiches distinctes.");
+        Assert(clientRecord.Record.EntityType == "Client", "Le record Client doit conserver son type.");
+        Assert(supplierRecord.Record.EntityType == "Supplier", "Le record Supplier doit conserver son type.");
+
+        var loadedClient = await service.GetRecordForExternalEntityAsync(externalId, "Client");
+        var loadedSupplier = await service.GetRecordForExternalEntityAsync(externalId, "Supplier");
+        Assert(loadedClient?.Record.Id == clientRecord.Record.Id, "La recherche typée Client a retourné une autre fiche.");
+        Assert(loadedSupplier?.Record.Id == supplierRecord.Record.Id, "La recherche typée Supplier a retourné une autre fiche.");
+
+        await AssertThrowsAsync<InvalidOperationException>(
+            () => service.GetRecordForExternalEntityAsync(externalId));
+    }
+    finally
+    {
+        if (service is not null)
+            await service.DisposeAsync();
+        if (coordinator is not null)
+        {
+            await coordinator.DisposeAsync();
+            TestCoordinatorRegistry.Remove(coordinator);
+        }
+        FileSystem.AppDataDirectory = previous;
+        DeleteTemporaryDirectory(root);
+    }
+}
 
 static Task TestCompleteBackupSnapshotIsWorkspaceScopedAsync() => WithCoordinatorAsync(async coordinator =>
 {

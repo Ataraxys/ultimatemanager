@@ -80,7 +80,14 @@ public sealed class SqliteClientDynamicFormService :
     public async Task<EntityRecordModel?> GetRecordForExternalEntityAsync(Guid externalEntityId, CancellationToken cancellationToken = default)
     {
         await _clientInitializer.EnsureInitializedAsync(cancellationToken);
-        return await _generic.GetRecordForExternalEntityAsync(externalEntityId, cancellationToken);
+        return await _generic.GetRecordForExternalEntityAsync(externalEntityId, "Client", cancellationToken);
+    }
+
+    public async Task<EntityRecordModel?> GetRecordForExternalEntityAsync(
+        Guid externalEntityId, string entityType, CancellationToken cancellationToken = default)
+    {
+        await _clientInitializer.EnsureInitializedAsync(cancellationToken);
+        return await _generic.GetRecordForExternalEntityAsync(externalEntityId, entityType, cancellationToken);
     }
 
     public Task<TemplateDefinition> CloneTemplateAsync(Guid sourceTemplateId, string name, CancellationToken cancellationToken = default) =>

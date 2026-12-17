@@ -25,6 +25,9 @@ internal sealed class DynamicFormServiceStub : IClientTemplateCatalogManagementS
     public Task<EntityRecordModel?> GetRecordForExternalEntityAsync(Guid externalEntityId, CancellationToken cancellationToken = default) =>
         Task.FromResult(ExistingRecord);
 
+    public Task<EntityRecordModel?> GetRecordForExternalEntityAsync(Guid externalEntityId, string entityType, CancellationToken cancellationToken = default) =>
+        Task.FromResult(ExistingRecord?.Record.EntityType == entityType ? ExistingRecord : null);
+
     public Task<TemplateDefinition> CloneTemplateAsync(Guid sourceTemplateId, string name, CancellationToken cancellationToken = default) =>
         Task.FromResult(new TemplateDefinition());
 
