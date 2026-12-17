@@ -99,7 +99,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("86_COMPLETE_BACKUP_SNAPSHOT_INCLUDES_CONTACTS_MEETINGS_AND_IS_WORKSPACE_SCOPED", TestCompleteBackupSnapshotIsWorkspaceScopedAsync),
     ("87_APPLICATION_CONTACT_DIRECTORY_DELEGATES_OPERATIONS", ContactDirectoryTests.DelegatesContactOperationsAfterSchemaInitializationAsync),
     ("88_APPLICATION_CONTACT_DIRECTORY_REJECTS_INVALID_IDS", ContactDirectoryTests.RejectsInvalidIdentifiersBeforePersistenceAsync),
-    ("89_CLIENT_BACKUP_SNAPSHOT_PIPELINE_IS_SERIALIZED", TestClientBackupSnapshotPipelineIsSerializedAsync)
+    ("89_CLIENT_BACKUP_SNAPSHOT_PIPELINE_IS_SERIALIZED", TestClientBackupSnapshotPipelineIsSerializedAsync),
+    ("90_TEMPLATE_PROPAGATION_HANDLES_AMBIGUOUS_AND_ORPHANED_VALUES", TestTemplatePropagationHandlesAmbiguousAndOrphanedValuesAsync)
 };
 
 var failed = 0;
@@ -3413,6 +3414,84 @@ static Task TestTemplateAppliesOnlyToSelectedClientsAsync() => WithDynamicServic
         "Les contacts sélectionnés doivent recevoir une nouvelle structure privée dérivée du modèle.");
     Assert(secondRecord.Record.TemplateId == secondOriginalRecord.Record.TemplateId,
         "Un contact non sélectionné ne doit pas être modifié.");
+});
+
+static Task TestTemplatePropagationHandlesAmbiguousAndOrphanedValuesAsync() =>
+    WithDynamicServiceAndDatabaseAsync(async (service, database) =>
+{
+    var source = await service.CreateTemplateAsync("Nouveau modèle");
+    var sourceBlock = await service.AddBlockAsync(source.Template.Id, "Informations");
+    await service.AddFieldAsync(sourceBlock.Id, "Note", FieldType.ShortText);
+
+    var previous = await service.CreateTemplateAsync("Ancien modèle");
+    var previousBlock = await service.AddBlockAsync(previous.Template.Id, "Anciennes données");
+    var previousField = await service.AddFieldAsync(previousBlock.Id, "Note", FieldType.ShortText);
+    var previousDefinition = await service.GetTemplateAsync(previous.Template.Id)
+        ?? throw new InvalidOperationException("L’ancien modèle est introuvable.");
+
+    var client = CreateClient("Contact", "Ambigu");
+    await service.CreateClientWithDraftAsync(client, previousDefinition,
+        new Dictionary<Guid, string> { [previousField.Id] = "\"première valeur\"" });
+
+    var record = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche du contact est introuvable.");
+    var privateTemplate = await service.GetTemplateAsync(record.Record.TemplateId)
+        ?? throw new InvalidOperationException("Le modèle privé du contact est introuvable.");
+    var privateField = privateTemplate.Blocks.SelectMany(item => item.Fields).Single();
+
+    var orphanFieldId = Guid.NewGuid();
+    var foreignContactId = Guid.NewGuid();
+    var now = DateTime.UtcNow;
+    var orphanRecord = new EntityRecord
+    {
+        Id = Guid.NewGuid(),
+        WorkspaceId = record.Record.WorkspaceId,
+        TemplateId = privateTemplate.Template.Id,
+        ExternalEntityId = foreignContactId,
+        EntityType = "Client",
+        CreatedAt = now,
+        UpdatedAt = now
+    };
+
+    await database.ExecuteTransactionAsync(connection =>
+    {
+        connection.Insert(new FieldValue
+        {
+            Id = Guid.NewGuid(),
+            EntityRecordId = record.Record.Id,
+            FieldDefinitionId = privateField.Id,
+            ValueJson = "\"deuxième valeur historique\"",
+            UpdatedAt = now
+        });
+        connection.Insert(new FieldValue
+        {
+            Id = Guid.NewGuid(),
+            EntityRecordId = record.Record.Id,
+            FieldDefinitionId = orphanFieldId,
+            ValueJson = "\"valeur orpheline\"",
+            UpdatedAt = now
+        });
+        // This malformed record belongs to the active Workspace but points to a contact
+        // that is not present in it. It must not be included in propagation.
+        connection.Insert(orphanRecord);
+    });
+
+    var updated = await service.ApplyTemplateToClientsAsync(source.Template.Id, null);
+    Assert(updated == 1, $"Seul le contact réellement présent dans le Workspace devait être migré, obtenu {updated}.");
+
+    var reloaded = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche du contact a disparu après propagation.");
+    Assert(reloaded.Record.Id == record.Record.Id, "La propagation doit conserver l'identifiant de la fiche.");
+    Assert(!reloaded.Blocks.SelectMany(item => item.Values).Any(),
+        "Des valeurs historiques ambiguës ne doivent pas être choisies arbitrairement.");
+
+    var remainingValues = await database.ReadAsync(connection =>
+        connection.Table<FieldValue>().Where(value => value.EntityRecordId == record.Record.Id).ToListAsync());
+    Assert(remainingValues.Count == 0,
+        "Les valeurs ambiguës et orphelines de l'ancienne structure doivent être nettoyées.");
+    var orphanStillExists = await database.ReadAsync(connection => connection.FindAsync<EntityRecord>(orphanRecord.Id));
+    Assert(orphanStillExists is not null && orphanStillExists.TemplateId == privateTemplate.Template.Id,
+        "Un record sans contact dans le Workspace ne doit pas être migré.");
 });
 
 static Task TestClientIdentityAndTags()
