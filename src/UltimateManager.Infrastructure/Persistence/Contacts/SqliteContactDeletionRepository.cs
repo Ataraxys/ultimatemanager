@@ -79,15 +79,9 @@ public sealed class SqliteContactDeletionRepository : IContactDeletionRepository
 
         foreach (var block in blocks)
         {
-            var fieldIds = connection.Table<ContactFieldDefinitionRow>()
-                .Where(field => field.BlockDefinitionId == block.Id)
-                .ToList()
-                .Select(field => field.Id)
-                .ToArray();
-
-            foreach (var fieldId in fieldIds)
-                connection.Execute("DELETE FROM FieldValues WHERE FieldDefinitionId = ?", fieldId);
-
+            // FieldValues are owned by EntityRecords, not by field definitions alone.
+            // Values belonging to the contact's own records were deleted above by EntityRecordId.
+            // Deleting by FieldDefinitionId here could erase malformed legacy data from another Workspace.
             connection.Execute("DELETE FROM FieldDefinitions WHERE BlockDefinitionId = ?", block.Id);
             connection.Delete(block);
         }
