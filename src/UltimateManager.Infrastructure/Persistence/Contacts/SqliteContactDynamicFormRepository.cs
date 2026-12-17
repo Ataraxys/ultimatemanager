@@ -38,8 +38,9 @@ public sealed class SqliteContactDynamicFormRepository : IContactDynamicFormRepo
             var template = connection.Find<EntityTemplateRow>(record.TemplateId);
             if (template is not null)
             {
-                if (template.WorkspaceId != record.WorkspaceId)
-                    throw new InvalidOperationException("Le template associé à cette fiche appartient à un autre espace de travail.");
+                if (template.WorkspaceId != record.WorkspaceId ||
+                    !string.Equals(template.EntityType, "Client", StringComparison.Ordinal))
+                    throw new InvalidOperationException("Le template associé à cette fiche n’appartient pas au périmètre Client de cet espace de travail.");
                 return;
             }
 
