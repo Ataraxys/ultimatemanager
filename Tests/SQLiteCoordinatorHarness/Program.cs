@@ -203,7 +203,7 @@ static async Task TestDynamicRecordsRejectTemplateEntityTypeMismatchAsync()
             raw.Execute("UPDATE EntityRecords SET EntityType = ? WHERE Id = ?", "Supplier", record.Record.Id);
 
         await AssertThrowsAsync<InvalidOperationException>(
-            () => service.SaveFieldValueAsync(record.Record.Id, field.Id, "\\"nom\\\""));
+            () => service.SaveFieldValueAsync(record.Record.Id, field.Id, "nom"));
         await AssertThrowsAsync<InvalidOperationException>(
             () => service.GetRecordAsync(record.Record.Id));
     }
