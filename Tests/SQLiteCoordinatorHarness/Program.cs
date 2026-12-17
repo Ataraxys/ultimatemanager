@@ -3188,13 +3188,20 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAnd
     var legacyClient = CreateClient("Ancien", "SansFiche");
     await service.CreateClientWithDraftAsync(first, draft, new Dictionary<Guid, string> { [field.Id] = "\"first@example.test\"" });
     await service.CreateClientWithDraftAsync(second, draft, new Dictionary<Guid, string> { [field.Id] = "\"second@example.test\"" });
-    var sharedRecord = await service.GetOrCreateRecordAsync(third.Id, reusable.Template.Id);
-    await service.SaveFieldValueAsync(sharedRecord.Record.Id, field.Id, "\"third@example.test\"");
-    // Raw legacy rows must be assigned to the active Workspace explicitly.
+
+    // A dynamic record must always refer to a real Contact in the same Workspace.
+    // The test inserts the third contact as a legacy row before creating its shared record.
+    third.WorkspaceId = workspace.WorkspaceId;
     legacyClient.WorkspaceId = workspace.WorkspaceId;
     legacyClient.Email = "legacy@example.test";
     using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
+    {
+        raw.Insert(third);
         raw.Insert(legacyClient);
+    }
+
+    var sharedRecord = await service.GetOrCreateRecordAsync(third.Id, reusable.Template.Id);
+    await service.SaveFieldValueAsync(sharedRecord.Record.Id, field.Id, "\"third@example.test\"");
 
     var updated = await service.ApplyTemplateToAllClientsAsync(reusable.Template.Id);
     Assert(updated == 4, $"Quatre fiches devaient être propagées, obtenu {updated}.");
