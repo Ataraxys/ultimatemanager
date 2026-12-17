@@ -107,8 +107,11 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
             var oldType = (FieldType)field.FieldType;
             if (oldType != fieldType)
             {
-                var values = transaction.Table<FieldValueRow>()
-                    .Where(value => value.FieldDefinitionId == field.Id).ToList();
+                // A malformed legacy reference must not let one Workspace rewrite another Workspace's values.
+                var values = transaction.Query<FieldValueRow>(
+                    "SELECT * FROM FieldValues WHERE FieldDefinitionId = ? " +
+                    "AND EntityRecordId IN (SELECT Id FROM EntityRecords WHERE TemplateId = ? AND WorkspaceId = ?)",
+                    field.Id, block.TemplateId, workspaceId);
                 foreach (var value in values)
                 {
                     value.ValueJson = DynamicFormFieldValueConverter.Convert(oldType, fieldType, value.ValueJson);
@@ -134,11 +137,16 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
         {
             var block = GetEditableBlock(transaction, blockId, workspaceId);
             EnsureTemplateHasAtMostOneRecord(transaction, block.TemplateId, workspaceId);
+            EnsureNoForeignWorkspaceReferencesToBlock(transaction, block.Id, workspaceId);
             transaction.Execute(
-                "DELETE FROM FieldValues WHERE EntityRecordId IN (SELECT Id FROM EntityRecords WHERE TemplateId = ?) " +
+                "DELETE FROM FieldValues WHERE EntityRecordId IN " +
+                "(SELECT Id FROM EntityRecords WHERE TemplateId = ? AND WorkspaceId = ?) " +
                 "AND FieldDefinitionId IN (SELECT Id FROM FieldDefinitions WHERE BlockDefinitionId = ?)",
-                block.TemplateId, block.Id);
-            transaction.Execute("DELETE FROM BlockInstances WHERE BlockDefinitionId = ?", block.Id);
+                block.TemplateId, workspaceId, block.Id);
+            transaction.Execute(
+                "DELETE FROM BlockInstances WHERE BlockDefinitionId = ? " +
+                "AND EntityRecordId IN (SELECT Id FROM EntityRecords WHERE TemplateId = ? AND WorkspaceId = ?)",
+                block.Id, block.TemplateId, workspaceId);
             transaction.Execute("DELETE FROM FieldDefinitions WHERE BlockDefinitionId = ?", block.Id);
             transaction.Delete(block);
             NormalizeBlockOrder(transaction, block.TemplateId);
@@ -156,10 +164,11 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
                 ?? throw new InvalidOperationException("Le champ demandé n’existe pas dans cet espace de travail.");
             var block = GetEditableBlock(transaction, field.BlockDefinitionId, workspaceId);
             EnsureTemplateHasAtMostOneRecord(transaction, block.TemplateId, workspaceId);
+            EnsureNoForeignWorkspaceReferencesToField(transaction, field.Id, workspaceId);
             transaction.Execute(
                 "DELETE FROM FieldValues WHERE FieldDefinitionId = ? " +
-                "AND EntityRecordId IN (SELECT Id FROM EntityRecords WHERE TemplateId = ?)",
-                field.Id, block.TemplateId);
+                "AND EntityRecordId IN (SELECT Id FROM EntityRecords WHERE TemplateId = ? AND WorkspaceId = ?)",
+                field.Id, block.TemplateId, workspaceId);
             transaction.Delete(field);
             NormalizeFieldOrder(transaction, block.Id);
             TouchTemplate(transaction, block.TemplateId, workspaceId);
@@ -229,6 +238,42 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
         if (records.Count > 1 || records.Any(record => record.WorkspaceId != workspaceId))
             throw new InvalidOperationException(
                 "La structure est utilisée par plusieurs fiches. Clonez le template avant de supprimer des blocs ou champs.");
+    }
+
+    private static void EnsureNoForeignWorkspaceReferencesToBlock(
+        SQLiteConnection transaction,
+        Guid blockId,
+        Guid workspaceId)
+    {
+        var foreignInstances = transaction.ExecuteScalar<int>(
+            "SELECT COUNT(*) FROM BlockInstances bi " +
+            "INNER JOIN EntityRecords er ON er.Id = bi.EntityRecordId " +
+            "WHERE bi.BlockDefinitionId = ? AND er.WorkspaceId <> ?",
+            blockId, workspaceId);
+        var foreignValues = transaction.ExecuteScalar<int>(
+            "SELECT COUNT(*) FROM FieldValues fv " +
+            "INNER JOIN EntityRecords er ON er.Id = fv.EntityRecordId " +
+            "INNER JOIN FieldDefinitions fd ON fd.Id = fv.FieldDefinitionId " +
+            "WHERE fd.BlockDefinitionId = ? AND er.WorkspaceId <> ?",
+            blockId, workspaceId);
+        if (foreignInstances > 0 || foreignValues > 0)
+            throw new InvalidOperationException(
+                "Le bloc est référencé par des données d’un autre espace de travail. La suppression est refusée.");
+    }
+
+    private static void EnsureNoForeignWorkspaceReferencesToField(
+        SQLiteConnection transaction,
+        Guid fieldId,
+        Guid workspaceId)
+    {
+        var foreignValues = transaction.ExecuteScalar<int>(
+            "SELECT COUNT(*) FROM FieldValues fv " +
+            "INNER JOIN EntityRecords er ON er.Id = fv.EntityRecordId " +
+            "WHERE fv.FieldDefinitionId = ? AND er.WorkspaceId <> ?",
+            fieldId, workspaceId);
+        if (foreignValues > 0)
+            throw new InvalidOperationException(
+                "Le champ est référencé par des données d’un autre espace de travail. La suppression est refusée.");
     }
 
     private static void NormalizeBlockOrder(SQLiteConnection transaction, Guid templateId)
