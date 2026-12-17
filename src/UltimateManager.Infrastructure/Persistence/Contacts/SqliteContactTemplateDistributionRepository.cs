@@ -31,6 +31,8 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
             throw new ArgumentException("Le modèle source est requis.", nameof(templateId));
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(definition.Blocks);
+        if (!string.Equals(definition.EntityType, "Client", StringComparison.Ordinal))
+            throw new InvalidOperationException("Un modèle de contact doit rester de type Client.");
 
         var targets = contactIds?.Where(id => id != Guid.Empty).ToHashSet();
         if (targets is { Count: 0 })
