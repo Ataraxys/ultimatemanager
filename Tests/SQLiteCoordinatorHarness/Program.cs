@@ -3476,7 +3476,7 @@ static Task TestTemplatePropagationHandlesAmbiguousAndOrphanedValuesAsync() =>
         connection.Insert(orphanRecord);
     });
 
-    var updated = await service.ApplyTemplateToClientsAsync(source.Template.Id, null);
+    var updated = await service.ApplyTemplateToAllClientsAsync(source.Template.Id);
     Assert(updated == 1, $"Seul le contact réellement présent dans le Workspace devait être migré, obtenu {updated}.");
 
     var reloaded = await service.GetRecordForExternalEntityAsync(client.Id)
