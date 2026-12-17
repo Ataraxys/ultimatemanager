@@ -3189,7 +3189,7 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAnd
     await service.CreateClientWithDraftAsync(first, draft, new Dictionary<Guid, string> { [field.Id] = "\"first@example.test\"" });
     await service.CreateClientWithDraftAsync(second, draft, new Dictionary<Guid, string> { [field.Id] = "\"second@example.test\"" });
 
-    // A dynamic record must always refer to a real Contact in the same Workspace.
+    // Regression invariant: a dynamic record must reference a persisted Contact in the same Workspace.
     // The test inserts the third contact as a legacy row before creating its shared record.
     third.WorkspaceId = workspace.WorkspaceId;
     legacyClient.WorkspaceId = workspace.WorkspaceId;
