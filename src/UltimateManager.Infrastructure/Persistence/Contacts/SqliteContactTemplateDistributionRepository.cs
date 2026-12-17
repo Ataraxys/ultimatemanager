@@ -127,10 +127,6 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                 var oldValues = connection.Table<FieldValueRow>()
                     .Where(value => value.EntityRecordId == record.Id).ToList();
 
-                // Remove the previous snapshot before inserting migrated values below.
-                // Keeping this deletion after the copy would also erase the newly inserted rows.
-                connection.Execute("DELETE FROM FieldValues WHERE EntityRecordId = ?", record.Id);
-
                 var oldValueByKey = oldFields
                     .GroupBy(field => (FieldType: field.FieldType, Label: Normalize(field.Label)))
                     .Where(group => group.Count() == 1)
@@ -226,8 +222,9 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                     });
                 }
 
-                // Every previous value was either migrated or intentionally discarded as ambiguous/obsolete.
-                // The old rows were removed before inserting the replacement values above.
+                // Every old value was either migrated or intentionally discarded as ambiguous/obsolete.
+                // Remove orphaned legacy values too so they cannot remain detached from the new structure.
+                connection.Execute("DELETE FROM FieldValues WHERE EntityRecordId = ?", record.Id);
 
                 record.TemplateId = replacementId;
                 record.EntityType = definition.EntityType;
