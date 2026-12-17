@@ -71,7 +71,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("58_CLIENT_ADDED_BLOCK_FIELDS_SAVE_AND_REOPEN", TestClientAddedBlockFieldsSaveAndReopenAsync),
     ("59_CLIENT_STARTER_TEMPLATE_ADDRESS_AND_DELETE", TestClientStarterTemplateAddressAndDeleteAsync),
     ("60_DELETE_BLOCK_REMOVES_FIELD_VALUES_BY_ID", TestDeleteBlockRemovesFieldValuesByIdAsync),
-    ("62_DYNAMIC_FORM_MUTATIONS_PRESERVE_FOREIGN_WORKSPACE_REFERENCES", TestDynamicFormMutationsPreserveForeignWorkspaceReferencesAsync),
+    ("61_DYNAMIC_FORM_MUTATIONS_PRESERVE_FOREIGN_WORKSPACE_REFERENCES", TestDynamicFormMutationsPreserveForeignWorkspaceReferencesAsync),
     ("61_SYSTEM_TEMPLATE_AND_BULK_PROPAGATION", TestSystemTemplateAndBulkPropagationAsync),
     ("63_BLOCK_TEMPLATE_ROUND_TRIP_AND_CLONE", TestBlockTemplateRoundTripAndCloneAsync),
     ("64_TEMPLATE_APPLIES_ONLY_TO_SELECTED_CLIENTS", TestTemplateAppliesOnlyToSelectedClientsAsync),
