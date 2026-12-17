@@ -67,6 +67,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                 cancellationToken.ThrowIfCancellationRequested();
                 var existingRecord = connection.Table<EntityRecordRow>()
                     .FirstOrDefault(record => record.WorkspaceId == workspaceId &&
+                                              record.EntityType == "Client" &&
                                               record.ExternalEntityId == contact.Id);
                 if (existingRecord is null)
                 {
