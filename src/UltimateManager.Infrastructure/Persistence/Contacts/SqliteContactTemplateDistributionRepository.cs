@@ -60,6 +60,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                 .ToList()
                 .Where(contact => targets is null || targets.Contains(contact.Id))
                 .ToList();
+            var workspaceContactIds = contacts.Select(contact => contact.Id).ToHashSet();
 
             foreach (var contact in contacts)
             {
@@ -95,10 +96,13 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                 }
             }
 
+            // Only records whose external contact is actually owned by this Workspace may be migrated.
+            // Legacy/orphan records must not resolve an external ID to another Workspace's contact.
             var records = connection.Table<EntityRecordRow>()
                 .Where(record => record.WorkspaceId == workspaceId && record.EntityType == "Client")
                 .ToList()
-                .Where(record => targets is null || targets.Contains(record.ExternalEntityId))
+                .Where(record => workspaceContactIds.Contains(record.ExternalEntityId) &&
+                                 (targets is null || targets.Contains(record.ExternalEntityId)))
                 .ToList();
 
             var sourceKeys = definition.Blocks.SelectMany(block => block.Fields)
@@ -133,7 +137,10 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                             Key = (FieldType: field.FieldType, Label: Normalize(field.Label)),
                             value.ValueJson
                         })
-                    .ToDictionary(item => item.Key, item => item.ValueJson);
+                    .GroupBy(item => item.Key)
+                    // Duplicate historical values are ambiguous: skip them instead of choosing arbitrarily or aborting propagation.
+                    .Where(group => group.Count() == 1)
+                    .ToDictionary(group => group.Key, group => group.Single().ValueJson);
 
                 var now = DateTime.UtcNow;
                 var replacementId = Guid.NewGuid();
@@ -181,7 +188,11 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                             oldValueByKey.TryGetValue(key, out valueJson);
 
                         if (valueJson is null)
-                            valueJson = LegacyValue(contact: connection.Find<ContactRow>(record.ExternalEntityId), sourceField.FieldType, jsonOptions);
+                        {
+                            var legacyContact = connection.Find<ContactRow>(record.ExternalEntityId);
+                            if (legacyContact?.WorkspaceId == workspaceId)
+                                valueJson = LegacyValue(legacyContact, sourceField.FieldType, jsonOptions);
+                        }
 
                         if (!string.IsNullOrWhiteSpace(valueJson))
                         {
@@ -211,11 +222,9 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                     });
                 }
 
-                connection.Execute(
-                    "DELETE FROM FieldValues WHERE EntityRecordId = ? AND FieldDefinitionId IN " +
-                    "(SELECT Id FROM FieldDefinitions WHERE BlockDefinitionId IN " +
-                    "(SELECT Id FROM BlockDefinitions WHERE TemplateId = ?))",
-                    record.Id, oldTemplate.Id);
+                // Every old value was either migrated or intentionally discarded as ambiguous/obsolete.
+                // Remove orphaned legacy values too so they cannot remain detached from the new structure.
+                connection.Execute("DELETE FROM FieldValues WHERE EntityRecordId = ?", record.Id);
 
                 record.TemplateId = replacementId;
                 record.EntityType = definition.EntityType;
