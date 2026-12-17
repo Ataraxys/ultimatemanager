@@ -1152,6 +1152,58 @@ static async Task TestClientDeleteAsync()
             ValueJson = "\"foreign-value\"",
             UpdatedAt = now
         };
+        // A Supplier may legitimately reuse the same external ID in the same workspace.
+        // Deleting the Client must never delete that other entity's dynamic-form record.
+        var supplierTemplate = new EntityTemplate
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = client.WorkspaceId,
+            Name = "Fiche fournisseur",
+            EntityType = "Supplier",
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        var supplierBlock = new BlockDefinition
+        {
+            Id = Guid.NewGuid(),
+            TemplateId = supplierTemplate.Id,
+            Name = "Coordonnées",
+            DisplayOrder = 0
+        };
+        var supplierField = new FieldDefinition
+        {
+            Id = Guid.NewGuid(),
+            BlockDefinitionId = supplierBlock.Id,
+            Label = "Référence fournisseur",
+            FieldType = FieldType.ShortText,
+            DisplayOrder = 0
+        };
+        var supplierRecord = new EntityRecord
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = client.WorkspaceId,
+            TemplateId = supplierTemplate.Id,
+            ExternalEntityId = client.Id,
+            EntityType = "Supplier",
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        var supplierInstance = new BlockInstance
+        {
+            Id = Guid.NewGuid(),
+            EntityRecordId = supplierRecord.Id,
+            BlockDefinitionId = supplierBlock.Id,
+            Name = supplierBlock.Name,
+            DisplayOrder = 0
+        };
+        var supplierValue = new FieldValue
+        {
+            Id = Guid.NewGuid(),
+            EntityRecordId = supplierRecord.Id,
+            FieldDefinitionId = supplierField.Id,
+            ValueJson = "\"supplier-value\"",
+            UpdatedAt = now
+        };
 
         using (var raw = new SQLite.SQLiteConnection(path))
         {
@@ -1165,6 +1217,12 @@ static async Task TestClientDeleteAsync()
             raw.Insert(meeting);
             raw.Insert(foreignRecord);
             raw.Insert(foreignValue);
+            raw.Insert(supplierTemplate);
+            raw.Insert(supplierBlock);
+            raw.Insert(supplierField);
+            raw.Insert(supplierRecord);
+            raw.Insert(supplierInstance);
+            raw.Insert(supplierValue);
         }
 
         await service.DeleteAsync(client.Id);
@@ -1179,6 +1237,12 @@ static async Task TestClientDeleteAsync()
         Assert(check.Find<FieldDefinition>(field.Id) is null, "Les définitions de champs du template privé doivent être supprimées.");
         Assert(check.Find<FieldValue>(foreignValue.Id) is not null,
             "Une valeur appartenant à un record d'un autre Workspace ne doit pas être supprimée.");
+        Assert(check.Find<EntityRecord>(supplierRecord.Id) is not null,
+            "La suppression d'un Client ne doit pas supprimer le record Supplier partageant le même ExternalEntityId.");
+        Assert(check.Find<FieldValue>(supplierValue.Id) is not null,
+            "La suppression d'un Client ne doit pas supprimer les valeurs du record Supplier.");
+        Assert(check.Find<BlockInstance>(supplierInstance.Id) is not null,
+            "La suppression d'un Client ne doit pas supprimer les instances de blocs du record Supplier.");
         Assert(check.Find<LegacyMeetingSeedRow>(meeting.Id)?.ContactId is null, "Le rendez-vous doit être conservé et détaché du contact.");
     });
 }
