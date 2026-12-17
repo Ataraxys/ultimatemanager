@@ -100,7 +100,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("87_APPLICATION_CONTACT_DIRECTORY_DELEGATES_OPERATIONS", ContactDirectoryTests.DelegatesContactOperationsAfterSchemaInitializationAsync),
     ("88_APPLICATION_CONTACT_DIRECTORY_REJECTS_INVALID_IDS", ContactDirectoryTests.RejectsInvalidIdentifiersBeforePersistenceAsync),
     ("89_CLIENT_BACKUP_SNAPSHOT_PIPELINE_IS_SERIALIZED", TestClientBackupSnapshotPipelineIsSerializedAsync),
-    ("90_TEMPLATE_PROPAGATION_HANDLES_AMBIGUOUS_AND_ORPHANED_VALUES", TestTemplatePropagationHandlesAmbiguousAndOrphanedValuesAsync)
+    ("90_TEMPLATE_PROPAGATION_HANDLES_AMBIGUOUS_AND_ORPHANED_VALUES", TestTemplatePropagationHandlesAmbiguousAndOrphanedValuesAsync),
+    ("91_CONTACT_DETAILS_REJECTS_NON_CLIENT_RECORD", TestContactDetailsRejectsNonClientRecordAsync)
 };
 
 var failed = 0;
@@ -1771,6 +1772,66 @@ static async Task TestClientDetailsMapLocationSavesToClientAsync()
             TestCoordinatorRegistry.Remove(coordinator);
         }
 
+        FileSystem.AppDataDirectory = previous;
+        DeleteTemporaryDirectory(root);
+    }
+}
+
+static async Task TestContactDetailsRejectsNonClientRecordAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var previous = FileSystem.AppDataDirectory;
+    SQLiteDatabaseCoordinator? coordinator = null;
+    SqliteClientDynamicFormService? formService = null;
+    try
+    {
+        FileSystem.AppDataDirectory = root;
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        coordinator = CreateTestCoordinator(root);
+        formService = CreateClientDynamicFormService(coordinator, workspace);
+        var clientService = CreateClientService(coordinator, workspace, new ClientBackupStub());
+        var client = CreateClient("Type", "Isolation");
+        await clientService.CreateAsync(client);
+
+        var template = await formService.CreateTemplateAsync("Fiche client");
+        var record = await formService.GetOrCreateRecordAsync(client.Id, template.Template.Id);
+
+        using (var raw = new SQLite.SQLiteConnection(Path.Combine(root, "ultimate-manager.db3")))
+        {
+            raw.Execute("UPDATE EntityRecords SET EntityType = ? WHERE Id = ?", "Supplier", record.Record.Id);
+        }
+
+        var repository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactDetailsRepository(
+            coordinator, workspace);
+        var domainContact = new UltimateManager.Domain.Entities.Contact
+        {
+            Id = client.Id,
+            WorkspaceId = workspace.WorkspaceId,
+            Identity = client.Identity,
+            FirstName = client.FirstName,
+            LastName = client.LastName
+        };
+
+        await AssertThrowsAsync<InvalidOperationException>(() =>
+            repository.SaveAsync(domainContact, record.Record.Id, new Dictionary<Guid, string>()));
+
+        using var verify = new SQLite.SQLiteConnection(Path.Combine(root, "ultimate-manager.db3"));
+        Assert(verify.ExecuteScalar<int>(
+                   "SELECT COUNT(*) FROM EntityRecords WHERE Id = ? AND EntityType = 'Supplier'",
+                   record.Record.Id) == 1,
+            "Le record Supplier ne doit pas être modifié ou converti par la sauvegarde Contact.");
+    }
+    finally
+    {
+        if (formService is not null)
+        {
+            try { await formService.DisposeAsync(); } catch { }
+        }
+        if (coordinator is not null)
+        {
+            try { await coordinator.DisposeAsync(); } catch { }
+            TestCoordinatorRegistry.Remove(coordinator);
+        }
         FileSystem.AppDataDirectory = previous;
         DeleteTemporaryDirectory(root);
     }
