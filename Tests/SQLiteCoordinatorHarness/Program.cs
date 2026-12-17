@@ -71,6 +71,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("58_CLIENT_ADDED_BLOCK_FIELDS_SAVE_AND_REOPEN", TestClientAddedBlockFieldsSaveAndReopenAsync),
     ("59_CLIENT_STARTER_TEMPLATE_ADDRESS_AND_DELETE", TestClientStarterTemplateAddressAndDeleteAsync),
     ("60_DELETE_BLOCK_REMOVES_FIELD_VALUES_BY_ID", TestDeleteBlockRemovesFieldValuesByIdAsync),
+    ("61_DYNAMIC_FORM_MUTATIONS_PRESERVE_FOREIGN_WORKSPACE_REFERENCES", TestDynamicFormMutationsPreserveForeignWorkspaceReferencesAsync),
     ("61_SYSTEM_TEMPLATE_AND_BULK_PROPAGATION", TestSystemTemplateAndBulkPropagationAsync),
     ("62_BLOCK_TEMPLATE_ROUND_TRIP_AND_CLONE", TestBlockTemplateRoundTripAndCloneAsync),
     ("63_TEMPLATE_APPLIES_ONLY_TO_SELECTED_CLIENTS", TestTemplateAppliesOnlyToSelectedClientsAsync),
@@ -2350,6 +2351,75 @@ static Task TestDeleteBlockRemovesFieldValuesByIdAsync() => WithDynamicServiceAn
            remainingBlocks.All(block => block.Id != blockToDelete.Id) &&
            remainingBlocks.Any(block => block.Id == retainedBlock.Id),
         "La suppression du bloc doit effacer ses valeurs et IDs tout en conservant ceux des autres blocs.");
+});
+
+static Task TestDynamicFormMutationsPreserveForeignWorkspaceReferencesAsync() =>
+    WithDynamicServiceAndDatabaseAsync(async (service, database) =>
+{
+    var template = await service.CreateTemplateAsync("Isolation des modifications");
+    var block = await service.AddBlockAsync(template.Template.Id, "Informations");
+    var field = await service.AddFieldAsync(block.Id, "Commentaire", FieldType.Comment);
+    var localRecord = await service.CreateRecordAsync(template.Template.Id);
+    await service.SaveFieldValueAsync(localRecord.Record.Id, field.Id, "{\"text\":\"local\"}");
+
+    var now = DateTime.UtcNow;
+    var foreignRecord = new EntityRecord
+    {
+        Id = Guid.NewGuid(),
+        WorkspaceId = Guid.NewGuid(),
+        TemplateId = Guid.NewGuid(),
+        ExternalEntityId = Guid.NewGuid(),
+        EntityType = "Client",
+        CreatedAt = now,
+        UpdatedAt = now
+    };
+    var foreignInstance = new BlockInstance
+    {
+        Id = Guid.NewGuid(),
+        EntityRecordId = foreignRecord.Id,
+        BlockDefinitionId = block.Id,
+        Name = block.Name,
+        DisplayOrder = 0
+    };
+    var foreignValue = new FieldValue
+    {
+        Id = Guid.NewGuid(),
+        EntityRecordId = foreignRecord.Id,
+        FieldDefinitionId = field.Id,
+        ValueJson = "{\"text\":\"foreign\"}",
+        UpdatedAt = now
+    };
+    await database.ExecuteTransactionAsync(connection =>
+    {
+        connection.Insert(foreignRecord);
+        connection.Insert(foreignInstance);
+        connection.Insert(foreignValue);
+    });
+
+    var definition = (await service.GetTemplateAsync(template.Template.Id))!
+        .Blocks.Single().Fields.Single(item => item.Id == field.Id);
+    definition.FieldType = FieldType.ShortText;
+    await service.UpdateFieldAsync(definition);
+
+    var localValue = await database.ReadAsync(connection =>
+        connection.Table<FieldValue>().FirstAsync(item => item.EntityRecordId == localRecord.Record.Id));
+    var unchangedForeignValue = await database.ReadAsync(connection =>
+        connection.FindAsync<FieldValue>(foreignValue.Id));
+    Assert(localValue.ValueJson == "\"local\"", "La conversion locale du type de champ n'a pas été appliquée.");
+    Assert(unchangedForeignValue?.ValueJson == foreignValue.ValueJson,
+        "La conversion du champ a modifié une valeur d'un autre Workspace.");
+
+    await AssertThrowsAsync<InvalidOperationException>(() => service.DeleteFieldAsync(field.Id));
+    await AssertThrowsAsync<InvalidOperationException>(() => service.DeleteBlockAsync(block.Id));
+
+    var remaining = await database.ReadAsync(async connection => (
+        Field: await connection.FindAsync<FieldDefinition>(field.Id),
+        Block: await connection.FindAsync<BlockDefinition>(block.Id),
+        Instance: await connection.FindAsync<BlockInstance>(foreignInstance.Id),
+        Value: await connection.FindAsync<FieldValue>(foreignValue.Id)));
+    Assert(remaining.Field is not null && remaining.Block is not null &&
+           remaining.Instance is not null && remaining.Value?.ValueJson == foreignValue.ValueJson,
+        "Une suppression refusée doit préserver l'ensemble des données étrangères.");
 });
 
 static Task TestClientStarterTemplateAddressAndDeleteAsync() => WithDynamicServiceAsync(async service =>
