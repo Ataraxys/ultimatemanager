@@ -3203,7 +3203,7 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAnd
     var sharedRecord = await service.GetOrCreateRecordAsync(third.Id, reusable.Template.Id);
     await service.SaveFieldValueAsync(sharedRecord.Record.Id, field.Id, "\"third@example.test\"");
 
-// A different entity type may legitimately reuse the same external identifier.
+    // A different entity type may legitimately reuse the same external identifier.
     // It must not block creation of the Client record during contact-template propagation.
     var now = DateTime.UtcNow;
     using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
@@ -3222,6 +3222,15 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAnd
 
     var updated = await service.ApplyTemplateToAllClientsAsync(reusable.Template.Id);
     Assert(updated == 4, $"Quatre fiches devaient être propagées, obtenu {updated}.");
+    using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
+    {
+        var sameExternalIdRecords = raw.Table<LegacyEntityRecordWithExternalEntityId>()
+            .Where(item => item.ExternalEntityId == legacyClient.Id).ToList();
+        Assert(sameExternalIdRecords.Count(item => item.EntityType == "Supplier") == 1,
+            "La fiche d’un autre type d’entité ne doit pas être supprimée ou remplacée.");
+        Assert(sameExternalIdRecords.Count(item => item.EntityType == "Client") == 1,
+            "La propagation doit créer la fiche Client même si un autre type partage son identifiant externe.");
+    }
     foreach (var (client, expected) in new[] { (first, "\"first@example.test\""), (second, "\"second@example.test\""), (third, "\"third@example.test\"") })
     {
         var record = await service.GetRecordForExternalEntityAsync(client.Id)
