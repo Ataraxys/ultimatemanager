@@ -3190,7 +3190,7 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAnd
     await service.CreateClientWithDraftAsync(second, draft, new Dictionary<Guid, string> { [field.Id] = "\"second@example.test\"" });
     var sharedRecord = await service.GetOrCreateRecordAsync(third.Id, reusable.Template.Id);
     await service.SaveFieldValueAsync(sharedRecord.Record.Id, field.Id, "\"third@example.test\"");
-    legacyClient.WorkspaceId = first.WorkspaceId;
+    legacyClient.WorkspaceId = workspace.WorkspaceId;
     legacyClient.Email = "legacy@example.test";
     using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
         raw.Insert(legacyClient);
