@@ -8,6 +8,7 @@ namespace UltimateManager.Application.Abstractions;
 public interface IDynamicFormRecordRepository
 {
     Task<DynamicFormRecord?> GetRecordForExternalEntityAsync(Guid externalEntityId, CancellationToken cancellationToken = default);
+    Task<DynamicFormRecord?> GetRecordForExternalEntityAsync(Guid externalEntityId, string entityType, CancellationToken cancellationToken = default);
     Task SaveFieldValuesAsync(Guid recordId, IReadOnlyDictionary<Guid, string> values, CancellationToken cancellationToken = default);
     Task<DynamicFormRecord> CreateRecordAsync(Guid templateId, CancellationToken cancellationToken = default);
     Task<DynamicFormRecord> GetOrCreateRecordAsync(Guid externalEntityId, Guid templateId, CancellationToken cancellationToken = default);

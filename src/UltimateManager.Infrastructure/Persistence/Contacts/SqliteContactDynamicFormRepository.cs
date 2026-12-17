@@ -28,8 +28,9 @@ public sealed class SqliteContactDynamicFormRepository : IContactDynamicFormRepo
         await _database.ExecuteTransactionAsync(connection =>
         {
             var record = connection.Find<EntityRecordRow>(recordId);
-            if (record is null || record.WorkspaceId != _workspaceContext.WorkspaceId)
-                throw new InvalidOperationException("La fiche client n’existe plus dans cet espace de travail.");
+            if (record is null || record.WorkspaceId != _workspaceContext.WorkspaceId ||
+                !string.Equals(record.EntityType, "Client", StringComparison.Ordinal))
+                throw new InvalidOperationException("La fiche client n’existe plus dans cet espace de travail ou ne correspond pas à un Client.");
 
             if (record.TemplateId == Guid.Empty)
                 throw new InvalidOperationException("La fiche client ne contient pas d’identifiant de template valide.");
@@ -37,8 +38,9 @@ public sealed class SqliteContactDynamicFormRepository : IContactDynamicFormRepo
             var template = connection.Find<EntityTemplateRow>(record.TemplateId);
             if (template is not null)
             {
-                if (template.WorkspaceId != record.WorkspaceId)
-                    throw new InvalidOperationException("Le template associé à cette fiche appartient à un autre espace de travail.");
+                if (template.WorkspaceId != record.WorkspaceId ||
+                    !string.Equals(template.EntityType, "Client", StringComparison.Ordinal))
+                    throw new InvalidOperationException("Le template associé à cette fiche appartient à un autre espace de travail ou ne correspond pas au périmètre Client.");
                 return;
             }
 

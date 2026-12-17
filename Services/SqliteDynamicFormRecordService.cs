@@ -19,6 +19,10 @@ public sealed class SqliteDynamicFormRecordService
         Guid externalEntityId, CancellationToken cancellationToken = default) =>
         ToPresentation(await _repository.GetRecordForExternalEntityAsync(externalEntityId, cancellationToken));
 
+    public async Task<EntityRecordModel?> GetRecordForExternalEntityAsync(
+        Guid externalEntityId, string entityType, CancellationToken cancellationToken = default) =>
+        ToPresentation(await _repository.GetRecordForExternalEntityAsync(externalEntityId, entityType, cancellationToken));
+
     public async Task SaveFieldValueAsync(
         Guid recordId, Guid fieldDefinitionId, string valueJson, CancellationToken cancellationToken = default) =>
         await _repository.SaveFieldValuesAsync(

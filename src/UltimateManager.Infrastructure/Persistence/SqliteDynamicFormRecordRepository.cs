@@ -30,8 +30,28 @@ public sealed class SqliteDynamicFormRecordRepository : IDynamicFormRecordReposi
     {
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
         var workspaceId = _workspaceContext.WorkspaceId;
-        var record = await _database.ReadAsync(connection => connection.Table<EntityRecordRow>()
+        var records = await _database.ReadAsync(connection => connection.Table<EntityRecordRow>()
             .Where(item => item.WorkspaceId == workspaceId && item.ExternalEntityId == externalEntityId)
+            .OrderByDescending(item => item.UpdatedAt)
+            .ToListAsync(), cancellationToken);
+        if (records.Select(item => item.EntityType).Distinct(StringComparer.OrdinalIgnoreCase).Skip(1).Any())
+            throw new InvalidOperationException(
+                "Plusieurs types d'entités partagent cet identifiant. Le type d'entité doit être précisé.");
+        return records.Count == 0 ? null : await GetRecordAsync(records[0].Id, cancellationToken);
+    }
+
+    public async Task<DynamicFormRecord?> GetRecordForExternalEntityAsync(
+        Guid externalEntityId,
+        string entityType,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(entityType);
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+        var record = await _database.ReadAsync(connection => connection.Table<EntityRecordRow>()
+            .Where(item => item.WorkspaceId == workspaceId &&
+                item.ExternalEntityId == externalEntityId &&
+                item.EntityType == entityType)
             .OrderByDescending(item => item.UpdatedAt)
             .FirstOrDefaultAsync(), cancellationToken);
         return record is null ? null : await GetRecordAsync(record.Id, cancellationToken);
@@ -62,6 +82,8 @@ public sealed class SqliteDynamicFormRecordRepository : IDynamicFormRecordReposi
                 var template = block is null ? null : connection.Find<EntityTemplateRow>(block.TemplateId);
                 if (template is null || template.WorkspaceId != workspaceId || template.Id != record.TemplateId)
                     throw new InvalidOperationException("La fiche ou le champ demandé n’existe pas dans cet espace de travail.");
+                if (!string.Equals(template.EntityType, record.EntityType, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Le type d’entité de la fiche ne correspond pas au type du modèle associé.");
 
                 var value = connection.Table<FieldValueRow>()
                     .Where(item => item.EntityRecordId == recordId && item.FieldDefinitionId == fieldDefinitionId)
@@ -145,8 +167,12 @@ public sealed class SqliteDynamicFormRecordRepository : IDynamicFormRecordReposi
 
         await _database.ExecuteTransactionAsync(connection =>
         {
+            var template = connection.Find<EntityTemplateRow>(templateId);
+            EnsureTemplate(template, workspaceId);
             var existing = connection.Table<EntityRecordRow>()
-                .Where(item => item.WorkspaceId == workspaceId && item.ExternalEntityId == externalEntityId)
+                .Where(item => item.WorkspaceId == workspaceId &&
+                    item.ExternalEntityId == externalEntityId &&
+                    item.EntityType == template!.EntityType)
                 .OrderByDescending(item => item.UpdatedAt)
                 .FirstOrDefault();
             if (existing is not null)
@@ -158,9 +184,6 @@ public sealed class SqliteDynamicFormRecordRepository : IDynamicFormRecordReposi
                 recordId = existing.Id;
                 return;
             }
-
-            var template = connection.Find<EntityTemplateRow>(templateId);
-            EnsureTemplate(template, workspaceId);
             var now = DateTime.UtcNow;
             var record = new EntityRecordRow
             {
@@ -267,6 +290,11 @@ public sealed class SqliteDynamicFormRecordRepository : IDynamicFormRecordReposi
             var currentRecord = connection.Find<EntityRecordRow>(record.Id);
             if (currentRecord is null || currentRecord.WorkspaceId != workspaceId)
                 throw new InvalidOperationException("La fiche demandée n’existe pas dans cet espace de travail.");
+            var template = connection.Find<EntityTemplateRow>(currentRecord.TemplateId);
+            EnsureTemplate(template, workspaceId);
+            if (!string.Equals(template!.EntityType, currentRecord.EntityType, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Le type d’entité de la fiche ne correspond pas au type du modèle associé.");
+
             var definitions = connection.Table<BlockDefinitionRow>()
                 .Where(definition => definition.TemplateId == currentRecord.TemplateId)
                 .OrderBy(definition => definition.DisplayOrder)

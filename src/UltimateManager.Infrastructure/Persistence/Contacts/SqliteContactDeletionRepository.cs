@@ -38,6 +38,7 @@ public sealed class SqliteContactDeletionRepository : IContactDeletionRepository
 
             var records = connection.Table<ContactEntityRecordRow>()
                 .Where(record => record.WorkspaceId == _workspaceContext.WorkspaceId &&
+                                 record.EntityType == "Client" &&
                                  record.ExternalEntityId == contact.Id)
                 .ToList();
             var templateIds = records.Select(record => record.TemplateId).Distinct().ToList();

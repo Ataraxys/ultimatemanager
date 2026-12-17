@@ -23,12 +23,16 @@ public sealed class SqliteContactTemplateProvisioningRepository : IContactTempla
             throw new ArgumentException("L’espace de travail est requis.", nameof(workspaceId));
         if (contactId == Guid.Empty)
             throw new ArgumentException("Le contact est requis.", nameof(contactId));
+        if (source is not null && !string.Equals(source.EntityType, "Client", StringComparison.Ordinal))
+            throw new InvalidOperationException("Seuls les modèles de contact peuvent être provisionnés.");
 
         ContactTemplateProvisioningResult? result = null;
         await _database.ExecuteTransactionAsync(connection =>
         {
             var existing = connection.Table<EntityRecordRow>()
-                .Where(record => record.WorkspaceId == workspaceId && record.ExternalEntityId == contactId)
+                .Where(record => record.WorkspaceId == workspaceId &&
+                                record.EntityType == "Client" &&
+                                record.ExternalEntityId == contactId)
                 .OrderByDescending(record => record.UpdatedAt)
                 .FirstOrDefault();
             if (existing is not null)
@@ -41,8 +45,9 @@ public sealed class SqliteContactTemplateProvisioningRepository : IContactTempla
             if (sourceTemplateId != Guid.Empty)
             {
                 sourceTemplate = connection.Find<EntityTemplateRow>(sourceTemplateId);
-                if (sourceTemplate is null || sourceTemplate.WorkspaceId != workspaceId)
-                    throw new InvalidOperationException("Le template source est introuvable dans cet espace de travail.");
+                if (sourceTemplate is null || sourceTemplate.WorkspaceId != workspaceId ||
+                    !string.Equals(sourceTemplate.EntityType, "Client", StringComparison.Ordinal))
+                    throw new InvalidOperationException("Le template source de contact est introuvable dans cet espace de travail.");
 
                 var sourceBlockIds = connection.Table<BlockDefinitionRow>()
                     .Where(block => block.TemplateId == sourceTemplateId)
@@ -58,6 +63,8 @@ public sealed class SqliteContactTemplateProvisioningRepository : IContactTempla
             var templateId = Guid.NewGuid();
             var recordId = Guid.NewGuid();
             var entityType = source?.EntityType ?? sourceTemplate?.EntityType ?? "Client";
+            if (!string.Equals(entityType, "Client", StringComparison.Ordinal))
+                throw new InvalidOperationException("Une fiche Contact doit utiliser un template de type Client.");
             connection.Insert(new EntityTemplateRow
             {
                 Id = templateId,

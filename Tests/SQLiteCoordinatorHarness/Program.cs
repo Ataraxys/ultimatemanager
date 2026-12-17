@@ -100,7 +100,11 @@ var tests = new (string Name, Func<Task> Test)[]
     ("87_APPLICATION_CONTACT_DIRECTORY_DELEGATES_OPERATIONS", ContactDirectoryTests.DelegatesContactOperationsAfterSchemaInitializationAsync),
     ("88_APPLICATION_CONTACT_DIRECTORY_REJECTS_INVALID_IDS", ContactDirectoryTests.RejectsInvalidIdentifiersBeforePersistenceAsync),
     ("89_CLIENT_BACKUP_SNAPSHOT_PIPELINE_IS_SERIALIZED", TestClientBackupSnapshotPipelineIsSerializedAsync),
-    ("90_TEMPLATE_PROPAGATION_HANDLES_AMBIGUOUS_AND_ORPHANED_VALUES", TestTemplatePropagationHandlesAmbiguousAndOrphanedValuesAsync)
+    ("90_TEMPLATE_PROPAGATION_HANDLES_AMBIGUOUS_AND_ORPHANED_VALUES", TestTemplatePropagationHandlesAmbiguousAndOrphanedValuesAsync),
+    ("91_CONTACT_DETAILS_REJECTS_NON_CLIENT_RECORD", TestContactDetailsRejectsNonClientRecordAsync),
+    ("92_CONTACT_TEMPLATE_AND_PROVISIONING_REJECT_NON_CLIENT_RECORD", TestContactTemplateRepairRejectsNonClientRecordAsync),
+    ("93_DYNAMIC_RECORDS_ARE_SCOPED_BY_ENTITY_TYPE", TestDynamicRecordsAreScopedByEntityTypeAsync),
+    ("94_DYNAMIC_RECORDS_REJECT_TEMPLATE_ENTITY_TYPE_MISMATCH", TestDynamicRecordsRejectTemplateEntityTypeMismatchAsync)
 };
 
 var failed = 0;
@@ -129,6 +133,93 @@ foreach (var (name, test) in tests)
 
 Console.WriteLine($"RESULT failed={failed}");
 return failed == 0 ? 0 : 1;
+
+static async Task TestDynamicRecordsAreScopedByEntityTypeAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var previous = FileSystem.AppDataDirectory;
+    SQLiteDatabaseCoordinator? coordinator = null;
+    SqliteDynamicFormService? service = null;
+    try
+    {
+        FileSystem.AppDataDirectory = root;
+        coordinator = CreateTestCoordinator(root);
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        service = CreateGenericDynamicFormService(coordinator, workspace);
+
+        var externalId = Guid.NewGuid();
+        var clientTemplate = await service.CreateTemplateAsync("Client", "Client");
+        var supplierTemplate = await service.CreateTemplateAsync("Supplier", "Supplier");
+
+        var clientRecord = await service.GetOrCreateRecordAsync(externalId, clientTemplate.Template.Id);
+        var supplierRecord = await service.GetOrCreateRecordAsync(externalId, supplierTemplate.Template.Id);
+
+        Assert(clientRecord.Record.Id != supplierRecord.Record.Id,
+            "Deux types d'entités partageant un identifiant externe doivent avoir des fiches distinctes.");
+        Assert(clientRecord.Record.EntityType == "Client", "Le record Client doit conserver son type.");
+        Assert(supplierRecord.Record.EntityType == "Supplier", "Le record Supplier doit conserver son type.");
+
+        var loadedClient = await service.GetRecordForExternalEntityAsync(externalId, "Client");
+        var loadedSupplier = await service.GetRecordForExternalEntityAsync(externalId, "Supplier");
+        Assert(loadedClient?.Record.Id == clientRecord.Record.Id, "La recherche typée Client a retourné une autre fiche.");
+        Assert(loadedSupplier?.Record.Id == supplierRecord.Record.Id, "La recherche typée Supplier a retourné une autre fiche.");
+
+        await AssertThrowsAsync<InvalidOperationException>(
+            () => service.GetRecordForExternalEntityAsync(externalId));
+    }
+    finally
+    {
+        if (service is not null)
+            await service.DisposeAsync();
+        if (coordinator is not null)
+        {
+            await coordinator.DisposeAsync();
+            TestCoordinatorRegistry.Remove(coordinator);
+        }
+        FileSystem.AppDataDirectory = previous;
+        DeleteTemporaryDirectory(root);
+    }
+}
+
+static async Task TestDynamicRecordsRejectTemplateEntityTypeMismatchAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var previous = FileSystem.AppDataDirectory;
+    SQLiteDatabaseCoordinator? coordinator = null;
+    SqliteDynamicFormService? service = null;
+    try
+    {
+        FileSystem.AppDataDirectory = root;
+        coordinator = CreateTestCoordinator(root);
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        service = CreateGenericDynamicFormService(coordinator, workspace);
+
+        var template = await service.CreateTemplateAsync("Client", "Client");
+        var block = await service.AddBlockAsync(template.Template.Id, "Coordonnées");
+        var field = await service.AddFieldAsync(block.Id, "Nom", FieldType.ShortText);
+        var record = await service.GetOrCreateRecordAsync(Guid.NewGuid(), template.Template.Id);
+
+        using (var raw = new SQLite.SQLiteConnection(Path.Combine(root, "ultimate-manager.db3")))
+            raw.Execute("UPDATE EntityRecords SET EntityType = ? WHERE Id = ?", "Supplier", record.Record.Id);
+
+        await AssertThrowsAsync<InvalidOperationException>(
+            () => service.SaveFieldValueAsync(record.Record.Id, field.Id, "nom"));
+        await AssertThrowsAsync<InvalidOperationException>(
+            () => service.GetRecordAsync(record.Record.Id));
+    }
+    finally
+    {
+        if (service is not null)
+            await service.DisposeAsync();
+        if (coordinator is not null)
+        {
+            await coordinator.DisposeAsync();
+            TestCoordinatorRegistry.Remove(coordinator);
+        }
+        FileSystem.AppDataDirectory = previous;
+        DeleteTemporaryDirectory(root);
+    }
+}
 
 static Task TestCompleteBackupSnapshotIsWorkspaceScopedAsync() => WithCoordinatorAsync(async coordinator =>
 {
@@ -1150,6 +1241,58 @@ static async Task TestClientDeleteAsync()
             ValueJson = "\"foreign-value\"",
             UpdatedAt = now
         };
+        // A Supplier may legitimately reuse the same external ID in the same workspace.
+        // Deleting the Client must never delete that other entity's dynamic-form record.
+        var supplierTemplate = new EntityTemplate
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = client.WorkspaceId,
+            Name = "Fiche fournisseur",
+            EntityType = "Supplier",
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        var supplierBlock = new BlockDefinition
+        {
+            Id = Guid.NewGuid(),
+            TemplateId = supplierTemplate.Id,
+            Name = "Coordonnées",
+            DisplayOrder = 0
+        };
+        var supplierField = new FieldDefinition
+        {
+            Id = Guid.NewGuid(),
+            BlockDefinitionId = supplierBlock.Id,
+            Label = "Référence fournisseur",
+            FieldType = FieldType.ShortText,
+            DisplayOrder = 0
+        };
+        var supplierRecord = new EntityRecord
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = client.WorkspaceId,
+            TemplateId = supplierTemplate.Id,
+            ExternalEntityId = client.Id,
+            EntityType = "Supplier",
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        var supplierInstance = new BlockInstance
+        {
+            Id = Guid.NewGuid(),
+            EntityRecordId = supplierRecord.Id,
+            BlockDefinitionId = supplierBlock.Id,
+            Name = supplierBlock.Name,
+            DisplayOrder = 0
+        };
+        var supplierValue = new FieldValue
+        {
+            Id = Guid.NewGuid(),
+            EntityRecordId = supplierRecord.Id,
+            FieldDefinitionId = supplierField.Id,
+            ValueJson = "\"supplier-value\"",
+            UpdatedAt = now
+        };
 
         using (var raw = new SQLite.SQLiteConnection(path))
         {
@@ -1163,6 +1306,12 @@ static async Task TestClientDeleteAsync()
             raw.Insert(meeting);
             raw.Insert(foreignRecord);
             raw.Insert(foreignValue);
+            raw.Insert(supplierTemplate);
+            raw.Insert(supplierBlock);
+            raw.Insert(supplierField);
+            raw.Insert(supplierRecord);
+            raw.Insert(supplierInstance);
+            raw.Insert(supplierValue);
         }
 
         await service.DeleteAsync(client.Id);
@@ -1177,6 +1326,12 @@ static async Task TestClientDeleteAsync()
         Assert(check.Find<FieldDefinition>(field.Id) is null, "Les définitions de champs du template privé doivent être supprimées.");
         Assert(check.Find<FieldValue>(foreignValue.Id) is not null,
             "Une valeur appartenant à un record d'un autre Workspace ne doit pas être supprimée.");
+        Assert(check.Find<EntityRecord>(supplierRecord.Id) is not null,
+            "La suppression d'un Client ne doit pas supprimer le record Supplier partageant le même ExternalEntityId.");
+        Assert(check.Find<FieldValue>(supplierValue.Id) is not null,
+            "La suppression d'un Client ne doit pas supprimer les valeurs du record Supplier.");
+        Assert(check.Find<BlockInstance>(supplierInstance.Id) is not null,
+            "La suppression d'un Client ne doit pas supprimer les instances de blocs du record Supplier.");
         Assert(check.Find<LegacyMeetingSeedRow>(meeting.Id)?.ContactId is null, "Le rendez-vous doit être conservé et détaché du contact.");
     });
 }
@@ -1771,6 +1926,122 @@ static async Task TestClientDetailsMapLocationSavesToClientAsync()
             TestCoordinatorRegistry.Remove(coordinator);
         }
 
+        FileSystem.AppDataDirectory = previous;
+        DeleteTemporaryDirectory(root);
+    }
+}
+
+static async Task TestContactTemplateRepairRejectsNonClientRecordAsync()
+{
+    await WithCoordinatorAsync(async coordinator =>
+    {
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        var migrations = new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
+            coordinator,
+            UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationCatalog.Create(workspace));
+        await migrations.EnsureAppliedAsync();
+
+        var now = DateTime.UtcNow;
+        var repairRecordId = Guid.NewGuid();
+        var repairTemplateId = Guid.NewGuid();
+        var repairContactId = Guid.NewGuid();
+        await coordinator.ExecuteTransactionAsync(connection =>
+            connection.Execute(
+                "INSERT INTO EntityRecords (Id, WorkspaceId, TemplateId, ExternalEntityId, EntityType, CreatedAt, UpdatedAt) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                repairRecordId, workspace.WorkspaceId, repairTemplateId, repairContactId, "Supplier", now, now));
+
+        var dynamicRepository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactDynamicFormRepository(
+            coordinator, workspace);
+        await AssertThrowsAsync<InvalidOperationException>(
+            () => dynamicRepository.EnsureRecordTemplateExistsAsync(repairRecordId));
+
+        var repairedTemplateCount = await coordinator.ReadAsync(connection =>
+            connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM EntityTemplates WHERE Id = ?", repairTemplateId));
+        Assert(repairedTemplateCount == 0,
+            "La réparation d’une fiche Supplier ne doit pas créer un template Contact.");
+
+        var contactId = Guid.NewGuid();
+        var supplierRecordId = Guid.NewGuid();
+        await coordinator.ExecuteTransactionAsync(connection =>
+            connection.Execute(
+                "INSERT INTO EntityRecords (Id, WorkspaceId, TemplateId, ExternalEntityId, EntityType, CreatedAt, UpdatedAt) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                supplierRecordId, workspace.WorkspaceId, Guid.NewGuid(), contactId, "Supplier", now, now));
+
+        var provisioningRepository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactTemplateProvisioningRepository(
+            coordinator);
+        var result = await provisioningRepository.EnsurePrivateAsync(
+            workspace.WorkspaceId, contactId, Guid.Empty, null);
+
+        var supplierCount = await coordinator.ReadAsync(connection =>
+            connection.ExecuteScalarAsync<int>(
+                "SELECT COUNT(*) FROM EntityRecords WHERE Id = ? AND EntityType = 'Supplier' AND ExternalEntityId = ?",
+                supplierRecordId, contactId));
+        var clientCount = await coordinator.ReadAsync(connection =>
+            connection.ExecuteScalarAsync<int>(
+                "SELECT COUNT(*) FROM EntityRecords WHERE Id = ? AND EntityType = 'Client' AND ExternalEntityId = ?",
+                result.RecordId, contactId));
+        Assert(result.WasCreated && result.RecordId != supplierRecordId && supplierCount == 1 && clientCount == 1,
+            "Le provisionnement doit conserver le Supplier et créer un record Client distinct.");
+    });
+}
+
+static async Task TestContactDetailsRejectsNonClientRecordAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var previous = FileSystem.AppDataDirectory;
+    SQLiteDatabaseCoordinator? coordinator = null;
+    SqliteClientDynamicFormService? formService = null;
+    try
+    {
+        FileSystem.AppDataDirectory = root;
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        coordinator = CreateTestCoordinator(root);
+        formService = CreateClientDynamicFormService(coordinator, workspace);
+        var clientService = CreateClientService(coordinator, workspace, new ClientBackupStub());
+        var client = CreateClient("Type", "Isolation");
+        await clientService.CreateAsync(client);
+
+        var template = await formService.CreateTemplateAsync("Fiche client");
+        var record = await formService.GetOrCreateRecordAsync(client.Id, template.Template.Id);
+
+        using (var raw = new SQLite.SQLiteConnection(Path.Combine(root, "ultimate-manager.db3")))
+        {
+            raw.Execute("UPDATE EntityRecords SET EntityType = ? WHERE Id = ?", "Supplier", record.Record.Id);
+        }
+
+        var repository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactDetailsRepository(
+            coordinator, workspace);
+        var domainContact = new UltimateManager.Domain.Entities.Contact
+        {
+            Id = client.Id,
+            WorkspaceId = workspace.WorkspaceId,
+            Identity = client.Identity,
+            FirstName = client.FirstName,
+            LastName = client.LastName
+        };
+
+        await AssertThrowsAsync<InvalidOperationException>(() =>
+            repository.SaveAsync(domainContact, record.Record.Id, new Dictionary<Guid, string>()));
+
+        using var verify = new SQLite.SQLiteConnection(Path.Combine(root, "ultimate-manager.db3"));
+        Assert(verify.ExecuteScalar<int>(
+                   "SELECT COUNT(*) FROM EntityRecords WHERE Id = ? AND EntityType = 'Supplier'",
+                   record.Record.Id) == 1,
+            "Le record Supplier ne doit pas être modifié ou converti par la sauvegarde Contact.");
+    }
+    finally
+    {
+        if (formService is not null)
+        {
+            try { await formService.DisposeAsync(); } catch { }
+        }
+        if (coordinator is not null)
+        {
+            try { await coordinator.DisposeAsync(); } catch { }
+            TestCoordinatorRegistry.Remove(coordinator);
+        }
         FileSystem.AppDataDirectory = previous;
         DeleteTemporaryDirectory(root);
     }
@@ -3203,8 +3474,34 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAnd
     var sharedRecord = await service.GetOrCreateRecordAsync(third.Id, reusable.Template.Id);
     await service.SaveFieldValueAsync(sharedRecord.Record.Id, field.Id, "\"third@example.test\"");
 
+    // A different entity type may legitimately reuse the same external identifier.
+    // It must not block creation of the Client record during contact-template propagation.
+    var now = DateTime.UtcNow;
+    using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
+    {
+        raw.Insert(new LegacyEntityRecordWithExternalEntityId
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = workspace.WorkspaceId,
+            TemplateId = reusable.Template.Id,
+            ExternalEntityId = legacyClient.Id,
+            EntityType = "Supplier",
+            CreatedAt = now,
+            UpdatedAt = now
+        });
+    }
+
     var updated = await service.ApplyTemplateToAllClientsAsync(reusable.Template.Id);
     Assert(updated == 4, $"Quatre fiches devaient être propagées, obtenu {updated}.");
+    using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
+    {
+        var sameExternalIdRecords = raw.Table<LegacyEntityRecordWithExternalEntityId>()
+            .Where(item => item.ExternalEntityId == legacyClient.Id).ToList();
+        Assert(sameExternalIdRecords.Count(item => item.EntityType == "Supplier") == 1,
+            "La fiche d’un autre type d’entité ne doit pas être supprimée ou remplacée.");
+        Assert(sameExternalIdRecords.Count(item => item.EntityType == "Client") == 1,
+            "La propagation doit créer la fiche Client même si un autre type partage son identifiant externe.");
+    }
     foreach (var (client, expected) in new[] { (first, "\"first@example.test\""), (second, "\"second@example.test\""), (third, "\"third@example.test\"") })
     {
         var record = await service.GetRecordForExternalEntityAsync(client.Id)

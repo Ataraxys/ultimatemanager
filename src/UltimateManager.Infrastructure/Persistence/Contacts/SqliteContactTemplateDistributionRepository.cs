@@ -31,6 +31,8 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
             throw new ArgumentException("Le modèle source est requis.", nameof(templateId));
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(definition.Blocks);
+        if (!string.Equals(definition.EntityType, "Client", StringComparison.Ordinal))
+            throw new InvalidOperationException("Un modèle de contact doit rester de type Client.");
 
         var targets = contactIds?.Where(id => id != Guid.Empty).ToHashSet();
         if (targets is { Count: 0 })
@@ -67,6 +69,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                 cancellationToken.ThrowIfCancellationRequested();
                 var existingRecord = connection.Table<EntityRecordRow>()
                     .FirstOrDefault(record => record.WorkspaceId == workspaceId &&
+                                              record.EntityType == "Client" &&
                                               record.ExternalEntityId == contact.Id);
                 if (existingRecord is null)
                 {
@@ -141,6 +144,10 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                     // Duplicate historical values are ambiguous: skip them instead of choosing arbitrarily or aborting propagation.
                     .Where(group => group.Count() == 1)
                     .ToDictionary(group => group.Key, group => group.Single().ValueJson);
+
+                // Remove the previous snapshot before inserting migrated values below.
+                // Keeping this deletion after the copy would also erase the newly inserted rows.
+                connection.Execute("DELETE FROM FieldValues WHERE EntityRecordId = ?", record.Id);
 
                 var now = DateTime.UtcNow;
                 var replacementId = Guid.NewGuid();
@@ -222,9 +229,8 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                     });
                 }
 
-                // Every old value was either migrated or intentionally discarded as ambiguous/obsolete.
-                // Remove orphaned legacy values too so they cannot remain detached from the new structure.
-                connection.Execute("DELETE FROM FieldValues WHERE EntityRecordId = ?", record.Id);
+                // Every previous value was either migrated or intentionally discarded as ambiguous/obsolete.
+                // The old rows were removed before inserting the replacement values above.
 
                 record.TemplateId = replacementId;
                 record.EntityType = definition.EntityType;

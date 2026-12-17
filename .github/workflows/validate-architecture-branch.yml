@@ -3,11 +3,11 @@ name: Validate architecture branch
 on:
   push:
     branches:
-      - refactor/architecture-foundation-clean
+      - 'refactor/**'
   pull_request:
     branches:
       - develop
-      - refactor/architecture-foundation-clean
+      - 'refactor/**'
 
 permissions:
   contents: read

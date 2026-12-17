@@ -75,6 +75,8 @@ public sealed class SqliteContactDraftRepository : IContactDraftRepository
             });
 
             var entityType = string.IsNullOrWhiteSpace(draft.EntityType) ? "Client" : draft.EntityType.Trim();
+            if (!string.Equals(entityType, "Client", StringComparison.Ordinal))
+                throw new InvalidOperationException("Un brouillon de contact doit utiliser une structure de type Client.");
             connection.Insert(new EntityTemplateRow
             {
                 Id = templateId,
