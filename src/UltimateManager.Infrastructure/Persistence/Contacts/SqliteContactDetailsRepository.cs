@@ -44,6 +44,7 @@ public sealed class SqliteContactDetailsRepository : IContactDetailsRepository
             var record = connection.Find<EntityRecordRow>(recordId);
             if (record is null ||
                 record.WorkspaceId != _workspaceContext.WorkspaceId ||
+                record.EntityType != "Client" ||
                 record.ExternalEntityId != contact.Id)
                 throw new InvalidOperationException("La fiche dynamique n’appartient pas au contact et à l’espace actifs.");
 
