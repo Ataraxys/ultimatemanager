@@ -23,7 +23,7 @@ public sealed class ThemeService
     private void Apply(string theme,bool persist,bool notify)
     {
         if(!Palettes.ContainsKey(theme)) theme="nature";
-        if(Application.Current is not { } app) return;
+        if(global::Microsoft.Maui.Controls.Application.Current is not { } app) return;
         app.UserAppTheme=AppTheme.Light;
         foreach(var (key,value) in Palettes[theme]) app.Resources[key]=Color.FromArgb(value);
         CurrentTheme=theme;
