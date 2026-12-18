@@ -128,6 +128,7 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
         if (ReferenceEquals(_searchCancellation, query))
         {
             IsLoading = false;
+            _searchCancellation = null;
         }
         query.Dispose();
     }
