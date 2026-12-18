@@ -363,9 +363,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         try
         {
             await _viewModel.AddPageAsync(title.Trim());
-            // Refresh the bound page strip and the content shown for the selected page.
-            _viewModel.SelectPage(_viewModel.SelectedPageId);
-            OnPropertyChanged(nameof(BindingContext));
         }
         catch (Exception exception)
         {
