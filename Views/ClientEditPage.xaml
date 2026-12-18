@@ -199,7 +199,15 @@
                                         Padding="8,2"
                                         HorizontalOptions="Start"
                                         IsVisible="{Binding IsStandaloneGroup}"
-                                        SemanticProperties.Description="Ajouter un champ indépendant" />
+                                        SemanticProperties.Description="Ajouter un champ indépendant">
+                                    <Button.Triggers>
+                                        <DataTrigger TargetType="Button"
+                                                     Binding="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
+                                                     Value="False">
+                                            <Setter Property="IsVisible" Value="False" />
+                                        </DataTrigger>
+                                    </Button.Triggers>
+                                </Button>
                             </VerticalStackLayout>
                         </Border>
                     </DataTemplate>
