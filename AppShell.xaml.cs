@@ -1,6 +1,5 @@
 using UltimateManager.Views;
 using Microsoft.Extensions.DependencyInjection;
-using UltimateManager.Services;
 
 namespace UltimateManager
 {
@@ -8,50 +7,18 @@ namespace UltimateManager
     {
         private static bool _routesRegistered;
 
-        public IServiceProvider Services { get; }
-
         public AppShell(IServiceProvider services)
         {
             InitializeComponent();
 
-            Services = services;
-            FlyoutBehavior = FlyoutBehavior.Flyout;
+            // Keep the navigation structure in XAML; resolve pages lazily through DI.
+            ContactsContent.ContentTemplate =
+                new DataTemplate(() => services.GetRequiredService<ClientsPage>());
+
+            AgendaContent.ContentTemplate =
+                new DataTemplate(() => services.GetRequiredService<AgendaPage>());
 
             RegisterRoutes();
-
-            // ShellContent must be hosted by FlyoutItem to create actual
-            // hamburger-menu destinations. Root ShellContent is implicit tabs.
-            Items.Add(new FlyoutItem
-            {
-                Title = "Contacts",
-                Route = "Contacts",
-                Items =
-                {
-                    new ShellContent
-                    {
-                        Title = "Contacts",
-                        Route = "ClientsPage",
-                        ContentTemplate = new DataTemplate(
-                            () => services.GetRequiredService<ClientsPage>())
-                    }
-                }
-            });
-
-            Items.Add(new FlyoutItem
-            {
-                Title = "Agenda",
-                Route = "Agenda",
-                Items =
-                {
-                    new ShellContent
-                    {
-                        Title = "Agenda",
-                        Route = "AgendaPage",
-                        ContentTemplate = new DataTemplate(
-                            () => services.GetRequiredService<AgendaPage>())
-                    }
-                }
-            });
         }
 
         private static void RegisterRoutes()
