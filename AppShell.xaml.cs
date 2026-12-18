@@ -6,20 +6,25 @@ namespace UltimateManager
 {
     public partial class AppShell : Shell
     {
+        private static bool _routesRegistered;
         public IServiceProvider Services { get; }
 
         public AppShell(ClientsPage clientsPage, AgendaPage agendaPage, IServiceProvider services)
         {
             InitializeComponent();
             Services = services;
-            Routing.RegisterRoute("MeetingEditorPage", typeof(MeetingEditorPage));
-            Routing.RegisterRoute("ClientDetailsPage", typeof(ClientDetailsPage));
-            Routing.RegisterRoute("ClientEditPage", typeof(ClientEditPage));
-            Routing.RegisterRoute("ContactImportPage", typeof(ContactImportPage));
-            Routing.RegisterRoute("ToolsPage", typeof(ToolsPage));
-            Routing.RegisterRoute("AppearancePage", typeof(AppearancePage));
-            Routing.RegisterRoute("TemplatesPage", typeof(TemplatesPage));
-            Routing.RegisterRoute("TemplateEditorPage", typeof(TemplateEditorPage));
+            if (!_routesRegistered)
+            {
+                Routing.RegisterRoute("MeetingEditorPage", typeof(MeetingEditorPage));
+                Routing.RegisterRoute("ClientDetailsPage", typeof(ClientDetailsPage));
+                Routing.RegisterRoute("ClientEditPage", typeof(ClientEditPage));
+                Routing.RegisterRoute("ContactImportPage", typeof(ContactImportPage));
+                Routing.RegisterRoute("ToolsPage", typeof(ToolsPage));
+                Routing.RegisterRoute("AppearancePage", typeof(AppearancePage));
+                Routing.RegisterRoute("TemplatesPage", typeof(TemplatesPage));
+                Routing.RegisterRoute("TemplateEditorPage", typeof(TemplateEditorPage));
+                _routesRegistered = true;
+            }
             Items.Add(new ShellContent
             {
                 Title = "Contacts",
