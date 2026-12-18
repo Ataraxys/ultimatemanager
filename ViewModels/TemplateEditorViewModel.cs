@@ -132,12 +132,37 @@ public sealed class TemplateEditorViewModel(
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
+    private async Task PlaceBlockOnSelectedPageAsync(Guid blockId, CancellationToken cancellationToken)
+    {
+        if (SelectedPageId == Guid.Empty)
+            throw new InvalidOperationException("Le modèle ne contient aucune page.");
+
+        var pages = Pages.Select(page =>
+        {
+            var retainedItems = page.Items
+                .Where(item => !(string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) && item.BlockId == blockId))
+                .ToList();
+            if (page.Id == SelectedPageId)
+                retainedItems.Add(new DynamicFormTemplatePageItem("Block", blockId, null, retainedItems.Count));
+            return page with
+            {
+                Items = retainedItems.Select((item, index) => item with { DisplayOrder = index }).ToArray()
+            };
+        }).ToArray();
+
+        await _formService.UpdatePageLayoutAsync(TemplateId, pages, cancellationToken);
+        Pages.Clear();
+        foreach (var page in pages) Pages.Add(page);
+        RefreshPageItems();
+    }
+
     public async Task AddBlockAsync(string name, CancellationToken cancellationToken = default)
     {
         var block = await _formService.AddBlockAsync(TemplateId, string.IsNullOrWhiteSpace(name) ? "Nouveau bloc" : name, cancellationToken);
         Blocks.Add(new TemplateBlockEditorItem(new BlockDefinitionModel { Block = block }));
         RefreshBlockOrders();
-        await ReloadPageLayoutAsync(cancellationToken);
+        await PlaceBlockOnSelectedPageAsync(block.Id, cancellationToken);
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
     public Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(CancellationToken cancellationToken = default) =>
@@ -148,7 +173,7 @@ public sealed class TemplateEditorViewModel(
         var model = await _formService.AddBlockFromTemplateAsync(TemplateId, blockTemplateId, cancellationToken);
         Blocks.Add(new TemplateBlockEditorItem(model));
         RefreshBlockOrders();
-        await ReloadPageLayoutAsync(cancellationToken);
+        await PlaceBlockOnSelectedPageAsync(model.Block.Id, cancellationToken);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
