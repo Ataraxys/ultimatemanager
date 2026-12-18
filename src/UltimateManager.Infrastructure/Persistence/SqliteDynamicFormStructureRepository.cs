@@ -84,6 +84,51 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
         return ToApplicationField(field);
     }
 
+    public async Task<DynamicFormStructureField> AddStandaloneFieldAsync(
+        Guid templateId, Guid pageId, string label, FieldType fieldType,
+        CancellationToken cancellationToken = default)
+    {
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+        DynamicFormStructureField? created = null;
+
+        await _database.ExecuteTransactionAsync(transaction =>
+        {
+            var template = transaction.Find<EntityTemplateRow>(templateId);
+            EnsureEditableTemplate(template, workspaceId);
+            var layout = JsonSerializer.Deserialize<DynamicFormTemplatePageLayout>(template!.PageLayoutJson)
+                ?? throw new InvalidDataException("La composition des pages du modèle est invalide.");
+            var pages = layout.Pages.OrderBy(page => page.DisplayOrder).ToList();
+            var pageIndex = pages.FindIndex(page => page.Id == pageId);
+            if (pageIndex < 0)
+                throw new InvalidOperationException("La page sélectionnée n’appartient pas à ce modèle.");
+
+            var page = pages[pageIndex];
+            var field = new FieldDefinitionRow
+            {
+                Id = Guid.NewGuid(),
+                BlockDefinitionId = null,
+                TemplateId = templateId,
+                Label = label?.Trim() ?? string.Empty,
+                FieldType = (int)fieldType,
+                DisplayOrder = transaction.Table<FieldDefinitionRow>()
+                    .Where(item => item.TemplateId == templateId && item.BlockDefinitionId == null).Count(),
+                OptionsJson = "[]"
+            };
+            transaction.Insert(field);
+
+            var item = new DynamicFormTemplatePageItem("Field", null, field.Id, page.Items.Count);
+            pages[pageIndex] = page with { Items = page.Items.Append(item).ToArray() };
+            template.PageLayoutJson = JsonSerializer.Serialize(new DynamicFormTemplatePageLayout(
+                pages.Select((current, index) => current with { DisplayOrder = index }).ToArray()));
+            template.UpdatedAt = DateTime.UtcNow;
+            transaction.Update(template);
+            created = ToApplicationField(field);
+        }, cancellationToken);
+
+        return created ?? throw new InvalidOperationException("Le champ autonome n’a pas pu être créé.");
+    }
+
     public async Task UpdateBlockAsync(Guid blockId, string name, int displayOrder, CancellationToken cancellationToken = default)
     {
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
@@ -94,7 +139,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
             block.Name = name?.Trim() ?? string.Empty;
             block.DisplayOrder = displayOrder;
             transaction.Update(block);
-            TouchTemplate(transaction, block.TemplateId, workspaceId);
+            TouchTemplate(transaction, field.TemplateId, workspaceId);
         }, cancellationToken);
     }
 
@@ -106,9 +151,13 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
         {
             var field = transaction.Find<FieldDefinitionRow>(fieldId)
                 ?? throw new InvalidOperationException("Le champ demandé n’existe pas dans cet espace de travail.");
-            if (field.BlockDefinitionId is not Guid blockId)
-                throw new InvalidOperationException("Ce champ autonome doit être traité par les opérations de template.");
-            var block = GetEditableBlock(transaction, blockId, workspaceId);
+            var template = transaction.Find<EntityTemplateRow>(field.TemplateId);
+            EnsureEditableTemplate(template, workspaceId);
+            var block = field.BlockDefinitionId is Guid blockId
+                ? GetEditableBlock(transaction, blockId, workspaceId)
+                : null;
+            if (block is not null && block.TemplateId != field.TemplateId)
+                throw new InvalidOperationException("Le champ n’appartient pas au modèle attendu.");
             var oldType = (FieldType)field.FieldType;
             if (oldType != fieldType)
             {
@@ -116,7 +165,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
                 var values = transaction.Query<FieldValueRow>(
                     "SELECT * FROM FieldValues WHERE FieldDefinitionId = ? " +
                     "AND EntityRecordId IN (SELECT Id FROM EntityRecords WHERE TemplateId = ? AND WorkspaceId = ?)",
-                    field.Id, block.TemplateId, workspaceId);
+                    field.Id, field.TemplateId, workspaceId);
                 foreach (var value in values)
                 {
                     value.ValueJson = DynamicFormFieldValueConverter.Convert(oldType, fieldType, value.ValueJson);
@@ -224,7 +273,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
     }
 
     private static DynamicFormStructureField ToApplicationField(FieldDefinitionRow field) =>
-        new(field.Id, field.BlockDefinitionId ?? Guid.Empty, field.Label, (FieldType)field.FieldType, field.DisplayOrder, field.OptionsJson);
+        new(field.Id, field.TemplateId, field.BlockDefinitionId, field.Label, (FieldType)field.FieldType, field.DisplayOrder, field.OptionsJson);
 
     private static void EnsureEditableTemplate(EntityTemplateRow? template, Guid workspaceId)
     {
