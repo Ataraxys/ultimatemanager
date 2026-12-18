@@ -159,7 +159,7 @@ public partial class ClientDetailsViewModel(
         {
             // Flush pending edits before closing the block.
             _autoSaveCts?.Cancel();
-            await _dynamicRecordViewModel.SaveAsync(cancellationToken);
+            await SavePendingFieldValuesAsync(cancellationToken);
             foreach (var field in block.Fields)
                 field.IsEditing = false;
             block.IsUnlocked = false;
@@ -178,7 +178,7 @@ public partial class ClientDetailsViewModel(
     public async Task FlushAutoSaveAsync(CancellationToken cancellationToken = default)
     {
         _autoSaveCts?.Cancel();
-        await _dynamicRecordViewModel.SaveAsync(cancellationToken);
+        await SavePendingFieldValuesAsync(cancellationToken);
         AutoSaveStatus = "Enregistré";
         OnPropertyChanged(nameof(AutoSaveStatus));
     }
@@ -218,13 +218,27 @@ public partial class ClientDetailsViewModel(
         _ = SaveAfterPauseAsync(cts);
     }
 
+    private async Task SavePendingFieldValuesAsync(CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            if (await _dynamicRecordViewModel.SaveAsync(cancellationToken))
+                return;
+
+            if (attempt < 2)
+                await Task.Delay(200, cancellationToken);
+        }
+
+        throw new InvalidOperationException("La sauvegarde est occupée ou indisponible. Les modifications restent en mémoire.");
+    }
+
     private async Task SaveAfterPauseAsync(CancellationTokenSource cts)
     {
         try
         {
             await Task.Delay(750, cts.Token);
             IsSaving = true;
-            await _dynamicRecordViewModel.SaveAsync(cts.Token);
+            await SavePendingFieldValuesAsync(cts.Token);
             AutoSaveStatus = "Enregistré automatiquement";
         }
         catch (OperationCanceledException) { }
