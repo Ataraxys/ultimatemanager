@@ -20,7 +20,9 @@ public partial class ClientDetailsViewModel(
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IClientDetailsPersistenceService _detailsPersistenceService = detailsPersistenceService;
 
-    public ObservableCollection<DynamicRecordBlockItem> EditableDynamicBlocks => _dynamicRecordViewModel.Blocks;
+    public IReadOnlyList<DynamicRecordBlockItem> EditableDynamicBlocks => _dynamicRecordViewModel.DisplayBlocks;
+
+    public IReadOnlyList<DynamicRecordFieldItem> EditableStandaloneFields => _dynamicRecordViewModel.StandaloneFields;
 
     public bool HasDynamicBlocks => EditableDynamicBlocks.Count > 0;
 
@@ -106,6 +108,7 @@ public partial class ClientDetailsViewModel(
             CurrentClient = await _clientService.GetByIdAsync(id);
             LoadEditableClientFields();
             await EnsureDynamicRecordLoadedAsync();
+            OnPropertyChanged(nameof(EditableDynamicBlocks));
             OnPropertyChanged(nameof(HasDynamicBlocks));
             NotifyComputedProperties();
         }
