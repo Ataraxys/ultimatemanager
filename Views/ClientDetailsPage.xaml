@@ -24,12 +24,12 @@
                                  IsEnabled="{Binding IsLoading, Converter={StaticResource InverseBooleanConverter}}"
                                  Spacing="4">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                    <Button Text="✎"
+                    <Button Text="Structure"
                             Clicked="OnEditClicked"
-                            Padding="8,4"
+                            Padding="10,6"
                             VerticalOptions="Start"
                             IsEnabled="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}"
-                            SemanticProperties.Description="Ouvrir l’éditeur complet de la fiche" />
+                            SemanticProperties.Description="Personnaliser la structure de la fiche" />
                     <VerticalStackLayout Grid.Column="1" Spacing="4">
                         <Entry Text="{Binding Identity}"
                                FontFamily="OpenSansSemibold"
