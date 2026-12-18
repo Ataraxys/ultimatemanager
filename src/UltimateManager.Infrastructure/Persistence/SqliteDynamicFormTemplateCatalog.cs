@@ -95,6 +95,13 @@ public sealed class SqliteDynamicFormTemplateCatalog : IDynamicFormTemplateCatal
                         field.OptionsJson)).ToArray()));
             }
 
+            var standaloneFields = await connection.Table<FieldDefinitionRow>()
+                .Where(field => field.TemplateId == template.Id && field.BlockDefinitionId == null)
+                .OrderBy(field => field.DisplayOrder)
+                .ToListAsync();
+            var standaloneFieldResults = standaloneFields.Select(field => new DynamicFormTemplateField(
+                field.Id, field.Label, (FieldType)field.FieldType, field.DisplayOrder, field.OptionsJson)).ToArray();
+
             DynamicFormTemplatePageLayout? layout = null;
             if (!string.IsNullOrWhiteSpace(template.PageLayoutJson))
             {
@@ -141,7 +148,8 @@ public sealed class SqliteDynamicFormTemplateCatalog : IDynamicFormTemplateCatal
                 template.CreatedAt,
                 template.UpdatedAt,
                 blockResults,
-                pages);
+                pages,
+                standaloneFieldResults);
         }, cancellationToken);
 
 }
