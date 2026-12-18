@@ -202,6 +202,24 @@ public sealed class TemplateEditorViewModel(
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
+    public async Task MoveStandaloneFieldAsync(TemplateFieldEditorItem field, int targetIndex, CancellationToken cancellationToken = default)
+    {
+        var sourceIndex = StandaloneFields.IndexOf(field);
+        if (sourceIndex < 0 || StandaloneFields.Count == 0) return;
+
+        targetIndex = Math.Clamp(targetIndex, 0, StandaloneFields.Count - 1);
+        if (sourceIndex == targetIndex) return;
+
+        StandaloneFields.Move(sourceIndex, targetIndex);
+        for (var index = 0; index < StandaloneFields.Count; index++)
+        {
+            StandaloneFields[index].DisplayOrder = index;
+            await _formService.UpdateFieldAsync(StandaloneFields[index].Model, cancellationToken);
+        }
+
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
+
     public async Task DeleteFieldAsync(TemplateFieldEditorItem field, TemplateBlockEditorItem block, CancellationToken cancellationToken = default)
     {
         await _formService.DeleteFieldAsync(field.Id, cancellationToken);
