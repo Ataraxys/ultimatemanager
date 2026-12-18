@@ -109,6 +109,7 @@ public sealed class SqliteClientDynamicFormOperations
         var snapshot = new UltimateManager.Application.Abstractions.ContactDraftDefinition(
             draft.Template.EntityType,
             draft.Blocks.Select(block => new UltimateManager.Application.Abstractions.ContactDraftBlock(
+                block.Block.Id,
                 block.Block.Name,
                 block.Block.DisplayOrder,
                 block.Fields.Select(field => new UltimateManager.Application.Abstractions.ContactDraftField(
