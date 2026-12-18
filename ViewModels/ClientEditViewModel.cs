@@ -83,7 +83,7 @@ public partial class ClientEditViewModel(
         ? _workingTemplateId
         : SelectedTemplate?.Id ?? Guid.Empty;
 
-    public ObservableCollection<DynamicRecordBlockItem> EditableDynamicBlocks => _dynamicRecordViewModel.Blocks;
+    public IReadOnlyList<DynamicRecordBlockItem> EditableDynamicBlocks => _dynamicRecordViewModel.DisplayBlocks;
 
     public string SelectedTemplatePreview => SelectedTemplate is null
         ? string.Empty
@@ -359,6 +359,12 @@ public partial class ClientEditViewModel(
 
     public Task AddFieldAsync(DynamicRecordBlockItem block, FieldType fieldType, string? label, CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.AddFieldAsync(block, fieldType, label, cancellationToken);
+
+    public Task AddStandaloneFieldAsync(FieldType fieldType, string? label, CancellationToken cancellationToken = default) =>
+        _dynamicRecordViewModel.AddStandaloneFieldAsync(fieldType, label, cancellationToken);
+
+    public Task DeleteStandaloneFieldAsync(DynamicRecordFieldItem field, CancellationToken cancellationToken = default) =>
+        _dynamicRecordViewModel.DeleteStandaloneFieldAsync(field, cancellationToken);
 
     public Task DeleteBlockAsync(DynamicRecordBlockItem block, CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.DeleteBlockAsync(block, cancellationToken);
