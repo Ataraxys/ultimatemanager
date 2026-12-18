@@ -1,0 +1,89 @@
+# AGENTS.md — UltimateManager
+
+Ce fichier est le point d'entrée commun pour les agents de développement travaillant sur ce dépôt. Il décrit les règles transversales du projet. Les consignes spécialisées restent dans `.github/` et doivent être consultées selon le périmètre.
+
+## 1. Avant de modifier le code
+
+1. Lire ce fichier en entier.
+2. Lire `.github/copilot-instructions.md` : il contient les décisions produit et les contraintes propres à UltimateManager.
+3. Lire les consignes applicables dans `.github/instructions/` :
+   - `domain.instructions.md` pour Domain/Application ;
+   - `maui-ui.instructions.md` pour XAML, Views, ViewModels et composition MAUI ;
+   - `persistence.instructions.md` pour SQLite, services de persistance et sauvegardes ;
+   - `testing.instructions.md` pour les tests.
+4. Examiner le code existant et les usages avant de créer une abstraction ou de modifier un contrat.
+5. Vérifier les décisions d'architecture dans `docs/01-architecture/DECISIONS.md` et les documents d'architecture concernés.
+
+En cas de contradiction, préserver les données et le comportement existants, puis signaler explicitement le conflit au lieu de choisir silencieusement une règle.
+
+## 2. Architecture et qualité
+
+- Projet .NET MAUI, cible principale Android sur .NET 10 ; vérifier les frameworks réellement déclarés dans le projet avant toute commande.
+- Respecter les responsabilités existantes : Domain indépendant des frameworks et de l'infrastructure ; Application porte les cas d'utilisation et abstractions ; Infrastructure implémente la persistance et les intégrations ; MAUI compose les dépendances et présente l'interface.
+- Respecter MVVM, l'injection par constructeur et les abstractions existantes. Ne pas accéder à SQLite depuis les Views ou ViewModels et ne pas contourner l'injection via un service locator.
+- Ne pas ajouter de couche, interface, pattern ou dépendance sans bénéfice concret et démontré.
+- Préserver la compatibilité des données, l'isolation par Workspace et les comportements existants. Toute évolution de schéma doit être migratoire, conservatrice et testée.
+- Garder les changements ciblés sur le besoin. Éviter les refactorings opportunistes sans lien avec le lot.
+- Ne pas masquer une erreur, supprimer un test ou assouplir une validation simplement pour obtenir une compilation verte.
+
+## 3. Façon de travailler
+
+- Traiter une demande comme un lot cohérent : analyser le périmètre, identifier les impacts, modifier tous les éléments nécessaires, puis vérifier l'ensemble.
+- Préférer une correction complète et groupée à une succession de micro-changements.
+- Ne pas s'arrêter à un audit ou à un plan lorsque l'implémentation est demandée et que les informations nécessaires sont disponibles.
+- Ne pas élargir le périmètre sans raison. Si un blocage réel empêche de terminer, livrer les parties sûres et expliquer précisément ce qui reste bloqué.
+- Pour les changements d'interface, conserver la navigation et les parcours existants sauf demande explicite contraire.
+- Mettre à jour la documentation des décisions lorsque le changement modifie une règle ou un choix d'architecture durable.
+
+## 4. Git et collaboration
+
+- Ne jamais travailler directement sur `develop`.
+- Les agents de code peuvent analyser et modifier les fichiers de travail, mais Git reste sous le contrôle de l'utilisateur : ne pas exécuter de commandes Git, créer/supprimer des branches, commit, push, rebase, merge, ouvrir/fermer des PR ou modifier directement GitHub.
+- Laisser les opérations Git et la publication à l'utilisateur ou à l'orchestrateur explicitement autorisé.
+- Ne pas supposer qu'une branche ou une PR est à jour : demander ou vérifier l'état courant avant toute recommandation.
+- Ne jamais écraser des modifications préexistantes non liées au lot.
+
+## 5. Vérification et tests
+
+Après un lot significatif, exécuter les vérifications pertinentes dans l'environnement disponible :
+
+1. Build de la cible concernée, notamment Android Release lorsque le changement touche l'application MAUI.
+2. Harness de régression SQLite/dynamic forms si la persistance, les templates ou les fiches dynamiques sont concernés.
+3. Tests ciblés supplémentaires pour les nouveaux comportements et les régressions identifiées.
+4. Examiner les résultats complets et corriger les erreurs introduites avant de conclure.
+
+Commandes indicatives (à adapter aux frameworks et chemins réellement présents) :
+
+```powershell
+dotnet build .\UltimateManager.csproj -f net10.0-android -c Release
+dotnet run --project .\Tests\SQLiteCoordinatorHarness\SQLiteCoordinatorHarness.csproj
+```
+
+Ne pas prétendre qu'un test, un build, une installation ou un parcours réel a réussi s'il n'a pas été exécuté et observé. Distinguer clairement :
+- tests exécutés et réussis ;
+- tests exécutés et échoués ;
+- tests non exécutés ou bloqués ;
+- vérifications automatisées et essais manuels sur appareil.
+
+Un harness n'est pas une preuve que le comportement de l'application réelle ou d'une base utilisateur est correct.
+
+## 6. Rapport final obligatoire
+
+À la fin de chaque intervention, fournir un rapport en français, directement copiable, avec les rubriques suivantes :
+
+- **Statut** : terminé, partiel ou bloqué.
+- **Périmètre** : objectif et comportements traités.
+- **Fichiers modifiés** : liste et rôle des changements.
+- **Décisions** : choix techniques importants et raisons.
+- **Tests / résultats** : commandes réellement exécutées et résultats exacts.
+- **Risques / points bloquants** : limites restantes, migrations ou vérifications manuelles nécessaires.
+- **Prochaines étapes** : uniquement les actions utiles pour poursuivre.
+
+Être pédagogique : expliquer brièvement ce qui a changé, pourquoi cela compte et comment les éléments techniques s'articulent. Ne pas inventer de pourcentage d'avancement ; si un pourcentage est demandé, le rattacher à des critères de livraison explicites.
+
+## 7. Priorités produit
+
+- Privilégier la fiabilité, la simplicité d'utilisation et les fonctionnalités livrables.
+- Une architecture suffisamment propre, testée et évolutive vaut mieux qu'un refactoring perpétuel visant une perfection théorique.
+- Ne pas commencer un grand module métier tant que ses fondations nécessaires ne sont pas prêtes ; inversement, ne pas retarder indéfiniment les fonctionnalités pour des nettoyages non essentiels.
+- Préserver les données des utilisateurs et rendre visibles les états de chargement, d'erreur et d'annulation lorsque pertinent.
