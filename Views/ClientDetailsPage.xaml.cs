@@ -18,9 +18,10 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         BindingContext = _viewModel;
     }
 
-    private async void OnModifyClicked(object? sender, EventArgs e)
+    private async void OnEditFieldClicked(object? sender, EventArgs e)
     {
-        await _viewModel.BeginEditingAsync();
+        if (sender is Button { BindingContext: DynamicRecordFieldItem field })
+            await _viewModel.BeginFieldEditingAsync(field);
     }
 
     private void OnDynamicTextChanged(object? sender, TextChangedEventArgs e)
