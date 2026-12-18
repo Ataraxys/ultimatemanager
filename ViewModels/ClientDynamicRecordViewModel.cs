@@ -55,7 +55,7 @@ public sealed class ClientDynamicRecordViewModel(
                 var standaloneGroup = new DynamicRecordBlockItem(
                     Guid.Empty, string.Empty, pendingStandaloneFields.ToArray())
                 {
-                    IsUnlocked = pendingStandaloneFields.Any(field => field.IsEditing)
+                    IsUnlocked = pendingStandaloneFields.Any(candidateField => candidateField.IsEditing)
                 };
                 displayedItems.Add(standaloneGroup);
                 pendingStandaloneFields.Clear();
