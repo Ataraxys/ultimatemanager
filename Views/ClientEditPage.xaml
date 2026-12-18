@@ -56,8 +56,8 @@
                 </ScrollView>
                 <Button Text="＋ Page"
                         Clicked="OnAddPageClicked"
-                        Padding="10,4"
-                        FontSize="20"
+                        Padding="12,6"
+                        FontSize="13"
                         IsVisible="{Binding IsStructureEditing}"
                         SemanticProperties.Description="Ajouter une page" />
             </HorizontalStackLayout>
@@ -204,25 +204,19 @@
                                         FontSize="13"
                                         IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
                                         SemanticProperties.Description="Ajouter un champ à ce bloc" />
-                                <Button Text="＋ Champ indépendant"
-                                        Clicked="OnAddStandaloneFieldClicked"
-                                        Padding="12,6"
-                                        HorizontalOptions="Start"
-                                        IsVisible="{Binding IsStandaloneGroup}"
-                                        SemanticProperties.Description="Ajouter un champ indépendant">
-                                    <Button.Triggers>
-                                        <DataTrigger TargetType="Button"
-                                                     Binding="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
-                                                     Value="False">
-                                            <Setter Property="IsVisible" Value="False" />
-                                        </DataTrigger>
-                                    </Button.Triggers>
-                                </Button>
+
                             </VerticalStackLayout>
                         </Border>
                     </DataTemplate>
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
+            <Button Text="＋ Champ indépendant"
+                    Clicked="OnAddStandaloneFieldClicked"
+                    Padding="12,6"
+                    HorizontalOptions="Start"
+                    FontSize="13"
+                    IsVisible="{Binding IsStructureEditing}"
+                    SemanticProperties.Description="Ajouter un champ indépendant sur cette page" />
             <Button Text="＋ Bloc"
                     Clicked="OnAddBlockClicked"
                     Padding="12,6"
