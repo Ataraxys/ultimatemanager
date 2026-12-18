@@ -35,7 +35,7 @@ public sealed class SqliteContactDraftRepository : IContactDraftRepository
         if (draft.Blocks is null || draft.Blocks.Any(block => block is null || string.IsNullOrWhiteSpace(block.Name) || block.Fields is null))
             throw new InvalidOperationException("La structure de la fiche contient un bloc invalide.");
 
-        var fields = draft.Blocks.SelectMany(block => block.Fields).ToList();
+        var fields = draft.Blocks.SelectMany(block => block.Fields).Concat(draft.StandaloneFields).ToList();
         if (fields.Any(field => field.SourceId == Guid.Empty) ||
             fields.Select(field => field.SourceId).Distinct().Count() != fields.Count ||
             fieldValues.Keys.Any(id => fields.All(field => field.SourceId != id)))
@@ -86,6 +86,8 @@ public sealed class SqliteContactDraftRepository : IContactDraftRepository
                 IsReusable = false,
                 Name = $"Fiche de {contact.Id:N}",
                 EntityType = entityType,
+                PageLayoutJson = JsonSerializer.Serialize(new DynamicFormTemplatePageLayout(
+                    draft.Pages.Count > 0 ? draft.Pages : [new DynamicFormTemplatePage(Guid.NewGuid(), "Général", 0, [])])),
                 CreatedAt = now,
                 UpdatedAt = now
             });
@@ -135,6 +137,22 @@ public sealed class SqliteContactDraftRepository : IContactDraftRepository
                     });
                     clonedFieldIds.Add(sourceField.SourceId, fieldId);
                 }
+            }
+
+            foreach (var sourceField in draft.StandaloneFields.OrderBy(item => item.DisplayOrder))
+            {
+                var fieldId = Guid.NewGuid();
+                connection.Insert(new FieldDefinitionRow
+                {
+                    Id = fieldId,
+                    BlockDefinitionId = null,
+                    TemplateId = templateId,
+                    Label = (sourceField.Label ?? string.Empty).Trim(),
+                    FieldType = (int)sourceField.FieldType,
+                    DisplayOrder = sourceField.DisplayOrder,
+                    OptionsJson = sourceField.OptionsJson ?? "[]"
+                });
+                clonedFieldIds.Add(sourceField.Id, fieldId);
             }
 
             foreach (var (sourceFieldId, valueJson) in fieldValues)
