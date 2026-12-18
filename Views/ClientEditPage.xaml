@@ -37,7 +37,11 @@
             </Border>
             </VerticalStackLayout>
 
-            <Label Text="Pages" Style="{StaticResource SectionTitle}" />
+            <Grid ColumnDefinitions="*,Auto">
+                <Label Text="Pages" Style="{StaticResource SectionTitle}" VerticalOptions="Center" />
+                <Button Grid.Column="1" Text="+ Page" Clicked="OnAddPageClicked" Padding="12,5"
+                        IsVisible="{Binding IsStructureEditing}" />
+            </Grid>
             <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
                 <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Pages}" Spacing="8">
                     <BindableLayout.ItemTemplate>
