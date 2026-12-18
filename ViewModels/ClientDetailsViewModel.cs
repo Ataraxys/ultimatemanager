@@ -50,6 +50,7 @@ public partial class ClientDetailsViewModel(
     public void SelectPage(Guid pageId)
     {
         _dynamicRecordViewModel.SelectPage(pageId);
+        ObserveDynamicFields();
         OnPropertyChanged(nameof(SelectedPageId));
         OnPropertyChanged(nameof(EditableDynamicBlocks));
     }
