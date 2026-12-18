@@ -139,7 +139,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
             block.Name = name?.Trim() ?? string.Empty;
             block.DisplayOrder = displayOrder;
             transaction.Update(block);
-            TouchTemplate(transaction, field.TemplateId, workspaceId);
+            TouchTemplate(transaction, block.TemplateId, workspaceId);
         }, cancellationToken);
     }
 
@@ -179,7 +179,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
             field.DisplayOrder = displayOrder;
             field.OptionsJson = optionsJson ?? "[]";
             transaction.Update(field);
-            TouchTemplate(transaction, block.TemplateId, workspaceId);
+            TouchTemplate(transaction, field.TemplateId, workspaceId);
         }, cancellationToken);
     }
 
