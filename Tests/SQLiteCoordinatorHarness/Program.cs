@@ -603,7 +603,10 @@ static async Task TestContactDraftCreationIsAtomicAndRemapsValuesAsync()
         await migrations.EnsureAppliedAsync();
 
         var contactId = Guid.NewGuid();
+        var sourceBlockId = Guid.NewGuid();
         var sourceFieldId = Guid.NewGuid();
+        var sourceStandaloneFieldId = Guid.NewGuid();
+        var sourcePageId = Guid.NewGuid();
         var contact = new UltimateManager.Domain.Entities.Contact
         {
             Id = contactId,
@@ -614,15 +617,29 @@ static async Task TestContactDraftCreationIsAtomicAndRemapsValuesAsync()
         var draft = new ContactDraftDefinition(
             "Client",
             [
-                new ContactDraftBlock(Guid.NewGuid(), "Informations", 0,
+                new ContactDraftBlock(sourceBlockId, "Informations", 0,
                 [
                     new ContactDraftField(sourceFieldId, "Téléphone", FieldType.Phone, 0, "[]")
+                ])
+            ],
+            [
+                new ContactDraftField(sourceStandaloneFieldId, "Site internet", FieldType.Url, 0, "[]")
+            ],
+            [
+                new DynamicFormTemplatePage(sourcePageId, "Général", 0,
+                [
+                    new DynamicFormTemplatePageItem("Block", sourceBlockId, null, 0),
+                    new DynamicFormTemplatePageItem("Field", null, sourceStandaloneFieldId, 1)
                 ])
             ]);
         var repository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactDraftRepository(
             coordinator, workspace);
         var recordId = await repository.CreateAsync(contact, draft,
-            new Dictionary<Guid, string> { [sourceFieldId] = "\"+32470000000\"" });
+            new Dictionary<Guid, string>
+            {
+                [sourceFieldId] = "\"+32470000000\"",
+                [sourceStandaloneFieldId] = "\"https://example.com\""
+            });
 
         var counts = await coordinator.ReadAsync(async connection => new
         {
@@ -631,16 +648,28 @@ static async Task TestContactDraftCreationIsAtomicAndRemapsValuesAsync()
             Records = await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM EntityRecords WHERE Id = ? AND ExternalEntityId = ?", recordId, contactId),
             Instances = await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM BlockInstances WHERE EntityRecordId = ?", recordId),
             Values = await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM FieldValues WHERE EntityRecordId = ?", recordId),
+            StandaloneCount = await connection.ExecuteScalarAsync<int>(
+                "SELECT COUNT(*) FROM FieldDefinitions WHERE TemplateId = (SELECT TemplateId FROM EntityRecords WHERE Id = ?) AND BlockDefinitionId IS NULL",
+                recordId),
+            StandaloneValue = await connection.ExecuteScalarAsync<string>(
+                "SELECT fv.ValueJson FROM FieldValues fv INNER JOIN FieldDefinitions fd ON fd.Id = fv.FieldDefinitionId " +
+                "WHERE fv.EntityRecordId = ? AND fd.Label = ?", recordId, "Site internet"),
+            PageLayoutJson = await connection.ExecuteScalarAsync<string>(
+                "SELECT PageLayoutJson FROM EntityTemplates WHERE OwnerEntityId = ?", contactId),
             Value = await connection.ExecuteScalarAsync<string>(
                 "SELECT fv.ValueJson FROM FieldValues fv INNER JOIN FieldDefinitions fd ON fd.Id = fv.FieldDefinitionId " +
                 "INNER JOIN BlockDefinitions bd ON bd.Id = fd.BlockDefinitionId WHERE fv.EntityRecordId = ? AND fd.Label = ?",
                 recordId, "Téléphone")
         });
         Assert(counts.Contacts == 1 && counts.Templates == 1 && counts.Records == 1 &&
-               counts.Instances == 1 && counts.Values == 1,
+               counts.Instances == 1 && counts.Values == 2 && counts.StandaloneCount == 1,
             "Le contact et sa fiche dynamique doivent être créés ensemble.");
-        Assert(counts.Value == "\"+32470000000\"",
-            "La valeur doit être liée au nouvel identifiant de champ cloné.");
+        Assert(counts.Value == "\"+32470000000\"" &&
+               counts.StandaloneValue == "\"https://example.com\"",
+            "Les valeurs des champs en bloc et autonomes doivent être liées à leurs nouveaux identifiants.");
+        Assert(!counts.PageLayoutJson.Contains(sourceStandaloneFieldId.ToString(), StringComparison.Ordinal) &&
+               counts.PageLayoutJson.Contains("Field", StringComparison.Ordinal),
+            "La composition de page doit référencer les nouveaux identifiants, pas ceux du brouillon.");
 
         await AssertThrowsAsync<InvalidOperationException>(
             () => repository.CreateAsync(contact, draft, new Dictionary<Guid, string>()));
