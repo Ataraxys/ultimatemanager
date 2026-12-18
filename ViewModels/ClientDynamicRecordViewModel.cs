@@ -43,30 +43,37 @@ public sealed class ClientDynamicRecordViewModel(
             if (page is null)
                 return Blocks.ToList();
 
-            var visibleBlockIds = page.Items
-                .Where(item => string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase))
-                .Select(item => item.BlockId)
-                .Where(id => id.HasValue)
-                .Select(id => id!.Value)
-                .ToHashSet();
-            var visibleFieldIds = page.Items
-                .Where(item => string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase))
-                .Select(item => item.FieldId)
-                .Where(id => id.HasValue)
-                .Select(id => id!.Value)
-                .ToHashSet();
+            var blocksById = Blocks.ToDictionary(block => block.BlockDefinitionId);
+            var fieldsById = StandaloneFields.ToDictionary(field => field.Id);
+            var displayedItems = new List<DynamicRecordBlockItem>();
+            var pendingStandaloneFields = new List<DynamicRecordFieldItem>();
 
-            var blocks = Blocks.Where(block => visibleBlockIds.Contains(block.BlockDefinitionId)).ToList();
-            var fieldOrder = page.Items.Select((item, index) => (item.FieldId, index))
-                .Where(item => item.FieldId.HasValue)
-                .ToDictionary(item => item.FieldId!.Value, item => item.index);
-            var standalone = StandaloneFields
-                .Where(item => visibleFieldIds.Contains(item.Id))
-                .OrderBy(item => fieldOrder.GetValueOrDefault(item.Id, int.MaxValue))
-                .ToList();
-            if (standalone.Count > 0)
-                blocks.Add(new DynamicRecordBlockItem(Guid.Empty, "Champs autonomes", standalone));
-            return blocks;
+            void FlushStandaloneFields()
+            {
+                if (pendingStandaloneFields.Count == 0)
+                    return;
+                displayedItems.Add(new DynamicRecordBlockItem(
+                    Guid.Empty, "Champs autonomes", pendingStandaloneFields.ToArray()));
+                pendingStandaloneFields.Clear();
+            }
+
+            foreach (var item in page.Items.OrderBy(item => item.DisplayOrder))
+            {
+                if (string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) &&
+                    item.BlockId is Guid blockId && blocksById.TryGetValue(blockId, out var block))
+                {
+                    FlushStandaloneFields();
+                    displayedItems.Add(block);
+                }
+                else if (string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) &&
+                         item.FieldId is Guid fieldId && fieldsById.TryGetValue(fieldId, out var field))
+                {
+                    pendingStandaloneFields.Add(field);
+                }
+            }
+
+            FlushStandaloneFields();
+            return displayedItems;
         }
     }
 
