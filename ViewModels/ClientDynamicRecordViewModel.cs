@@ -569,15 +569,6 @@ public sealed class ClientDynamicRecordViewModel(
         {
             MeetingsContactId = _externalEntityId
         });
-        var selectedPageIndex = _pages.FindIndex(page => page.Id == SelectedPageId);
-        if (selectedPageIndex >= 0 && !_pages[selectedPageIndex].Items.Any(item => item.FieldId == definition.Id))
-        {
-            var page = _pages[selectedPageIndex];
-            _pages[selectedPageIndex] = page with
-            {
-                Items = page.Items.Append(new DynamicFormTemplatePageItem("Field", null, definition.Id, page.Items.Count)).ToArray()
-            };
-        }
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(DisplayBlocks));
         if (fieldType == FieldType.Meetings)
