@@ -961,6 +961,8 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
 {
     public Guid BlockDefinitionId { get; } = blockDefinitionId;
     public bool IsStandaloneGroup => BlockDefinitionId == Guid.Empty;
+    public bool IsStructureEditing { get; set; }
+    public bool CanEditBlockStructure => IsStructureEditing && !IsStandaloneGroup;
     private string name = name;
 
     public string Name
