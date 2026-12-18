@@ -343,7 +343,10 @@ public sealed class ClientDynamicRecordViewModel(
                                          _draftValuesByField.TryGetValue(key, out var valueJson)
                             ? new FieldValue { ValueJson = valueJson }
                             : null;
-                        return new DynamicRecordFieldItem(field, savedValue, _serializer);
+                        return new DynamicRecordFieldItem(field, savedValue, _serializer)
+                        {
+                            IsEditing = true
+                        };
                     }));
                 Blocks.Add(blockItem);
                 foreach (var field in blockItem.Fields)
@@ -358,7 +361,10 @@ public sealed class ClientDynamicRecordViewModel(
                                  _draftValuesByField.TryGetValue(key, out var valueJson)
                     ? new FieldValue { ValueJson = valueJson }
                     : null;
-                var field = new DynamicRecordFieldItem(definition, savedValue, _serializer);
+                var field = new DynamicRecordFieldItem(definition, savedValue, _serializer)
+                {
+                    IsEditing = true
+                };
                 StandaloneFields.Add(field);
                 _initialFieldValues[field.Id] = field.SerializeValue();
             }
@@ -652,7 +658,8 @@ public sealed class ClientDynamicRecordViewModel(
 
         StandaloneFields.Add(new DynamicRecordFieldItem(definition, null, _serializer)
         {
-            MeetingsContactId = _externalEntityId
+            MeetingsContactId = _externalEntityId,
+            IsEditing = _isDraft
         });
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(DisplayBlocks));
@@ -704,7 +711,8 @@ public sealed class ClientDynamicRecordViewModel(
             };
             var draftField = new DynamicRecordFieldItem(definition, null, _serializer)
             {
-                MeetingsContactId = _externalEntityId
+                MeetingsContactId = _externalEntityId,
+                IsEditing = true
             };
             block.Fields.Add(draftField);
             return;
