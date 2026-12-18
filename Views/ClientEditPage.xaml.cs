@@ -214,18 +214,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
-    private async void OnMoveBlockUpClicked(object? sender, EventArgs e) => await MoveBlockAsync(sender, -1);
-
-    private async void OnMoveBlockDownClicked(object? sender, EventArgs e) => await MoveBlockAsync(sender, 1);
-
-    private async Task MoveBlockAsync(object? sender, int offset)
-    {
-        if (sender is Button { BindingContext: DynamicRecordBlockItem block } && !block.IsStandaloneGroup)
-        {
-            await _viewModel.MoveBlockAsync(block, offset);
-        }
-    }
-
     private async void OnAddStandaloneFieldClicked(object? sender, EventArgs e)
     {
         var fieldTypes = new Dictionary<string, FieldType>
@@ -327,23 +315,100 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             await _viewModel.DeleteFieldAsync(block, field);
     }
 
-    private async void OnMoveFieldUpClicked(object? sender, EventArgs e) => await MoveFieldAsync(sender, -1);
-
-    private async void OnMoveFieldDownClicked(object? sender, EventArgs e) => await MoveFieldAsync(sender, 1);
-
-    private async Task MoveFieldAsync(object? sender, int offset)
+    private void OnBlockDragStarting(object? sender, DragStartingEventArgs e)
     {
-        if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
+        if (sender is DragGestureRecognizer { BindingContext: DynamicRecordBlockItem block } && !block.IsStandaloneGroup)
+            e.Data.Properties["client-block-id"] = block.BlockDefinitionId.ToString();
+    }
+
+    private async void OnBlockDrop(object? sender, DropEventArgs e)
+    {
+        if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordBlockItem target } ||
+            target.IsStandaloneGroup || !TryGetGuid(e, "client-block-id", out var sourceId)) return;
+
+        var blocks = _viewModel.EditableDynamicBlocks.Where(block => !block.IsStandaloneGroup).ToList();
+        var source = blocks.FirstOrDefault(block => block.BlockDefinitionId == sourceId);
+        if (source is null || source == target) return;
+
+        var sourceIndex = blocks.IndexOf(source);
+        var targetIndex = blocks.IndexOf(target);
+        var offset = sourceIndex < targetIndex ? 1 : -1;
+        while (sourceIndex != targetIndex)
         {
+            await _viewModel.MoveBlockAsync(source, offset);
+            blocks = _viewModel.EditableDynamicBlocks.Where(block => !block.IsStandaloneGroup).ToList();
+            sourceIndex = blocks.IndexOf(source);
+            if (sourceIndex < 0) return;
+        }
+    }
+
+    private void OnFieldDragStarting(object? sender, DragStartingEventArgs e)
+    {
+        if (sender is not DragGestureRecognizer { BindingContext: DynamicRecordFieldItem field }) return;
+        var block = _viewModel.FindBlock(field);
+        if (block is null) return;
+
+        e.Data.Properties["client-field-id"] = field.Id.ToString();
+        e.Data.Properties["client-field-block-id"] = block.IsStandaloneGroup
+            ? Guid.Empty.ToString()
+            : block.BlockDefinitionId.ToString();
+    }
+
+    private async void OnFieldDrop(object? sender, DropEventArgs e)
+    {
+        if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordFieldItem target } ||
+            !TryGetGuid(e, "client-field-id", out var sourceId) ||
+            !TryGetGuid(e, "client-field-block-id", out var sourceBlockId)) return;
+
+        var targetBlock = _viewModel.FindBlock(target);
+        if (targetBlock is null) return;
+
+        var source = _viewModel.EditableDynamicBlocks
+            .SelectMany(block => block.Fields)
+            .FirstOrDefault(field => field.Id == sourceId);
+        var sourceBlock = source is null ? null : _viewModel.FindBlock(source);
+        if (source is null || source == target || sourceBlock is null) return;
+
+        if (sourceBlock.IsStandaloneGroup || targetBlock.IsStandaloneGroup)
+        {
+            if (!sourceBlock.IsStandaloneGroup || !targetBlock.IsStandaloneGroup || sourceBlockId != Guid.Empty) return;
+            var standalone = sourceBlock.Fields.ToList();
+            var sourceIndex = standalone.IndexOf(source);
+            var targetIndex = standalone.IndexOf(target);
+            if (sourceIndex < 0 || targetIndex < 0) return;
+            var offset = sourceIndex < targetIndex ? 1 : -1;
+            while (sourceIndex != targetIndex)
+            {
+                await _viewModel.MoveStandaloneFieldAsync(source, offset);
+                standalone = _viewModel.FindBlock(source)?.Fields.ToList() ?? new List<DynamicRecordFieldItem>();
+                sourceIndex = standalone.IndexOf(source);
+                if (sourceIndex < 0) return;
+            }
             return;
         }
 
-        var block = _viewModel.FindBlock(field);
-        if (block is null) return;
-        if (block.IsStandaloneGroup)
-            await _viewModel.MoveStandaloneFieldAsync(field, offset);
-        else
-            await _viewModel.MoveFieldAsync(block, field, offset);
+        if (sourceBlock.BlockDefinitionId != sourceBlockId ||
+            sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId) return;
+
+        var fields = sourceBlock.Fields.ToList();
+        var from = fields.IndexOf(source);
+        var to = fields.IndexOf(target);
+        if (from < 0 || to < 0) return;
+        var direction = from < to ? 1 : -1;
+        while (from != to)
+        {
+            await _viewModel.MoveFieldAsync(sourceBlock, source, direction);
+            fields = _viewModel.FindBlock(source)?.Fields.ToList() ?? new List<DynamicRecordFieldItem>();
+            from = fields.IndexOf(source);
+            if (from < 0) return;
+        }
+    }
+
+    private static bool TryGetGuid(DropEventArgs e, string key, out Guid value)
+    {
+        value = Guid.Empty;
+        return e.Data.Properties.TryGetValue(key, out var raw) &&
+               Guid.TryParse(raw?.ToString(), out value);
     }
 
     private async void OnCallDynamicFieldClicked(object? sender, EventArgs e)
