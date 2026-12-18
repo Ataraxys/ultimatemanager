@@ -72,6 +72,15 @@ internal sealed class SqliteDynamicFormStructureService
         };
     }
 
+    internal async Task UpdatePageLayoutAsync(
+        Guid templateId,
+        IReadOnlyList<UltimateManager.Application.Abstractions.DynamicFormTemplatePage> pages,
+        CancellationToken cancellationToken = default)
+    {
+        await _ensureInitialized(cancellationToken);
+        await _structureRepository.UpdatePageLayoutAsync(templateId, pages, cancellationToken);
+    }
+
     internal async Task UpdateBlockAsync(BlockDefinition block, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(block);
