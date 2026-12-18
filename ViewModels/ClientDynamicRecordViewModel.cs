@@ -53,7 +53,7 @@ public sealed class ClientDynamicRecordViewModel(
                 if (pendingStandaloneFields.Count == 0)
                     return;
                 displayedItems.Add(new DynamicRecordBlockItem(
-                    Guid.Empty, "Champs autonomes", pendingStandaloneFields.ToArray()));
+                    Guid.Empty, string.Empty, pendingStandaloneFields.ToArray()));
                 pendingStandaloneFields.Clear();
             }
 
