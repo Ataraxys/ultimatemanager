@@ -84,7 +84,16 @@ public partial class ClientEditViewModel(
         ? _workingTemplateId
         : SelectedTemplate?.Id ?? Guid.Empty;
 
-    public IReadOnlyList<DynamicRecordBlockItem> EditableDynamicBlocks => _dynamicRecordViewModel.DisplayBlocks;
+    public IReadOnlyList<DynamicRecordBlockItem> EditableDynamicBlocks
+    {
+        get
+        {
+            var blocks = _dynamicRecordViewModel.DisplayBlocks;
+            foreach (var block in blocks)
+                block.IsStructureEditing = IsStructureEditing;
+            return blocks;
+        }
+    }
 
     public IReadOnlyList<DynamicFormTemplatePage> Pages => _dynamicRecordViewModel.Pages;
 
