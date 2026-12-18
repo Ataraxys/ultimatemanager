@@ -223,7 +223,6 @@ public partial class ClientEditViewModel(
                 ?? await _dynamicFormService.GetTemplateAsync(existingRecord.Record.TemplateId, cancellationToken)
                 ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
             await _dynamicRecordViewModel.LoadAsync(existingRecord, selectedDefinition, cancellationToken);
-            _dynamicRecordViewModel.BeginEditing();
             SelectedTemplate = selected;
         }
         else
@@ -265,7 +264,6 @@ public partial class ClientEditViewModel(
         _workingTemplateId = record.Record.TemplateId;
         _sourceTemplateId = template.Id;
         await _dynamicRecordViewModel.LoadAsync(record, cancellationToken);
-        _dynamicRecordViewModel.BeginEditing();
         SelectedTemplate = template;
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(SelectedPageId));
@@ -445,6 +443,25 @@ public partial class ClientEditViewModel(
 
     public Task<bool> SaveDynamicAsync(CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.SaveAsync(cancellationToken, persistAllValues: true);
+
+    public async Task ToggleBlockLockAsync(DynamicRecordBlockItem block, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+
+        if (block.IsUnlocked)
+        {
+            if (!await _dynamicRecordViewModel.SaveAsync(cancellationToken))
+                throw new InvalidOperationException("Les modifications du bloc n’ont pas pu être sauvegardées.");
+            block.IsUnlocked = false;
+            foreach (var field in block.Fields)
+                field.IsEditing = false;
+            return;
+        }
+
+        block.IsUnlocked = true;
+        foreach (var field in block.Fields)
+            field.IsEditing = true;
+    }
 
     public void SelectPage(Guid pageId)
     {
