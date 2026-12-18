@@ -49,7 +49,8 @@ public sealed record DynamicFormTemplate(
     DateTime CreatedAt,
     DateTime UpdatedAt,
     IReadOnlyList<DynamicFormTemplateBlock> Blocks,
-    IReadOnlyList<DynamicFormTemplatePage>? Pages = null);
+    IReadOnlyList<DynamicFormTemplatePage>? Pages = null,
+    IReadOnlyList<DynamicFormTemplateField>? StandaloneFields = null);
 
 /// <summary>
 /// Reads the templates available to the active workspace.
