@@ -1,3 +1,4 @@
+using System.Text.Json;
 using SQLite;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Infrastructure.Persistence.DynamicForms.Rows;
@@ -43,6 +44,8 @@ public sealed class SqliteDynamicFormTemplateRepository : IDynamicFormTemplateRe
             IsReusable = true,
             Name = name.Trim(),
             EntityType = entityType.Trim(),
+            PageLayoutJson = JsonSerializer.Serialize(new DynamicFormTemplatePageLayout([
+                new DynamicFormTemplatePage(Guid.NewGuid(), "Général", 0, [])])),
             CreatedAt = now,
             UpdatedAt = now
         };
@@ -82,6 +85,8 @@ public sealed class SqliteDynamicFormTemplateRepository : IDynamicFormTemplateRe
         await _database.ExecuteTransactionAsync(connection =>
         {
             connection.Insert(clone);
+            var blockIds = new Dictionary<Guid, Guid>();
+            var fieldIds = new Dictionary<Guid, Guid>();
             foreach (var sourceBlock in source.Blocks)
             {
                 var block = new BlockDefinitionRow
@@ -91,13 +96,16 @@ public sealed class SqliteDynamicFormTemplateRepository : IDynamicFormTemplateRe
                     Name = sourceBlock.Name,
                     DisplayOrder = sourceBlock.DisplayOrder
                 };
+                blockIds[sourceBlock.Id] = block.Id;
                 connection.Insert(block);
 
                 foreach (var sourceField in sourceBlock.Fields)
                 {
+                    var clonedFieldId = Guid.NewGuid();
+                    fieldIds[sourceField.Id] = clonedFieldId;
                     connection.Insert(new FieldDefinitionRow
                     {
-                        Id = Guid.NewGuid(),
+                        Id = clonedFieldId,
                         BlockDefinitionId = block.Id,
                         Label = sourceField.Label,
                         FieldType = (int)sourceField.FieldType,
@@ -106,6 +114,19 @@ public sealed class SqliteDynamicFormTemplateRepository : IDynamicFormTemplateRe
                     });
                 }
             }
+
+            var pages = source.Pages ?? [];
+            clone.PageLayoutJson = JsonSerializer.Serialize(new DynamicFormTemplatePageLayout(
+                pages.Select(page => new DynamicFormTemplatePage(
+                    Guid.NewGuid(), page.Title, page.DisplayOrder,
+                    page.Items.Select(item => new DynamicFormTemplatePageItem(
+                        item.Type,
+                        item.BlockId is Guid sourceBlockId && blockIds.TryGetValue(sourceBlockId, out var clonedBlockId)
+                            ? clonedBlockId : null,
+                        item.FieldId is Guid sourceFieldId && fieldIds.TryGetValue(sourceFieldId, out var clonedFieldId)
+                            ? clonedFieldId : null,
+                        item.DisplayOrder)).ToArray())).ToArray()));
+            connection.Update(clone);
         }, cancellationToken);
 
         return await _catalog.GetByIdAsync(clone.Id, cancellationToken)
