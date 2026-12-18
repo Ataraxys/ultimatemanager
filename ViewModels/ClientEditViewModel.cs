@@ -90,25 +90,6 @@ public partial class ClientEditViewModel(
 
     public Guid SelectedPageId => _dynamicRecordViewModel.SelectedPageId;
 
-    public IReadOnlyList<UltimateManager.Application.Abstractions.DynamicFormTemplatePage> Pages => _dynamicRecordViewModel.Pages;
-
-    public Guid SelectedPageId => _dynamicRecordViewModel.SelectedPageId;
-
-    public async Task AddPageAsync(string title, CancellationToken cancellationToken = default)
-    {
-        await _dynamicRecordViewModel.AddPageAsync(title, cancellationToken);
-        OnPropertyChanged(nameof(Pages));
-        OnPropertyChanged(nameof(SelectedPageId));
-        OnPropertyChanged(nameof(EditableDynamicBlocks));
-    }
-
-    public void SelectPage(Guid pageId)
-    {
-        _dynamicRecordViewModel.SelectPage(pageId);
-        OnPropertyChanged(nameof(SelectedPageId));
-        OnPropertyChanged(nameof(EditableDynamicBlocks));
-    }
-
     public string SelectedTemplatePreview => SelectedTemplate is null
         ? string.Empty
         : _templatePreviews.GetValueOrDefault(SelectedTemplate.Id, "Aucun champ défini");
