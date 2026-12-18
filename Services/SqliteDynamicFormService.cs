@@ -51,10 +51,6 @@ public sealed class SqliteDynamicFormService : IDynamicFormStructureEditingServi
 
     public Task<BlockDefinition> AddBlockAsync(Guid templateId, string name, CancellationToken cancellationToken = default) =>
         _structureService.AddBlockAsync(templateId, name, cancellationToken);
-
-    public Task<UltimateManager.Application.Abstractions.DynamicFormTemplatePage> AddPageAsync(Guid templateId, string title, CancellationToken cancellationToken = default) =>
-        _structureService.AddPageAsync(templateId, title, cancellationToken);
-
     public Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(CancellationToken cancellationToken = default) =>
         _structureService.GetBlockTemplatesAsync(cancellationToken);
 
