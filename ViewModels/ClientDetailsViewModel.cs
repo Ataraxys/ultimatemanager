@@ -35,7 +35,7 @@ public partial class ClientDetailsViewModel(
         OnPropertyChanged(nameof(EditableDynamicBlocks));
     }
 
-    public bool HasDynamicBlocks => EditableDynamicBlocks.Count > 0;
+    public bool HasDynamicBlocks => _dynamicRecordViewModel.Blocks.Count > 0 || _dynamicRecordViewModel.StandaloneFields.Count > 0;
 
     public string TemplateName => _dynamicRecordViewModel.TemplateName;
 
