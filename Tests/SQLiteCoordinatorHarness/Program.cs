@@ -573,7 +573,7 @@ static async Task TestContactDraftCreationIsAtomicAndRemapsValuesAsync()
         var draft = new ContactDraftDefinition(
             "Client",
             [
-                new ContactDraftBlock("Informations", 0,
+                new ContactDraftBlock(Guid.NewGuid(), "Informations", 0,
                 [
                     new ContactDraftField(sourceFieldId, "Téléphone", FieldType.Phone, 0, "[]")
                 ])
