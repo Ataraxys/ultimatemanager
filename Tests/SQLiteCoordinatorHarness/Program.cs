@@ -490,7 +490,7 @@ static async Task TestDynamicFormsMigrationAdoptsLegacySchemaAsync()
         await runner.EnsureAppliedAsync();
 
         var template = await coordinator.ReadAsync(connection => connection.QueryAsync<LegacyTemplateMigrationResult>(
-            "SELECT OwnerEntityId, OwnerEntityType, IsReusable, IsSystem FROM EntityTemplates WHERE Id = ?", templateId));
+            "SELECT OwnerEntityId, OwnerEntityType, IsReusable, IsSystem, PageLayoutJson FROM EntityTemplates WHERE Id = ?", templateId));
         var recordColumns = await coordinator.ReadAsync(connection => connection.GetTableInfoAsync("EntityRecords"));
         var migrationCount = await coordinator.ReadAsync(connection =>
             connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM SchemaMigrations"));
@@ -501,6 +501,8 @@ static async Task TestDynamicFormsMigrationAdoptsLegacySchemaAsync()
         Assert(recordColumns.Any(column => column.Name == "ExternalEntityId"),
             "La migration doit ajouter ExternalEntityId aux anciens EntityRecords.");
         Assert(migrationCount == 6, "Les six migrations globales doivent être journalisées une seule fois.");
+        Assert(template[0].PageLayoutJson.Contains("Général", StringComparison.Ordinal),
+            "La migration doit créer une page par défaut pour chaque template historique.");
     });
 }
 
@@ -4389,6 +4391,7 @@ sealed class LegacyTemplateMigrationResult
     public string OwnerEntityType { get; set; } = string.Empty;
     public int IsReusable { get; set; }
     public int IsSystem { get; set; }
+    public string PageLayoutJson { get; set; } = string.Empty;
 }
 
 sealed class HarnessSqliteMigration(
