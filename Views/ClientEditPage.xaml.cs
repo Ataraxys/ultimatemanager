@@ -324,10 +324,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         var block = _viewModel.FindBlock(field);
-        if (block is not null && !block.IsStandaloneGroup)
-        {
+        if (block is null) return;
+        if (block.IsStandaloneGroup)
+            await _viewModel.MoveStandaloneFieldAsync(field, offset);
+        else
             await _viewModel.MoveFieldAsync(block, field, offset);
-        }
     }
 
     private async void OnCallDynamicFieldClicked(object? sender, EventArgs e)
