@@ -187,12 +187,15 @@ static Task TestStandaloneFieldsPersistCloneAndDeleteAsync() =>
     {
         var template = await service.CreateTemplateAsync("Fiche multi-page");
         var page = template.Pages.Single();
+        var secondPage = new DynamicFormTemplatePage(Guid.NewGuid(), "Coordonnées", 1, []);
+        await service.UpdatePageLayoutAsync(template.Template.Id, [page, secondPage]);
         var field = await service.AddStandaloneFieldAsync(
-            template.Template.Id, page.Id, "Site internet", FieldType.Url);
+            template.Template.Id, secondPage.Id, "Site internet", FieldType.Url);
 
         var reloadedTemplate = await service.GetTemplateAsync(template.Template.Id);
         Assert(reloadedTemplate?.StandaloneFields.Count == 1 &&
-               reloadedTemplate.Pages.Single().Items.Any(item => item.FieldId == field.Id),
+               reloadedTemplate.Pages.Count == 2 &&
+               reloadedTemplate.Pages.Single(item => item.Id == secondPage.Id).Items.Any(item => item.FieldId == field.Id),
             "Le champ autonome ou sa référence de page n'a pas été persisté.");
 
         var record = await service.CreateRecordAsync(template.Template.Id);
@@ -208,13 +211,14 @@ static Task TestStandaloneFieldsPersistCloneAndDeleteAsync() =>
         var clone = await service.CloneTemplateAsync(template.Template.Id, "Copie");
         Assert(clone.StandaloneFields.Count == 1 &&
                clone.StandaloneFields[0].Id != field.Id &&
-               clone.Pages.Single().Items.Any(item => item.FieldId == clone.StandaloneFields[0].Id),
+               clone.Pages.Count == 2 &&
+               clone.Pages.SelectMany(pageItem => pageItem.Items).Any(item => item.FieldId == clone.StandaloneFields[0].Id),
             "Le clonage n'a pas remappé l'identifiant du champ autonome dans la page.");
 
         await service.DeleteFieldAsync(field.Id);
         var afterDelete = await service.GetTemplateAsync(template.Template.Id);
         Assert(afterDelete?.StandaloneFields.Count == 0 &&
-               afterDelete.Pages.Single().Items.All(item => item.FieldId != field.Id),
+               afterDelete.Pages.SelectMany(pageItem => pageItem.Items).All(item => item.FieldId != field.Id),
             "La suppression du champ autonome n'a pas nettoyé sa référence de page.");
     });
 
