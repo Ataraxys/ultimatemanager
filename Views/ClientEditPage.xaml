@@ -37,27 +37,25 @@
             </Border>
             </VerticalStackLayout>
 
-            <VerticalStackLayout IsVisible="{Binding IsStructureEditing}" Spacing="8">
-                <Label Text="Pages de la fiche" Style="{StaticResource SectionTitle}" />
-                <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
-                    <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Pages}" Spacing="8">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate>
-                                <Button Text="{Binding Title}"
-                                        Clicked="OnPageSelected"
-                                        Padding="14,8" />
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </HorizontalStackLayout>
-                </ScrollView>
-                <HorizontalStackLayout Spacing="6">
-                    <Button Text="+ Page" Clicked="OnAddPageClicked" Padding="10,4" />
-                    <Button Text="Renommer" Clicked="OnRenamePageClicked" Padding="10,4" />
-                    <Button Text="Supprimer" Clicked="OnDeletePageClicked" Padding="10,4" />
-                    <Button Text="↑" Clicked="OnMovePageUpClicked" Padding="8,4" />
-                    <Button Text="↓" Clicked="OnMovePageDownClicked" Padding="8,4" />
+            <Label Text="Pages de la fiche" Style="{StaticResource SectionTitle}" />
+            <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Pages}" Spacing="8">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate>
+                            <Button Text="{Binding Title}"
+                                    Clicked="OnPageSelected"
+                                    Padding="14,8" />
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
                 </HorizontalStackLayout>
-            </VerticalStackLayout>
+            </ScrollView>
+            <HorizontalStackLayout Spacing="6" IsVisible="{Binding IsStructureEditing}">
+                <Button Text="+ Page" Clicked="OnAddPageClicked" Padding="10,4" />
+                <Button Text="Renommer" Clicked="OnRenamePageClicked" Padding="10,4" />
+                <Button Text="Supprimer" Clicked="OnDeletePageClicked" Padding="10,4" />
+                <Button Text="↑" Clicked="OnMovePageUpClicked" Padding="8,4" />
+                <Button Text="↓" Clicked="OnMovePageDownClicked" Padding="8,4" />
+            </HorizontalStackLayout>
 
             <Label Text="Blocs et objets" Style="{StaticResource SectionTitle}" />
             <HorizontalStackLayout Spacing="8">
