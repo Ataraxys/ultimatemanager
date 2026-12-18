@@ -1,9 +1,12 @@
+using UltimateManager.Application.Abstractions;
+
 namespace UltimateManager.Models.DynamicForms;
 
 public sealed class TemplateDefinition
 {
     public EntityTemplate Template { get; init; } = new();
     public IList<BlockDefinitionModel> Blocks { get; init; } = [];
+    public IList<DynamicFormTemplatePage> Pages { get; init; } = [];
 }
 
 public sealed class BlockDefinitionModel
