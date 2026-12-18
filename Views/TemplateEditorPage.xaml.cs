@@ -96,6 +96,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
             null,
             "Renommer",
             "Changer le type",
+            ...(field.IsDropdown ? ["Modifier les options"] : []),
             "Supprimer");
         switch (action)
         {
@@ -107,6 +108,14 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
             case "Changer le type":
                 if (await ChooseFieldTypeAsync("Nouveau type du champ") is { } fieldType)
                     await _viewModel.ChangeFieldTypeAsync(field, fieldType);
+                break;
+            case "Modifier les options":
+                var options = await DisplayPromptAsync("Options de la liste", "Séparez les options par des points-virgules.", "Enregistrer", "Annuler", initialValue: field.OptionsText);
+                if (!string.IsNullOrWhiteSpace(options))
+                {
+                    try { await _viewModel.UpdateFieldOptionsAsync(field, options); }
+                    catch (Exception exception) { await DisplayAlertAsync("Options invalides", exception.Message, "OK"); }
+                }
                 break;
             case "Supprimer":
                 var block = FindParentBlock(field);
@@ -120,7 +129,10 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
     private async void OnEditStandaloneFieldClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: TemplateFieldEditorItem field }) return;
-        var action = await DisplayActionSheetAsync($"Modifier « {field.Label} »", "Annuler", null, "Renommer", "Changer le type");
+        var actions = field.IsDropdown
+            ? new[] { "Renommer", "Changer le type", "Modifier les options" }
+            : new[] { "Renommer", "Changer le type" };
+        var action = await DisplayActionSheetAsync($"Modifier « {field.Label} »", "Annuler", null, actions);
         if (action == "Renommer")
         {
             var label = await DisplayPromptAsync("Nom du champ", "Nom affiché sur la fiche", "Enregistrer", "Annuler", initialValue: field.Label);
@@ -129,6 +141,15 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         else if (action == "Changer le type" && await ChooseFieldTypeAsync("Nouveau type du champ") is { } type)
         {
             await _viewModel.ChangeFieldTypeAsync(field, type);
+        }
+        else if (action == "Modifier les options")
+        {
+            var options = await DisplayPromptAsync("Options de la liste", "Séparez les options par des points-virgules.", "Enregistrer", "Annuler", initialValue: field.OptionsText);
+            if (!string.IsNullOrWhiteSpace(options))
+            {
+                try { await _viewModel.UpdateFieldOptionsAsync(field, options); }
+                catch (Exception exception) { await DisplayAlertAsync("Options invalides", exception.Message, "OK"); }
+            }
         }
     }
 
