@@ -37,20 +37,6 @@
             </Border>
             </VerticalStackLayout>
 
-            <Grid ColumnDefinitions="*,Auto">
-                <Label Text="Pages" Style="{StaticResource SectionTitle}" VerticalOptions="Center" />
-                <Button Grid.Column="1" Text="+ Page" Clicked="OnAddPageClicked" Padding="12,5"
-                        IsVisible="{Binding IsStructureEditing}" />
-            </Grid>
-            <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
-                <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Pages}" Spacing="8">
-                    <BindableLayout.ItemTemplate>
-                        <DataTemplate>
-                            <Button Text="{Binding Title}" Clicked="OnPageSelectedClicked" Padding="14,8" />
-                        </DataTemplate>
-                    </BindableLayout.ItemTemplate>
-                </HorizontalStackLayout>
-            </ScrollView>
             <VerticalStackLayout IsVisible="{Binding IsStructureEditing}" Spacing="8">
                 <Label Text="Pages de la fiche" Style="{StaticResource SectionTitle}" />
                 <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
