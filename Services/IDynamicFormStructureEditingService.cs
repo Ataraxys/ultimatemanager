@@ -14,6 +14,7 @@ public interface IDynamicFormStructureEditingService : IDynamicFormQueryService
     Task<BlockDefinitionModel> AddBlockFromTemplateAsync(Guid templateId, Guid blockTemplateId, CancellationToken cancellationToken = default);
     Task<FieldDefinition> AddFieldAsync(Guid blockId, string label, FieldType fieldType, CancellationToken cancellationToken = default);
     Task<FieldDefinition> AddStandaloneFieldAsync(Guid templateId, Guid pageId, string label, FieldType fieldType, CancellationToken cancellationToken = default);
+    Task UpdatePageLayoutAsync(Guid templateId, IReadOnlyList<UltimateManager.Application.Abstractions.DynamicFormTemplatePage> pages, CancellationToken cancellationToken = default);
     Task UpdateBlockAsync(BlockDefinition block, CancellationToken cancellationToken = default);
     Task UpdateFieldAsync(FieldDefinition field, CancellationToken cancellationToken = default);
     Task DeleteBlockAsync(Guid blockId, CancellationToken cancellationToken = default);
