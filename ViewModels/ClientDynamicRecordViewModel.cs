@@ -87,6 +87,41 @@ public sealed class ClientDynamicRecordViewModel(
         OnPropertyChanged(nameof(DisplayBlocks));
     }
 
+    private void EnsureAllDefinitionsPlaced(TemplateDefinition template)
+    {
+        if (_pages.Count == 0)
+            _pages.Add(new DynamicFormTemplatePage(Guid.NewGuid(), "Général", 0, []));
+
+        var assignedBlocks = _pages.SelectMany(page => page.Items)
+            .Where(item => string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase))
+            .Select(item => item.BlockId)
+            .Where(id => id.HasValue)
+            .Select(id => id!.Value)
+            .ToHashSet();
+        var assignedFields = _pages.SelectMany(page => page.Items)
+            .Where(item => string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase))
+            .Select(item => item.FieldId)
+            .Where(id => id.HasValue)
+            .Select(id => id!.Value)
+            .ToHashSet();
+
+        var firstPage = _pages[0];
+        var additions = template.Blocks
+            .Where(block => !assignedBlocks.Contains(block.Block.Id))
+            .OrderBy(block => block.Block.DisplayOrder)
+            .Select((block, index) => new DynamicFormTemplatePageItem(
+                "Block", block.Block.Id, null, firstPage.Items.Count + index))
+            .Concat(template.StandaloneFields
+                .Where(field => !assignedFields.Contains(field.Id))
+                .OrderBy(field => field.DisplayOrder)
+                .Select((field, index) => new DynamicFormTemplatePageItem(
+                    "Field", null, field.Id, firstPage.Items.Count + template.Blocks.Count + index)))
+            .ToArray();
+        if (additions.Length > 0)
+            _pages[0] = firstPage with { Items = firstPage.Items.Concat(additions).ToArray() };
+        _pages = _pages.Select((page, index) => page with { DisplayOrder = index }).ToList();
+    }
+
     public void SetPages(
         IReadOnlyList<DynamicFormTemplatePage> pages,
         Guid? selectedPageId = null)
@@ -166,6 +201,7 @@ public sealed class ClientDynamicRecordViewModel(
             _isDraft = false;
             _templateId = template.Template.Id;
             _pages = template.Pages.OrderBy(page => page.DisplayOrder).ToList();
+            EnsureAllDefinitionsPlaced(template);
             SelectedPageId = _pages.FirstOrDefault()?.Id ?? Guid.Empty;
             OnPropertyChanged(nameof(Pages));
             OnPropertyChanged(nameof(SelectedPageId));
