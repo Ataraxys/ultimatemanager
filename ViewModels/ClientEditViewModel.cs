@@ -85,6 +85,17 @@ public partial class ClientEditViewModel(
 
     public IReadOnlyList<DynamicRecordBlockItem> EditableDynamicBlocks => _dynamicRecordViewModel.DisplayBlocks;
 
+    public IReadOnlyList<UltimateManager.Application.Abstractions.DynamicFormTemplatePage> Pages => _dynamicRecordViewModel.Pages;
+
+    public Guid SelectedPageId => _dynamicRecordViewModel.SelectedPageId;
+
+    public void SelectPage(Guid pageId)
+    {
+        _dynamicRecordViewModel.SelectPage(pageId);
+        OnPropertyChanged(nameof(SelectedPageId));
+        OnPropertyChanged(nameof(EditableDynamicBlocks));
+    }
+
     public string SelectedTemplatePreview => SelectedTemplate is null
         ? string.Empty
         : _templatePreviews.GetValueOrDefault(SelectedTemplate.Id, "Aucun champ défini");
@@ -216,6 +227,8 @@ public partial class ClientEditViewModel(
         }
         OnPropertyChanged(nameof(SelectedTemplateId));
         OnPropertyChanged(nameof(SelectedTemplatePreview));
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(SelectedPageId));
         OnPropertyChanged(nameof(EditableDynamicBlocks));
         _templateSelectionLoaded = true;
         OnPropertyChanged(nameof(IsTemplateSelectionLoaded));
@@ -364,12 +377,14 @@ public partial class ClientEditViewModel(
     public async Task AddStandaloneFieldAsync(FieldType fieldType, string? label, CancellationToken cancellationToken = default)
     {
         await _dynamicRecordViewModel.AddStandaloneFieldAsync(fieldType, label, cancellationToken);
+        OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(EditableDynamicBlocks));
     }
 
     public async Task DeleteStandaloneFieldAsync(DynamicRecordFieldItem field, CancellationToken cancellationToken = default)
     {
         await _dynamicRecordViewModel.DeleteStandaloneFieldAsync(field, cancellationToken);
+        OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(EditableDynamicBlocks));
     }
 
