@@ -551,7 +551,10 @@ public partial class ClientEditViewModel(
         CancellationToken cancellationToken)
     {
         if (!_dynamicRecordViewModel.IsDraft)
+        {
             await _dynamicFormService.UpdatePageLayoutAsync(_workingTemplateId, pages, cancellationToken);
+            await _dynamicRecordViewModel.SaveBackupAfterChangeAsync(cancellationToken);
+        }
         _dynamicRecordViewModel.SetPages(pages, selectedPageId);
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(SelectedPageId));
