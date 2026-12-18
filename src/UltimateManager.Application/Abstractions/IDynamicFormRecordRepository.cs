@@ -23,7 +23,8 @@ public sealed record DynamicFormRecord(
     string EntityType,
     DateTime CreatedAt,
     DateTime UpdatedAt,
-    IReadOnlyList<DynamicFormRecordBlock> Blocks);
+    IReadOnlyList<DynamicFormRecordBlock> Blocks,
+    IReadOnlyList<DynamicFormRecordStandaloneField>? StandaloneFields = null);
 
 public sealed record DynamicFormRecordBlock(
     Guid Id,
@@ -37,3 +38,7 @@ public sealed record DynamicFormRecordFieldValue(
     Guid FieldDefinitionId,
     string ValueJson,
     DateTime UpdatedAt);
+
+public sealed record DynamicFormRecordStandaloneField(
+    DynamicFormTemplateField Definition,
+    DynamicFormRecordFieldValue? Value);
