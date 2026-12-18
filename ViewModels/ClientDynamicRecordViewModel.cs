@@ -39,11 +39,38 @@ public sealed class ClientDynamicRecordViewModel(
     {
         get
         {
-            var blocks = Blocks.ToList();
-            if (StandaloneFields.Count > 0)
-                blocks.Add(new DynamicRecordBlockItem(Guid.Empty, "Champs autonomes", StandaloneFields));
+            var page = _pages.FirstOrDefault(item => item.Id == SelectedPageId);
+            if (page is null)
+                return Blocks.ToList();
+
+            var visibleBlockIds = page.Items
+                .Where(item => string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase))
+                .Select(item => item.BlockId)
+                .Where(id => id.HasValue)
+                .Select(id => id!.Value)
+                .ToHashSet();
+            var visibleFieldIds = page.Items
+                .Where(item => string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase))
+                .Select(item => item.FieldId)
+                .Where(id => id.HasValue)
+                .Select(id => id!.Value)
+                .ToHashSet();
+
+            var blocks = Blocks.Where(block => visibleBlockIds.Contains(block.BlockDefinitionId)).ToList();
+            var standalone = StandaloneFields.Where(field => visibleFieldIds.Contains(field.Id)).ToList();
+            if (standalone.Count > 0)
+                blocks.Add(new DynamicRecordBlockItem(Guid.Empty, "Champs autonomes", standalone));
             return blocks;
         }
+    }
+
+    public void SelectPage(Guid pageId)
+    {
+        if (_pages.All(page => page.Id != pageId) || SelectedPageId == pageId)
+            return;
+        SelectedPageId = pageId;
+        OnPropertyChanged(nameof(SelectedPageId));
+        OnPropertyChanged(nameof(DisplayBlocks));
     }
 
     public string TemplateName { get; private set; } = string.Empty;
@@ -103,6 +130,9 @@ public sealed class ClientDynamicRecordViewModel(
             _templateId = template.Template.Id;
             _pages = template.Pages.OrderBy(page => page.DisplayOrder).ToList();
             SelectedPageId = _pages.FirstOrDefault()?.Id ?? Guid.Empty;
+            OnPropertyChanged(nameof(Pages));
+            OnPropertyChanged(nameof(SelectedPageId));
+            OnPropertyChanged(nameof(DisplayBlocks));
             TemplateName = template.Template.Name;
             OnPropertyChanged(nameof(TemplateName));
             Blocks.Clear();
@@ -192,7 +222,19 @@ public sealed class ClientDynamicRecordViewModel(
             _pages = template.Pages.OrderBy(page => page.DisplayOrder).ToList();
             if (_pages.Count == 0)
                 _pages.Add(new DynamicFormTemplatePage(Guid.NewGuid(), "Général", 0, []));
+            if (!_pages.Any(page => page.Items.Count > 0))
+            {
+                var initialItems = template.Blocks.Select((block, index) =>
+                    new DynamicFormTemplatePageItem("Block", block.Block.Id, null, index))
+                    .Concat(template.StandaloneFields.Select((field, index) =>
+                        new DynamicFormTemplatePageItem("Field", null, field.Id, template.Blocks.Count + index)))
+                    .ToArray();
+                _pages[0] = _pages[0] with { Items = initialItems };
+            }
             SelectedPageId = _pages[0].Id;
+            OnPropertyChanged(nameof(Pages));
+            OnPropertyChanged(nameof(SelectedPageId));
+            OnPropertyChanged(nameof(DisplayBlocks));
             TemplateName = template.Template.Name;
             OnPropertyChanged(nameof(TemplateName));
             Blocks.Clear();
@@ -520,6 +562,17 @@ public sealed class ClientDynamicRecordViewModel(
         {
             MeetingsContactId = _externalEntityId
         });
+        var selectedPageIndex = _pages.FindIndex(page => page.Id == SelectedPageId);
+        if (selectedPageIndex >= 0 && !_pages[selectedPageIndex].Items.Any(item => item.FieldId == definition.Id))
+        {
+            var page = _pages[selectedPageIndex];
+            _pages[selectedPageIndex] = page with
+            {
+                Items = page.Items.Append(new DynamicFormTemplatePageItem("Field", null, definition.Id, page.Items.Count)).ToArray()
+            };
+        }
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(DisplayBlocks));
         if (fieldType == FieldType.Meetings)
             await RefreshMeetingsAsync(_externalEntityId, cancellationToken);
         if (!_isDraft)
@@ -609,6 +662,17 @@ public sealed class ClientDynamicRecordViewModel(
             };
             var draftItem = new DynamicRecordBlockItem(draftBlock.Id, draftBlock.Name, []);
             Blocks.Add(draftItem);
+            var pageIndex = _pages.FindIndex(page => page.Id == SelectedPageId);
+            if (pageIndex >= 0)
+            {
+                var page = _pages[pageIndex];
+                _pages[pageIndex] = page with
+                {
+                    Items = page.Items.Append(new DynamicFormTemplatePageItem("Block", draftBlock.Id, null, page.Items.Count)).ToArray()
+                };
+                OnPropertyChanged(nameof(Pages));
+                OnPropertyChanged(nameof(DisplayBlocks));
+            }
             return draftItem;
         }
 
