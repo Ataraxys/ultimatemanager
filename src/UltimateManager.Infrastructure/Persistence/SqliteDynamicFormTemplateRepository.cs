@@ -116,6 +116,22 @@ public sealed class SqliteDynamicFormTemplateRepository : IDynamicFormTemplateRe
                 }
             }
 
+            foreach (var sourceField in source.StandaloneFields ?? [])
+            {
+                var clonedFieldId = Guid.NewGuid();
+                fieldIds[sourceField.Id] = clonedFieldId;
+                connection.Insert(new FieldDefinitionRow
+                {
+                    Id = clonedFieldId,
+                    BlockDefinitionId = null,
+                    TemplateId = clone.Id,
+                    Label = sourceField.Label,
+                    FieldType = (int)sourceField.FieldType,
+                    DisplayOrder = sourceField.DisplayOrder,
+                    OptionsJson = sourceField.OptionsJson
+                });
+            }
+
             var pages = source.Pages ?? [];
             clone.PageLayoutJson = JsonSerializer.Serialize(new DynamicFormTemplatePageLayout(
                 pages.Select(page => new DynamicFormTemplatePage(
@@ -164,6 +180,11 @@ public sealed class SqliteDynamicFormTemplateRepository : IDynamicFormTemplateRe
                 connection.Delete(block);
             }
 
+            connection.Execute(
+                "DELETE FROM FieldValues WHERE EntityRecordId IN (SELECT Id FROM EntityRecords WHERE TemplateId = ?) " +
+                "AND FieldDefinitionId IN (SELECT Id FROM FieldDefinitions WHERE TemplateId = ?)",
+                templateId, templateId);
+            connection.Execute("DELETE FROM FieldDefinitions WHERE TemplateId = ?", templateId);
             connection.Delete(template);
         }, cancellationToken);
     }
