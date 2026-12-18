@@ -87,6 +87,20 @@ public sealed class ClientDynamicRecordViewModel(
         OnPropertyChanged(nameof(DisplayBlocks));
     }
 
+    public void SetPages(
+        IReadOnlyList<DynamicFormTemplatePage> pages,
+        Guid? selectedPageId = null)
+    {
+        ArgumentNullException.ThrowIfNull(pages);
+        _pages = pages.OrderBy(page => page.DisplayOrder).ToList();
+        SelectedPageId = selectedPageId is Guid requested && _pages.Any(page => page.Id == requested)
+            ? requested
+            : _pages.FirstOrDefault()?.Id ?? Guid.Empty;
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(SelectedPageId));
+        OnPropertyChanged(nameof(DisplayBlocks));
+    }
+
     public void SelectPage(Guid pageId)
     {
         if (_pages.All(page => page.Id != pageId) || SelectedPageId == pageId)
