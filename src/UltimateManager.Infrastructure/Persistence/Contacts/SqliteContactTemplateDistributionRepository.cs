@@ -123,9 +123,8 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
 
                 var oldBlocks = connection.Table<BlockDefinitionRow>()
                     .Where(block => block.TemplateId == oldTemplate.Id).ToList();
-                var oldFields = oldBlocks
-                    .SelectMany(block => connection.Table<FieldDefinitionRow>()
-                        .Where(field => field.BlockDefinitionId == block.Id).ToList())
+                var oldFields = connection.Table<FieldDefinitionRow>()
+                    .Where(field => field.TemplateId == oldTemplate.Id)
                     .ToList();
                 var oldValues = connection.Table<FieldValueRow>()
                     .Where(value => value.EntityRecordId == record.Id).ToList();
@@ -183,6 +182,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                         {
                             Id = newFieldId,
                             BlockDefinitionId = newBlockId,
+                            TemplateId = replacementId,
                             Label = sourceField.Label,
                             FieldType = (int)sourceField.FieldType,
                             DisplayOrder = sourceField.DisplayOrder,
@@ -295,5 +295,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
             connection.Execute("DELETE FROM FieldDefinitions WHERE BlockDefinitionId = ?", block.Id);
             connection.Delete(block);
         }
+        connection.Execute("DELETE FROM FieldValues WHERE FieldDefinitionId IN (SELECT Id FROM FieldDefinitions WHERE TemplateId = ?)", templateId);
+        connection.Execute("DELETE FROM FieldDefinitions WHERE TemplateId = ?", templateId);
     }
 }
