@@ -1,4 +1,4 @@
-﻿using UltimateManager.Models.DynamicForms;
+using UltimateManager.Models.DynamicForms;
 using UltimateManager.ViewModels;
 
 namespace UltimateManager.Views;
@@ -6,6 +6,24 @@ namespace UltimateManager.Views;
 public partial class TemplateEditorPage : ContentPage, IQueryAttributable
 {
     private readonly TemplateEditorViewModel _viewModel;
+
+    private static readonly IReadOnlyDictionary<string, FieldType> FieldTypes = new Dictionary<string, FieldType>
+    {
+        ["Texte court"] = FieldType.ShortText,
+        ["Texte long"] = FieldType.LongText,
+        ["Nombre"] = FieldType.Number,
+        ["Date"] = FieldType.Date,
+        ["Téléphone"] = FieldType.Phone,
+        ["Adresse"] = FieldType.Address,
+        ["Coordonnées GPS"] = FieldType.GeoPoint,
+        ["Email"] = FieldType.Email,
+        ["URL"] = FieldType.Url,
+        ["Case à cocher"] = FieldType.Checkbox,
+        ["Liste déroulante"] = FieldType.Dropdown,
+        ["Commentaire"] = FieldType.Comment,
+        ["Document"] = FieldType.Document,
+        ["Agenda / rendez-vous"] = FieldType.Meetings
+    };
 
     public TemplateEditorPage(TemplateEditorViewModel viewModel)
     {
@@ -17,40 +35,108 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
     public async void ApplyQueryAttributes(IDictionary<string, object> query)
     {
         if (query.TryGetValue("id", out var value) && Guid.TryParse(value?.ToString(), out var id))
-        {
             await _viewModel.LoadAsync(id);
+    }
+
+    private async Task<FieldType?> ChooseFieldTypeAsync(string title = "Type du champ")
+    {
+        var selected = await DisplayActionSheetAsync(title, "Annuler", null, FieldTypes.Keys.ToArray());
+        return selected is not null && FieldTypes.TryGetValue(selected, out var type) ? type : null;
+    }
+
+    private async Task AddFieldToBlockAsync(TemplateBlockEditorItem block)
+    {
+        var type = await ChooseFieldTypeAsync("Quel type de champ ajouter ?");
+        if (type is null) return;
+
+        var label = await DisplayPromptAsync("Nom du champ", "Ce nom sera affiché sur la fiche.", "Ajouter", "Annuler");
+        if (string.IsNullOrWhiteSpace(label)) return;
+
+        await _viewModel.AddFieldAsync(block, label.Trim(), type.Value);
+    }
+
+    private async void OnAddFieldClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: TemplateBlockEditorItem block })
+            await AddFieldToBlockAsync(block);
+    }
+
+    private async void OnAddStandaloneFieldClicked(object? sender, EventArgs e)
+    {
+        var type = await ChooseFieldTypeAsync("Quel type de champ autonome ajouter ?");
+        if (type is null) return;
+
+        var label = await DisplayPromptAsync("Nom du champ", "Ce nom sera affiché sur la fiche.", "Ajouter", "Annuler");
+        if (string.IsNullOrWhiteSpace(label)) return;
+
+        try
+        {
+            await _viewModel.AddStandaloneFieldAsync(label.Trim(), type.Value);
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Ajout impossible", exception.Message, "OK");
         }
     }
 
     private async void OnChangeFieldTypeClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: TemplateFieldEditorItem field })
-        {
-            return;
-        }
-
-        var fieldTypes = new Dictionary<string, FieldType>
-        {
-            ["Texte court"] = FieldType.ShortText,
-            ["Texte long"] = FieldType.LongText,
-            ["Nombre"] = FieldType.Number,
-            ["Date"] = FieldType.Date,
-            ["Téléphone"] = FieldType.Phone,
-            ["Adresse"] = FieldType.Address,
-            ["Coordonnées GPS"] = FieldType.GeoPoint,
-            ["Email"] = FieldType.Email,
-            ["URL"] = FieldType.Url,
-            ["Case à cocher"] = FieldType.Checkbox,
-            ["Liste déroulante"] = FieldType.Dropdown,
-            ["Commentaire"] = FieldType.Comment,
-            ["Document"] = FieldType.Document,
-            ["Agenda / rendez-vous"] = FieldType.Meetings
-        };
-        var selected = await DisplayActionSheetAsync("Type de l’élément", "Annuler", null, fieldTypes.Keys.ToArray());
-        if (selected is not null && fieldTypes.TryGetValue(selected, out var fieldType))
-        {
+        if (sender is Button { BindingContext: TemplateFieldEditorItem field } &&
+            await ChooseFieldTypeAsync("Nouveau type du champ") is { } fieldType)
             await _viewModel.ChangeFieldTypeAsync(field, fieldType);
+    }
+
+    private async void OnEditFieldClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: TemplateFieldEditorItem field }) return;
+
+        var action = await DisplayActionSheetAsync(
+            $"Modifier « {field.Label} »",
+            "Annuler",
+            null,
+            "Renommer",
+            "Changer le type",
+            "Supprimer");
+        switch (action)
+        {
+            case "Renommer":
+                var label = await DisplayPromptAsync("Nom du champ", "Nom affiché sur la fiche", "Enregistrer", "Annuler", initialValue: field.Label);
+                if (!string.IsNullOrWhiteSpace(label))
+                    await _viewModel.RenameFieldAsync(field, label);
+                break;
+            case "Changer le type":
+                if (await ChooseFieldTypeAsync("Nouveau type du champ") is { } fieldType)
+                    await _viewModel.ChangeFieldTypeAsync(field, fieldType);
+                break;
+            case "Supprimer":
+                var block = FindParentBlock(field);
+                if (block is not null &&
+                    await DisplayAlertAsync("Supprimer le champ", $"Supprimer « {field.Label} » ?", "Supprimer", "Annuler"))
+                    await _viewModel.DeleteFieldAsync(field, block);
+                break;
         }
+    }
+
+    private async void OnEditStandaloneFieldClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: TemplateFieldEditorItem field }) return;
+        var action = await DisplayActionSheetAsync($"Modifier « {field.Label} »", "Annuler", null, "Renommer", "Changer le type");
+        if (action == "Renommer")
+        {
+            var label = await DisplayPromptAsync("Nom du champ", "Nom affiché sur la fiche", "Enregistrer", "Annuler", initialValue: field.Label);
+            if (!string.IsNullOrWhiteSpace(label)) await _viewModel.RenameFieldAsync(field, label);
+        }
+        else if (action == "Changer le type" && await ChooseFieldTypeAsync("Nouveau type du champ") is { } type)
+        {
+            await _viewModel.ChangeFieldTypeAsync(field, type);
+        }
+    }
+
+    private async void OnDeleteStandaloneFieldClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: TemplateFieldEditorItem field }) return;
+        if (await DisplayAlertAsync("Supprimer le champ", $"Supprimer « {field.Label} » ?", "Supprimer", "Annuler"))
+            await _viewModel.DeleteStandaloneFieldAsync(field);
     }
 
     private async void OnSaveAsTemplateClicked(object? sender, EventArgs e)
@@ -58,90 +144,67 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         var defaultName = string.IsNullOrWhiteSpace(_viewModel.TemplateName)
             ? "Nouveau modèle"
             : $"Copie de {_viewModel.TemplateName}";
-        var name = await DisplayPromptAsync(
-            "Sauvegarder comme modèle",
-            "Nom du modèle",
-            "Sauvegarder",
-            "Annuler",
-            defaultName);
-        if (!string.IsNullOrWhiteSpace(name))
-        {
-            try
-            {
-                await _viewModel.SaveAsTemplateAsync(name.Trim());
-                await DisplayAlertAsync("Modèle sauvegardé", "Le modèle est maintenant disponible pour les autres contacts.", "OK");
-            }
-            catch (Exception exception)
-            {
-                await DisplayAlertAsync("Sauvegarde impossible", exception.Message, "OK");
-            }
-        }
-    }
+        var name = await DisplayPromptAsync("Enregistrer comme modèle", "Nom du modèle", "Enregistrer", "Annuler", defaultName);
+        if (string.IsNullOrWhiteSpace(name)) return;
 
-    private async void OnMoveFieldDownClicked(object? sender, EventArgs e)
-    {
-        if (sender is Button { BindingContext: TemplateFieldEditorItem field } && FindParentBlock(field) is { } block)
+        try
         {
-            await _viewModel.MoveFieldAsync(field, block, 1);
+            await _viewModel.SaveAsTemplateAsync(name.Trim());
+            await DisplayAlertAsync("Modèle sauvegardé", "Le modèle est maintenant disponible pour les autres contacts.", "OK");
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Sauvegarde impossible", exception.Message, "OK");
         }
     }
 
     private async void OnAddBlockClicked(object? sender, EventArgs e)
     {
-        var action = await DisplayActionSheetAsync(
-            "Ajouter un bloc",
-            "Annuler",
-            null,
-            "Créer de zéro",
-            "Depuis un modèle");
-
-        if (action == "Créer de zéro")
+        var action = await DisplayActionSheetAsync("Ajouter un bloc", "Annuler", null, "Créer un bloc vide", "Depuis un bloc enregistré");
+        if (action == "Créer un bloc vide")
         {
-            var name = await DisplayPromptAsync("Nouveau bloc", "Nom du bloc", "Ajouter", "Annuler");
-            if (!string.IsNullOrWhiteSpace(name)) await _viewModel.AddBlockAsync(name);
+            var name = await DisplayPromptAsync("Nom du bloc", "Ex. Informations générales", "Créer", "Annuler");
+            if (!string.IsNullOrWhiteSpace(name))
+                await _viewModel.AddBlockAsync(name.Trim());
             return;
         }
 
-        if (action != "Depuis un modèle") return;
-
+        if (action != "Depuis un bloc enregistré") return;
         var templates = await _viewModel.GetBlockTemplatesAsync();
         if (templates.Count == 0)
         {
-            await DisplayAlertAsync("Aucun modèle de bloc", "Enregistrez d’abord un bloc avec le bouton « Modèle ».", "OK");
+            await DisplayAlertAsync("Aucun bloc enregistré", "Vous pourrez enregistrer un bloc depuis son menu « Enregistrer ce bloc ».", "OK");
             return;
         }
 
         var choices = templates.Select((template, index) => new
         {
-            Label = $"{template.Template.Name} — {template.Template.BlockName} ({index + 1})",
+            Label = $"{template.Template.Name} — {template.Template.BlockName}",
             Template = template
         }).ToList();
-        var selected = await DisplayActionSheetAsync(
-            "Choisir un modèle de bloc",
-            "Annuler",
-            null,
-            choices.Select(choice => choice.Label).ToArray());
+        var selected = await DisplayActionSheetAsync("Choisir un bloc", "Annuler", null, choices.Select(choice => choice.Label).ToArray());
         var choice = choices.FirstOrDefault(item => item.Label == selected);
         if (choice is not null)
             await _viewModel.AddBlockFromTemplateAsync(choice.Template.Template.Id);
     }
 
+    private async void OnEditBlockClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: TemplateBlockEditorItem block }) return;
+        var name = await DisplayPromptAsync("Nom du bloc", "Nom affiché sur la fiche", "Enregistrer", "Annuler", initialValue: block.Name);
+        if (!string.IsNullOrWhiteSpace(name))
+            await _viewModel.RenameBlockAsync(block, name);
+    }
+
     private async void OnSaveBlockAsTemplateClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: TemplateBlockEditorItem block }) return;
-
-        var name = await DisplayPromptAsync(
-            "Enregistrer le modèle de bloc",
-            "Nom du modèle réutilisable",
-            "Enregistrer",
-            "Annuler",
-            block.Name);
+        var name = await DisplayPromptAsync("Enregistrer ce bloc", "Nom du bloc réutilisable", "Enregistrer", "Annuler", block.Name);
         if (string.IsNullOrWhiteSpace(name)) return;
-
         try
         {
             await _viewModel.SaveBlockAsTemplateAsync(block, name.Trim());
-            await DisplayAlertAsync("Modèle enregistré", "Ce bloc est maintenant disponible dans « Depuis un modèle ».", "OK");
+            await DisplayAlertAsync("Bloc enregistré", "Vous pourrez le réutiliser dans vos autres modèles.", "OK");
         }
         catch (Exception exception)
         {
@@ -149,136 +212,70 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         }
     }
 
-    private async void OnAddFieldClicked(object? sender, EventArgs e)
-    {
-        if (sender is not Button { BindingContext: TemplateBlockEditorItem block })
-        {
-            return;
-        }
-
-        var fieldTypes = new Dictionary<string, FieldType>
-        {
-            ["Texte court"] = FieldType.ShortText,
-            ["Texte long"] = FieldType.LongText,
-            ["Nombre"] = FieldType.Number,
-            ["Date"] = FieldType.Date,
-            ["Téléphone"] = FieldType.Phone,
-            ["Adresse"] = FieldType.Address,
-            ["Coordonnées GPS"] = FieldType.GeoPoint,
-            ["Agenda / rendez-vous"] = FieldType.Meetings,
-            ["Email"] = FieldType.Email,
-            ["URL"] = FieldType.Url,
-            ["Case à cocher"] = FieldType.Checkbox,
-            ["Liste déroulante"] = FieldType.Dropdown,
-            ["Commentaire"] = FieldType.Comment,
-            ["Document"] = FieldType.Document
-        };
-        var selected = await DisplayActionSheetAsync("Type d’élément", "Annuler", null, fieldTypes.Keys.ToArray());
-        if (selected is null || !fieldTypes.TryGetValue(selected, out var fieldType))
-        {
-            return;
-        }
-
-        var label = await DisplayPromptAsync("Nouvel élément", "Libellé facultatif", "Ajouter", "Annuler");
-        if (label is null)
-        {
-            return;
-        }
-
-        await _viewModel.AddFieldAsync(block, label, fieldType);
-    }
-
-    private async void OnBlockNameCompleted(object? sender, EventArgs e)
-    {
-        if (sender is Entry { BindingContext: TemplateBlockEditorItem block })
-        {
-            await RenameBlockAsync(block);
-        }
-    }
-
-    private async void OnBlockNameUnfocused(object? sender, FocusEventArgs e)
-    {
-        if (sender is Entry { BindingContext: TemplateBlockEditorItem block })
-        {
-            await RenameBlockAsync(block);
-        }
-    }
-
-    private async void OnFieldOptionsUnfocused(object? sender, FocusEventArgs e)
-    {
-        if (sender is not Entry { BindingContext: TemplateFieldEditorItem field }) return;
-        try
-        {
-            await _viewModel.UpdateFieldOptionsAsync(field, field.OptionsText);
-        }
-        catch (Exception exception)
-        {
-            await DisplayAlertAsync("Options invalides", exception.Message, "OK");
-        }
-    }
-
-    private async void OnFieldNameCompleted(object? sender, EventArgs e)
-    {
-        if (sender is Entry { BindingContext: TemplateFieldEditorItem field })
-        {
-            await RenameFieldAsync(field);
-        }
-    }
-
-    private async void OnFieldNameUnfocused(object? sender, FocusEventArgs e)
-    {
-        if (sender is Entry { BindingContext: TemplateFieldEditorItem field })
-        {
-            await RenameFieldAsync(field);
-        }
-    }
-
-    private Task RenameBlockAsync(TemplateBlockEditorItem block) =>
-        _viewModel.RenameBlockAsync(block, block.Name);
-
-    private Task RenameFieldAsync(TemplateFieldEditorItem field) =>
-        _viewModel.RenameFieldAsync(field, field.Label);
-
     private async void OnDeleteBlockClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: TemplateBlockEditorItem block } &&
             await DisplayAlertAsync("Supprimer le bloc", $"Supprimer « {block.Name} » ?", "Supprimer", "Annuler"))
-        {
             await _viewModel.DeleteBlockAsync(block);
+    }
+
+    private void OnBlockDragStarting(object? sender, DragStartingEventArgs e)
+    {
+        if (sender is Element { BindingContext: TemplateBlockEditorItem block })
+            e.Data.Properties["template-block-id"] = block.Id.ToString();
+    }
+
+    private async void OnBlockDrop(object? sender, DropEventArgs e)
+    {
+        if (sender is not Element { BindingContext: TemplateBlockEditorItem target } ||
+            !TryGetGuid(e, "template-block-id", out var sourceId)) return;
+        var source = _viewModel.Blocks.FirstOrDefault(block => block.Id == sourceId);
+        if (source is null || source == target) return;
+
+        var sourceIndex = _viewModel.Blocks.IndexOf(source);
+        var targetIndex = _viewModel.Blocks.IndexOf(target);
+        var offset = sourceIndex < targetIndex ? 1 : -1;
+        while (sourceIndex != targetIndex)
+        {
+            await _viewModel.MoveBlockAsync(source, offset);
+            sourceIndex = _viewModel.Blocks.IndexOf(source);
         }
     }
 
-    private async void OnDeleteFieldClicked(object? sender, EventArgs e)
+    private void OnFieldDragStarting(object? sender, DragStartingEventArgs e)
     {
-        if (sender is not Button { BindingContext: TemplateFieldEditorItem field })
+        if (sender is Element { BindingContext: TemplateFieldEditorItem field } &&
+            FindParentBlock(field) is { } block)
         {
-            return;
-        }
-
-        var block = FindParentBlock(field);
-        if (block is not null && await DisplayAlertAsync("Supprimer l’élément", $"Supprimer « {field.Label} » ?", "Supprimer", "Annuler"))
-        {
-            await _viewModel.DeleteFieldAsync(field, block);
+            e.Data.Properties["template-field-id"] = field.Id.ToString();
+            e.Data.Properties["template-field-block-id"] = block.Id.ToString();
         }
     }
 
-    private async void OnMoveBlockUpClicked(object? sender, EventArgs e) => await MoveBlockAsync(sender, -1);
-    private async void OnMoveBlockDownClicked(object? sender, EventArgs e) => await MoveBlockAsync(sender, 1);
-
-    private async Task MoveBlockAsync(object? sender, int offset)
+    private async void OnFieldDrop(object? sender, DropEventArgs e)
     {
-        if (sender is Button { BindingContext: TemplateBlockEditorItem block })
+        if (sender is not Element { BindingContext: TemplateFieldEditorItem target } ||
+            !TryGetGuid(e, "template-field-id", out var sourceId) ||
+            !TryGetGuid(e, "template-field-block-id", out var blockId)) return;
+
+        var block = _viewModel.Blocks.FirstOrDefault(item => item.Id == blockId);
+        var source = block?.Fields.FirstOrDefault(field => field.Id == sourceId);
+        if (block is null || source is null || source == target || !block.Fields.Contains(target)) return;
+
+        var sourceIndex = block.Fields.IndexOf(source);
+        var targetIndex = block.Fields.IndexOf(target);
+        var offset = sourceIndex < targetIndex ? 1 : -1;
+        while (sourceIndex != targetIndex)
         {
-            await _viewModel.MoveBlockAsync(block, offset);
+            await _viewModel.MoveFieldAsync(source, block, offset);
+            sourceIndex = block.Fields.IndexOf(source);
         }
     }
 
-    private async void OnMoveFieldUpClicked(object? sender, EventArgs e)
+    private static bool TryGetGuid(DropEventArgs e, string key, out Guid value)
     {
-        if (sender is Button { BindingContext: TemplateFieldEditorItem field } && FindParentBlock(field) is { } block)
-        {
-            await _viewModel.MoveFieldAsync(field, block, -1);
-        }
+        value = Guid.Empty;
+        return e.Data.Properties.TryGetValue(key, out var raw) && Guid.TryParse(raw?.ToString(), out value);
     }
 
     private TemplateBlockEditorItem? FindParentBlock(TemplateFieldEditorItem field) =>
