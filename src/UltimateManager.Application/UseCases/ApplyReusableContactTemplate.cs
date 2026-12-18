@@ -46,7 +46,7 @@ public sealed class ApplyReusableContactTemplate
                 block.Name,
                 block.DisplayOrder,
                 block.Fields.Select(field => new ReusableContactTemplateField(
-                    field.Label, field.FieldType, field.DisplayOrder, field.OptionsJson)).ToArray())).ToArray());
+                    field.Id, field.Label, field.FieldType, field.DisplayOrder, field.OptionsJson)).ToArray())).ToArray());
 
         return await _repository.ApplyReusableAsync(
             workspaceId, source.Id, definition, contactIds, cancellationToken);
