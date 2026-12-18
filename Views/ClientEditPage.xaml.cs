@@ -249,9 +249,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (selectedType is null || !fieldTypes.TryGetValue(selectedType, out var fieldType))
             return;
 
-        var label = await DisplayPromptAsync("Libellé du champ", "Libellé facultatif", "Ajouter", "Annuler");
-        if (label is not null)
-            await _viewModel.AddStandaloneFieldAsync(fieldType, label);
+        var label = await DisplayPromptAsync(
+            "Nom du champ",
+            "Saisissez le nom qui sera affiché sur la fiche",
+            "Ajouter",
+            "Annuler");
+        if (string.IsNullOrWhiteSpace(label))
+            return;
+
+        await _viewModel.AddStandaloneFieldAsync(fieldType, label.Trim());
     }
 
     private async void OnAddFieldClicked(object? sender, EventArgs e)
