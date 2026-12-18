@@ -500,6 +500,9 @@ public partial class ClientEditViewModel(
 
     public async Task FlushAutoSaveAsync(CancellationToken cancellationToken = default)
     {
+        if (!_isExistingClient)
+            return;
+
         _autoSaveCts?.Cancel();
         await SavePendingFieldValuesAsync(cancellationToken);
         AutoSaveStatus = "Enregistré";
@@ -521,7 +524,8 @@ public partial class ClientEditViewModel(
 
     private void OnDynamicFieldPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (sender is not DynamicRecordFieldItem field ||
+        if (!_isExistingClient ||
+            sender is not DynamicRecordFieldItem field ||
             !field.IsEditing ||
             e.PropertyName is null ||
             !AutoSaveProperties.Contains(e.PropertyName))
