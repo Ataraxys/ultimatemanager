@@ -67,7 +67,7 @@
                         Clicked="OnAddBlockClicked"
                         HorizontalOptions="Start"
                         IsVisible="{Binding IsStructureEditing}" />
-                <Button Text="+ Champ autonome"
+                <Button Text="+ Ajouter un champ"
                         Clicked="OnAddStandaloneFieldClicked"
                         HorizontalOptions="Start"
                         IsVisible="{Binding IsStructureEditing}" />
@@ -83,9 +83,17 @@
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="viewModels:DynamicRecordBlockItem">
                         <Border Padding="14" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 16">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding IsStandaloneGroup}" Value="True">
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="StrokeThickness" Value="0" />
+                                    <Setter Property="BackgroundColor" Value="Transparent" />
+                                </DataTrigger>
+                            </Border.Triggers>
                             <VerticalStackLayout Spacing="8">
-                                 <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="4">
-                                    <Label Text="{Binding Name}" FontAttributes="Bold" IsVisible="{Binding IsStandaloneGroup}" />
+                                 <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="4"
+                                       IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}">
+                                    <Label Text="{Binding Name}" FontAttributes="Bold" IsVisible="False" />
                                     <Entry Text="{Binding Name}" Placeholder="Nom du bloc" FontAttributes="Bold"
                                            IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}"
                                            IsReadOnly="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
