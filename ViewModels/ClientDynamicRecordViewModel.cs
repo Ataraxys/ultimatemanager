@@ -31,7 +31,7 @@ public sealed class ClientDynamicRecordViewModel(
 
     public ObservableCollection<DynamicRecordFieldItem> StandaloneFields { get; } = [];
 
-    private IEnumerable<DynamicRecordFieldItem> AllFields => AllFields.Concat(StandaloneFields);
+    private IEnumerable<DynamicRecordFieldItem> AllFields => Blocks.SelectMany(block => block.Fields).Concat(StandaloneFields);
 
     public string TemplateName { get; private set; } = string.Empty;
 
@@ -50,7 +50,7 @@ public sealed class ClientDynamicRecordViewModel(
     public void BeginEditing()
     {
         _initialFieldValues.Clear();
-        foreach (var field in Blocks.SelectMany(block => block.Fields))
+        foreach (var field in AllFields)
         {
             field.IsEditing = true;
             _initialFieldValues[field.Id] = field.SerializeValue();
@@ -59,7 +59,7 @@ public sealed class ClientDynamicRecordViewModel(
 
     public void EndEditing()
     {
-        foreach (var field in Blocks.SelectMany(block => block.Fields))
+        foreach (var field in AllFields)
         {
             field.IsEditing = false;
         }
@@ -148,7 +148,7 @@ public sealed class ClientDynamicRecordViewModel(
         {
             if (_isDraft)
             {
-                var currentFields = Blocks.SelectMany(block => block.Fields).ToList();
+                var currentFields = AllFields.ToList();
                 var ambiguousKeys = currentFields
                     .GroupBy(GetDraftFieldKey)
                     .Where(group => group.Key.Label.Length > 0 && group.Count() > 1)
@@ -288,7 +288,7 @@ public sealed class ClientDynamicRecordViewModel(
 
     private async Task RefreshMeetingsAsync(Guid contactId, CancellationToken cancellationToken)
     {
-        var fields = Blocks.SelectMany(block => block.Fields).Where(field => field.IsMeetings).ToList();
+        var fields = AllFields.Where(field => field.IsMeetings).ToList();
         if (fields.Count == 0) return;
 
         IReadOnlyList<Meeting> meetings = _meetingService is null || contactId == Guid.Empty
