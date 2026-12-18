@@ -71,16 +71,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         var pages = _viewModel.Pages.OrderBy(page => page.DisplayOrder).ToList();
         var index = pages.FindIndex(page => page.Id == _viewModel.SelectedPageId);
-        var offset = e.Direction == SwipeDirection.Left ? 1 : -1;
-        var target = index + offset;
-        if (index >= 0 && target >= 0 && target < pages.Count)
-            _viewModel.SelectPage(pages[target].Id);
-    }
-
-    private void OnPageSwiped(object? sender, SwipedEventArgs e)
-    {
-        var pages = _viewModel.Pages.OrderBy(page => page.DisplayOrder).ToList();
-        var index = pages.FindIndex(page => page.Id == _viewModel.SelectedPageId);
         var target = index + (e.Direction == SwipeDirection.Left ? 1 : -1);
         if (index >= 0 && target >= 0 && target < pages.Count)
             _viewModel.SelectPage(pages[target].Id);
