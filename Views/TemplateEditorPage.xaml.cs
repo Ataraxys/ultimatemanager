@@ -272,6 +272,23 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         }
     }
 
+    private void OnStandaloneFieldDragStarting(object? sender, DragStartingEventArgs e)
+    {
+        if (sender is DragGestureRecognizer { BindingContext: TemplateFieldEditorItem field })
+            e.Data.Properties["template-standalone-field-id"] = field.Id.ToString();
+    }
+
+    private async void OnStandaloneFieldDrop(object? sender, DropEventArgs e)
+    {
+        if (sender is not DropGestureRecognizer { BindingContext: TemplateFieldEditorItem target } ||
+            !TryGetGuid(e, "template-standalone-field-id", out var sourceId)) return;
+
+        var source = _viewModel.StandaloneFields.FirstOrDefault(field => field.Id == sourceId);
+        if (source is null || source == target) return;
+
+        await _viewModel.MoveStandaloneFieldAsync(source, _viewModel.StandaloneFields.IndexOf(target));
+    }
+
     private static bool TryGetGuid(DropEventArgs e, string key, out Guid value)
     {
         value = Guid.Empty;
