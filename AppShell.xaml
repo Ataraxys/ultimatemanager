@@ -77,7 +77,6 @@
                 Text="Agenda"
                 Clicked="OnAgendaSelected"
                 HorizontalOptions="Fill"
-                HorizontalTextAlignment="Start"
                 BackgroundColor="Transparent"
                 TextColor="{DynamicResource TextPrimary}"
                 FontFamily="OpenSansSemibold"
