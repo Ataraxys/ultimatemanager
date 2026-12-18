@@ -104,7 +104,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("91_CONTACT_DETAILS_REJECTS_NON_CLIENT_RECORD", TestContactDetailsRejectsNonClientRecordAsync),
     ("92_CONTACT_TEMPLATE_AND_PROVISIONING_REJECT_NON_CLIENT_RECORD", TestContactTemplateRepairRejectsNonClientRecordAsync),
     ("93_DYNAMIC_RECORDS_ARE_SCOPED_BY_ENTITY_TYPE", TestDynamicRecordsAreScopedByEntityTypeAsync),
-    ("94_DYNAMIC_RECORDS_REJECT_TEMPLATE_ENTITY_TYPE_MISMATCH", TestDynamicRecordsRejectTemplateEntityTypeMismatchAsync)
+    ("94_DYNAMIC_RECORDS_REJECT_TEMPLATE_ENTITY_TYPE_MISMATCH", TestDynamicRecordsRejectTemplateEntityTypeMismatchAsync),
+    ("95_STANDALONE_FIELDS_PERSIST_CLONE_AND_DELETE", TestStandaloneFieldsPersistCloneAndDeleteAsync)
 };
 
 var failed = 0;
@@ -180,6 +181,42 @@ static async Task TestDynamicRecordsAreScopedByEntityTypeAsync()
         DeleteTemporaryDirectory(root);
     }
 }
+
+static Task TestStandaloneFieldsPersistCloneAndDeleteAsync() =>
+    WithDynamicServiceAndDatabaseAsync(async (service, _) =>
+    {
+        var template = await service.CreateTemplateAsync("Fiche multi-page");
+        var page = template.Pages.Single();
+        var field = await service.AddStandaloneFieldAsync(
+            template.Template.Id, page.Id, "Site internet", FieldType.Url);
+
+        var reloadedTemplate = await service.GetTemplateAsync(template.Template.Id);
+        Assert(reloadedTemplate?.StandaloneFields.Count == 1 &&
+               reloadedTemplate.Pages.Single().Items.Any(item => item.FieldId == field.Id),
+            "Le champ autonome ou sa référence de page n'a pas été persisté.");
+
+        var record = await service.CreateRecordAsync(template.Template.Id);
+        await service.SaveFieldValuesAsync(record.Record.Id, new Dictionary<Guid, string>
+        {
+            [field.Id] = "\"https://example.com\""
+        });
+        var reloadedRecord = await service.GetRecordAsync(record.Record.Id);
+        Assert(reloadedRecord?.StandaloneFields.Single().Definition.Id == field.Id &&
+               reloadedRecord.StandaloneFields.Single().Value?.ValueJson == "\"https://example.com\"",
+            "La valeur du champ autonome n'a pas été sauvegardée et relue.");
+
+        var clone = await service.CloneTemplateAsync(template.Template.Id, "Copie");
+        Assert(clone.StandaloneFields.Count == 1 &&
+               clone.StandaloneFields[0].Id != field.Id &&
+               clone.Pages.Single().Items.Any(item => item.FieldId == clone.StandaloneFields[0].Id),
+            "Le clonage n'a pas remappé l'identifiant du champ autonome dans la page.");
+
+        await service.DeleteFieldAsync(field.Id);
+        var afterDelete = await service.GetTemplateAsync(template.Template.Id);
+        Assert(afterDelete?.StandaloneFields.Count == 0 &&
+               afterDelete.Pages.Single().Items.All(item => item.FieldId != field.Id),
+            "La suppression du champ autonome n'a pas nettoyé sa référence de page.");
+    });
 
 static async Task TestDynamicRecordsRejectTemplateEntityTypeMismatchAsync()
 {
