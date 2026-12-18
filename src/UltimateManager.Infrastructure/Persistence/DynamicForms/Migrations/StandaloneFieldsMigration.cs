@@ -18,8 +18,7 @@ internal sealed class StandaloneFieldsMigration : ISqliteMigration
             return;
 
         var columns = connection.GetTableInfo("FieldDefinitions");
-        if (columns.Any(column => column.Name == "TemplateId") &&
-            columns.First(column => column.Name == "BlockDefinitionId").Type.EndsWith("NULL", StringComparison.OrdinalIgnoreCase))
+        if (columns.Any(column => column.Name == "TemplateId"))
             return;
 
         var orphanedFields = connection.ExecuteScalar<int>(
