@@ -103,6 +103,7 @@ public sealed class SqliteContactTemplateProvisioningRepository : IContactTempla
                 {
                     Id = Guid.NewGuid(),
                     BlockDefinitionId = blockId,
+                    TemplateId = templateId,
                     Label = "Adresse",
                     FieldType = (int)FieldType.Address,
                     DisplayOrder = 0
