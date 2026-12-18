@@ -73,6 +73,9 @@ public sealed class SqliteDynamicFormService : IDynamicFormStructureEditingServi
     public Task<FieldDefinition> AddStandaloneFieldAsync(Guid templateId, Guid pageId, string label, FieldType fieldType, CancellationToken cancellationToken = default) =>
         _structureService.AddStandaloneFieldAsync(templateId, pageId, label, fieldType, cancellationToken);
 
+    public Task UpdatePageLayoutAsync(Guid templateId, IReadOnlyList<UltimateManager.Application.Abstractions.DynamicFormTemplatePage> pages, CancellationToken cancellationToken = default) =>
+        _structureService.UpdatePageLayoutAsync(templateId, pages, cancellationToken);
+
     public Task UpdateBlockAsync(BlockDefinition block, CancellationToken cancellationToken = default) =>
         _structureService.UpdateBlockAsync(block, cancellationToken);
 
