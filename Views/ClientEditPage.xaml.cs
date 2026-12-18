@@ -354,6 +354,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         field.DocumentPath = destination;
     }
 
+    private void OnPageSelectedClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: UltimateManager.Application.Abstractions.DynamicFormTemplatePage page })
+            _viewModel.SelectPage(page.Id);
+    }
+
     private async void OnAddMeetingClicked(object? sender, EventArgs e) =>
         await OpenMeetingEditorAsync(null);
 
