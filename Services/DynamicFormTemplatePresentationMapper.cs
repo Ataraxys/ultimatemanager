@@ -28,6 +28,15 @@ internal static class DynamicFormTemplatePresentationMapper
                 UpdatedAt = source.UpdatedAt
             },
             Pages = source.Pages?.ToList() ?? [],
+            StandaloneFields = (source.StandaloneFields ?? []).Select(field => new FieldDefinition
+            {
+                Id = field.Id,
+                BlockDefinitionId = Guid.Empty,
+                Label = field.Label,
+                FieldType = field.FieldType,
+                DisplayOrder = field.DisplayOrder,
+                OptionsJson = field.OptionsJson
+            }).ToList(),
             Blocks = source.Blocks.Select(block => new BlockDefinitionModel
             {
                 Block = new BlockDefinition
