@@ -73,10 +73,18 @@ public sealed class SqliteClientDynamicFormOperations
                 block.Block.Name,
                 block.Block.DisplayOrder,
                 block.Fields.Select(field => new UltimateManager.Application.Abstractions.ReusableContactTemplateField(
+                    field.Id,
                     field.Label,
                     (UltimateManager.Domain.Enums.FieldType)(int)field.FieldType,
                     field.DisplayOrder,
-                    field.OptionsJson)).ToList())).ToList());
+                    field.OptionsJson)).ToList())).ToList(),
+            source.StandaloneFields.Select(field => new UltimateManager.Application.Abstractions.ReusableContactTemplateField(
+                field.Id,
+                field.Label,
+                (UltimateManager.Domain.Enums.FieldType)(int)field.FieldType,
+                field.DisplayOrder,
+                field.OptionsJson)).ToList(),
+            source.Pages);
 
         var result = await _ensurePrivateTemplate.ExecuteAsync(
             _workspaceContext.WorkspaceId,
