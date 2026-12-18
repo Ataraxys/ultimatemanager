@@ -1007,6 +1007,7 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
         {
             if (SetProperty(ref isUnlocked, value))
                 OnPropertyChanged(nameof(LockLabel));
+                OnPropertyChanged(nameof(LockDescription));
         }
     }
     public string LockLabel => IsUnlocked ? "🔓 Terminer" : "🔒 Modifier";
