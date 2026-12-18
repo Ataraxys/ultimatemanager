@@ -91,9 +91,13 @@
                                 </DataTrigger>
                             </Border.Triggers>
                             <VerticalStackLayout Spacing="8">
-                                <Label Text="Champs indépendants"
-                                       FontAttributes="Bold"
-                                       IsVisible="{Binding IsStandaloneGroup}" />
+                                <HorizontalStackLayout Spacing="8" IsVisible="{Binding IsStandaloneGroup}">
+                                    <Label Text="Champs indépendants" FontAttributes="Bold" VerticalOptions="Center" />
+                                    <Button Text="{Binding LockLabel}" Clicked="OnBlockLockClicked"
+                                            Padding="5,2" FontSize="16"
+                                            SemanticProperties.Description="{Binding LockDescription}"
+                                            IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
+                                </HorizontalStackLayout>
                                  <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="6"
                                        IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}">
                                     <Label Text="⠿" FontSize="20" TextColor="{StaticResource Gray500}" VerticalOptions="Center">
