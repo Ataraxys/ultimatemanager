@@ -53,6 +53,7 @@ namespace UltimateManager
             builder.Services.AddSingleton<IContactDetailsRepository, SqliteContactDetailsRepository>();
             builder.Services.AddSingleton<SaveContactDetails>();
             builder.Services.AddSingleton<CreateContactWithDraft>();
+            builder.Services.AddSingleton<EnsurePrivateContactTemplate>();
             builder.Services.AddSingleton<SaveReusableContactTemplate>();
             builder.Services.AddSingleton<ApplyReusableContactTemplate>();
             builder.Services.AddSingleton<SqliteDynamicFormTemplateCatalog>();
