@@ -576,13 +576,6 @@ public sealed class ClientDynamicRecordViewModel(
                     ? JsonSerializer.Serialize(new[] { "Option 1", "Option 2" })
                     : "[]"
             };
-            var pageIndex = _pages.FindIndex(page => page.Id == SelectedPageId);
-            var page = _pages[pageIndex];
-            _pages[pageIndex] = page with
-            {
-                Items = page.Items.Append(new DynamicFormTemplatePageItem(
-                    "Field", null, definition.Id, page.Items.Count)).ToArray()
-            };
         }
         else
         {
@@ -593,6 +586,19 @@ public sealed class ClientDynamicRecordViewModel(
                 definition.OptionsJson = JsonSerializer.Serialize(new[] { "Option 1", "Option 2" });
                 await _formService.UpdateFieldAsync(definition, cancellationToken);
             }
+        }
+
+        var selectedPageIndex = _pages.FindIndex(page => page.Id == SelectedPageId);
+        if (selectedPageIndex >= 0 && !_pages[selectedPageIndex].Items.Any(item => item.FieldId == definition.Id))
+        {
+            var selectedPage = _pages[selectedPageIndex];
+            _pages[selectedPageIndex] = selectedPage with
+            {
+                Items = selectedPage.Items.Append(new DynamicFormTemplatePageItem(
+                    "Field", null, definition.Id, selectedPage.Items.Count)).ToArray()
+            };
+            OnPropertyChanged(nameof(Pages));
+            OnPropertyChanged(nameof(DisplayBlocks));
         }
 
         StandaloneFields.Add(new DynamicRecordFieldItem(definition, null, _serializer)
