@@ -216,6 +216,7 @@ public partial class ClientEditViewModel(
         }
         OnPropertyChanged(nameof(SelectedTemplateId));
         OnPropertyChanged(nameof(SelectedTemplatePreview));
+        OnPropertyChanged(nameof(EditableDynamicBlocks));
         _templateSelectionLoaded = true;
         OnPropertyChanged(nameof(IsTemplateSelectionLoaded));
     }
@@ -360,11 +361,17 @@ public partial class ClientEditViewModel(
     public Task AddFieldAsync(DynamicRecordBlockItem block, FieldType fieldType, string? label, CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.AddFieldAsync(block, fieldType, label, cancellationToken);
 
-    public Task AddStandaloneFieldAsync(FieldType fieldType, string? label, CancellationToken cancellationToken = default) =>
-        _dynamicRecordViewModel.AddStandaloneFieldAsync(fieldType, label, cancellationToken);
+    public async Task AddStandaloneFieldAsync(FieldType fieldType, string? label, CancellationToken cancellationToken = default)
+    {
+        await _dynamicRecordViewModel.AddStandaloneFieldAsync(fieldType, label, cancellationToken);
+        OnPropertyChanged(nameof(EditableDynamicBlocks));
+    }
 
-    public Task DeleteStandaloneFieldAsync(DynamicRecordFieldItem field, CancellationToken cancellationToken = default) =>
-        _dynamicRecordViewModel.DeleteStandaloneFieldAsync(field, cancellationToken);
+    public async Task DeleteStandaloneFieldAsync(DynamicRecordFieldItem field, CancellationToken cancellationToken = default)
+    {
+        await _dynamicRecordViewModel.DeleteStandaloneFieldAsync(field, cancellationToken);
+        OnPropertyChanged(nameof(EditableDynamicBlocks));
+    }
 
     public Task DeleteBlockAsync(DynamicRecordBlockItem block, CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.DeleteBlockAsync(block, cancellationToken);
