@@ -57,7 +57,13 @@ public sealed class ClientDynamicRecordViewModel(
                 .ToHashSet();
 
             var blocks = Blocks.Where(block => visibleBlockIds.Contains(block.BlockDefinitionId)).ToList();
-            var standalone = StandaloneFields.Where(item => visibleFieldIds.Contains(item.Id)).ToList();
+            var fieldOrder = page.Items.Select((item, index) => (item.FieldId, index))
+                .Where(item => item.FieldId.HasValue)
+                .ToDictionary(item => item.FieldId!.Value, item => item.index);
+            var standalone = StandaloneFields
+                .Where(item => visibleFieldIds.Contains(item.Id))
+                .OrderBy(item => fieldOrder.GetValueOrDefault(item.Id, int.MaxValue))
+                .ToList();
             if (standalone.Count > 0)
                 blocks.Add(new DynamicRecordBlockItem(Guid.Empty, "Champs autonomes", standalone));
             return blocks;
