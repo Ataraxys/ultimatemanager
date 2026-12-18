@@ -1006,8 +1006,10 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
         set
         {
             if (SetProperty(ref isUnlocked, value))
+            {
                 OnPropertyChanged(nameof(LockLabel));
                 OnPropertyChanged(nameof(LockDescription));
+            }
         }
     }
     public string LockLabel => IsUnlocked ? "🔓 Terminer" : "🔒 Modifier";
@@ -1148,7 +1150,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     };
     public bool HasDisplayValue => !string.IsNullOrWhiteSpace(DisplayValue);
     // All populated values share the same read-only display; address editing keeps its dedicated inputs.
-    public bool IsValueReadOnly => !IsMeetings && !IsDocument && !IsEditing && HasDisplayValue;
+    public bool IsValueReadOnly => !IsMeetings && !IsDocument && !IsEditing;
 
     public string Value
     {
