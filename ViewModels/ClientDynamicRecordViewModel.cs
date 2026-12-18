@@ -157,6 +157,20 @@ public sealed class ClientDynamicRecordViewModel(
         }
     }
 
+    public void BeginEditing(DynamicRecordFieldItem selectedField)
+    {
+        ArgumentNullException.ThrowIfNull(selectedField);
+        if (!AllFields.Contains(selectedField))
+            throw new InvalidOperationException("Ce champ n'appartient pas à la fiche actuellement ouverte.");
+
+        _initialFieldValues.Clear();
+        foreach (var field in AllFields)
+        {
+            field.IsEditing = ReferenceEquals(field, selectedField);
+            _initialFieldValues[field.Id] = field.SerializeValue();
+        }
+    }
+
     public void EndEditing()
     {
         foreach (var field in AllFields)
