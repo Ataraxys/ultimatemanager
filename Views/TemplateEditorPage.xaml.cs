@@ -63,7 +63,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
 
     private async void OnAddStandaloneFieldClicked(object? sender, EventArgs e)
     {
-        var type = await ChooseFieldTypeAsync("Quel type de champ autonome ajouter ?");
+        var type = await ChooseFieldTypeAsync("Quel type de champ ajouter ?");
         if (type is null) return;
 
         var label = await DisplayPromptAsync("Nom du champ", "Ce nom sera affiché sur la fiche.", "Ajouter", "Annuler");
