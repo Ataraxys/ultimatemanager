@@ -70,50 +70,66 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
     [RelayCommand]
     private async Task LoadAsync()
     {
-        if (IsLoading)
-        {
-            return;
-        }
-
-        try
-        {
-            IsLoading = true;
-            var clients = await _clientService.GetAllAsync();
-            ReplaceClients(clients);
-        }
-        finally
-        {
-            IsLoading = false;
-        }
-    }
-
-    [RelayCommand]
-    private async Task SearchAsync()
-    {
-        _searchCancellation?.Cancel();
-        _searchCancellation?.Dispose();
-        _searchCancellation = new CancellationTokenSource();
-        var cancellationToken = _searchCancellation.Token;
-
+        var query = StartQuery();
         try
         {
             IsLoading = true;
             var clients = string.IsNullOrWhiteSpace(SearchText)
-                ? await _clientService.GetAllAsync(cancellationToken)
-                : await _clientService.SearchAsync(SearchText.Trim(), cancellationToken);
+                ? await _clientService.GetAllAsync(query.Token)
+                : await _clientService.SearchAsync(SearchText.Trim(), query.Token);
 
-            ReplaceClients(clients);
+            if (!query.IsCancellationRequested)
+                ReplaceClients(clients);
         }
         catch (OperationCanceledException)
         {
         }
         finally
         {
-            if (cancellationToken == _searchCancellation.Token)
-            {
-                IsLoading = false;
-            }
+            CompleteQuery(query);
         }
+    }
+
+    [RelayCommand]
+    private async Task SearchAsync()
+    {
+        var query = StartQuery();
+        try
+        {
+            IsLoading = true;
+            // Avoid a SQLite query for every key typed in the search bar.
+            await Task.Delay(250, query.Token);
+            var clients = string.IsNullOrWhiteSpace(SearchText)
+                ? await _clientService.GetAllAsync(query.Token)
+                : await _clientService.SearchAsync(SearchText.Trim(), query.Token);
+
+            if (!query.IsCancellationRequested)
+                ReplaceClients(clients);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            CompleteQuery(query);
+        }
+    }
+
+    private CancellationTokenSource StartQuery()
+    {
+        _searchCancellation?.Cancel();
+        _searchCancellation?.Dispose();
+        _searchCancellation = new CancellationTokenSource();
+        return _searchCancellation;
+    }
+
+    private void CompleteQuery(CancellationTokenSource query)
+    {
+        if (ReferenceEquals(_searchCancellation, query))
+        {
+            IsLoading = false;
+        }
+        query.Dispose();
     }
 
     private void ReplaceClients(IEnumerable<Client> clients)
