@@ -581,7 +581,10 @@ public sealed class ClientDynamicRecordViewModel(
     {
         if (SelectedPageId == Guid.Empty)
             throw new InvalidOperationException("Le modèle ne contient aucune page.");
+        if (string.IsNullOrWhiteSpace(label))
+            throw new ArgumentException("Le nom du champ est obligatoire.", nameof(label));
 
+        var fieldName = label.Trim();
         FieldDefinition definition;
         if (_isDraft)
         {
@@ -589,7 +592,7 @@ public sealed class ClientDynamicRecordViewModel(
             {
                 Id = Guid.NewGuid(),
                 BlockDefinitionId = Guid.Empty,
-                Label = label?.Trim() ?? string.Empty,
+                Label = fieldName,
                 FieldType = fieldType,
                 DisplayOrder = StandaloneFields.Count,
                 OptionsJson = fieldType == FieldType.Dropdown
@@ -600,7 +603,7 @@ public sealed class ClientDynamicRecordViewModel(
         else
         {
             definition = await _formService.AddStandaloneFieldAsync(
-                _templateId, SelectedPageId, label?.Trim() ?? string.Empty, fieldType, cancellationToken);
+                _templateId, SelectedPageId, fieldName, fieldType, cancellationToken);
             if (fieldType == FieldType.Dropdown)
             {
                 definition.OptionsJson = JsonSerializer.Serialize(new[] { "Option 1", "Option 2" });
