@@ -999,6 +999,17 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
     public bool IsStandaloneGroup => BlockDefinitionId == Guid.Empty;
     public bool IsStructureEditing { get; set; }
     public bool CanEditBlockStructure => IsStructureEditing && !IsStandaloneGroup;
+    private bool isUnlocked;
+    public bool IsUnlocked
+    {
+        get => isUnlocked;
+        set
+        {
+            if (SetProperty(ref isUnlocked, value))
+                OnPropertyChanged(nameof(LockLabel));
+        }
+    }
+    public string LockLabel => IsUnlocked ? "🔓" : "🔒";
     private string name = name;
 
     public string Name
