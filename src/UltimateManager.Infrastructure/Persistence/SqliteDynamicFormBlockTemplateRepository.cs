@@ -127,7 +127,7 @@ public sealed class SqliteDynamicFormBlockTemplateRepository : IDynamicFormBlock
             {
                 var field = new FieldDefinitionRow
                 {
-                    Id = Guid.NewGuid(), BlockDefinitionId = block.Id,
+                    Id = Guid.NewGuid(), BlockDefinitionId = block.Id, TemplateId = templateId,
                     Label = sourceField.Label, FieldType = sourceField.FieldType,
                     DisplayOrder = sourceField.DisplayOrder, OptionsJson = sourceField.OptionsJson
                 };
