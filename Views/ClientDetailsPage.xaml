@@ -84,12 +84,14 @@
                                                FontAttributes="Bold"
                                                IsReadOnly="True"
                                                IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}" />
+                                        <Label Text="Champs indépendants" FontAttributes="Bold"
+                                               IsVisible="{Binding IsStandaloneGroup}" VerticalOptions="Center" />
                                         <Button Grid.Column="1"
                                                 Text="{Binding LockLabel}"
                                                 Clicked="OnToggleBlockLockClicked"
-                                                Padding="8,2"
-                                                FontSize="16"
-                                                SemanticProperties.Description="Verrouiller ou déverrouiller le contenu de ce bloc" />
+                                                Padding="12,6"
+                                                FontSize="13"
+                                                SemanticProperties.Description="{Binding LockDescription}" />
                                     </Grid>
                                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
                                         <BindableLayout.ItemTemplate>
