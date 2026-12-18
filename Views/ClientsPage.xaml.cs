@@ -6,6 +6,8 @@ namespace UltimateManager.Views;
 public partial class ClientsPage : ContentPage
 {
     private readonly ClientsViewModel _viewModel;
+    private bool _hasLoaded;
+    private bool _needsRefresh = true;
 
     public ClientsPage(ClientsViewModel viewModel)
     {
@@ -22,14 +24,25 @@ public partial class ClientsPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        await _viewModel.LoadCommand.ExecuteAsync(null);
+        if (!_hasLoaded || _needsRefresh)
+        {
+            _needsRefresh = false;
+            await _viewModel.LoadCommand.ExecuteAsync(null);
+            _hasLoaded = true;
+        }
     }
 
-    private async void OnAddRequested(object? sender, EventArgs e) =>
+    private async void OnAddRequested(object? sender, EventArgs e)
+    {
+        _needsRefresh = true;
         await Shell.Current.GoToAsync("ClientEditPage");
+    }
 
-    private async void OnClientSelected(object? sender, Client client) =>
+    private async void OnClientSelected(object? sender, Client client)
+    {
+        _needsRefresh = true;
         await Shell.Current.GoToAsync($"ClientDetailsPage?id={client.Id}");
+    }
 
     private async void OnClientTapped(object? sender, TappedEventArgs e)
     {
