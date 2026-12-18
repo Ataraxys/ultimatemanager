@@ -94,7 +94,7 @@
                                 <Label Text="Champs indépendants"
                                        FontAttributes="Bold"
                                        IsVisible="{Binding IsStandaloneGroup}" />
-                                 <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6"
+                                 <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="6"
                                        IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}">
                                     <Label Text="⠿" FontSize="20" TextColor="{StaticResource Gray500}" VerticalOptions="Center">
                                         <Label.GestureRecognizers>
@@ -105,6 +105,7 @@
                                            IsReadOnly="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
                                     <Button Grid.Column="2" Text="Suppr." Clicked="OnDeleteBlockClicked" Padding="6,0" TextColor="#C62828" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                     <Button Grid.Column="3" Text="Modèle" Clicked="OnSaveBlockAsTemplateClicked" Padding="6,0" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
+                                    <Button Grid.Column="4" Text="{Binding LockLabel}" Clicked="OnBlockLockClicked" Padding="5,2" FontSize="11" />
                                 </Grid>
                                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
                                     <BindableLayout.ItemTemplate>
@@ -128,15 +129,16 @@
                                                            IsVisible="{Binding IsDropdown}" Unfocused="OnFieldOptionsUnfocused" />
                                                 </VerticalStackLayout>
                                                 <Grid IsVisible="{Binding IsSimple}" ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                                    <Entry Text="{Binding Value}" Placeholder="Saisir une valeur" Keyboard="{Binding InputKeyboard}" />
+                                                    <Entry Text="{Binding Value}" Placeholder="Saisir une valeur" Keyboard="{Binding InputKeyboard}" IsReadOnly="{Binding IsValueReadOnly}" />
                                                     <Button Grid.Column="1" Text="Écrire" Clicked="OnOpenDynamicFieldClicked" IsVisible="{Binding IsEmail}" Padding="8,3" />
                                                     <Button Grid.Column="1" Text="Ouvrir" Clicked="OnOpenDynamicFieldClicked" IsVisible="{Binding IsUrl}" Padding="8,3" />
                                                 </Grid>
                                                 <Editor Text="{Binding Value, Mode=TwoWay}"
                                                         IsVisible="{Binding IsLongText}"
                                                         AutoSize="TextChanges"
-                                                        MinimumHeightRequest="90" />
-                                                <CheckBox IsVisible="{Binding IsCheckbox}" IsChecked="{Binding BooleanValue}" HorizontalOptions="Start" />
+                                                        MinimumHeightRequest="90"
+                                                        IsReadOnly="{Binding IsValueReadOnly}" />
+                                                <CheckBox IsVisible="{Binding IsCheckbox}" IsChecked="{Binding BooleanValue}" IsEnabled="{Binding IsEditing}" HorizontalOptions="Start" />
                                                 <HorizontalStackLayout IsVisible="{Binding IsDate}" Spacing="8">
                                                     <CheckBox IsChecked="{Binding IsDateSet}" />
                                                     <Label Text="Date renseignée" VerticalOptions="Center" />
