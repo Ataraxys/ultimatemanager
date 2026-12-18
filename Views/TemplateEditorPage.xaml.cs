@@ -236,6 +236,52 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
             await _viewModel.DeleteBlockAsync(block);
     }
 
+    private void OnPageSelected(object? sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: UltimateManager.Application.Abstractions.DynamicFormTemplatePage page })
+            _viewModel.SelectPage(page.Id);
+    }
+
+    private void OnPageItemDragStarting(object? sender, DragStartingEventArgs e)
+    {
+        if (sender is not DragGestureRecognizer { BindingContext: TemplatePageEditorItem item }) return;
+        if (item.Block is not null)
+        {
+            e.Data.Properties["template-page-item-kind"] = "Block";
+            e.Data.Properties["template-page-item-id"] = item.Block.Id.ToString();
+        }
+        else if (item.Field is not null)
+        {
+            e.Data.Properties["template-page-item-kind"] = "Field";
+            e.Data.Properties["template-page-item-id"] = item.Field.Id.ToString();
+        }
+    }
+
+    private async void OnPageItemDrop(object? sender, DropEventArgs e)
+    {
+        if (sender is not DropGestureRecognizer { BindingContext: TemplatePageEditorItem target } ||
+            !e.Data.Properties.TryGetValue("template-page-item-kind", out var rawKind) ||
+            !TryGetGuid(e, "template-page-item-id", out var sourceId)) return;
+
+        var kind = rawKind?.ToString();
+        var source = kind switch
+        {
+            "Block" => _viewModel.PageItems.FirstOrDefault(item => item.Block?.Id == sourceId),
+            "Field" => _viewModel.PageItems.FirstOrDefault(item => item.Field?.Id == sourceId),
+            _ => null
+        };
+        if (source is null || source == target) return;
+
+        try
+        {
+            await _viewModel.MovePageItemAsync(source, _viewModel.PageItems.IndexOf(target));
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
+        }
+    }
+
     private void OnBlockDragStarting(object? sender, DragStartingEventArgs e)
     {
         if (sender is DragGestureRecognizer { BindingContext: TemplateBlockEditorItem block })
