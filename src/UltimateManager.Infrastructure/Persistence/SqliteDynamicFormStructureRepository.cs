@@ -153,7 +153,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
                 .Select(block => block.Id)
                 .ToHashSet();
             var fieldIds = transaction.Table<FieldDefinitionRow>()
-                .Where(field => field.TemplateId == templateId)
+                .Where(field => field.TemplateId == templateId && field.BlockDefinitionId == null)
                 .Select(field => field.Id)
                 .ToHashSet();
             var assignedBlocks = new HashSet<Guid>();
