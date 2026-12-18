@@ -306,7 +306,7 @@ public sealed class ClientDynamicRecordViewModel(
 
     public string ValidateFieldValues()
     {
-        foreach (var field in AllFields
+        foreach (var field in AllFields)
         {
             var value = field.Value?.Trim() ?? string.Empty;
             if (field.FieldType == FieldType.Number && value.Length > 0 &&
