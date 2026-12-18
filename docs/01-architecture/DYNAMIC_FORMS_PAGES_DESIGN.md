@@ -63,7 +63,7 @@ Faire évoluer `FieldDefinitions` afin que `BlockDefinitionId` puisse être NULL
 
 Les définitions de blocs restent dans `BlockDefinitions`. Les valeurs restent dans `FieldValues`. Les identifiants historiques des champs, blocs, records et valeurs sont préservés.
 
-Les noms de tables/colonnes et la stratégie SQLite finale devront être validés avec les contraintes réelles de SQLite-net et le runner de migrations avant implémentation.
+Le premier incrément utilise une colonne JSON additive et le runner de migrations versionné. La migration est compatible avec les tables historiques et ne reconstruit pas les tables de champs.
 
 ### 4. Modèle Application
 
@@ -86,12 +86,12 @@ Le bouton d'ajout doit proposer clairement « Champ » ou « Bloc ». Un champ a
 ## Migration et compatibilité
 
 La migration doit être additive, transactionnelle et idempotente :
-1. créer une page par défaut pour chaque template existant ;
-2. créer un élément de page pour chaque bloc existant, en conservant son ordre ;
-3. rendre `FieldDefinitions.BlockDefinitionId` nullable sans perdre les lignes ni leurs IDs ;
-4. les champs historiques restent dans leurs blocs et conservent leurs valeurs ;
+1. ajouter la colonne `PageLayoutJson` avec une page « Général » pour chaque template existant ;
+2. ajouter dans cette page une référence ordonnée vers chaque bloc existant ;
+3. conserver les IDs et valeurs historiques ;
+4. les prochaines étapes rendront le parent de bloc nullable pour autoriser les champs autonomes ;
 5. les templates de blocs réutilisables restent utilisables ;
-6. les nouveaux templates créent une page initiale par défaut.
+6. chaque nouveau template reçoit une page initiale par défaut.
 
 Ne jamais reconstruire les IDs des définitions historiques pour les « faire rentrer » dans le nouveau modèle.
 
