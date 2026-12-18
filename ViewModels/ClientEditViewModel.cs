@@ -411,8 +411,16 @@ public partial class ClientEditViewModel(
         OnPropertyChanged(nameof(EditableDynamicBlocks));
     }
 
-    public Task DeleteBlockAsync(DynamicRecordBlockItem block, CancellationToken cancellationToken = default) =>
-        _dynamicRecordViewModel.DeleteBlockAsync(block, cancellationToken);
+    public async Task DeleteBlockAsync(DynamicRecordBlockItem block, CancellationToken cancellationToken = default)
+    {
+        await _dynamicRecordViewModel.DeleteBlockAsync(block, cancellationToken);
+        var pages = Pages.Select(page => page with
+        {
+            Items = page.Items.Where(item => item.BlockId != block.BlockDefinitionId).ToArray()
+        }).ToList();
+        _dynamicRecordViewModel.SetPages(pages, SelectedPageId);
+        OnPropertyChanged(nameof(EditableDynamicBlocks));
+    }
 
     public Task DeleteFieldAsync(DynamicRecordBlockItem block, DynamicRecordFieldItem field, CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.DeleteFieldAsync(block, field, cancellationToken);
