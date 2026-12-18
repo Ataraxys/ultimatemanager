@@ -261,6 +261,9 @@ public partial class ClientEditViewModel(
         await _dynamicRecordViewModel.LoadAsync(record, cancellationToken);
         _dynamicRecordViewModel.BeginEditing();
         SelectedTemplate = template;
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(SelectedPageId));
+        OnPropertyChanged(nameof(EditableDynamicBlocks));
         OnPropertyChanged(nameof(SelectedTemplateId));
         OnPropertyChanged(nameof(SelectedTemplatePreview));
     }
