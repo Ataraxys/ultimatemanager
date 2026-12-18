@@ -120,6 +120,9 @@ public sealed class SqliteClientDynamicFormService :
     public Task<FieldDefinition> AddFieldAsync(Guid blockId, string label, FieldType fieldType, CancellationToken cancellationToken = default) =>
         _generic.AddFieldAsync(blockId, label, fieldType, cancellationToken);
 
+    public Task<FieldDefinition> AddStandaloneFieldAsync(Guid templateId, Guid pageId, string label, FieldType fieldType, CancellationToken cancellationToken = default) =>
+        _generic.AddStandaloneFieldAsync(templateId, pageId, label, fieldType, cancellationToken);
+
     public Task UpdateBlockAsync(BlockDefinition block, CancellationToken cancellationToken = default) =>
         _generic.UpdateBlockAsync(block, cancellationToken);
 
