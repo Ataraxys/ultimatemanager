@@ -219,7 +219,10 @@ public partial class ClientEditViewModel(
             }
 
             _workingTemplateId = existingRecord.Record.TemplateId;
-            await _dynamicRecordViewModel.LoadAsync(existingRecord, cancellationToken);
+            var selectedDefinition = templates.FirstOrDefault(item => item.Template.Id == existingRecord.Record.TemplateId)
+                ?? await _dynamicFormService.GetTemplateAsync(existingRecord.Record.TemplateId, cancellationToken)
+                ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
+            await _dynamicRecordViewModel.LoadAsync(existingRecord, selectedDefinition, cancellationToken);
             _dynamicRecordViewModel.BeginEditing();
             SelectedTemplate = selected;
         }
