@@ -10,6 +10,7 @@ namespace UltimateManager.Services;
 public interface IDynamicFormStructureEditingService : IDynamicFormQueryService
 {
     Task<BlockDefinition> AddBlockAsync(Guid templateId, string name, CancellationToken cancellationToken = default);
+    Task<UltimateManager.Application.Abstractions.DynamicFormTemplatePage> AddPageAsync(Guid templateId, string title, CancellationToken cancellationToken = default);
     Task<BlockTemplateDefinition> SaveBlockTemplateAsync(string name, string blockName, IReadOnlyList<FieldDefinition> fields, CancellationToken cancellationToken = default);
     Task<BlockDefinitionModel> AddBlockFromTemplateAsync(Guid templateId, Guid blockTemplateId, CancellationToken cancellationToken = default);
     Task<FieldDefinition> AddFieldAsync(Guid blockId, string label, FieldType fieldType, CancellationToken cancellationToken = default);
