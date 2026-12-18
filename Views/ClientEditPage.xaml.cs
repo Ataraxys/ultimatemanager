@@ -554,6 +554,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
             else
             {
+                await _viewModel.FlushAutoSaveAsync();
                 await _viewModel.SaveStructureAsync();
                 if (!await _viewModel.SaveDynamicAsync())
                 {
