@@ -11,7 +11,7 @@ namespace UltimateManager
         {
             InitializeComponent();
 
-            // Keep the navigation structure in XAML; resolve pages lazily through DI.
+            // Resolve root pages lazily through DI; keep navigation structure in XAML.
             ContactsContent.ContentTemplate =
                 new DataTemplate(() => services.GetRequiredService<ClientsPage>());
 
@@ -19,6 +19,22 @@ namespace UltimateManager
                 new DataTemplate(() => services.GetRequiredService<AgendaPage>());
 
             RegisterRoutes();
+        }
+
+        private void OnContactsSelected(object sender, EventArgs e)
+        {
+            NavigateTo(ContactsItem);
+        }
+
+        private void OnAgendaSelected(object sender, EventArgs e)
+        {
+            NavigateTo(AgendaItem);
+        }
+
+        private void NavigateTo(FlyoutItem destination)
+        {
+            CurrentItem = destination;
+            FlyoutIsPresented = false;
         }
 
         private static void RegisterRoutes()
