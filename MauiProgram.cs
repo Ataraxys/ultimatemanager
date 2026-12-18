@@ -88,16 +88,18 @@ namespace UltimateManager
             builder.Services.AddSingleton<IMeetingRepository, SqliteMeetingRepository>();
             builder.Services.AddSingleton<IMeetingService, SqliteMeetingService>();
             builder.Services.AddSingleton<DynamicFieldValueSerializer>();
+            builder.Services.AddSingleton<ThemeService>();
             builder.Services.AddSingleton<HttpClient>();
             builder.Services.AddSingleton<IMapProvider, GoogleMapProvider>();
             builder.Services.AddSingleton<IPlaceSearchProvider, GooglePlaceSearchProvider>();
             builder.Services.AddSingleton<IContactImporter, ContactImporter>();
-            builder.Services.AddSingleton<AppShell>();
+            builder.Services.AddTransient<AppShell>();
 
             builder.Services.AddTransient<ClientsPage>();
             builder.Services.AddTransient<AgendaPage>();
             builder.Services.AddTransient<MeetingEditorPage>();
             builder.Services.AddTransient<ToolsPage>();
+            builder.Services.AddTransient<AppearancePage>();
             builder.Services.AddTransient<ClientDetailsPage>();
             builder.Services.AddTransient<ClientEditPage>();
             builder.Services.AddTransient<ContactImportPage>();

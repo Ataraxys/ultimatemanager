@@ -4,12 +4,21 @@
     {
         public static IServiceProvider Services { get; private set; } = null!;
 
-        private readonly AppShell _appShell;
+        private AppShell _appShell = null!;
 
         public App(IServiceProvider services)
         {
             InitializeComponent();
             Services = services;
+            var themeService = services.GetRequiredService<UltimateManager.Services.ThemeService>();
+            themeService.ThemeChanged += (_, _) =>
+            {
+                var window = Windows.FirstOrDefault();
+                if (window is null) return;
+                _appShell = services.GetRequiredService<AppShell>();
+                window.Page = _appShell;
+            };
+            themeService.ApplySavedTheme();
             _appShell = services.GetRequiredService<AppShell>();
         }
 
