@@ -64,7 +64,6 @@
                 Text="Contacts"
                 Clicked="OnContactsSelected"
                 HorizontalOptions="Fill"
-                HorizontalTextAlignment="Start"
                 BackgroundColor="{DynamicResource AccentSoft}"
                 TextColor="{DynamicResource Accent}"
                 FontFamily="OpenSansSemibold"
