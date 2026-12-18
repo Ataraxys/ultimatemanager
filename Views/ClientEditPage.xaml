@@ -54,7 +54,7 @@
                         </BindableLayout.ItemTemplate>
                     </HorizontalStackLayout>
                 </ScrollView>
-                <Button Text="+"
+                <Button Text="＋ Page"
                         Clicked="OnAddPageClicked"
                         Padding="10,4"
                         FontSize="20"
@@ -197,16 +197,16 @@
                                         </DataTemplate>
                                     </BindableLayout.ItemTemplate>
                                 </VerticalStackLayout>
-                                <Button Text="+"
+                                <Button Text="＋ Champ"
                                         Clicked="OnAddFieldClicked"
-                                        Padding="8,2"
+                                        Padding="12,6"
                                         HorizontalOptions="Start"
-                                        FontSize="20"
+                                        FontSize="13"
                                         IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
                                         SemanticProperties.Description="Ajouter un champ à ce bloc" />
-                                <Button Text="+ Champ"
+                                <Button Text="＋ Champ indépendant"
                                         Clicked="OnAddStandaloneFieldClicked"
-                                        Padding="8,2"
+                                        Padding="12,6"
                                         HorizontalOptions="Start"
                                         IsVisible="{Binding IsStandaloneGroup}"
                                         SemanticProperties.Description="Ajouter un champ indépendant">
@@ -223,11 +223,11 @@
                     </DataTemplate>
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
-            <Button Text="+"
+            <Button Text="＋ Bloc"
                     Clicked="OnAddBlockClicked"
-                    Padding="8,2"
+                    Padding="12,6"
                     HorizontalOptions="Start"
-                    FontSize="20"
+                    FontSize="13"
                     IsVisible="{Binding IsStructureEditing}"
                     SemanticProperties.Description="Ajouter un bloc" />
 
