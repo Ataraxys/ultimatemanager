@@ -57,7 +57,7 @@
                                 StrokeShape="RoundRectangle 16"
                                 >
                             <Border.GestureRecognizers>
-                                <DropGestureRecognizer AllowDrop="True" Drop="OnBlockDrop" />
+                                <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" Drop="OnBlockDrop" />
                             </Border.GestureRecognizers>
                             <VerticalStackLayout Spacing="12">
                                 <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
@@ -66,7 +66,7 @@
                                            TextColor="{StaticResource Gray500}"
                                            VerticalOptions="Center">
                                         <Label.GestureRecognizers>
-                                            <DragGestureRecognizer CanDrag="True" DragStarting="OnBlockDragStarting" />
+                                            <DragGestureRecognizer BindingContext="{Binding .}" CanDrag="True" DragStarting="OnBlockDragStarting" />
                                         </Label.GestureRecognizers>
                                     </Label>
                                     <Label Grid.Column="1"
@@ -103,7 +103,7 @@
                                                     StrokeShape="RoundRectangle 12"
                                                     >
                                                 <Border.GestureRecognizers>
-                                                    <DropGestureRecognizer AllowDrop="True" Drop="OnFieldDrop" />
+                                                    <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" Drop="OnFieldDrop" />
                                                 </Border.GestureRecognizers>
                                                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                                                     <Label Text="⠿"
@@ -111,7 +111,7 @@
                                                            TextColor="{StaticResource Gray500}"
                                                            VerticalOptions="Center">
                                                         <Label.GestureRecognizers>
-                                                            <DragGestureRecognizer CanDrag="True" DragStarting="OnFieldDragStarting" />
+                                                            <DragGestureRecognizer BindingContext="{Binding .}" CanDrag="True" DragStarting="OnFieldDragStarting" />
                                                         </Label.GestureRecognizers>
                                                     </Label>
                                                     <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
