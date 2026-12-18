@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using UltimateManager.Models;
+using UltimateManager.Application.Abstractions;
 using UltimateManager.Models.DynamicForms;
 using UltimateManager.Services;
 
@@ -24,6 +25,7 @@ public sealed class ClientDynamicRecordViewModel(
     private Guid _templateId;
     private Guid _externalEntityId;
     private bool _isDraft;
+    private List<DynamicFormTemplatePage> _pages = [];
     private readonly Dictionary<Guid, string> _initialFieldValues = [];
     private readonly Dictionary<(FieldType Type, string Label), string> _draftValuesByField = [];
 
@@ -51,6 +53,10 @@ public sealed class ClientDynamicRecordViewModel(
     public Guid RecordId => _recordId;
 
     public bool IsDraft => _isDraft;
+
+    public Guid SelectedPageId { get; private set; }
+
+    public IReadOnlyList<DynamicFormTemplatePage> Pages => _pages;
 
     public bool IsBusy { get; private set; }
 
@@ -95,6 +101,8 @@ public sealed class ClientDynamicRecordViewModel(
             _externalEntityId = record.Record.ExternalEntityId;
             _isDraft = false;
             _templateId = template.Template.Id;
+            _pages = template.Pages.OrderBy(page => page.DisplayOrder).ToList();
+            SelectedPageId = _pages.FirstOrDefault()?.Id ?? Guid.Empty;
             TemplateName = template.Template.Name;
             OnPropertyChanged(nameof(TemplateName));
             Blocks.Clear();
@@ -181,6 +189,10 @@ public sealed class ClientDynamicRecordViewModel(
             _externalEntityId = Guid.Empty;
             _isDraft = true;
             _templateId = template.Template.Id;
+            _pages = template.Pages.OrderBy(page => page.DisplayOrder).ToList();
+            if (_pages.Count == 0)
+                _pages.Add(new DynamicFormTemplatePage(Guid.NewGuid(), "Général", 0, []));
+            SelectedPageId = _pages[0].Id;
             TemplateName = template.Template.Name;
             OnPropertyChanged(nameof(TemplateName));
             Blocks.Clear();
@@ -243,6 +255,7 @@ public sealed class ClientDynamicRecordViewModel(
         return new TemplateDefinition
         {
             Template = new EntityTemplate { Id = _templateId, Name = name, EntityType = entityType },
+            Pages = _pages.ToList(),
             Blocks = Blocks.Select((block, blockOrder) => new BlockDefinitionModel
             {
                 Block = new BlockDefinition
@@ -288,6 +301,8 @@ public sealed class ClientDynamicRecordViewModel(
         _recordId = Guid.Empty;
         _externalEntityId = Guid.Empty;
         _templateId = Guid.Empty;
+        SelectedPageId = Guid.Empty;
+        _pages.Clear();
         Blocks.Clear();
         StandaloneFields.Clear();
         _initialFieldValues.Clear();
@@ -458,6 +473,80 @@ public sealed class ClientDynamicRecordViewModel(
 
         var url = $"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString(query)}";
         await Launcher.Default.OpenAsync(url);
+    }
+
+    public async Task AddStandaloneFieldAsync(
+        FieldType fieldType,
+        string? label,
+        CancellationToken cancellationToken = default)
+    {
+        if (SelectedPageId == Guid.Empty)
+            throw new InvalidOperationException("Le modèle ne contient aucune page.");
+
+        FieldDefinition definition;
+        if (_isDraft)
+        {
+            definition = new FieldDefinition
+            {
+                Id = Guid.NewGuid(),
+                BlockDefinitionId = Guid.Empty,
+                Label = label?.Trim() ?? string.Empty,
+                FieldType = fieldType,
+                DisplayOrder = StandaloneFields.Count,
+                OptionsJson = fieldType == FieldType.Dropdown
+                    ? JsonSerializer.Serialize(new[] { "Option 1", "Option 2" })
+                    : "[]"
+            };
+            var pageIndex = _pages.FindIndex(page => page.Id == SelectedPageId);
+            var page = _pages[pageIndex];
+            _pages[pageIndex] = page with
+            {
+                Items = page.Items.Append(new DynamicFormTemplatePageItem(
+                    "Field", null, definition.Id, page.Items.Count)).ToArray()
+            };
+        }
+        else
+        {
+            definition = await _formService.AddStandaloneFieldAsync(
+                _templateId, SelectedPageId, label?.Trim() ?? string.Empty, fieldType, cancellationToken);
+            if (fieldType == FieldType.Dropdown)
+            {
+                definition.OptionsJson = JsonSerializer.Serialize(new[] { "Option 1", "Option 2" });
+                await _formService.UpdateFieldAsync(definition, cancellationToken);
+            }
+        }
+
+        StandaloneFields.Add(new DynamicRecordFieldItem(definition, null, _serializer)
+        {
+            MeetingsContactId = _externalEntityId
+        });
+        if (fieldType == FieldType.Meetings)
+            await RefreshMeetingsAsync(_externalEntityId, cancellationToken);
+        if (!_isDraft)
+            await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
+
+    public async Task DeleteStandaloneFieldAsync(
+        DynamicRecordFieldItem field,
+        CancellationToken cancellationToken = default)
+    {
+        if (_isDraft)
+        {
+            StandaloneFields.Remove(field);
+            _pages = _pages.Select(page => page with
+            {
+                Items = page.Items.Where(item => item.FieldId != field.Id).ToArray()
+            }).ToList();
+            return;
+        }
+
+        await _formService.DeleteFieldAsync(field.Id, cancellationToken);
+        StandaloneFields.Remove(field);
+        _pages = _pages.Select(page => page with
+        {
+            Items = page.Items.Where(item => item.FieldId != field.Id).ToArray()
+        }).ToList();
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
     public async Task AddFieldAsync(
