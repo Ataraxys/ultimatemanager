@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using UltimateManager.Models;
+using UltimateManager.Application.Abstractions;
 using UltimateManager.Models.DynamicForms;
 using UltimateManager.Services;
 
@@ -24,10 +25,109 @@ public sealed class ClientDynamicRecordViewModel(
     private Guid _templateId;
     private Guid _externalEntityId;
     private bool _isDraft;
+    private List<DynamicFormTemplatePage> _pages = [];
     private readonly Dictionary<Guid, string> _initialFieldValues = [];
     private readonly Dictionary<(FieldType Type, string Label), string> _draftValuesByField = [];
 
     public ObservableCollection<DynamicRecordBlockItem> Blocks { get; } = [];
+
+    public ObservableCollection<DynamicRecordFieldItem> StandaloneFields { get; } = [];
+
+    private IEnumerable<DynamicRecordFieldItem> AllFields => Blocks.SelectMany(block => block.Fields).Concat(StandaloneFields);
+
+    public IReadOnlyList<DynamicRecordBlockItem> DisplayBlocks
+    {
+        get
+        {
+            var page = _pages.FirstOrDefault(item => item.Id == SelectedPageId);
+            if (page is null)
+                return Blocks.ToList();
+
+            var blocksById = Blocks.ToDictionary(block => block.BlockDefinitionId);
+            var fieldsById = StandaloneFields.ToDictionary(standaloneField => standaloneField.Id);
+            var displayedItems = new List<DynamicRecordBlockItem>();
+            var pendingStandaloneFields = new List<DynamicRecordFieldItem>();
+
+            void FlushStandaloneFields()
+            {
+                if (pendingStandaloneFields.Count == 0)
+                    return;
+                displayedItems.Add(new DynamicRecordBlockItem(
+                    Guid.Empty, "Champs autonomes", pendingStandaloneFields.ToArray()));
+                pendingStandaloneFields.Clear();
+            }
+
+            foreach (var item in page.Items.OrderBy(item => item.DisplayOrder))
+            {
+                if (string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) &&
+                    item.BlockId is Guid blockId && blocksById.TryGetValue(blockId, out var block))
+                {
+                    FlushStandaloneFields();
+                    displayedItems.Add(block);
+                }
+                else if (string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) &&
+                         item.FieldId is Guid fieldId && fieldsById.TryGetValue(fieldId, out var standaloneField))
+                {
+                    pendingStandaloneFields.Add(standaloneField);
+                }
+            }
+
+            FlushStandaloneFields();
+            return displayedItems;
+        }
+    }
+
+    public void SetPages(IReadOnlyList<DynamicFormTemplatePage> pages, Guid selectedPageId)
+    {
+        ArgumentNullException.ThrowIfNull(pages);
+        _pages = pages.OrderBy(page => page.DisplayOrder).ToList();
+        SelectedPageId = _pages.Any(page => page.Id == selectedPageId)
+            ? selectedPageId
+            : _pages.FirstOrDefault()?.Id ?? Guid.Empty;
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(SelectedPageId));
+        OnPropertyChanged(nameof(DisplayBlocks));
+    }
+
+    private void EnsureAllDefinitionsPlaced(TemplateDefinition template)
+    {
+        if (_pages.Count == 0)
+            _pages.Add(new DynamicFormTemplatePage(Guid.NewGuid(), "Général", 0, []));
+
+        var assignedBlocks = _pages.SelectMany(page => page.Items)
+            .Where(item => item.BlockId.HasValue)
+            .Select(item => item.BlockId!.Value)
+            .ToHashSet();
+        var assignedFields = _pages.SelectMany(page => page.Items)
+            .Where(item => item.FieldId.HasValue)
+            .Select(item => item.FieldId!.Value)
+            .ToHashSet();
+        var additions = template.Blocks
+            .Where(block => !assignedBlocks.Contains(block.Block.Id))
+            .Select(block => new DynamicFormTemplatePageItem("Block", block.Block.Id, null, 0))
+            .Concat((template.StandaloneFields ?? [])
+                .Where(field => !assignedFields.Contains(field.Id))
+                .Select(field => new DynamicFormTemplatePageItem("Field", null, field.Id, 0)))
+            .ToList();
+        if (additions.Count == 0)
+            return;
+
+        var firstPage = _pages[0];
+        _pages[0] = firstPage with
+        {
+            Items = firstPage.Items.Concat(additions.Select((item, index) =>
+                item with { DisplayOrder = firstPage.Items.Count + index })).ToArray()
+        };
+    }
+
+    public void SelectPage(Guid pageId)
+    {
+        if (_pages.All(page => page.Id != pageId) || SelectedPageId == pageId)
+            return;
+        SelectedPageId = pageId;
+        OnPropertyChanged(nameof(SelectedPageId));
+        OnPropertyChanged(nameof(DisplayBlocks));
+    }
 
     public string TemplateName { get; private set; } = string.Empty;
 
@@ -37,17 +137,20 @@ public sealed class ClientDynamicRecordViewModel(
 
     public bool IsDraft => _isDraft;
 
+    public Guid SelectedPageId { get; private set; }
+
+    public IReadOnlyList<DynamicFormTemplatePage> Pages => _pages;
+
     public bool IsBusy { get; private set; }
 
-    public IReadOnlyDictionary<Guid, string> CaptureFieldValues() => Blocks
-        .SelectMany(block => block.Fields)
+    public IReadOnlyDictionary<Guid, string> CaptureFieldValues() => AllFields
         .Where(field => !field.IsMeetings)
         .ToDictionary(field => field.Id, field => field.SerializeValue());
 
     public void BeginEditing()
     {
         _initialFieldValues.Clear();
-        foreach (var field in Blocks.SelectMany(block => block.Fields))
+        foreach (var field in AllFields)
         {
             field.IsEditing = true;
             _initialFieldValues[field.Id] = field.SerializeValue();
@@ -56,7 +159,7 @@ public sealed class ClientDynamicRecordViewModel(
 
     public void EndEditing()
     {
-        foreach (var field in Blocks.SelectMany(block => block.Fields))
+        foreach (var field in AllFields)
         {
             field.IsEditing = false;
         }
@@ -81,9 +184,16 @@ public sealed class ClientDynamicRecordViewModel(
             _externalEntityId = record.Record.ExternalEntityId;
             _isDraft = false;
             _templateId = template.Template.Id;
+            _pages = template.Pages.OrderBy(page => page.DisplayOrder).ToList();
+            EnsureAllDefinitionsPlaced(template);
+            SelectedPageId = _pages.FirstOrDefault()?.Id ?? Guid.Empty;
+            OnPropertyChanged(nameof(Pages));
+            OnPropertyChanged(nameof(SelectedPageId));
+            OnPropertyChanged(nameof(DisplayBlocks));
             TemplateName = template.Template.Name;
             OnPropertyChanged(nameof(TemplateName));
             Blocks.Clear();
+            StandaloneFields.Clear();
             _initialFieldValues.Clear();
             foreach (var block in template.Blocks)
             {
@@ -116,6 +226,15 @@ public sealed class ClientDynamicRecordViewModel(
                 }
             }
 
+            foreach (var standalone in record.StandaloneFields)
+            {
+                var field = new DynamicRecordFieldItem(
+                    standalone.Definition, standalone.Value, _serializer);
+                field.IsEditing = false;
+                StandaloneFields.Add(field);
+                _initialFieldValues[field.Id] = field.SerializeValue();
+            }
+
             await RefreshMeetingsAsync(record.Record.ExternalEntityId, cancellationToken);
         }
         finally
@@ -135,7 +254,7 @@ public sealed class ClientDynamicRecordViewModel(
         {
             if (_isDraft)
             {
-                var currentFields = Blocks.SelectMany(block => block.Fields).ToList();
+                var currentFields = AllFields.ToList();
                 var ambiguousKeys = currentFields
                     .GroupBy(GetDraftFieldKey)
                     .Where(group => group.Key.Label.Length > 0 && group.Count() > 1)
@@ -157,11 +276,29 @@ public sealed class ClientDynamicRecordViewModel(
             _externalEntityId = Guid.Empty;
             _isDraft = true;
             _templateId = template.Template.Id;
+            _pages = template.Pages.OrderBy(page => page.DisplayOrder).ToList();
+            if (_pages.Count == 0)
+                _pages.Add(new DynamicFormTemplatePage(Guid.NewGuid(), "Général", 0, []));
+            if (!_pages.Any(page => page.Items.Count > 0))
+            {
+                var initialItems = template.Blocks.Select((block, index) =>
+                    new DynamicFormTemplatePageItem("Block", block.Block.Id, null, index))
+                    .Concat(template.StandaloneFields.Select((field, index) =>
+                        new DynamicFormTemplatePageItem("Field", null, field.Id, template.Blocks.Count + index)))
+                    .ToArray();
+                _pages[0] = _pages[0] with { Items = initialItems };
+            }
+            SelectedPageId = _pages[0].Id;
+            OnPropertyChanged(nameof(Pages));
+            OnPropertyChanged(nameof(SelectedPageId));
+            OnPropertyChanged(nameof(DisplayBlocks));
             TemplateName = template.Template.Name;
             OnPropertyChanged(nameof(TemplateName));
             Blocks.Clear();
+            StandaloneFields.Clear();
             _initialFieldValues.Clear();
             var fieldKeysById = template.Blocks.SelectMany(block => block.Fields)
+                .Concat(template.StandaloneFields)
                 .Select(field => (Field: field, Key: GetDraftFieldKey(field.FieldType, field.Label)))
                 .Where(item => item.Key.Label.Length > 0)
                 .GroupBy(item => item.Key)
@@ -188,6 +325,17 @@ public sealed class ClientDynamicRecordViewModel(
                     _initialFieldValues[field.Id] = field.SerializeValue();
                 }
             }
+
+            foreach (var definition in template.StandaloneFields.OrderBy(field => field.DisplayOrder))
+            {
+                var savedValue = fieldKeysById.TryGetValue(definition.Id, out var key) &&
+                                 _draftValuesByField.TryGetValue(key, out var valueJson)
+                    ? new FieldValue { ValueJson = valueJson }
+                    : null;
+                var field = new DynamicRecordFieldItem(definition, savedValue, _serializer);
+                StandaloneFields.Add(field);
+                _initialFieldValues[field.Id] = field.SerializeValue();
+            }
         }
         finally
         {
@@ -206,6 +354,7 @@ public sealed class ClientDynamicRecordViewModel(
         return new TemplateDefinition
         {
             Template = new EntityTemplate { Id = _templateId, Name = name, EntityType = entityType },
+            Pages = _pages.ToList(),
             Blocks = Blocks.Select((block, blockOrder) => new BlockDefinitionModel
             {
                 Block = new BlockDefinition
@@ -223,12 +372,21 @@ public sealed class ClientDynamicRecordViewModel(
                     DisplayOrder = fieldOrder,
                     OptionsJson = field.Definition.OptionsJson
                 }).ToList()
+            }).ToList(),
+            StandaloneFields = StandaloneFields.Select((field, index) => new FieldDefinition
+            {
+                Id = field.Id,
+                BlockDefinitionId = Guid.Empty,
+                Label = field.Label,
+                FieldType = field.FieldType,
+                DisplayOrder = index,
+                OptionsJson = field.Definition.OptionsJson
             }).ToList()
         };
     }
 
     public IReadOnlyDictionary<Guid, string> CaptureDraftValues() => _isDraft
-        ? Blocks.SelectMany(block => block.Fields).Where(field => !field.IsMeetings).ToDictionary(field => field.Id, field => field.SerializeValue())
+        ? AllFields.Where(field => !field.IsMeetings).ToDictionary(field => field.Id, field => field.SerializeValue())
         : throw new InvalidOperationException("La fiche affichée n’est pas un brouillon.");
 
     public void ResetDraft()
@@ -242,7 +400,10 @@ public sealed class ClientDynamicRecordViewModel(
         _recordId = Guid.Empty;
         _externalEntityId = Guid.Empty;
         _templateId = Guid.Empty;
+        SelectedPageId = Guid.Empty;
+        _pages.Clear();
         Blocks.Clear();
+        StandaloneFields.Clear();
         _initialFieldValues.Clear();
         _draftValuesByField.Clear();
     }
@@ -252,7 +413,7 @@ public sealed class ClientDynamicRecordViewModel(
 
     private async Task RefreshMeetingsAsync(Guid contactId, CancellationToken cancellationToken)
     {
-        var fields = Blocks.SelectMany(block => block.Fields).Where(field => field.IsMeetings).ToList();
+        var fields = AllFields.Where(field => field.IsMeetings).ToList();
         if (fields.Count == 0) return;
 
         IReadOnlyList<Meeting> meetings = _meetingService is null || contactId == Guid.Empty
@@ -270,7 +431,7 @@ public sealed class ClientDynamicRecordViewModel(
 
     public string ValidateFieldValues()
     {
-        foreach (var field in Blocks.SelectMany(block => block.Fields))
+        foreach (var field in AllFields)
         {
             var value = field.Value?.Trim() ?? string.Empty;
             if (field.FieldType == FieldType.Number && value.Length > 0 &&
@@ -323,7 +484,7 @@ public sealed class ClientDynamicRecordViewModel(
         try
         {
             var pendingValues = new Dictionary<Guid, string>();
-            foreach (var field in Blocks.SelectMany(block => block.Fields))
+            foreach (var field in AllFields)
             {
                 if (field.IsMeetings) continue;
                 var serializedValue = field.SerializeValue();
@@ -413,6 +574,88 @@ public sealed class ClientDynamicRecordViewModel(
         await Launcher.Default.OpenAsync(url);
     }
 
+    public async Task AddStandaloneFieldAsync(
+        FieldType fieldType,
+        string? label,
+        CancellationToken cancellationToken = default)
+    {
+        if (SelectedPageId == Guid.Empty)
+            throw new InvalidOperationException("Le modèle ne contient aucune page.");
+
+        FieldDefinition definition;
+        if (_isDraft)
+        {
+            definition = new FieldDefinition
+            {
+                Id = Guid.NewGuid(),
+                BlockDefinitionId = Guid.Empty,
+                Label = label?.Trim() ?? string.Empty,
+                FieldType = fieldType,
+                DisplayOrder = StandaloneFields.Count,
+                OptionsJson = fieldType == FieldType.Dropdown
+                    ? JsonSerializer.Serialize(new[] { "Option 1", "Option 2" })
+                    : "[]"
+            };
+        }
+        else
+        {
+            definition = await _formService.AddStandaloneFieldAsync(
+                _templateId, SelectedPageId, label?.Trim() ?? string.Empty, fieldType, cancellationToken);
+            if (fieldType == FieldType.Dropdown)
+            {
+                definition.OptionsJson = JsonSerializer.Serialize(new[] { "Option 1", "Option 2" });
+                await _formService.UpdateFieldAsync(definition, cancellationToken);
+            }
+        }
+
+        var selectedPageIndex = _pages.FindIndex(page => page.Id == SelectedPageId);
+        if (selectedPageIndex >= 0 && !_pages[selectedPageIndex].Items.Any(item => item.FieldId == definition.Id))
+        {
+            var selectedPage = _pages[selectedPageIndex];
+            _pages[selectedPageIndex] = selectedPage with
+            {
+                Items = selectedPage.Items.Append(new DynamicFormTemplatePageItem(
+                    "Field", null, definition.Id, selectedPage.Items.Count)).ToArray()
+            };
+            OnPropertyChanged(nameof(Pages));
+            OnPropertyChanged(nameof(DisplayBlocks));
+        }
+
+        StandaloneFields.Add(new DynamicRecordFieldItem(definition, null, _serializer)
+        {
+            MeetingsContactId = _externalEntityId
+        });
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(DisplayBlocks));
+        if (fieldType == FieldType.Meetings)
+            await RefreshMeetingsAsync(_externalEntityId, cancellationToken);
+        if (!_isDraft)
+            await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
+
+    public async Task DeleteStandaloneFieldAsync(
+        DynamicRecordFieldItem field,
+        CancellationToken cancellationToken = default)
+    {
+        if (_isDraft)
+        {
+            StandaloneFields.Remove(field);
+            _pages = _pages.Select(page => page with
+            {
+                Items = page.Items.Where(item => item.FieldId != field.Id).ToArray()
+            }).ToList();
+            return;
+        }
+
+        await _formService.DeleteFieldAsync(field.Id, cancellationToken);
+        StandaloneFields.Remove(field);
+        _pages = _pages.Select(page => page with
+        {
+            Items = page.Items.Where(item => item.FieldId != field.Id).ToArray()
+        }).ToList();
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
+
     public async Task AddFieldAsync(
         DynamicRecordBlockItem block,
         FieldType fieldType,
@@ -473,6 +716,17 @@ public sealed class ClientDynamicRecordViewModel(
             };
             var draftItem = new DynamicRecordBlockItem(draftBlock.Id, draftBlock.Name, []);
             Blocks.Add(draftItem);
+            var pageIndex = _pages.FindIndex(page => page.Id == SelectedPageId);
+            if (pageIndex >= 0)
+            {
+                var page = _pages[pageIndex];
+                _pages[pageIndex] = page with
+                {
+                    Items = page.Items.Append(new DynamicFormTemplatePageItem("Block", draftBlock.Id, null, page.Items.Count)).ToArray()
+                };
+                OnPropertyChanged(nameof(Pages));
+                OnPropertyChanged(nameof(DisplayBlocks));
+            }
             return draftItem;
         }
 
@@ -713,6 +967,9 @@ public sealed class ClientDynamicRecordViewModel(
 public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, IEnumerable<DynamicRecordFieldItem> fields) : ObservableObject
 {
     public Guid BlockDefinitionId { get; } = blockDefinitionId;
+    public bool IsStandaloneGroup => BlockDefinitionId == Guid.Empty;
+    public bool IsStructureEditing { get; set; }
+    public bool CanEditBlockStructure => IsStructureEditing && !IsStandaloneGroup;
     private string name = name;
 
     public string Name

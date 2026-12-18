@@ -46,7 +46,10 @@ public sealed class SaveReusableContactTemplate
                 block.Name,
                 block.DisplayOrder,
                 block.Fields.Select(field => new ReusableContactTemplateField(
-                    field.Label, field.FieldType, field.DisplayOrder, field.OptionsJson)).ToArray())).ToArray());
+                    field.Id, field.Label, field.FieldType, field.DisplayOrder, field.OptionsJson)).ToArray())).ToArray(),
+            source.StandaloneFields?.Select(field => new ReusableContactTemplateField(
+                field.Id, field.Label, field.FieldType, field.DisplayOrder, field.OptionsJson)).ToArray(),
+            source.Pages);
 
         return await _repository.SaveReusableAsync(workspaceId, name.Trim(), definition, cancellationToken);
     }

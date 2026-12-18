@@ -1,3 +1,4 @@
+using System.Text.Json;
 using SQLite;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Domain.Enums;
@@ -39,6 +40,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
             EnsureEditableTemplate(transaction.Find<EntityTemplateRow>(templateId), workspaceId);
             block.DisplayOrder = transaction.Table<BlockDefinitionRow>().Where(item => item.TemplateId == templateId).Count();
             transaction.Insert(block);
+            SynchronizeBlockPageLayout(transaction, templateId);
             TouchTemplate(transaction, templateId, workspaceId);
         }, cancellationToken);
 
@@ -60,6 +62,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
         {
             Id = Guid.NewGuid(),
             BlockDefinitionId = block.Id,
+            TemplateId = block.TemplateId,
             Label = label?.Trim() ?? string.Empty,
             FieldType = (int)fieldType,
             OptionsJson = "[]"
@@ -79,6 +82,123 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
         }, cancellationToken);
 
         return ToApplicationField(field);
+    }
+
+    public async Task<DynamicFormStructureField> AddStandaloneFieldAsync(
+        Guid templateId, Guid pageId, string label, FieldType fieldType,
+        CancellationToken cancellationToken = default)
+    {
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+        DynamicFormStructureField? created = null;
+
+        await _database.ExecuteTransactionAsync(transaction =>
+        {
+            var template = transaction.Find<EntityTemplateRow>(templateId);
+            EnsureEditableTemplate(template, workspaceId);
+            var layout = JsonSerializer.Deserialize<DynamicFormTemplatePageLayout>(template!.PageLayoutJson)
+                ?? throw new InvalidDataException("La composition des pages du modèle est invalide.");
+            var pages = layout.Pages.OrderBy(page => page.DisplayOrder).ToList();
+            var pageIndex = pages.FindIndex(page => page.Id == pageId);
+            if (pageIndex < 0)
+                throw new InvalidOperationException("La page sélectionnée n’appartient pas à ce modèle.");
+
+            var page = pages[pageIndex];
+            var field = new FieldDefinitionRow
+            {
+                Id = Guid.NewGuid(),
+                BlockDefinitionId = null,
+                TemplateId = templateId,
+                Label = label?.Trim() ?? string.Empty,
+                FieldType = (int)fieldType,
+                DisplayOrder = transaction.Table<FieldDefinitionRow>()
+                    .Where(item => item.TemplateId == templateId && item.BlockDefinitionId == null).Count(),
+                OptionsJson = "[]"
+            };
+            transaction.Insert(field);
+
+            var item = new DynamicFormTemplatePageItem("Field", null, field.Id, page.Items.Count);
+            pages[pageIndex] = page with { Items = page.Items.Append(item).ToArray() };
+            template.PageLayoutJson = JsonSerializer.Serialize(new DynamicFormTemplatePageLayout(
+                pages.Select((current, index) => current with { DisplayOrder = index }).ToArray()));
+            template.UpdatedAt = DateTime.UtcNow;
+            transaction.Update(template);
+            created = ToApplicationField(field);
+        }, cancellationToken);
+
+        return created ?? throw new InvalidOperationException("Le champ autonome n’a pas pu être créé.");
+    }
+
+    public async Task UpdatePageLayoutAsync(
+        Guid templateId,
+        IReadOnlyList<DynamicFormTemplatePage> pages,
+        CancellationToken cancellationToken = default)
+    {
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        ArgumentNullException.ThrowIfNull(pages);
+        if (pages.Count == 0)
+            throw new InvalidOperationException("Un modèle doit conserver au moins une page.");
+        if (pages.Any(page => page.Id == Guid.Empty || string.IsNullOrWhiteSpace(page.Title)) ||
+            pages.Select(page => page.Id).Distinct().Count() != pages.Count)
+            throw new InvalidOperationException("Les pages doivent avoir des identifiants uniques et un titre.");
+
+        var workspaceId = _workspaceContext.WorkspaceId;
+        await _database.ExecuteTransactionAsync(transaction =>
+        {
+            var template = transaction.Find<EntityTemplateRow>(templateId);
+            EnsureEditableTemplate(template, workspaceId);
+
+            var blockIds = transaction.Table<BlockDefinitionRow>()
+                .Where(block => block.TemplateId == templateId)
+                .Select(block => block.Id)
+                .ToHashSet();
+            var fieldIds = transaction.Table<FieldDefinitionRow>()
+                .Where(field => field.TemplateId == templateId && field.BlockDefinitionId == null)
+                .Select(field => field.Id)
+                .ToHashSet();
+            var assignedBlocks = new HashSet<Guid>();
+            var assignedFields = new HashSet<Guid>();
+            var normalizedPages = new List<DynamicFormTemplatePage>(pages.Count);
+
+            foreach (var page in pages.OrderBy(item => item.DisplayOrder))
+            {
+                var normalizedItems = new List<DynamicFormTemplatePageItem>();
+                foreach (var item in page.Items.OrderBy(item => item.DisplayOrder))
+                {
+                    if (string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) &&
+                        item.BlockId is Guid blockId && item.FieldId is null &&
+                        blockIds.Contains(blockId) && assignedBlocks.Add(blockId))
+                    {
+                        normalizedItems.Add(item with { Type = "Block", DisplayOrder = normalizedItems.Count });
+                    }
+                    else if (string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) &&
+                             item.FieldId is Guid fieldId && item.BlockId is null &&
+                             fieldIds.Contains(fieldId) && assignedFields.Add(fieldId))
+                    {
+                        normalizedItems.Add(item with { Type = "Field", DisplayOrder = normalizedItems.Count });
+                    }
+                    else
+                    {
+                        throw new InvalidOperationException("La composition contient une référence invalide ou dupliquée.");
+                    }
+                }
+
+                normalizedPages.Add(page with
+                {
+                    Title = page.Title.Trim(),
+                    DisplayOrder = normalizedPages.Count,
+                    Items = normalizedItems
+                });
+            }
+
+            if (assignedBlocks.Count != blockIds.Count || assignedFields.Count != fieldIds.Count)
+                throw new InvalidOperationException("Chaque bloc et chaque champ doit être placé sur une page.");
+
+            template!.PageLayoutJson = JsonSerializer.Serialize(
+                new DynamicFormTemplatePageLayout(normalizedPages));
+            template.UpdatedAt = DateTime.UtcNow;
+            transaction.Update(template);
+        }, cancellationToken);
     }
 
     public async Task UpdateBlockAsync(Guid blockId, string name, int displayOrder, CancellationToken cancellationToken = default)
@@ -103,7 +223,13 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
         {
             var field = transaction.Find<FieldDefinitionRow>(fieldId)
                 ?? throw new InvalidOperationException("Le champ demandé n’existe pas dans cet espace de travail.");
-            var block = GetEditableBlock(transaction, field.BlockDefinitionId, workspaceId);
+            var template = transaction.Find<EntityTemplateRow>(field.TemplateId);
+            EnsureEditableTemplate(template, workspaceId);
+            var block = field.BlockDefinitionId is Guid blockId
+                ? GetEditableBlock(transaction, blockId, workspaceId)
+                : null;
+            if (block is not null && block.TemplateId != field.TemplateId)
+                throw new InvalidOperationException("Le champ n’appartient pas au modèle attendu.");
             var oldType = (FieldType)field.FieldType;
             if (oldType != fieldType)
             {
@@ -111,7 +237,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
                 var values = transaction.Query<FieldValueRow>(
                     "SELECT * FROM FieldValues WHERE FieldDefinitionId = ? " +
                     "AND EntityRecordId IN (SELECT Id FROM EntityRecords WHERE TemplateId = ? AND WorkspaceId = ?)",
-                    field.Id, block.TemplateId, workspaceId);
+                    field.Id, field.TemplateId, workspaceId);
                 foreach (var value in values)
                 {
                     value.ValueJson = DynamicFormFieldValueConverter.Convert(oldType, fieldType, value.ValueJson);
@@ -125,7 +251,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
             field.DisplayOrder = displayOrder;
             field.OptionsJson = optionsJson ?? "[]";
             transaction.Update(field);
-            TouchTemplate(transaction, block.TemplateId, workspaceId);
+            TouchTemplate(transaction, field.TemplateId, workspaceId);
         }, cancellationToken);
     }
 
@@ -150,6 +276,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
             transaction.Execute("DELETE FROM FieldDefinitions WHERE BlockDefinitionId = ?", block.Id);
             transaction.Delete(block);
             NormalizeBlockOrder(transaction, block.TemplateId);
+            SynchronizeBlockPageLayout(transaction, block.TemplateId);
             TouchTemplate(transaction, block.TemplateId, workspaceId);
         }, cancellationToken);
     }
@@ -162,16 +289,19 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
         {
             var field = transaction.Find<FieldDefinitionRow>(fieldId)
                 ?? throw new InvalidOperationException("Le champ demandé n’existe pas dans cet espace de travail.");
-            var block = GetEditableBlock(transaction, field.BlockDefinitionId, workspaceId);
-            EnsureTemplateHasAtMostOneRecord(transaction, block.TemplateId, workspaceId);
+            var template = transaction.Find<EntityTemplateRow>(field.TemplateId);
+            EnsureEditableTemplate(template, workspaceId);
+            EnsureTemplateHasAtMostOneRecord(transaction, field.TemplateId, workspaceId);
             EnsureNoForeignWorkspaceReferencesToField(transaction, field.Id, workspaceId);
             transaction.Execute(
                 "DELETE FROM FieldValues WHERE FieldDefinitionId = ? " +
                 "AND EntityRecordId IN (SELECT Id FROM EntityRecords WHERE TemplateId = ? AND WorkspaceId = ?)",
-                field.Id, block.TemplateId, workspaceId);
+                field.Id, field.TemplateId, workspaceId);
             transaction.Delete(field);
-            NormalizeFieldOrder(transaction, block.Id);
-            TouchTemplate(transaction, block.TemplateId, workspaceId);
+            if (field.BlockDefinitionId is Guid blockId)
+                NormalizeFieldOrder(transaction, blockId);
+            RemoveFieldFromPageLayout(transaction, field.TemplateId, field.Id);
+            TouchTemplate(transaction, field.TemplateId, workspaceId);
         }, cancellationToken);
     }
 
@@ -190,6 +320,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
                 blocks[index].DisplayOrder = index;
                 transaction.Update(blocks[index]);
             }
+            SynchronizeBlockPageLayout(transaction, templateId);
             TouchTemplate(transaction, templateId, workspaceId);
         }, cancellationToken);
     }
@@ -214,7 +345,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
     }
 
     private static DynamicFormStructureField ToApplicationField(FieldDefinitionRow field) =>
-        new(field.Id, field.BlockDefinitionId, field.Label, (FieldType)field.FieldType, field.DisplayOrder, field.OptionsJson);
+        new(field.Id, field.TemplateId, field.BlockDefinitionId, field.Label, (FieldType)field.FieldType, field.DisplayOrder, field.OptionsJson);
 
     private static void EnsureEditableTemplate(EntityTemplateRow? template, Guid workspaceId)
     {
@@ -312,6 +443,98 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
         var item = items[currentIndex];
         items.RemoveAt(currentIndex);
         items.Insert(targetIndex, item);
+    }
+
+    /// <summary>
+    /// Keeps the persisted page composition aligned with block lifecycle operations.
+    /// Existing page assignments are preserved; newly-created legacy blocks are placed
+    /// on the first page, and deleted blocks are removed from the layout.
+    /// </summary>
+    private static void SynchronizeBlockPageLayout(SQLiteConnection transaction, Guid templateId)
+    {
+        var template = transaction.Find<EntityTemplateRow>(templateId);
+        if (template is null)
+            return;
+
+        DynamicFormTemplatePageLayout? layout;
+        try
+        {
+            layout = JsonSerializer.Deserialize<DynamicFormTemplatePageLayout>(template.PageLayoutJson);
+        }
+        catch (JsonException)
+        {
+            throw new InvalidDataException("La composition des pages du modèle est invalide.");
+        }
+
+        var pages = (layout?.Pages ?? []).OrderBy(page => page.DisplayOrder).ToList();
+        if (pages.Count == 0)
+            pages.Add(new DynamicFormTemplatePage(Guid.NewGuid(), "Général", 0, []));
+
+        var blocks = transaction.Table<BlockDefinitionRow>()
+            .Where(block => block.TemplateId == templateId)
+            .ToDictionary(block => block.Id);
+        var assigned = new HashSet<Guid>();
+        var updatedPages = new List<DynamicFormTemplatePage>(pages.Count);
+
+        foreach (var page in pages)
+        {
+            var items = page.Items
+                .Where(item => !string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase)
+                    || item.BlockId is Guid id && blocks.ContainsKey(id))
+                .Select(item =>
+                {
+                    if (string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase)
+                        && item.BlockId is Guid blockId)
+                        assigned.Add(blockId);
+                    return item;
+                })
+                .ToList();
+
+            var pageBlockItems = items
+                .Where(item => string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase)
+                    && item.BlockId is not null)
+                .OrderBy(item => blocks[item.BlockId!.Value].DisplayOrder)
+                .ToList();
+            var otherItems = items
+                .Where(item => !string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(item => item.DisplayOrder)
+                .ToList();
+            var normalizedItems = pageBlockItems.Concat(otherItems)
+                .Select((item, index) => item with { DisplayOrder = index })
+                .ToArray();
+            updatedPages.Add(page with { Items = normalizedItems });
+        }
+
+        var firstPage = updatedPages[0];
+        var additions = blocks.Values
+            .Where(block => !assigned.Contains(block.Id))
+            .OrderBy(block => block.DisplayOrder)
+            .Select((block, index) => new DynamicFormTemplatePageItem("Block", block.Id, null,
+                firstPage.Items.Count + index))
+            .ToArray();
+        if (additions.Length > 0)
+            updatedPages[0] = firstPage with { Items = firstPage.Items.Concat(additions).ToArray() };
+
+        template.PageLayoutJson = JsonSerializer.Serialize(new DynamicFormTemplatePageLayout(
+            updatedPages.Select((page, index) => page with { DisplayOrder = index }).ToArray()));
+        template.UpdatedAt = DateTime.UtcNow;
+        transaction.Update(template);
+    }
+
+    private static void RemoveFieldFromPageLayout(SQLiteConnection transaction, Guid templateId, Guid fieldId)
+    {
+        var template = transaction.Find<EntityTemplateRow>(templateId);
+        if (template is null)
+            return;
+        var layout = JsonSerializer.Deserialize<DynamicFormTemplatePageLayout>(template.PageLayoutJson);
+        if (layout is null)
+            return;
+        template.PageLayoutJson = JsonSerializer.Serialize(new DynamicFormTemplatePageLayout(
+            layout.Pages.Select(page => page with
+            {
+                Items = page.Items.Where(item => item.FieldId != fieldId).ToArray()
+            }).ToArray()));
+        transaction.Update(template);
     }
 
     private static void TouchTemplate(SQLiteConnection transaction, Guid templateId, Guid workspaceId)

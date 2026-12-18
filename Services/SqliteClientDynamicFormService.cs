@@ -104,7 +104,6 @@ public sealed class SqliteClientDynamicFormService :
 
     public Task<BlockDefinition> AddBlockAsync(Guid templateId, string name, CancellationToken cancellationToken = default) =>
         _generic.AddBlockAsync(templateId, name, cancellationToken);
-
     public Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(CancellationToken cancellationToken = default) =>
         _generic.GetBlockTemplatesAsync(cancellationToken);
 
@@ -119,6 +118,12 @@ public sealed class SqliteClientDynamicFormService :
 
     public Task<FieldDefinition> AddFieldAsync(Guid blockId, string label, FieldType fieldType, CancellationToken cancellationToken = default) =>
         _generic.AddFieldAsync(blockId, label, fieldType, cancellationToken);
+
+    public Task<FieldDefinition> AddStandaloneFieldAsync(Guid templateId, Guid pageId, string label, FieldType fieldType, CancellationToken cancellationToken = default) =>
+        _generic.AddStandaloneFieldAsync(templateId, pageId, label, fieldType, cancellationToken);
+
+    public Task UpdatePageLayoutAsync(Guid templateId, IReadOnlyList<UltimateManager.Application.Abstractions.DynamicFormTemplatePage> pages, CancellationToken cancellationToken = default) =>
+        _generic.UpdatePageLayoutAsync(templateId, pages, cancellationToken);
 
     public Task UpdateBlockAsync(BlockDefinition block, CancellationToken cancellationToken = default) =>
         _generic.UpdateBlockAsync(block, cancellationToken);

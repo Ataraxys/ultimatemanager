@@ -59,8 +59,7 @@ public sealed class SqliteContactDetailsRepository : IContactDetailsRepository
             foreach (var (fieldDefinitionId, valueJson) in fieldValues)
             {
                 var field = connection.Find<FieldDefinitionRow>(fieldDefinitionId);
-                var block = field is null ? null : connection.Find<BlockDefinitionRow>(field.BlockDefinitionId);
-                var template = block is null ? null : connection.Find<EntityTemplateRow>(block.TemplateId);
+                var template = field is null ? null : connection.Find<EntityTemplateRow>(field.TemplateId);
                 if (template is null ||
                     template.WorkspaceId != _workspaceContext.WorkspaceId ||
                     template.Id != record.TemplateId)

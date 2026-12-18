@@ -53,9 +53,16 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                 .Where(block => block.TemplateId == templateId)
                 .Select(block => block.Id)
                 .ToHashSet();
+            var sourceFieldIds = connection.Table<FieldDefinitionRow>()
+                .Where(field => field.TemplateId == templateId)
+                .Select(field => field.Id)
+                .ToHashSet();
+            var standaloneSourceFields = definition.StandaloneFields ?? [];
             if (definition.Blocks.Any(block => block.SourceId == Guid.Empty || !sourceBlockIds.Contains(block.SourceId)) ||
-                definition.Blocks.Select(block => block.SourceId).Distinct().Count() != definition.Blocks.Count)
-                throw new InvalidOperationException("La définition du modèle contient des blocs invalides.");
+                definition.Blocks.Select(block => block.SourceId).Distinct().Count() != definition.Blocks.Count ||
+                standaloneSourceFields.Any(field => field.SourceId == Guid.Empty || !sourceFieldIds.Contains(field.SourceId)) ||
+                standaloneSourceFields.Select(field => field.SourceId).Distinct().Count() != standaloneSourceFields.Count)
+                throw new InvalidOperationException("La définition du modèle contient des blocs ou champs invalides.");
 
             var contacts = connection.Table<ContactRow>()
                 .Where(contact => contact.WorkspaceId == workspaceId)
@@ -109,6 +116,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                 .ToList();
 
             var sourceKeys = definition.Blocks.SelectMany(block => block.Fields)
+                .Concat(standaloneSourceFields)
                 .GroupBy(field => (FieldType: (int)field.FieldType, Label: Normalize(field.Label)))
                 .Where(group => group.Count() == 1)
                 .Select(group => group.Key)
@@ -123,9 +131,8 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
 
                 var oldBlocks = connection.Table<BlockDefinitionRow>()
                     .Where(block => block.TemplateId == oldTemplate.Id).ToList();
-                var oldFields = oldBlocks
-                    .SelectMany(block => connection.Table<FieldDefinitionRow>()
-                        .Where(field => field.BlockDefinitionId == block.Id).ToList())
+                var oldFields = connection.Table<FieldDefinitionRow>()
+                    .Where(field => field.TemplateId == oldTemplate.Id)
                     .ToList();
                 var oldValues = connection.Table<FieldValueRow>()
                     .Where(value => value.EntityRecordId == record.Id).ToList();
@@ -151,7 +158,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
 
                 var now = DateTime.UtcNow;
                 var replacementId = Guid.NewGuid();
-                connection.Insert(new EntityTemplateRow
+                var replacementTemplate = new EntityTemplateRow
                 {
                     Id = replacementId,
                     WorkspaceId = workspaceId,
@@ -163,11 +170,15 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                     EntityType = definition.EntityType,
                     CreatedAt = now,
                     UpdatedAt = now
-                });
+                };
+                connection.Insert(replacementTemplate);
+                var replacementBlockIds = new Dictionary<Guid, Guid>();
+                var replacementFieldIds = new Dictionary<Guid, Guid>();
 
                 foreach (var sourceBlock in definition.Blocks.OrderBy(item => item.DisplayOrder))
                 {
                     var newBlockId = Guid.NewGuid();
+                    replacementBlockIds[sourceBlock.SourceId] = newBlockId;
                     connection.Insert(new BlockDefinitionRow
                     {
                         Id = newBlockId,
@@ -179,10 +190,12 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                     foreach (var sourceField in sourceBlock.Fields.OrderBy(item => item.DisplayOrder))
                     {
                         var newFieldId = Guid.NewGuid();
+                        replacementFieldIds[sourceField.SourceId] = newFieldId;
                         connection.Insert(new FieldDefinitionRow
                         {
                             Id = newFieldId,
                             BlockDefinitionId = newBlockId,
+                            TemplateId = replacementId,
                             Label = sourceField.Label,
                             FieldType = (int)sourceField.FieldType,
                             DisplayOrder = sourceField.DisplayOrder,
@@ -214,6 +227,53 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                         }
                     }
                 }
+
+                foreach (var sourceField in standaloneSourceFields.OrderBy(item => item.DisplayOrder))
+                {
+                    var newFieldId = Guid.NewGuid();
+                    replacementFieldIds[sourceField.SourceId] = newFieldId;
+                    connection.Insert(new FieldDefinitionRow
+                    {
+                        Id = newFieldId,
+                        BlockDefinitionId = null,
+                        TemplateId = replacementId,
+                        Label = sourceField.Label,
+                        FieldType = (int)sourceField.FieldType,
+                        DisplayOrder = sourceField.DisplayOrder,
+                        OptionsJson = sourceField.OptionsJson ?? "[]"
+                    });
+
+                    var key = ((int)sourceField.FieldType, Normalize(sourceField.Label));
+                    string? valueJson = null;
+                    if (sourceKeys.Contains(key))
+                        oldValueByKey.TryGetValue(key, out valueJson);
+                    if (valueJson is not null)
+                    {
+                        connection.Insert(new FieldValueRow
+                        {
+                            Id = Guid.NewGuid(),
+                            EntityRecordId = record.Id,
+                            FieldDefinitionId = newFieldId,
+                            ValueJson = valueJson,
+                            UpdatedAt = now
+                        });
+                    }
+                }
+
+                IReadOnlyList<DynamicFormTemplatePage> sourcePages = definition.Pages is { Count: > 0 }
+                    ? definition.Pages
+                    : [new DynamicFormTemplatePage(Guid.NewGuid(), "Général", 0, [])];
+                var replacementPages = sourcePages.OrderBy(page => page.DisplayOrder).Select((page, index) =>
+                    new DynamicFormTemplatePage(Guid.NewGuid(), page.Title, index,
+                        page.Items.Select(item => item with
+                        {
+                            BlockId = item.BlockId is Guid sourceBlockId && replacementBlockIds.TryGetValue(sourceBlockId, out var mappedBlockId)
+                                ? mappedBlockId : null,
+                            FieldId = item.FieldId is Guid sourceFieldId && replacementFieldIds.TryGetValue(sourceFieldId, out var mappedFieldId)
+                                ? mappedFieldId : null
+                        }).Where(item => item.BlockId is not null || item.FieldId is not null).ToArray())).ToArray();
+                replacementTemplate.PageLayoutJson = JsonSerializer.Serialize(new DynamicFormTemplatePageLayout(replacementPages));
+                connection.Update(replacementTemplate);
 
                 connection.Execute("DELETE FROM BlockInstances WHERE EntityRecordId = ?", record.Id);
                 foreach (var block in connection.Table<BlockDefinitionRow>()
@@ -295,5 +355,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
             connection.Execute("DELETE FROM FieldDefinitions WHERE BlockDefinitionId = ?", block.Id);
             connection.Delete(block);
         }
+        connection.Execute("DELETE FROM FieldValues WHERE FieldDefinitionId IN (SELECT Id FROM FieldDefinitions WHERE TemplateId = ?)", templateId);
+        connection.Execute("DELETE FROM FieldDefinitions WHERE TemplateId = ?", templateId);
     }
 }

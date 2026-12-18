@@ -1,3 +1,4 @@
+using System.Text.Json;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Domain.Enums;
 using UltimateManager.Infrastructure.Persistence.DynamicForms.Rows;
@@ -53,9 +54,16 @@ public sealed class SqliteContactTemplateProvisioningRepository : IContactTempla
                     .Where(block => block.TemplateId == sourceTemplateId)
                     .Select(block => block.Id)
                     .ToHashSet();
+                var sourceFieldIds = connection.Table<FieldDefinitionRow>()
+                    .Where(field => field.TemplateId == sourceTemplateId)
+                    .Select(field => field.Id)
+                    .ToHashSet();
+                var standaloneFields = source?.StandaloneFields ?? [];
                 if (source is null ||
                     source.Blocks.Any(block => block.SourceId == Guid.Empty || !sourceBlockIds.Contains(block.SourceId)) ||
-                    source.Blocks.Select(block => block.SourceId).Distinct().Count() != source.Blocks.Count)
+                    source.Blocks.Select(block => block.SourceId).Distinct().Count() != source.Blocks.Count ||
+                    standaloneFields.Any(field => field.SourceId == Guid.Empty || !sourceFieldIds.Contains(field.SourceId)) ||
+                    standaloneFields.Select(field => field.SourceId).Distinct().Count() != standaloneFields.Count)
                     throw new InvalidOperationException("La définition du template source est invalide.");
             }
 
@@ -65,7 +73,7 @@ public sealed class SqliteContactTemplateProvisioningRepository : IContactTempla
             var entityType = source?.EntityType ?? sourceTemplate?.EntityType ?? "Client";
             if (!string.Equals(entityType, "Client", StringComparison.Ordinal))
                 throw new InvalidOperationException("Une fiche Contact doit utiliser un template de type Client.");
-            connection.Insert(new EntityTemplateRow
+            var templateRow = new EntityTemplateRow
             {
                 Id = templateId,
                 WorkspaceId = workspaceId,
@@ -77,7 +85,8 @@ public sealed class SqliteContactTemplateProvisioningRepository : IContactTempla
                 EntityType = entityType,
                 CreatedAt = now,
                 UpdatedAt = now
-            });
+            };
+            connection.Insert(templateRow);
             connection.Insert(new EntityRecordRow
             {
                 Id = recordId,
@@ -103,6 +112,7 @@ public sealed class SqliteContactTemplateProvisioningRepository : IContactTempla
                 {
                     Id = Guid.NewGuid(),
                     BlockDefinitionId = blockId,
+                    TemplateId = templateId,
                     Label = "Adresse",
                     FieldType = (int)FieldType.Address,
                     DisplayOrder = 0
@@ -118,9 +128,12 @@ public sealed class SqliteContactTemplateProvisioningRepository : IContactTempla
             }
             else
             {
+                var blockIds = new Dictionary<Guid, Guid>();
+                var fieldIds = new Dictionary<Guid, Guid>();
                 foreach (var sourceBlock in source.Blocks)
                 {
                     var blockId = Guid.NewGuid();
+                    blockIds[sourceBlock.SourceId] = blockId;
                     connection.Insert(new BlockDefinitionRow
                     {
                         Id = blockId,
@@ -138,10 +151,13 @@ public sealed class SqliteContactTemplateProvisioningRepository : IContactTempla
                     });
                     foreach (var sourceField in sourceBlock.Fields)
                     {
+                        var fieldId = Guid.NewGuid();
+                        fieldIds[sourceField.SourceId] = fieldId;
                         connection.Insert(new FieldDefinitionRow
                         {
-                            Id = Guid.NewGuid(),
+                            Id = fieldId,
                             BlockDefinitionId = blockId,
+                            TemplateId = templateId,
                             Label = sourceField.Label,
                             FieldType = (int)sourceField.FieldType,
                             DisplayOrder = sourceField.DisplayOrder,
@@ -149,6 +165,37 @@ public sealed class SqliteContactTemplateProvisioningRepository : IContactTempla
                         });
                     }
                 }
+
+                foreach (var sourceField in source.StandaloneFields ?? [])
+                {
+                    var fieldId = Guid.NewGuid();
+                    fieldIds[sourceField.SourceId] = fieldId;
+                    connection.Insert(new FieldDefinitionRow
+                    {
+                        Id = fieldId,
+                        BlockDefinitionId = null,
+                        TemplateId = templateId,
+                        Label = sourceField.Label,
+                        FieldType = (int)sourceField.FieldType,
+                        DisplayOrder = sourceField.DisplayOrder,
+                        OptionsJson = sourceField.OptionsJson
+                    });
+                }
+
+                IReadOnlyList<DynamicFormTemplatePage> sourcePages = source.Pages is { Count: > 0 }
+                    ? source.Pages
+                    : [new DynamicFormTemplatePage(Guid.NewGuid(), "Général", 0, [])];
+                var pages = sourcePages.OrderBy(page => page.DisplayOrder).Select((page, index) =>
+                    new DynamicFormTemplatePage(Guid.NewGuid(), page.Title, index,
+                        page.Items.Select(item => item with
+                        {
+                            BlockId = item.BlockId is Guid sourceBlockId && blockIds.TryGetValue(sourceBlockId, out var mappedBlockId)
+                                ? mappedBlockId : null,
+                            FieldId = item.FieldId is Guid sourceFieldId && fieldIds.TryGetValue(sourceFieldId, out var mappedFieldId)
+                                ? mappedFieldId : null
+                        }).Where(item => item.BlockId is not null || item.FieldId is not null).ToArray())).ToArray();
+                templateRow.PageLayoutJson = JsonSerializer.Serialize(new DynamicFormTemplatePageLayout(pages));
+                connection.Update(templateRow);
             }
 
             result = new ContactTemplateProvisioningResult(recordId, templateId, true);

@@ -2,6 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:viewModels="clr-namespace:UltimateManager.ViewModels"
+             xmlns:application="clr-namespace:UltimateManager.Application.Abstractions;assembly=UltimateManager.Application"
              xmlns:models="clr-namespace:UltimateManager.Models"
              x:Class="UltimateManager.Views.ClientDetailsPage"
              x:Name="DetailsPage"
@@ -11,6 +12,9 @@
         <VerticalStackLayout Padding="20,16,20,28"
                              Spacing="20"
                              IsEnabled="{Binding IsLoading, Converter={StaticResource InverseBooleanConverter}}">
+            <VerticalStackLayout.GestureRecognizers>
+                <SwipeGestureRecognizer Direction="Left,Right" Swiped="OnPageSwiped" />
+            </VerticalStackLayout.GestureRecognizers>
             <ActivityIndicator IsRunning="{Binding IsLoading}"
                                IsVisible="{Binding IsLoading}"
                                Color="{StaticResource Primary}"
@@ -47,6 +51,17 @@
                        FontSize="14"
                        TextColor="{StaticResource Gray500}" />
             </VerticalStackLayout>
+
+            <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never"
+                        IsVisible="{Binding HasDynamicBlocks}">
+                <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Pages}" Spacing="8">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="application:DynamicFormTemplatePage">
+                            <Button Text="{Binding Title}" Clicked="OnPageSelected" Padding="14,8" />
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </HorizontalStackLayout>
+            </ScrollView>
 
             <VerticalStackLayout Spacing="14" IsVisible="{Binding HasDynamicBlocks}">
                 <Label Text="Informations" Style="{StaticResource SectionTitle}" />

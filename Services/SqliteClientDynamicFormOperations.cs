@@ -73,10 +73,18 @@ public sealed class SqliteClientDynamicFormOperations
                 block.Block.Name,
                 block.Block.DisplayOrder,
                 block.Fields.Select(field => new UltimateManager.Application.Abstractions.ReusableContactTemplateField(
+                    field.Id,
                     field.Label,
                     (UltimateManager.Domain.Enums.FieldType)(int)field.FieldType,
                     field.DisplayOrder,
-                    field.OptionsJson)).ToList())).ToList());
+                    field.OptionsJson)).ToList())).ToList(),
+            source.StandaloneFields.Select(field => new UltimateManager.Application.Abstractions.ReusableContactTemplateField(
+                field.Id,
+                field.Label,
+                (UltimateManager.Domain.Enums.FieldType)(int)field.FieldType,
+                field.DisplayOrder,
+                field.OptionsJson)).ToList(),
+            source.Pages.ToList());
 
         var result = await _ensurePrivateTemplate.ExecuteAsync(
             _workspaceContext.WorkspaceId,
@@ -109,11 +117,16 @@ public sealed class SqliteClientDynamicFormOperations
         var snapshot = new UltimateManager.Application.Abstractions.ContactDraftDefinition(
             draft.Template.EntityType,
             draft.Blocks.Select(block => new UltimateManager.Application.Abstractions.ContactDraftBlock(
+                block.Block.Id,
                 block.Block.Name,
                 block.Block.DisplayOrder,
                 block.Fields.Select(field => new UltimateManager.Application.Abstractions.ContactDraftField(
                     field.Id, field.Label, (UltimateManager.Domain.Enums.FieldType)(int)field.FieldType,
-                    field.DisplayOrder, field.OptionsJson)).ToList())).ToList());
+                    field.DisplayOrder, field.OptionsJson)).ToList())).ToList(),
+            draft.StandaloneFields.Select(field => new UltimateManager.Application.Abstractions.ContactDraftField(
+                field.Id, field.Label, (UltimateManager.Domain.Enums.FieldType)(int)field.FieldType,
+                field.DisplayOrder, field.OptionsJson)).ToList(),
+            draft.Pages.ToList());
 
         var now = DateTime.UtcNow;
         client.WorkspaceId = _workspaceContext.WorkspaceId;

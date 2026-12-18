@@ -78,8 +78,7 @@ public sealed class SqliteDynamicFormRecordRepository : IDynamicFormRecordReposi
             foreach (var (fieldDefinitionId, valueJson) in values)
             {
                 var field = connection.Find<FieldDefinitionRow>(fieldDefinitionId);
-                var block = field is null ? null : connection.Find<BlockDefinitionRow>(field.BlockDefinitionId);
-                var template = block is null ? null : connection.Find<EntityTemplateRow>(block.TemplateId);
+                var template = field is null ? null : connection.Find<EntityTemplateRow>(field.TemplateId);
                 if (template is null || template.WorkspaceId != workspaceId || template.Id != record.TemplateId)
                     throw new InvalidOperationException("La fiche ou le champ demandé n’existe pas dans cet espace de travail.");
                 if (!string.Equals(template.EntityType, record.EntityType, StringComparison.OrdinalIgnoreCase))
@@ -273,10 +272,24 @@ public sealed class SqliteDynamicFormRecordRepository : IDynamicFormRecordReposi
                         .Select(ToApplicationValue).ToArray()));
             }
 
+            var standaloneFields = await connection.Table<FieldDefinitionRow>()
+                .Where(field => field.TemplateId == currentRecord.TemplateId && field.BlockDefinitionId == null)
+                .OrderBy(field => field.DisplayOrder)
+                .ToListAsync();
+            var resultStandaloneFields = standaloneFields.Select(field =>
+            {
+                var fieldValue = values.FirstOrDefault(value => value.FieldDefinitionId == field.Id);
+                return new DynamicFormRecordStandaloneField(
+                    new DynamicFormTemplateField(field.Id, field.Label,
+                        (UltimateManager.Domain.Enums.FieldType)field.FieldType,
+                        field.DisplayOrder, field.OptionsJson),
+                    fieldValue is null ? null : ToApplicationValue(fieldValue));
+            }).ToArray();
+
             return new DynamicFormRecord(
                 currentRecord.Id, currentRecord.WorkspaceId, currentRecord.TemplateId,
                 currentRecord.ExternalEntityId, currentRecord.EntityType,
-                currentRecord.CreatedAt, currentRecord.UpdatedAt, resultBlocks);
+                currentRecord.CreatedAt, currentRecord.UpdatedAt, resultBlocks, resultStandaloneFields);
         }, cancellationToken);
     }
 

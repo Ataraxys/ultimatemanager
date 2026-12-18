@@ -41,10 +41,37 @@ internal sealed class SqliteDynamicFormStructureService
         var created = await _structureRepository.AddFieldAsync(blockId, label, fieldType, cancellationToken);
         return new FieldDefinition
         {
-            Id = created.Id, BlockDefinitionId = created.BlockId, Label = created.Label,
+            Id = created.Id, BlockDefinitionId = created.BlockId ?? Guid.Empty, Label = created.Label,
             FieldType = created.FieldType, DisplayOrder = created.DisplayOrder,
             OptionsJson = created.OptionsJson
         };
+    }
+
+    internal async Task<FieldDefinition> AddStandaloneFieldAsync(
+        Guid templateId, Guid pageId, string label, FieldType fieldType,
+        CancellationToken cancellationToken = default)
+    {
+        await _ensureInitialized(cancellationToken);
+        var created = await _structureRepository.AddStandaloneFieldAsync(
+            templateId, pageId, label, fieldType, cancellationToken);
+        return new FieldDefinition
+        {
+            Id = created.Id,
+            BlockDefinitionId = Guid.Empty,
+            Label = created.Label,
+            FieldType = created.FieldType,
+            DisplayOrder = created.DisplayOrder,
+            OptionsJson = created.OptionsJson
+        };
+    }
+
+    internal async Task UpdatePageLayoutAsync(
+        Guid templateId,
+        IReadOnlyList<UltimateManager.Application.Abstractions.DynamicFormTemplatePage> pages,
+        CancellationToken cancellationToken = default)
+    {
+        await _ensureInitialized(cancellationToken);
+        await _structureRepository.UpdatePageLayoutAsync(templateId, pages, cancellationToken);
     }
 
     internal async Task UpdateBlockAsync(BlockDefinition block, CancellationToken cancellationToken = default)

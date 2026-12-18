@@ -104,7 +104,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("91_CONTACT_DETAILS_REJECTS_NON_CLIENT_RECORD", TestContactDetailsRejectsNonClientRecordAsync),
     ("92_CONTACT_TEMPLATE_AND_PROVISIONING_REJECT_NON_CLIENT_RECORD", TestContactTemplateRepairRejectsNonClientRecordAsync),
     ("93_DYNAMIC_RECORDS_ARE_SCOPED_BY_ENTITY_TYPE", TestDynamicRecordsAreScopedByEntityTypeAsync),
-    ("94_DYNAMIC_RECORDS_REJECT_TEMPLATE_ENTITY_TYPE_MISMATCH", TestDynamicRecordsRejectTemplateEntityTypeMismatchAsync)
+    ("94_DYNAMIC_RECORDS_REJECT_TEMPLATE_ENTITY_TYPE_MISMATCH", TestDynamicRecordsRejectTemplateEntityTypeMismatchAsync),
+    ("95_STANDALONE_FIELDS_PERSIST_CLONE_AND_DELETE", TestStandaloneFieldsPersistCloneAndDeleteAsync)
 };
 
 var failed = 0;
@@ -180,6 +181,46 @@ static async Task TestDynamicRecordsAreScopedByEntityTypeAsync()
         DeleteTemporaryDirectory(root);
     }
 }
+
+static Task TestStandaloneFieldsPersistCloneAndDeleteAsync() =>
+    WithDynamicServiceAndDatabaseAsync(async (service, _) =>
+    {
+        var template = await service.CreateTemplateAsync("Fiche multi-page");
+        var page = template.Pages.Single();
+        var secondPage = new DynamicFormTemplatePage(Guid.NewGuid(), "Coordonnées", 1, []);
+        await service.UpdatePageLayoutAsync(template.Template.Id, [page, secondPage]);
+        var field = await service.AddStandaloneFieldAsync(
+            template.Template.Id, secondPage.Id, "Site internet", FieldType.Url);
+
+        var reloadedTemplate = await service.GetTemplateAsync(template.Template.Id);
+        Assert(reloadedTemplate?.StandaloneFields.Count == 1 &&
+               reloadedTemplate.Pages.Count == 2 &&
+               reloadedTemplate.Pages.Single(item => item.Id == secondPage.Id).Items.Any(item => item.FieldId == field.Id),
+            "Le champ autonome ou sa référence de page n'a pas été persisté.");
+
+        var record = await service.CreateRecordAsync(template.Template.Id);
+        await service.SaveFieldValuesAsync(record.Record.Id, new Dictionary<Guid, string>
+        {
+            [field.Id] = "\"https://example.com\""
+        });
+        var reloadedRecord = await service.GetRecordAsync(record.Record.Id);
+        Assert(reloadedRecord?.StandaloneFields.Single().Definition.Id == field.Id &&
+               reloadedRecord.StandaloneFields.Single().Value?.ValueJson == "\"https://example.com\"",
+            "La valeur du champ autonome n'a pas été sauvegardée et relue.");
+
+        var clone = await service.CloneTemplateAsync(template.Template.Id, "Copie");
+        Assert(clone.StandaloneFields.Count == 1 &&
+               clone.StandaloneFields[0].Id != field.Id &&
+               clone.Pages.Count == 2 &&
+               clone.Pages.SelectMany(pageItem => pageItem.Items).Any(item => item.FieldId == clone.StandaloneFields[0].Id),
+            "Le clonage n'a pas remappé l'identifiant du champ autonome dans la page.");
+
+        await service.DeleteFieldAsync(field.Id);
+        var afterDelete = await service.GetTemplateAsync(template.Template.Id);
+        Assert(afterDelete?.StandaloneFields.Count == 0 &&
+               afterDelete.Pages.SelectMany(pageItem => pageItem.Items).All(item => item.FieldId != field.Id),
+            "La suppression du champ autonome n'a pas nettoyé sa référence de page.");
+    });
 
 static async Task TestDynamicRecordsRejectTemplateEntityTypeMismatchAsync()
 {
@@ -490,7 +531,7 @@ static async Task TestDynamicFormsMigrationAdoptsLegacySchemaAsync()
         await runner.EnsureAppliedAsync();
 
         var template = await coordinator.ReadAsync(connection => connection.QueryAsync<LegacyTemplateMigrationResult>(
-            "SELECT OwnerEntityId, OwnerEntityType, IsReusable, IsSystem FROM EntityTemplates WHERE Id = ?", templateId));
+            "SELECT OwnerEntityId, OwnerEntityType, IsReusable, IsSystem, PageLayoutJson FROM EntityTemplates WHERE Id = ?", templateId));
         var recordColumns = await coordinator.ReadAsync(connection => connection.GetTableInfoAsync("EntityRecords"));
         var migrationCount = await coordinator.ReadAsync(connection =>
             connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM SchemaMigrations"));
@@ -500,7 +541,9 @@ static async Task TestDynamicFormsMigrationAdoptsLegacySchemaAsync()
             "La migration doit conserver et convertir le propriétaire legacy du template.");
         Assert(recordColumns.Any(column => column.Name == "ExternalEntityId"),
             "La migration doit ajouter ExternalEntityId aux anciens EntityRecords.");
-        Assert(migrationCount == 5, "Les cinq migrations globales doivent être journalisées une seule fois.");
+        Assert(migrationCount == 7, "Les sept migrations globales doivent être journalisées une seule fois.");
+        Assert(template[0].PageLayoutJson.Contains("Général", StringComparison.Ordinal),
+            "La migration doit créer une page par défaut pour chaque template historique.");
     });
 }
 
@@ -560,7 +603,10 @@ static async Task TestContactDraftCreationIsAtomicAndRemapsValuesAsync()
         await migrations.EnsureAppliedAsync();
 
         var contactId = Guid.NewGuid();
+        var sourceBlockId = Guid.NewGuid();
         var sourceFieldId = Guid.NewGuid();
+        var sourceStandaloneFieldId = Guid.NewGuid();
+        var sourcePageId = Guid.NewGuid();
         var contact = new UltimateManager.Domain.Entities.Contact
         {
             Id = contactId,
@@ -571,15 +617,29 @@ static async Task TestContactDraftCreationIsAtomicAndRemapsValuesAsync()
         var draft = new ContactDraftDefinition(
             "Client",
             [
-                new ContactDraftBlock("Informations", 0,
+                new ContactDraftBlock(sourceBlockId, "Informations", 0,
                 [
                     new ContactDraftField(sourceFieldId, "Téléphone", FieldType.Phone, 0, "[]")
+                ])
+            ],
+            [
+                new ContactDraftField(sourceStandaloneFieldId, "Site internet", FieldType.Url, 0, "[]")
+            ],
+            [
+                new DynamicFormTemplatePage(sourcePageId, "Général", 0,
+                [
+                    new DynamicFormTemplatePageItem("Block", sourceBlockId, null, 0),
+                    new DynamicFormTemplatePageItem("Field", null, sourceStandaloneFieldId, 1)
                 ])
             ]);
         var repository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactDraftRepository(
             coordinator, workspace);
         var recordId = await repository.CreateAsync(contact, draft,
-            new Dictionary<Guid, string> { [sourceFieldId] = "\"+32470000000\"" });
+            new Dictionary<Guid, string>
+            {
+                [sourceFieldId] = "\"+32470000000\"",
+                [sourceStandaloneFieldId] = "\"https://example.com\""
+            });
 
         var counts = await coordinator.ReadAsync(async connection => new
         {
@@ -588,16 +648,28 @@ static async Task TestContactDraftCreationIsAtomicAndRemapsValuesAsync()
             Records = await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM EntityRecords WHERE Id = ? AND ExternalEntityId = ?", recordId, contactId),
             Instances = await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM BlockInstances WHERE EntityRecordId = ?", recordId),
             Values = await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM FieldValues WHERE EntityRecordId = ?", recordId),
+            StandaloneCount = await connection.ExecuteScalarAsync<int>(
+                "SELECT COUNT(*) FROM FieldDefinitions WHERE TemplateId = (SELECT TemplateId FROM EntityRecords WHERE Id = ?) AND BlockDefinitionId IS NULL",
+                recordId),
+            StandaloneValue = await connection.ExecuteScalarAsync<string>(
+                "SELECT fv.ValueJson FROM FieldValues fv INNER JOIN FieldDefinitions fd ON fd.Id = fv.FieldDefinitionId " +
+                "WHERE fv.EntityRecordId = ? AND fd.Label = ?", recordId, "Site internet"),
+            PageLayoutJson = await connection.ExecuteScalarAsync<string>(
+                "SELECT PageLayoutJson FROM EntityTemplates WHERE OwnerEntityId = ?", contactId),
             Value = await connection.ExecuteScalarAsync<string>(
                 "SELECT fv.ValueJson FROM FieldValues fv INNER JOIN FieldDefinitions fd ON fd.Id = fv.FieldDefinitionId " +
                 "INNER JOIN BlockDefinitions bd ON bd.Id = fd.BlockDefinitionId WHERE fv.EntityRecordId = ? AND fd.Label = ?",
                 recordId, "Téléphone")
         });
         Assert(counts.Contacts == 1 && counts.Templates == 1 && counts.Records == 1 &&
-               counts.Instances == 1 && counts.Values == 1,
+               counts.Instances == 1 && counts.Values == 2 && counts.StandaloneCount == 1,
             "Le contact et sa fiche dynamique doivent être créés ensemble.");
-        Assert(counts.Value == "\"+32470000000\"",
-            "La valeur doit être liée au nouvel identifiant de champ cloné.");
+        Assert(counts.Value == "\"+32470000000\"" &&
+               counts.StandaloneValue == "\"https://example.com\"",
+            "Les valeurs des champs en bloc et autonomes doivent être liées à leurs nouveaux identifiants.");
+        Assert(!counts.PageLayoutJson.Contains(sourceStandaloneFieldId.ToString(), StringComparison.Ordinal) &&
+               counts.PageLayoutJson.Contains("Field", StringComparison.Ordinal),
+            "La composition de page doit référencer les nouveaux identifiants, pas ceux du brouillon.");
 
         await AssertThrowsAsync<InvalidOperationException>(
             () => repository.CreateAsync(contact, draft, new Dictionary<Guid, string>()));
@@ -778,7 +850,7 @@ static async Task TestWorkspaceContextReusesExistingSchemaAsync()
         var columns = await coordinator.ReadAsync(connection => connection.GetTableInfoAsync("Workspaces"));
         var migrationVersion = await coordinator.ReadAsync(connection =>
             connection.ExecuteScalarAsync<int>("SELECT MAX(Version) FROM SchemaMigrations"));
-        Assert(columns.Any(column => column.Name == "DefaultTemplateId") && migrationVersion == 5,
+        Assert(columns.Any(column => column.Name == "DefaultTemplateId") && migrationVersion == 7,
             "La colonne DefaultTemplateId doit être ajoutée par la migration Workspace versionnée.");
     }
     finally
@@ -1119,8 +1191,8 @@ static async Task TestClientInitializationIdempotentAsync()
         var systemFields = raw.ExecuteScalar<int>(
             "SELECT COUNT(*) FROM FieldDefinitions WHERE BlockDefinitionId IN " +
             "(SELECT Id FROM BlockDefinitions WHERE TemplateId IN (SELECT Id FROM EntityTemplates WHERE IsSystem = 1))");
-        Assert(version == 5 && name == "Initial contact schema compatibility",
-            "Les quatre migrations globales doivent être enregistrées une seule fois.");
+        Assert(version == 7 && name == "Initial contact schema compatibility",
+            "Les sept migrations globales doivent être enregistrées une seule fois.");
         Assert(systemTemplates == 1 && systemBlocks == 3 && systemFields == 5,
             "Le bootstrapper doit créer une seule fiche système avec ses blocs et champs initiaux.");
     });
@@ -1702,6 +1774,15 @@ static async Task TestExistingClientDynamicRecordLoadsAndSavesAsync()
     formService.TemplateDefinitions.Add(template);
     var blockDefinition = template.Blocks.Single();
     var fieldDefinition = blockDefinition.Fields.Single();
+    var standaloneDefinition = new FieldDefinition
+    {
+        Id = Guid.NewGuid(),
+        BlockDefinitionId = Guid.Empty,
+        Label = "Site internet",
+        FieldType = FieldType.Url,
+        DisplayOrder = 0
+    };
+    template.StandaloneFields.Add(standaloneDefinition);
     var client = CreateClient("Client", "Existant");
     var recordId = Guid.NewGuid();
     var record = new EntityRecordModel
@@ -1712,6 +1793,20 @@ static async Task TestExistingClientDynamicRecordLoadsAndSavesAsync()
             TemplateId = template.Template.Id,
             ExternalEntityId = client.Id
         },
+        StandaloneFields =
+        [
+            new StandaloneFieldValueModel
+            {
+                Definition = standaloneDefinition,
+                Value = new FieldValue
+                {
+                    Id = Guid.NewGuid(),
+                    EntityRecordId = recordId,
+                    FieldDefinitionId = standaloneDefinition.Id,
+                    ValueJson = "\"https://initial.example\""
+                }
+            }
+        ],
         Blocks =
         [
             new BlockInstanceModel
@@ -1756,12 +1851,16 @@ static async Task TestExistingClientDynamicRecordLoadsAndSavesAsync()
     Assert(formService.GetOrCreateCalls == 0,
         "Le chargement d’une fiche existante ne doit pas refaire une sélection get-or-create.");
     editRecordViewModel.Blocks.Single().Fields.Single().Value = "modifiée depuis l’édition";
+    editRecordViewModel.StandaloneFields.Single().Value = "https://updated.example";
     Assert(await editViewModel.SaveDynamicAsync(), "La fiche existante n’a pas pu être sauvegardée depuis l’édition.");
     Assert(formService.LastSavedRecordId == recordId,
         "L’édition doit sauvegarder le record déjà sélectionné.");
     var savedValueJson = formService.LastSavedFieldValues?.GetValueOrDefault(fieldDefinition.Id);
     Assert(savedValueJson is not null && new DynamicFieldValueSerializer().DeserializeTextValue(savedValueJson) == "modifiée depuis l’édition",
         "La valeur modifiée n’a pas été transmise au stockage.");
+    var savedStandaloneJson = formService.LastSavedFieldValues?.GetValueOrDefault(standaloneDefinition.Id);
+    Assert(savedStandaloneJson is not null && new DynamicFieldValueSerializer().DeserializeTextValue(savedStandaloneJson) == "https://updated.example",
+        "La valeur du champ autonome n’a pas été incluse dans la sauvegarde de la fiche.");
 }
 
 static async Task TestClientDetailsMapLocationSavesToClientAsync()
@@ -4389,6 +4488,7 @@ sealed class LegacyTemplateMigrationResult
     public string OwnerEntityType { get; set; } = string.Empty;
     public int IsReusable { get; set; }
     public int IsSystem { get; set; }
+    public string PageLayoutJson { get; set; } = string.Empty;
 }
 
 sealed class HarnessSqliteMigration(

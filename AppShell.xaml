@@ -3,6 +3,96 @@
     x:Class="UltimateManager.AppShell"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    FlyoutBehavior="Flyout"
+    FlyoutWidth="300"
+    FlyoutBackgroundColor="{DynamicResource Surface}"
     Title="UltimateManager">
+
+    <!-- Main navigation stays declarative and human-editable in XAML. -->
+    <FlyoutItem x:Name="ContactsItem" Title="Contacts" Route="Contacts">
+        <Tab>
+            <ShellContent
+                x:Name="ContactsContent"
+                Title="Contacts"
+                Route="ClientsPage" />
+        </Tab>
+    </FlyoutItem>
+
+    <FlyoutItem x:Name="AgendaItem" Title="Agenda" Route="Agenda">
+        <Tab>
+            <ShellContent
+                x:Name="AgendaContent"
+                Title="Agenda"
+                Route="AgendaPage" />
+        </Tab>
+    </FlyoutItem>
+
+    <!-- Custom content replaces Shell's platform-rendered item list.
+         This keeps the menu layout and colors under our control. -->
+    <Shell.FlyoutContent>
+        <Grid
+            BackgroundColor="{DynamicResource Surface}"
+            Padding="24,32"
+            RowDefinitions="Auto,Auto,Auto,Auto,*">
+
+            <VerticalStackLayout Spacing="6">
+                <Label
+                    Text="ULTIMATEMANAGER"
+                    FontFamily="OpenSansSemibold"
+                    FontSize="12"
+                    CharacterSpacing="1.4"
+                    TextColor="{DynamicResource Accent}" />
+                <Label
+                    Text="Navigation"
+                    FontFamily="OpenSansSemibold"
+                    FontSize="24"
+                    TextColor="{DynamicResource TextPrimary}" />
+                <Label
+                    Text="Accédez à votre espace de travail"
+                    FontSize="13"
+                    TextColor="{DynamicResource TextSecondary}" />
+            </VerticalStackLayout>
+
+            <BoxView
+                Grid.Row="1"
+                HeightRequest="1"
+                Margin="0,24,0,20"
+                BackgroundColor="{DynamicResource Border}" />
+
+            <Button
+                Grid.Row="2"
+                Text="Contacts"
+                Clicked="OnContactsSelected"
+                HorizontalOptions="Fill"
+                BackgroundColor="{DynamicResource AccentSoft}"
+                TextColor="{DynamicResource Accent}"
+                FontFamily="OpenSansSemibold"
+                FontSize="16"
+                CornerRadius="12"
+                Padding="18,14"
+                MinimumHeightRequest="56" />
+
+            <Button
+                Grid.Row="3"
+                Text="Agenda"
+                Clicked="OnAgendaSelected"
+                HorizontalOptions="Fill"
+                BackgroundColor="Transparent"
+                TextColor="{DynamicResource TextPrimary}"
+                FontFamily="OpenSansSemibold"
+                FontSize="16"
+                CornerRadius="12"
+                Padding="18,14"
+                MinimumHeightRequest="56" />
+
+            <Label
+                Grid.Row="4"
+                Text="UltimateManager"
+                FontSize="11"
+                TextColor="{DynamicResource TextSecondary}"
+                VerticalOptions="End"
+                HorizontalOptions="Start" />
+        </Grid>
+    </Shell.FlyoutContent>
 
 </Shell>

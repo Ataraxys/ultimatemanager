@@ -19,6 +19,24 @@ public sealed record DynamicFormTemplateBlock(
     int DisplayOrder,
     IReadOnlyList<DynamicFormTemplateField> Fields);
 
+/// <summary>
+/// Ordered page composition. Items reference existing field/block definitions by stable ID;
+/// field definitions and values remain independently persisted.
+/// </summary>
+public sealed record DynamicFormTemplatePageLayout(IReadOnlyList<DynamicFormTemplatePage> Pages);
+
+public sealed record DynamicFormTemplatePage(
+    Guid Id,
+    string Title,
+    int DisplayOrder,
+    IReadOnlyList<DynamicFormTemplatePageItem> Items);
+
+public sealed record DynamicFormTemplatePageItem(
+    string Type,
+    Guid? BlockId,
+    Guid? FieldId,
+    int DisplayOrder);
+
 public sealed record DynamicFormTemplate(
     Guid Id,
     Guid WorkspaceId,
@@ -30,7 +48,9 @@ public sealed record DynamicFormTemplate(
     bool IsSystem,
     DateTime CreatedAt,
     DateTime UpdatedAt,
-    IReadOnlyList<DynamicFormTemplateBlock> Blocks);
+    IReadOnlyList<DynamicFormTemplateBlock> Blocks,
+    IReadOnlyList<DynamicFormTemplatePage>? Pages = null,
+    IReadOnlyList<DynamicFormTemplateField>? StandaloneFields = null);
 
 /// <summary>
 /// Reads the templates available to the active workspace.

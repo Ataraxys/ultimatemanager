@@ -1,3 +1,4 @@
+using System.Text.Json;
 using SQLite;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Domain.Enums;
@@ -94,6 +95,47 @@ public sealed class SqliteDynamicFormTemplateCatalog : IDynamicFormTemplateCatal
                         field.OptionsJson)).ToArray()));
             }
 
+            var standaloneFields = await connection.Table<FieldDefinitionRow>()
+                .Where(field => field.TemplateId == template.Id && field.BlockDefinitionId == null)
+                .OrderBy(field => field.DisplayOrder)
+                .ToListAsync();
+            var standaloneFieldResults = standaloneFields.Select(field => new DynamicFormTemplateField(
+                field.Id, field.Label, (FieldType)field.FieldType, field.DisplayOrder, field.OptionsJson)).ToArray();
+
+            DynamicFormTemplatePageLayout? layout = null;
+            if (!string.IsNullOrWhiteSpace(template.PageLayoutJson))
+            {
+                try
+                {
+                    layout = JsonSerializer.Deserialize<DynamicFormTemplatePageLayout>(template.PageLayoutJson);
+                }
+                catch (JsonException)
+                {
+                    throw new InvalidDataException(
+                        $"La composition des pages du modèle '{template.Name}' est invalide.");
+                }
+            }
+
+            var pages = layout?.Pages?.OrderBy(page => page.DisplayOrder).ToList() ?? [];
+            if (pages.Count == 0)
+                pages.Add(new DynamicFormTemplatePage(Guid.NewGuid(), "Général", 0, []));
+
+            // Older creation paths still add blocks through the legacy structure API.
+            // Keep those blocks visible until every editor writes page composition explicitly.
+            var referencedBlockIds = pages.SelectMany(page => page.Items)
+                .Where(item => string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) &&
+                               item.BlockId.HasValue)
+                .Select(item => item.BlockId!.Value)
+                .ToHashSet();
+            var firstPage = pages[0];
+            var firstPageItems = firstPage.Items.ToList();
+            foreach (var block in blockResults.Where(block => !referencedBlockIds.Contains(block.Id)))
+            {
+                firstPageItems.Add(new DynamicFormTemplatePageItem(
+                    "Block", block.Id, null, firstPageItems.Count));
+            }
+            pages[0] = firstPage with { Items = firstPageItems };
+
             return new DynamicFormTemplate(
                 template.Id,
                 template.WorkspaceId,
@@ -105,7 +147,9 @@ public sealed class SqliteDynamicFormTemplateCatalog : IDynamicFormTemplateCatal
                 template.IsSystem,
                 template.CreatedAt,
                 template.UpdatedAt,
-                blockResults);
+                blockResults,
+                pages,
+                standaloneFieldResults);
         }, cancellationToken);
 
 }

@@ -52,11 +52,11 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
                 connection.Insert(notesBlock);
                 connection.Insert(meetingsBlock);
 
-                connection.Insert(CreateField(contactBlock.Id, "Adresse", FieldType.Address, 0));
-                connection.Insert(CreateField(contactBlock.Id, "Téléphone", FieldType.Phone, 1));
-                connection.Insert(CreateField(contactBlock.Id, "Email", FieldType.Email, 2));
-                connection.Insert(CreateField(notesBlock.Id, "Commentaire", FieldType.Comment, 0));
-                connection.Insert(CreateField(meetingsBlock.Id, "Agenda", FieldType.Meetings, 0));
+                connection.Insert(CreateField(systemTemplate.Id, contactBlock.Id, "Adresse", FieldType.Address, 0));
+                connection.Insert(CreateField(systemTemplate.Id, contactBlock.Id, "Téléphone", FieldType.Phone, 1));
+                connection.Insert(CreateField(systemTemplate.Id, contactBlock.Id, "Email", FieldType.Email, 2));
+                connection.Insert(CreateField(systemTemplate.Id, notesBlock.Id, "Commentaire", FieldType.Comment, 0));
+                connection.Insert(CreateField(systemTemplate.Id, meetingsBlock.Id, "Agenda", FieldType.Meetings, 0));
             }
             else
             {
@@ -110,6 +110,7 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
         if (!fields.Any(field => field.FieldType == (int)FieldType.Meetings))
         {
             connection.Insert(CreateField(
+                templateId,
                 meetingsBlock.Id,
                 "Agenda",
                 FieldType.Meetings,
@@ -146,10 +147,11 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
         DisplayOrder = order
     };
 
-    private static FieldDefinitionRow CreateField(Guid blockId, string label, FieldType type, int order) => new()
+    private static FieldDefinitionRow CreateField(Guid templateId, Guid blockId, string label, FieldType type, int order) => new()
     {
         Id = Guid.NewGuid(),
         BlockDefinitionId = blockId,
+        TemplateId = templateId,
         Label = label,
         FieldType = (int)type,
         DisplayOrder = order

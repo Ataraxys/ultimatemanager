@@ -20,9 +20,22 @@ public partial class ClientDetailsViewModel(
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IClientDetailsPersistenceService _detailsPersistenceService = detailsPersistenceService;
 
-    public ObservableCollection<DynamicRecordBlockItem> EditableDynamicBlocks => _dynamicRecordViewModel.Blocks;
+    public IReadOnlyList<DynamicRecordBlockItem> EditableDynamicBlocks => _dynamicRecordViewModel.DisplayBlocks;
 
-    public bool HasDynamicBlocks => EditableDynamicBlocks.Count > 0;
+    public IReadOnlyList<DynamicRecordFieldItem> EditableStandaloneFields => _dynamicRecordViewModel.StandaloneFields;
+
+    public IReadOnlyList<UltimateManager.Application.Abstractions.DynamicFormTemplatePage> Pages => _dynamicRecordViewModel.Pages;
+
+    public Guid SelectedPageId => _dynamicRecordViewModel.SelectedPageId;
+
+    public void SelectPage(Guid pageId)
+    {
+        _dynamicRecordViewModel.SelectPage(pageId);
+        OnPropertyChanged(nameof(SelectedPageId));
+        OnPropertyChanged(nameof(EditableDynamicBlocks));
+    }
+
+    public bool HasDynamicBlocks => _dynamicRecordViewModel.Blocks.Count > 0 || _dynamicRecordViewModel.StandaloneFields.Count > 0;
 
     public string TemplateName => _dynamicRecordViewModel.TemplateName;
 
@@ -106,6 +119,9 @@ public partial class ClientDetailsViewModel(
             CurrentClient = await _clientService.GetByIdAsync(id);
             LoadEditableClientFields();
             await EnsureDynamicRecordLoadedAsync();
+            OnPropertyChanged(nameof(EditableDynamicBlocks));
+            OnPropertyChanged(nameof(Pages));
+            OnPropertyChanged(nameof(SelectedPageId));
             OnPropertyChanged(nameof(HasDynamicBlocks));
             NotifyComputedProperties();
         }

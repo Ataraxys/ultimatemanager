@@ -411,12 +411,20 @@
         <Setter Property="BackgroundColor" Value="{DynamicResource PageBackground}" />
     </Style>
 
+    <!-- MAUI Shell applies this style class to labels rendered in the hamburger flyout. -->
+    <Style TargetType="Label" Class="FlyoutItemLabelStyle">
+        <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
+        <Setter Property="FontFamily" Value="OpenSansSemibold" />
+        <Setter Property="FontSize" Value="15" />
+    </Style>
+
     <Style TargetType="Shell" ApplyToDerivedTypes="True">
         <Setter Property="Shell.BackgroundColor" Value="{DynamicResource PageBackground}" />
         <Setter Property="Shell.ForegroundColor" Value="{DynamicResource TextPrimary}" />
         <Setter Property="Shell.TitleColor" Value="{DynamicResource TextPrimary}" />
         <Setter Property="Shell.DisabledColor" Value="{DynamicResource Border}" />
-        <Setter Property="Shell.UnselectedColor" Value="{DynamicResource Border}" />
+        <Setter Property="Shell.UnselectedColor" Value="{DynamicResource TextSecondary}" />
+        <Setter Property="Shell.FlyoutBackgroundColor" Value="{DynamicResource Surface}" />
         <Setter Property="Shell.NavBarHasShadow" Value="False" />
         <Setter Property="Shell.TabBarBackgroundColor" Value="{DynamicResource Surface}" />
         <Setter Property="Shell.TabBarForegroundColor" Value="{DynamicResource Accent}" />

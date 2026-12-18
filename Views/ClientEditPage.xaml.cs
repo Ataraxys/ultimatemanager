@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using UltimateManager.Application.Abstractions;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
 using UltimateManager.ViewModels;
@@ -66,6 +67,54 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
+    private void OnPageSwiped(object? sender, SwipedEventArgs e)
+    {
+        var pages = _viewModel.Pages.OrderBy(page => page.DisplayOrder).ToList();
+        var index = pages.FindIndex(page => page.Id == _viewModel.SelectedPageId);
+        var target = index + (e.Direction == SwipeDirection.Left ? 1 : -1);
+        if (index >= 0 && target >= 0 && target < pages.Count)
+            _viewModel.SelectPage(pages[target].Id);
+    }
+
+    private void OnPageSelected(object? sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: DynamicFormTemplatePage page })
+            _viewModel.SelectPage(page.Id);
+    }
+
+    private async void OnAddPageClicked(object? sender, EventArgs e)
+    {
+        var title = await DisplayPromptAsync("Nouvelle page", "Nom de la page", "Ajouter", "Annuler");
+        if (title is null) return;
+        try { await _viewModel.AddPageAsync(title); }
+        catch (Exception exception) { await DisplayAlertAsync("Ajout impossible", exception.Message, "OK"); }
+    }
+
+    private async void OnRenamePageClicked(object? sender, EventArgs e)
+    {
+        var page = _viewModel.Pages.FirstOrDefault(item => item.Id == _viewModel.SelectedPageId);
+        if (page is null) return;
+        var title = await DisplayPromptAsync("Renommer la page", "Nouveau titre", "Enregistrer", "Annuler", page.Title);
+        if (title is null) return;
+        try { await _viewModel.RenamePageAsync(page.Id, title); }
+        catch (Exception exception) { await DisplayAlertAsync("Modification impossible", exception.Message, "OK"); }
+    }
+
+    private async void OnDeletePageClicked(object? sender, EventArgs e)
+    {
+        var page = _viewModel.Pages.FirstOrDefault(item => item.Id == _viewModel.SelectedPageId);
+        if (page is null || !await DisplayAlertAsync("Supprimer la page", $"Supprimer « {page.Title} » ? Ses éléments seront déplacés sur une autre page.", "Supprimer", "Annuler"))
+            return;
+        try { await _viewModel.DeletePageAsync(page.Id); }
+        catch (Exception exception) { await DisplayAlertAsync("Suppression impossible", exception.Message, "OK"); }
+    }
+
+    private async void OnMovePageUpClicked(object? sender, EventArgs e) =>
+        await _viewModel.MovePageAsync(_viewModel.SelectedPageId, -1);
+
+    private async void OnMovePageDownClicked(object? sender, EventArgs e) =>
+        await _viewModel.MovePageAsync(_viewModel.SelectedPageId, 1);
+
     private async void OnAddBlockClicked(object? sender, EventArgs e)
     {
         var action = await DisplayActionSheetAsync(
@@ -132,7 +181,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnDeleteBlockClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: DynamicRecordBlockItem block } ||
+        if (sender is not Button { BindingContext: DynamicRecordBlockItem block } || block.IsStandaloneGroup ||
             !await DisplayAlertAsync("Supprimer le bloc", $"Supprimer « {block.Name} » ?", "Supprimer", "Annuler"))
         {
             return;
@@ -171,15 +220,43 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async Task MoveBlockAsync(object? sender, int offset)
     {
-        if (sender is Button { BindingContext: DynamicRecordBlockItem block })
+        if (sender is Button { BindingContext: DynamicRecordBlockItem block } && !block.IsStandaloneGroup)
         {
             await _viewModel.MoveBlockAsync(block, offset);
         }
     }
 
+    private async void OnAddStandaloneFieldClicked(object? sender, EventArgs e)
+    {
+        var fieldTypes = new Dictionary<string, FieldType>
+        {
+            ["Texte court"] = FieldType.ShortText,
+            ["Texte long"] = FieldType.LongText,
+            ["Nombre"] = FieldType.Number,
+            ["Date"] = FieldType.Date,
+            ["Téléphone"] = FieldType.Phone,
+            ["Adresse"] = FieldType.Address,
+            ["Coordonnées GPS"] = FieldType.GeoPoint,
+            ["Email"] = FieldType.Email,
+            ["URL"] = FieldType.Url,
+            ["Case à cocher"] = FieldType.Checkbox,
+            ["Liste déroulante"] = FieldType.Dropdown,
+            ["Commentaire"] = FieldType.Comment,
+            ["Document"] = FieldType.Document,
+            ["Agenda / rendez-vous"] = FieldType.Meetings
+        };
+        var selectedType = await DisplayActionSheetAsync("Type du champ autonome", "Annuler", null, fieldTypes.Keys.ToArray());
+        if (selectedType is null || !fieldTypes.TryGetValue(selectedType, out var fieldType))
+            return;
+
+        var label = await DisplayPromptAsync("Libellé du champ", "Libellé facultatif", "Ajouter", "Annuler");
+        if (label is not null)
+            await _viewModel.AddStandaloneFieldAsync(fieldType, label);
+    }
+
     private async void OnAddFieldClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: DynamicRecordBlockItem block })
+        if (sender is not Button { BindingContext: DynamicRecordBlockItem block } || block.IsStandaloneGroup)
         {
             return;
         }
@@ -236,11 +313,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         var block = _viewModel.FindBlock(field);
         if (block is null || !await DisplayAlertAsync("Supprimer l’objet", $"Supprimer « {field.Label} » ?", "Supprimer", "Annuler"))
-        {
             return;
-        }
 
-        await _viewModel.DeleteFieldAsync(block, field);
+        if (block.IsStandaloneGroup)
+            await _viewModel.DeleteStandaloneFieldAsync(field);
+        else
+            await _viewModel.DeleteFieldAsync(block, field);
     }
 
     private async void OnMoveFieldUpClicked(object? sender, EventArgs e) => await MoveFieldAsync(sender, -1);
@@ -255,10 +333,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         var block = _viewModel.FindBlock(field);
-        if (block is not null)
-        {
+        if (block is null) return;
+        if (block.IsStandaloneGroup)
+            await _viewModel.MoveStandaloneFieldAsync(field, offset);
+        else
             await _viewModel.MoveFieldAsync(block, field, offset);
-        }
     }
 
     private async void OnCallDynamicFieldClicked(object? sender, EventArgs e)

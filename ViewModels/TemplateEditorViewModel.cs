@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
+using UltimateManager.Application.Abstractions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using UltimateManager.Models.DynamicForms;
 using UltimateManager.Services;
@@ -15,6 +16,12 @@ public sealed class TemplateEditorViewModel(
     private bool _isContactTemplate;
 
     public ObservableCollection<TemplateBlockEditorItem> Blocks { get; } = [];
+
+    public ObservableCollection<DynamicFormTemplatePage> Pages { get; } = [];
+
+    public ObservableCollection<TemplateFieldEditorItem> StandaloneFields { get; } = [];
+
+    public Guid SelectedPageId { get; private set; }
 
     public Guid TemplateId { get; private set; }
 
@@ -44,6 +51,14 @@ public sealed class TemplateEditorViewModel(
         _isContactTemplate = template.Template.OwnerEntityId is not null &&
                              string.Equals(template.Template.OwnerEntityType, "Client", StringComparison.OrdinalIgnoreCase);
         Blocks.Clear();
+        Pages.Clear();
+        foreach (var page in template.Pages.OrderBy(page => page.DisplayOrder)) Pages.Add(page);
+        SelectedPageId = Pages.FirstOrDefault()?.Id ?? Guid.Empty;
+        StandaloneFields.Clear();
+        foreach (var field in template.StandaloneFields.OrderBy(field => field.DisplayOrder))
+            StandaloneFields.Add(new TemplateFieldEditorItem(field));
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(SelectedPageId));
         foreach (var block in template.Blocks)
         {
             Blocks.Add(new TemplateBlockEditorItem(block));
@@ -77,6 +92,23 @@ public sealed class TemplateEditorViewModel(
             block.Name,
             block.Fields.Select(field => field.Model).ToList(),
             cancellationToken);
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
+
+    public async Task AddStandaloneFieldAsync(string label, FieldType fieldType, CancellationToken cancellationToken = default)
+    {
+        if (SelectedPageId == Guid.Empty)
+            throw new InvalidOperationException("Le modèle ne contient aucune page.");
+        var field = await _formService.AddStandaloneFieldAsync(
+            TemplateId, SelectedPageId,
+            string.IsNullOrWhiteSpace(label) ? GetDefaultLabel(fieldType) : label,
+            fieldType, cancellationToken);
+        if (fieldType == FieldType.Dropdown)
+        {
+            field.OptionsJson = JsonSerializer.Serialize(new[] { "Option 1", "Option 2" });
+            await _formService.UpdateFieldAsync(field, cancellationToken);
+        }
+        StandaloneFields.Add(new TemplateFieldEditorItem(field));
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
@@ -159,6 +191,13 @@ public sealed class TemplateEditorViewModel(
         await _formService.DeleteBlockAsync(block.Id, cancellationToken);
         Blocks.Remove(block);
         RefreshBlockOrders();
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
+
+    public async Task DeleteStandaloneFieldAsync(TemplateFieldEditorItem field, CancellationToken cancellationToken = default)
+    {
+        await _formService.DeleteFieldAsync(field.Id, cancellationToken);
+        StandaloneFields.Remove(field);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 

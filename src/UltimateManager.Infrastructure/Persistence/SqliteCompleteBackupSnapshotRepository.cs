@@ -68,7 +68,7 @@ public sealed class SqliteCompleteBackupSnapshotRepository : ICompleteBackupSnap
                 .Where(item => templateIds.Contains(item.TemplateId)).ToList();
             var blockIds = blocks.Select(item => item.Id).ToHashSet();
             var fields = (await connection.Table<FieldDefinitionRow>().ToListAsync())
-                .Where(item => blockIds.Contains(item.BlockDefinitionId)).ToList();
+                .Where(item => templateIds.Contains(item.TemplateId)).ToList();
             var fieldIds = fields.Select(item => item.Id).ToHashSet();
 
             var records = await connection.Table<EntityRecordRow>()

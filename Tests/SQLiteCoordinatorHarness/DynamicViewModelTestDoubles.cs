@@ -86,6 +86,10 @@ internal sealed class DynamicFormServiceStub : IClientTemplateCatalogManagementS
 
     public Task<FieldDefinition> AddFieldAsync(Guid blockId, string label, FieldType fieldType, CancellationToken cancellationToken = default) =>
         Task.FromResult(new FieldDefinition());
+    public Task<FieldDefinition> AddStandaloneFieldAsync(Guid templateId, Guid pageId, string label, FieldType fieldType, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new FieldDefinition { Label = label, FieldType = fieldType });
+    public Task UpdatePageLayoutAsync(Guid templateId, IReadOnlyList<UltimateManager.Application.Abstractions.DynamicFormTemplatePage> pages, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
 
     public Task UpdateBlockAsync(BlockDefinition block, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task UpdateFieldAsync(FieldDefinition field, CancellationToken cancellationToken = default) => Task.CompletedTask;

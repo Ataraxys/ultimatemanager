@@ -14,6 +14,7 @@ internal sealed class EntityTemplateRow
     public bool IsSystem { get; set; }
     public string Name { get; set; } = string.Empty;
     public string EntityType { get; set; } = "Entity";
+    public string PageLayoutJson { get; set; } = "{\"Pages\":[{\"Id\":\"00000000-0000-0000-0000-000000000001\",\"Title\":\"Général\",\"DisplayOrder\":0,\"Items\":[]}]}";
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 }
@@ -33,7 +34,8 @@ internal sealed class FieldDefinitionRow
 {
     public FieldDefinitionRow() { }
     [PrimaryKey] public Guid Id { get; set; }
-    [Indexed] public Guid BlockDefinitionId { get; set; }
+    [Indexed] public Guid? BlockDefinitionId { get; set; }
+    [Indexed] public Guid TemplateId { get; set; }
     public string Label { get; set; } = string.Empty;
     public int FieldType { get; set; }
     public int DisplayOrder { get; set; }

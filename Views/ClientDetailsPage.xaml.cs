@@ -75,6 +75,22 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         }
     }
 
+    private void OnPageSwiped(object? sender, SwipedEventArgs e)
+    {
+        var pages = _viewModel.Pages.OrderBy(page => page.DisplayOrder).ToList();
+        var index = pages.FindIndex(page => page.Id == _viewModel.SelectedPageId);
+        var offset = e.Direction == SwipeDirection.Left ? 1 : -1;
+        var target = index + offset;
+        if (index >= 0 && target >= 0 && target < pages.Count)
+            _viewModel.SelectPage(pages[target].Id);
+    }
+
+    private void OnPageSelected(object? sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: UltimateManager.Application.Abstractions.DynamicFormTemplatePage page })
+            _viewModel.SelectPage(page.Id);
+    }
+
     private async void OnEditClicked(object? sender, EventArgs e)
     {
         _reloadOnAppearing = true;
