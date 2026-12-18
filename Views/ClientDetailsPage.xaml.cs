@@ -18,10 +18,24 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         BindingContext = _viewModel;
     }
 
-    private async void OnEditFieldClicked(object? sender, EventArgs e)
+    private async void OnToggleBlockLockClicked(object? sender, EventArgs e)
     {
-        if (sender is Button { BindingContext: DynamicRecordFieldItem field })
-            await _viewModel.BeginFieldEditingAsync(field);
+        if (sender is not Button { BindingContext: DynamicRecordBlockItem block }) return;
+        try
+        {
+            await _viewModel.ToggleBlockLockAsync(block);
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Sauvegarde impossible", exception.Message, "OK");
+        }
+    }
+
+    protected override async void OnDisappearing()
+    {
+        try { await _viewModel.FlushAutoSaveAsync(); }
+        catch (Exception exception) { await DisplayAlertAsync("Sauvegarde impossible", exception.Message, "OK"); }
+        base.OnDisappearing();
     }
 
     private void OnDynamicTextChanged(object? sender, TextChangedEventArgs e)
