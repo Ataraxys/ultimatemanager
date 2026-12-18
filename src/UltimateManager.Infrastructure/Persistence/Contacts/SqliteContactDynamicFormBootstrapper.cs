@@ -53,8 +53,8 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
                 connection.Insert(meetingsBlock);
 
                 connection.Insert(CreateField(systemTemplate.Id, contactBlock.Id, "Adresse", FieldType.Address, 0));
-                connection.Insert(CreateField(contactBlock.Id, "Téléphone", FieldType.Phone, 1));
-                connection.Insert(CreateField(contactBlock.Id, "Email", FieldType.Email, 2));
+                connection.Insert(CreateField(systemTemplate.Id, contactBlock.Id, "Téléphone", FieldType.Phone, 1));
+                connection.Insert(CreateField(systemTemplate.Id, contactBlock.Id, "Email", FieldType.Email, 2));
                 connection.Insert(CreateField(systemTemplate.Id, notesBlock.Id, "Commentaire", FieldType.Comment, 0));
                 connection.Insert(CreateField(systemTemplate.Id, meetingsBlock.Id, "Agenda", FieldType.Meetings, 0));
             }
