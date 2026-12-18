@@ -31,6 +31,9 @@ public partial class ToolsPage : ContentPage
 
         switch (border.AutomationId)
         {
+            case "appearance":
+                await Shell.Current.GoToAsync("AppearancePage");
+                break;
             case "phone-import":
                 await Shell.Current.GoToAsync("ContactImportPage");
                 break;

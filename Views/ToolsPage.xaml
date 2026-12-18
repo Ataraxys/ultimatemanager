@@ -7,6 +7,13 @@
    <VerticalStackLayout Spacing="6"><Label Text="ESPACE DE GESTION" Style="{StaticResource Eyebrow}"/><Label Text="Outils &amp; données" Style="{StaticResource PageTitle}"/><Label Text="Les réglages et opérations ponctuelles de votre répertoire sont regroupés ici." Style="{StaticResource MutedText}"/></VerticalStackLayout>
 
    <VerticalStackLayout Spacing="10">
+    <Label Text="PERSONNALISATION" Style="{StaticResource Eyebrow}"/>
+    <Border Style="{StaticResource CardBorder}" Padding="15" AutomationId="appearance"><Border.GestureRecognizers><TapGestureRecognizer Tapped="OnToolTapped"/></Border.GestureRecognizers>
+     <Grid ColumnDefinitions="46,*,Auto" ColumnSpacing="13"><Border WidthRequest="44" HeightRequest="44" BackgroundColor="{DynamicResource AccentSoft}" StrokeThickness="0" StrokeShape="RoundRectangle 15"><Label Text="◐" FontSize="22" TextColor="{DynamicResource Accent}" HorizontalOptions="Center" VerticalOptions="Center"/></Border><VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center"><Label Text="Apparence" FontFamily="OpenSansSemibold" FontSize="15"/><Label Text="Choisir l’univers visuel de l’application." Style="{StaticResource MutedText}"/></VerticalStackLayout><Label Grid.Column="2" Text="›" FontSize="26" TextColor="{DynamicResource Gray400}" VerticalOptions="Center"/></Grid>
+    </Border>
+   </VerticalStackLayout>
+
+   <VerticalStackLayout Spacing="10">
     <Label Text="CONTACTS ET MODÈLES" Style="{StaticResource Eyebrow}"/>
     <Border Style="{StaticResource CardBorder}" Padding="15" AutomationId="phone-import"><Border.GestureRecognizers><TapGestureRecognizer Tapped="OnToolTapped"/></Border.GestureRecognizers>
      <Grid ColumnDefinitions="46,*,Auto" ColumnSpacing="13"><Border WidthRequest="44" HeightRequest="44" BackgroundColor="{StaticResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 15"><Label Text="↓" FontSize="23" TextColor="{StaticResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/></Border><VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center"><Label Text="Importer du téléphone" FontFamily="OpenSansSemibold" FontSize="15"/><Label Text="Ajouter des contacts depuis le carnet d’adresses." Style="{StaticResource MutedText}"/></VerticalStackLayout><Label Grid.Column="2" Text="›" FontSize="26" TextColor="{StaticResource Gray400}" VerticalOptions="Center"/></Grid>
