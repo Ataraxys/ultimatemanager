@@ -54,9 +54,16 @@ public sealed class SqliteContactTemplateProvisioningRepository : IContactTempla
                     .Where(block => block.TemplateId == sourceTemplateId)
                     .Select(block => block.Id)
                     .ToHashSet();
+                var sourceFieldIds = connection.Table<FieldDefinitionRow>()
+                    .Where(field => field.TemplateId == sourceTemplateId)
+                    .Select(field => field.Id)
+                    .ToHashSet();
+                var standaloneFields = source?.StandaloneFields ?? [];
                 if (source is null ||
                     source.Blocks.Any(block => block.SourceId == Guid.Empty || !sourceBlockIds.Contains(block.SourceId)) ||
-                    source.Blocks.Select(block => block.SourceId).Distinct().Count() != source.Blocks.Count)
+                    source.Blocks.Select(block => block.SourceId).Distinct().Count() != source.Blocks.Count ||
+                    standaloneFields.Any(field => field.SourceId == Guid.Empty || !sourceFieldIds.Contains(field.SourceId)) ||
+                    standaloneFields.Select(field => field.SourceId).Distinct().Count() != standaloneFields.Count)
                     throw new InvalidOperationException("La définition du template source est invalide.");
             }
 
