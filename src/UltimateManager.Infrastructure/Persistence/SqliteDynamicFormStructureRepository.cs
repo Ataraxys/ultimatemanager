@@ -47,42 +47,6 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
         return new DynamicFormStructureBlock(block.Id, block.TemplateId, block.Name, block.DisplayOrder);
     }
 
-    public async Task<DynamicFormTemplatePage> AddPageAsync(
-        Guid templateId, string title, CancellationToken cancellationToken = default)
-    {
-        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
-        if (string.IsNullOrWhiteSpace(title))
-            throw new ArgumentException("Le nom de la page est requis.", nameof(title));
-        var workspaceId = _workspaceContext.WorkspaceId;
-        DynamicFormTemplatePage? created = null;
-
-        await _database.ExecuteTransactionAsync(transaction =>
-        {
-            var template = transaction.Find<EntityTemplateRow>(templateId);
-            EnsureEditableTemplate(template, workspaceId);
-            DynamicFormTemplatePageLayout layout;
-            try
-            {
-                layout = JsonSerializer.Deserialize<DynamicFormTemplatePageLayout>(template!.PageLayoutJson)
-                    ?? new DynamicFormTemplatePageLayout([]);
-            }
-            catch (JsonException)
-            {
-                throw new InvalidDataException("La composition des pages du modèle est invalide.");
-            }
-
-            var pages = layout.Pages.OrderBy(page => page.DisplayOrder).ToList();
-            var page = new DynamicFormTemplatePage(Guid.NewGuid(), title.Trim(), pages.Count, []);
-            pages.Add(page);
-            template.PageLayoutJson = JsonSerializer.Serialize(new DynamicFormTemplatePageLayout(pages));
-            template.UpdatedAt = DateTime.UtcNow;
-            transaction.Update(template);
-            created = page;
-        }, cancellationToken);
-
-        return created ?? throw new InvalidOperationException("La page n’a pas pu être créée.");
-    }
-
     public async Task<DynamicFormStructureField> AddFieldAsync(Guid blockId, string label, FieldType fieldType, CancellationToken cancellationToken = default)
     {
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
