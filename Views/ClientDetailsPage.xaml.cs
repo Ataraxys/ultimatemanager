@@ -75,6 +75,12 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         }
     }
 
+    private void OnPageSelected(object? sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: UltimateManager.Application.Abstractions.DynamicFormTemplatePage page })
+            _viewModel.SelectPage(page.Id);
+    }
+
     private async void OnEditClicked(object? sender, EventArgs e)
     {
         _reloadOnAppearing = true;
