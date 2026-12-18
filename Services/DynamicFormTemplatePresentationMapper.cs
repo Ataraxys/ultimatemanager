@@ -27,6 +27,7 @@ internal static class DynamicFormTemplatePresentationMapper
                 CreatedAt = source.CreatedAt,
                 UpdatedAt = source.UpdatedAt
             },
+            Pages = source.Pages?.ToList() ?? [],
             Blocks = source.Blocks.Select(block => new BlockDefinitionModel
             {
                 Block = new BlockDefinition
