@@ -57,7 +57,7 @@ public sealed class ClientDynamicRecordViewModel(
                 .ToHashSet();
 
             var blocks = Blocks.Where(block => visibleBlockIds.Contains(block.BlockDefinitionId)).ToList();
-            var standalone = StandaloneFields.Where(field => visibleFieldIds.Contains(field.Id)).ToList();
+            var standalone = StandaloneFields.Where(item => visibleFieldIds.Contains(item.Id)).ToList();
             if (standalone.Count > 0)
                 blocks.Add(new DynamicRecordBlockItem(Guid.Empty, "Champs autonomes", standalone));
             return blocks;
