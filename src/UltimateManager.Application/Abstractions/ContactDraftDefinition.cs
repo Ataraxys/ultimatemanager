@@ -17,7 +17,9 @@ public sealed record ContactDraftBlock(
 
 public sealed record ContactDraftDefinition(
     string EntityType,
-    IReadOnlyList<ContactDraftBlock> Blocks);
+    IReadOnlyList<ContactDraftBlock> Blocks,
+    IReadOnlyList<ContactDraftField>? StandaloneFields = null,
+    IReadOnlyList<DynamicFormTemplatePage>? Pages = null);
 
 /// <summary>
 /// Atomically creates a Contact and its private dynamic-form template, record and initial values.
