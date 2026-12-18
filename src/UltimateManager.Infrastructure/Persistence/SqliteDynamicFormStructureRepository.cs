@@ -168,16 +168,19 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
         {
             var field = transaction.Find<FieldDefinitionRow>(fieldId)
                 ?? throw new InvalidOperationException("Le champ demandé n’existe pas dans cet espace de travail.");
-            var block = GetEditableBlock(transaction, field.BlockDefinitionId, workspaceId);
-            EnsureTemplateHasAtMostOneRecord(transaction, block.TemplateId, workspaceId);
+            var template = transaction.Find<EntityTemplateRow>(field.TemplateId);
+            EnsureEditableTemplate(template, workspaceId);
+            EnsureTemplateHasAtMostOneRecord(transaction, field.TemplateId, workspaceId);
             EnsureNoForeignWorkspaceReferencesToField(transaction, field.Id, workspaceId);
             transaction.Execute(
                 "DELETE FROM FieldValues WHERE FieldDefinitionId = ? " +
                 "AND EntityRecordId IN (SELECT Id FROM EntityRecords WHERE TemplateId = ? AND WorkspaceId = ?)",
-                field.Id, block.TemplateId, workspaceId);
+                field.Id, field.TemplateId, workspaceId);
             transaction.Delete(field);
-            NormalizeFieldOrder(transaction, block.Id);
-            TouchTemplate(transaction, block.TemplateId, workspaceId);
+            if (field.BlockDefinitionId is Guid blockId)
+                NormalizeFieldOrder(transaction, blockId);
+            RemoveFieldFromPageLayout(transaction, field.TemplateId, field.Id);
+            TouchTemplate(transaction, field.TemplateId, workspaceId);
         }, cancellationToken);
     }
 
@@ -394,6 +397,22 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
         template.PageLayoutJson = JsonSerializer.Serialize(new DynamicFormTemplatePageLayout(
             updatedPages.Select((page, index) => page with { DisplayOrder = index }).ToArray()));
         template.UpdatedAt = DateTime.UtcNow;
+        transaction.Update(template);
+    }
+
+    private static void RemoveFieldFromPageLayout(SQLiteConnection transaction, Guid templateId, Guid fieldId)
+    {
+        var template = transaction.Find<EntityTemplateRow>(templateId);
+        if (template is null)
+            return;
+        var layout = JsonSerializer.Deserialize<DynamicFormTemplatePageLayout>(template.PageLayoutJson);
+        if (layout is null)
+            return;
+        template.PageLayoutJson = JsonSerializer.Serialize(new DynamicFormTemplatePageLayout(
+            layout.Pages.Select(page => page with
+            {
+                Items = page.Items.Where(item => item.FieldId != fieldId).ToArray()
+            }).ToArray()));
         transaction.Update(template);
     }
 
