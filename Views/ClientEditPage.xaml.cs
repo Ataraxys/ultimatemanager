@@ -132,7 +132,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnDeleteBlockClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: DynamicRecordBlockItem block } ||
+        if (sender is not Button { BindingContext: DynamicRecordBlockItem block } || block.IsStandaloneGroup ||
             !await DisplayAlertAsync("Supprimer le bloc", $"Supprimer « {block.Name} » ?", "Supprimer", "Annuler"))
         {
             return;
@@ -171,7 +171,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async Task MoveBlockAsync(object? sender, int offset)
     {
-        if (sender is Button { BindingContext: DynamicRecordBlockItem block })
+        if (sender is Button { BindingContext: DynamicRecordBlockItem block } && !block.IsStandaloneGroup)
         {
             await _viewModel.MoveBlockAsync(block, offset);
         }
@@ -207,7 +207,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnAddFieldClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: DynamicRecordBlockItem block })
+        if (sender is not Button { BindingContext: DynamicRecordBlockItem block } || block.IsStandaloneGroup)
         {
             return;
         }
