@@ -350,8 +350,10 @@ public sealed class ClientDynamicRecordViewModel(
                         return new DynamicRecordFieldItem(field, savedValue, _serializer)
                         {
                             IsEditing = true
-                        };
-                    }));
+                        }))
+                {
+                    IsUnlocked = true
+                };
                 Blocks.Add(blockItem);
                 foreach (var field in blockItem.Fields)
                 {
