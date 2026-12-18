@@ -188,12 +188,24 @@ public sealed class ClientDynamicRecordViewModel(
     public async Task LoadAsync(EntityRecordModel record, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(record);
+        var template = await _formService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
+        await LoadAsync(record, template, cancellationToken);
+    }
+
+    public async Task LoadAsync(
+        EntityRecordModel record,
+        TemplateDefinition template,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        ArgumentNullException.ThrowIfNull(template);
+        if (record.Record.TemplateId != template.Template.Id)
+            throw new InvalidOperationException("Le modèle fourni ne correspond pas à la fiche.");
         IsBusy = true;
         OnPropertyChanged(nameof(IsBusy));
         try
         {
-            var template = await _formService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
-                ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
             _recordId = record.Record.Id;
             _externalEntityId = record.Record.ExternalEntityId;
             _isDraft = false;
