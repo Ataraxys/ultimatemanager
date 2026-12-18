@@ -48,6 +48,7 @@ public sealed class SqliteContactDraftRepository : IContactDraftRepository
         var templateId = Guid.NewGuid();
         var recordId = Guid.NewGuid();
         var clonedFieldIds = new Dictionary<Guid, Guid>();
+        var clonedBlockIds = new Dictionary<Guid, Guid>();
 
         await _database.ExecuteTransactionAsync(connection =>
         {
@@ -78,7 +79,7 @@ public sealed class SqliteContactDraftRepository : IContactDraftRepository
             var entityType = string.IsNullOrWhiteSpace(draft.EntityType) ? "Client" : draft.EntityType.Trim();
             if (!string.Equals(entityType, "Client", StringComparison.Ordinal))
                 throw new InvalidOperationException("Un brouillon de contact doit utiliser une structure de type Client.");
-            connection.Insert(new EntityTemplateRow
+            var templateRow = new EntityTemplateRow
             {
                 Id = templateId,
                 WorkspaceId = workspaceId,
@@ -87,11 +88,10 @@ public sealed class SqliteContactDraftRepository : IContactDraftRepository
                 IsReusable = false,
                 Name = $"Fiche de {contact.Id:N}",
                 EntityType = entityType,
-                PageLayoutJson = JsonSerializer.Serialize(new DynamicFormTemplatePageLayout(
-                    draft.Pages is { Count: > 0 } ? draft.Pages.ToList() : [new DynamicFormTemplatePage(Guid.NewGuid(), "Général", 0, [])])),
                 CreatedAt = now,
                 UpdatedAt = now
-            });
+            };
+            connection.Insert(templateRow);
             connection.Insert(new EntityRecordRow
             {
                 Id = recordId,
@@ -107,6 +107,7 @@ public sealed class SqliteContactDraftRepository : IContactDraftRepository
             {
                 var blockId = Guid.NewGuid();
                 var blockName = (draftBlock.Name ?? string.Empty).Trim();
+                clonedBlockIds.Add(draftBlock.SourceId, blockId);
                 connection.Insert(new BlockDefinitionRow
                 {
                     Id = blockId,
@@ -155,6 +156,31 @@ public sealed class SqliteContactDraftRepository : IContactDraftRepository
                 });
                 clonedFieldIds.Add(sourceField.SourceId, fieldId);
             }
+
+            var sourcePages = draft.Pages is { Count: > 0 }
+                ? draft.Pages
+                : [new DynamicFormTemplatePage(Guid.NewGuid(), "Général", 0,
+                    clonedBlockIds.Keys.Select((id, index) => new DynamicFormTemplatePageItem("Block", id, null, index))
+                        .Concat(standaloneFields.Select((field, index) =>
+                            new DynamicFormTemplatePageItem("Field", null, field.SourceId, clonedBlockIds.Count + index)))
+                        .ToArray())];
+            var clonedPages = sourcePages.OrderBy(page => page.DisplayOrder).Select((page, pageOrder) =>
+                new DynamicFormTemplatePage(
+                    Guid.NewGuid(),
+                    page.Title,
+                    pageOrder,
+                    page.Items.Select(item =>
+                    {
+                        var blockId = item.BlockId is Guid sourceBlockId && clonedBlockIds.TryGetValue(sourceBlockId, out var mappedBlockId)
+                            ? mappedBlockId : (Guid?)null;
+                        var fieldId = item.FieldId is Guid sourceFieldId && clonedFieldIds.TryGetValue(sourceFieldId, out var mappedFieldId)
+                            ? mappedFieldId : (Guid?)null;
+                        return item with { BlockId = blockId, FieldId = fieldId };
+                    })
+                    .Where(item => item.BlockId is not null || item.FieldId is not null)
+                    .ToArray())).ToArray();
+            templateRow.PageLayoutJson = JsonSerializer.Serialize(new DynamicFormTemplatePageLayout(clonedPages));
+            connection.Update(templateRow);
 
             foreach (var (sourceFieldId, valueJson) in fieldValues)
             {
