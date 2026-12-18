@@ -350,7 +350,8 @@ public sealed class ClientDynamicRecordViewModel(
                         return new DynamicRecordFieldItem(field, savedValue, _serializer)
                         {
                             IsEditing = true
-                        }))
+                        };
+                    }))
                 {
                     IsUnlocked = true
                 };
