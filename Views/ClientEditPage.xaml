@@ -140,44 +140,44 @@
                                                         IsReadOnly="{Binding IsValueReadOnly}" />
                                                 <CheckBox IsVisible="{Binding IsCheckbox}" IsChecked="{Binding BooleanValue}" IsEnabled="{Binding IsEditing}" HorizontalOptions="Start" />
                                                 <HorizontalStackLayout IsVisible="{Binding IsDate}" Spacing="8">
-                                                    <CheckBox IsChecked="{Binding IsDateSet}" />
+                                                    <CheckBox IsChecked="{Binding IsDateSet}" IsEnabled="{Binding IsEditing}" />
                                                     <Label Text="Date renseignée" VerticalOptions="Center" />
-                                                    <DatePicker Date="{Binding DateValue}" IsVisible="{Binding IsDateSet}" />
+                                                    <DatePicker Date="{Binding DateValue}" IsVisible="{Binding IsDateSet}" IsEnabled="{Binding IsEditing}" />
                                                 </HorizontalStackLayout>
                                                 <Picker IsVisible="{Binding IsDropdown}" ItemsSource="{Binding Options}" SelectedItem="{Binding DropdownValue, Mode=TwoWay}" />
                                                 <Grid IsVisible="{Binding IsPhone}" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                                                    <Entry Text="{Binding CountryCode}" Keyboard="Telephone" Placeholder="+33" WidthRequest="80" />
-                                                    <Entry Grid.Column="1" Text="{Binding PhoneNumber}" Keyboard="Telephone" Placeholder="Téléphone" />
+                                                    <Entry Text="{Binding CountryCode}" Keyboard="Telephone" Placeholder="+33" WidthRequest="80" IsEnabled="{Binding IsEditing}" />
+                                                    <Entry Grid.Column="1" Text="{Binding PhoneNumber}" Keyboard="Telephone" Placeholder="Téléphone" IsEnabled="{Binding IsEditing}" />
                                                     <Button Grid.Column="2" Text="Appeler" Clicked="OnCallDynamicFieldClicked" IsVisible="{Binding HasPhoneValue}" Padding="8,3" />
                                                 </Grid>
                                                 <HorizontalStackLayout IsVisible="{Binding IsPhone}" Spacing="8">
-                                                    <CheckBox IsChecked="{Binding IsPrimaryPhone}" />
+                                                    <CheckBox IsChecked="{Binding IsPrimaryPhone}" IsEnabled="{Binding IsEditing}" />
                                                     <Label Text="Téléphone principal" VerticalOptions="Center" />
                                                 </HorizontalStackLayout>
                                                 <VerticalStackLayout IsVisible="{Binding IsAddress}" Spacing="6">
-                                                    <Entry Text="{Binding Address}" Placeholder="Adresse" />
+                                                    <Entry Text="{Binding Address}" Placeholder="Adresse" IsReadOnly="{Binding IsValueReadOnly}" />
                                                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                                        <Entry Text="{Binding Latitude}" Placeholder="Latitude" Keyboard="Numeric" />
-                                                        <Entry Grid.Column="1" Text="{Binding Longitude}" Placeholder="Longitude" Keyboard="Numeric" />
+                                                        <Entry Text="{Binding Latitude}" Placeholder="Latitude" Keyboard="Numeric" IsReadOnly="{Binding IsValueReadOnly}" />
+                                                        <Entry Grid.Column="1" Text="{Binding Longitude}" Placeholder="Longitude" Keyboard="Numeric" IsReadOnly="{Binding IsValueReadOnly}" />
                                                     </Grid>
                                                     <HorizontalStackLayout Spacing="8">
-                                                        <Button Text="Choisir sur la carte" Clicked="OnPickLocationClicked" Padding="10,4" />
+                                                        <Button Text="Choisir sur la carte" Clicked="OnPickLocationClicked" Padding="10,4" IsEnabled="{Binding IsEditing}" />
                                                         <Button Text="Ouvrir dans Google Maps" Clicked="OnOpenMapClicked" Padding="10,4" />
                                                     </HorizontalStackLayout>
                                                 </VerticalStackLayout>
                                                 <VerticalStackLayout IsVisible="{Binding IsGeoPoint}" Spacing="6">
                                                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                                        <Entry Text="{Binding Latitude}" Placeholder="Latitude" Keyboard="Numeric" />
-                                                        <Entry Grid.Column="1" Text="{Binding Longitude}" Placeholder="Longitude" Keyboard="Numeric" />
+                                                        <Entry Text="{Binding Latitude}" Placeholder="Latitude" Keyboard="Numeric" IsReadOnly="{Binding IsValueReadOnly}" />
+                                                        <Entry Grid.Column="1" Text="{Binding Longitude}" Placeholder="Longitude" Keyboard="Numeric" IsReadOnly="{Binding IsValueReadOnly}" />
                                                     </Grid>
                                                     <HorizontalStackLayout Spacing="8">
-                                                        <Button Text="Choisir sur la carte" Clicked="OnPickLocationClicked" Padding="10,4" />
+                                                        <Button Text="Choisir sur la carte" Clicked="OnPickLocationClicked" Padding="10,4" IsEnabled="{Binding IsEditing}" />
                                                         <Button Text="Ouvrir dans Google Maps" Clicked="OnOpenMapClicked" Padding="10,4" />
                                                     </HorizontalStackLayout>
                                                 </VerticalStackLayout>
                                                 <Grid IsVisible="{Binding IsDocument}" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                                                     <Entry Text="{Binding DisplayValue}" IsReadOnly="True" Placeholder="Aucun document" />
-                                                    <Button Grid.Column="1" Text="Choisir" Clicked="OnPickDocumentClicked" />
+                                                    <Button Grid.Column="1" Text="Choisir" Clicked="OnPickDocumentClicked" IsEnabled="{Binding IsEditing}" />
                                                     <Button Grid.Column="2" Text="Ouvrir" Clicked="OnOpenDocumentClicked" IsVisible="{Binding HasDocumentValue}" />
                                                 </Grid>
                                                 <VerticalStackLayout IsVisible="{Binding IsMeetings}" Spacing="8">
