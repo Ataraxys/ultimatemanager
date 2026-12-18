@@ -329,11 +329,31 @@ public sealed class TemplateFieldEditorItem : ObservableObject
             if (SetProperty(Model.FieldType, value, Model, (item, type) => item.FieldType = type))
             {
                 OnPropertyChanged(nameof(IsDropdown));
+                OnPropertyChanged(nameof(FieldTypeLabel));
             }
         }
     }
 
     public bool IsDropdown => FieldType == FieldType.Dropdown;
+
+    public string FieldTypeLabel => FieldType switch
+    {
+        FieldType.ShortText => "Texte court",
+        FieldType.LongText => "Texte long",
+        FieldType.Number => "Nombre",
+        FieldType.Date => "Date",
+        FieldType.Phone => "Téléphone",
+        FieldType.Address => "Adresse",
+        FieldType.GeoPoint => "Coordonnées GPS",
+        FieldType.Email => "Email",
+        FieldType.Url => "Lien web",
+        FieldType.Checkbox => "Case à cocher",
+        FieldType.Dropdown => "Liste déroulante",
+        FieldType.Comment => "Commentaire",
+        FieldType.Document => "Document",
+        FieldType.Meetings => "Rendez-vous",
+        _ => "Champ"
+    };
 
     public string OptionsText
     {
