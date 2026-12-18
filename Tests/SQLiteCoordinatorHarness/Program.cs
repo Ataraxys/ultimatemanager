@@ -1774,6 +1774,15 @@ static async Task TestExistingClientDynamicRecordLoadsAndSavesAsync()
     formService.TemplateDefinitions.Add(template);
     var blockDefinition = template.Blocks.Single();
     var fieldDefinition = blockDefinition.Fields.Single();
+    var standaloneDefinition = new FieldDefinition
+    {
+        Id = Guid.NewGuid(),
+        BlockDefinitionId = Guid.Empty,
+        Label = "Site internet",
+        FieldType = FieldType.Url,
+        DisplayOrder = 0
+    };
+    template.StandaloneFields.Add(standaloneDefinition);
     var client = CreateClient("Client", "Existant");
     var recordId = Guid.NewGuid();
     var record = new EntityRecordModel
@@ -1784,6 +1793,20 @@ static async Task TestExistingClientDynamicRecordLoadsAndSavesAsync()
             TemplateId = template.Template.Id,
             ExternalEntityId = client.Id
         },
+        StandaloneFields =
+        [
+            new StandaloneFieldValueModel
+            {
+                Definition = standaloneDefinition,
+                Value = new FieldValue
+                {
+                    Id = Guid.NewGuid(),
+                    EntityRecordId = recordId,
+                    FieldDefinitionId = standaloneDefinition.Id,
+                    ValueJson = "\"https://initial.example\""
+                }
+            }
+        ],
         Blocks =
         [
             new BlockInstanceModel
@@ -1828,12 +1851,16 @@ static async Task TestExistingClientDynamicRecordLoadsAndSavesAsync()
     Assert(formService.GetOrCreateCalls == 0,
         "Le chargement d’une fiche existante ne doit pas refaire une sélection get-or-create.");
     editRecordViewModel.Blocks.Single().Fields.Single().Value = "modifiée depuis l’édition";
+    editRecordViewModel.StandaloneFields.Single().Value = "https://updated.example";
     Assert(await editViewModel.SaveDynamicAsync(), "La fiche existante n’a pas pu être sauvegardée depuis l’édition.");
     Assert(formService.LastSavedRecordId == recordId,
         "L’édition doit sauvegarder le record déjà sélectionné.");
     var savedValueJson = formService.LastSavedFieldValues?.GetValueOrDefault(fieldDefinition.Id);
     Assert(savedValueJson is not null && new DynamicFieldValueSerializer().DeserializeTextValue(savedValueJson) == "modifiée depuis l’édition",
         "La valeur modifiée n’a pas été transmise au stockage.");
+    var savedStandaloneJson = formService.LastSavedFieldValues?.GetValueOrDefault(standaloneDefinition.Id);
+    Assert(savedStandaloneJson is not null && new DynamicFieldValueSerializer().DeserializeTextValue(savedStandaloneJson) == "https://updated.example",
+        "La valeur du champ autonome n’a pas été incluse dans la sauvegarde de la fiche.");
 }
 
 static async Task TestClientDetailsMapLocationSavesToClientAsync()
