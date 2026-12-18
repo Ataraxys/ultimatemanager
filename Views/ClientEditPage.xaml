@@ -235,6 +235,10 @@
                                IsVisible="{Binding IsBusy}"
                                Color="{StaticResource Primary}"
                                HorizontalOptions="Center" />
+            <Label Text="{Binding AutoSaveStatus}"
+                   FontSize="11"
+                   TextColor="{StaticResource Gray500}"
+                   HorizontalOptions="End" />
 
             <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                 <Button Text="Annuler"
