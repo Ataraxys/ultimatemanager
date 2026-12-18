@@ -129,6 +129,78 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
         return created ?? throw new InvalidOperationException("Le champ autonome n’a pas pu être créé.");
     }
 
+    public async Task UpdatePageLayoutAsync(
+        Guid templateId,
+        IReadOnlyList<DynamicFormTemplatePage> pages,
+        CancellationToken cancellationToken = default)
+    {
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        ArgumentNullException.ThrowIfNull(pages);
+        if (pages.Count == 0)
+            throw new InvalidOperationException("Un modèle doit conserver au moins une page.");
+        if (pages.Any(page => page.Id == Guid.Empty || string.IsNullOrWhiteSpace(page.Title)) ||
+            pages.Select(page => page.Id).Distinct().Count() != pages.Count)
+            throw new InvalidOperationException("Les pages doivent avoir des identifiants uniques et un titre.");
+
+        var workspaceId = _workspaceContext.WorkspaceId;
+        await _database.ExecuteTransactionAsync(transaction =>
+        {
+            var template = transaction.Find<EntityTemplateRow>(templateId);
+            EnsureEditableTemplate(template, workspaceId);
+
+            var blockIds = transaction.Table<BlockDefinitionRow>()
+                .Where(block => block.TemplateId == templateId)
+                .Select(block => block.Id)
+                .ToHashSet();
+            var fieldIds = transaction.Table<FieldDefinitionRow>()
+                .Where(field => field.TemplateId == templateId)
+                .Select(field => field.Id)
+                .ToHashSet();
+            var assignedBlocks = new HashSet<Guid>();
+            var assignedFields = new HashSet<Guid>();
+            var normalizedPages = new List<DynamicFormTemplatePage>(pages.Count);
+
+            foreach (var page in pages.OrderBy(item => item.DisplayOrder))
+            {
+                var normalizedItems = new List<DynamicFormTemplatePageItem>();
+                foreach (var item in page.Items.OrderBy(item => item.DisplayOrder))
+                {
+                    if (string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) &&
+                        item.BlockId is Guid blockId && item.FieldId is null &&
+                        blockIds.Contains(blockId) && assignedBlocks.Add(blockId))
+                    {
+                        normalizedItems.Add(item with { Type = "Block", DisplayOrder = normalizedItems.Count });
+                    }
+                    else if (string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) &&
+                             item.FieldId is Guid fieldId && item.BlockId is null &&
+                             fieldIds.Contains(fieldId) && assignedFields.Add(fieldId))
+                    {
+                        normalizedItems.Add(item with { Type = "Field", DisplayOrder = normalizedItems.Count });
+                    }
+                    else
+                    {
+                        throw new InvalidOperationException("La composition contient une référence invalide ou dupliquée.");
+                    }
+                }
+
+                normalizedPages.Add(page with
+                {
+                    Title = page.Title.Trim(),
+                    DisplayOrder = normalizedPages.Count,
+                    Items = normalizedItems
+                });
+            }
+
+            if (assignedBlocks.Count != blockIds.Count || assignedFields.Count != fieldIds.Count)
+                throw new InvalidOperationException("Chaque bloc et chaque champ doit être placé sur une page.");
+
+            template!.PageLayoutJson = JsonSerializer.Serialize(
+                new DynamicFormTemplatePageLayout(normalizedPages));
+            template.UpdatedAt = DateTime.UtcNow;
+            transaction.Update(template);
+        }, cancellationToken);
+    }
+
     public async Task UpdateBlockAsync(Guid blockId, string name, int displayOrder, CancellationToken cancellationToken = default)
     {
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
