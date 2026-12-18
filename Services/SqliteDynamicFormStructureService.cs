@@ -35,6 +35,13 @@ internal sealed class SqliteDynamicFormStructureService
         };
     }
 
+    internal async Task<UltimateManager.Application.Abstractions.DynamicFormTemplatePage> AddPageAsync(
+        Guid templateId, string title, CancellationToken cancellationToken = default)
+    {
+        await _ensureInitialized(cancellationToken);
+        return await _structureRepository.AddPageAsync(templateId, title, cancellationToken);
+    }
+
     internal async Task<FieldDefinition> AddFieldAsync(Guid blockId, string label, FieldType fieldType, CancellationToken cancellationToken = default)
     {
         await _ensureInitialized(cancellationToken);
