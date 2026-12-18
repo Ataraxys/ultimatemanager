@@ -3,6 +3,7 @@ using UltimateManager.Domain.Enums;
 namespace UltimateManager.Application.Abstractions;
 
 public sealed record ReusableContactTemplateField(
+    Guid SourceId,
     string Label,
     FieldType FieldType,
     int DisplayOrder,
@@ -16,7 +17,9 @@ public sealed record ReusableContactTemplateBlock(
 
 public sealed record ReusableContactTemplateDefinition(
     string EntityType,
-    IReadOnlyList<ReusableContactTemplateBlock> Blocks);
+    IReadOnlyList<ReusableContactTemplateBlock> Blocks,
+    IReadOnlyList<ReusableContactTemplateField>? StandaloneFields = null,
+    IReadOnlyList<DynamicFormTemplatePage>? Pages = null);
 
 /// <summary>Persists a reusable copy of a private Contact template.</summary>
 public interface IContactTemplateRepository
