@@ -143,6 +143,16 @@ public partial class ClientDetailsViewModel(
         return Task.CompletedTask;
     }
 
+    public Task BeginFieldEditingAsync(DynamicRecordFieldItem field)
+    {
+        if (CurrentClient is null || IsEditing)
+            return Task.CompletedTask;
+
+        _dynamicRecordViewModel.BeginEditing(field);
+        IsEditing = true;
+        return Task.CompletedTask;
+    }
+
     public Task BeginContentEditingAsync() => BeginEditingAsync();
 
     public async Task<Guid> GetTemplateIdAsync(CancellationToken cancellationToken = default)
