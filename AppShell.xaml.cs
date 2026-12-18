@@ -1,4 +1,4 @@
-using UltimateManager.Views;
+﻿using UltimateManager.Views;
 using Microsoft.Extensions.DependencyInjection;
 using UltimateManager.Services;
 
@@ -13,8 +13,6 @@ namespace UltimateManager
         {
             InitializeComponent();
             Services = services;
-            FlyoutBehavior = FlyoutBehavior.Flyout;
-
             if (!_routesRegistered)
             {
                 Routing.RegisterRoute("MeetingEditorPage", typeof(MeetingEditorPage));
@@ -27,37 +25,17 @@ namespace UltimateManager
                 Routing.RegisterRoute("TemplateEditorPage", typeof(TemplateEditorPage));
                 _routesRegistered = true;
             }
-
-            // Keep the original compact hamburger navigation: the user opens
-            // the menu from the top-left corner to switch between main sections.
-            Items.Add(new FlyoutItem
+            Items.Add(new ShellContent
             {
                 Title = "Contacts",
-                Route = "Contacts",
-                Items =
-                {
-                    new ShellContent
-                    {
-                        Title = "Contacts",
-                        Route = "ClientsPage",
-                        Content = clientsPage
-                    }
-                }
+                Route = "ClientsPage",
+                Content = clientsPage
             });
-
-            Items.Add(new FlyoutItem
+            Items.Add(new ShellContent
             {
                 Title = "Agenda",
-                Route = "Agenda",
-                Items =
-                {
-                    new ShellContent
-                    {
-                        Title = "Agenda",
-                        Route = "AgendaPage",
-                        Content = agendaPage
-                    }
-                }
+                Route = "AgendaPage",
+                Content = agendaPage
             });
         }
     }
