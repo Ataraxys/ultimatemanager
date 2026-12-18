@@ -29,6 +29,10 @@ public sealed class ClientDynamicRecordViewModel(
 
     public ObservableCollection<DynamicRecordBlockItem> Blocks { get; } = [];
 
+    public ObservableCollection<DynamicRecordFieldItem> StandaloneFields { get; } = [];
+
+    private IEnumerable<DynamicRecordFieldItem> AllFields => AllFields.Concat(StandaloneFields);
+
     public string TemplateName { get; private set; } = string.Empty;
 
     public Guid TemplateId => _templateId;
@@ -39,8 +43,7 @@ public sealed class ClientDynamicRecordViewModel(
 
     public bool IsBusy { get; private set; }
 
-    public IReadOnlyDictionary<Guid, string> CaptureFieldValues() => Blocks
-        .SelectMany(block => block.Fields)
+    public IReadOnlyDictionary<Guid, string> CaptureFieldValues() => AllFields
         .Where(field => !field.IsMeetings)
         .ToDictionary(field => field.Id, field => field.SerializeValue());
 
@@ -84,6 +87,7 @@ public sealed class ClientDynamicRecordViewModel(
             TemplateName = template.Template.Name;
             OnPropertyChanged(nameof(TemplateName));
             Blocks.Clear();
+            StandaloneFields.Clear();
             _initialFieldValues.Clear();
             foreach (var block in template.Blocks)
             {
@@ -114,6 +118,15 @@ public sealed class ClientDynamicRecordViewModel(
                     field.IsEditing = false;
                     _initialFieldValues[field.Id] = field.SerializeValue();
                 }
+            }
+
+            foreach (var standalone in record.StandaloneFields)
+            {
+                var field = new DynamicRecordFieldItem(
+                    standalone.Definition, standalone.Value, _serializer);
+                field.IsEditing = false;
+                StandaloneFields.Add(field);
+                _initialFieldValues[field.Id] = field.SerializeValue();
             }
 
             await RefreshMeetingsAsync(record.Record.ExternalEntityId, cancellationToken);
@@ -160,8 +173,10 @@ public sealed class ClientDynamicRecordViewModel(
             TemplateName = template.Template.Name;
             OnPropertyChanged(nameof(TemplateName));
             Blocks.Clear();
+            StandaloneFields.Clear();
             _initialFieldValues.Clear();
             var fieldKeysById = template.Blocks.SelectMany(block => block.Fields)
+                .Concat(template.StandaloneFields)
                 .Select(field => (Field: field, Key: GetDraftFieldKey(field.FieldType, field.Label)))
                 .Where(item => item.Key.Label.Length > 0)
                 .GroupBy(item => item.Key)
@@ -187,6 +202,17 @@ public sealed class ClientDynamicRecordViewModel(
                 {
                     _initialFieldValues[field.Id] = field.SerializeValue();
                 }
+            }
+
+            foreach (var definition in template.StandaloneFields.OrderBy(field => field.DisplayOrder))
+            {
+                var savedValue = fieldKeysById.TryGetValue(definition.Id, out var key) &&
+                                 _draftValuesByField.TryGetValue(key, out var valueJson)
+                    ? new FieldValue { ValueJson = valueJson }
+                    : null;
+                var field = new DynamicRecordFieldItem(definition, savedValue, _serializer);
+                StandaloneFields.Add(field);
+                _initialFieldValues[field.Id] = field.SerializeValue();
             }
         }
         finally
@@ -223,12 +249,21 @@ public sealed class ClientDynamicRecordViewModel(
                     DisplayOrder = fieldOrder,
                     OptionsJson = field.Definition.OptionsJson
                 }).ToList()
+            }).ToList(),
+            StandaloneFields = StandaloneFields.Select((field, index) => new FieldDefinition
+            {
+                Id = field.Id,
+                BlockDefinitionId = Guid.Empty,
+                Label = field.Label,
+                FieldType = field.FieldType,
+                DisplayOrder = index,
+                OptionsJson = field.Definition.OptionsJson
             }).ToList()
         };
     }
 
     public IReadOnlyDictionary<Guid, string> CaptureDraftValues() => _isDraft
-        ? Blocks.SelectMany(block => block.Fields).Where(field => !field.IsMeetings).ToDictionary(field => field.Id, field => field.SerializeValue())
+        ? AllFields.Where(field => !field.IsMeetings).ToDictionary(field => field.Id, field => field.SerializeValue())
         : throw new InvalidOperationException("La fiche affichée n’est pas un brouillon.");
 
     public void ResetDraft()
@@ -243,6 +278,7 @@ public sealed class ClientDynamicRecordViewModel(
         _externalEntityId = Guid.Empty;
         _templateId = Guid.Empty;
         Blocks.Clear();
+        StandaloneFields.Clear();
         _initialFieldValues.Clear();
         _draftValuesByField.Clear();
     }
