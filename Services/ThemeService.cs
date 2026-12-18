@@ -11,27 +11,28 @@ public sealed class ThemeService
         {
             ["nature"] = CreateNaturePalette(),
             ["neon"] = CreatePalette("#171C27","#252E40","#303B50","#F2F5FA","#AAB6C8","#748197","#3C4960","#B6F05A","#34452F","#171C27","#50D8C8","#FF7B83"),
-            ["atlantic"] = CreatePalette("#EEF3F9","#FFFFFF","#DCE8F5","#173A69","#5B6F89","#8FA3BA","#D2DEEA","#2869B2","#DCEAF8","#FFFFFF","#F2A65A","#B84C4C")
+            // Atlantic becomes a saturated midnight-blue universe with electric-blue and cyan accents.
+            ["atlantic"] = CreatePalette("#071A33","#0E2A50","#153B6B","#F4F8FF","#BDD2F0","#829DC3","#28517F","#21A7FF","#174B7C","#04182D","#FFB547","#FF667A")
         };
 
     public string CurrentTheme { get; private set; } = "nature";
     public event EventHandler? ThemeChanged;
 
-    public void ApplySavedTheme() => Apply(Preferences.Default.Get(PreferenceKey,"nature"),false,false);
-    public void Apply(string theme) => Apply(theme,true,true);
+    public void ApplySavedTheme() => Apply(Preferences.Default.Get(PreferenceKey, "nature"), false, false);
+    public void Apply(string theme) => Apply(theme, true, true);
 
-    private void Apply(string theme,bool persist,bool notify)
+    private void Apply(string theme, bool persist, bool notify)
     {
-        if(!Palettes.ContainsKey(theme)) theme="nature";
-        if(global::Microsoft.Maui.Controls.Application.Current is not { } app) return;
-        app.UserAppTheme=AppTheme.Light;
-        foreach(var (key,value) in Palettes[theme]) app.Resources[key]=Color.FromArgb(value);
-        CurrentTheme=theme;
-        if(persist) Preferences.Default.Set(PreferenceKey,theme);
-        if(notify) ThemeChanged?.Invoke(this,EventArgs.Empty);
+        if (!Palettes.ContainsKey(theme)) theme = "nature";
+        if (global::Microsoft.Maui.Controls.Application.Current is not { } app) return;
+        app.UserAppTheme = AppTheme.Light;
+        foreach (var (key, value) in Palettes[theme]) app.Resources[key] = Color.FromArgb(value);
+        CurrentTheme = theme;
+        if (persist) Preferences.Default.Set(PreferenceKey, theme);
+        if (notify) ThemeChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private static IReadOnlyDictionary<string,string> CreateNaturePalette()
+    private static IReadOnlyDictionary<string, string> CreateNaturePalette()
     {
         var values = CreatePalette("#F2F5F3","#FFFFFF","#E4F1EC","#18231F","#65746C","#94A39B","#E1E8E4","#176B57","#E4F1EC","#FFFFFF","#C47B55","#B84C4C")
             .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
@@ -47,18 +48,20 @@ public sealed class ThemeService
         return values;
     }
 
-    private static IReadOnlyDictionary<string,string> CreatePalette(string pageBackground,string surface,string surfaceAlt,string textPrimary,string textSecondary,string textDisabled,string border,string accent,string accentSoft,string onAccent,string tertiary,string danger)
+    private static IReadOnlyDictionary<string, string> CreatePalette(string pageBackground, string surface, string surfaceAlt,
+        string textPrimary, string textSecondary, string textDisabled, string border, string accent, string accentSoft,
+        string onAccent, string tertiary, string danger)
     {
-        return new Dictionary<string,string>
+        return new Dictionary<string, string>
         {
-            ["PageBackground"]=pageBackground,["Surface"]=surface,["SurfaceAlt"]=surfaceAlt,
-            ["TextPrimary"]=textPrimary,["TextSecondary"]=textSecondary,["TextDisabled"]=textDisabled,
-            ["Border"]=border,["Accent"]=accent,["AccentSoft"]=accentSoft,["OnAccent"]=onAccent,["Danger"]=danger,
-            ["Primary"]=accent,["PrimaryDark"]=accentSoft,["PrimaryDarkText"]=onAccent,["Secondary"]=accentSoft,
-            ["SecondaryDarkText"]=textSecondary,["Tertiary"]=tertiary,["White"]="#FFFFFF",["Black"]=textPrimary,
-            ["Magenta"]=accent,["MidnightBlue"]=textPrimary,["OffBlack"]=pageBackground,
-            ["Gray100"]=pageBackground,["Gray200"]=border,["Gray300"]=textDisabled,["Gray400"]=textDisabled,
-            ["Gray500"]=textSecondary,["Gray600"]=border,["Gray900"]=textPrimary,["Gray950"]=pageBackground
+            ["PageBackground"] = pageBackground, ["Surface"] = surface, ["SurfaceAlt"] = surfaceAlt,
+            ["TextPrimary"] = textPrimary, ["TextSecondary"] = textSecondary, ["TextDisabled"] = textDisabled,
+            ["Border"] = border, ["Accent"] = accent, ["AccentSoft"] = accentSoft, ["OnAccent"] = onAccent, ["Danger"] = danger,
+            ["Primary"] = accent, ["PrimaryDark"] = accentSoft, ["PrimaryDarkText"] = onAccent, ["Secondary"] = accentSoft,
+            ["SecondaryDarkText"] = textSecondary, ["Tertiary"] = tertiary, ["White"] = "#FFFFFF", ["Black"] = textPrimary,
+            ["Magenta"] = accent, ["MidnightBlue"] = textPrimary, ["OffBlack"] = pageBackground,
+            ["Gray100"] = pageBackground, ["Gray200"] = border, ["Gray300"] = textDisabled, ["Gray400"] = textDisabled,
+            ["Gray500"] = textSecondary, ["Gray600"] = border, ["Gray900"] = textPrimary, ["Gray950"] = pageBackground
         };
     }
 }
