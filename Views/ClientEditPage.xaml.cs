@@ -394,28 +394,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         field.DocumentPath = destination;
     }
 
-    private async void OnAddPageClicked(object? sender, EventArgs e)
-    {
-        var title = await DisplayPromptAsync("Nouvelle page", "Nom de la page", "Créer", "Annuler", "Page", 40, Keyboard.Default);
-        if (string.IsNullOrWhiteSpace(title))
-            return;
-
-        try
-        {
-            await _viewModel.AddPageAsync(title.Trim());
-        }
-        catch (Exception exception)
-        {
-            await DisplayAlertAsync("Création impossible", exception.Message, "OK");
-        }
-    }
-
-    private void OnPageSelectedClicked(object? sender, EventArgs e)
-    {
-        if (sender is Button { BindingContext: UltimateManager.Application.Abstractions.DynamicFormTemplatePage page })
-            _viewModel.SelectPage(page.Id);
-    }
-
     private async void OnAddMeetingClicked(object? sender, EventArgs e) =>
         await OpenMeetingEditorAsync(null);
 
