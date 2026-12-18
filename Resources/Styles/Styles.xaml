@@ -421,7 +421,6 @@
         <Setter Property="Shell.FlyoutForegroundColor" Value="{DynamicResource TextPrimary}" />
         <Setter Property="Shell.FlyoutTitleColor" Value="{DynamicResource TextPrimary}" />
         <Setter Property="Shell.FlyoutDisabledColor" Value="{DynamicResource TextDisabled}" />
-        <Setter Property="Shell.FlyoutBackdrop" Value="#66000000" />
         <Setter Property="Shell.NavBarHasShadow" Value="False" />
         <Setter Property="Shell.TabBarBackgroundColor" Value="{DynamicResource Surface}" />
         <Setter Property="Shell.TabBarForegroundColor" Value="{DynamicResource Accent}" />
