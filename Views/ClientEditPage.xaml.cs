@@ -317,12 +317,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnBlockDragStarting(object? sender, DragStartingEventArgs e)
     {
+        if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
         if (sender is DragGestureRecognizer { BindingContext: DynamicRecordBlockItem block } && !block.IsStandaloneGroup)
             e.Data.Properties["client-block-id"] = block.BlockDefinitionId.ToString();
     }
 
     private async void OnBlockDrop(object? sender, DropEventArgs e)
     {
+        if (!_viewModel.IsStructureEditing) return;
         if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordBlockItem target } ||
             target.IsStandaloneGroup || !TryGetGuid(e, "client-block-id", out var sourceId)) return;
 
@@ -344,6 +346,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnFieldDragStarting(object? sender, DragStartingEventArgs e)
     {
+        if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
         if (sender is not DragGestureRecognizer { BindingContext: DynamicRecordFieldItem field }) return;
         var block = _viewModel.FindBlock(field);
         if (block is null) return;
@@ -356,6 +359,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnFieldDrop(object? sender, DropEventArgs e)
     {
+        if (!_viewModel.IsStructureEditing) return;
         if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordFieldItem target } ||
             !TryGetGuid(e, "client-field-id", out var sourceId) ||
             !TryGetGuid(e, "client-field-block-id", out var sourceBlockId)) return;
