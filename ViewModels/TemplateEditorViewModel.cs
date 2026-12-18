@@ -455,3 +455,15 @@ public sealed class TemplatePageEditorItem
         ? new DynamicFormTemplatePageItem("Block", Block!.Id, null, displayOrder)
         : new DynamicFormTemplatePageItem("Field", null, Field!.Id, displayOrder);
 }
+
+
+public sealed class TemplatePageItemTemplateSelector : DataTemplateSelector
+{
+    public DataTemplate? BlockTemplate { get; set; }
+    public DataTemplate? StandaloneFieldTemplate { get; set; }
+
+    protected override DataTemplate OnSelectTemplate(object item, BindableObject container) =>
+        item is TemplatePageEditorItem { IsBlock: true }
+            ? BlockTemplate ?? throw new InvalidOperationException("Le modèle d'affichage des blocs n'est pas configuré.")
+            : StandaloneFieldTemplate ?? throw new InvalidOperationException("Le modèle d'affichage des champs n'est pas configuré.");
+}
