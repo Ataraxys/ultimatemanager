@@ -79,10 +79,18 @@
                                     </DataTrigger>
                                 </Border.Triggers>
                                 <VerticalStackLayout Spacing="8">
-                                    <Entry Text="{Binding Name}"
-                                           FontAttributes="Bold"
-                                           IsReadOnly="True"
-                                           IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}" />
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <Entry Text="{Binding Name}"
+                                               FontAttributes="Bold"
+                                               IsReadOnly="True"
+                                               IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}" />
+                                        <Button Grid.Column="1"
+                                                Text="{Binding LockLabel}"
+                                                Clicked="OnToggleBlockLockClicked"
+                                                Padding="8,2"
+                                                FontSize="16"
+                                                SemanticProperties.Description="Verrouiller ou déverrouiller le contenu de ce bloc" />
+                                    </Grid>
                                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
                                         <BindableLayout.ItemTemplate>
                                             <DataTemplate x:DataType="viewModels:DynamicRecordFieldItem">
@@ -92,12 +100,7 @@
                                                                FontSize="13"
                                                                TextColor="{StaticResource Gray500}"
                                                                VerticalOptions="Center" />
-                                                        <Button Grid.Column="1"
-                                                                Text="✎"
-                                                                Padding="8,2"
-                                                                Clicked="OnEditFieldClicked"
-                                                                IsVisible="{Binding Source={x:Reference DetailsPage}, Path=BindingContext.IsEditing, Converter={StaticResource InverseBooleanConverter}}"
-                                                                SemanticProperties.Description="Modifier ce champ" />
+
                                                     </Grid>
                                                     <Label Text="{Binding DisplayValue}"
                                                            IsVisible="{Binding IsValueReadOnly}"
@@ -274,10 +277,7 @@
                     BackgroundColor="#C62828"
                     HorizontalOptions="Fill" />
             <Label Text="{Binding ValidationError}" TextColor="#C62828" IsVisible="{Binding ValidationError, Converter={StaticResource StringNotEmptyConverter}}" />
-            <Grid IsVisible="{Binding IsEditing}" ColumnDefinitions="*,*" ColumnSpacing="12">
-                <Button Text="Annuler" Clicked="OnCancelEditClicked" />
-                <Button Grid.Column="1" Text="Enregistrer" Clicked="OnSaveEditClicked" IsEnabled="{Binding IsSaving, Converter={StaticResource InverseBooleanConverter}}" />
-            </Grid>
+            <Label Text="{Binding AutoSaveStatus}" FontSize="12" TextColor="{StaticResource Gray500}" HorizontalOptions="End" />
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>
