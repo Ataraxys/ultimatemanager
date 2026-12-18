@@ -407,14 +407,18 @@ public partial class ClientEditViewModel(
     public Task UpdateFieldOptionsAsync(DynamicRecordFieldItem field, string optionsText, CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.UpdateFieldOptionsAsync(field, optionsText, cancellationToken);
 
-    public Task AddFieldAsync(DynamicRecordBlockItem block, FieldType fieldType, string? label, CancellationToken cancellationToken = default) =>
-        _dynamicRecordViewModel.AddFieldAsync(block, fieldType, label, cancellationToken);
+    public async Task AddFieldAsync(DynamicRecordBlockItem block, FieldType fieldType, string? label, CancellationToken cancellationToken = default)
+    {
+        await _dynamicRecordViewModel.AddFieldAsync(block, fieldType, label, cancellationToken);
+        ObserveDynamicFields();
+    }
 
     public async Task AddStandaloneFieldAsync(FieldType fieldType, string? label, CancellationToken cancellationToken = default)
     {
         await _dynamicRecordViewModel.AddStandaloneFieldAsync(fieldType, label, cancellationToken);
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(EditableDynamicBlocks));
+        ObserveDynamicFields();
     }
 
     public async Task DeleteStandaloneFieldAsync(DynamicRecordFieldItem field, CancellationToken cancellationToken = default)
@@ -568,6 +572,7 @@ public partial class ClientEditViewModel(
     public void SelectPage(Guid pageId)
     {
         _dynamicRecordViewModel.SelectPage(pageId);
+        ObserveDynamicFields();
         OnPropertyChanged(nameof(SelectedPageId));
         OnPropertyChanged(nameof(EditableDynamicBlocks));
     }
