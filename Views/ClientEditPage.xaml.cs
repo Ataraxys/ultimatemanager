@@ -354,6 +354,25 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         field.DocumentPath = destination;
     }
 
+    private async void OnAddPageClicked(object? sender, EventArgs e)
+    {
+        var title = await DisplayPromptAsync("Nouvelle page", "Nom de la page", "Créer", "Annuler", "Page", 40, Keyboard.Default);
+        if (string.IsNullOrWhiteSpace(title))
+            return;
+
+        try
+        {
+            await _viewModel.AddPageAsync(title.Trim());
+            // Refresh the bound page strip and the content shown for the selected page.
+            _viewModel.SelectPage(_viewModel.SelectedPageId);
+            OnPropertyChanged(nameof(BindingContext));
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Création impossible", exception.Message, "OK");
+        }
+    }
+
     private void OnPageSelectedClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: UltimateManager.Application.Abstractions.DynamicFormTemplatePage page })
