@@ -67,19 +67,25 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
-    private void OnPageSwiped(object? sender, SwipedEventArgs e)
+    private async void OnPageSwiped(object? sender, SwipedEventArgs e)
     {
         var pages = _viewModel.Pages.OrderBy(page => page.DisplayOrder).ToList();
         var index = pages.FindIndex(page => page.Id == _viewModel.SelectedPageId);
         var target = index + (e.Direction == SwipeDirection.Left ? 1 : -1);
         if (index >= 0 && target >= 0 && target < pages.Count)
+        {
+            await _viewModel.FlushAutoSaveAsync();
             _viewModel.SelectPage(pages[target].Id);
+        }
     }
 
-    private void OnPageSelected(object? sender, EventArgs e)
+    private async void OnPageSelected(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: DynamicFormTemplatePage page })
+        {
+            await _viewModel.FlushAutoSaveAsync();
             _viewModel.SelectPage(page.Id);
+        }
     }
 
     private async void OnBlockLockClicked(object? sender, EventArgs e)
@@ -589,6 +595,16 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 "Rester"))
         {
             return;
+        }
+
+        try
+        {
+            await _viewModel.FlushAutoSaveAsync();
+        }
+        catch (Exception exception)
+        {
+            if (!await DisplayAlertAsync("Modifications non sauvegardées", exception.Message, "Quitter quand même", "Rester"))
+                return;
         }
 
         _viewModel.CancelDraft();
