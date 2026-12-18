@@ -29,7 +29,15 @@ public partial class TemplatesPage : ContentPage
         var name = await DisplayPromptAsync("Nouveau modèle", "Nom du modèle", "Créer", "Annuler", "Ex. Éleveur");
         if (!string.IsNullOrWhiteSpace(name))
         {
-            await _viewModel.CreateAsync(name);
+            try
+            {
+                var template = await _viewModel.CreateAsync(name.Trim());
+                await Shell.Current.GoToAsync($"TemplateEditorPage?id={template.Id}");
+            }
+            catch (Exception exception)
+            {
+                await DisplayAlertAsync("Création impossible", exception.Message, "OK");
+            }
         }
     }
 
