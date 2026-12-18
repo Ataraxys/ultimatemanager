@@ -1,4 +1,4 @@
-﻿using UltimateManager.Views;
+using UltimateManager.Views;
 using Microsoft.Extensions.DependencyInjection;
 using UltimateManager.Services;
 
@@ -25,18 +25,38 @@ namespace UltimateManager
                 Routing.RegisterRoute("TemplateEditorPage", typeof(TemplateEditorPage));
                 _routesRegistered = true;
             }
-            Items.Add(new ShellContent
+
+            // Declare the primary navigation explicitly so both destinations remain
+            // visible as tabs instead of relying on Shell's implicit ShellContent handling.
+            var tabBar = new TabBar();
+
+            var contactsTab = new Tab
+            {
+                Title = "Contacts",
+                Route = "ContactsTab"
+            };
+            contactsTab.Items.Add(new ShellContent
             {
                 Title = "Contacts",
                 Route = "ClientsPage",
                 Content = clientsPage
             });
-            Items.Add(new ShellContent
+
+            var agendaTab = new Tab
+            {
+                Title = "Agenda",
+                Route = "AgendaTab"
+            };
+            agendaTab.Items.Add(new ShellContent
             {
                 Title = "Agenda",
                 Route = "AgendaPage",
                 Content = agendaPage
             });
+
+            tabBar.Items.Add(contactsTab);
+            tabBar.Items.Add(agendaTab);
+            Items.Add(tabBar);
         }
     }
 }
