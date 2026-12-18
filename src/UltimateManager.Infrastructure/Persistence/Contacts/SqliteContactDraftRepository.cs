@@ -157,7 +157,7 @@ public sealed class SqliteContactDraftRepository : IContactDraftRepository
                 clonedFieldIds.Add(sourceField.SourceId, fieldId);
             }
 
-            var sourcePages = draft.Pages is { Count: > 0 }
+            IReadOnlyList<DynamicFormTemplatePage> sourcePages = draft.Pages is { Count: > 0 }
                 ? draft.Pages
                 : [new DynamicFormTemplatePage(Guid.NewGuid(), "Général", 0,
                     clonedBlockIds.Keys.Select((id, index) => new DynamicFormTemplatePageItem("Block", id, null, index))
