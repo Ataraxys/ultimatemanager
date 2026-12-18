@@ -107,6 +107,7 @@ public sealed class SqliteDynamicFormTemplateRepository : IDynamicFormTemplateRe
                     {
                         Id = clonedFieldId,
                         BlockDefinitionId = block.Id,
+                        TemplateId = clone.Id,
                         Label = sourceField.Label,
                         FieldType = (int)sourceField.FieldType,
                         DisplayOrder = sourceField.DisplayOrder,
