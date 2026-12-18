@@ -89,8 +89,13 @@ public partial class ClientEditViewModel(
 
     public Guid SelectedPageId => _dynamicRecordViewModel.SelectedPageId;
 
-    public Task AddPageAsync(string title, CancellationToken cancellationToken = default) =>
-        _dynamicRecordViewModel.AddPageAsync(title, cancellationToken);
+    public async Task AddPageAsync(string title, CancellationToken cancellationToken = default)
+    {
+        await _dynamicRecordViewModel.AddPageAsync(title, cancellationToken);
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(SelectedPageId));
+        OnPropertyChanged(nameof(EditableDynamicBlocks));
+    }
 
     public void SelectPage(Guid pageId)
     {
