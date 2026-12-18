@@ -153,7 +153,7 @@ public sealed class SqliteContactDraftRepository : IContactDraftRepository
                     DisplayOrder = sourceField.DisplayOrder,
                     OptionsJson = sourceField.OptionsJson ?? "[]"
                 });
-                clonedFieldIds.Add(sourceField.Id, fieldId);
+                clonedFieldIds.Add(sourceField.SourceId, fieldId);
             }
 
             foreach (var (sourceFieldId, valueJson) in fieldValues)
