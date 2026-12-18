@@ -105,7 +105,8 @@
                                            IsReadOnly="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
                                     <Button Grid.Column="2" Text="Suppr." Clicked="OnDeleteBlockClicked" Padding="6,0" TextColor="#C62828" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                     <Button Grid.Column="3" Text="Modèle" Clicked="OnSaveBlockAsTemplateClicked" Padding="6,0" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
-                                    <Button Grid.Column="4" Text="{Binding LockLabel}" Clicked="OnBlockLockClicked" Padding="5,2" FontSize="11"
+                                    <Button Grid.Column="4" Text="{Binding LockLabel}" Clicked="OnBlockLockClicked" Padding="5,2" FontSize="16"
+                                            SemanticProperties.Description="{Binding LockDescription}"
                                             IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
                                 </Grid>
                                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
