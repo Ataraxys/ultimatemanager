@@ -221,13 +221,13 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
 
     private void OnBlockDragStarting(object? sender, DragStartingEventArgs e)
     {
-        if (sender is Element { BindingContext: TemplateBlockEditorItem block })
+        if (sender is DragGestureRecognizer { BindingContext: TemplateBlockEditorItem block })
             e.Data.Properties["template-block-id"] = block.Id.ToString();
     }
 
     private async void OnBlockDrop(object? sender, DropEventArgs e)
     {
-        if (sender is not Element { BindingContext: TemplateBlockEditorItem target } ||
+        if (sender is not DropGestureRecognizer { BindingContext: TemplateBlockEditorItem target } ||
             !TryGetGuid(e, "template-block-id", out var sourceId)) return;
         var source = _viewModel.Blocks.FirstOrDefault(block => block.Id == sourceId);
         if (source is null || source == target) return;
@@ -244,7 +244,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
 
     private void OnFieldDragStarting(object? sender, DragStartingEventArgs e)
     {
-        if (sender is Element { BindingContext: TemplateFieldEditorItem field } &&
+        if (sender is DragGestureRecognizer { BindingContext: TemplateFieldEditorItem field } &&
             FindParentBlock(field) is { } block)
         {
             e.Data.Properties["template-field-id"] = field.Id.ToString();
@@ -254,7 +254,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
 
     private async void OnFieldDrop(object? sender, DropEventArgs e)
     {
-        if (sender is not Element { BindingContext: TemplateFieldEditorItem target } ||
+        if (sender is not DropGestureRecognizer { BindingContext: TemplateFieldEditorItem target } ||
             !TryGetGuid(e, "template-field-id", out var sourceId) ||
             !TryGetGuid(e, "template-field-block-id", out var blockId)) return;
 
