@@ -198,7 +198,11 @@ public partial class ClientEditViewModel(
 
     public async Task LoadTemplateSelectionAsync(Guid clientId, CancellationToken cancellationToken = default)
     {
-        var templates = await _dynamicFormService.GetTemplatesAsync(cancellationToken);
+        // The full template catalog is only needed when the user can change structure.
+        // Content-only editing loads the single assigned template below instead.
+        var templates = _structureEditing || !_isExistingClient
+            ? await _dynamicFormService.GetTemplatesAsync(cancellationToken)
+            : Array.Empty<TemplateDefinition>();
         Templates.Clear();
         if (!_isExistingClient)
             Templates.Add(EmptyTemplate);
