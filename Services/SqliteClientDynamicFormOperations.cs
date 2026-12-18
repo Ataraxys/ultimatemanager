@@ -84,7 +84,7 @@ public sealed class SqliteClientDynamicFormOperations
                 (UltimateManager.Domain.Enums.FieldType)(int)field.FieldType,
                 field.DisplayOrder,
                 field.OptionsJson)).ToList(),
-            source.Pages);
+            source.Pages.ToList());
 
         var result = await _ensurePrivateTemplate.ExecuteAsync(
             _workspaceContext.WorkspaceId,
