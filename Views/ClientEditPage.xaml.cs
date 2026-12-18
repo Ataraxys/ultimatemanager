@@ -77,6 +77,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             _viewModel.SelectPage(pages[target].Id);
     }
 
+    private void OnPageSwiped(object? sender, SwipedEventArgs e)
+    {
+        var pages = _viewModel.Pages.OrderBy(page => page.DisplayOrder).ToList();
+        var index = pages.FindIndex(page => page.Id == _viewModel.SelectedPageId);
+        var target = index + (e.Direction == SwipeDirection.Left ? 1 : -1);
+        if (index >= 0 && target >= 0 && target < pages.Count)
+            _viewModel.SelectPage(pages[target].Id);
+    }
+
     private void OnPageSelected(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: DynamicFormTemplatePage page })
