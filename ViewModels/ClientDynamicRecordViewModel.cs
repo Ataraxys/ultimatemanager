@@ -1026,7 +1026,7 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
             }
         }
     }
-    public string LockLabel => IsUnlocked ? "🔓 Terminer" : "🔒 Modifier";
+    public string LockLabel => IsUnlocked ? "🔓" : "🔒";
     public string LockDescription => IsStandaloneGroup
         ? (IsUnlocked ? "Terminer la modification des champs indépendants" : "Modifier les champs indépendants de cette page")
         : (IsUnlocked ? "Verrouiller les champs de ce bloc" : "Déverrouiller les champs de ce bloc");
