@@ -1,3 +1,4 @@
+using System.Text.Json;
 using SQLite;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Domain.Enums;
@@ -94,6 +95,20 @@ public sealed class SqliteDynamicFormTemplateCatalog : IDynamicFormTemplateCatal
                         field.OptionsJson)).ToArray()));
             }
 
+            DynamicFormTemplatePageLayout? layout = null;
+            if (!string.IsNullOrWhiteSpace(template.PageLayoutJson))
+            {
+                try
+                {
+                    layout = JsonSerializer.Deserialize<DynamicFormTemplatePageLayout>(template.PageLayoutJson);
+                }
+                catch (JsonException)
+                {
+                    throw new InvalidDataException(
+                        $"La composition des pages du modèle '{template.Name}' est invalide.");
+                }
+            }
+
             return new DynamicFormTemplate(
                 template.Id,
                 template.WorkspaceId,
@@ -105,7 +120,8 @@ public sealed class SqliteDynamicFormTemplateCatalog : IDynamicFormTemplateCatal
                 template.IsSystem,
                 template.CreatedAt,
                 template.UpdatedAt,
-                blockResults);
+                blockResults,
+                layout?.Pages ?? []);
         }, cancellationToken);
 
 }
