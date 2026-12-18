@@ -59,6 +59,26 @@ public sealed class SqliteDynamicFormRecordService
                 CreatedAt = record.CreatedAt,
                 UpdatedAt = record.UpdatedAt
             },
+            StandaloneFields = (record.StandaloneFields ?? []).Select(field => new StandaloneFieldValueModel
+            {
+                Definition = new FieldDefinition
+                {
+                    Id = field.Definition.Id,
+                    BlockDefinitionId = Guid.Empty,
+                    Label = field.Definition.Label,
+                    FieldType = field.Definition.FieldType,
+                    DisplayOrder = field.Definition.DisplayOrder,
+                    OptionsJson = field.Definition.OptionsJson
+                },
+                Value = field.Value is null ? null : new FieldValue
+                {
+                    Id = field.Value.Id,
+                    EntityRecordId = record.Id,
+                    FieldDefinitionId = field.Value.FieldDefinitionId,
+                    ValueJson = field.Value.ValueJson,
+                    UpdatedAt = field.Value.UpdatedAt
+                }
+            }).ToList(),
             Blocks = record.Blocks.Select(block => new BlockInstanceModel
             {
                 Block = new BlockInstance
