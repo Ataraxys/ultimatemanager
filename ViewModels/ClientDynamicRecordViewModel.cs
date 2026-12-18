@@ -33,6 +33,17 @@ public sealed class ClientDynamicRecordViewModel(
 
     private IEnumerable<DynamicRecordFieldItem> AllFields => Blocks.SelectMany(block => block.Fields).Concat(StandaloneFields);
 
+    public IReadOnlyList<DynamicRecordBlockItem> DisplayBlocks
+    {
+        get
+        {
+            var blocks = Blocks.ToList();
+            if (StandaloneFields.Count > 0)
+                blocks.Add(new DynamicRecordBlockItem(Guid.Empty, "Champs autonomes", StandaloneFields));
+            return blocks;
+        }
+    }
+
     public string TemplateName { get; private set; } = string.Empty;
 
     public Guid TemplateId => _templateId;
