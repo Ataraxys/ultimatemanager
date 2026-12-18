@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using UltimateManager.Application.Abstractions;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
 using UltimateManager.ViewModels;
@@ -65,6 +66,45 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             await _viewModel.SelectTemplateAsync(template);
         }
     }
+
+    private void OnPageSelected(object? sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: DynamicFormTemplatePage page })
+            _viewModel.SelectPage(page.Id);
+    }
+
+    private async void OnAddPageClicked(object? sender, EventArgs e)
+    {
+        var title = await DisplayPromptAsync("Nouvelle page", "Nom de la page", "Ajouter", "Annuler");
+        if (title is null) return;
+        try { await _viewModel.AddPageAsync(title); }
+        catch (Exception exception) { await DisplayAlertAsync("Ajout impossible", exception.Message, "OK"); }
+    }
+
+    private async void OnRenamePageClicked(object? sender, EventArgs e)
+    {
+        var page = _viewModel.Pages.FirstOrDefault(item => item.Id == _viewModel.SelectedPageId);
+        if (page is null) return;
+        var title = await DisplayPromptAsync("Renommer la page", "Nouveau titre", "Enregistrer", "Annuler", page.Title);
+        if (title is null) return;
+        try { await _viewModel.RenamePageAsync(page.Id, title); }
+        catch (Exception exception) { await DisplayAlertAsync("Modification impossible", exception.Message, "OK"); }
+    }
+
+    private async void OnDeletePageClicked(object? sender, EventArgs e)
+    {
+        var page = _viewModel.Pages.FirstOrDefault(item => item.Id == _viewModel.SelectedPageId);
+        if (page is null || !await DisplayAlertAsync("Supprimer la page", $"Supprimer « {page.Title} » ? Ses éléments seront déplacés sur une autre page.", "Supprimer", "Annuler"))
+            return;
+        try { await _viewModel.DeletePageAsync(page.Id); }
+        catch (Exception exception) { await DisplayAlertAsync("Suppression impossible", exception.Message, "OK"); }
+    }
+
+    private async void OnMovePageUpClicked(object? sender, EventArgs e) =>
+        await _viewModel.MovePageAsync(_viewModel.SelectedPageId, -1);
+
+    private async void OnMovePageDownClicked(object? sender, EventArgs e) =>
+        await _viewModel.MovePageAsync(_viewModel.SelectedPageId, 1);
 
     private async void OnAddBlockClicked(object? sender, EventArgs e)
     {
