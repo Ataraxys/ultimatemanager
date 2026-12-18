@@ -13,6 +13,8 @@ namespace UltimateManager
         {
             InitializeComponent();
             Services = services;
+            FlyoutBehavior = FlyoutBehavior.Flyout;
+
             if (!_routesRegistered)
             {
                 Routing.RegisterRoute("MeetingEditorPage", typeof(MeetingEditorPage));
@@ -26,37 +28,37 @@ namespace UltimateManager
                 _routesRegistered = true;
             }
 
-            // Declare the primary navigation explicitly so both destinations remain
-            // visible as tabs instead of relying on Shell's implicit ShellContent handling.
-            var tabBar = new TabBar();
-
-            var contactsTab = new Tab
+            // Keep the original compact hamburger navigation: the user opens
+            // the menu from the top-left corner to switch between main sections.
+            Items.Add(new FlyoutItem
             {
                 Title = "Contacts",
-                Route = "ContactsTab"
-            };
-            contactsTab.Items.Add(new ShellContent
-            {
-                Title = "Contacts",
-                Route = "ClientsPage",
-                Content = clientsPage
+                Route = "Contacts",
+                Items =
+                {
+                    new ShellContent
+                    {
+                        Title = "Contacts",
+                        Route = "ClientsPage",
+                        Content = clientsPage
+                    }
+                }
             });
 
-            var agendaTab = new Tab
+            Items.Add(new FlyoutItem
             {
                 Title = "Agenda",
-                Route = "AgendaTab"
-            };
-            agendaTab.Items.Add(new ShellContent
-            {
-                Title = "Agenda",
-                Route = "AgendaPage",
-                Content = agendaPage
+                Route = "Agenda",
+                Items =
+                {
+                    new ShellContent
+                    {
+                        Title = "Agenda",
+                        Route = "AgendaPage",
+                        Content = agendaPage
+                    }
+                }
             });
-
-            tabBar.Items.Add(contactsTab);
-            tabBar.Items.Add(agendaTab);
-            Items.Add(tabBar);
         }
     }
 }
