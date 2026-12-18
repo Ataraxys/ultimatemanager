@@ -11,6 +11,9 @@
         <VerticalStackLayout Padding="20,16,20,28"
                              Spacing="20"
                              IsEnabled="{Binding IsLoading, Converter={StaticResource InverseBooleanConverter}}">
+            <VerticalStackLayout.GestureRecognizers>
+                <SwipeGestureRecognizer Direction="Left,Right" Swiped="OnPageSwiped" />
+            </VerticalStackLayout.GestureRecognizers>
             <ActivityIndicator IsRunning="{Binding IsLoading}"
                                IsVisible="{Binding IsLoading}"
                                Color="{StaticResource Primary}"
