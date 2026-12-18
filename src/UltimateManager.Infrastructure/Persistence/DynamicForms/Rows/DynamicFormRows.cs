@@ -14,6 +14,7 @@ internal sealed class EntityTemplateRow
     public bool IsSystem { get; set; }
     public string Name { get; set; } = string.Empty;
     public string EntityType { get; set; } = "Entity";
+    public string PageLayoutJson { get; set; } = "[]";
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 }
