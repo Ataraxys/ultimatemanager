@@ -60,6 +60,7 @@ public sealed class SqliteContactTemplateRepository : IContactTemplateRepository
                     {
                         Id = Guid.NewGuid(),
                         BlockDefinitionId = blockId,
+                        TemplateId = templateId,
                         Label = field.Label?.Trim() ?? string.Empty,
                         FieldType = (int)field.FieldType,
                         DisplayOrder = field.DisplayOrder,
