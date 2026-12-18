@@ -372,19 +372,23 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (sourceBlock.IsStandaloneGroup || targetBlock.IsStandaloneGroup)
         {
             if (!sourceBlock.IsStandaloneGroup || !targetBlock.IsStandaloneGroup || sourceBlockId != Guid.Empty) return;
-            var standalone = sourceBlock.Fields.ToList();
-            var sourceIndex = standalone.IndexOf(source);
-            var targetIndex = standalone.IndexOf(target);
-            if (sourceIndex < 0 || targetIndex < 0) return;
-            var offset = sourceIndex < targetIndex ? 1 : -1;
-            while (sourceIndex != targetIndex)
+            var page = _viewModel.Pages.FirstOrDefault(item =>
+                item.Items.Any(layoutItem => layoutItem.FieldId == source.Id));
+            if (page is null ||
+                !page.Items.Any(layoutItem => layoutItem.FieldId == target.Id)) return;
+
+            while (true)
             {
-                await _viewModel.MoveStandaloneFieldAsync(source, offset);
-                standalone = _viewModel.FindBlock(source)?.Fields.ToList() ?? new List<DynamicRecordFieldItem>();
-                sourceIndex = standalone.IndexOf(source);
-                if (sourceIndex < 0) return;
+                var orderedItems = page.Items.OrderBy(item => item.DisplayOrder).ToList();
+                var sourceIndex = orderedItems.FindIndex(item => item.FieldId == source.Id);
+                var targetIndex = orderedItems.FindIndex(item => item.FieldId == target.Id);
+                if (sourceIndex < 0 || targetIndex < 0 || sourceIndex == targetIndex) return;
+
+                await _viewModel.MoveStandaloneFieldAsync(source, sourceIndex < targetIndex ? 1 : -1);
+                page = _viewModel.Pages.FirstOrDefault(item =>
+                    item.Items.Any(layoutItem => layoutItem.FieldId == source.Id));
+                if (page is null) return;
             }
-            return;
         }
 
         if (sourceBlock.BlockDefinitionId != sourceBlockId ||
