@@ -74,8 +74,6 @@ internal sealed class DynamicFormServiceStub : IClientTemplateCatalogManagementS
 
     public Task<BlockDefinition> AddBlockAsync(Guid templateId, string name, CancellationToken cancellationToken = default) =>
         Task.FromResult(new BlockDefinition());
-    public Task<UltimateManager.Application.Abstractions.DynamicFormTemplatePage> AddPageAsync(Guid templateId, string title, CancellationToken cancellationToken = default) =>
-        Task.FromResult(new UltimateManager.Application.Abstractions.DynamicFormTemplatePage(Guid.NewGuid(), title, 0, []));
 
     public Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<BlockTemplateDefinition>>([]);
