@@ -64,6 +64,29 @@ public sealed class ClientDynamicRecordViewModel(
         }
     }
 
+    public async Task AddPageAsync(string title, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+            throw new ArgumentException("Le nom de la page est requis.", nameof(title));
+
+        DynamicFormTemplatePage page;
+        if (_isDraft)
+        {
+            page = new DynamicFormTemplatePage(Guid.NewGuid(), title.Trim(), _pages.Count, []);
+        }
+        else
+        {
+            page = await _formService.AddPageAsync(_templateId, title.Trim(), cancellationToken);
+            await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+        }
+
+        _pages.Add(page);
+        SelectedPageId = page.Id;
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(SelectedPageId));
+        OnPropertyChanged(nameof(DisplayBlocks));
+    }
+
     public void SelectPage(Guid pageId)
     {
         if (_pages.All(page => page.Id != pageId) || SelectedPageId == pageId)
