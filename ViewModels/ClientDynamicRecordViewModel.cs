@@ -849,6 +849,7 @@ public sealed class ClientDynamicRecordViewModel(
 public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, IEnumerable<DynamicRecordFieldItem> fields) : ObservableObject
 {
     public Guid BlockDefinitionId { get; } = blockDefinitionId;
+    public bool IsStandaloneGroup => BlockDefinitionId == Guid.Empty;
     private string name = name;
 
     public string Name
