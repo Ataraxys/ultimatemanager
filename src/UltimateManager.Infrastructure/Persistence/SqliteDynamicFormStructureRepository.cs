@@ -62,6 +62,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
         {
             Id = Guid.NewGuid(),
             BlockDefinitionId = block.Id,
+            TemplateId = block.TemplateId,
             Label = label?.Trim() ?? string.Empty,
             FieldType = (int)fieldType,
             OptionsJson = "[]"
@@ -105,7 +106,9 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
         {
             var field = transaction.Find<FieldDefinitionRow>(fieldId)
                 ?? throw new InvalidOperationException("Le champ demandé n’existe pas dans cet espace de travail.");
-            var block = GetEditableBlock(transaction, field.BlockDefinitionId, workspaceId);
+            if (field.BlockDefinitionId is not Guid blockId)
+                throw new InvalidOperationException("Ce champ autonome doit être traité par les opérations de template.");
+            var block = GetEditableBlock(transaction, blockId, workspaceId);
             var oldType = (FieldType)field.FieldType;
             if (oldType != fieldType)
             {
@@ -218,7 +221,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
     }
 
     private static DynamicFormStructureField ToApplicationField(FieldDefinitionRow field) =>
-        new(field.Id, field.BlockDefinitionId, field.Label, (FieldType)field.FieldType, field.DisplayOrder, field.OptionsJson);
+        new(field.Id, field.BlockDefinitionId ?? Guid.Empty, field.Label, (FieldType)field.FieldType, field.DisplayOrder, field.OptionsJson);
 
     private static void EnsureEditableTemplate(EntityTemplateRow? template, Guid workspaceId)
     {
