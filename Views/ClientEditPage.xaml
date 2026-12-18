@@ -37,6 +37,16 @@
             </Border>
             </VerticalStackLayout>
 
+            <Label Text="Pages" Style="{StaticResource SectionTitle}" />
+            <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Pages}" Spacing="8">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate>
+                            <Button Text="{Binding Title}" Clicked="OnPageSelectedClicked" Padding="14,8" />
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </HorizontalStackLayout>
+            </ScrollView>
             <Label Text="Blocs et objets" Style="{StaticResource SectionTitle}" />
             <HorizontalStackLayout Spacing="8">
                 <Button Text="+ Ajouter un bloc"
