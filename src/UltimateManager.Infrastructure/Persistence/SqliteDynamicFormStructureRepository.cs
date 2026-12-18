@@ -88,6 +88,10 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
         Guid templateId, Guid pageId, string label, FieldType fieldType,
         CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(label))
+            throw new ArgumentException("Le nom du champ est obligatoire.", nameof(label));
+
+        var fieldName = label.Trim();
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
         var workspaceId = _workspaceContext.WorkspaceId;
         DynamicFormStructureField? created = null;
@@ -109,7 +113,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
                 Id = Guid.NewGuid(),
                 BlockDefinitionId = null,
                 TemplateId = templateId,
-                Label = label?.Trim() ?? string.Empty,
+                Label = fieldName,
                 FieldType = (int)fieldType,
                 DisplayOrder = transaction.Table<FieldDefinitionRow>()
                     .Where(item => item.TemplateId == templateId && item.BlockDefinitionId == null).Count(),
