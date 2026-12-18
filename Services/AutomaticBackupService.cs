@@ -13,7 +13,9 @@ public sealed class AutomaticBackupService : IAutomaticBackupService
     private readonly ICompleteBackupService _completeBackupService;
     private readonly ILogger<AutomaticBackupService> _logger;
     private readonly object _sync = new();
+    private readonly SemaphoreSlim _backupGate = new(1, 1);
     private CancellationTokenSource? _pendingCancellation;
+    private long _changeVersion;
 
     public AutomaticBackupService(
         ICompleteBackupService completeBackupService,
@@ -25,11 +27,14 @@ public sealed class AutomaticBackupService : IAutomaticBackupService
 
     public Task SaveAfterChangeAsync(CancellationToken cancellationToken = default)
     {
+        // The SQLite write has already succeeded. Once queued, the backup should
+        // survive cancellation of the caller that reported the change.
         cancellationToken.ThrowIfCancellationRequested();
 
         CancellationTokenSource next;
         lock (_sync)
         {
+            _changeVersion++;
             _pendingCancellation?.Cancel();
             next = new CancellationTokenSource();
             _pendingCancellation = next;
@@ -43,14 +48,34 @@ public sealed class AutomaticBackupService : IAutomaticBackupService
     {
         try
         {
+            // Only the quiet-period wait is cancellable. A newer edit supersedes
+            // this pending snapshot, but must not interrupt an archive already
+            // being written to disk.
             await Task.Delay(QuietPeriod, pending.Token);
-            await _completeBackupService.CreateAsync(pending.Token);
-            _logger.LogInformation("La sauvegarde locale UltimateManager a été actualisée.");
+            await _backupGate.WaitAsync(pending.Token);
+            try
+            {
+                lock (_sync)
+                {
+                    if (pending.IsCancellationRequested ||
+                        !ReferenceEquals(_pendingCancellation, pending))
+                    {
+                        return;
+                    }
+                }
+
+                await _completeBackupService.CreateAsync(CancellationToken.None);
+                _logger.LogInformation("La sauvegarde locale UltimateManager a été actualisée.");
+            }
+            finally
+            {
+                _backupGate.Release();
+            }
         }
         catch (OperationCanceledException) when (pending.IsCancellationRequested)
         {
-            // A newer contact change superseded this snapshot. The newer request
-            // will generate one archive after the user stops editing.
+            // A newer contact change superseded the pending snapshot. Its own
+            // debounce task will create an archive containing the latest data.
         }
         catch (Exception exception)
         {
@@ -63,6 +88,7 @@ public sealed class AutomaticBackupService : IAutomaticBackupService
                 if (ReferenceEquals(_pendingCancellation, pending))
                     _pendingCancellation = null;
             }
+
             pending.Dispose();
         }
     }
