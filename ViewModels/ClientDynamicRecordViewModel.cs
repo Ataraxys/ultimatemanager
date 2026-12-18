@@ -64,6 +64,49 @@ public sealed class ClientDynamicRecordViewModel(
         }
     }
 
+    public void SetPages(IReadOnlyList<DynamicFormTemplatePage> pages, Guid selectedPageId)
+    {
+        ArgumentNullException.ThrowIfNull(pages);
+        _pages = pages.OrderBy(page => page.DisplayOrder).ToList();
+        SelectedPageId = _pages.Any(page => page.Id == selectedPageId)
+            ? selectedPageId
+            : _pages.FirstOrDefault()?.Id ?? Guid.Empty;
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(SelectedPageId));
+        OnPropertyChanged(nameof(DisplayBlocks));
+    }
+
+    private void EnsureAllDefinitionsPlaced(TemplateDefinition template)
+    {
+        if (_pages.Count == 0)
+            _pages.Add(new DynamicFormTemplatePage(Guid.NewGuid(), "Général", 0, []));
+
+        var assignedBlocks = _pages.SelectMany(page => page.Items)
+            .Where(item => item.BlockId.HasValue)
+            .Select(item => item.BlockId!.Value)
+            .ToHashSet();
+        var assignedFields = _pages.SelectMany(page => page.Items)
+            .Where(item => item.FieldId.HasValue)
+            .Select(item => item.FieldId!.Value)
+            .ToHashSet();
+        var additions = template.Blocks
+            .Where(block => !assignedBlocks.Contains(block.Block.Id))
+            .Select(block => new DynamicFormTemplatePageItem("Block", block.Block.Id, null, 0))
+            .Concat((template.StandaloneFields ?? [])
+                .Where(field => !assignedFields.Contains(field.Id))
+                .Select(field => new DynamicFormTemplatePageItem("Field", null, field.Id, 0)))
+            .ToList();
+        if (additions.Count == 0)
+            return;
+
+        var firstPage = _pages[0];
+        _pages[0] = firstPage with
+        {
+            Items = firstPage.Items.Concat(additions.Select((item, index) =>
+                item with { DisplayOrder = firstPage.Items.Count + index })).ToArray()
+        };
+    }
+
     public void SelectPage(Guid pageId)
     {
         if (_pages.All(page => page.Id != pageId) || SelectedPageId == pageId)
