@@ -123,6 +123,9 @@ public sealed class SqliteClientDynamicFormService :
     public Task<FieldDefinition> AddStandaloneFieldAsync(Guid templateId, Guid pageId, string label, FieldType fieldType, CancellationToken cancellationToken = default) =>
         _generic.AddStandaloneFieldAsync(templateId, pageId, label, fieldType, cancellationToken);
 
+    public Task UpdatePageLayoutAsync(Guid templateId, IReadOnlyList<UltimateManager.Application.Abstractions.DynamicFormTemplatePage> pages, CancellationToken cancellationToken = default) =>
+        _generic.UpdatePageLayoutAsync(templateId, pages, cancellationToken);
+
     public Task UpdateBlockAsync(BlockDefinition block, CancellationToken cancellationToken = default) =>
         _generic.UpdateBlockAsync(block, cancellationToken);
 
