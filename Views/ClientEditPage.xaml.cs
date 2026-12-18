@@ -245,13 +245,13 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             ["Document"] = FieldType.Document,
             ["Agenda / rendez-vous"] = FieldType.Meetings
         };
-        var selectedType = await DisplayActionSheetAsync("Type du champ autonome", "Annuler", null, fieldTypes.Keys.ToArray());
+        var selectedType = await DisplayActionSheetAsync("Quel type de champ ajouter ?", "Annuler", null, fieldTypes.Keys.ToArray());
         if (selectedType is null || !fieldTypes.TryGetValue(selectedType, out var fieldType))
             return;
 
         var label = await DisplayPromptAsync(
             "Nom du champ",
-            "Saisissez le nom qui sera affiché sur la fiche",
+            "Ce nom sera affiché sur la fiche",
             "Ajouter",
             "Annuler");
         if (string.IsNullOrWhiteSpace(label))
