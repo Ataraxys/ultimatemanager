@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -28,6 +29,25 @@ public partial class ClientEditViewModel(
     private Guid _sourceTemplateId;
     private bool _templateSelectionLoaded;
     private bool _structureEditing;
+    private CancellationTokenSource? _autoSaveCts;
+    private readonly HashSet<DynamicRecordFieldItem> _observedFields = [];
+    private static readonly HashSet<string> AutoSaveProperties =
+    [
+        nameof(DynamicRecordFieldItem.Value),
+        nameof(DynamicRecordFieldItem.BooleanValue),
+        nameof(DynamicRecordFieldItem.DateValue),
+        nameof(DynamicRecordFieldItem.IsDateSet),
+        nameof(DynamicRecordFieldItem.PhoneNumber),
+        nameof(DynamicRecordFieldItem.CountryCode),
+        nameof(DynamicRecordFieldItem.IsPrimaryPhone),
+        nameof(DynamicRecordFieldItem.Address),
+        nameof(DynamicRecordFieldItem.Latitude),
+        nameof(DynamicRecordFieldItem.Longitude),
+        nameof(DynamicRecordFieldItem.DocumentPath)
+    ];
+
+    public string AutoSaveStatus { get; private set; } = string.Empty;
+    public bool IsSaving { get; private set; }
 
     public bool IsEditing => _isExistingClient;
 
@@ -235,6 +255,7 @@ public partial class ClientEditViewModel(
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(SelectedPageId));
         OnPropertyChanged(nameof(EditableDynamicBlocks));
+        ObserveDynamicFields();
         _templateSelectionLoaded = true;
         OnPropertyChanged(nameof(IsTemplateSelectionLoaded));
     }
@@ -270,6 +291,7 @@ public partial class ClientEditViewModel(
         OnPropertyChanged(nameof(EditableDynamicBlocks));
         OnPropertyChanged(nameof(SelectedTemplateId));
         OnPropertyChanged(nameof(SelectedTemplatePreview));
+        ObserveDynamicFields();
     }
 
     private async Task PrepareWorkingTemplateAsync(EntityTemplate template, CancellationToken cancellationToken)
@@ -450,17 +472,97 @@ public partial class ClientEditViewModel(
 
         if (block.IsUnlocked)
         {
-            if (!await _dynamicRecordViewModel.SaveAsync(cancellationToken))
-                throw new InvalidOperationException("Les modifications du bloc n’ont pas pu être sauvegardées.");
-            block.IsUnlocked = false;
+            await FlushAutoSaveAsync(cancellationToken);
             foreach (var field in block.Fields)
                 field.IsEditing = false;
+            block.IsUnlocked = false;
             return;
         }
 
         block.IsUnlocked = true;
         foreach (var field in block.Fields)
             field.IsEditing = true;
+        AutoSaveStatus = "Modifications en cours…";
+        OnPropertyChanged(nameof(AutoSaveStatus));
+    }
+
+    public async Task FlushAutoSaveAsync(CancellationToken cancellationToken = default)
+    {
+        _autoSaveCts?.Cancel();
+        await SavePendingFieldValuesAsync(cancellationToken);
+        AutoSaveStatus = "Enregistré";
+        OnPropertyChanged(nameof(AutoSaveStatus));
+    }
+
+    private void ObserveDynamicFields()
+    {
+        foreach (var field in _observedFields)
+            field.PropertyChanged -= OnDynamicFieldPropertyChanged;
+        _observedFields.Clear();
+
+        foreach (var field in EditableDynamicBlocks.SelectMany(block => block.Fields))
+        {
+            _observedFields.Add(field);
+            field.PropertyChanged += OnDynamicFieldPropertyChanged;
+        }
+    }
+
+    private void OnDynamicFieldPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender is not DynamicRecordFieldItem field ||
+            !field.IsEditing ||
+            e.PropertyName is null ||
+            !AutoSaveProperties.Contains(e.PropertyName))
+            return;
+
+        ScheduleAutoSave();
+    }
+
+    private void ScheduleAutoSave()
+    {
+        _autoSaveCts?.Cancel();
+        _autoSaveCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _autoSaveCts = cts;
+        AutoSaveStatus = "Modifications en cours…";
+        OnPropertyChanged(nameof(AutoSaveStatus));
+        _ = SaveAfterPauseAsync(cts);
+    }
+
+    private async Task SavePendingFieldValuesAsync(CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            if (await _dynamicRecordViewModel.SaveAsync(cancellationToken))
+                return;
+            if (attempt < 2)
+                await Task.Delay(200, cancellationToken);
+        }
+
+        throw new InvalidOperationException("La sauvegarde est occupée ou indisponible. Les modifications restent en mémoire.");
+    }
+
+    private async Task SaveAfterPauseAsync(CancellationTokenSource cts)
+    {
+        try
+        {
+            await Task.Delay(750, cts.Token);
+            IsSaving = true;
+            OnPropertyChanged(nameof(IsSaving));
+            await SavePendingFieldValuesAsync(cts.Token);
+            AutoSaveStatus = "Enregistré automatiquement";
+        }
+        catch (OperationCanceledException) { }
+        catch
+        {
+            AutoSaveStatus = "Échec de sauvegarde — réessayez";
+        }
+        finally
+        {
+            IsSaving = false;
+            OnPropertyChanged(nameof(IsSaving));
+            OnPropertyChanged(nameof(AutoSaveStatus));
+        }
     }
 
     public void SelectPage(Guid pageId)
