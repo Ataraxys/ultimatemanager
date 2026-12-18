@@ -48,6 +48,17 @@
                        TextColor="{StaticResource Gray500}" />
             </VerticalStackLayout>
 
+            <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never"
+                        IsVisible="{Binding HasDynamicBlocks}">
+                <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Pages}" Spacing="8">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate>
+                            <Button Text="{Binding Title}" Clicked="OnPageSelected" Padding="14,8" />
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </HorizontalStackLayout>
+            </ScrollView>
+
             <VerticalStackLayout Spacing="14" IsVisible="{Binding HasDynamicBlocks}">
                 <Label Text="Informations" Style="{StaticResource SectionTitle}" />
                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding EditableDynamicBlocks}" Spacing="12">
