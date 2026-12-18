@@ -82,6 +82,19 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             _viewModel.SelectPage(page.Id);
     }
 
+    private async void OnBlockLockClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: DynamicRecordBlockItem block }) return;
+        try
+        {
+            await _viewModel.ToggleBlockLockAsync(block);
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Enregistrement impossible", exception.Message, "OK");
+        }
+    }
+
     private async void OnAddPageClicked(object? sender, EventArgs e)
     {
         var title = await DisplayPromptAsync("Nouvelle page", "Nom de la page", "Ajouter", "Annuler");
