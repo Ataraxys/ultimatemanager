@@ -90,14 +90,10 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
     {
         if (sender is not Button { BindingContext: TemplateFieldEditorItem field }) return;
 
-        var action = await DisplayActionSheetAsync(
-            $"Modifier « {field.Label} »",
-            "Annuler",
-            null,
-            "Renommer",
-            "Changer le type",
-            ...(field.IsDropdown ? ["Modifier les options"] : []),
-            "Supprimer");
+        var actions = field.IsDropdown
+            ? new[] { "Renommer", "Changer le type", "Modifier les options", "Supprimer" }
+            : new[] { "Renommer", "Changer le type", "Supprimer" };
+        var action = await DisplayActionSheetAsync($"Modifier « {field.Label} »", "Annuler", null, actions);
         switch (action)
         {
             case "Renommer":
