@@ -38,10 +38,16 @@
             </VerticalStackLayout>
 
             <Label Text="Blocs et objets" Style="{StaticResource SectionTitle}" />
-            <Button Text="+ Ajouter un bloc"
-                    Clicked="OnAddBlockClicked"
-                    HorizontalOptions="Start"
-                    IsVisible="{Binding IsStructureEditing}" />
+            <HorizontalStackLayout Spacing="8">
+                <Button Text="+ Ajouter un bloc"
+                        Clicked="OnAddBlockClicked"
+                        HorizontalOptions="Start"
+                        IsVisible="{Binding IsStructureEditing}" />
+                <Button Text="+ Champ autonome"
+                        Clicked="OnAddStandaloneFieldClicked"
+                        HorizontalOptions="Start"
+                        IsVisible="{Binding IsStructureEditing}" />
+            </HorizontalStackLayout>
             <Button Text="Sauvegarder comme modèle"
                     Clicked="OnSaveStructureAsTemplateClicked"
                     HorizontalOptions="Start"
