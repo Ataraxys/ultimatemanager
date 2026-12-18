@@ -385,7 +385,7 @@ public sealed class ClientDynamicRecordViewModel(
         try
         {
             var pendingValues = new Dictionary<Guid, string>();
-            foreach (var field in Blocks.SelectMany(block => block.Fields))
+            foreach (var field in AllFields)
             {
                 if (field.IsMeetings) continue;
                 var serializedValue = field.SerializeValue();
