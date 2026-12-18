@@ -1,3 +1,4 @@
+using System.Text.Json;
 using SQLite;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Domain.Enums;
@@ -39,6 +40,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
             EnsureEditableTemplate(transaction.Find<EntityTemplateRow>(templateId), workspaceId);
             block.DisplayOrder = transaction.Table<BlockDefinitionRow>().Where(item => item.TemplateId == templateId).Count();
             transaction.Insert(block);
+            SynchronizeBlockPageLayout(transaction, templateId);
             TouchTemplate(transaction, templateId, workspaceId);
         }, cancellationToken);
 
@@ -150,6 +152,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
             transaction.Execute("DELETE FROM FieldDefinitions WHERE BlockDefinitionId = ?", block.Id);
             transaction.Delete(block);
             NormalizeBlockOrder(transaction, block.TemplateId);
+            SynchronizeBlockPageLayout(transaction, block.TemplateId);
             TouchTemplate(transaction, block.TemplateId, workspaceId);
         }, cancellationToken);
     }
@@ -190,6 +193,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
                 blocks[index].DisplayOrder = index;
                 transaction.Update(blocks[index]);
             }
+            SynchronizeBlockPageLayout(transaction, templateId);
             TouchTemplate(transaction, templateId, workspaceId);
         }, cancellationToken);
     }
@@ -312,6 +316,82 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
         var item = items[currentIndex];
         items.RemoveAt(currentIndex);
         items.Insert(targetIndex, item);
+    }
+
+    /// <summary>
+    /// Keeps the persisted page composition aligned with block lifecycle operations.
+    /// Existing page assignments are preserved; newly-created legacy blocks are placed
+    /// on the first page, and deleted blocks are removed from the layout.
+    /// </summary>
+    private static void SynchronizeBlockPageLayout(SQLiteConnection transaction, Guid templateId)
+    {
+        var template = transaction.Find<EntityTemplateRow>(templateId);
+        if (template is null)
+            return;
+
+        DynamicFormTemplatePageLayout? layout;
+        try
+        {
+            layout = JsonSerializer.Deserialize<DynamicFormTemplatePageLayout>(template.PageLayoutJson);
+        }
+        catch (JsonException)
+        {
+            throw new InvalidDataException("La composition des pages du modèle est invalide.");
+        }
+
+        var pages = (layout?.Pages ?? []).OrderBy(page => page.DisplayOrder).ToList();
+        if (pages.Count == 0)
+            pages.Add(new DynamicFormTemplatePage(Guid.NewGuid(), "Général", 0, []));
+
+        var blocks = transaction.Table<BlockDefinitionRow>()
+            .Where(block => block.TemplateId == templateId)
+            .ToDictionary(block => block.Id);
+        var assigned = new HashSet<Guid>();
+        var updatedPages = new List<DynamicFormTemplatePage>(pages.Count);
+
+        foreach (var page in pages)
+        {
+            var items = page.Items
+                .Where(item => !string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase)
+                    || item.BlockId is Guid id && blocks.ContainsKey(id))
+                .Select(item =>
+                {
+                    if (string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase)
+                        && item.BlockId is Guid blockId)
+                        assigned.Add(blockId);
+                    return item;
+                })
+                .ToList();
+
+            var pageBlockItems = items
+                .Where(item => string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase)
+                    && item.BlockId is not null)
+                .OrderBy(item => blocks[item.BlockId!.Value].DisplayOrder)
+                .ToList();
+            var otherItems = items
+                .Where(item => !string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(item => item.DisplayOrder)
+                .ToList();
+            var normalizedItems = pageBlockItems.Concat(otherItems)
+                .Select((item, index) => item with { DisplayOrder = index })
+                .ToArray();
+            updatedPages.Add(page with { Items = normalizedItems });
+        }
+
+        var firstPage = updatedPages[0];
+        var additions = blocks.Values
+            .Where(block => !assigned.Contains(block.Id))
+            .OrderBy(block => block.DisplayOrder)
+            .Select((block, index) => new DynamicFormTemplatePageItem("Block", block.Id, null,
+                firstPage.Items.Count + index))
+            .ToArray();
+        if (additions.Length > 0)
+            updatedPages[0] = firstPage with { Items = firstPage.Items.Concat(additions).ToArray() };
+
+        template.PageLayoutJson = JsonSerializer.Serialize(new DynamicFormTemplatePageLayout(
+            updatedPages.Select((page, index) => page with { DisplayOrder = index }).ToArray()));
+        template.UpdatedAt = DateTime.UtcNow;
+        transaction.Update(template);
     }
 
     private static void TouchTemplate(SQLiteConnection transaction, Guid templateId, Guid workspaceId)
