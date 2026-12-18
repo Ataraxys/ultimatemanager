@@ -9,7 +9,6 @@ namespace UltimateManager.Application.Abstractions;
 public interface IDynamicFormStructureRepository
 {
     Task<DynamicFormStructureBlock> AddBlockAsync(Guid templateId, string name, CancellationToken cancellationToken = default);
-    Task<DynamicFormTemplatePage> AddPageAsync(Guid templateId, string title, CancellationToken cancellationToken = default);
     Task<DynamicFormStructureField> AddFieldAsync(Guid blockId, string label, FieldType fieldType, CancellationToken cancellationToken = default);
     Task<DynamicFormStructureField> AddStandaloneFieldAsync(Guid templateId, Guid pageId, string label, FieldType fieldType, CancellationToken cancellationToken = default);
     Task UpdatePageLayoutAsync(Guid templateId, IReadOnlyList<DynamicFormTemplatePage> pages, CancellationToken cancellationToken = default);
