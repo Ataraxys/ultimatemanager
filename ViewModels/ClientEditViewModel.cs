@@ -389,6 +389,7 @@ public partial class ClientEditViewModel(
     {
         var block = await _dynamicRecordViewModel.AddBlockAsync(name, cancellationToken);
         await PlaceBlockOnSelectedPageAsync(block, cancellationToken);
+        ObserveDynamicFields();
     }
 
     public Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(CancellationToken cancellationToken = default) =>
@@ -398,6 +399,7 @@ public partial class ClientEditViewModel(
     {
         var block = await _dynamicRecordViewModel.AddBlockFromTemplateAsync(blockTemplateId, cancellationToken);
         await PlaceBlockOnSelectedPageAsync(block, cancellationToken);
+        ObserveDynamicFields();
         return block;
     }
 
@@ -424,6 +426,7 @@ public partial class ClientEditViewModel(
     public async Task DeleteStandaloneFieldAsync(DynamicRecordFieldItem field, CancellationToken cancellationToken = default)
     {
         await _dynamicRecordViewModel.DeleteStandaloneFieldAsync(field, cancellationToken);
+        ObserveDynamicFields();
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(EditableDynamicBlocks));
     }
@@ -436,6 +439,7 @@ public partial class ClientEditViewModel(
             Items = page.Items.Where(item => item.BlockId != block.BlockDefinitionId).ToArray()
         }).ToList();
         _dynamicRecordViewModel.SetPages(pages, SelectedPageId);
+        ObserveDynamicFields();
         OnPropertyChanged(nameof(EditableDynamicBlocks));
     }
 
