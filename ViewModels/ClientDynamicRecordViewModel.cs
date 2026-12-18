@@ -44,7 +44,7 @@ public sealed class ClientDynamicRecordViewModel(
                 return Blocks.ToList();
 
             var blocksById = Blocks.ToDictionary(block => block.BlockDefinitionId);
-            var fieldsById = StandaloneFields.ToDictionary(field => field.Id);
+            var fieldsById = StandaloneFields.ToDictionary(standaloneField => standaloneField.Id);
             var displayedItems = new List<DynamicRecordBlockItem>();
             var pendingStandaloneFields = new List<DynamicRecordFieldItem>();
 
@@ -66,9 +66,9 @@ public sealed class ClientDynamicRecordViewModel(
                     displayedItems.Add(block);
                 }
                 else if (string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) &&
-                         item.FieldId is Guid fieldId && fieldsById.TryGetValue(fieldId, out var field))
+                         item.FieldId is Guid fieldId && fieldsById.TryGetValue(fieldId, out var standaloneField))
                 {
-                    pendingStandaloneFields.Add(field);
+                    pendingStandaloneFields.Add(standaloneField);
                 }
             }
 
