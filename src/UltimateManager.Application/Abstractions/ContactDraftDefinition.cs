@@ -11,6 +11,7 @@ public sealed record ContactDraftField(
     string OptionsJson);
 
 public sealed record ContactDraftBlock(
+    Guid SourceId,
     string Name,
     int DisplayOrder,
     IReadOnlyList<ContactDraftField> Fields);
