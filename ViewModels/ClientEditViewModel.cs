@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using UltimateManager.Models;
+using UltimateManager.Application.Abstractions;
 using UltimateManager.Models.DynamicForms;
 using UltimateManager.Services;
 
@@ -84,6 +85,10 @@ public partial class ClientEditViewModel(
         : SelectedTemplate?.Id ?? Guid.Empty;
 
     public IReadOnlyList<DynamicRecordBlockItem> EditableDynamicBlocks => _dynamicRecordViewModel.DisplayBlocks;
+
+    public IReadOnlyList<DynamicFormTemplatePage> Pages => _dynamicRecordViewModel.Pages;
+
+    public Guid SelectedPageId => _dynamicRecordViewModel.SelectedPageId;
 
     public IReadOnlyList<UltimateManager.Application.Abstractions.DynamicFormTemplatePage> Pages => _dynamicRecordViewModel.Pages;
 
@@ -367,14 +372,21 @@ public partial class ClientEditViewModel(
     public Task RefreshMeetingsAsync(CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.RefreshMeetingsAsync(cancellationToken);
 
-    public Task AddBlockAsync(string? name, CancellationToken cancellationToken = default) =>
-        _dynamicRecordViewModel.AddBlockAsync(name, cancellationToken);
+    public async Task AddBlockAsync(string? name, CancellationToken cancellationToken = default)
+    {
+        var block = await _dynamicRecordViewModel.AddBlockAsync(name, cancellationToken);
+        await PlaceBlockOnSelectedPageAsync(block, cancellationToken);
+    }
 
     public Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.GetBlockTemplatesAsync(cancellationToken);
 
-    public Task<DynamicRecordBlockItem> AddBlockFromTemplateAsync(Guid blockTemplateId, CancellationToken cancellationToken = default) =>
-        _dynamicRecordViewModel.AddBlockFromTemplateAsync(blockTemplateId, cancellationToken);
+    public async Task<DynamicRecordBlockItem> AddBlockFromTemplateAsync(Guid blockTemplateId, CancellationToken cancellationToken = default)
+    {
+        var block = await _dynamicRecordViewModel.AddBlockFromTemplateAsync(blockTemplateId, cancellationToken);
+        await PlaceBlockOnSelectedPageAsync(block, cancellationToken);
+        return block;
+    }
 
     public Task SaveBlockAsTemplateAsync(DynamicRecordBlockItem block, string name, CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.SaveBlockAsTemplateAsync(block, name, cancellationToken);
@@ -432,6 +444,98 @@ public partial class ClientEditViewModel(
 
     public Task<bool> SaveDynamicAsync(CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.SaveAsync(cancellationToken, persistAllValues: true);
+
+    public void SelectPage(Guid pageId)
+    {
+        _dynamicRecordViewModel.SelectPage(pageId);
+        OnPropertyChanged(nameof(SelectedPageId));
+        OnPropertyChanged(nameof(EditableDynamicBlocks));
+    }
+
+    public async Task AddPageAsync(string title, CancellationToken cancellationToken = default)
+    {
+        var pages = Pages.ToList();
+        var page = new DynamicFormTemplatePage(Guid.NewGuid(),
+            string.IsNullOrWhiteSpace(title) ? $"Page {pages.Count + 1}" : title.Trim(),
+            pages.Count, []);
+        pages.Add(page);
+        await SavePageLayoutAsync(pages, page.Id, cancellationToken);
+    }
+
+    public async Task RenamePageAsync(Guid pageId, string title, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+            throw new InvalidOperationException("Le titre de la page est obligatoire.");
+        var pages = Pages.Select(page => page.Id == pageId
+            ? page with { Title = title.Trim() }
+            : page).ToList();
+        await SavePageLayoutAsync(pages, pageId, cancellationToken);
+    }
+
+    public async Task DeletePageAsync(Guid pageId, CancellationToken cancellationToken = default)
+    {
+        var pages = Pages.OrderBy(page => page.DisplayOrder).ToList();
+        if (pages.Count <= 1)
+            throw new InvalidOperationException("Un modèle doit conserver au moins une page.");
+        var removed = pages.SingleOrDefault(page => page.Id == pageId)
+            ?? throw new InvalidOperationException("La page sélectionnée n’existe plus.");
+        pages.Remove(removed);
+        var targetIndex = Math.Min(removed.DisplayOrder, pages.Count - 1);
+        var target = pages[targetIndex];
+        pages[targetIndex] = target with
+        {
+            Items = target.Items.Concat(removed.Items.Select((item, index) =>
+                item with { DisplayOrder = target.Items.Count + index })).ToArray()
+        };
+        pages = pages.Select((page, index) => page with { DisplayOrder = index }).ToList();
+        await SavePageLayoutAsync(pages, pages[targetIndex].Id, cancellationToken);
+    }
+
+    public async Task MovePageAsync(Guid pageId, int offset, CancellationToken cancellationToken = default)
+    {
+        var pages = Pages.OrderBy(page => page.DisplayOrder).ToList();
+        var index = pages.FindIndex(page => page.Id == pageId);
+        if (index < 0) return;
+        var target = Math.Clamp(index + offset, 0, pages.Count - 1);
+        if (target == index) return;
+        var page = pages[index];
+        pages.RemoveAt(index);
+        pages.Insert(target, page);
+        pages = pages.Select((item, order) => item with { DisplayOrder = order }).ToList();
+        await SavePageLayoutAsync(pages, pageId, cancellationToken);
+    }
+
+    private async Task PlaceBlockOnSelectedPageAsync(
+        DynamicRecordBlockItem block,
+        CancellationToken cancellationToken)
+    {
+        var pages = Pages.Select(page => page with
+        {
+            Items = page.Items.Where(item => item.BlockId != block.BlockDefinitionId).ToArray()
+        }).ToList();
+        var index = pages.FindIndex(page => page.Id == SelectedPageId);
+        if (index < 0) index = 0;
+        var page = pages[index];
+        pages[index] = page with
+        {
+            Items = page.Items.Append(new DynamicFormTemplatePageItem(
+                "Block", block.BlockDefinitionId, null, page.Items.Count)).ToArray()
+        };
+        await SavePageLayoutAsync(pages, page.Id, cancellationToken);
+    }
+
+    private async Task SavePageLayoutAsync(
+        IReadOnlyList<DynamicFormTemplatePage> pages,
+        Guid selectedPageId,
+        CancellationToken cancellationToken)
+    {
+        if (!_dynamicRecordViewModel.IsDraft)
+            await _dynamicFormService.UpdatePageLayoutAsync(_workingTemplateId, pages, cancellationToken);
+        _dynamicRecordViewModel.SetPages(pages, selectedPageId);
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(SelectedPageId));
+        OnPropertyChanged(nameof(EditableDynamicBlocks));
+    }
 
     public Task SaveStructureAsync(CancellationToken cancellationToken = default) =>
         IsStructureEditing ? _dynamicRecordViewModel.SaveTemplateChangesAsync(cancellationToken) : Task.CompletedTask;
