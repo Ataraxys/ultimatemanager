@@ -32,7 +32,6 @@ namespace UltimateManager
             Routing.RegisterRoute("ContactImportPage", typeof(ContactImportPage));
             Routing.RegisterRoute("ToolsPage", typeof(ToolsPage));
             Routing.RegisterRoute("AppearancePage", typeof(AppearancePage));
-            Routing.RegisterRoute("AppearancePage", typeof(AppearancePage));
             Routing.RegisterRoute("TemplatesPage", typeof(TemplatesPage));
             Routing.RegisterRoute("TemplateEditorPage", typeof(TemplateEditorPage));
 
