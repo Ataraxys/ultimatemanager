@@ -75,7 +75,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("61_SYSTEM_TEMPLATE_AND_BULK_PROPAGATION", TestSystemTemplateAndBulkPropagationAsync),
     ("63_BLOCK_TEMPLATE_ROUND_TRIP_AND_CLONE", TestBlockTemplateRoundTripAndCloneAsync),
     ("64_TEMPLATE_APPLIES_ONLY_TO_SELECTED_CLIENTS", TestTemplateAppliesOnlyToSelectedClientsAsync),
-    ("65_MOVE_FIELD_BETWEEN_BLOCKS_PRESERVES_VALUE", TestMoveFieldBetweenBlocksPreservesValueAsync),
+    ("65A_MOVE_FIELD_BETWEEN_BLOCKS_PRESERVES_VALUE", TestMoveFieldBetweenBlocksPreservesValueAsync),
     ("65_CLIENT_IDENTITY_AND_TAGS", TestClientIdentityAndTags),
     ("66_DYNAMIC_FIELD_TYPE_CHANGE_PRESERVES_VALUE", TestDynamicFieldTypeChangePreservesValueAsync),
     ("67_MEETING_CRUD_AND_CONTACT_DETACH", TestMeetingCrudAndContactDetachAsync),
