@@ -279,6 +279,32 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         try { await _viewModel.MovePageItemToPageAsync(item, targetPage.Id, targetIndex); }
         catch (Exception exception) { await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK"); }
     }
+    private async void OnAddBlockFromTemplateSheetClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            var templates = await _viewModel.GetBlockTemplatesAsync();
+            if (templates.Count == 0)
+            {
+                await DisplayAlertAsync("Aucun bloc enregistré", "Vous pourrez enregistrer un bloc depuis son menu « Enregistrer ce bloc ».", "OK");
+                return;
+            }
+            var choices = templates.Select((template, index) => new { Label = $"{template.Template.Name} — {template.Template.BlockName} ({index + 1})", Template = template }).ToList();
+            var selected = await DisplayActionSheetAsync("Choisir un bloc enregistré", "Annuler", null, choices.Select(choice => choice.Label).ToArray());
+            var choice = choices.FirstOrDefault(item => item.Label == selected);
+            if (choice is null) return;
+            var anchorBlockId = _insertAnchor?.Block?.Id;
+            var anchorFieldId = _insertAnchor?.Field?.Id;
+            var anchorIndex = _insertAnchor is null ? -1 : _viewModel.PageItems.ToList().FindIndex(item => (anchorBlockId.HasValue && item.Block?.Id == anchorBlockId) || (anchorFieldId.HasValue && item.Field?.Id == anchorFieldId));
+            await _viewModel.AddBlockFromTemplateAsync(choice.Template.Template.Id);
+            var createdBlock = _viewModel.Blocks.LastOrDefault();
+            var createdItem = createdBlock is null ? null : _viewModel.PageItems.FirstOrDefault(item => item.Block?.Id == createdBlock.Id);
+            if (createdItem is not null && anchorIndex >= 0)
+                await _viewModel.MovePageItemAsync(createdItem, Math.Min(anchorIndex + 1, _viewModel.PageItems.Count - 1));
+            OnCloseAddSheetClicked(this, EventArgs.Empty);
+        }
+        catch (Exception exception) { await DisplayAlertAsync("Ajout impossible", exception.Message, "OK"); }
+    }
     private async void OnAddBlockClicked(object? sender, EventArgs e)
     {
         var action = await DisplayActionSheetAsync("Ajouter un bloc", "Annuler", null, "Créer un bloc vide", "Depuis un bloc enregistré");
