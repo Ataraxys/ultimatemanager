@@ -51,6 +51,7 @@ public partial class ClientEditViewModel(
     ];
 
     public string AutoSaveStatus { get; private set; } = string.Empty;
+    public bool HasAutoSaveError => AutoSaveStatus.StartsWith("Échec", StringComparison.Ordinal);
     public bool IsSaving { get; private set; }
 
     public bool IsEditing => _isExistingClient;
@@ -229,6 +230,7 @@ public partial class ClientEditViewModel(
         _coreAutoSavePending = true;
         AutoSaveStatus = "Modifications en cours…";
         OnPropertyChanged(nameof(AutoSaveStatus));
+            OnPropertyChanged(nameof(HasAutoSaveError));
         _ = SaveCoreFieldsAfterPauseAsync(cts);
     }
 
@@ -267,6 +269,7 @@ public partial class ClientEditViewModel(
         finally
         {
             OnPropertyChanged(nameof(AutoSaveStatus));
+            OnPropertyChanged(nameof(HasAutoSaveError));
             if (ReferenceEquals(_coreAutoSaveCts, cts))
                 _coreAutoSaveCts = null;
             cts.Dispose();
@@ -573,6 +576,7 @@ public partial class ClientEditViewModel(
             field.IsEditing = true;
         AutoSaveStatus = "Modifications en cours…";
         OnPropertyChanged(nameof(AutoSaveStatus));
+            OnPropertyChanged(nameof(HasAutoSaveError));
     }
 
     public async Task FlushAutoSaveAsync(CancellationToken cancellationToken = default)
@@ -605,6 +609,7 @@ public partial class ClientEditViewModel(
 
         AutoSaveStatus = "Enregistré automatiquement";
         OnPropertyChanged(nameof(AutoSaveStatus));
+            OnPropertyChanged(nameof(HasAutoSaveError));
     }
 
     private void ObserveDynamicFields()
@@ -644,6 +649,7 @@ public partial class ClientEditViewModel(
         _autoSaveCts = cts;
         AutoSaveStatus = "Modifications en cours…";
         OnPropertyChanged(nameof(AutoSaveStatus));
+            OnPropertyChanged(nameof(HasAutoSaveError));
         _ = SaveAfterPauseAsync(cts);
     }
 
@@ -680,6 +686,7 @@ public partial class ClientEditViewModel(
             IsSaving = false;
             OnPropertyChanged(nameof(IsSaving));
             OnPropertyChanged(nameof(AutoSaveStatus));
+            OnPropertyChanged(nameof(HasAutoSaveError));
         }
     }
 
