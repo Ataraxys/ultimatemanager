@@ -254,3 +254,5 @@ Aucune ligne de ce tableau ne constitue une validation finale. Le statut doit ê
 - **Test de non-régression structure inter-pages :** extension du harness SQLite pour déplacer un bloc et un champ indépendant entre deux pages, recharger le modèle et vérifier que la valeur du champ est inchangée. Commit : `6edd5fb`. Résultat CI à confirmer sur le commit courant.
 
 - **Drag-and-drop — retour visuel de cible :** les cibles de dépôt des pages, blocs et champs réagissent maintenant au survol du glisser-déposer (opacité temporaire) et annoncent une opération de déplacement ; le retour visuel disparaît à la sortie de la cible. Commit : `77e8d09`. Statut : **Implémenté non vérifié** ; vérifier le retour visuel, le dépôt et la restauration de l'apparence sur Android tactile.
+
+- **Drag-and-drop — restauration de la cible :** l'indication visuelle est aussi réinitialisée dès la réception d'un dépôt, y compris si l'opération ne produit aucun déplacement (dépôt invalide ou élément déjà à sa place). Commit : `0a072a4`. Statut : **Implémenté non vérifié**.
