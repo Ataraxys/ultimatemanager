@@ -149,7 +149,7 @@
                 </VerticalStackLayout>
             </VerticalStackLayout>
 
-            <VerticalStackLayout IsVisible="{Binding IsPreviewMode, Converter={StaticResource InvertedBoolConverter}}" Spacing="18">
+            <VerticalStackLayout IsVisible="{Binding IsStructureEditorVisible}" Spacing="18">
             <Label Text="STRUCTURE DE LA PAGE" FontSize="12" FontFamily="OpenSansSemibold" TextColor="{StaticResource Gray500}" />
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding PageItems}"
                                  BindableLayout.ItemTemplate="{StaticResource TemplatePageItemTemplateSelector}"

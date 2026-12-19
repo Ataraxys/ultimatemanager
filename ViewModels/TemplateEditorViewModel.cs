@@ -33,10 +33,12 @@ public sealed class TemplateEditorViewModel(
         {
             if (SetProperty(ref _isPreviewMode, value))
                 OnPropertyChanged(nameof(PreviewButtonText));
+                OnPropertyChanged(nameof(IsStructureEditorVisible));
         }
     }
 
     public string PreviewButtonText => IsPreviewMode ? "Revenir à la structure" : "Voir l’aperçu";
+    public bool IsStructureEditorVisible => !IsPreviewMode;
 
     public void TogglePreviewMode() => IsPreviewMode = !IsPreviewMode;
 
