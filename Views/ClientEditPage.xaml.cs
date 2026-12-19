@@ -851,7 +851,16 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             {
                 try
                 {
-                    if (!droppedSourceBlock.IsStandaloneGroup && !target.IsStandaloneGroup)
+                    if (droppedSourceBlock.IsStandaloneGroup)
+                    {
+                        var targetType = target.IsStandaloneGroup ? "Field" : "Block";
+                        var targetId = target.IsStandaloneGroup
+                            ? target.Fields.FirstOrDefault()?.Id ?? Guid.Empty
+                            : target.BlockDefinitionId;
+                        await _viewModel.MovePageItemOnSelectedPageAsync(
+                            "Field", droppedField.Id, targetType, targetId);
+                    }
+                    else if (!target.IsStandaloneGroup)
                     {
                         if (droppedSourceBlock != target)
                         {
