@@ -1124,6 +1124,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     private Guid meetingsContactId;
     private string label;
     private bool isEditing;
+    private bool isBlockEditing;
     private bool hasSavedValue;
 
     public DynamicRecordFieldItem(FieldDefinition definition, FieldValue? savedValue, DynamicFieldValueSerializer serializer)
@@ -1166,6 +1167,12 @@ public sealed class DynamicRecordFieldItem : ObservableObject
             }
         }
     }
+    public bool IsBlockEditing
+    {
+        get => isBlockEditing;
+        set => SetProperty(ref isBlockEditing, value);
+    }
+
     public FieldType FieldType => Definition.FieldType;
     public ObservableCollection<string> Options { get; }
     private string optionsText = string.Empty;
