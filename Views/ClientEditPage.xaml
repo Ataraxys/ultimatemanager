@@ -118,7 +118,7 @@
                             
                             <VerticalStackLayout Spacing="8">
                                 <HorizontalStackLayout Spacing="8" IsVisible="{Binding IsStandaloneGroup}" HorizontalOptions="End">
-                                    <Button Text="{Binding LockLabel}" Clicked="OnBlockLockClicked" Padding="5,2" FontSize="16"
+                                    <Button Text="{Binding LockLabel}" Clicked="OnBlockLockClicked" Padding="2" FontSize="11" BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" Opacity="0.55"
                                             SemanticProperties.Description="{Binding LockDescription}" />
                                 </HorizontalStackLayout>
                                 <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6"
@@ -127,7 +127,7 @@
                                            IsReadOnly="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" Unfocused="OnBlockNameUnfocused" />
                                     <Button Grid.Column="1" Text="⠿" Padding="8,2" FontSize="22" BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" SemanticProperties.Description="Maintenir pour déplacer le bloc"><Button.GestureRecognizers><DragGestureRecognizer BindingContext="{Binding .}" CanDrag="True" DragStarting="OnBlockDragStarting" DropCompleted="OnReorderDropCompleted" /></Button.GestureRecognizers></Button>
                                     <Button Grid.Column="2" Text="···" Clicked="OnBlockOptionsClicked" Padding="8,2" FontSize="18" BackgroundColor="Transparent" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
-                                    <Button Grid.Column="3" Text="{Binding LockLabel}" Clicked="OnBlockLockClicked" Padding="5,2" FontSize="16"
+                                    <Button Grid.Column="3" Text="{Binding LockLabel}" Clicked="OnBlockLockClicked" Padding="2" FontSize="11" BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" Opacity="0.55"
                                             SemanticProperties.Description="{Binding LockDescription}" />
                                 </Grid>
                                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
