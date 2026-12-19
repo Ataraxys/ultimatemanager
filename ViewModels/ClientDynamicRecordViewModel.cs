@@ -1172,7 +1172,15 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     public bool IsBlockEditing
     {
         get => isBlockEditing;
-        set => SetProperty(ref isBlockEditing, value);
+        set
+        {
+            if (SetProperty(ref isBlockEditing, value))
+            {
+                OnPropertyChanged(nameof(IsValueReadOnly));
+                OnPropertyChanged(nameof(IsEmailReadOnly));
+                OnPropertyChanged(nameof(IsUrlReadOnly));
+            }
+        }
     }
 
     public FieldType FieldType => Definition.FieldType;
