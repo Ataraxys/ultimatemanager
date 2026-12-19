@@ -112,6 +112,9 @@
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="viewModels:DynamicRecordBlockItem">
                         <Border Padding="14" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 16">
+                            <Border.GestureRecognizers>
+                                <DragGestureRecognizer BindingContext="{Binding .}" DragStarting="OnBlockDragStarting" DropCompleted="OnReorderDropCompleted" />
+                            </Border.GestureRecognizers>
                             <VerticalStackLayout Spacing="8">
                                 <HorizontalStackLayout Spacing="4" IsVisible="{Binding IsStandaloneGroup}" HorizontalOptions="End">
                                     <Grid WidthRequest="44" HeightRequest="44" BackgroundColor="Transparent" SemanticProperties.Description="{Binding LockDescription}">
@@ -161,9 +164,6 @@
                                             HeightRequest="36"
                                             IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
                                             SemanticProperties.Description="Maintenir pour déplacer le bloc">
-                                        <Border.GestureRecognizers>
-                                            <DragGestureRecognizer BindingContext="{Binding .}" DragStarting="OnBlockDragStarting" DropCompleted="OnReorderDropCompleted" />
-                                        </Border.GestureRecognizers>
                                         <Label Text="⠿"
                                                FontSize="22"
                                                TextColor="{StaticResource Primary}"
