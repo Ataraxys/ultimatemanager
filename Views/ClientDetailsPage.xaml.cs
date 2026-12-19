@@ -20,7 +20,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
 
     private async void OnBlockLockClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: DynamicRecordBlockItem block })
+        if (sender is not BindableObject { BindingContext: DynamicRecordBlockItem block })
             return;
 
         try
