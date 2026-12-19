@@ -32,6 +32,18 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         }
     }
 
+    private async void OnRetryAutoSaveClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            await _viewModel.FlushAutoSaveAsync();
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Sauvegarde impossible", exception.Message, "OK");
+        }
+    }
+
     private void OnDynamicTextChanged(object? sender, TextChangedEventArgs e)
     {
         if (sender is not BindableObject { BindingContext: DynamicRecordFieldItem field } || !field.IsEditing)
