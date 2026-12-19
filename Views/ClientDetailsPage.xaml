@@ -31,12 +31,18 @@
                             IsEnabled="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}"
                             SemanticProperties.Description="Ouvrir l’éditeur complet de la fiche" />
                     <VerticalStackLayout Grid.Column="1" Spacing="4">
+                        <Label Text="{Binding Identity}"
+                               FontFamily="OpenSansSemibold"
+                               FontSize="28"
+                               TextColor="{StaticResource Gray900}"
+                               LineBreakMode="WordWrap"
+                               IsVisible="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
                         <Entry Text="{Binding Identity, Mode=TwoWay}"
                                FontFamily="OpenSansSemibold"
                                FontSize="28"
                                TextColor="{StaticResource Gray900}"
                                Placeholder="Identité"
-                               IsReadOnly="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
+                               IsVisible="{Binding IsEditing}" />
                         <Label Text="{Binding TagsText}"
                                FontSize="12"
                                TextColor="{StaticResource Primary}"
