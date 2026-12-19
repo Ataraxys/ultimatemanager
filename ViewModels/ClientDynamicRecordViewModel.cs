@@ -41,37 +41,25 @@ public sealed class ClientDynamicRecordViewModel(
         {
             var page = _pages.FirstOrDefault(item => item.Id == SelectedPageId);
             if (page is null)
-                return Blocks.Concat(StandaloneFields.Select(CreateStandaloneDisplayItem)).ToList();
+                return Blocks.ToList();
 
             var blocksById = Blocks.ToDictionary(block => block.BlockDefinitionId);
-            var fieldsById = StandaloneFields.ToDictionary(standaloneField => standaloneField.Id);
-            var displayedItems = new List<DynamicRecordBlockItem>();
-
+            var orderedBlocks = new List<DynamicRecordBlockItem>();
             foreach (var item in page.Items.OrderBy(item => item.DisplayOrder))
             {
                 if (string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) &&
-                    item.BlockId is Guid blockId && blocksById.TryGetValue(blockId, out var block))
+                    item.BlockId is Guid blockId &&
+                    blocksById.TryGetValue(blockId, out var block))
                 {
-                    displayedItems.Add(block);
-                }
-                else if (string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) &&
-                         item.FieldId is Guid fieldId && fieldsById.TryGetValue(fieldId, out var standaloneField))
-                {
-                    // A standalone field is a first-class page item, exactly like a block.
-                    // Never aggregate adjacent fields into a synthetic "independent fields" block.
-                    displayedItems.Add(CreateStandaloneDisplayItem(standaloneField));
+                    orderedBlocks.Add(block);
                 }
             }
 
-            return displayedItems;
+            // Keep every real block intact. Standalone field page items are not a
+            // substitute for the block/field hierarchy used by the editor.
+            return orderedBlocks;
         }
     }
-
-    private static DynamicRecordBlockItem CreateStandaloneDisplayItem(DynamicRecordFieldItem field) =>
-        new(Guid.Empty, string.Empty, [field])
-        {
-            IsUnlocked = field.IsEditing
-        };
 
     public void SetPages(IReadOnlyList<DynamicFormTemplatePage> pages, Guid selectedPageId)
     {
