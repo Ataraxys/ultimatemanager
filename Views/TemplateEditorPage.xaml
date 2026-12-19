@@ -87,7 +87,7 @@
         <VerticalStackLayout Padding="20,16,20,32" Spacing="18">
             <VerticalStackLayout Spacing="5">
                 <Label Text="{Binding TemplateName}" FontFamily="OpenSansSemibold" FontSize="26" />
-                <Label Text="Construisez votre fiche en ajoutant des blocs et des champs. Touchez le crayon pour modifier, faites glisser pour réorganiser."
+                <Label Text="Construisez votre fiche en ajoutant des éléments à l’endroit souhaité. Utilisez « Déplacer » pour réorganiser les pages et les éléments."
                        TextColor="{StaticResource Gray500}" FontSize="13" />
             </VerticalStackLayout>
 
