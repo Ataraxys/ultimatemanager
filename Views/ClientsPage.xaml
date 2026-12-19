@@ -20,7 +20,14 @@
      <Label Text="{Binding EmptyDescription}" Style="{StaticResource MutedText}" HorizontalTextAlignment="Center"/>
     </VerticalStackLayout></CollectionView.EmptyView>
     <CollectionView.ItemTemplate><DataTemplate x:DataType="models:Client">
-     <SwipeView Margin="0,0,0,10"><SwipeView.RightItems><SwipeItems><SwipeItem Text="Supprimer" BackgroundColor="#B84C4C" Invoked="OnDeleteInvoked"/></SwipeItems></SwipeView.RightItems>
+     <SwipeView Margin="0,0,0,10">
+      <SwipeView.LeftItems>
+       <SwipeItems Mode="Reveal">
+        <SwipeItem Text="Appeler" BackgroundColor="#287A58" Invoked="OnCallInvoked"/>
+        <SwipeItem Text="E-mail" BackgroundColor="#3567A8" Invoked="OnEmailInvoked"/>
+       </SwipeItems>
+      </SwipeView.LeftItems>
+      <SwipeView.RightItems><SwipeItems><SwipeItem Text="Supprimer" BackgroundColor="#B84C4C" Invoked="OnDeleteInvoked"/></SwipeItems></SwipeView.RightItems>
       <Border Style="{StaticResource CardBorder}" Padding="15"><Border.GestureRecognizers><TapGestureRecognizer Tapped="OnClientTapped"/></Border.GestureRecognizers>
        <Grid ColumnDefinitions="46,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="13" RowSpacing="4">
         <Border Grid.RowSpan="3" WidthRequest="46" HeightRequest="46" BackgroundColor="{StaticResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 16" VerticalOptions="Center">
