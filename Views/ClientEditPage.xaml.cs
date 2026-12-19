@@ -194,7 +194,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         try
         {
-            if (TryGetPaletteItem(e, out var paletteKind, out var paletteType, out _))
+            var dragText = await GetDragTextAsync(e);
+            if (TryGetPaletteItem(e, dragText, out var paletteKind, out var paletteType, out _))
             {
                 e.Handled = true;
                 _viewModel.SelectPage(target.Id);
@@ -214,7 +215,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
             }
 
-            if (TryGetGuid(e, "client-page-id", out var sourcePageId))
+            if (TryGetGuid(e, "client-page-id", dragText, out var sourcePageId))
             {
                 e.Handled = true;
                 if (sourcePageId != target.Id)
@@ -222,15 +223,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
             }
 
-            if (TryGetGuid(e, "client-block-id", out var sourceBlockId))
+            if (TryGetGuid(e, "client-block-id", dragText, out var sourceBlockId))
             {
                 e.Handled = true;
                 await _viewModel.MovePageItemToPageAsync("Block", sourceBlockId, target.Id);
                 return;
             }
 
-            if (TryGetGuid(e, "client-field-id", out var sourceFieldId) &&
-                TryGetGuid(e, "client-field-block-id", out var sourceBlockForField) &&
+            if (TryGetGuid(e, "client-field-id", dragText, out var sourceFieldId) &&
+                TryGetGuid(e, "client-field-block-id", dragText, out var sourceBlockForField) &&
                 sourceBlockForField == Guid.Empty)
             {
                 e.Handled = true;
@@ -489,7 +490,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (!_viewModel.IsStructureEditing) return;
         if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordBlockItem target }) return;
 
-        if (TryGetPaletteItem(e, out var paletteKind, out var paletteType, out _) && paletteKind == "field")
+        var dragText = await GetDragTextAsync(e);
+        if (TryGetPaletteItem(e, dragText, out var paletteKind, out var paletteType, out _) && paletteKind == "field")
         {
             e.Handled = true;
             var paletteItem = _viewModel.FieldPaletteItems.First(item => item.Type == paletteType);
@@ -504,7 +506,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        if (!TryGetGuid(e, "client-block-id", out var sourceId)) return;
+        if (!TryGetGuid(e, "client-block-id", dragText, out var sourceId)) return;
         e.Handled = true;
 
         var source = _viewModel.EditableDynamicBlocks
@@ -553,7 +555,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         var targetBlock = _viewModel.FindBlock(target);
         if (targetBlock is null) return;
 
-        if (TryGetPaletteItem(e, out var paletteKind, out var paletteType, out _) && paletteKind == "field")
+        var dragText = await GetDragTextAsync(e);
+        if (TryGetPaletteItem(e, dragText, out var paletteKind, out var paletteType, out _) && paletteKind == "field")
         {
             e.Handled = true;
             var paletteItem = _viewModel.FieldPaletteItems.First(item => item.Type == paletteType);
@@ -568,8 +571,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        if (!TryGetGuid(e, "client-field-id", out var sourceId) ||
-            !TryGetGuid(e, "client-field-block-id", out var sourceBlockId)) return;
+        if (!TryGetGuid(e, "client-field-id", dragText, out var sourceId) ||
+            !TryGetGuid(e, "client-field-block-id", dragText, out var sourceBlockId)) return;
         e.Handled = true;
 
         var source = _viewModel.EditableDynamicBlocks
@@ -613,30 +616,75 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
-    private static bool TryGetPaletteItem(DropEventArgs e, out string kind, out FieldType type, out string label)
+    private static async Task<string?> GetDragTextAsync(DropEventArgs e)
+    {
+        try
+        {
+            return await e.Data.GetTextAsync();
+        }
+        catch
+        {
+            // Le transfert de métadonnées MAUI reste prioritaire si le texte natif n'est pas disponible.
+            return null;
+        }
+    }
+
+    private static bool TryGetPaletteItem(DropEventArgs e, string? dragText, out string kind, out FieldType type, out string label)
     {
         kind = string.Empty;
         type = default;
         label = string.Empty;
-        if (!e.Data.Properties.TryGetValue("palette-item-kind", out var rawKind))
+
+        if (e.Data.Properties.TryGetValue("palette-item-kind", out var rawKind))
+        {
+            kind = rawKind?.ToString() ?? string.Empty;
+            if (kind == "block")
+                return true;
+
+            if (kind == "field" &&
+                e.Data.Properties.TryGetValue("palette-field-type", out var rawType) &&
+                Enum.TryParse(rawType?.ToString(), out type) &&
+                e.Data.Properties.TryGetValue("palette-field-label", out var rawLabel) &&
+                (label = rawLabel?.ToString() ?? string.Empty).Length > 0)
+                return true;
+        }
+
+        // Android peut transmettre le ClipData texte sans conserver le dictionnaire Properties de MAUI.
+        var parts = dragText?.Split('|');
+        if (parts is not { Length: >= 3 } || parts[0] != "UltimateManager" || parts[1] != "palette")
             return false;
 
-        kind = rawKind?.ToString() ?? string.Empty;
+        kind = parts[2];
         if (kind == "block")
             return true;
 
         return kind == "field" &&
-            e.Data.Properties.TryGetValue("palette-field-type", out var rawType) &&
-            Enum.TryParse(rawType?.ToString(), out type) &&
-            e.Data.Properties.TryGetValue("palette-field-label", out var rawLabel) &&
-            (label = rawLabel?.ToString() ?? string.Empty).Length > 0;
+            parts.Length >= 5 &&
+            Enum.TryParse(parts[3], out type) &&
+            (label = Uri.UnescapeDataString(parts[4])).Length > 0;
     }
 
-    private static bool TryGetGuid(DropEventArgs e, string key, out Guid value)
+    private static bool TryGetGuid(DropEventArgs e, string key, string? dragText, out Guid value)
     {
         value = Guid.Empty;
-        return e.Data.Properties.TryGetValue(key, out var raw) &&
-               Guid.TryParse(raw?.ToString(), out value);
+        if (e.Data.Properties.TryGetValue(key, out var raw) &&
+            Guid.TryParse(raw?.ToString(), out value))
+            return true;
+
+        var parts = dragText?.Split('|');
+        if (parts is not { Length: >= 3 } || parts[0] != "UltimateManager")
+            return false;
+
+        var payloadValue = (parts[1], key) switch
+        {
+            ("page", "client-page-id") when parts.Length >= 3 => parts[2],
+            ("block", "client-block-id") when parts.Length >= 3 => parts[2],
+            ("field", "client-field-id") when parts.Length >= 4 => parts[2],
+            ("field", "client-field-block-id") when parts.Length >= 4 => parts[3],
+            _ => null
+        };
+
+        return Guid.TryParse(payloadValue, out value);
     }
 
     private void OnDropTargetDragOver(object? sender, DragEventArgs e)
