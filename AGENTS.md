@@ -37,11 +37,15 @@ En cas de contradiction, préserver les données et le comportement existants, p
 
 ## 4. Git et collaboration
 
-- La branche unique de développement et de test est `feature/ux-experience`. Toute modification de code doit être faite directement sur cette branche.
-- Ne jamais créer de branche de tâche, de branche de correctif ou de branche d'agent. Ne pas déplacer le travail vers une autre branche.
-- `develop` et `main` sont des branches stables : ne jamais les modifier ni les fusionner sans accord explicite de l'utilisateur.
-- L'assistant ChatGPT opérant dans cette conversation est autorisé par le propriétaire à utiliser les outils GitHub connectés pour modifier et committer directement sur `feature/ux-experience`.
-- Ne jamais supprimer de branche ni réécrire l'historique sans accord explicite. Vérifier le SHA courant de la branche avant chaque mise à jour et utiliser une mise à jour protégée contre les courses.
+- Travailler directement sur la branche actuellement ouverte dans Visual Studio : c'est la branche de travail de référence.
+- Ne pas demander à l'utilisateur de préciser la branche si l'environnement Visual Studio/Git permet de lire la branche actuellement checkoutée.
+- Ne jamais changer de branche, créer de branche ou basculer vers une autre branche de sa propre initiative.
+- Ne jamais inscrire un nom de branche de travail en dur dans les instructions, prompts, scripts ou rapports permanents.
+- Avant toute modification, vérifier la branche actuellement checkoutée, le statut Git et le SHA courant. Préserver les changements non commités de l'utilisateur.
+- Si l'agent n'a pas accès à l'état Git local/à la branche ouverte dans Visual Studio, ne pas deviner et ne pas écrire sur une autre branche via GitHub : demander à l'utilisateur ou utiliser l'environnement local qui expose le checkout.
+- Ne jamais modifier une autre branche, ni fusionner vers une branche d'intégration ou de publication, sans accord explicite de l'utilisateur.
+- Ne jamais supprimer de branche ni réécrire l'historique sans accord explicite.
+- Toute écriture distante doit cibler la branche réellement ouverte et vérifiée ; si elle ne peut pas être vérifiée, ne pas effectuer l'écriture.
 
 ## 5. Vérification et tests
 
