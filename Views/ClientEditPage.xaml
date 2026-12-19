@@ -62,7 +62,7 @@
                     <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Pages}" Spacing="8">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="application:DynamicFormTemplatePage">
-                                <Border Padding="4,2" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 12" SemanticProperties.Hint="Déposer ici une page, un bloc ou un champ indépendant pour le déplacer vers cette page."><Border.GestureRecognizers><DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="False" DragOver="OnDropTargetDragOver" DragLeave="OnDropTargetDragLeave" Drop="OnPageDrop" /></Border.GestureRecognizers><HorizontalStackLayout Spacing="2"><Border WidthRequest="34" HeightRequest="38" BackgroundColor="Transparent" StrokeThickness="0" IsVisible="False"><Border.GestureRecognizers><DragGestureRecognizer BindingContext="{Binding .}" CanDrag="False" DragStarting="OnPageDragStarting" /></Border.GestureRecognizers><Label Text="⠿" FontSize="18" TextColor="{StaticResource Gray500}" HorizontalOptions="Center" VerticalOptions="Center" /></Border><Button Text="{Binding Title}" Clicked="OnPageSelected" Padding="12,9" CornerRadius="10" FontFamily="OpenSansSemibold">
+                                <Border Padding="4,2" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 12" SemanticProperties.Hint="Déposer ici une page, un bloc ou un champ indépendant pour le déplacer vers cette page."><HorizontalStackLayout Spacing="2"><Border WidthRequest="34" HeightRequest="38" BackgroundColor="Transparent" StrokeThickness="0" IsVisible="False"><Label Text="⠿" FontSize="18" TextColor="{StaticResource Gray500}" HorizontalOptions="Center" VerticalOptions="Center" /></Border><Button Text="{Binding Title}" Clicked="OnPageSelected" Padding="12,9" CornerRadius="10" FontFamily="OpenSansSemibold">
                                     <Button.BackgroundColor>
                                         <MultiBinding Converter="{StaticResource PageTabBackgroundConverter}">
                                             <Binding Path="Id" />
@@ -96,9 +96,7 @@
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="viewModels:DynamicRecordBlockItem">
                         <Border Padding="14" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 16">
-                            <Border.GestureRecognizers>
-                                <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="False" DragOver="OnDropTargetDragOver" DragLeave="OnDropTargetDragLeave" Drop="OnBlockDrop" />
-                            </Border.GestureRecognizers>
+                            
                             <Border.Triggers>
                                 <DataTrigger TargetType="Border" Binding="{Binding IsStandaloneGroup}" Value="True">
                                     <Setter Property="Padding" Value="0" />
@@ -116,7 +114,7 @@
                                 </HorizontalStackLayout>
                                  <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="6"
                                        IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}">
-                                    <Border WidthRequest="42" HeightRequest="42" BackgroundColor="Transparent" StrokeThickness="0" HorizontalOptions="Center" VerticalOptions="Center" IsVisible="False"><Border.GestureRecognizers><DragGestureRecognizer BindingContext="{Binding .}" CanDrag="False" DragStarting="OnBlockDragStarting" /></Border.GestureRecognizers><Label Text="⠿" FontSize="22" TextColor="{StaticResource Gray500}" HorizontalOptions="Center" VerticalOptions="Center" /></Border>
+                                    <Border WidthRequest="42" HeightRequest="42" BackgroundColor="Transparent" StrokeThickness="0" HorizontalOptions="Center" VerticalOptions="Center" IsVisible="False"><Label Text="⠿" FontSize="22" TextColor="{StaticResource Gray500}" HorizontalOptions="Center" VerticalOptions="Center" /></Border>
                                     <Entry Grid.Column="1" Text="{Binding Name}" Placeholder="Nom du bloc" FontAttributes="Bold"
                                            IsReadOnly="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" Unfocused="OnBlockNameUnfocused" />
                                     <Button Grid.Column="2" Text="Déplacer" Clicked="OnMoveBlockClicked" Padding="6,0" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
@@ -130,9 +128,7 @@
                                     <BindableLayout.ItemTemplate>
                                         <DataTemplate x:DataType="viewModels:DynamicRecordFieldItem">
                                             <VerticalStackLayout Spacing="4">
-                                                <VerticalStackLayout.GestureRecognizers>
-                                                    <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="False" DragOver="OnDropTargetDragOver" DragLeave="OnDropTargetDragLeave" Drop="OnFieldDrop" />
-                                                </VerticalStackLayout.GestureRecognizers>
+                                                
                                                 <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
                                                     <Border WidthRequest="42" HeightRequest="42"
                                                             BackgroundColor="Transparent"
@@ -141,11 +137,7 @@
                                                             VerticalOptions="Center"
                                                             IsVisible="False"
                                                             SemanticProperties.Description="Déplacer le champ">
-                                                        <Border.GestureRecognizers>
-                                                            <DragGestureRecognizer BindingContext="{Binding .}"
-                                                                                    CanDrag="False"
-                                                                                    DragStarting="OnFieldDragStarting" />
-                                                        </Border.GestureRecognizers>
+                                                        
                                                         <Label Text="⠿" FontSize="20" TextColor="{StaticResource Gray500}"
                                                                HorizontalOptions="Center" VerticalOptions="Center" />
                                                     </Border>
