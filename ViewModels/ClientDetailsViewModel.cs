@@ -173,6 +173,35 @@ public partial class ClientDetailsViewModel(
         return Task.CompletedTask;
     }
 
+    public async Task AddFieldToBlockAsync(DynamicRecordBlockItem block, FieldType fieldType, string label, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+        if (!block.IsUnlocked || block.IsStandaloneGroup)
+            throw new InvalidOperationException("Activez d’abord la modification de ce bloc.");
+
+        await _dynamicRecordViewModel.AddFieldAsync(block, fieldType, label, cancellationToken);
+        var added = block.Fields.LastOrDefault();
+        if (added is not null)
+            added.IsEditing = true;
+        ObserveDynamicFields();
+        OnPropertyChanged(nameof(EditableDynamicBlocks));
+        AutoSaveStatus = "Champ ajouté";
+        OnPropertyChanged(nameof(AutoSaveStatus));
+    }
+
+    public async Task DeleteFieldFromBlockAsync(DynamicRecordBlockItem block, DynamicRecordFieldItem field, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+        ArgumentNullException.ThrowIfNull(field);
+        if (!block.IsUnlocked || !block.Fields.Contains(field))
+            throw new InvalidOperationException("Ce champ ne peut pas être supprimé dans l’état actuel.");
+
+        await FlushAutoSaveAsync(cancellationToken);
+        await _dynamicRecordViewModel.DeleteFieldAsync(block, field, cancellationToken);
+        ObserveDynamicFields();
+        OnPropertyChanged(nameof(EditableDynamicBlocks));
+    }
+
     public async Task ToggleBlockLockAsync(DynamicRecordBlockItem block, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(block);
