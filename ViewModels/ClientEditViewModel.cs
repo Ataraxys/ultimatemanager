@@ -801,6 +801,8 @@ public partial class ClientEditViewModel(
 
         var source = items[sourceIndex];
         items.RemoveAt(sourceIndex);
+        if (sourceIndex < targetIndex)
+            targetIndex--;
         items.Insert(targetIndex, source);
 
         pages[pageIndex] = page with
