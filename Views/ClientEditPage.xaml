@@ -298,7 +298,7 @@
                         <Button Grid.Row="5" Text="Liste" CommandParameter="Dropdown" Clicked="OnAddFieldTypeClicked" /><Button Grid.Row="5" Grid.Column="1" Text="Commentaire" CommandParameter="Comment" Clicked="OnAddFieldTypeClicked" />
                         <Button Grid.Row="6" Text="Document" CommandParameter="Document" Clicked="OnAddFieldTypeClicked" /><Button Grid.Row="6" Grid.Column="1" Text="Rendez-vous" CommandParameter="Meetings" Clicked="OnAddFieldTypeClicked" />
                     </Grid>
-                    <Button Text="Champ indépendant" Clicked="OnAddStandaloneFromSheetClicked" BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}" />
+                    <Button x:Name="StandaloneFieldModeButton" Text="Champ indépendant" Clicked="OnAddStandaloneFromSheetClicked" BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}" />
                     <Button Text="Fermer" Clicked="OnCloseAddSheetClicked" BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" />
                 </VerticalStackLayout></ScrollView>
             </Border>
