@@ -121,6 +121,21 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         catch (Exception exception) { await DisplayAlertAsync("Ajout impossible", exception.Message, "OK"); }
     }
 
+    private async void OnMovePageClicked(object? sender, EventArgs e)
+    {
+        var page = _viewModel.Pages.FirstOrDefault(item => item.Id == _viewModel.SelectedPageId);
+        if (page is null) return;
+        var ordered = _viewModel.Pages.OrderBy(item => item.DisplayOrder).ToList();
+        var currentIndex = ordered.FindIndex(item => item.Id == page.Id);
+        var choices = ordered.Where(item => item.Id != page.Id).Select((item, index) => $"Avant : {item.Title} ({index + 1})").Append("À la fin").ToArray();
+        var selected = await DisplayActionSheetAsync($"Déplacer « {page.Title} »", "Annuler", null, choices);
+        if (string.IsNullOrWhiteSpace(selected) || selected == "Annuler") return;
+        var selectedIndex = Array.IndexOf(choices, selected);
+        var targetIndex = selected == "À la fin" ? ordered.Count - 1 : selectedIndex;
+        if (targetIndex < 0 || targetIndex == currentIndex) return;
+        if (selected != "À la fin" && currentIndex < targetIndex) targetIndex++;
+        await _viewModel.MovePageAsync(page.Id, targetIndex - currentIndex);
+    }
     private async void OnRenamePageClicked(object? sender, EventArgs e)
     {
         var page = _viewModel.Pages.FirstOrDefault(item => item.Id == _viewModel.SelectedPageId);
