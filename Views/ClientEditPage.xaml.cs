@@ -59,6 +59,16 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
+    protected override async void OnDisappearing()
+    {
+        try { await _viewModel.FlushAutoSaveAsync(); }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Modifications non sauvegardées", exception.Message, "OK");
+        }
+        base.OnDisappearing();
+    }
+
     private async void OnTemplateChanged(object? sender, EventArgs e)
     {
         if (sender is Picker { SelectedItem: EntityTemplate template })
