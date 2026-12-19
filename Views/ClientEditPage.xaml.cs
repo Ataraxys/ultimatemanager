@@ -571,14 +571,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
             await App.Services.GetRequiredService<Services.IAutomaticBackupService>().SaveAfterChangeAsync();
 
-            if (isNewClient)
-            {
-                await DisplayAlertAsync(
-                    "Sauvegarde recommandée",
-                    "Une sauvegarde de vos clients a été créée. Utilisez l’action « Sauvegarder » et placez ce fichier sur un drive si possible pour ne pas le perdre.",
-                    "Compris");
-            }
-
             await Shell.Current.GoToAsync(isNewClient ? $"../ClientDetailsPage?id={_viewModel.ClientId}" : "..");
         }
         catch (Exception exception)
