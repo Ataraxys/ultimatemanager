@@ -245,8 +245,11 @@ public partial class ClientEditViewModel(
                     throw new InvalidOperationException("Vérifiez l’identité et les coordonnées GPS.");
 
                 await _clientService.UpdateAsync(CreateClient(latitude, longitude));
-                _coreAutoSavePending = false;
-                AutoSaveStatus = "Enregistré automatiquement";
+                if (ReferenceEquals(_coreAutoSaveCts, cts))
+                {
+                    _coreAutoSavePending = false;
+                    AutoSaveStatus = "Enregistré automatiquement";
+                }
             }
             finally
             {
