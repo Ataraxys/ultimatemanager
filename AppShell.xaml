@@ -32,13 +32,10 @@
                        FontSize="12"
                        CharacterSpacing="1.4"
                        TextColor="{DynamicResource Accent}" />
-                <Label Text="Navigation"
+                <Label Text="Contacts"
                        FontFamily="OpenSansSemibold"
                        FontSize="24"
                        TextColor="{DynamicResource TextPrimary}" />
-                <Label Text="Accédez à votre espace de travail"
-                       FontSize="13"
-                       TextColor="{DynamicResource TextSecondary}" />
             </VerticalStackLayout>
 
             <BoxView Grid.Row="1"
