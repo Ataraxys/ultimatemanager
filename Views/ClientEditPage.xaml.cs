@@ -333,6 +333,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private async void OnPageDrop(object? sender, DropEventArgs e)
     {
         ResetDropTargetVisual();
+        var dragText = await e.Data.GetTextAsync();
         if (!_viewModel.IsStructureEditing ||
             sender is not DropGestureRecognizer { BindingContext: DynamicFormTemplatePage target })
             return;
@@ -359,7 +360,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
             }
 
-            if (await TryGetGuidAsync(e, "client-page-id", out var sourcePageId))
+            if (TryGetGuid(e, dragText, "client-page-id", out var sourcePageId))
             {
                 e.Handled = true;
                 if (sourcePageId != target.Id)
@@ -367,15 +368,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
             }
 
-            if (await TryGetGuidAsync(e, "client-block-id", out var sourceBlockId))
+            if (TryGetGuid(e, dragText, "client-block-id", out var sourceBlockId))
             {
                 e.Handled = true;
                 await _viewModel.MovePageItemToPageAsync("Block", sourceBlockId, target.Id);
                 return;
             }
 
-            if (await TryGetGuidAsync(e, "client-field-id", out var sourceFieldId) &&
-                await TryGetGuidAsync(e, "client-field-block-id", out var sourceBlockForField) &&
+            if (TryGetGuid(e, dragText, "client-field-id", out var sourceFieldId) &&
+                TryGetGuid(e, dragText, "client-field-block-id", out var sourceBlockForField) &&
                 sourceBlockForField == Guid.Empty)
             {
                 e.Handled = true;
@@ -823,6 +824,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private async void OnBlockDrop(object? sender, DropEventArgs e)
     {
         ResetDropTargetVisual();
+        var dragText = await e.Data.GetTextAsync();
         if (!_viewModel.IsStructureEditing) return;
         if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordBlockItem target }) return;
 
@@ -836,8 +838,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        if (await TryGetGuidAsync(e, "client-field-id", out var droppedFieldId) &&
-            await TryGetGuidAsync(e, "client-field-block-id", out var droppedFieldBlockId))
+        if (TryGetGuid(e, dragText, "client-field-id", out var droppedFieldId) &&
+            TryGetGuid(e, dragText, "client-field-block-id", out var droppedFieldBlockId))
         {
             e.Handled = true;
             var droppedField = _viewModel.EditableDynamicBlocks
@@ -889,7 +891,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        if (!await TryGetGuidAsync(e, "client-block-id", out var sourceId)) return;
+        if (!TryGetGuid(e, dragText, "client-block-id", out var sourceId)) return;
         e.Handled = true;
 
         var source = _viewModel.EditableDynamicBlocks
@@ -932,6 +934,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private async void OnFieldDrop(object? sender, DropEventArgs e)
     {
         ResetDropTargetVisual();
+        var dragText = await e.Data.GetTextAsync();
         if (!_viewModel.IsStructureEditing) return;
         if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordFieldItem target }) return;
 
@@ -948,8 +951,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        if (!await TryGetGuidAsync(e, "client-field-id", out var sourceId) ||
-            !await TryGetGuidAsync(e, "client-field-block-id", out var sourceBlockId)) return;
+        if (!TryGetGuid(e, dragText, "client-field-id", out var sourceId) ||
+            !TryGetGuid(e, dragText, "client-field-block-id", out var sourceBlockId)) return;
         e.Handled = true;
 
         var source = _viewModel.EditableDynamicBlocks
@@ -1026,7 +1029,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             (label = rawLabel?.ToString() ?? string.Empty).Length > 0;
     }
 
-    private static async Task<bool> TryGetGuidAsync(DropEventArgs e, string key, out Guid value)
+    private static bool TryGetGuid(DropEventArgs e, string? dragText, string key, out Guid value)
     {
         value = Guid.Empty;
         if (e.Data.Properties.TryGetValue(key, out var raw) &&
@@ -1035,7 +1038,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         // Android can deliver the drag payload text while omitting custom properties.
         // The text payload is therefore the portable fallback for native drag-and-drop.
-        var dragText = await e.Data.GetTextAsync();
         var parts = (dragText ?? string.Empty).Split('|');
         if (parts.Length < 3 || !string.Equals(parts[0], "UltimateManager", StringComparison.Ordinal))
             return false;
