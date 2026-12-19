@@ -229,7 +229,8 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
     private async void OnAddFieldTypeClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { CommandParameter: string rawType } || !Enum.TryParse<FieldType>(rawType, out var type)) return;
-        var label = await DisplayPromptAsync("Nom du champ", "Ce nom sera affiché sur la fiche.", "Ajouter", "Annuler", initialValue: rawType == "ShortText" ? "Nouveau champ" : rawType);
+        var defaultLabel = FieldTypes.FirstOrDefault(pair => pair.Value == type).Key ?? "Nouveau champ";
+        var label = await DisplayPromptAsync("Nom du champ", "Ce nom sera affiché sur la fiche.", "Ajouter", "Annuler", initialValue: defaultLabel);
         if (string.IsNullOrWhiteSpace(label)) return;
         try
         {
