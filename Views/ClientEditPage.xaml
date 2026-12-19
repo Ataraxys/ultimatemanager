@@ -258,9 +258,10 @@
                         TextColor="{StaticResource Gray900}"
                         IsVisible="{Binding IsStructureEditing}" />
                 <Button Grid.Column="1"
-                        Text="Enregistrer"
+                        Text="Créer la fiche"
                         Clicked="OnSaveClicked"
-                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}" />
+                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}"
+                        IsVisible="{Binding IsNewClient}" />
             </Grid>
         </VerticalStackLayout>
     </ScrollView>
