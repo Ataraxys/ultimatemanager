@@ -150,19 +150,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         if (!_viewModel.IsStructureEditing) return;
         if (sender is not DropGestureRecognizer { BindingContext: DynamicFormTemplatePage target } ||
-            !TryGetGuid(e, "client-page-id", out var sourceId)) return;
-        var pages = _viewModel.Pages.OrderBy(page => page.DisplayOrder).ToList();
-        var source = pages.FirstOrDefault(page => page.Id == sourceId);
-        if (source is null || source.Id == target.Id) return;
-        var sourceIndex = pages.IndexOf(source);
-        var targetIndex = pages.IndexOf(target);
-        var offset = sourceIndex < targetIndex ? 1 : -1;
-        while (sourceIndex != targetIndex)
+            !TryGetGuid(e, "client-page-id", out var sourceId) || sourceId == target.Id) return;
+
+        try
         {
-            await _viewModel.MovePageAsync(source.Id, offset);
-            pages = _viewModel.Pages.OrderBy(page => page.DisplayOrder).ToList();
-            sourceIndex = pages.FindIndex(page => page.Id == source.Id);
-            if (sourceIndex < 0) return;
+            await _viewModel.MovePageToTargetAsync(sourceId, target.Id);
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
         }
     }
 
