@@ -153,6 +153,23 @@ public sealed class TemplateEditorViewModel(
         RefreshPageItems();
     }
 
+    public async Task MovePageAsync(Guid pageId, int targetIndex, CancellationToken cancellationToken = default)
+    {
+        var pages = Pages.OrderBy(page => page.DisplayOrder).ToList();
+        var sourceIndex = pages.FindIndex(page => page.Id == pageId);
+        if (sourceIndex < 0 || pages.Count < 2) return;
+        var page = pages[sourceIndex];
+        pages.RemoveAt(sourceIndex);
+        pages.Insert(Math.Clamp(targetIndex, 0, pages.Count), page);
+        pages = pages.Select((entry, index) => entry with { DisplayOrder = index }).ToList();
+        await _formService.UpdatePageLayoutAsync(TemplateId, pages, cancellationToken);
+        Pages.Clear();
+        foreach (var entry in pages) Pages.Add(entry);
+        SelectedPageId = pageId;
+        OnPropertyChanged(nameof(SelectedPageId));
+        RefreshPageItems();
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
     public async Task MovePageItemAsync(TemplatePageEditorItem item, int targetIndex, CancellationToken cancellationToken = default)
     {
         var sourceIndex = PageItems.IndexOf(item);
