@@ -241,3 +241,5 @@ Aucune ligne de ce tableau ne constitue une validation finale. Le statut doit ê
 
 
 - **Consultation de la fiche — identité non éditable visuellement :** en mode consultation, l'identité est désormais rendue comme un texte (Label) et non comme un champ Entry simplement verrouillé. Le champ de saisie n'apparaît qu'en mode modification. Cela réduit le faux affordance d'édition et clarifie la séparation consultation / modification. Commit : `c32853f`. Statut : **Implémenté non vérifié** ; vérifier le rendu, le retour en mode édition et les tailles d'écran Android.
+
+- **Consultation de la fiche — titres de blocs :** les noms de blocs sont désormais rendus en texte plutôt qu'en champs de saisie verrouillés. Avec le changement d'identité du commit `c32853f`, la consultation n'affiche plus de contrôles ressemblant inutilement à des zones éditables. Commit : `294fa34`. Statut : **Implémenté non vérifié** ; vérifier le rendu des blocs sans champ, avec longs titres et en mode sombre.
