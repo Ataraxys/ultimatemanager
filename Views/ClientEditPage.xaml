@@ -120,15 +120,33 @@
                                 <HorizontalStackLayout Spacing="4" IsVisible="{Binding IsStandaloneGroup}" HorizontalOptions="End">
                                     <Grid WidthRequest="44" HeightRequest="44" BackgroundColor="Transparent" SemanticProperties.Description="{Binding LockDescription}">
                                         <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnBlockLockIconClicked" /></Grid.GestureRecognizers>
-                                        <Path Data="M7,11 V7 a5,5 0 0 1 10,0 V11 M5,11 h14 a2,2 0 0 1 2,2 v7 a2,2 0 0 1 -2,2 h-14 a2,2 0 0 1 -2,-2 v-7 a2,2 0 0 1 2,-2 z" Stroke="{StaticResource Primary}" Fill="{StaticResource Primary}" StrokeThickness="2" WidthRequest="22" HeightRequest="24" HorizontalOptions="Center" VerticalOptions="Center">
-                                            <Path.Triggers>
-                                                <DataTrigger TargetType="Path" Binding="{Binding IsUnlocked}" Value="True">
-                                                    <Setter Property="Data" Value="M7,11 V7 a5,5 0 0 1 9.5,-2 M5,11 h14 a2,2 0 0 1 2,2 v7 a2,2 0 0 1 -2,2 h-14 a2,2 0 0 1 -2,-2 v-7 a2,2 0 0 1 2,-2 z" />
-                                                    <Setter Property="Stroke" Value="{StaticResource Gray400}" />
-                                                    <Setter Property="Fill" Value="{StaticResource Gray400}" />
-                                                </DataTrigger>
-                                            </Path.Triggers>
-                                        </Path>
+                                        <Grid WidthRequest="22" HeightRequest="24" HorizontalOptions="Center" VerticalOptions="Center">
+                                            <Path Data="M6,10 H18 A2,2 0 0 1 20,12 V20 A2,2 0 0 1 18,22 H6 A2,2 0 0 1 4,20 V12 A2,2 0 0 1 6,10 Z"
+                                                  Stroke="{StaticResource Primary}" StrokeThickness="1.8" Fill="Transparent">
+                                                <Path.Triggers>
+                                                    <DataTrigger TargetType="Path" Binding="{Binding IsUnlocked}" Value="True">
+                                                        <Setter Property="Stroke" Value="{StaticResource Gray400}" />
+                                                    </DataTrigger>
+                                                </Path.Triggers>
+                                            </Path>
+                                            <Path Data="M8,10 V7 A4,4 0 0 1 16,7 V10"
+                                                  Stroke="{StaticResource Primary}" StrokeThickness="1.8" Fill="Transparent"
+                                                  StrokeLineCap="Round" StrokeLineJoin="Round">
+                                                <Path.Triggers>
+                                                    <DataTrigger TargetType="Path" Binding="{Binding IsUnlocked}" Value="True">
+                                                        <Setter Property="Data" Value="M8,10 V7 A4,4 0 0 1 15,4" />
+                                                        <Setter Property="Stroke" Value="{StaticResource Gray400}" />
+                                                    </DataTrigger>
+                                                </Path.Triggers>
+                                            </Path>
+                                            <Ellipse WidthRequest="2.8" HeightRequest="2.8" Fill="{StaticResource Primary}" VerticalOptions="Center" HorizontalOptions="Center" Margin="0,5,0,0">
+                                                <Ellipse.Triggers>
+                                                    <DataTrigger TargetType="Ellipse" Binding="{Binding IsUnlocked}" Value="True">
+                                                        <Setter Property="Fill" Value="{StaticResource Gray400}" />
+                                                    </DataTrigger>
+                                                </Ellipse.Triggers>
+                                            </Ellipse>
+                                        </Grid>
                                     </Grid>
                                 </HorizontalStackLayout>
                                 <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="2"
@@ -145,7 +163,7 @@
                                             IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
                                             SemanticProperties.Description="Maintenir pour déplacer le bloc">
                                         <Border.GestureRecognizers>
-                                            <PanGestureRecognizer BindingContext="{Binding .}" PanUpdated="OnReorderPanUpdated" />
+                                            <DragGestureRecognizer BindingContext="{Binding .}" DragStarting="OnBlockDragStarting" DropCompleted="OnReorderDropCompleted" />
                                         </Border.GestureRecognizers>
                                         <Label Text="⠿"
                                                FontSize="22"
@@ -155,15 +173,33 @@
                                     </Border>
                                     <Grid Grid.Column="1" WidthRequest="44" HeightRequest="44" BackgroundColor="Transparent" SemanticProperties.Description="{Binding LockDescription}">
                                         <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnBlockLockIconClicked" /></Grid.GestureRecognizers>
-                                        <Path Data="M7,11 V7 a5,5 0 0 1 10,0 V11 M5,11 h14 a2,2 0 0 1 2,2 v7 a2,2 0 0 1 -2,2 h-14 a2,2 0 0 1 -2,-2 v-7 a2,2 0 0 1 2,-2 z" Stroke="{StaticResource Primary}" Fill="{StaticResource Primary}" StrokeThickness="2" WidthRequest="22" HeightRequest="24" HorizontalOptions="Center" VerticalOptions="Center">
-                                            <Path.Triggers>
-                                                <DataTrigger TargetType="Path" Binding="{Binding IsUnlocked}" Value="True">
-                                                    <Setter Property="Data" Value="M7,11 V7 a5,5 0 0 1 9.5,-2 M5,11 h14 a2,2 0 0 1 2,2 v7 a2,2 0 0 1 -2,2 h-14 a2,2 0 0 1 -2,-2 v-7 a2,2 0 0 1 2,-2 z" />
-                                                    <Setter Property="Stroke" Value="{StaticResource Gray400}" />
-                                                    <Setter Property="Fill" Value="{StaticResource Gray400}" />
-                                                </DataTrigger>
-                                            </Path.Triggers>
-                                        </Path>
+                                        <Grid WidthRequest="22" HeightRequest="24" HorizontalOptions="Center" VerticalOptions="Center">
+                                            <Path Data="M6,10 H18 A2,2 0 0 1 20,12 V20 A2,2 0 0 1 18,22 H6 A2,2 0 0 1 4,20 V12 A2,2 0 0 1 6,10 Z"
+                                                  Stroke="{StaticResource Primary}" StrokeThickness="1.8" Fill="Transparent">
+                                                <Path.Triggers>
+                                                    <DataTrigger TargetType="Path" Binding="{Binding IsUnlocked}" Value="True">
+                                                        <Setter Property="Stroke" Value="{StaticResource Gray400}" />
+                                                    </DataTrigger>
+                                                </Path.Triggers>
+                                            </Path>
+                                            <Path Data="M8,10 V7 A4,4 0 0 1 16,7 V10"
+                                                  Stroke="{StaticResource Primary}" StrokeThickness="1.8" Fill="Transparent"
+                                                  StrokeLineCap="Round" StrokeLineJoin="Round">
+                                                <Path.Triggers>
+                                                    <DataTrigger TargetType="Path" Binding="{Binding IsUnlocked}" Value="True">
+                                                        <Setter Property="Data" Value="M8,10 V7 A4,4 0 0 1 15,4" />
+                                                        <Setter Property="Stroke" Value="{StaticResource Gray400}" />
+                                                    </DataTrigger>
+                                                </Path.Triggers>
+                                            </Path>
+                                            <Ellipse WidthRequest="2.8" HeightRequest="2.8" Fill="{StaticResource Primary}" VerticalOptions="Center" HorizontalOptions="Center" Margin="0,5,0,0">
+                                                <Ellipse.Triggers>
+                                                    <DataTrigger TargetType="Ellipse" Binding="{Binding IsUnlocked}" Value="True">
+                                                        <Setter Property="Fill" Value="{StaticResource Gray400}" />
+                                                    </DataTrigger>
+                                                </Ellipse.Triggers>
+                                            </Ellipse>
+                                        </Grid>
                                     </Grid>
                                     <Button Grid.Column="3" Text="···" Clicked="OnBlockOptionsClicked" Padding="8,2" FontSize="18" BackgroundColor="Transparent" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                 </Grid>
@@ -185,7 +221,7 @@
                                                              IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
                                                              SemanticProperties.Description="Maintenir pour déplacer le champ">
                                                          <Border.GestureRecognizers>
-                                                             <PanGestureRecognizer BindingContext="{Binding .}" PanUpdated="OnReorderPanUpdated" />
+                                                             <DragGestureRecognizer BindingContext="{Binding .}" DragStarting="OnFieldDragStarting" DropCompleted="OnReorderDropCompleted" />
                                                          </Border.GestureRecognizers>
                                                          <Label Text="⠿"
                                                                 FontSize="22"
