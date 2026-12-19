@@ -535,7 +535,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        e.AcceptedOperation = DataPackageOperation.Move;
+        // MAUI exposes Copy/Link/None; the app performs the structural move itself on drop.
+        e.AcceptedOperation = DataPackageOperation.Copy;
         SetDropTargetOpacity(sender, 0.72);
     }
 
