@@ -50,15 +50,16 @@ Le problème principal identifié par l'audit n'est pas un bouton isolé : c'est
 
 - [ ] Avoir un rendu cohérent entre consultation et modification ; seuls les contrôles d'édition changent.
 - [ ] Le bouton « Modifier » active exclusivement l'édition du contenu ; le crayon ouvre l'édition de structure.
-- [ ] Enregistrer automatiquement les changements après une courte temporisation et avant de quitter l'écran.
+- [ ] Enregistrer automatiquement les changements après une courte temporisation et avant de quitter l'écran, sans bouton « Enregistrer » permanent.
 - [ ] Afficher un indicateur discret mais fiable : modification en cours, sauvegarde, enregistré, échec.
-- [ ] En cas d'échec, ne jamais afficher « enregistré » ; conserver les changements récupérables et proposer une reprise.
-- [ ] Prévoir une annulation/récupération adaptée à l'autosave (au minimum annuler la dernière modification ou restaurer une version précédente lorsque c'est sûr).
+- [ ] Terminer explicitement la session d'édition avec « Terminer » : attendre la dernière sauvegarde, vérifier son succès, puis revenir en consultation.
+- [ ] Proposer « Annuler » pour restaurer l'état présent au début de la session d'édition, même si certaines modifications ont déjà été autosauvegardées.
+- [ ] En cas d'échec, ne jamais afficher « enregistré » ni fermer la session ; conserver les changements récupérables et proposer une reprise.
 - [ ] Éviter les dialogues de confirmation à chaque modification ; réserver les confirmations aux opérations destructrices ou ambiguës.
 - [ ] Vérifier les types de champs : texte, texte long, case à cocher, date, liste, téléphone, email, adresse/coordonnées, document et rendez-vous.
 - [ ] Les actions téléphone, email, carte, document et rendez-vous doivent être contextuelles au champ concerné.
 
-**Acceptation :** une modification simple est persistée sans bouton Enregistrer, survit à la navigation et à la réouverture, et son état est compréhensible. Une panne de sauvegarde ne provoque ni perte silencieuse ni faux succès. Les valeurs et la structure restent séparées.
+**Acceptation :** une modification simple est persistée sans bouton Enregistrer, survit à la navigation et à la réouverture, et son état est compréhensible. « Terminer » ferme la session uniquement après confirmation de la dernière sauvegarde ; « Annuler » restaure les valeurs de début de session, y compris celles déjà persistées par autosave. Une panne de sauvegarde ne provoque ni perte silencieuse ni faux succès. Les valeurs et la structure restent séparées.
 
 ### Lot 4 — Éditeur de structure et construction des fiches
 
