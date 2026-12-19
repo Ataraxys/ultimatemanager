@@ -24,33 +24,27 @@
                                  IsEnabled="{Binding IsLoading, Converter={StaticResource InverseBooleanConverter}}"
                                  Spacing="4">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                    <Button Text="✎"
+                    <Button Text="Structure"
                             Clicked="OnEditClicked"
-                            Padding="8,4"
+                            Padding="10,6"
                             VerticalOptions="Start"
                             IsEnabled="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}"
-                            SemanticProperties.Description="Ouvrir l’éditeur complet de la fiche" />
+                            SemanticProperties.Description="Personnaliser la structure de la fiche" />
                     <VerticalStackLayout Grid.Column="1" Spacing="4">
-                        <Label Text="{Binding Identity}"
-                               FontFamily="OpenSansSemibold"
-                               FontSize="28"
-                               TextColor="{StaticResource Gray900}"
-                               LineBreakMode="WordWrap"
-                               IsVisible="{Binding IsIdentityEditing, Converter={StaticResource InverseBooleanConverter}}" />
-                        <Entry Text="{Binding Identity, Mode=TwoWay}"
+                        <Entry Text="{Binding Identity}"
                                FontFamily="OpenSansSemibold"
                                FontSize="28"
                                TextColor="{StaticResource Gray900}"
                                Placeholder="Identité"
-                               IsVisible="{Binding IsIdentityEditing}" />
+                               IsReadOnly="True" />
                         <Label Text="{Binding TagsText}"
                                FontSize="12"
                                TextColor="{StaticResource Primary}"
-                               IsVisible="{Binding IsIdentityEditing, Converter={StaticResource InverseBooleanConverter}}" />
+                               IsVisible="True" />
                         <Entry Text="{Binding TagsText, Mode=TwoWay}"
                                FontSize="13"
                                Placeholder="Tags séparés par des virgules"
-                               IsVisible="{Binding IsIdentityEditing}" />
+                               IsVisible="False" />
                     </VerticalStackLayout>
                 </Grid>
                 <Label Text="Fiche client"
@@ -77,35 +71,39 @@
                             <Border Padding="14"
                                     Stroke="{StaticResource Gray200}"
                                     StrokeShape="RoundRectangle 16">
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding IsStandaloneGroup}" Value="True">
+                                        <Setter Property="Padding" Value="0" />
+                                        <Setter Property="StrokeThickness" Value="0" />
+                                        <Setter Property="BackgroundColor" Value="Transparent" />
+                                    </DataTrigger>
+                                </Border.Triggers>
                                 <VerticalStackLayout Spacing="8">
-                                    <Label Text="{Binding Name}"
-                                           FontAttributes="Bold"
-                                           FontSize="16"
-                                           TextColor="{StaticResource Gray900}"
-                                           IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}" />
-                                    <Grid WidthRequest="40" HeightRequest="40" HorizontalOptions="End" IsVisible="{Binding IsStandaloneGroup}" SemanticProperties.Description="Autoriser ou arrêter la modification des valeurs">
-                                        <Button Text="✎" Clicked="OnBlockLockClicked"
-                                            Padding="8,4" FontSize="16"
-                                            BackgroundColor="Transparent"
-                                            TextColor="{StaticResource Primary}"
-                                            SemanticProperties.Description="Modifier ce bloc" />
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <Entry Text="{Binding Name}"
+                                               FontAttributes="Bold"
+                                               IsReadOnly="True"
+                                               IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}" />
+                                        <Label Text="Champs indépendants" FontAttributes="Bold"
+                                               IsVisible="{Binding IsStandaloneGroup}" VerticalOptions="Center" />
+                                        <Button Grid.Column="1"
+                                                Text="{Binding LockLabel}"
+                                                Clicked="OnToggleBlockLockClicked"
+                                                Padding="12,6"
+                                                FontSize="13"
+                                                SemanticProperties.Description="{Binding LockDescription}" />
                                     </Grid>
-                                    <Button Text="✎" Clicked="OnBlockLockClicked"
-                                            Padding="8,4" FontSize="16"
-                                            BackgroundColor="Transparent"
-                                            TextColor="{StaticResource Primary}"
-                                            SemanticProperties.Description="Modifier ce bloc" />
                                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
                                         <BindableLayout.ItemTemplate>
                                             <DataTemplate x:DataType="viewModels:DynamicRecordFieldItem">
                                                 <VerticalStackLayout Spacing="6">
-                                                    <Label Text="{Binding Label}"
-                                                           FontSize="13"
-                                                           TextColor="{StaticResource Gray500}" />
-                                                    <Button Text="Supprimer le champ" Clicked="OnDeleteDynamicFieldClicked"
-                                                            HorizontalOptions="End" Padding="6,2" FontSize="12"
-                                                            BackgroundColor="Transparent" TextColor="#C62828"
-                                                            IsVisible="{Binding IsBlockEditing}" />
+                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                                        <Label Text="{Binding Label}"
+                                                               FontSize="13"
+                                                               TextColor="{StaticResource Gray500}"
+                                                               VerticalOptions="Center" />
+
+                                                    </Grid>
                                                     <Label Text="{Binding DisplayValue}"
                                                            IsVisible="{Binding IsValueReadOnly}"
                                                            LineBreakMode="WordWrap" />
@@ -166,9 +164,6 @@
                                                         <Label Text="Téléphone principal" VerticalOptions="Center" IsVisible="{Binding IsEditing}" />
                                                     </HorizontalStackLayout>
                                                     <VerticalStackLayout IsVisible="{Binding IsAddress}" Spacing="8">
-                                                        <Label Text="{Binding DisplayValue}"
-                                                               IsVisible="{Binding IsValueReadOnly}"
-                                                               LineBreakMode="WordWrap" />
                                                         <VerticalStackLayout Spacing="3">
                                                             <Label Text="Adresse :" FontSize="13" FontAttributes="Bold"
                                                                    TextColor="{StaticResource Gray600}"
@@ -216,9 +211,6 @@
                                                         </HorizontalStackLayout>
                                                     </VerticalStackLayout>
                                                     <VerticalStackLayout IsVisible="{Binding IsGeoPoint}" Spacing="6">
-                                                        <Label Text="{Binding DisplayValue}"
-                                                               IsVisible="{Binding IsValueReadOnly}"
-                                                               LineBreakMode="WordWrap" />
                                                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8"
                                                               IsVisible="{Binding IsEditing}">
                                                             <Entry Text="{Binding Latitude, Mode=TwoWay}"
@@ -274,31 +266,20 @@
                                         </BindableLayout.ItemTemplate>
                                     </VerticalStackLayout>
                                 </VerticalStackLayout>
-                                <Button Text="＋ Ajouter un champ" Clicked="OnAddFieldToBlockClicked"
-                                        HorizontalOptions="Start" Padding="10,5"
-                                        IsVisible="{Binding CanAddField}" />
                             </Border>
                         </DataTemplate>
                     </BindableLayout.ItemTemplate>
                 </VerticalStackLayout>
             </VerticalStackLayout>
 
-            <Grid IsVisible="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}"
-                  IsEnabled="{Binding IsLoading, Converter={StaticResource InverseBooleanConverter}}">
-                <Button Text="Supprimer"
-                        Clicked="OnDeleteClicked"
-                        BackgroundColor="#C62828"
-                        HorizontalOptions="Fill" />
-            </Grid>
+            <Button Text="Supprimer"
+                    IsVisible="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}"
+                    IsEnabled="{Binding IsLoading, Converter={StaticResource InverseBooleanConverter}}"
+                    Clicked="OnDeleteClicked"
+                    BackgroundColor="#C62828"
+                    HorizontalOptions="Fill" />
             <Label Text="{Binding ValidationError}" TextColor="#C62828" IsVisible="{Binding ValidationError, Converter={StaticResource StringNotEmptyConverter}}" />
-            <Grid IsVisible="{Binding IsEditing}" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <Label Text="{Binding AutoSaveStatus}" FontSize="12" TextColor="{StaticResource Gray500}" VerticalOptions="Center" />
-                <Button Grid.Column="1"
-                        Text="Réessayer"
-                        Clicked="OnRetryAutoSaveClicked"
-                        Padding="10,8"
-                        IsVisible="{Binding HasAutoSaveError}" />
-            </Grid>
+            <Label Text="{Binding AutoSaveStatus}" FontSize="12" TextColor="{StaticResource Gray500}" HorizontalOptions="End" />
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>
