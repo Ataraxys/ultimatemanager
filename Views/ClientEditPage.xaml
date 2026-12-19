@@ -135,7 +135,7 @@
                                             IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
                                             SemanticProperties.Description="Maintenir pour déplacer le bloc">
                                         <Border.GestureRecognizers>
-                                            <DragGestureRecognizer BindingContext="{Binding .}" CanDrag="True" DragStarting="OnBlockDragStarting" DropCompleted="OnReorderDropCompleted" />
+                                            <PanGestureRecognizer BindingContext="{Binding .}" PanUpdated="OnReorderPanUpdated" />
                                         </Border.GestureRecognizers>
                                         <Label Text="⠿"
                                                FontSize="22"
@@ -165,7 +165,7 @@
                                                              IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
                                                              SemanticProperties.Description="Maintenir pour déplacer le champ">
                                                          <Border.GestureRecognizers>
-                                                             <DragGestureRecognizer BindingContext="{Binding .}" CanDrag="True" DragStarting="OnFieldDragStarting" DropCompleted="OnReorderDropCompleted" />
+                                                             <PanGestureRecognizer BindingContext="{Binding .}" PanUpdated="OnReorderPanUpdated" />
                                                          </Border.GestureRecognizers>
                                                          <Label Text="⠿"
                                                                 FontSize="22"
