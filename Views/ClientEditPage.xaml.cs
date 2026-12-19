@@ -524,6 +524,27 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                Guid.TryParse(raw?.ToString(), out value);
     }
 
+    private void OnDropTargetDragOver(object? sender, DragEventArgs e)
+    {
+        if (!_viewModel.IsStructureEditing)
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            return;
+        }
+
+        e.AcceptedOperation = DataPackageOperation.Move;
+        SetDropTargetOpacity(sender, 0.72);
+    }
+
+    private void OnDropTargetDragLeave(object? sender, DragEventArgs e) =>
+        SetDropTargetOpacity(sender, 1);
+
+    private static void SetDropTargetOpacity(object? sender, double opacity)
+    {
+        if (sender is DropGestureRecognizer { Parent: VisualElement target })
+            target.Opacity = opacity;
+    }
+
     private async void OnCallDynamicFieldClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: DynamicRecordFieldItem field })
