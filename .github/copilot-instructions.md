@@ -78,15 +78,15 @@ Un élément qu'on peut saisir mais qu'on ne sait pas où déposer n'est pas une
 
 ## 7. Workflow Git impératif
 
-- Ne jamais coder sur une branche dont le nom est supposé ou repris d'une ancienne session. Le nom de la branche de travail peut évoluer.
-- Au début de chaque intervention, identifier la branche réellement active dans l'environnement Git du dépôt et vérifier son statut ainsi que le SHA courant.
-- Utiliser la branche de travail explicitement active ou désignée pour la session en cours. Si la branche attendue n'est pas identifiable sans ambiguïté, demander confirmation avant toute écriture.
+- Travailler directement sur la branche actuellement ouverte dans le dépôt Visual Studio : c'est la branche de travail de référence.
+- Ne pas demander à l'utilisateur de préciser la branche si l'environnement Visual Studio/Git permet de lire la branche actuellement checkoutée.
+- Ne jamais changer de branche, créer de branche ou basculer vers une autre branche de sa propre initiative.
 - Ne jamais inscrire un nom de branche de travail en dur dans les instructions, prompts, scripts ou rapports permanents.
-- Ne pas créer de branche de tâche, de correctif ou d'agent sauf demande explicite de l'utilisateur.
-- Ne jamais modifier une branche protégée, une branche d'intégration ou une branche de publication, ni fusionner vers celles-ci sans accord explicite de l'utilisateur. Identifier ces branches à partir de l'état réel du dépôt et des règles GitHub, sans supposer leurs noms.
+- Avant toute modification, vérifier la branche actuellement checkoutée, le statut Git et le SHA courant. Préserver les changements non commités de l'utilisateur.
+- Si l'agent n'a pas accès à l'état Git local/à la branche ouverte dans Visual Studio, ne pas deviner et ne pas écrire sur une autre branche via GitHub : demander à l'utilisateur ou utiliser l'environnement local qui expose le checkout.
+- Ne jamais modifier une autre branche, ni fusionner vers une branche d'intégration ou de publication, sans accord explicite de l'utilisateur.
 - Ne jamais supprimer de branche ni réécrire l'historique sans accord explicite.
-- Avant chaque écriture GitHub, revérifier la branche cible et le SHA pour éviter d'écraser des changements concurrents.
-
+- Toute écriture distante doit cibler la branche réellement ouverte et vérifiée ; si elle ne peut pas être vérifiée, ne pas effectuer l'écriture.
 ## 8. Vérifications et honnêteté des résultats
 
 Après un lot significatif, exécuter les vérifications pertinentes dans l'environnement disponible :
