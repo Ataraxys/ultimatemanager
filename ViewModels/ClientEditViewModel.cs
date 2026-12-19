@@ -119,8 +119,8 @@ public partial class ClientEditViewModel(
             foreach (var block in blocks)
             {
                 block.IsStructureEditing = IsStructureEditing;
-                foreach (var field in block.Fields)
-                    field.CanMoveIndependently = block.IsStandaloneGroup && IsStructureEditing;
+                foreach (var dynamicField in block.Fields)
+                    dynamicField.CanMoveIndependently = block.IsStandaloneGroup && IsStructureEditing;
             }
             return blocks;
         }
