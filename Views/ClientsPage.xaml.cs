@@ -19,6 +19,13 @@ public partial class ClientsPage : ContentPage
     private async void OnToolsClicked(object? sender, EventArgs e) =>
         await Shell.Current.GoToAsync("ToolsPage");
 
+    private async void OnSortClicked(object? sender, EventArgs e)
+    {
+        var selected = await DisplayActionSheetAsync("Trier les contacts", "Annuler", null, _viewModel.SortOptions.ToArray());
+        if (!string.IsNullOrWhiteSpace(selected) && selected != "Annuler")
+            _viewModel.SelectedSortOption = selected;
+    }
+
     protected override async void OnAppearing()
     {
         base.OnAppearing();
