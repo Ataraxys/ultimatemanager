@@ -274,16 +274,27 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnBlockOptionsClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: DynamicRecordBlockItem block } || block.IsStandaloneGroup)
+        if (sender is not Button { BindingContext: DynamicRecordBlockItem block })
             return;
 
+        var lockAction = block.IsUnlocked ? "Protéger la structure" : "Autoriser la modification de la structure";
+        var actions = block.IsStandaloneGroup
+            ? new[] { lockAction }
+            : new[] { lockAction, "Réorganiser dans la page", "Enregistrer comme modèle", "Supprimer le bloc" };
         var selected = await DisplayActionSheetAsync(
-            $"Bloc « {block.Name} »",
+            block.IsStandaloneGroup ? "Champ autonome" : $"Bloc « {block.Name} »",
             "Annuler",
             null,
-            "Réorganiser dans la page",
-            "Enregistrer comme modèle",
-            "Supprimer le bloc");
+            actions);
+
+        if (selected == lockAction)
+        {
+            await _viewModel.ToggleBlockLockAsync(block);
+            return;
+        }
+
+        if (block.IsStandaloneGroup)
+            return;
 
         if (selected == "Réorganiser dans la page")
         {
