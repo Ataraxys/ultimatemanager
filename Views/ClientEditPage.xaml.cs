@@ -289,8 +289,20 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (string.IsNullOrWhiteSpace(name)) return;
         try
         {
-            Guid? anchorId = _insertTargetBlock is { IsStandaloneGroup: false } target ? target.BlockDefinitionId : null;
-            await _viewModel.AddBlockAfterAsync(name.Trim(), anchorId);
+            string? anchorType = null;
+            Guid? anchorId = null;
+            if (_insertTargetBlock is { IsStandaloneGroup: false } targetBlock)
+            {
+                anchorType = "Block";
+                anchorId = targetBlock.BlockDefinitionId;
+            }
+            else if (_insertTargetBlock is { IsStandaloneGroup: true } standaloneGroup &&
+                     standaloneGroup.Fields.LastOrDefault() is { } lastStandaloneField)
+            {
+                anchorType = "Field";
+                anchorId = lastStandaloneField.Id;
+            }
+            await _viewModel.AddBlockAfterAsync(name.Trim(), anchorType, anchorId);
             OnCloseAddSheetClicked(this, EventArgs.Empty);
         }
         catch (Exception exception) { await DisplayAlertAsync("Ajout impossible", exception.Message, "OK"); }
