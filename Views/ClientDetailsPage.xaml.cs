@@ -130,7 +130,14 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
 
     private async void OnCancelEditClicked(object? sender, EventArgs e)
     {
-        await _viewModel.CancelEditingAsync();
+        try
+        {
+            await _viewModel.CancelEditingAsync();
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Annulation impossible", exception.Message, "OK");
+        }
     }
 
     private async void OnSaveEditClicked(object? sender, EventArgs e)

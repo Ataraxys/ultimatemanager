@@ -336,11 +336,12 @@ public partial class ClientDetailsViewModel(
         {
             // Les autosauvegardes peuvent déjà avoir écrit les changements : on réécrit
             // explicitement l’instantané de début de session, pas une simple relecture SQLite.
-            CurrentClient = CloneClient(clientSnapshot);
+            var restoredClient = CloneClient(clientSnapshot);
+            CurrentClient = restoredClient;
             LoadEditableClientFields();
             _dynamicRecordViewModel.RestoreFieldValues(_editingFieldSnapshot);
             await _detailsPersistenceService.SaveAsync(
-                CurrentClient,
+                restoredClient,
                 recordId,
                 _dynamicRecordViewModel.CaptureFieldValues(),
                 cancellationToken);
