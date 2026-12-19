@@ -827,10 +827,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             var label = await DisplayPromptAsync("Nouveau champ", "Nom du champ", "Ajouter", "Annuler", paletteItem.Label);
             if (!string.IsNullOrWhiteSpace(label))
             {
-                if (target.IsStandaloneGroup)
-                    await _viewModel.AddStandaloneFieldAsync(paletteType, label.Trim());
-                else
-                    await _viewModel.AddFieldAsync(target, paletteType, label.Trim());
+                var anchorType = target.IsStandaloneGroup ? "Field" : "Block";
+                var anchorId = target.IsStandaloneGroup
+                    ? target.Fields.FirstOrDefault()?.Id
+                    : target.BlockDefinitionId;
+                await _viewModel.AddStandaloneFieldAfterAsync(
+                    paletteType, label.Trim(), anchorType, anchorId);
             }
             return;
         }
@@ -928,10 +930,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             var label = await DisplayPromptAsync("Nouveau champ", "Nom du champ", "Ajouter", "Annuler", paletteItem.Label);
             if (!string.IsNullOrWhiteSpace(label))
             {
-                if (targetBlock.IsStandaloneGroup)
-                    await _viewModel.AddStandaloneFieldAsync(paletteType, label.Trim());
-                else
-                    await _viewModel.AddFieldAsync(targetBlock, paletteType, label.Trim());
+                var anchorType = targetBlock.IsStandaloneGroup ? "Field" : "Block";
+                var anchorId = targetBlock.IsStandaloneGroup ? target.Id : targetBlock.BlockDefinitionId;
+                await _viewModel.AddStandaloneFieldAfterAsync(
+                    paletteType, label.Trim(), anchorType, anchorId);
             }
             return;
         }
