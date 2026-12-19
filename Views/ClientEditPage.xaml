@@ -118,7 +118,12 @@
                             
                             <VerticalStackLayout Spacing="8">
                                 <HorizontalStackLayout Spacing="4" IsVisible="{Binding IsStandaloneGroup}" HorizontalOptions="End">
-                                    <Button Text="🔒︎" Clicked="OnBlockLockIconClicked" Padding="4,0" FontSize="16" BackgroundColor="Transparent" TextColor="{StaticResource Primary}" SemanticProperties.Description="Autoriser ou arrêter la modification des valeurs" />
+                                    <Button Text="🔒︎" Clicked="OnBlockLockIconClicked" Padding="4,0" FontSize="16" BackgroundColor="Transparent" TextColor="{StaticResource Primary}" SemanticProperties.Description="Autoriser ou arrêter la modification des valeurs"><Button.Triggers>
+                                                <DataTrigger TargetType="Button" Binding="{Binding IsUnlocked}" Value="True">
+                                                    <Setter Property="Text" Value="🔓︎" />
+                                                    <Setter Property="TextColor" Value="{StaticResource Gray500}" />
+                                                </DataTrigger>
+                                            </Button.Triggers></Button>
                                     <Button Text="···" Clicked="OnBlockOptionsClicked" Padding="6,0" FontSize="18" BackgroundColor="Transparent" TextColor="{DynamicResource TextSecondary}" SemanticProperties.Description="Options du champ autonome" />
                                 </HorizontalStackLayout>
                                 <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6"
