@@ -275,6 +275,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void OnCloseAddSheetClicked(object? sender, EventArgs e)
     {
         AddElementSheet.IsVisible = false;
+        StandaloneFieldModeButton.Text = "Champ indépendant";
         _insertTargetBlock = null;
         _insertAsStandalone = false;
     }
