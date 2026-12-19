@@ -343,7 +343,7 @@
                     </DataTemplate>
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
-            <Border x:Name="PageEndDropZone"
+            <Border x:Name="PageEndDropZone" AutomationId="PageEndInsertion"
                     Padding="12,10"
                     Stroke="{StaticResource Gray200}"
                     StrokeShape="RoundRectangle 12"
