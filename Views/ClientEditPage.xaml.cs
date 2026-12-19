@@ -405,19 +405,17 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordBlockItem target } ||
             target.IsStandaloneGroup || !TryGetGuid(e, "client-block-id", out var sourceId)) return;
 
-        var blocks = _viewModel.EditableDynamicBlocks.Where(block => !block.IsStandaloneGroup).ToList();
-        var source = blocks.FirstOrDefault(block => block.BlockDefinitionId == sourceId);
+        var source = _viewModel.EditableDynamicBlocks
+            .FirstOrDefault(block => !block.IsStandaloneGroup && block.BlockDefinitionId == sourceId);
         if (source is null || source == target) return;
 
-        var sourceIndex = blocks.IndexOf(source);
-        var targetIndex = blocks.IndexOf(target);
-        var offset = sourceIndex < targetIndex ? 1 : -1;
-        while (sourceIndex != targetIndex)
+        try
         {
-            await _viewModel.MoveBlockAsync(source, offset);
-            blocks = _viewModel.EditableDynamicBlocks.Where(block => !block.IsStandaloneGroup).ToList();
-            sourceIndex = blocks.IndexOf(source);
-            if (sourceIndex < 0) return;
+            await _viewModel.MoveBlockOnSelectedPageAsync(source.BlockDefinitionId, target.BlockDefinitionId);
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
         }
     }
 
