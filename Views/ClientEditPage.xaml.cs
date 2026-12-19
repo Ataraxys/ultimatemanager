@@ -93,15 +93,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             if (sourceBlock.BlockDefinitionId != sourceBlockId)
                 return;
 
-            if (sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId)
-            {
-                await _viewModel.MoveFieldToBlockAsync(
-                    sourceBlock,
-                    targetBlock,
-                    source,
-                    targetBlock.Fields.Count);
+            // Intra-block fields can only be reordered inside their original block.
+            if (sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId ||
+                targetBlock.BlockDefinitionId != _draggedFieldParentBlockId)
                 return;
-            }
 
             var currentIndex = targetBlock.Fields.IndexOf(source);
             while (currentIndex >= 0 && currentIndex < targetBlock.Fields.Count - 1)
@@ -1116,6 +1111,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             foreach (var item in _viewModel.EditableDynamicBlocks)
             {
                 item.IsReorderTarget = !ReferenceEquals(item, block);
+                item.IsFieldEndDropTarget = false;
                 foreach (var itemField in item.Fields)
                     itemField.IsReorderTarget = false;
             }
@@ -1129,6 +1125,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         foreach (var item in _viewModel.EditableDynamicBlocks)
         {
             item.IsReorderTarget = false;
+            item.IsFieldEndDropTarget = !item.IsStandaloneGroup &&
+                item.BlockDefinitionId == parentBlockId;
             foreach (var itemField in item.Fields)
                 itemField.IsReorderTarget = !item.IsStandaloneGroup &&
                     item.BlockDefinitionId == parentBlockId &&
@@ -1398,14 +1396,16 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnTailDropTargetDragOver(object? sender, DragEventArgs e)
     {
-        if (!_viewModel.IsStructureEditing)
+        if (!_viewModel.IsStructureEditing ||
+            !IsFieldDragActive ||
+            GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem targetBlock ||
+            !targetBlock.IsFieldEndDropTarget)
         {
             e.AcceptedOperation = DataPackageOperation.None;
             return;
         }
 
         e.AcceptedOperation = DataPackageOperation.Copy;
-        BeginReorderDrag();
         SetTailDropZoneVisual(sender, true);
     }
 
@@ -1602,6 +1602,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         foreach (var item in _viewModel.EditableDynamicBlocks)
         {
             item.IsReorderTarget = false;
+            item.IsFieldEndDropTarget = false;
             foreach (var field in item.Fields)
                 field.IsReorderTarget = false;
         }
