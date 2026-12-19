@@ -1084,6 +1084,12 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
         get => isReorderTarget;
         set => SetProperty(ref isReorderTarget, value);
     }
+    private bool isFieldEndDropTarget;
+    public bool IsFieldEndDropTarget
+    {
+        get => isFieldEndDropTarget;
+        set => SetProperty(ref isFieldEndDropTarget, value);
+    }
     public bool CanEditBlockStructure => IsStructureEditing && !IsStandaloneGroup;
     private bool isUnlocked;
     public bool IsUnlocked
