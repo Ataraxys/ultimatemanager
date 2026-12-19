@@ -12,11 +12,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private readonly ClientEditViewModel _viewModel;
     private bool _hasClientQuery;
     private DynamicRecordBlockItem? _insertTargetBlock;
-    private VisualElement? _activeDropTarget;
-    private Border? _activeDropIndicator;
-    private bool _activeDropInsertAfter;
+    private View? _activeDropTarget;
+        private bool _activeDropInsertAfter;
     private Border? _activeTailDropZone;
     private bool _isReorderDragActive;
+    private bool _isBlockDragActive;
+    private bool _isFieldDragActive;
+    private Guid _draggedFieldParentBlockId;
+    private Thickness? _activeDropTargetOriginalMargin;
 
     public bool IsReorderDragActive
     {
@@ -31,6 +34,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
+    public bool IsBlockDragActive
+    {
+        get => _isBlockDragActive;
+        private set { if (_isBlockDragActive == value) return; _isBlockDragActive = value; OnPropertyChanged(); }
+    }
+
+    public bool IsFieldDragActive
+    {
+        get => _isFieldDragActive;
+        private set { if (_isFieldDragActive == value) return; _isFieldDragActive = value; OnPropertyChanged(); }
+    }
+
     private async void OnBlockFieldsEndDrop(object? sender, DropEventArgs e)
     {
         ResetDropTargetVisual();
@@ -43,7 +58,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         if (sender is not BindableObject { BindingContext: DynamicRecordBlockItem targetBlock } ||
-            targetBlock.IsStandaloneGroup)
+            targetBlock.IsStandaloneGroup || !targetBlock.IsFieldEndDropTarget)
         {
             EndReorderDrag();
             return;
@@ -78,15 +93,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             if (sourceBlock.BlockDefinitionId != sourceBlockId)
                 return;
 
-            if (sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId)
-            {
-                await _viewModel.MoveFieldToBlockAsync(
-                    sourceBlock,
-                    targetBlock,
-                    source,
-                    targetBlock.Fields.Count);
+            // Intra-block fields can only be reordered inside their original block.
+            if (sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId ||
+                targetBlock.BlockDefinitionId != _draggedFieldParentBlockId)
                 return;
-            }
 
             var currentIndex = targetBlock.Fields.IndexOf(source);
             while (currentIndex >= 0 && currentIndex < targetBlock.Fields.Count - 1)
@@ -487,8 +497,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         try
         {
             if (TryGetPaletteItem(e, out var paletteKind, out var paletteType, out _))
-            {
-                e.Handled = true;
+            {                e.Handled = true;
                 _viewModel.SelectPage(target.Id);
                 if (paletteKind == "block")
                 {
@@ -956,18 +965,29 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnBlockDragStarting(object? sender, DragStartingEventArgs e)
     {
-        if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
-        BeginReorderDrag();
-        if (sender is BindableObject { BindingContext: DynamicRecordBlockItem block } && !block.IsStandaloneGroup)
+        if (!_viewModel.IsStructureEditing ||
+            sender is not BindableObject { BindingContext: DynamicRecordBlockItem block })
         {
-            e.Data.Text = $"UltimateManager|block|{block.BlockDefinitionId}";
-            e.Data.Properties["client-block-id"] = block.BlockDefinitionId.ToString();
-        }
-        else
-        {
-            EndReorderDrag();
             e.Cancel = true;
+            return;
         }
+
+        if (block.IsStandaloneGroup)
+        {
+            // Standalone fields are page-level items; their own field row handles the drag.
+            e.Cancel = true;
+            return;
+        }
+
+        BeginReorderDrag("block");
+        foreach (var item in _viewModel.EditableDynamicBlocks)
+        {
+            item.IsReorderTarget = !ReferenceEquals(item, block);
+            foreach (var field in item.Fields)
+                field.IsReorderTarget = false;
+        }
+        e.Data.Text = $"UltimateManager|block|{block.BlockDefinitionId}";
+        e.Data.Properties["client-block-id"] = block.BlockDefinitionId.ToString();
     }
 
     private async void OnBlockDrop(object? sender, DropEventArgs e)
@@ -976,8 +996,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         ResetTailDropZoneVisual();
         var dragText = await e.Data.GetTextAsync();
         if (!_viewModel.IsStructureEditing) { EndReorderDrag(); return; }
-        if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem target)
-        {
+        if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem target || !target.IsReorderTarget)        {
             EndReorderDrag();
             return;
         }
@@ -1000,9 +1019,35 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
             }
 
-            // Fields cannot be dropped on block targets.
-            if (TryGetGuid(e, dragText, "client-field-id", out _))
+            // A standalone field is a page-level item and is moved like a block.
+            if (TryGetGuid(e, dragText, "client-field-id", out var sourceFieldId) &&
+                TryGetGuid(e, dragText, "client-field-block-id", out var sourceParentId))
+            {
+                if (sourceParentId != Guid.Empty)
+                    return;
+
+                var sourceField = _viewModel.EditableDynamicBlocks
+                    .Where(block => block.IsStandaloneGroup)
+                    .SelectMany(block => block.Fields)
+                    .FirstOrDefault(field => field.Id == sourceFieldId);
+                if (sourceField is null)
+                    return;
+
+                e.Handled = true;
+                if (target.IsStandaloneGroup)
+                {
+                    var targetField = target.Fields.FirstOrDefault();
+                    if (targetField is not null && targetField.Id != sourceField.Id)
+                        await _viewModel.MovePageItemOnSelectedPageAsync(
+                            "Field", sourceField.Id, "Field", targetField.Id, placeAfter: insertAfter);
+                }
+                else
+                {
+                    await _viewModel.MovePageItemOnSelectedPageAsync(
+                        "Field", sourceField.Id, "Block", target.BlockDefinitionId, placeAfter: insertAfter);
+                }
                 return;
+            }
 
             if (!TryGetGuid(e, dragText, "client-block-id", out var sourceId))
                 return;
@@ -1041,7 +1086,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void OnFieldDragStarting(object? sender, DragStartingEventArgs e)
     {
         if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
-        BeginReorderDrag();
+        BeginReorderDrag("field");
         if (sender is not BindableObject { BindingContext: DynamicRecordFieldItem field })
         {
             EndReorderDrag();
@@ -1056,9 +1101,55 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         var parentBlockId = block.IsStandaloneGroup ? Guid.Empty : block.BlockDefinitionId;
+        _draggedFieldParentBlockId = parentBlockId;
+        if (block.IsStandaloneGroup)
+        {
+            // Standalone fields participate in page-level ordering, exactly like blocks.
+            BeginReorderDrag("block");
+            foreach (var item in _viewModel.EditableDynamicBlocks)
+            {
+                item.IsReorderTarget = !ReferenceEquals(item, block);
+                item.IsFieldEndDropTarget = false;
+                foreach (var itemField in item.Fields)
+                    itemField.IsReorderTarget = false;
+            }
+            e.Data.Text = $"UltimateManager|field|{field.Id}|{Guid.Empty}";
+            e.Data.Properties["client-field-id"] = field.Id.ToString();
+            e.Data.Properties["client-field-block-id"] = Guid.Empty.ToString();
+            return;
+        }
+
+        BeginReorderDrag("field");
+        foreach (var item in _viewModel.EditableDynamicBlocks)
+        {
+            item.IsReorderTarget = false;
+            item.IsFieldEndDropTarget = !item.IsStandaloneGroup &&
+                item.BlockDefinitionId == parentBlockId;
+            foreach (var itemField in item.Fields)
+                itemField.IsReorderTarget = !item.IsStandaloneGroup &&
+                    item.BlockDefinitionId == parentBlockId &&
+                    !ReferenceEquals(itemField, field);
+        }
         e.Data.Text = $"UltimateManager|field|{field.Id}|{parentBlockId}";
         e.Data.Properties["client-field-id"] = field.Id.ToString();
         e.Data.Properties["client-field-block-id"] = parentBlockId.ToString();
+    }
+
+    private void OnStandaloneFieldDragStarting(object? sender, DragStartingEventArgs e)
+    {
+        if (!_viewModel.IsStructureEditing ||
+            sender is not BindableObject { BindingContext: DynamicRecordBlockItem { IsStandaloneGroup: true, Fields.Count: > 0 } item })
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        var field = item.Fields[0];
+        BeginReorderDrag("block");
+        _draggedFieldParentBlockId = Guid.Empty;
+        e.Data.Text = $"UltimateManager|field|{field.Id}|{Guid.Empty}";
+        e.Data.Properties["client-field-id"] = field.Id.ToString();
+        e.Data.Properties["client-field-block-id"] = Guid.Empty.ToString();
     }
 
     private void OnReorderDropCompleted(object? sender, DropCompletedEventArgs e) =>
@@ -1070,7 +1161,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         ResetTailDropZoneVisual();
         var dragText = await e.Data.GetTextAsync();
         if (!_viewModel.IsStructureEditing) { EndReorderDrag(); return; }
-        if (GetDropTargetBindingContext(sender) is not DynamicRecordFieldItem target)
+        if (GetDropTargetBindingContext(sender) is not DynamicRecordFieldItem target || !target.IsReorderTarget)
         {
             EndReorderDrag();
             return;
@@ -1200,12 +1291,96 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         return index >= 0 && index < parts.Length && Guid.TryParse(parts[index], out value);
     }
 
+    private void OnInsertionZoneDragOver(object? sender, DragEventArgs e)
+    {
+        if (!_viewModel.IsStructureEditing)
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            return;
+        }
+
+        var targetContext = GetDropTargetBindingContext(sender);
+        if (IsBlockDragActive &&
+            (targetContext is not DynamicRecordBlockItem targetBlock || !targetBlock.IsReorderTarget))
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            return;
+        }
+
+        if (IsFieldDragActive)
+        {
+            if (targetContext is not DynamicRecordFieldItem targetField || !targetField.IsReorderTarget)
+            {
+                e.AcceptedOperation = DataPackageOperation.None;
+                return;
+            }
+
+            var fieldParentBlock = _viewModel.FindBlock(targetField);
+            var sameInsertionLevel = fieldParentBlock is not null &&
+                (_draggedFieldParentBlockId == Guid.Empty
+                    ? fieldParentBlock.IsStandaloneGroup
+                    : !fieldParentBlock.IsStandaloneGroup &&
+                      fieldParentBlock.BlockDefinitionId == _draggedFieldParentBlockId);
+            if (!sameInsertionLevel)
+            {
+                e.AcceptedOperation = DataPackageOperation.None;
+                return;
+            }
+        }
+
+        e.AcceptedOperation = DataPackageOperation.Copy;
+        if (GetDropTargetElement(sender) is Border zone)
+        {
+            zone.StrokeThickness = 2;
+            zone.Stroke = new SolidColorBrush(Color.FromArgb("#2563EB"));
+            zone.BackgroundColor = Color.FromArgb("#EAF2FF");
+        }
+    }
+
+    private void OnInsertionZoneDragLeave(object? sender, DragEventArgs e)
+    {
+        if (GetDropTargetElement(sender) is Border zone)
+        {
+            zone.StrokeThickness = 0;
+            zone.Stroke = Colors.Transparent;
+            zone.BackgroundColor = Colors.Transparent;
+        }
+    }
+
     private void OnDropTargetDragOver(object? sender, DragEventArgs e)
     {
         if (!_viewModel.IsStructureEditing)
         {
             e.AcceptedOperation = DataPackageOperation.None;
             return;
+        }
+
+        var targetContext = GetDropTargetBindingContext(sender);
+        if (IsBlockDragActive && targetContext is not DynamicRecordBlockItem)
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            return;
+        }
+
+        if (IsFieldDragActive)
+        {
+            if (targetContext is not DynamicRecordFieldItem targetField)
+            {
+                e.AcceptedOperation = DataPackageOperation.None;
+                return;
+            }
+
+            var targetBlock = _viewModel.FindBlock(targetField);
+            var sameInsertionLevel = targetBlock is not null &&
+                (_draggedFieldParentBlockId == Guid.Empty
+                    ? targetBlock.IsStandaloneGroup
+                    : !targetBlock.IsStandaloneGroup &&
+                      targetBlock.BlockDefinitionId == _draggedFieldParentBlockId);
+            if (!sameInsertionLevel)
+            {
+                e.AcceptedOperation = DataPackageOperation.None;
+                return;
+            }
         }
 
         // MAUI exposes Copy/Link/None; the app performs the structural move itself on drop.
@@ -1225,8 +1400,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
+        var target = GetDropTargetElement(sender);
+        var isPageEnd = target is Border { AutomationId: "PageEndInsertion" } && IsBlockDragActive;
+        var isBlockEnd = IsFieldDragActive &&
+            GetDropTargetBindingContext(sender) is DynamicRecordBlockItem targetBlock &&
+            targetBlock.IsFieldEndDropTarget;
+        if (!isPageEnd && !isBlockEnd)
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            return;
+        }
+
         e.AcceptedOperation = DataPackageOperation.Copy;
-        BeginReorderDrag();
         SetTailDropZoneVisual(sender, true);
     }
 
@@ -1267,7 +1452,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void SetDropTargetVisual(object? sender, bool isTarget, bool insertAfter)
     {
-        if (GetDropTargetElement(sender) is not VisualElement target)
+        if (GetDropTargetElement(sender) is not View target)
             return;
 
         if (!isTarget)
@@ -1282,6 +1467,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         _activeDropTarget = target;
         _activeDropInsertAfter = insertAfter;
+        if (_activeDropTargetOriginalMargin is null)
+        {
+            _activeDropTargetOriginalMargin = target.Margin;
+            target.Margin = new Thickness(
+                target.Margin.Left,
+                target.Margin.Top + 10,
+                target.Margin.Right,
+                target.Margin.Bottom + 10);
+        }
 
         // BindableLayout owns the children collection of its host layout.
         // Never inject temporary children into that collection: doing so can
@@ -1301,8 +1495,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     }
 
     private void ResetDropTargetVisual()
-    {
-        if (_activeDropTarget is Border border)
+    {        if (_activeDropTarget is Border border)
         {
             border.StrokeThickness = 1;
             border.Stroke = new SolidColorBrush(Color.FromArgb("#E5E7EB"));
@@ -1315,12 +1508,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         if (_activeDropTarget is not null)
         {
+            if (_activeDropTargetOriginalMargin is Thickness originalMargin)
+                _activeDropTarget.Margin = originalMargin;
             _activeDropTarget.TranslationY = 0;
             _activeDropTarget.Scale = 1;
             _activeDropTarget.Opacity = 1;
         }
 
-        _activeDropIndicator = null;
+        _activeDropTargetOriginalMargin = null;
         _activeDropTarget = null;
         _activeDropInsertAfter = false;
     }
@@ -1333,6 +1528,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         insertAfter = false;
         if (GetDropTargetElement(sender) is not VisualElement target || target.Height <= 0)
             return false;
+
+        // Dedicated insertion slots always mean "before this item".
+        if (target is Border { AutomationId: "InsertionBefore" })
+            return true;
 
         var position = e.GetPosition(target);
         if (!position.HasValue)
@@ -1391,14 +1590,31 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             _ => null
         };
 
-    private void BeginReorderDrag() =>
+    private void BeginReorderDrag(string? dragKind = null)
+    {
         IsReorderDragActive = true;
+        if (dragKind is not null)
+        {
+            IsBlockDragActive = string.Equals(dragKind, "block", StringComparison.Ordinal);
+            IsFieldDragActive = string.Equals(dragKind, "field", StringComparison.Ordinal);
+        }
+    }
 
     private void EndReorderDrag()
     {
         ResetDropTargetVisual();
         ResetTailDropZoneVisual();
+        foreach (var item in _viewModel.EditableDynamicBlocks)
+        {
+            item.IsReorderTarget = false;
+            item.IsFieldEndDropTarget = false;
+            foreach (var field in item.Fields)
+                field.IsReorderTarget = false;
+        }
         IsReorderDragActive = false;
+        IsBlockDragActive = false;
+        IsFieldDragActive = false;
+        _draggedFieldParentBlockId = Guid.Empty;
     }
 
     private async void OnCallDynamicFieldClicked(object? sender, EventArgs e)
@@ -1580,4 +1796,3 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     }
 
 }
-
