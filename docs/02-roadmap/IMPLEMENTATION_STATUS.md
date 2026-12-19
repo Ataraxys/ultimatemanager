@@ -221,3 +221,5 @@ Aucune ligne de ce tableau ne constitue une validation finale. Le statut doit ê
 
 
 - **Onglets de pages — contraste de sélection :** les onglets comparent maintenant leur identifiant à `SelectedPageId` et appliquent un fond/texte contrasté en thème clair et sombre. Statut : **Implémenté non vérifié** ; le comportement doit être contrôlé sur les deux thèmes et après changement de page.
+
+- **Correction CI — converters d'onglets :** le premier build Android du commit `441d629` a détecté une signature incorrecte de `IMultiValueConverter` (les valeurs doivent être reçues en `object[]`). Correction appliquée ; statut toujours **Implémenté non vérifié** jusqu'au nouveau build.

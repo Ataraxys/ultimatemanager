@@ -5,7 +5,7 @@ namespace UltimateManager.Converters;
 
 public sealed class PageTabTextColorConverter : IMultiValueConverter
 {
-    public object Convert(IList<object> values, Type targetType, object parameter, System.Globalization.CultureInfo culture)
+    public object Convert(object[] values, Type targetType, object parameter, System.Globalization.CultureInfo culture)
     {
         if (values.Count < 2 || values[0] is not Guid pageId || values[1] is not Guid selectedPageId)
             return Application.Current?.RequestedTheme == AppTheme.Dark ? Colors.White : Color.FromArgb("#475569");
