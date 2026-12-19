@@ -124,6 +124,20 @@
                             </Border.GestureRecognizers>
                             <VerticalStackLayout Spacing="8">
                                 <HorizontalStackLayout Spacing="4" IsVisible="{Binding IsStandaloneGroup}" HorizontalOptions="End">
+                                    <Border Padding="8,2"
+                                            BackgroundColor="{StaticResource Secondary}"
+                                            StrokeThickness="0"
+                                            StrokeShape="RoundRectangle 10"
+                                            WidthRequest="40"
+                                            HeightRequest="36"
+                                            IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
+                                            SemanticProperties.Description="Maintenir pour déplacer le champ indépendant">
+                                        <Border.GestureRecognizers>
+                                            <DragGestureRecognizer BindingContext="{Binding .}" DragStarting="OnStandaloneFieldDragStarting" DropCompleted="OnReorderDropCompleted" />
+                                        </Border.GestureRecognizers>
+                                        <Label Text="⠿" FontSize="22" TextColor="{StaticResource Primary}"
+                                               HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                    </Border>
                                     <Grid WidthRequest="44" HeightRequest="44" BackgroundColor="Transparent" SemanticProperties.Description="{Binding LockDescription}">
                                         <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnBlockLockIconClicked" /></Grid.GestureRecognizers>
                                         <Grid WidthRequest="22" HeightRequest="24" HorizontalOptions="Center" VerticalOptions="Center">
