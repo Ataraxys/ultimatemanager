@@ -165,6 +165,8 @@ public partial class ClientDetailsViewModel(
         _editingClientSnapshot = CloneClient(CurrentClient);
         _editingFieldSnapshot = _dynamicRecordViewModel.CaptureFieldValues();
         _dynamicRecordViewModel.BeginEditing();
+        foreach (var block in EditableDynamicBlocks)
+            block.IsUnlocked = true;
         IsEditing = true;
         ObserveDynamicFields();
         AutoSaveStatus = "Modifications en cours…";
