@@ -348,6 +348,55 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
         }, cancellationToken);
     }
 
+    public async Task MoveFieldToBlockAsync(
+        Guid sourceBlockId,
+        Guid targetBlockId,
+        Guid fieldId,
+        int targetIndex,
+        CancellationToken cancellationToken = default)
+    {
+        if (sourceBlockId == targetBlockId)
+            throw new ArgumentException("Le bloc source et le bloc cible doivent être différents.");
+
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+        await _database.ExecuteTransactionAsync(transaction =>
+        {
+            var sourceBlock = GetEditableBlock(transaction, sourceBlockId, workspaceId);
+            var targetBlock = GetEditableBlock(transaction, targetBlockId, workspaceId);
+            if (sourceBlock.TemplateId != targetBlock.TemplateId)
+                throw new InvalidOperationException("Un champ ne peut être déplacé que vers un bloc du même modèle.");
+
+            var field = transaction.Table<FieldDefinitionRow>()
+                .FirstOrDefault(item => item.Id == fieldId && item.BlockDefinitionId == sourceBlockId)
+                ?? throw new InvalidOperationException("Le champ n’existe plus dans le bloc source.");
+
+            var sourceFields = transaction.Table<FieldDefinitionRow>()
+                .Where(item => item.BlockDefinitionId == sourceBlockId && item.Id != fieldId)
+                .OrderBy(item => item.DisplayOrder)
+                .ToList();
+            var targetFields = transaction.Table<FieldDefinitionRow>()
+                .Where(item => item.BlockDefinitionId == targetBlockId)
+                .OrderBy(item => item.DisplayOrder)
+                .ToList();
+
+            field.BlockDefinitionId = targetBlockId;
+            targetFields.Insert(Math.Clamp(targetIndex, 0, targetFields.Count), field);
+            for (var index = 0; index < sourceFields.Count; index++)
+            {
+                sourceFields[index].DisplayOrder = index;
+                transaction.Update(sourceFields[index]);
+            }
+            for (var index = 0; index < targetFields.Count; index++)
+            {
+                targetFields[index].DisplayOrder = index;
+                transaction.Update(targetFields[index]);
+            }
+
+            TouchTemplate(transaction, sourceBlock.TemplateId, workspaceId);
+        }, cancellationToken);
+    }
+
     private static DynamicFormStructureField ToApplicationField(FieldDefinitionRow field) =>
         new(field.Id, field.TemplateId, field.BlockDefinitionId, field.Label, (FieldType)field.FieldType, field.DisplayOrder, field.OptionsJson);
 
