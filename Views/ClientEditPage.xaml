@@ -17,7 +17,7 @@
             <Border Padding="12,9" StrokeThickness="0" StrokeShape="RoundRectangle 12"
                     BackgroundColor="{StaticResource Secondary}"
                     IsVisible="{Binding IsStructureEditing}">
-                <Label Text="MODE STRUCTURE  ·  Modifiez les pages, blocs et champs. Les données du contact restent séparées."
+                <Label Text="MODE RÉORGANISATION  ·  Maintenez ⠿ pour déplacer. Les champs ne sont pas modifiables dans ce mode."
                        FontSize="12" TextColor="{StaticResource Primary}" />
             </Border>
             <Border Padding="12,9" StrokeThickness="0" StrokeShape="RoundRectangle 12"
