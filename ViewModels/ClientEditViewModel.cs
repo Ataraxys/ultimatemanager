@@ -60,6 +60,12 @@ public partial class ClientEditViewModel(
 
     public bool IsStructureEditing => !_isExistingClient || _structureEditing;
 
+    // New contacts must be buildable and fillable in one pass. Existing contacts keep
+    // structure editing separate from value editing.
+    public bool CanEditFieldValues => !_isExistingClient || !_structureEditing;
+
+    public bool IsExistingStructureEditing => _isExistingClient && _structureEditing;
+
     public bool IsIdentityEditable => !_isExistingClient || !_structureEditing;
 
     public bool IsTemplateSelectionLoaded => _templateSelectionLoaded;
@@ -210,6 +216,8 @@ public partial class ClientEditViewModel(
         OnPropertyChanged(nameof(IsEditing));
         OnPropertyChanged(nameof(IsNewClient));
         OnPropertyChanged(nameof(IsStructureEditing));
+        OnPropertyChanged(nameof(CanEditFieldValues));
+        OnPropertyChanged(nameof(IsExistingStructureEditing));
         OnPropertyChanged(nameof(IsIdentityEditable));
         OnPropertyChanged(nameof(ClientId));
         OnPropertyChanged(nameof(IdentityError));
