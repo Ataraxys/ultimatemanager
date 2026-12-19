@@ -337,12 +337,25 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         if (sender is not Button { BindingContext: DynamicRecordFieldItem field }) return;
         var parent = _viewModel.FindBlock(field);
-        if (parent is null || !parent.IsStandaloneGroup)
+        if (parent is null) return;
+        if (parent.IsStandaloneGroup)
         {
-            await DisplayAlertAsync("Déplacement", "Ce champ appartient à un bloc. Déplacez le bloc entier pour conserver sa structure.", "OK");
+            await MovePageItemAsync("Field", field.Id, field.Label);
             return;
         }
-        await MovePageItemAsync("Field", field.Id, field.Label);
+
+        var otherFields = parent.Fields.Where(item => item.Id != field.Id).ToList();
+        var choices = otherFields.Select((item, index) => $"Avant : {item.Label} ({index + 1})").Append("À la fin du bloc").ToArray();
+        var selected = await DisplayActionSheetAsync($"Déplacer « {field.Label} »", "Annuler", null, choices);
+        if (string.IsNullOrWhiteSpace(selected) || selected == "Annuler") return;
+        var selectedIndex = Array.IndexOf(choices, selected);
+        if (selectedIndex < 0) return;
+        var currentIndex = parent.Fields.IndexOf(field);
+        var targetIndex = selected == "À la fin du bloc" ? parent.Fields.Count - 1 : selectedIndex;
+        var offset = targetIndex - currentIndex;
+        if (offset == 0) return;
+        try { await _viewModel.MoveFieldAsync(parent, field, offset); }
+        catch (Exception exception) { await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK"); }
     }
 
     private async Task MovePageItemAsync(string itemType, Guid itemId, string label)
