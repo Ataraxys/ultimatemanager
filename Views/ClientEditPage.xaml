@@ -262,33 +262,14 @@
                                         </DataTemplate>
                                     </BindableLayout.ItemTemplate>
                                 </VerticalStackLayout>
-                                <Button Text="＋ Champ"
-                                        Clicked="OnAddFieldClicked"
-                                        Padding="12,6"
-                                        HorizontalOptions="Start"
-                                        FontSize="13"
-                                        IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
-                                        SemanticProperties.Description="Ajouter un champ à ce bloc" />
+                                
 
                             </VerticalStackLayout>
                         </Border>
                     </DataTemplate>
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
-            <Button Text="＋ Champ indépendant"
-                    Clicked="OnAddStandaloneFieldClicked"
-                    Padding="12,6"
-                    HorizontalOptions="Start"
-                    FontSize="13"
-                    IsVisible="{Binding IsStructureEditing}"
-                    SemanticProperties.Description="Ajouter un champ indépendant sur cette page" />
-            <Button Text="＋ Bloc"
-                    Clicked="OnAddBlockClicked"
-                    Padding="12,6"
-                    HorizontalOptions="Start"
-                    FontSize="13"
-                    IsVisible="{Binding IsStructureEditing}"
-                    SemanticProperties.Description="Ajouter un bloc" />
+            
             
 
             <Label Text="{Binding ValidationError}" TextColor="#C62828" IsVisible="{Binding ValidationError, Converter={StaticResource StringNotEmptyConverter}}" />
