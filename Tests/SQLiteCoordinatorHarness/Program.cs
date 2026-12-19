@@ -2005,22 +2005,29 @@ static async Task TestClientDetailsMapLocationSavesToClientAsync()
             "La sauvegarde n’a pas persisté toutes les valeurs du record chargé.");
 
         // Une annulation doit restaurer l’instantané initial même après une autosauvegarde SQLite.
-        await initialViewModel.BeginEditingAsync();
-        initialViewModel.Identity = "Modification temporaire";
-        initialViewModel.TagsText = "tag temporaire";
-        fields[FieldType.ShortText].UpdateTextValue("valeur temporaire");
-        await initialViewModel.FlushAutoSaveAsync();
-        await initialViewModel.CancelEditingAsync();
+        await viewModel.BeginEditingAsync();
+        viewModel.Identity = "Modification temporaire";
+        viewModel.TagsText = "tag temporaire";
+        dynamicNote.Value = "valeur temporaire";
+        await viewModel.FlushAutoSaveAsync();
+        await viewModel.CancelEditingAsync();
 
         var cancelledClient = await clientService.GetByIdAsync(client.Id)
             ?? throw new InvalidOperationException("Le client annulé n’a pas été relu.");
         var cancelledRecord = await formService.GetRecordAsync(record.Record.Id)
             ?? throw new InvalidOperationException("La fiche annulée n’a pas été relue.");
-        var cancelledShortText = cancelledRecord.Blocks.SelectMany(item => item.Values)
-            .Single(value => value.FieldDefinitionId == definitions[FieldType.ShortText].Id);
+        var cancelledNote = cancelledRecord.Blocks.SelectMany(item => item.Values)
+            .Single(value => value.FieldDefinitionId == noteDefinition.Id);
+        var cancelledAddress = serializer.Deserialize<AddressValue>(
+            cancelledRecord.Blocks.SelectMany(item => item.Values)
+                .Single(value => value.FieldDefinitionId == addressDefinition.Id).ValueJson);
         Assert(cancelledClient.Identity == client.Identity &&
                cancelledClient.TagsJson == client.TagsJson &&
-               serializer.Deserialize<TextValue>(cancelledShortText.ValueJson)?.Text == "texte",
+               cancelledClient.Address == "Nouvelle adresse" &&
+               serializer.DeserializeTextValue(cancelledNote.ValueJson) == "Nouvelle note" &&
+               cancelledAddress?.Address == "Nouvelle adresse" &&
+               cancelledAddress.Location?.Latitude == 48.2 &&
+               cancelledAddress.Location.Longitude == 2.2,
             "Annuler doit restaurer les valeurs du début de session, même après autosauvegarde.");
 
         var reopenedRecordViewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
