@@ -824,16 +824,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         {
             e.Handled = true;
             var paletteItem = _viewModel.FieldPaletteItems.First(item => item.Type == paletteType);
-            var label = await DisplayPromptAsync("Nouveau champ", "Nom du champ", "Ajouter", "Annuler", paletteItem.Label);
-            if (!string.IsNullOrWhiteSpace(label))
-            {
-                var anchorType = target.IsStandaloneGroup ? "Field" : "Block";
-                var anchorId = target.IsStandaloneGroup
-                    ? target.Fields.FirstOrDefault()?.Id
-                    : target.BlockDefinitionId;
-                await _viewModel.AddStandaloneFieldAfterAsync(
-                    paletteType, label.Trim(), anchorType, anchorId);
-            }
+            var label = await DisplayPromptAsync("Nouveau champ dans le bloc", "Nom du champ", "Ajouter", "Annuler", paletteItem.Label);
+            if (!string.IsNullOrWhiteSpace(label) && !target.IsStandaloneGroup)
+                await _viewModel.AddFieldAsync(target, paletteType, label.Trim());
             return;
         }
 
@@ -927,14 +920,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         {
             e.Handled = true;
             var paletteItem = _viewModel.FieldPaletteItems.First(item => item.Type == paletteType);
-            var label = await DisplayPromptAsync("Nouveau champ", "Nom du champ", "Ajouter", "Annuler", paletteItem.Label);
+            var label = await DisplayPromptAsync("Nouveau champ dans le bloc", "Nom du champ", "Ajouter", "Annuler", paletteItem.Label);
             if (!string.IsNullOrWhiteSpace(label))
-            {
-                var anchorType = targetBlock.IsStandaloneGroup ? "Field" : "Block";
-                var anchorId = targetBlock.IsStandaloneGroup ? target.Id : targetBlock.BlockDefinitionId;
-                await _viewModel.AddStandaloneFieldAfterAsync(
-                    paletteType, label.Trim(), anchorType, anchorId);
-            }
+                await _viewModel.AddFieldAsync(targetBlock, paletteType, label.Trim());
             return;
         }
 
