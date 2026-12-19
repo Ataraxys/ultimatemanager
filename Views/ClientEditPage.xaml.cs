@@ -381,6 +381,37 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (targetId is Guid id && id != Guid.Empty)
             await _viewModel.MovePageItemOnSelectedPageAsync(itemType, itemId, target.Type, id);
     }
+    private async void OnAddBlockFromTemplateSheetClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            var templates = await _viewModel.GetBlockTemplatesAsync();
+            if (templates.Count == 0)
+            {
+                await DisplayAlertAsync("Aucun modèle de bloc", "Enregistrez d’abord un bloc existant pour pouvoir le réutiliser.", "OK");
+                return;
+            }
+            var choices = templates.Select((template, index) => new { Label = $"{template.Template.Name} — {template.Template.BlockName} ({index + 1})", Template = template }).ToList();
+            var selected = await DisplayActionSheetAsync("Choisir un bloc enregistré", "Annuler", null, choices.Select(choice => choice.Label).ToArray());
+            var choice = choices.FirstOrDefault(item => item.Label == selected);
+            if (choice is null) return;
+            string? anchorType = null;
+            Guid? anchorId = null;
+            if (_insertTargetBlock is { IsStandaloneGroup: false } targetBlock)
+            {
+                anchorType = "Block";
+                anchorId = targetBlock.BlockDefinitionId;
+            }
+            else if (_insertTargetBlock is { IsStandaloneGroup: true } standaloneGroup && standaloneGroup.Fields.LastOrDefault() is { } lastField)
+            {
+                anchorType = "Field";
+                anchorId = lastField.Id;
+            }
+            await _viewModel.AddBlockFromTemplateAfterAsync(choice.Template.Template.Id, anchorType, anchorId);
+            OnCloseAddSheetClicked(this, EventArgs.Empty);
+        }
+        catch (Exception exception) { await DisplayAlertAsync("Ajout impossible", exception.Message, "OK"); }
+    }
     private async void OnAddBlockClicked(object? sender, EventArgs e)
     {
         var action = await DisplayActionSheetAsync(
