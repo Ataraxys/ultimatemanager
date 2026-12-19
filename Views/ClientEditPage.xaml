@@ -55,7 +55,7 @@
                     Stroke="{StaticResource Gray200}"
                     StrokeShape="RoundRectangle 12"
                     IsVisible="{Binding SelectedTemplatePreview, Converter={StaticResource StringNotEmptyConverter}}">
-                <VerticalStackLayout Spacing="4" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}">
+                <VerticalStackLayout Spacing="4">
                     <Label Text="Aperçu" FontAttributes="Bold" />
                     <Label Text="{Binding SelectedTemplatePreview}" TextColor="{StaticResource Gray500}" />
                 </VerticalStackLayout>
