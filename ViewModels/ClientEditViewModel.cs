@@ -723,6 +723,41 @@ public partial class ClientEditViewModel(
         await SavePageLayoutAsync(pages, pages[targetIndex].Id, cancellationToken);
     }
 
+    public async Task MoveBlockOnSelectedPageAsync(
+        Guid sourceBlockId,
+        Guid targetBlockId,
+        CancellationToken cancellationToken = default)
+    {
+        if (sourceBlockId == Guid.Empty || targetBlockId == Guid.Empty || sourceBlockId == targetBlockId)
+            return;
+
+        var pages = Pages.ToList();
+        var pageIndex = pages.FindIndex(page =>
+            page.Id == SelectedPageId &&
+            page.Items.Any(item => item.BlockId == sourceBlockId) &&
+            page.Items.Any(item => item.BlockId == targetBlockId));
+        if (pageIndex < 0)
+            return;
+
+        var page = pages[pageIndex];
+        var items = page.Items.OrderBy(item => item.DisplayOrder).ToList();
+        var sourceIndex = items.FindIndex(item => item.BlockId == sourceBlockId);
+        var targetIndex = items.FindIndex(item => item.BlockId == targetBlockId);
+        if (sourceIndex < 0 || targetIndex < 0 || sourceIndex == targetIndex)
+            return;
+
+        var source = items[sourceIndex];
+        items.RemoveAt(sourceIndex);
+        items.Insert(targetIndex, source);
+
+        pages[pageIndex] = page with
+        {
+            Items = items.Select((item, index) => item with { DisplayOrder = index }).ToArray()
+        };
+
+        await SavePageLayoutAsync(pages, SelectedPageId, cancellationToken);
+    }
+
     public async Task MoveStandaloneFieldAsync(
         DynamicRecordFieldItem field,
         int offset,
