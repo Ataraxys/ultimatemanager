@@ -15,7 +15,7 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
     private IReadOnlyList<Client> _sourceClients = [];
 
     public ObservableCollection<Client> Clients { get; } = [];
-    public ObservableCollection<string> TagOptions { get; } = [AllTagsOption];
+    public ObservableCollection<TagFilterOption> TagOptions { get; } = [new TagFilterOption(AllTagsOption)];
     public IReadOnlyList<string> SortOptions { get; } =
         ["Nom (A à Z)", "Plus récemment modifiés", "Moins récemment modifiés"];
 
@@ -69,7 +69,24 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
     {
         OnPropertyChanged(nameof(EmptyTitle));
         OnPropertyChanged(nameof(EmptyDescription));
+        RefreshTagSelection();
         ApplyDirectoryView();
+    }
+
+    [RelayCommand]
+    private void SelectTag(string tag)
+    {
+        SelectedTag = string.Equals(SelectedTag, tag, StringComparison.CurrentCultureIgnoreCase)
+            ? AllTagsOption
+            : tag;
+    }
+
+    [RelayCommand]
+    private void ClearFilters()
+    {
+        SelectedTag = AllTagsOption;
+        SearchText = string.Empty;
+        SelectedSortOption = "Nom (A à Z)";
     }
     partial void OnSelectedSortOptionChanged(string value) => ApplyDirectoryView();
 
@@ -148,42 +165,12 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
     }
 
     [RelayCommand]
-    private async Task SearchAsync()
+    private Task SearchAsync()
     {
-        _searchCancellation?.Cancel();
-        _searchCancellation?.Dispose();
-        _searchCancellation = new CancellationTokenSource();
-        var cancellationToken = _searchCancellation.Token;
-
-        try
-        {
-            ErrorMessage = null;
-            IsLoading = true;
-            await Task.Delay(250, cancellationToken);
-            var clients = string.IsNullOrWhiteSpace(SearchText)
-                ? await _clientService.GetAllAsync(cancellationToken)
-                : await _clientService.SearchAsync(SearchText.Trim(), cancellationToken);
-
-            if (cancellationToken.IsCancellationRequested)
-                return;
-
-            _sourceClients = clients;
-            RefreshTagOptions();
-            ApplyDirectoryView();
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch
-        {
-            if (!cancellationToken.IsCancellationRequested)
-                ErrorMessage = "La recherche a échoué. Réessayez.";
-        }
-        finally
-        {
-            if (_searchCancellation?.Token == cancellationToken)
-                IsLoading = false;
-        }
+        // Tous les contacts sont déjà chargés : recherche locale instantanée sur le nom
+        // et les tags, sans requête SQLite à chaque caractère.
+        ApplyDirectoryView();
+        return Task.CompletedTask;
     }
 
     private void RefreshTagOptions()
@@ -197,18 +184,27 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
 
         var currentSelection = SelectedTag;
         TagOptions.Clear();
-        TagOptions.Add(AllTagsOption);
+        TagOptions.Add(new TagFilterOption(AllTagsOption));
         foreach (var tag in tags)
-            TagOptions.Add(tag);
+            TagOptions.Add(new TagFilterOption(tag));
 
         SelectedTag = tags.Contains(currentSelection, StringComparer.CurrentCultureIgnoreCase)
-            ? TagOptions.First(tag => string.Equals(tag, currentSelection, StringComparison.CurrentCultureIgnoreCase))
+            ? tags.First(tag => string.Equals(tag, currentSelection, StringComparison.CurrentCultureIgnoreCase))
             : AllTagsOption;
+        RefreshTagSelection();
     }
 
     private void ApplyDirectoryView()
     {
         IEnumerable<Client> query = _sourceClients;
+
+        if (!string.IsNullOrWhiteSpace(SearchText))
+        {
+            var term = SearchText.Trim();
+            query = query.Where(client =>
+                client.FullName.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+                GetTags(client).Any(tag => tag.Contains(term, StringComparison.CurrentCultureIgnoreCase)));
+        }
 
         if (!string.IsNullOrWhiteSpace(SelectedTag) && SelectedTag != AllTagsOption)
             query = query.Where(client => GetTags(client).Contains(
@@ -232,6 +228,12 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
         OnPropertyChanged(nameof(HasNoClients));
     }
 
+    private void RefreshTagSelection()
+    {
+        foreach (var option in TagOptions)
+            option.IsSelected = string.Equals(option.Name, SelectedTag, StringComparison.CurrentCultureIgnoreCase);
+    }
+
     private static IReadOnlyList<string> GetTags(Client client)
     {
         try
@@ -246,4 +248,13 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
             return [];
         }
     }
+}
+
+
+public partial class TagFilterOption(string name) : ObservableObject
+{
+    public string Name { get; } = name;
+
+    [ObservableProperty]
+    private bool isSelected;
 }
