@@ -310,6 +310,7 @@
                                                 </VerticalStackLayout>
                                                 </VerticalStackLayout>
                                             </VerticalStackLayout>
+                                            </VerticalStackLayout>
                                         </DataTemplate>
                                     </BindableLayout.ItemTemplate>
                                 </VerticalStackLayout>
