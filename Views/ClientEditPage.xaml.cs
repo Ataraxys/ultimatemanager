@@ -12,9 +12,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private readonly ClientEditViewModel _viewModel;
     private bool _hasClientQuery;
     private DynamicRecordBlockItem? _insertTargetBlock;
-    private VisualElement? _activeDropTarget;
-    private Border? _activeDropIndicator;
-    private bool _activeDropInsertAfter;
+    private View? _activeDropTarget;
+        private bool _activeDropInsertAfter;
     private Border? _activeTailDropZone;
     private bool _isReorderDragActive;
     private bool _isBlockDragActive;
@@ -1312,7 +1311,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void SetDropTargetVisual(object? sender, bool isTarget, bool insertAfter)
     {
-        if (GetDropTargetElement(sender) is not VisualElement target)
+        if (GetDropTargetElement(sender) is not View target)
             return;
 
         if (!isTarget)
@@ -1376,7 +1375,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             _activeDropTarget.Opacity = 1;
         }
 
-        _activeDropIndicator = null;
         _activeDropTargetOriginalMargin = null;
         _activeDropTarget = null;
         _activeDropInsertAfter = false;
