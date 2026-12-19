@@ -18,91 +18,24 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         BindingContext = _viewModel;
     }
 
-    private async void OnBlockLockClicked(object? sender, EventArgs e)
+    private async void OnToggleBlockLockClicked(object? sender, EventArgs e)
     {
-        if (sender is not BindableObject { BindingContext: DynamicRecordBlockItem block })
-            return;
-
+        if (sender is not Button { BindingContext: DynamicRecordBlockItem block }) return;
         try
         {
             await _viewModel.ToggleBlockLockAsync(block);
         }
         catch (Exception exception)
         {
-            await DisplayAlertAsync("Modification impossible", exception.Message, "OK");
-        }
-    }
-
-    private async void OnAddFieldToBlockClicked(object? sender, EventArgs e)
-    {
-        if (sender is not BindableObject { BindingContext: DynamicRecordBlockItem block } || block.IsStandaloneGroup)
-            return;
-
-        var choices = new[]
-        {
-            ("Texte court", UltimateManager.Domain.Enums.FieldType.ShortText),
-            ("Commentaire", UltimateManager.Domain.Enums.FieldType.Comment),
-            ("Texte long", UltimateManager.Domain.Enums.FieldType.LongText),
-            ("Nombre", UltimateManager.Domain.Enums.FieldType.Number),
-            ("Date", UltimateManager.Domain.Enums.FieldType.Date),
-            ("Téléphone", UltimateManager.Domain.Enums.FieldType.Phone),
-            ("Adresse", UltimateManager.Domain.Enums.FieldType.Address),
-            ("E-mail", UltimateManager.Domain.Enums.FieldType.Email),
-            ("Liste déroulante", UltimateManager.Domain.Enums.FieldType.Dropdown),
-            ("Case à cocher", UltimateManager.Domain.Enums.FieldType.Checkbox)
-        };
-
-        var selected = await DisplayActionSheetAsync("Ajouter un champ", "Annuler", null, choices.Select(item => item.Item1).ToArray());
-        var choice = choices.FirstOrDefault(item => item.Item1 == selected);
-        if (string.IsNullOrWhiteSpace(selected) || choice == default)
-            return;
-
-        var label = await DisplayPromptAsync("Nom du champ", "Saisissez son libellé :", "Ajouter", "Annuler", "Ex. : Commentaire complémentaire");
-        if (string.IsNullOrWhiteSpace(label))
-            return;
-
-        try
-        {
-            await _viewModel.AddFieldToBlockAsync(block, choice.Item2, label.Trim());
-        }
-        catch (Exception exception)
-        {
-            await DisplayAlertAsync("Ajout impossible", exception.Message, "OK");
-        }
-    }
-
-    private async void OnDeleteDynamicFieldClicked(object? sender, EventArgs e)
-    {
-        if (sender is not BindableObject { BindingContext: DynamicRecordFieldItem field })
-            return;
-
-        var block = _viewModel.EditableDynamicBlocks.FirstOrDefault(item => item.Fields.Contains(field));
-        if (block is null || !block.IsUnlocked)
-            return;
-
-        if (!await DisplayAlertAsync("Supprimer le champ", $"Supprimer « {field.Label} » et sa valeur ?", "Supprimer", "Annuler"))
-            return;
-
-        try
-        {
-            await _viewModel.DeleteFieldFromBlockAsync(block, field);
-        }
-        catch (Exception exception)
-        {
-            await DisplayAlertAsync("Suppression impossible", exception.Message, "OK");
-        }
-    }
-
-    private async void OnRetryAutoSaveClicked(object? sender, EventArgs e)
-    {
-        try
-        {
-            await _viewModel.FlushAutoSaveAsync();
-        }
-        catch (Exception exception)
-        {
             await DisplayAlertAsync("Sauvegarde impossible", exception.Message, "OK");
         }
+    }
+
+    protected override async void OnDisappearing()
+    {
+        try { await _viewModel.FlushAutoSaveAsync(); }
+        catch (Exception exception) { await DisplayAlertAsync("Sauvegarde impossible", exception.Message, "OK"); }
+        base.OnDisappearing();
     }
 
     private void OnDynamicTextChanged(object? sender, TextChangedEventArgs e)
@@ -140,16 +73,6 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
             await DisplayAlertAsync("Chargement impossible", exception.Message, "OK");
             return false;
         }
-    }
-
-    protected override async void OnDisappearing()
-    {
-        try { await _viewModel.FlushAutoSaveAsync(); }
-        catch (Exception exception)
-        {
-            await DisplayAlertAsync("Sauvegarde impossible", exception.Message, "OK");
-        }
-        base.OnDisappearing();
     }
 
     protected override async void OnAppearing()
@@ -191,14 +114,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
 
     private async void OnCancelEditClicked(object? sender, EventArgs e)
     {
-        try
-        {
-            await _viewModel.CancelEditingAsync();
-        }
-        catch (Exception exception)
-        {
-            await DisplayAlertAsync("Annulation impossible", exception.Message, "OK");
-        }
+        await _viewModel.CancelEditingAsync();
     }
 
     private async void OnSaveEditClicked(object? sender, EventArgs e)
