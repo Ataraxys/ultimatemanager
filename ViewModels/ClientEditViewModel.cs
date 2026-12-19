@@ -581,6 +581,9 @@ public partial class ClientEditViewModel(
     public Task MoveFieldAsync(DynamicRecordBlockItem block, DynamicRecordFieldItem field, int offset, CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.MoveFieldAsync(block, field, offset, cancellationToken);
 
+    public Task MoveFieldToBlockAsync(DynamicRecordBlockItem sourceBlock, DynamicRecordBlockItem targetBlock, DynamicRecordFieldItem field, int targetIndex, CancellationToken cancellationToken = default) =>
+        _dynamicRecordViewModel.MoveFieldToBlockAsync(sourceBlock, targetBlock, field, targetIndex, cancellationToken);
+
     public Task MoveBlockAsync(DynamicRecordBlockItem block, int offset, CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.MoveBlockAsync(block, offset, cancellationToken);
 
