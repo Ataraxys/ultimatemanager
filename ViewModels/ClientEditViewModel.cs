@@ -796,6 +796,28 @@ public partial class ClientEditViewModel(
         await SavePageLayoutAsync(pages, SelectedPageId, cancellationToken);
     }
 
+    public async Task MovePageToTargetAsync(
+        Guid sourcePageId,
+        Guid targetPageId,
+        CancellationToken cancellationToken = default)
+    {
+        if (sourcePageId == Guid.Empty || targetPageId == Guid.Empty || sourcePageId == targetPageId)
+            return;
+
+        var pages = Pages.OrderBy(page => page.DisplayOrder).ToList();
+        var sourceIndex = pages.FindIndex(page => page.Id == sourcePageId);
+        var targetIndex = pages.FindIndex(page => page.Id == targetPageId);
+        if (sourceIndex < 0 || targetIndex < 0)
+            return;
+
+        var source = pages[sourceIndex];
+        pages.RemoveAt(sourceIndex);
+        pages.Insert(targetIndex, source);
+        pages = pages.Select((page, index) => page with { DisplayOrder = index }).ToList();
+
+        await SavePageLayoutAsync(pages, sourcePageId, cancellationToken);
+    }
+
     public async Task MovePageAsync(Guid pageId, int offset, CancellationToken cancellationToken = default)
     {
         var pages = Pages.OrderBy(page => page.DisplayOrder).ToList();
