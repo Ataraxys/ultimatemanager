@@ -265,7 +265,7 @@
                                 </VerticalStackLayout>
                                 <Button Text="＋ Ajouter un champ" Clicked="OnAddFieldToBlockClicked"
                                         HorizontalOptions="Start" Padding="10,5"
-                                        IsVisible="{Binding IsUnlocked}" />
+                                        IsVisible="{Binding CanAddField}" />
                             </Border>
                         </DataTemplate>
                     </BindableLayout.ItemTemplate>
