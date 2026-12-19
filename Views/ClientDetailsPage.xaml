@@ -9,7 +9,7 @@
              x:DataType="viewModels:ClientDetailsViewModel"
              Title="Fiche client">
     <ContentPage.ToolbarItems>
-        <ToolbarItem Text="✎" Clicked="OnEditClicked" Order="Primary" Priority="0" SemanticProperties.Description="Modifier la structure de la fiche" />
+        <ToolbarItem Text="✎" Clicked="OnEditClicked" Order="Primary" Priority="0" SemanticProperties.Description="Modifier la fiche" />
     </ContentPage.ToolbarItems>
     <ScrollView>
         <VerticalStackLayout Padding="20,16,20,28"
