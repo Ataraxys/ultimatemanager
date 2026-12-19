@@ -366,6 +366,23 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
             await _viewModel.DeleteBlockAsync(block);
     }
 
+    private async void OnMovePageClicked(object? sender, EventArgs e)
+    {
+        var page = _viewModel.Pages.FirstOrDefault(item => item.Id == _viewModel.SelectedPageId);
+        if (page is null) return;
+        var ordered = _viewModel.Pages.OrderBy(item => item.DisplayOrder).ToList();
+        var currentIndex = ordered.FindIndex(item => item.Id == page.Id);
+        var otherPages = ordered.Where(item => item.Id != page.Id).ToList();
+        var choices = otherPages.Select((item, index) => $"Avant : {item.Title} ({index + 1})").Append("À la fin").ToArray();
+        var selected = await DisplayActionSheetAsync($"Déplacer « {page.Title} »", "Annuler", null, choices);
+        if (string.IsNullOrWhiteSpace(selected) || selected == "Annuler") return;
+        var selectedIndex = Array.IndexOf(choices, selected);
+        if (selectedIndex < 0) return;
+        var targetIndex = selected == "À la fin" ? ordered.Count - 1 : ordered.FindIndex(item => item.Id == otherPages[selectedIndex].Id);
+        if (selected != "À la fin" && currentIndex < targetIndex) targetIndex--;
+        if (targetIndex < 0 || targetIndex == currentIndex) return;
+        await _viewModel.MovePageAsync(page.Id, targetIndex);
+    }
     private void OnPageSelected(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: UltimateManager.Application.Abstractions.DynamicFormTemplatePage page })
