@@ -1,24 +1,52 @@
-﻿namespace UltimateManager
+using UltimateManager.Services;
+
+namespace UltimateManager;
+
+public partial class MainPage : ContentPage
 {
-    public partial class MainPage : ContentPage
+    private readonly ICompleteBackupService _backupService;
+    private bool _isExporting;
+
+    public MainPage(ICompleteBackupService backupService)
     {
-        int count = 0;
+        InitializeComponent();
+        _backupService = backupService ?? throw new ArgumentNullException(nameof(backupService));
+    }
 
-        public MainPage()
+    private async void OnContactsClicked(object? sender, EventArgs e)
+    {
+        await Shell.Current.GoToAsync("//Contacts");
+    }
+
+    private async void OnAgendaClicked(object? sender, EventArgs e)
+    {
+        await Shell.Current.GoToAsync("//Agenda");
+    }
+
+    private async void OnBackupClicked(object? sender, EventArgs e)
+    {
+        if (_isExporting)
+            return;
+
+        _isExporting = true;
+        BackupButton.IsEnabled = false;
+        BackupButton.Text = "Préparation…";
+        BackupStatusLabel.Text = "Création de l’archive complète…";
+
+        try
         {
-            InitializeComponent();
+            await _backupService.CreateAndShareAsync();
+            BackupStatusLabel.Text = "Archive préparée. Choisissez Drive ou un emplacement local dans le menu qui vient de s’ouvrir.";
         }
-
-        private void OnCounterClicked(object? sender, EventArgs e)
+        catch (Exception exception)
         {
-            count++;
-
-            if (count == 1)
-                CounterBtn.Text = $"Clicked {count} time";
-            else
-                CounterBtn.Text = $"Clicked {count} times";
-
-            SemanticScreenReader.Announce(CounterBtn.Text);
+            BackupStatusLabel.Text = $"La sauvegarde n’a pas pu être préparée : {exception.Message}";
+        }
+        finally
+        {
+            _isExporting = false;
+            BackupButton.IsEnabled = true;
+            BackupButton.Text = "Exporter une sauvegarde";
         }
     }
 }
