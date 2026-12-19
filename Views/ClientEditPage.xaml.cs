@@ -497,8 +497,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         try
         {
             if (TryGetPaletteItem(e, out var paletteKind, out var paletteType, out _))
-            {
-                e.Handled = true;
+            {                e.Handled = true;
                 _viewModel.SelectPage(target.Id);
                 if (paletteKind == "block")
                 {
@@ -997,8 +996,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         ResetTailDropZoneVisual();
         var dragText = await e.Data.GetTextAsync();
         if (!_viewModel.IsStructureEditing) { EndReorderDrag(); return; }
-        if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem target || !target.IsReorderTarget)
-        {
+        if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem target || !target.IsReorderTarget)        {
             EndReorderDrag();
             return;
         }
@@ -1317,12 +1315,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
             }
 
-            var targetBlock = _viewModel.FindBlock(targetField);
-            var sameInsertionLevel = targetBlock is not null &&
+            var fieldParentBlock = _viewModel.FindBlock(targetField);
+            var sameInsertionLevel = fieldParentBlock is not null &&
                 (_draggedFieldParentBlockId == Guid.Empty
-                    ? targetBlock.IsStandaloneGroup
-                    : !targetBlock.IsStandaloneGroup &&
-                      targetBlock.BlockDefinitionId == _draggedFieldParentBlockId);
+                    ? fieldParentBlock.IsStandaloneGroup
+                    : !fieldParentBlock.IsStandaloneGroup &&
+                      fieldParentBlock.BlockDefinitionId == _draggedFieldParentBlockId);
             if (!sameInsertionLevel)
             {
                 e.AcceptedOperation = DataPackageOperation.None;
@@ -1497,8 +1495,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     }
 
     private void ResetDropTargetVisual()
-    {
-        if (_activeDropTarget is Border border)
+    {        if (_activeDropTarget is Border border)
         {
             border.StrokeThickness = 1;
             border.Stroke = new SolidColorBrush(Color.FromArgb("#E5E7EB"));
@@ -1799,4 +1796,3 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     }
 
 }
-
