@@ -122,6 +122,59 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         catch (Exception exception) { await DisplayAlertAsync("Ajout impossible", exception.Message, "OK"); }
     }
 
+    private async void OnPageOptionsClicked(object? sender, EventArgs e)
+    {
+        var selected = await DisplayActionSheetAsync(
+            "Options de la page",
+            "Annuler",
+            null,
+            "Renommer",
+            "Déplacer",
+            "Supprimer",
+            "Enregistrer la fiche comme modèle");
+
+        switch (selected)
+        {
+            case "Renommer": OnRenamePageClicked(sender, e); break;
+            case "Déplacer": OnMovePageClicked(sender, e); break;
+            case "Supprimer": OnDeletePageClicked(sender, e); break;
+            case "Enregistrer la fiche comme modèle": OnSaveStructureAsTemplateClicked(sender, e); break;
+        }
+    }
+
+    private async void OnBlockOptionsClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: DynamicRecordBlockItem block } || block.IsStandaloneGroup)
+            return;
+
+        var selected = await DisplayActionSheetAsync(
+            $"Bloc « {block.Name} »",
+            "Annuler",
+            null,
+            "Enregistrer comme modèle",
+            "Supprimer le bloc");
+
+        if (selected == "Enregistrer comme modèle")
+            OnSaveBlockAsTemplateClicked(sender, e);
+        else if (selected == "Supprimer le bloc")
+            OnDeleteBlockClicked(sender, e);
+    }
+
+    private async void OnFieldOptionsClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
+            return;
+
+        var selected = await DisplayActionSheetAsync(
+            $"Champ « {field.Label} »",
+            "Annuler",
+            null,
+            "Supprimer le champ");
+
+        if (selected == "Supprimer le champ")
+            OnDeleteFieldClicked(sender, e);
+    }
+
     private async void OnMovePageClicked(object? sender, EventArgs e)
     {
         var page = _viewModel.Pages.FirstOrDefault(item => item.Id == _viewModel.SelectedPageId);
