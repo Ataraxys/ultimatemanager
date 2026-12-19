@@ -30,6 +30,8 @@ public partial class ClientEditViewModel(
     private bool _templateSelectionLoaded;
     private bool _structureEditing;
     private CancellationTokenSource? _autoSaveCts;
+    private CancellationTokenSource? _coreAutoSaveCts;
+    private bool _isLoadingClient;
     private readonly HashSet<DynamicRecordFieldItem> _observedFields = [];
     private static readonly HashSet<string> AutoSaveProperties =
     [
@@ -168,6 +170,7 @@ public partial class ClientEditViewModel(
 
     public void Load(Client? client, bool structureEditing = false)
     {
+        _isLoadingClient = true;
         _isExistingClient = client is not null;
         _structureEditing = structureEditing;
         _clientId = client?.Id ?? Guid.NewGuid();
@@ -194,6 +197,59 @@ public partial class ClientEditViewModel(
         OnPropertyChanged(nameof(ClientId));
         OnPropertyChanged(nameof(IdentityError));
         OnPropertyChanged(nameof(IsTemplateSelectionLoaded));
+        _isLoadingClient = false;
+    }
+
+    partial void OnIdentityChanged(string value) => ScheduleCoreAutoSave();
+    partial void OnTagsTextChanged(string value) => ScheduleCoreAutoSave();
+    partial void OnPhoneNumberChanged(string value) => ScheduleCoreAutoSave();
+    partial void OnEmailChanged(string? value) => ScheduleCoreAutoSave();
+    partial void OnAddressChanged(string value) => ScheduleCoreAutoSave();
+    partial void OnPostalCodeChanged(string value) => ScheduleCoreAutoSave();
+    partial void OnCityChanged(string value) => ScheduleCoreAutoSave();
+    partial void OnCountryChanged(string value) => ScheduleCoreAutoSave();
+    partial void OnLatitudeChanged(string? value) => ScheduleCoreAutoSave();
+    partial void OnLongitudeChanged(string? value) => ScheduleCoreAutoSave();
+    partial void OnCommentChanged(string value) => ScheduleCoreAutoSave();
+
+    private void ScheduleCoreAutoSave()
+    {
+        if (!_isExistingClient || _isLoadingClient)
+            return;
+
+        _coreAutoSaveCts?.Cancel();
+        _coreAutoSaveCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _coreAutoSaveCts = cts;
+        AutoSaveStatus = "Modifications en cours…";
+        OnPropertyChanged(nameof(AutoSaveStatus));
+        _ = SaveCoreFieldsAfterPauseAsync(cts);
+    }
+
+    private async Task SaveCoreFieldsAfterPauseAsync(CancellationTokenSource cts)
+    {
+        try
+        {
+            await Task.Delay(750, cts.Token);
+            if (!TryParseCoordinate(Latitude, out var latitude) ||
+                !TryParseCoordinate(Longitude, out var longitude))
+                throw new InvalidOperationException("Les coordonnées GPS ne sont pas valides.");
+
+            await _clientService.UpdateAsync(CreateClient(latitude, longitude));
+            AutoSaveStatus = "Enregistré automatiquement";
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
+        catch
+        {
+            AutoSaveStatus = "Échec de sauvegarde — vérifiez les données";
+        }
+        finally
+        {
+            OnPropertyChanged(nameof(AutoSaveStatus));
+            if (ReferenceEquals(_coreAutoSaveCts, cts))
+                _coreAutoSaveCts = null;
+            cts.Dispose();
+        }
     }
 
     public async Task LoadTemplateSelectionAsync(Guid clientId, CancellationToken cancellationToken = default)
