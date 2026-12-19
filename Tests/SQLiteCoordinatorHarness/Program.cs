@@ -191,7 +191,7 @@ static Task TestMoveFieldBetweenBlocksPreservesValueAsync() =>
         var targetBlock = await service.AddBlockAsync(template.Template.Id, "Informations");
         var field = await service.AddFieldAsync(sourceBlock.Id, "Information à conserver", FieldType.ShortText);
         var record = await service.CreateRecordAsync(template.Template.Id);
-        const string savedValue = """ "valeur déjà enregistrée" """;
+        const string savedValue = "\"valeur déjà enregistrée\"";
         await service.SaveFieldValuesAsync(record.Record.Id, new Dictionary<Guid, string>
         {
             [field.Id] = savedValue
