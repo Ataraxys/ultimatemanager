@@ -124,7 +124,6 @@
                                                     <Setter Property="TextColor" Value="{StaticResource Gray500}" />
                                                 </DataTrigger>
                                             </Button.Triggers></Button>
-                                    <Button Text="···" Clicked="OnBlockOptionsClicked" Padding="6,0" FontSize="18" BackgroundColor="Transparent" TextColor="{DynamicResource TextSecondary}" SemanticProperties.Description="Options du champ autonome" />
                                 </HorizontalStackLayout>
                                 <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6"
                                       IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}">
@@ -148,7 +147,14 @@
                                                HorizontalTextAlignment="Center"
                                                VerticalTextAlignment="Center" />
                                     </Border>
-                                    <Button Grid.Column="2" Text="🔒︎" Clicked="OnBlockLockIconClicked" Padding="4,0" FontSize="16" BackgroundColor="Transparent" TextColor="{StaticResource Primary}" SemanticProperties.Description="Autoriser ou arrêter la modification des valeurs" />
+                                    <Button Grid.Column="2" Text="🔒︎" Clicked="OnBlockLockIconClicked" Padding="4,0" FontSize="16" BackgroundColor="Transparent" TextColor="{StaticResource Primary}" SemanticProperties.Description="Autoriser ou arrêter la modification des valeurs">
+                                        <Button.Triggers>
+                                            <DataTrigger TargetType="Button" Binding="{Binding IsUnlocked}" Value="True">
+                                                <Setter Property="Text" Value="🔓︎" />
+                                                <Setter Property="TextColor" Value="{StaticResource Gray500}" />
+                                            </DataTrigger>
+                                        </Button.Triggers>
+                                    </Button>
                                     <Button Grid.Column="3" Text="···" Clicked="OnBlockOptionsClicked" Padding="8,2" FontSize="18" BackgroundColor="Transparent" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                 </Grid>
                                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
