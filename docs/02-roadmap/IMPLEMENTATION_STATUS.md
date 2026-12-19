@@ -210,3 +210,11 @@ La feuille de route et les critères d'acceptation sont maintenus dans [UX_PRODU
 | Export et sauvegardes externes | À préserver / vérifier | Tests de non-régression et restauration sûre |
 
 Aucune ligne de ce tableau ne constitue une validation finale. Le statut doit être mis à jour avec le SHA exact du commit, les résultats du harness, du build et des tests manuels.
+
+
+## Suivi d'exécution de l'audit UX — 19 décembre 2026
+
+- **Navigation / outils secondaires :** première correction appliquée dans `Views/ClientsPage.xaml` : « Outils » passe du groupe principal au menu secondaire de la barre d'outils. Cela réduit la concurrence avec l'action métier principale du répertoire. Statut : **Implémenté non vérifié** jusqu'au contrôle visuel sur Android.
+- **Destinations Groupes et Activités :** non ajoutées à la navigation active, car les modules métier ne sont pas encore utilisables. Cette décision respecte le critère anti-destination vide de `UX_PRODUCT_OBJECTIVES.md`.
+- **Contacts au démarrage :** déjà configuré dans `AppShell.xaml.cs`; à vérifier dans le parcours réel.
+- **Limites de validation :** aucune compilation ni validation tactile Android n'a été exécutée dans cette session. Ne pas considérer le Lot 1 comme terminé.
