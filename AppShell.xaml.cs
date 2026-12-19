@@ -16,6 +16,7 @@ ContactsContent.ContentTemplate =
             AgendaContent.ContentTemplate =
                 new DataTemplate(() => services.GetRequiredService<AgendaPage>());
 
+            CurrentItem = ContactsItem;
             RegisterRoutes();
         }
 
