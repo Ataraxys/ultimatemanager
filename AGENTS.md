@@ -37,11 +37,11 @@ En cas de contradiction, préserver les données et le comportement existants, p
 
 ## 4. Git et collaboration
 
-- Ne jamais modifier directement `develop` : toute intervention se fait sur une branche de travail dédiée, créée depuis l'état vérifié de `develop`.
-- L'assistant ChatGPT opérant dans cette conversation est explicitement autorisé par le propriétaire du dépôt à utiliser les outils GitHub connectés pour créer et mettre à jour une branche, modifier les fichiers, créer les commits et ouvrir ou actualiser une PR lorsque cela est utile.
-- Cette autorisation ne vaut pas autorisation de fusionner dans `develop`, de supprimer des branches ou de réécrire l'historique. Une fusion dans `develop` exige l'accord explicite de l'utilisateur.
-- Préférer une branche de travail unique par lot cohérent ; éviter de multiplier les branches et les PR pour des sous-tâches liées.
-- Vérifier l'état courant de la branche et les SHA des fichiers avant chaque mise à jour. Ne jamais écraser des modifications préexistantes non liées au lot.
+- La branche unique de développement et de test est `feature/ux-experience`. Toute modification de code doit être faite directement sur cette branche.
+- Ne jamais créer de branche de tâche, de branche de correctif ou de branche d'agent. Ne pas déplacer le travail vers une autre branche.
+- `develop` et `main` sont des branches stables : ne jamais les modifier ni les fusionner sans accord explicite de l'utilisateur.
+- L'assistant ChatGPT opérant dans cette conversation est autorisé par le propriétaire à utiliser les outils GitHub connectés pour modifier et committer directement sur `feature/ux-experience`.
+- Ne jamais supprimer de branche ni réécrire l'historique sans accord explicite. Vérifier le SHA courant de la branche avant chaque mise à jour et utiliser une mise à jour protégée contre les courses.
 
 ## 5. Vérification et tests
 

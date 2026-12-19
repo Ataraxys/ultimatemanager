@@ -30,7 +30,7 @@ public partial class ClientDetailsViewModel(
         nameof(DynamicRecordFieldItem.PhoneNumber), nameof(DynamicRecordFieldItem.CountryCode),
         nameof(DynamicRecordFieldItem.IsPrimaryPhone), nameof(DynamicRecordFieldItem.Address),
         nameof(DynamicRecordFieldItem.Latitude), nameof(DynamicRecordFieldItem.Longitude),
-        nameof(DynamicRecordFieldItem.DocumentPath), nameof(DynamicRecordFieldItem.DropdownValue)
+        nameof(DynamicRecordFieldItem.DocumentPath)
     ];
 
     public string AutoSaveStatus { get; private set; } = string.Empty;
