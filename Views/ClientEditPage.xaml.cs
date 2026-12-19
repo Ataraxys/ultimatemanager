@@ -128,11 +128,43 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         catch (Exception exception) { await DisplayAlertAsync("Suppression impossible", exception.Message, "OK"); }
     }
 
-    private async void OnMovePageUpClicked(object? sender, EventArgs e) =>
-        await _viewModel.MovePageAsync(_viewModel.SelectedPageId, -1);
-
-    private async void OnMovePageDownClicked(object? sender, EventArgs e) =>
         await _viewModel.MovePageAsync(_viewModel.SelectedPageId, 1);
+
+    private async void OnAddStructureItemClicked(object? sender, EventArgs e)
+    {
+        var action = await DisplayActionSheetAsync("Ajouter à la fiche", "Annuler", null, "Ajouter une page", "Ajouter un bloc", "Ajouter un champ indépendant");
+        switch (action)
+        {
+            case "Ajouter une page": await OnAddPageClicked(sender, e); break;
+            case "Ajouter un bloc": await OnAddBlockClicked(sender, e); break;
+            case "Ajouter un champ indépendant": await OnAddStandaloneFieldClicked(sender, e); break;
+        }
+    }
+
+    private void OnPageDragStarting(object? sender, DragStartingEventArgs e)
+    {
+        if (sender is DragGestureRecognizer { BindingContext: DynamicFormTemplatePage page })
+            e.Data.Properties["client-page-id"] = page.Id.ToString();
+    }
+
+    private async void OnPageDrop(object? sender, DropEventArgs e)
+    {
+        if (sender is not DropGestureRecognizer { BindingContext: DynamicFormTemplatePage target } ||
+            !TryGetGuid(e, "client-page-id", out var sourceId)) return;
+        var pages = _viewModel.Pages.OrderBy(page => page.DisplayOrder).ToList();
+        var source = pages.FirstOrDefault(page => page.Id == sourceId);
+        if (source is null || source.Id == target.Id) return;
+        var sourceIndex = pages.IndexOf(source);
+        var targetIndex = pages.IndexOf(target);
+        var offset = sourceIndex < targetIndex ? 1 : -1;
+        while (sourceIndex != targetIndex)
+        {
+            await _viewModel.MovePageAsync(source.Id, offset);
+            pages = _viewModel.Pages.OrderBy(page => page.DisplayOrder).ToList();
+            sourceIndex = pages.FindIndex(page => page.Id == source.Id);
+            if (sourceIndex < 0) return;
+        }
+    }
 
     private async void OnAddBlockClicked(object? sender, EventArgs e)
     {
