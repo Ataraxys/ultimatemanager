@@ -982,7 +982,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        var insertAfter = ResolveDropInsertAfter(sender, e);
+        if (!TryResolveInsertionEdge(sender, e, out var insertAfter))
+        {
+            EndReorderDrag();
+            return;
+        }
 
         try
         {
@@ -1010,12 +1014,19 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
 
             if (target.IsStandaloneGroup)
-                return;
-
-            await _viewModel.MoveBlockOnSelectedPageAsync(
-                source.BlockDefinitionId,
-                target.BlockDefinitionId,
-                placeAfter: insertAfter);
+            {
+                var anchorField = target.Fields.FirstOrDefault();
+                if (anchorField is null) return;
+                await _viewModel.MovePageItemOnSelectedPageAsync(
+                    "Block", source.BlockDefinitionId, "Field", anchorField.Id, placeAfter: insertAfter);
+            }
+            else
+            {
+                await _viewModel.MoveBlockOnSelectedPageAsync(
+                    source.BlockDefinitionId,
+                    target.BlockDefinitionId,
+                    placeAfter: insertAfter);
+            }
         }
         catch (Exception exception)
         {
@@ -1068,7 +1079,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         var targetBlock = _viewModel.FindBlock(target);
         if (targetBlock is null) { EndReorderDrag(); return; }
 
-        var insertAfter = ResolveDropInsertAfter(sender, e);
+        if (!TryResolveInsertionEdge(sender, e, out var insertAfter))
+        {
+            EndReorderDrag();
+            return;
+        }
 
         try
         {
@@ -1095,10 +1110,22 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             if (source is null || source == target || sourceBlock is null)
                 return;
 
-            // Fields can only be reordered with fields in the same parent block.
-            if (sourceBlock.IsStandaloneGroup || targetBlock.IsStandaloneGroup ||
-                sourceBlock.BlockDefinitionId != sourceBlockId ||
-                sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId)
+            if (sourceBlock.BlockDefinitionId != sourceBlockId)
+                return;
+
+            // Standalone fields are page-level items: they can be reordered only
+            // against other standalone fields. Nested fields remain inside their
+            // own block and can only be reordered with siblings in that block.
+            if (sourceBlock.IsStandaloneGroup || targetBlock.IsStandaloneGroup)
+            {
+                if (!sourceBlock.IsStandaloneGroup || !targetBlock.IsStandaloneGroup)
+                    return;
+                await _viewModel.MovePageItemOnSelectedPageAsync(
+                    "Field", source.Id, "Field", target.Id, placeAfter: insertAfter);
+                return;
+            }
+
+            if (sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId)
                 return;
 
             var fields = sourceBlock.Fields.ToList();
@@ -1296,6 +1323,30 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         _activeDropIndicator = null;
         _activeDropTarget = null;
         _activeDropInsertAfter = false;
+    }
+
+    // Drop targets cover the object for reliable Android hit-testing, but a
+    // drop is accepted only in its top/bottom insertion bands. The middle of
+    // an object is deliberately not a valid destination.
+    private bool TryResolveInsertionEdge(object? sender, DropEventArgs e, out bool insertAfter)
+    {
+        insertAfter = false;
+        if (GetDropTargetElement(sender) is not VisualElement target || target.Height <= 0)
+            return false;
+
+        var position = e.GetPosition(target);
+        if (!position.HasValue)
+            return false;
+
+        var edge = Math.Min(28d, target.Height * 0.22d);
+        if (position.Value.Y <= edge)
+            return true;
+        if (position.Value.Y >= target.Height - edge)
+        {
+            insertAfter = true;
+            return true;
+        }
+        return false;
     }
 
     private bool ResolveDropInsertAfter(object? sender, DragEventArgs e)
