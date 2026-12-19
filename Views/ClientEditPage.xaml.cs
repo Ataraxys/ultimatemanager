@@ -272,6 +272,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         AddElementSheet.IsVisible = true;
     }
 
+    private void OnInsertAtPageEndClicked(object? sender, EventArgs e)
+    {
+        _insertTargetBlock = null;
+        _insertAsStandalone = false;
+        AddElementSheet.IsVisible = true;
+    }
     private void OnCloseAddSheetClicked(object? sender, EventArgs e)
     {
         AddElementSheet.IsVisible = false;
