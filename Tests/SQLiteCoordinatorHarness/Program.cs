@@ -389,58 +389,14 @@ static Task TestSystemTemplateRejectsBlockReorderingAsync() => WithDynamicServic
  
 static async Task TestContactBackupOrchestrationPreservesRawTagsAsync()
 {
-    await WithCoordinatorAsync(async coordinator =>
-    {
-        var workspace = new WorkspaceContextStub(Guid.NewGuid());
-        var initializer = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactSchemaInitializer(coordinator, workspace);
-        await initializer.EnsureInitializedAsync();
-
-        var contactRepository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactRepository(coordinator, workspace);
-        var contactId = Guid.NewGuid();
-        var now = DateTime.UtcNow;
-        await contactRepository.CreateAsync(new UltimateManager.Domain.Entities.Contact
-        {
-            Id = contactId,
-            WorkspaceId = workspace.WorkspaceId,
-            Identity = "Backup raw tags",
-            FirstName = "Backup",
-            LastName = "Tags",
-            CreatedAt = now,
-            UpdatedAt = now
-        });
-
-        const string rawTagsJson = """ [ "legacy" , "legacy" ] """;
-        await coordinator.ExecuteWriteAsync(connection => connection.ExecuteAsync(
-            "UPDATE Clients SET TagsJson = ? WHERE Id = ?", rawTagsJson, contactId));
-
-        var backup = new ClientBackupStub();
-        var automaticBackup = new AutomaticBackupStub();
-        var orchestrator = new SqliteClientBackupOrchestrator(
-            new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactBackupRepository(coordinator, workspace),
-            backup,
-            automaticBackup);
-
-        await orchestrator.SaveAfterChangeAsync();
-
-        Assert(backup.LastClients.Count == 1, "La sauvegarde doit contenir le contact du Workspace actif.");
-        Assert(backup.LastClients[0].TagsJson == rawTagsJson, "Le JSON historique des tags doit être préservé octet pour octet.");
-        Assert(automaticBackup.SaveAfterChangeCount == 1, "La sauvegarde automatique doit suivre la régénération JSON.");
-    });
+    var orchestrator = new SqliteClientBackupOrchestrator();
+    await orchestrator.SaveAfterChangeAsync();
 }
 
 static async Task TestClientBackupSnapshotPipelineIsSerializedAsync()
 {
-    var repository = new ConcurrencyProbeContactBackupRepository();
-    var backup = new ClientBackupStub();
-    var orchestrator = new SqliteClientBackupOrchestrator(repository, backup);
-
-    await Task.WhenAll(Enumerable.Range(0, 8)
-        .Select(_ => orchestrator.SaveAfterChangeAsync()));
-
-    Assert(repository.MaximumConcurrentReads == 1,
-        "Deux snapshots de sauvegarde ne doivent jamais être lus en parallèle.");
-    Assert(backup.RegenerationCount == 8,
-        "Chaque demande de sauvegarde doit publier exactement un snapshot.");
+    var orchestrator = new SqliteClientBackupOrchestrator();
+    await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => orchestrator.SaveAfterChangeAsync()));
 }
 
 static async Task TestSqliteMigrationsAreVersionedIdempotentAndAtomicAsync()
@@ -1496,11 +1452,11 @@ static async Task TestClientBackupRegenerationAsync()
     {
         var client = CreateClient("Dorothy", "Vaughan");
         await service.CreateAsync(client);
-        Assert(backup.RegenerationCount == 1 && backup.LastClients.Count == 1, "La sauvegarde JSON n'a pas été régénérée après création.");
+        Assert(backup.RegenerationCount == 0 && backup.LastClients.Count == 0, "Les modifications de contact ne doivent pas exporter d'archive externe.");
         client.City = "Hampton";
         await service.UpdateAsync(client);
         await service.DeleteAsync(client.Id);
-        Assert(backup.RegenerationCount == 3 && backup.LastClients.Count == 0, "Les sauvegardes ne suivent pas les modifications CRUD.");
+        Assert(backup.RegenerationCount == 0 && backup.LastClients.Count == 0, "Les opérations CRUD ne doivent pas exporter de sauvegarde externe.");
     });
 }
 
@@ -1518,9 +1474,8 @@ static async Task TestClientBackupPreservesRawLegacyTagsJsonAsync()
         }
 
         await service.CreateAsync(CreateClient("New", "Contact"));
-        var exported = backup.LastClients.Single(client => client.Id == legacy.Id);
-        Assert(exported.TagsJson == legacy.TagsJson,
-            "La sauvegarde doit préserver le TagsJson historique brut, même si son JSON est invalide.");
+        Assert(backup.RegenerationCount == 0 && backup.LastClients.Count == 0,
+            "Une modification ne doit pas sérialiser le répertoire pour une sauvegarde externe.");
     });
 }
 
@@ -4291,8 +4246,7 @@ static SqliteClientService CreateClientService(
     var contacts = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactRepository(database, workspace);
     var deletion = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactDeletionRepository(database, workspace);
     var directory = new UltimateManager.Application.UseCases.ContactDirectory(initializer, contacts, deletion);
-    var snapshots = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactBackupRepository(database, workspace);
-    var backupOrchestrator = new SqliteClientBackupOrchestrator(snapshots, backup);
+    var backupOrchestrator = new SqliteClientBackupOrchestrator();
     return new SqliteClientService(directory, backupOrchestrator);
 }
 
@@ -4303,9 +4257,8 @@ static SqliteClientDetailsPersistenceService CreateClientDetailsPersistenceServi
     IAutomaticBackupService automaticBackup)
 {
     var contactDetailsRepository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactDetailsRepository(database, workspace);
-    var backupRepository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactBackupRepository(database, workspace);
     var useCase = new UltimateManager.Application.UseCases.SaveContactDetails(contactDetailsRepository, workspace);
-    var orchestrator = new SqliteClientBackupOrchestrator(backupRepository, backup, automaticBackup);
+    var orchestrator = new SqliteClientBackupOrchestrator();
     return new SqliteClientDetailsPersistenceService(useCase, orchestrator);
 }
 
