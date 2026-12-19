@@ -13,11 +13,11 @@
   </Grid>
   <Grid Grid.Row="3" ColumnDefinitions="*,Auto" VerticalOptions="Center"><Label Text="RÉPERTOIRE" Style="{StaticResource Eyebrow}" VerticalOptions="Center"/><Label Grid.Column="1" Text="{Binding FilteredCount, StringFormat='{0} contacts'}" Style="{StaticResource MutedText}" VerticalOptions="Center"/></Grid>
   <Grid Grid.Row="4">
-   <CollectionView ItemsSource="{Binding Clients}" SelectionMode="None" Margin="0,2,0,76">
+   <CollectionView ItemsSource="{Binding Clients}" SelectionMode="None" Margin="0,2,0,76" IsVisible="{Binding HasError, Converter={StaticResource InverseBooleanConverter}}">
     <CollectionView.EmptyView><VerticalStackLayout Spacing="10" HorizontalOptions="Center" VerticalOptions="Center">
      <Border WidthRequest="64" HeightRequest="64" BackgroundColor="{StaticResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 22" HorizontalOptions="Center"><Label Text="＋" FontSize="32" TextColor="{StaticResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/></Border>
-     <Label Text="Votre répertoire commence ici" FontFamily="OpenSansSemibold" FontSize="17" HorizontalTextAlignment="Center"/>
-     <Label Text="Ajoutez un contact pour créer votre première fiche." Style="{StaticResource MutedText}" HorizontalTextAlignment="Center"/>
+     <Label Text="{Binding EmptyTitle}" FontFamily="OpenSansSemibold" FontSize="17" HorizontalTextAlignment="Center"/>
+     <Label Text="{Binding EmptyDescription}" Style="{StaticResource MutedText}" HorizontalTextAlignment="Center"/>
     </VerticalStackLayout></CollectionView.EmptyView>
     <CollectionView.ItemTemplate><DataTemplate x:DataType="models:Client">
      <SwipeView Margin="0,0,0,10"><SwipeView.RightItems><SwipeItems><SwipeItem Text="Supprimer" BackgroundColor="#B84C4C" Invoked="OnDeleteInvoked"/></SwipeItems></SwipeView.RightItems>
@@ -35,6 +35,13 @@
      </SwipeView>
     </DataTemplate></CollectionView.ItemTemplate>
    </CollectionView>
+   <Border IsVisible="{Binding HasError}" BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray900}}" Stroke="{StaticResource Gray300}" StrokeShape="RoundRectangle 16" Padding="18" HorizontalOptions="Fill" VerticalOptions="Center" Margin="8,0">
+    <VerticalStackLayout Spacing="10">
+     <Label Text="Un problème est survenu" FontFamily="OpenSansSemibold" FontSize="16" HorizontalTextAlignment="Center"/>
+     <Label Text="{Binding ErrorMessage}" Style="{StaticResource MutedText}" HorizontalTextAlignment="Center"/>
+     <Button Text="Réessayer" Command="{Binding RetryCommand}" HorizontalOptions="Center"/>
+    </VerticalStackLayout>
+   </Border>
    <ActivityIndicator IsRunning="{Binding IsLoading}" IsVisible="{Binding IsLoading}" Color="{StaticResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/>
    <Button Text="+" Command="{Binding AddCommand}" FontFamily="OpenSansSemibold" FontSize="28" CornerRadius="22" WidthRequest="58" HeightRequest="58" Padding="0" HorizontalOptions="End" VerticalOptions="End" Margin="0,0,2,4" SemanticProperties.Description="Ajouter un contact"/>
   </Grid>

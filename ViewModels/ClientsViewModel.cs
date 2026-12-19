@@ -31,6 +31,21 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
     private string searchText = string.Empty;
 
     [ObservableProperty]
+    private string? errorMessage;
+
+    public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
+    public string EmptyTitle => !string.IsNullOrWhiteSpace(SearchText)
+        ? "Aucun résultat"
+        : SelectedTag != AllTagsOption
+            ? "Aucun contact pour ce tag"
+            : "Votre répertoire commence ici";
+    public string EmptyDescription => !string.IsNullOrWhiteSpace(SearchText)
+        ? "Essayez un autre nom ou modifiez votre recherche."
+        : SelectedTag != AllTagsOption
+            ? "Choisissez un autre tag pour afficher des contacts."
+            : "Ajoutez un contact pour créer votre première fiche.";
+
+    [ObservableProperty]
     private string selectedTag = AllTagsOption;
 
     [ObservableProperty]
@@ -41,8 +56,21 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
 
     public bool HasNoClients => !IsLoading && Clients.Count == 0;
 
-    partial void OnSearchTextChanged(string value) => _ = SearchAsync();
-    partial void OnSelectedTagChanged(string value) => ApplyDirectoryView();
+    partial void OnSearchTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(EmptyTitle));
+        OnPropertyChanged(nameof(EmptyDescription));
+        _ = SearchAsync();
+    }
+
+    partial void OnErrorMessageChanged(string? value) => OnPropertyChanged(nameof(HasError));
+
+    partial void OnSelectedTagChanged(string value)
+    {
+        OnPropertyChanged(nameof(EmptyTitle));
+        OnPropertyChanged(nameof(EmptyDescription));
+        ApplyDirectoryView();
+    }
     partial void OnSelectedSortOptionChanged(string value) => ApplyDirectoryView();
 
     [RelayCommand]
@@ -72,10 +100,18 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
         if (IsLoading)
             return;
 
-        await _clientService.DeleteAsync(client.Id);
-        _sourceClients = _sourceClients.Where(item => item.Id != client.Id).ToList();
-        RefreshTagOptions();
-        ApplyDirectoryView();
+        try
+        {
+            ErrorMessage = null;
+            await _clientService.DeleteAsync(client.Id);
+            _sourceClients = _sourceClients.Where(item => item.Id != client.Id).ToList();
+            RefreshTagOptions();
+            ApplyDirectoryView();
+        }
+        catch
+        {
+            ErrorMessage = "La suppression a échoué. Vérifiez votre connexion locale puis réessayez.";
+        }
     }
 
     [RelayCommand]
@@ -86,15 +122,29 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
 
         try
         {
+            ErrorMessage = null;
             IsLoading = true;
             _sourceClients = await _clientService.GetAllAsync();
             RefreshTagOptions();
             ApplyDirectoryView();
         }
+        catch
+        {
+            ErrorMessage = "Impossible de charger vos contacts. Réessayez.";
+        }
         finally
         {
             IsLoading = false;
         }
+    }
+
+    [RelayCommand]
+    private async Task RetryAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(SearchText))
+            await SearchAsync();
+        else
+            await LoadAsync();
     }
 
     [RelayCommand]
@@ -107,6 +157,7 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
 
         try
         {
+            ErrorMessage = null;
             IsLoading = true;
             await Task.Delay(250, cancellationToken);
             var clients = string.IsNullOrWhiteSpace(SearchText)
@@ -122,6 +173,11 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
         }
         catch (OperationCanceledException)
         {
+        }
+        catch
+        {
+            if (!cancellationToken.IsCancellationRequested)
+                ErrorMessage = "La recherche a échoué. Réessayez.";
         }
         finally
         {
