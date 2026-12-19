@@ -1007,8 +1007,23 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private static bool TryGetGuid(DropEventArgs e, string key, out Guid value)
     {
         value = Guid.Empty;
-        return e.Data.Properties.TryGetValue(key, out var raw) &&
-               Guid.TryParse(raw?.ToString(), out value);
+        if (e.Data.Properties.TryGetValue(key, out var raw) &&
+            Guid.TryParse(raw?.ToString(), out value))
+            return true;
+
+        // Android can deliver the drag payload text while omitting custom properties.
+        // The text payload is therefore the portable fallback for native drag-and-drop.
+        var parts = (e.Data.Text ?? string.Empty).Split('|');
+        if (parts.Length < 3 || !string.Equals(parts[0], "UltimateManager", StringComparison.Ordinal))
+            return false;
+
+        var index = key switch
+        {
+            "client-block-id" or "client-field-id" or "client-page-id" => 2,
+            "client-field-block-id" => 3,
+            _ => -1
+        };
+        return index >= 0 && index < parts.Length && Guid.TryParse(parts[index], out value);
     }
 
     private void OnDropTargetDragOver(object? sender, DragEventArgs e)
