@@ -205,9 +205,6 @@
                                     <BindableLayout.ItemTemplate>
                                         <DataTemplate x:DataType="viewModels:DynamicRecordFieldItem">
                                             <VerticalStackLayout Spacing="0">
-                                                    <VerticalStackLayout.GestureRecognizers>
-                                                        <DragGestureRecognizer BindingContext="{Binding .}" DragStarting="OnFieldDragStarting" DropCompleted="OnReorderDropCompleted" />
-                                                    </VerticalStackLayout.GestureRecognizers>
                                                     <Border AutomationId="InsertionBefore" HeightRequest="24" Margin="0" Padding="0" StrokeThickness="0" BackgroundColor="Transparent"
                                                             IsVisible="{Binding IsReorderTarget}">
                                                         <Border.GestureRecognizers>
@@ -222,6 +219,9 @@
                                                         </Border.Triggers>
                                                     </Border>
                                                     <VerticalStackLayout Spacing="4" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}">
+                                                        <VerticalStackLayout.GestureRecognizers>
+                                                            <DragGestureRecognizer BindingContext="{Binding .}" DragStarting="OnFieldDragStarting" DropCompleted="OnReorderDropCompleted" />
+                                                        </VerticalStackLayout.GestureRecognizers>
                                                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                                                      <Label Text="{Binding Label}" FontSize="13" TextColor="{StaticResource Gray500}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
                                                      <Entry Text="{Binding Label}" Placeholder="Nom du champ" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" Unfocused="OnFieldNameUnfocused" />
