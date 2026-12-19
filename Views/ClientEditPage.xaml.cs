@@ -12,6 +12,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private bool _hasClientQuery;
     private DynamicRecordBlockItem? _insertTargetBlock;
     private VisualElement? _activeDropTarget;
+    private Border? _activeDropIndicator;
 
     public ClientEditPage()
     {
@@ -1064,14 +1065,35 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         target.Scale = 1.015;
         target.Opacity = 0.82;
 
-        // Shift the target and everything after it to expose a slot before the target.
+        // Show a real insertion slot, not just a subtle opacity change.
         if (target.Parent is Layout parent)
         {
-            var siblings = parent.Children.OfType<VisualElement>().ToList();
-            var targetIndex = siblings.IndexOf(target);
+            var targetIndex = parent.Children.IndexOf(target);
             if (targetIndex >= 0)
             {
-                for (var index = targetIndex; index < siblings.Count; index++)
+                _activeDropIndicator = new Border
+                {
+                    BackgroundColor = Color.FromArgb("#EAF2FF"),
+                    Stroke = new SolidColorBrush(Color.FromArgb("#2563EB")),
+                    StrokeThickness = 2,
+                    Padding = new Thickness(8, 6),
+                    Margin = new Thickness(0, 3),
+                    StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(8) },
+                    Content = new Label
+                    {
+                        Text = "Déposer ici",
+                        FontSize = 12,
+                        FontAttributes = FontAttributes.Bold,
+                        TextColor = Color.FromArgb("#1D4ED8"),
+                        HorizontalTextAlignment = TextAlignment.Center,
+                        VerticalTextAlignment = TextAlignment.Center
+                    }
+                };
+                parent.Children.Insert(targetIndex, _activeDropIndicator);
+
+                var siblings = parent.Children.OfType<VisualElement>().ToList();
+                var currentTargetIndex = siblings.IndexOf(target);
+                for (var index = currentTargetIndex; index < siblings.Count; index++)
                     siblings[index].TranslationY = 18;
             }
         }
@@ -1079,6 +1101,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void ResetDropTargetVisual()
     {
+        if (_activeDropIndicator?.Parent is Layout indicatorParent)
+            indicatorParent.Children.Remove(_activeDropIndicator);
+        _activeDropIndicator = null;
+
         if (_activeDropTarget?.Parent is Layout parent)
         {
             foreach (var sibling in parent.Children.OfType<VisualElement>())
