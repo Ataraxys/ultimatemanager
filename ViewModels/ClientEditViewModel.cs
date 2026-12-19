@@ -787,6 +787,58 @@ public partial class ClientEditViewModel(
         CancellationToken cancellationToken = default) =>
         MovePageItemOnSelectedPageAsync("Block", sourceBlockId, "Block", targetBlockId, cancellationToken);
 
+    public async Task MovePageItemToPageAsync(
+        string itemType,
+        Guid itemId,
+        Guid targetPageId,
+        CancellationToken cancellationToken = default)
+    {
+        if (itemId == Guid.Empty || targetPageId == Guid.Empty ||
+            (!string.Equals(itemType, "Block", StringComparison.OrdinalIgnoreCase) &&
+             !string.Equals(itemType, "Field", StringComparison.OrdinalIgnoreCase)))
+            return;
+
+        static bool Matches(DynamicFormTemplatePageItem item, string type, Guid id) =>
+            string.Equals(item.Type, type, StringComparison.OrdinalIgnoreCase) &&
+            (string.Equals(type, "Block", StringComparison.OrdinalIgnoreCase)
+                ? item.BlockId == id
+                : item.FieldId == id);
+
+        var pages = Pages.OrderBy(page => page.DisplayOrder).ToList();
+        var sourcePageIndex = pages.FindIndex(page => page.Items.Any(item => Matches(item, itemType, itemId)));
+        var targetPageIndex = pages.FindIndex(page => page.Id == targetPageId);
+        if (sourcePageIndex < 0 || targetPageIndex < 0 || sourcePageIndex == targetPageIndex)
+            return;
+
+        var sourcePage = pages[sourcePageIndex];
+        var targetPage = pages[targetPageIndex];
+        if (targetPage.Items.Any(item => Matches(item, itemType, itemId)))
+            return;
+
+        var sourceItems = sourcePage.Items.OrderBy(item => item.DisplayOrder).ToList();
+        var itemIndex = sourceItems.FindIndex(item => Matches(item, itemType, itemId));
+        if (itemIndex < 0)
+            return;
+
+        var movingItem = sourceItems[itemIndex];
+        sourceItems.RemoveAt(itemIndex);
+        var targetItems = targetPage.Items.OrderBy(item => item.DisplayOrder).ToList();
+        targetItems.Add(movingItem with { DisplayOrder = targetItems.Count });
+
+        pages[sourcePageIndex] = sourcePage with
+        {
+            Items = sourceItems.Select((item, index) => item with { DisplayOrder = index }).ToArray()
+        };
+        pages[targetPageIndex] = targetPage with
+        {
+            Items = targetItems.Select((item, index) => item with { DisplayOrder = index }).ToArray()
+        };
+        pages = pages.Select((page, index) => page with { DisplayOrder = index }).ToList();
+
+        await SavePageLayoutAsync(pages, targetPageId, cancellationToken);
+    }
+
+
     public async Task MoveStandaloneFieldAsync(
         DynamicRecordFieldItem field,
         int offset,
