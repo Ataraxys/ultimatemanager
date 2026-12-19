@@ -151,10 +151,26 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             $"Bloc « {block.Name} »",
             "Annuler",
             null,
+            "Réorganiser dans la page",
             "Enregistrer comme modèle",
             "Supprimer le bloc");
 
-        if (selected == "Enregistrer comme modèle")
+        if (selected == "Réorganiser dans la page")
+        {
+            var others = _viewModel.EditableDynamicBlocks
+                .Where(item => !item.IsStandaloneGroup && item.BlockDefinitionId != block.BlockDefinitionId)
+                .ToList();
+            if (others.Count == 0) return;
+            var targetName = await DisplayActionSheetAsync(
+                "Placer avant quel bloc ?",
+                "Annuler",
+                null,
+                others.Select(item => item.Name).ToArray());
+            var target = others.FirstOrDefault(item => item.Name == targetName);
+            if (target is not null)
+                await _viewModel.MoveBlockOnSelectedPageAsync(block.BlockDefinitionId, target.BlockDefinitionId);
+        }
+        else if (selected == "Enregistrer comme modèle")
             OnSaveBlockAsTemplateClicked(sender, e);
         else if (selected == "Supprimer le bloc")
             OnDeleteBlockClicked(sender, e);
@@ -165,13 +181,63 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
             return;
 
+        var sourceBlock = _viewModel.FindBlock(field);
+        if (sourceBlock is null || sourceBlock.IsStandaloneGroup)
+        {
+            var standaloneChoice = await DisplayActionSheetAsync(
+                $"Champ « {field.Label} »",
+                "Annuler",
+                null,
+                "Supprimer le champ");
+            if (standaloneChoice == "Supprimer le champ")
+                OnDeleteFieldClicked(sender, e);
+            return;
+        }
+
         var selected = await DisplayActionSheetAsync(
             $"Champ « {field.Label} »",
             "Annuler",
             null,
+            "Réorganiser dans ce bloc",
+            "Déplacer vers un autre bloc",
             "Supprimer le champ");
 
-        if (selected == "Supprimer le champ")
+        if (selected == "Réorganiser dans ce bloc")
+        {
+            var others = sourceBlock.Fields.Where(item => item.Id != field.Id).ToList();
+            var choices = others.Select(item => $"Avant : {item.Label}").Append("À la fin du bloc").ToArray();
+            var position = await DisplayActionSheetAsync("Nouvelle position", "Annuler", null, choices);
+            if (string.IsNullOrWhiteSpace(position) || position == "Annuler") return;
+            var currentIndex = sourceBlock.Fields.IndexOf(field);
+            var targetIndex = position == "À la fin du bloc"
+                ? sourceBlock.Fields.Count - 1
+                : others.FindIndex(item => $"Avant : {item.Label}" == position);
+            if (targetIndex < 0) return;
+            var offset = targetIndex - currentIndex;
+            if (offset != 0)
+                await _viewModel.MoveFieldAsync(sourceBlock, field, offset);
+        }
+        else if (selected == "Déplacer vers un autre bloc")
+        {
+            var targets = _viewModel.EditableDynamicBlocks
+                .Where(item => !item.IsStandaloneGroup && item.BlockDefinitionId != sourceBlock.BlockDefinitionId)
+                .ToList();
+            if (targets.Count == 0)
+            {
+                await DisplayAlertAsync("Aucun autre bloc", "Ajoutez un autre bloc pour pouvoir déplacer ce champ.", "OK");
+                return;
+            }
+
+            var targetName = await DisplayActionSheetAsync(
+                "Déplacer vers quel bloc ?",
+                "Annuler",
+                null,
+                targets.Select(item => item.Name).ToArray());
+            var target = targets.FirstOrDefault(item => item.Name == targetName);
+            if (target is not null)
+                await _viewModel.MoveFieldToBlockAsync(sourceBlock, target, field, target.Fields.Count);
+        }
+        else if (selected == "Supprimer le champ")
             OnDeleteFieldClicked(sender, e);
     }
 
