@@ -96,6 +96,7 @@ namespace UltimateManager
             builder.Services.AddSingleton<IContactImporter, ContactImporter>();
             builder.Services.AddTransient<AppShell>();
 
+            builder.Services.AddTransient<MainPage>();
             builder.Services.AddTransient<ClientsPage>();
             builder.Services.AddTransient<AgendaPage>();
             builder.Services.AddTransient<MeetingEditorPage>();
