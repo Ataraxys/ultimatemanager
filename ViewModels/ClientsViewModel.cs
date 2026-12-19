@@ -11,7 +11,6 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
 {
     private const string AllTagsOption = "Tous les tags";
     private readonly IClientService _clientService = clientService;
-    private CancellationTokenSource? _searchCancellation;
     private IReadOnlyList<Client> _sourceClients = [];
 
     public ObservableCollection<Client> Clients { get; } = [];
