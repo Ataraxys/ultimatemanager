@@ -61,7 +61,7 @@
                     <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Pages}" Spacing="8">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="application:DynamicFormTemplatePage">
-                                <Border Padding="4,2" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 12" SemanticProperties.Hint="Déposer ici une page, un bloc ou un champ indépendant pour le déplacer vers cette page."><Border.GestureRecognizers><DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" Drop="OnPageDrop" /></Border.GestureRecognizers><HorizontalStackLayout Spacing="2"><Border WidthRequest="34" HeightRequest="38" BackgroundColor="Transparent" StrokeThickness="0" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"><Border.GestureRecognizers><DragGestureRecognizer BindingContext="{Binding .}" CanDrag="True" DragStarting="OnPageDragStarting" /></Border.GestureRecognizers><Label Text="⠿" FontSize="18" TextColor="{StaticResource Gray500}" HorizontalOptions="Center" VerticalOptions="Center" /></Border><Button Text="{Binding Title}" Clicked="OnPageSelected" Padding="12,9" CornerRadius="10" FontFamily="OpenSansSemibold">
+                                <Border Padding="4,2" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 12" SemanticProperties.Hint="Déposer ici une page, un bloc ou un champ indépendant pour le déplacer vers cette page."><Border.GestureRecognizers><DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" DragOver="OnDropTargetDragOver" DragLeave="OnDropTargetDragLeave" Drop="OnPageDrop" /></Border.GestureRecognizers><HorizontalStackLayout Spacing="2"><Border WidthRequest="34" HeightRequest="38" BackgroundColor="Transparent" StrokeThickness="0" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"><Border.GestureRecognizers><DragGestureRecognizer BindingContext="{Binding .}" CanDrag="True" DragStarting="OnPageDragStarting" /></Border.GestureRecognizers><Label Text="⠿" FontSize="18" TextColor="{StaticResource Gray500}" HorizontalOptions="Center" VerticalOptions="Center" /></Border><Button Text="{Binding Title}" Clicked="OnPageSelected" Padding="12,9" CornerRadius="10" FontFamily="OpenSansSemibold">
                                     <Button.BackgroundColor>
                                         <MultiBinding Converter="{StaticResource PageTabBackgroundConverter}">
                                             <Binding Path="Id" />
@@ -96,7 +96,7 @@
                     <DataTemplate x:DataType="viewModels:DynamicRecordBlockItem">
                         <Border Padding="14" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 16">
                             <Border.GestureRecognizers>
-                                <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" Drop="OnBlockDrop" />
+                                <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" DragOver="OnDropTargetDragOver" DragLeave="OnDropTargetDragLeave" Drop="OnBlockDrop" />
                             </Border.GestureRecognizers>
                             <Border.Triggers>
                                 <DataTrigger TargetType="Border" Binding="{Binding IsStandaloneGroup}" Value="True">
@@ -129,7 +129,7 @@
                                         <DataTemplate x:DataType="viewModels:DynamicRecordFieldItem">
                                             <VerticalStackLayout Spacing="4">
                                                 <VerticalStackLayout.GestureRecognizers>
-                                                    <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" Drop="OnFieldDrop" />
+                                                    <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" DragOver="OnDropTargetDragOver" DragLeave="OnDropTargetDragLeave" Drop="OnFieldDrop" />
                                                 </VerticalStackLayout.GestureRecognizers>
                                                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
                                                     <Border WidthRequest="42" HeightRequest="42"
