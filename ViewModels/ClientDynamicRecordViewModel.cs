@@ -45,7 +45,7 @@ public sealed class ClientDynamicRecordViewModel(
                 return Blocks.Concat(StandaloneFields.Select(GetStandaloneDisplayItem)).ToList();
 
             var blocksById = Blocks.ToDictionary(block => block.BlockDefinitionId);
-            var fieldsById = StandaloneFields.ToDictionary(field => field.Id);
+            var fieldsById = StandaloneFields.ToDictionary(standaloneField => standaloneField.Id);
             var orderedItems = new List<DynamicRecordBlockItem>();
 
             foreach (var item in page.Items.OrderBy(item => item.DisplayOrder))
@@ -58,9 +58,9 @@ public sealed class ClientDynamicRecordViewModel(
                 }
                 else if (string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) &&
                          item.FieldId is Guid fieldId &&
-                         fieldsById.TryGetValue(fieldId, out var field))
+                         fieldsById.TryGetValue(fieldId, out var standaloneField))
                 {
-                    orderedItems.Add(GetStandaloneDisplayItem(field));
+                    orderedItems.Add(GetStandaloneDisplayItem(standaloneField));
                 }
             }
 
@@ -70,9 +70,9 @@ public sealed class ClientDynamicRecordViewModel(
                     orderedItems.Add(block);
             }
 
-            foreach (var field in StandaloneFields)
+            foreach (var standaloneField in StandaloneFields)
             {
-                var displayItem = GetStandaloneDisplayItem(field);
+                var displayItem = GetStandaloneDisplayItem(standaloneField);
                 if (!orderedItems.Contains(displayItem))
                     orderedItems.Add(displayItem);
             }
