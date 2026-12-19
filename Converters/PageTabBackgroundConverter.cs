@@ -7,10 +7,10 @@ public sealed class PageTabBackgroundConverter : IMultiValueConverter
 {
     public object Convert(object[] values, Type targetType, object parameter, System.Globalization.CultureInfo culture)
     {
-        if (values.Count < 2 || values[0] is not Guid pageId || values[1] is not Guid selectedPageId || pageId != selectedPageId)
+        if (values.Length < 2 || values[0] is not Guid pageId || values[1] is not Guid selectedPageId || pageId != selectedPageId)
             return Colors.Transparent;
 
-        return Application.Current?.RequestedTheme == AppTheme.Dark
+        return Microsoft.Maui.Controls.Application.Current?.RequestedTheme == AppTheme.Dark
             ? Color.FromArgb("#29466F")
             : Color.FromArgb("#DCE8FF");
     }
