@@ -11,7 +11,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private readonly ClientEditViewModel _viewModel;
     private bool _hasClientQuery;
     private DynamicRecordBlockItem? _insertTargetBlock;
-    private bool _insertAsStandalone;
     private VisualElement? _activeDropTarget;
 
     public ClientEditPage()
@@ -388,45 +387,67 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         if (sender is not Button { BindingContext: DynamicRecordBlockItem block }) return;
         _insertTargetBlock = block;
-        _insertAsStandalone = block.IsStandaloneGroup;
         AddElementSheet.IsVisible = true;
     }
 
     private void OnInsertAtPageEndClicked(object? sender, EventArgs e)
     {
         _insertTargetBlock = null;
-        _insertAsStandalone = false;
         AddElementSheet.IsVisible = true;
     }
     private void OnCloseAddSheetClicked(object? sender, EventArgs e)
     {
         AddElementSheet.IsVisible = false;
-        StandaloneFieldModeButton.Text = "Champ indépendant";
         _insertTargetBlock = null;
         _insertAsStandalone = false;
     }
 
-    private async void OnAddFieldTypeClicked(object? sender, EventArgs e)
+    private async void OnAddStandaloneFieldFromSheetClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { CommandParameter: string rawType } || !Enum.TryParse<FieldType>(rawType, out var fieldType)) return;
-        var defaultLabel = _viewModel.FieldPaletteItems.FirstOrDefault(item => item.Type == fieldType)?.Label ?? "Nouveau champ";
-        var label = await DisplayPromptAsync("Nom du champ", "Ce nom sera affiché sur la fiche.", "Ajouter", "Annuler", initialValue: defaultLabel);
+        var choices = _viewModel.FieldPaletteItems.Select(item => item.Label).ToArray();
+        var selectedType = await DisplayActionSheetAsync(
+            "Type du champ autonome",
+            "Annuler",
+            null,
+            choices);
+        var paletteItem = _viewModel.FieldPaletteItems.FirstOrDefault(item => item.Label == selectedType);
+        if (paletteItem is null) return;
+
+        var label = await DisplayPromptAsync(
+            "Nouveau champ autonome",
+            "Nom affiché sur la fiche",
+            "Ajouter",
+            "Annuler",
+            initialValue: paletteItem.Label);
         if (string.IsNullOrWhiteSpace(label)) return;
+
         try
         {
-            if (!_insertAsStandalone && _insertTargetBlock is { IsStandaloneGroup: false } target)
-                await _viewModel.AddFieldAsync(target, fieldType, label.Trim());
-            else
-                await _viewModel.AddStandaloneFieldAsync(fieldType, label.Trim());
+            string? anchorType = null;
+            Guid? anchorId = null;
+            if (_insertTargetBlock is { IsStandaloneGroup: false } targetBlock)
+            {
+                anchorType = "Block";
+                anchorId = targetBlock.BlockDefinitionId;
+            }
+            else if (_insertTargetBlock is { IsStandaloneGroup: true } standaloneItem &&
+                     standaloneItem.Fields.FirstOrDefault() is { } standaloneField)
+            {
+                anchorType = "Field";
+                anchorId = standaloneField.Id;
+            }
+
+            await _viewModel.AddStandaloneFieldAfterAsync(
+                paletteItem.Type,
+                label.Trim(),
+                anchorType,
+                anchorId);
             OnCloseAddSheetClicked(this, EventArgs.Empty);
         }
-        catch (Exception exception) { await DisplayAlertAsync("Ajout impossible", exception.Message, "OK"); }
-    }
-
-    private void OnAddStandaloneFromSheetClicked(object? sender, EventArgs e)
-    {
-        _insertAsStandalone = true;
-        if (sender is Button button) button.Text = "✓ Champ indépendant sélectionné";
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Ajout impossible", exception.Message, "OK");
+        }
     }
 
     private async void OnAddBlockFromSheetClicked(object? sender, EventArgs e)
@@ -821,15 +842,25 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 .FirstOrDefault(field => field.Id == droppedFieldId);
             var droppedSourceBlock = droppedField is null ? null : _viewModel.FindBlock(droppedField);
             if (droppedField is not null &&
-                droppedSourceBlock is { IsStandaloneGroup: false } &&
-                !target.IsStandaloneGroup &&
-                droppedSourceBlock.BlockDefinitionId == droppedFieldBlockId &&
-                droppedSourceBlock != target)
+                droppedSourceBlock is not null &&
+                droppedSourceBlock.BlockDefinitionId == droppedFieldBlockId)
             {
                 try
                 {
-                    await _viewModel.MoveFieldToBlockAsync(
-                        droppedSourceBlock, target, droppedField, target.Fields.Count);
+                    if (droppedSourceBlock.IsStandaloneGroup)
+                    {
+                        var targetType = target.IsStandaloneGroup ? "Field" : "Block";
+                        var targetId = target.IsStandaloneGroup
+                            ? target.Fields.FirstOrDefault()?.Id ?? Guid.Empty
+                            : target.BlockDefinitionId;
+                        await _viewModel.MovePageItemOnSelectedPageAsync(
+                            "Field", droppedField.Id, targetType, targetId);
+                    }
+                    else if (!target.IsStandaloneGroup && droppedSourceBlock != target)
+                    {
+                        await _viewModel.MoveFieldToBlockAsync(
+                            droppedSourceBlock, target, droppedField, target.Fields.Count);
+                    }
                 }
                 catch (Exception exception)
                 {
