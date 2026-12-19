@@ -5,7 +5,7 @@ namespace UltimateManager.Services;
 
 /// <summary>
 /// MAUI compatibility adapter. It maps the presentation Client model to the
-/// Application contact model and coordinates host-level backup side effects.
+/// Maps between the application contact model and the MAUI presentation model.
 /// </summary>
 public sealed class SqliteClientService : IClientService
 {
