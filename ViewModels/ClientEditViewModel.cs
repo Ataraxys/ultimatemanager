@@ -511,6 +511,35 @@ public partial class ClientEditViewModel(
         ObserveDynamicFields();
     }
 
+    private async Task MoveNewPageItemAfterItemAsync(
+        string newItemType,
+        Guid newItemId,
+        string? anchorItemType,
+        Guid? anchorItemId,
+        CancellationToken cancellationToken)
+    {
+        if (newItemId == Guid.Empty || anchorItemId is not Guid anchor || anchor == Guid.Empty ||
+            string.IsNullOrWhiteSpace(anchorItemType))
+            return;
+
+        var page = Pages.FirstOrDefault(item => item.Id == SelectedPageId);
+        var ordered = page?.Items.OrderBy(item => item.DisplayOrder).ToList() ?? [];
+        var anchorIndex = ordered.FindIndex(item =>
+            string.Equals(item.Type, anchorItemType, StringComparison.OrdinalIgnoreCase) &&
+            (string.Equals(anchorItemType, "Block", StringComparison.OrdinalIgnoreCase)
+                ? item.BlockId == anchor
+                : item.FieldId == anchor));
+        var next = anchorIndex >= 0 && anchorIndex + 1 < ordered.Count ? ordered[anchorIndex + 1] : null;
+        if (next is null)
+            return;
+
+        var nextId = string.Equals(next.Type, "Block", StringComparison.OrdinalIgnoreCase)
+            ? next.BlockId
+            : next.FieldId;
+        if (nextId is Guid targetId && targetId != Guid.Empty)
+            await MovePageItemOnSelectedPageAsync(newItemType, newItemId, next.Type, targetId, cancellationToken);
+    }
+
     private async Task MoveNewBlockAfterItemAsync(DynamicRecordBlockItem block, string? anchorItemType, Guid? anchorItemId, CancellationToken cancellationToken)
     {
         if (anchorItemId is not Guid anchor || anchor == Guid.Empty || string.IsNullOrWhiteSpace(anchorItemType)) return;
@@ -550,6 +579,24 @@ public partial class ClientEditViewModel(
     public async Task AddStandaloneFieldAsync(FieldType fieldType, string? label, CancellationToken cancellationToken = default)
     {
         await _dynamicRecordViewModel.AddStandaloneFieldAsync(fieldType, label, cancellationToken);
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(EditableDynamicBlocks));
+        ObserveDynamicFields();
+    }
+
+    public async Task AddStandaloneFieldAfterAsync(
+        FieldType fieldType,
+        string? label,
+        string? anchorItemType,
+        Guid? anchorItemId,
+        CancellationToken cancellationToken = default)
+    {
+        var existingIds = _dynamicRecordViewModel.StandaloneFields.Select(field => field.Id).ToHashSet();
+        await _dynamicRecordViewModel.AddStandaloneFieldAsync(fieldType, label, cancellationToken);
+        var field = _dynamicRecordViewModel.StandaloneFields.LastOrDefault(item => !existingIds.Contains(item.Id));
+        if (field is not null)
+            await MoveNewPageItemAfterItemAsync("Field", field.Id, anchorItemType, anchorItemId, cancellationToken);
+
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(EditableDynamicBlocks));
         ObserveDynamicFields();
