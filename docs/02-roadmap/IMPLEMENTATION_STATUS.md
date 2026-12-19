@@ -260,3 +260,12 @@ Aucune ligne de ce tableau ne constitue une validation finale. Le statut doit ê
 - **Correction CI — opération de glisser-déposer :** le build Android a révélé que `DataPackageOperation.Move` n'existe pas dans l'API MAUI utilisée. La zone accepte désormais le transfert de données (`Copy`) tandis que le ViewModel effectue le déplacement réel de l'élément dans la structure locale. Cela sépare l'acceptation du geste de la mutation métier. À revalider sur build Android Release et appareil tactile.
 
 - **Aperçu des modèles :** ajout d'un mode aperçu distinct de l'éditeur de structure. Il présente la page sélectionnée, les blocs, les champs indépendants et des exemples de rendu adaptés au type de champ, sans exposer les commandes de modification. Statut : **Implémenté non vérifié** ; vérifier le rendu des 14 types de champs, la navigation entre pages et les thèmes clair/sombre sur Android.
+
+
+### Validation technique — prévisualisation des modèles et drag-and-drop (19 décembre 2026)
+
+- **CI du commit `d06ad72ea39c2f53f7fbd057a3fe06bdca5dd189` : réussie.** Le job « SQLite and dynamic forms regression harness » et le job « MAUI Android Release build » sont tous deux terminés avec succès (workflow run `50434057032`). Cela valide la compilation Android Release et le harness sur ce SHA, pas les interactions tactiles sur appareil.
+- **Aperçu des modèles :** implémentation présente dans le code ; le build Android et le harness passent sur le SHA ci-dessus. Reste à vérifier visuellement les 14 types de champs, la navigation entre pages et les thèmes clair/sombre sur appareil.
+- **Drag-and-drop :** la compilation est validée, mais les déplacements de pages, blocs et champs, y compris inter-pages, restent à tester tactilement sur Android.
+- **Règle d'édition validée par le propriétaire :** autosauvegarde silencieuse avec état discret ; « Terminer » ferme la session après confirmation de la dernière sauvegarde ; « Annuler » restaure l'état initial de la session même si l'autosave l'a déjà persisté. L'objectif produit a été précisé dans `UX_PRODUCT_OBJECTIVES.md`. L'implémentation de la restauration de session reste à faire.
+
