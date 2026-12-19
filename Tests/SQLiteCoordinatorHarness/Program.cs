@@ -1719,6 +1719,13 @@ static async Task TestClientPageLayoutReordersMixedItemsAsync()
     Assert(items.Select(item => item.BlockId ?? item.FieldId).SequenceEqual(
         new Guid?[] { standaloneField.Id, secondBlock.Id, firstBlockId }),
         "Le champ indépendant doit pouvoir être déplacé avant un bloc.");
+
+    var firstPageId = viewModel.Pages[0].Id;
+    await viewModel.AddPageAsync("Deuxième page");
+    var secondPageId = viewModel.Pages[1].Id;
+    await viewModel.MovePageToTargetAsync(secondPageId, firstPageId);
+    Assert(viewModel.Pages[0].Id == secondPageId && viewModel.Pages[1].Id == firstPageId,
+        "Le glisser-déposer doit réordonner les pages en une seule opération.");
 }
 static async Task TestClientEditSaveCreatesDraftOnceAsync()
 {
