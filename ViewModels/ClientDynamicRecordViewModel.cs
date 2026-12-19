@@ -963,6 +963,41 @@ public sealed class ClientDynamicRecordViewModel(
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
+    public async Task MoveFieldToBlockAsync(
+        DynamicRecordBlockItem sourceBlock,
+        DynamicRecordBlockItem targetBlock,
+        DynamicRecordFieldItem field,
+        int targetIndex,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(sourceBlock);
+        ArgumentNullException.ThrowIfNull(targetBlock);
+        ArgumentNullException.ThrowIfNull(field);
+        if (sourceBlock.IsStandaloneGroup || targetBlock.IsStandaloneGroup || sourceBlock == targetBlock ||
+            !sourceBlock.Fields.Contains(field))
+            return;
+
+        if (!_isDraft)
+            await _formService.MoveFieldToBlockAsync(
+                sourceBlock.BlockDefinitionId,
+                targetBlock.BlockDefinitionId,
+                field.Id,
+                targetIndex,
+                cancellationToken);
+
+        sourceBlock.Fields.Remove(field);
+        field.Definition.BlockDefinitionId = targetBlock.BlockDefinitionId;
+        targetBlock.Fields.Insert(Math.Clamp(targetIndex, 0, targetBlock.Fields.Count), field);
+
+        for (var index = 0; index < sourceBlock.Fields.Count; index++)
+            sourceBlock.Fields[index].Definition.DisplayOrder = index;
+        for (var index = 0; index < targetBlock.Fields.Count; index++)
+            targetBlock.Fields[index].Definition.DisplayOrder = index;
+
+        if (!_isDraft)
+            await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
+
     public async Task SaveTemplateChangesAsync(CancellationToken cancellationToken = default)
     {
         if (_isDraft)
