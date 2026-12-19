@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Maui.Graphics;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Models;
@@ -42,7 +42,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordBlockItem targetBlock } ||
+        if (sender is not BindableObject { BindingContext: DynamicRecordBlockItem targetBlock } ||
             targetBlock.IsStandaloneGroup)
         {
             EndReorderDrag();
@@ -274,7 +274,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnBlockLockIconClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: DynamicRecordBlockItem block })
+        if (sender is not BindableObject { BindingContext: DynamicRecordBlockItem block })
             return;
 
         try
@@ -449,7 +449,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void OnPaletteFieldDragStarting(object? sender, DragStartingEventArgs e)
     {
         if (!_viewModel.IsStructureEditing ||
-            sender is not DragGestureRecognizer { BindingContext: FieldPaletteItem item })
+            sender is not BindableObject { BindingContext: FieldPaletteItem item })
         {
             e.Cancel = true;
             return;
@@ -464,7 +464,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void OnPageDragStarting(object? sender, DragStartingEventArgs e)
     {
         if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
-        if (sender is DragGestureRecognizer { BindingContext: DynamicFormTemplatePage page })
+        if (sender is BindableObject { BindingContext: DynamicFormTemplatePage page })
         {
             e.Data.Text = $"UltimateManager|page|{page.Id}";
             e.Data.Properties["client-page-id"] = page.Id.ToString();
@@ -481,7 +481,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         ResetTailDropZoneVisual();
         var dragText = await e.Data.GetTextAsync();
         if (!_viewModel.IsStructureEditing ||
-            sender is not DropGestureRecognizer { BindingContext: DynamicFormTemplatePage target })
+            sender is not BindableObject { BindingContext: DynamicFormTemplatePage target })
             return;
 
         try
@@ -965,7 +965,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     // neighbouring rows move out of the way before the gesture is released.
     private async void OnReorderPanUpdated(object? sender, PanUpdatedEventArgs e)
     {
-        if (!_viewModel.IsStructureEditing || sender is not PanGestureRecognizer pan)
+        if (!_viewModel.IsStructureEditing || sender is not VisualElement pan)
             return;
 
         if (e.StatusType == GestureStatus.Started)
@@ -977,8 +977,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             _panLastY = 0;
             _panRemainder = 0;
             IsReorderDragActive = _panField is not null || _panBlock is not null;
-            if (pan.Parent is VisualElement handle)
-                handle.Scale = 1.06;
+            pan.Scale = 1.06;
             return;
         }
 
@@ -1040,10 +1039,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             EndReorderPan(pan);
     }
 
-    private void EndReorderPan(PanGestureRecognizer pan)
+    private void EndReorderPan(VisualElement pan)
     {
-        if (pan.Parent is VisualElement handle)
-            handle.Scale = 1;
+        pan.Scale = 1;
         _panField = null;
         _panBlock = null;
         _panLastY = 0;
@@ -1055,7 +1053,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
         BeginReorderDrag();
-        if (sender is DragGestureRecognizer { BindingContext: DynamicRecordBlockItem block } && !block.IsStandaloneGroup)
+        if (sender is BindableObject { BindingContext: DynamicRecordBlockItem block } && !block.IsStandaloneGroup)
         {
             e.Data.Text = $"UltimateManager|block|{block.BlockDefinitionId}";
             e.Data.Properties["client-block-id"] = block.BlockDefinitionId.ToString();
@@ -1073,7 +1071,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         ResetTailDropZoneVisual();
         var dragText = await e.Data.GetTextAsync();
         if (!_viewModel.IsStructureEditing) { EndReorderDrag(); return; }
-        if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordBlockItem target }) { EndReorderDrag(); return; }
+        if (sender is not BindableObject { BindingContext: DynamicRecordBlockItem target }) { EndReorderDrag(); return; }
 
         var insertAfter = ResolveDropInsertAfter(sender, e);
 
@@ -1190,7 +1188,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
         BeginReorderDrag();
-        if (sender is not DragGestureRecognizer { BindingContext: DynamicRecordFieldItem field })
+        if (sender is not BindableObject { BindingContext: DynamicRecordFieldItem field })
         {
             EndReorderDrag();
             e.Cancel = true;
@@ -1218,7 +1216,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         ResetTailDropZoneVisual();
         var dragText = await e.Data.GetTextAsync();
         if (!_viewModel.IsStructureEditing) { EndReorderDrag(); return; }
-        if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordFieldItem target }) { EndReorderDrag(); return; }
+        if (sender is not BindableObject { BindingContext: DynamicRecordFieldItem target }) { EndReorderDrag(); return; }
 
         var targetBlock = _viewModel.FindBlock(target);
         if (targetBlock is null) { EndReorderDrag(); return; }
@@ -1390,7 +1388,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void SetTailDropZoneVisual(object? sender, bool isTarget)
     {
-        if (sender is not DropGestureRecognizer { Parent: Border target })
+        if (sender is not Border target)
             return;
 
         if (!isTarget)
@@ -1422,7 +1420,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void SetDropTargetVisual(object? sender, bool isTarget, bool insertAfter)
     {
-        if (sender is not DropGestureRecognizer { Parent: VisualElement target })
+        if (sender is not VisualElement target)
             return;
 
         if (!isTarget)
@@ -1482,7 +1480,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private bool ResolveDropInsertAfter(object? sender, DragEventArgs e)
     {
-        if (sender is not DropGestureRecognizer { Parent: VisualElement target })
+        if (sender is not VisualElement target)
             return false;
 
         var position = e.GetPosition(target);
@@ -1494,7 +1492,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private bool ResolveDropInsertAfter(object? sender, DropEventArgs e)
     {
-        if (sender is not DropGestureRecognizer { Parent: VisualElement target })
+        if (sender is not VisualElement target)
             return false;
 
         var position = e.GetPosition(target);
@@ -1693,3 +1691,4 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     }
 
 }
+
