@@ -78,7 +78,7 @@
                                     Stroke="{StaticResource Gray200}"
                                     StrokeShape="RoundRectangle 16">
                                 <VerticalStackLayout Spacing="8">
-                                    <Grid WidthRequest="40" HeightRequest="40" HorizontalOptions="End" SemanticProperties.Description="Autoriser ou arrêter la modification des valeurs">
+                                    <Grid WidthRequest="40" HeightRequest="40" HorizontalOptions="End" IsVisible="{Binding IsStandaloneGroup}" SemanticProperties.Description="Autoriser ou arrêter la modification des valeurs">
                                         <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnBlockLockClicked" /></Grid.GestureRecognizers>
                                         <Grid WidthRequest="22" HeightRequest="24" HorizontalOptions="Center" VerticalOptions="Center">
                                             <Path Data="M6,10 H18 A2,2 0 0 1 20,12 V20 A2,2 0 0 1 18,22 H6 A2,2 0 0 1 4,20 V12 A2,2 0 0 1 6,10 Z"
