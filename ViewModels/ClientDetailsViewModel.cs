@@ -165,12 +165,6 @@ public partial class ClientDetailsViewModel(
         _editingClientSnapshot = CloneClient(CurrentClient);
         _editingFieldSnapshot = _dynamicRecordViewModel.CaptureFieldValues();
         _dynamicRecordViewModel.BeginEditing();
-        foreach (var block in EditableDynamicBlocks)
-        {
-            block.IsUnlocked = false;
-            foreach (var field in block.Fields)
-                field.IsEditing = false;
-        }
         IsEditing = true;
         ObserveDynamicFields();
         AutoSaveStatus = "Modifications en cours…";
@@ -184,7 +178,15 @@ public partial class ClientDetailsViewModel(
         ArgumentNullException.ThrowIfNull(block);
 
         if (!IsEditing)
+        {
             await BeginEditingAsync();
+            foreach (var item in EditableDynamicBlocks)
+            {
+                item.IsUnlocked = false;
+                foreach (var field in item.Fields)
+                    field.IsEditing = false;
+            }
+        }
 
         if (block.IsUnlocked)
         {
