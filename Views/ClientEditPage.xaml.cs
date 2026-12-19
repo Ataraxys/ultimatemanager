@@ -158,13 +158,31 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnPageDrop(object? sender, DropEventArgs e)
     {
-        if (!_viewModel.IsStructureEditing) return;
-        if (sender is not DropGestureRecognizer { BindingContext: DynamicFormTemplatePage target } ||
-            !TryGetGuid(e, "client-page-id", out var sourceId) || sourceId == target.Id) return;
+        if (!_viewModel.IsStructureEditing ||
+            sender is not DropGestureRecognizer { BindingContext: DynamicFormTemplatePage target })
+            return;
 
         try
         {
-            await _viewModel.MovePageToTargetAsync(sourceId, target.Id);
+            if (TryGetGuid(e, "client-page-id", out var sourcePageId))
+            {
+                if (sourcePageId != target.Id)
+                    await _viewModel.MovePageToTargetAsync(sourcePageId, target.Id);
+                return;
+            }
+
+            if (TryGetGuid(e, "client-block-id", out var sourceBlockId))
+            {
+                await _viewModel.MovePageItemToPageAsync("Block", sourceBlockId, target.Id);
+                return;
+            }
+
+            if (TryGetGuid(e, "client-field-id", out var sourceFieldId) &&
+                TryGetGuid(e, "client-field-block-id", out var sourceBlockForField) &&
+                sourceBlockForField == Guid.Empty)
+            {
+                await _viewModel.MovePageItemToPageAsync("Field", sourceFieldId, target.Id);
+            }
         }
         catch (Exception exception)
         {
