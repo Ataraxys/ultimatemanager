@@ -152,6 +152,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void OnPaletteBlockDragStarting(object? sender, DragStartingEventArgs e)
     {
         if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
+        e.Data.Text = "UltimateManager|palette|block";
         e.Data.Properties["palette-item-kind"] = "block";
     }
 
@@ -164,6 +165,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
+        e.Data.Text = $"UltimateManager|palette|field|{item.Type}|{Uri.EscapeDataString(item.Label)}";
         e.Data.Properties["palette-item-kind"] = "field";
         e.Data.Properties["palette-field-type"] = item.Type.ToString();
         e.Data.Properties["palette-field-label"] = item.Label;
@@ -173,7 +175,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
         if (sender is DragGestureRecognizer { BindingContext: DynamicFormTemplatePage page })
+        {
+            e.Data.Text = $"UltimateManager|page|{page.Id}";
             e.Data.Properties["client-page-id"] = page.Id.ToString();
+        }
+        else
+        {
+            e.Cancel = true;
+        }
     }
 
     private async void OnPageDrop(object? sender, DropEventArgs e)
@@ -464,7 +473,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
         if (sender is DragGestureRecognizer { BindingContext: DynamicRecordBlockItem block } && !block.IsStandaloneGroup)
+        {
+            e.Data.Text = $"UltimateManager|block|{block.BlockDefinitionId}";
             e.Data.Properties["client-block-id"] = block.BlockDefinitionId.ToString();
+        }
+        else
+        {
+            e.Cancel = true;
+        }
     }
 
     private async void OnBlockDrop(object? sender, DropEventArgs e)
@@ -522,10 +538,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         var block = _viewModel.FindBlock(field);
         if (block is null) return;
 
+        var parentBlockId = block.IsStandaloneGroup ? Guid.Empty : block.BlockDefinitionId;
+        e.Data.Text = $"UltimateManager|field|{field.Id}|{parentBlockId}";
         e.Data.Properties["client-field-id"] = field.Id.ToString();
-        e.Data.Properties["client-field-block-id"] = block.IsStandaloneGroup
-            ? Guid.Empty.ToString()
-            : block.BlockDefinitionId.ToString();
+        e.Data.Properties["client-field-block-id"] = parentBlockId.ToString();
     }
 
     private async void OnFieldDrop(object? sender, DropEventArgs e)
