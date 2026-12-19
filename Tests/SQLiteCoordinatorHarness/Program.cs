@@ -189,9 +189,9 @@ static Task TestMoveFieldBetweenBlocksPreservesValueAsync() =>
         var template = await service.CreateTemplateAsync("Fiche déplacement inter-blocs");
         var sourceBlock = await service.AddBlockAsync(template.Template.Id, "Coordonnées");
         var targetBlock = await service.AddBlockAsync(template.Template.Id, "Informations");
-        var field = await service.AddFieldAsync(sourceBlock.Id, "Téléphone secondaire", FieldType.Phone);
+        var field = await service.AddFieldAsync(sourceBlock.Id, "Information à conserver", FieldType.ShortText);
         var record = await service.CreateRecordAsync(template.Template.Id);
-        const string savedValue = """{"countryCode":"+32","phoneNumber":"0470123456"}""";
+        const string savedValue = """ "valeur déjà enregistrée" """;
         await service.SaveFieldValuesAsync(record.Record.Id, new Dictionary<Guid, string>
         {
             [field.Id] = savedValue
