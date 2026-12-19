@@ -842,7 +842,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     }
 
     private void OnDropTargetDragLeave(object? sender, DragEventArgs e) =>
-        ResetDropTargetVisual();
+        SetDropTargetVisual(sender, false);
 
     private void SetDropTargetVisual(object? sender, bool isTarget)
     {
