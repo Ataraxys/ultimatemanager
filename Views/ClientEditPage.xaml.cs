@@ -10,6 +10,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 {
     private readonly ClientEditViewModel _viewModel;
     private bool _hasClientQuery;
+    private DynamicRecordBlockItem? _insertTargetBlock;
+    private bool _insertAsStandalone;
 
     public ClientEditPage()
     {
@@ -243,6 +245,56 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
+    private void OnInsertAfterBlockClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: DynamicRecordBlockItem block }) return;
+        _insertTargetBlock = block;
+        _insertAsStandalone = block.IsStandaloneGroup;
+        AddElementSheet.IsVisible = true;
+    }
+
+    private void OnCloseAddSheetClicked(object? sender, EventArgs e)
+    {
+        AddElementSheet.IsVisible = false;
+        _insertTargetBlock = null;
+        _insertAsStandalone = false;
+    }
+
+    private async void OnAddFieldTypeClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { CommandParameter: string rawType } || !Enum.TryParse<FieldType>(rawType, out var fieldType)) return;
+        var defaultLabel = _viewModel.FieldPaletteItems.FirstOrDefault(item => item.Type == fieldType)?.Label ?? "Nouveau champ";
+        var label = await DisplayPromptAsync("Nom du champ", "Ce nom sera affiché sur la fiche.", "Ajouter", "Annuler", initialValue: defaultLabel);
+        if (string.IsNullOrWhiteSpace(label)) return;
+        try
+        {
+            if (!_insertAsStandalone && _insertTargetBlock is { IsStandaloneGroup: false } target)
+                await _viewModel.AddFieldAsync(target, fieldType, label.Trim());
+            else
+                await _viewModel.AddStandaloneFieldAsync(fieldType, label.Trim());
+            OnCloseAddSheetClicked(this, EventArgs.Empty);
+        }
+        catch (Exception exception) { await DisplayAlertAsync("Ajout impossible", exception.Message, "OK"); }
+    }
+
+    private void OnAddStandaloneFromSheetClicked(object? sender, EventArgs e)
+    {
+        _insertAsStandalone = true;
+        if (sender is Button button) button.Text = "✓ Champ indépendant sélectionné";
+    }
+
+    private async void OnAddBlockFromSheetClicked(object? sender, EventArgs e)
+    {
+        var name = await DisplayPromptAsync("Nouveau bloc", "Nom du bloc", "Créer", "Annuler", initialValue: "Nouveau bloc");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        try
+        {
+            Guid? anchorId = _insertTargetBlock is { IsStandaloneGroup: false } target ? target.BlockDefinitionId : null;
+            await _viewModel.AddBlockAfterAsync(name.Trim(), anchorId);
+            OnCloseAddSheetClicked(this, EventArgs.Empty);
+        }
+        catch (Exception exception) { await DisplayAlertAsync("Ajout impossible", exception.Message, "OK"); }
+    }
     private async void OnAddBlockClicked(object? sender, EventArgs e)
     {
         var action = await DisplayActionSheetAsync(
