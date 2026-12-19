@@ -141,12 +141,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnPageDragStarting(object? sender, DragStartingEventArgs e)
     {
+        if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
         if (sender is DragGestureRecognizer { BindingContext: DynamicFormTemplatePage page })
             e.Data.Properties["client-page-id"] = page.Id.ToString();
     }
 
     private async void OnPageDrop(object? sender, DropEventArgs e)
     {
+        if (!_viewModel.IsStructureEditing) return;
         if (sender is not DropGestureRecognizer { BindingContext: DynamicFormTemplatePage target } ||
             !TryGetGuid(e, "client-page-id", out var sourceId)) return;
         var pages = _viewModel.Pages.OrderBy(page => page.DisplayOrder).ToList();
