@@ -1087,11 +1087,13 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
             if (SetProperty(ref isUnlocked, value))
             {
                 OnPropertyChanged(nameof(LockLabel));
+                OnPropertyChanged(nameof(LockIndicator));
                 OnPropertyChanged(nameof(LockDescription));
             }
         }
     }
-    public string LockLabel => IsUnlocked ? "🔓" : "🔒";
+    public string LockLabel => IsUnlocked ? "Déverrouillé" : "Verrouillé";
+    public string LockIndicator => IsUnlocked ? "○" : "●";
     public string LockDescription => IsStandaloneGroup
         ? (IsUnlocked ? "Verrouiller ce champ autonome" : "Déverrouiller ce champ autonome")
         : (IsUnlocked ? "Verrouiller les champs de ce bloc" : "Déverrouiller les champs de ce bloc");
