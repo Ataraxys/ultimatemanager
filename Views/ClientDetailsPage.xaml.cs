@@ -18,14 +18,14 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         BindingContext = _viewModel;
     }
 
-    private async void OnEditLockClicked(object? sender, EventArgs e)
+    private async void OnBlockLockClicked(object? sender, EventArgs e)
     {
+        if (sender is not Button { BindingContext: DynamicRecordBlockItem block })
+            return;
+
         try
         {
-            if (_viewModel.IsEditing)
-                await _viewModel.FinishEditingAsync();
-            else
-                await _viewModel.BeginEditingAsync();
+            await _viewModel.ToggleBlockLockAsync(block);
         }
         catch (Exception exception)
         {
