@@ -127,6 +127,24 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         }
     }
 
+    private async void OnMoveFieldInBlockClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: TemplateFieldEditorItem field }) return;
+        var block = FindParentBlock(field);
+        if (block is null) return;
+        var otherFields = block.Fields.Where(item => item.Id != field.Id).ToList();
+        var choices = otherFields.Select((item, index) => $"Avant : {item.Label} ({index + 1})").Append("À la fin du bloc").ToArray();
+        var selected = await DisplayActionSheetAsync($"Déplacer « {field.Label} »", "Annuler", null, choices);
+        if (string.IsNullOrWhiteSpace(selected) || selected == "Annuler") return;
+        var selectedIndex = Array.IndexOf(choices, selected);
+        if (selectedIndex < 0) return;
+        var currentIndex = block.Fields.IndexOf(field);
+        var targetIndex = selected == "À la fin du bloc" ? block.Fields.Count - 1 : selectedIndex;
+        var offset = targetIndex - currentIndex;
+        if (offset == 0) return;
+        try { await _viewModel.MoveFieldAsync(field, block, offset); }
+        catch (Exception exception) { await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK"); }
+    }
     private async void OnEditStandaloneFieldClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: TemplateFieldEditorItem field }) return;
