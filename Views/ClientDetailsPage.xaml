@@ -260,7 +260,7 @@
                   IsEnabled="{Binding IsLoading, Converter={StaticResource InverseBooleanConverter}}"
                   ColumnDefinitions="*,*"
                   ColumnSpacing="12">
-                <Button Text="Modifier" Clicked="OnModifyClicked" />
+                <Button Text="{Binding EditLockLabel}" Clicked="OnEditLockClicked" SemanticProperties.Description="Verrouiller ou déverrouiller la modification de la fiche" />
                 <Button Text="Supprimer"
                         Grid.Column="1"
                         Clicked="OnDeleteClicked"
@@ -275,7 +275,7 @@
                         Clicked="OnRetryAutoSaveClicked"
                         Padding="10,8"
                         IsVisible="{Binding HasAutoSaveError}" />
-                <Button Grid.Column="2" Text="Terminé" Clicked="OnFinishEditingClicked" Padding="16,8" />
+                <Button Grid.Column="2" Text="{Binding EditLockLabel}" Clicked="OnEditLockClicked" Padding="12,8" SemanticProperties.Description="Verrouiller ou déverrouiller la modification de la fiche" />
             </Grid>
         </VerticalStackLayout>
     </ScrollView>
