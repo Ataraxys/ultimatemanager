@@ -349,10 +349,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 }
                 else
                 {
-                    var paletteItem = _viewModel.FieldPaletteItems.First(item => item.Type == paletteType);
-                    var label = await DisplayPromptAsync("Nouveau champ", "Nom du champ", "Ajouter", "Annuler", paletteItem.Label);
-                    if (!string.IsNullOrWhiteSpace(label))
-                        await _viewModel.AddStandaloneFieldAsync(paletteType, label.Trim());
+                    await DisplayAlertAsync(
+                        "Choisir un bloc",
+                        "Pour ajouter un champ, déposez-le directement sur le bloc qui doit le contenir.",
+                        "OK");
                 }
                 return;
             }
@@ -844,19 +844,22 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             {
                 try
                 {
-                    if (droppedSourceBlock.IsStandaloneGroup)
+                    if (!droppedSourceBlock.IsStandaloneGroup && !target.IsStandaloneGroup)
                     {
-                        var targetType = target.IsStandaloneGroup ? "Field" : "Block";
-                        var targetId = target.IsStandaloneGroup
-                            ? target.Fields.FirstOrDefault()?.Id ?? Guid.Empty
-                            : target.BlockDefinitionId;
-                        await _viewModel.MovePageItemOnSelectedPageAsync(
-                            "Field", droppedField.Id, targetType, targetId);
-                    }
-                    else if (!target.IsStandaloneGroup && droppedSourceBlock != target)
-                    {
-                        await _viewModel.MoveFieldToBlockAsync(
-                            droppedSourceBlock, target, droppedField, target.Fields.Count);
+                        if (droppedSourceBlock != target)
+                        {
+                            await _viewModel.MoveFieldToBlockAsync(
+                                droppedSourceBlock, target, droppedField, target.Fields.Count);
+                        }
+                        else
+                        {
+                            var currentIndex = target.Fields.IndexOf(droppedField);
+                            while (currentIndex >= 0 && currentIndex < target.Fields.Count - 1)
+                            {
+                                await _viewModel.MoveFieldAsync(target, droppedField, 1);
+                                currentIndex = target.Fields.IndexOf(droppedField);
+                            }
+                        }
                     }
                 }
                 catch (Exception exception)
