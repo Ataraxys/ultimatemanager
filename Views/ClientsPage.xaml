@@ -6,7 +6,7 @@
  <ContentPage.ToolbarItems><ToolbarItem Text="Outils" Clicked="OnToolsClicked" Order="Secondary" Priority="0"/></ContentPage.ToolbarItems>
  <Grid Padding="22,18,22,24" RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="18">
   <VerticalStackLayout Spacing="6"><Label Text="ULTIMATEMANAGER" Style="{StaticResource Eyebrow}"/><Label Text="Vos contacts" Style="{StaticResource PageTitle}"/><Label Text="Toutes vos relations professionnelles, au même endroit." Style="{StaticResource MutedText}"/></VerticalStackLayout>
-  <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="4"><SearchBar Placeholder="Rechercher un contact" Text="{Binding SearchText}" SearchCommand="{Binding SearchCommand}" CancelButtonColor="{StaticResource Primary}" BackgroundColor="Transparent"/></Border>
+  <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="4"><SearchBar Placeholder="Rechercher par nom ou tag" Text="{Binding SearchText}" SearchCommand="{Binding SearchCommand}" CancelButtonColor="{StaticResource Primary}" BackgroundColor="Transparent"/></Border>
   <VerticalStackLayout Grid.Row="2" Spacing="9">
    <Label Text="TAGS" Style="{StaticResource Eyebrow}" FontSize="10"/>
    <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
