@@ -1098,6 +1098,16 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         var parentBlockId = block.IsStandaloneGroup ? Guid.Empty : block.BlockDefinitionId;
         _draggedFieldParentBlockId = parentBlockId;
+        if (block.IsStandaloneGroup)
+        {
+            // Standalone fields participate in page-level ordering, exactly like blocks.
+            BeginReorderDrag("block");
+            e.Data.Text = $"UltimateManager|field|{field.Id}|{Guid.Empty}";
+            e.Data.Properties["client-field-id"] = field.Id.ToString();
+            e.Data.Properties["client-field-block-id"] = Guid.Empty.ToString();
+            return;
+        }
+
         e.Data.Text = $"UltimateManager|field|{field.Id}|{parentBlockId}";
         e.Data.Properties["client-field-id"] = field.Id.ToString();
         e.Data.Properties["client-field-block-id"] = parentBlockId.ToString();
