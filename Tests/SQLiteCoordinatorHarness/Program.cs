@@ -208,6 +208,39 @@ static Task TestStandaloneFieldsPersistCloneAndDeleteAsync() =>
                reloadedRecord.StandaloneFields.Single().Value?.ValueJson == "\"https://example.com\"",
             "La valeur du champ autonome n'a pas été sauvegardée et relue.");
 
+        var block = await service.AddBlockAsync(template.Template.Id, "Informations générales");
+        var beforeMove = await service.GetTemplateAsync(template.Template.Id)
+            ?? throw new InvalidOperationException("Le modèle n'a pas pu être rechargé avant déplacement.");
+        var firstPageId = page.Id;
+        var secondPageId = secondPage.Id;
+        var blockItem = beforeMove.Pages.SelectMany(item => item.Items)
+            .Single(item => item.BlockId == block.Id);
+        var standaloneItem = beforeMove.Pages.SelectMany(item => item.Items)
+            .Single(item => item.FieldId == field.Id);
+        var movedPages = beforeMove.Pages.Select(current =>
+        {
+            var items = current.Items.Where(item =>
+                item.BlockId != block.Id && item.FieldId != field.Id).ToList();
+            if (current.Id == secondPageId)
+                items.Add(blockItem with { DisplayOrder = items.Count });
+            if (current.Id == firstPageId)
+                items.Add(standaloneItem with { DisplayOrder = items.Count });
+            return current with
+            {
+                Items = items.Select((item, index) => item with { DisplayOrder = index }).ToArray()
+            };
+        }).ToList();
+        await service.UpdatePageLayoutAsync(template.Template.Id, movedPages);
+
+        var afterMove = await service.GetTemplateAsync(template.Template.Id)
+            ?? throw new InvalidOperationException("Le modèle n'a pas pu être rechargé après déplacement.");
+        Assert(afterMove.Pages.Single(item => item.Id == secondPageId).Items.Any(item => item.BlockId == block.Id) &&
+               afterMove.Pages.Single(item => item.Id == firstPageId).Items.Any(item => item.FieldId == field.Id),
+            "Le déplacement d'un bloc et d'un champ autonome entre pages n'a pas été persisté.");
+        var recordAfterMove = await service.GetRecordAsync(record.Record.Id);
+        Assert(recordAfterMove?.StandaloneFields.Single().Value?.ValueJson == "\"https://example.com\"",
+            "Le déplacement de la structure a modifié la valeur du champ autonome.");
+
         var clone = await service.CloneTemplateAsync(template.Template.Id, "Copie");
         Assert(clone.StandaloneFields.Count == 1 &&
                clone.StandaloneFields[0].Id != field.Id &&
