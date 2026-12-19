@@ -90,6 +90,9 @@ public sealed class SqliteDynamicFormService : IDynamicFormStructureEditingServi
     public Task MoveFieldAsync(Guid blockId, Guid fieldId, int offset, CancellationToken cancellationToken = default) =>
         _structureService.MoveFieldAsync(blockId, fieldId, offset, cancellationToken);
 
+    public Task MoveFieldToBlockAsync(Guid sourceBlockId, Guid targetBlockId, Guid fieldId, int targetIndex, CancellationToken cancellationToken = default) =>
+        _structureService.MoveFieldToBlockAsync(sourceBlockId, targetBlockId, fieldId, targetIndex, cancellationToken);
+
     // Aucune suppression ni écrasement : seules les instances absentes sont créées.
 
     public async Task<EntityRecordModel?> GetRecordForExternalEntityAsync(Guid externalEntityId, CancellationToken cancellationToken = default)
