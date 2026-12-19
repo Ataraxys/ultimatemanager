@@ -1337,7 +1337,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         sender switch
         {
             BindableObject bindable => bindable.BindingContext,
-            GestureRecognizer recognizer when recognizer.Parent is BindableObject parent => parent.BindingContext,
             _ => null
         };
 
