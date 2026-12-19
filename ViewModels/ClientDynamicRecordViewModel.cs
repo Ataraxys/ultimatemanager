@@ -27,6 +27,7 @@ public sealed class ClientDynamicRecordViewModel(
     private bool _isDraft;
     private List<DynamicFormTemplatePage> _pages = [];
     private readonly Dictionary<Guid, string> _initialFieldValues = [];
+    private readonly Dictionary<Guid, DynamicRecordBlockItem> _standaloneDisplayItems = [];
     private readonly Dictionary<(FieldType Type, string Label), string> _draftValuesByField = [];
 
     public ObservableCollection<DynamicRecordBlockItem> Blocks { get; } = [];
@@ -41,30 +42,55 @@ public sealed class ClientDynamicRecordViewModel(
         {
             var page = _pages.FirstOrDefault(item => item.Id == SelectedPageId);
             if (page is null)
-                return Blocks.ToList();
+                return Blocks.Concat(StandaloneFields.Select(GetStandaloneDisplayItem)).ToList();
 
             var blocksById = Blocks.ToDictionary(block => block.BlockDefinitionId);
-            var orderedBlocks = new List<DynamicRecordBlockItem>();
+            var fieldsById = StandaloneFields.ToDictionary(field => field.Id);
+            var orderedItems = new List<DynamicRecordBlockItem>();
+
             foreach (var item in page.Items.OrderBy(item => item.DisplayOrder))
             {
                 if (string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) &&
                     item.BlockId is Guid blockId &&
                     blocksById.TryGetValue(blockId, out var block))
                 {
-                    orderedBlocks.Add(block);
+                    orderedItems.Add(block);
+                }
+                else if (string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) &&
+                         item.FieldId is Guid fieldId &&
+                         fieldsById.TryGetValue(fieldId, out var field))
+                {
+                    orderedItems.Add(GetStandaloneDisplayItem(field));
                 }
             }
 
-            // Keep every real block intact. Older records may not yet have block
-            // entries in their page layout; never let a missing layout entry hide a block.
             foreach (var block in Blocks)
             {
-                if (!orderedBlocks.Contains(block))
-                    orderedBlocks.Add(block);
+                if (!orderedItems.Contains(block))
+                    orderedItems.Add(block);
             }
 
-            return orderedBlocks;
+            foreach (var field in StandaloneFields)
+            {
+                var displayItem = GetStandaloneDisplayItem(field);
+                if (!orderedItems.Contains(displayItem))
+                    orderedItems.Add(displayItem);
+            }
+
+            return orderedItems;
         }
+    }
+
+    private DynamicRecordBlockItem GetStandaloneDisplayItem(DynamicRecordFieldItem standaloneField)
+    {
+        if (!_standaloneDisplayItems.TryGetValue(standaloneField.Id, out var item) ||
+            !ReferenceEquals(item.Fields.FirstOrDefault(), standaloneField))
+        {
+            item = new DynamicRecordBlockItem(Guid.Empty, string.Empty, [standaloneField]);
+            _standaloneDisplayItems[standaloneField.Id] = item;
+        }
+
+        return item;
     }
 
     public void SetPages(IReadOnlyList<DynamicFormTemplatePage> pages, Guid selectedPageId)
