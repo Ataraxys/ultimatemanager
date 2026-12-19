@@ -18,17 +18,18 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         BindingContext = _viewModel;
     }
 
-    private async void OnModifyClicked(object? sender, EventArgs e)
+    private async void OnEditLockClicked(object? sender, EventArgs e)
     {
-        await _viewModel.BeginEditingAsync();
-    }
-
-    private async void OnFinishEditingClicked(object? sender, EventArgs e)
-    {
-        try { await _viewModel.FinishEditingAsync(); }
+        try
+        {
+            if (_viewModel.IsEditing)
+                await _viewModel.FinishEditingAsync();
+            else
+                await _viewModel.BeginEditingAsync();
+        }
         catch (Exception exception)
         {
-            await DisplayAlertAsync("Sauvegarde impossible", exception.Message, "OK");
+            await DisplayAlertAsync("Modification impossible", exception.Message, "OK");
         }
     }
 
