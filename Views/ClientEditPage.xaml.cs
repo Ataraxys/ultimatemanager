@@ -304,6 +304,32 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
+    private async void OnBlockNameUnfocused(object? sender, FocusEventArgs e)
+    {
+        if (sender is not Entry { BindingContext: DynamicRecordBlockItem }) return;
+        try
+        {
+            await _viewModel.SaveStructureAsync();
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Modification non sauvegardée", exception.Message, "OK");
+        }
+    }
+
+    private async void OnFieldNameUnfocused(object? sender, FocusEventArgs e)
+    {
+        if (sender is not Entry { BindingContext: DynamicRecordFieldItem }) return;
+        try
+        {
+            await _viewModel.SaveStructureAsync();
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Modification non sauvegardée", exception.Message, "OK");
+        }
+    }
+
     private async void OnFieldOptionsUnfocused(object? sender, FocusEventArgs e)
     {
         if (sender is not Entry { BindingContext: DynamicRecordFieldItem field }) return;
