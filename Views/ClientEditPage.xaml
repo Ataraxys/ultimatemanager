@@ -32,7 +32,7 @@
                 <Label Text="MODE CONTENU  ·  Modifiez les informations. La structure de la fiche reste inchangée."
                        FontSize="12" TextColor="{StaticResource Primary}" />
             </Border>
-            <VerticalStackLayout Spacing="8" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsBlockDragActive}">
+            <VerticalStackLayout Spacing="8" InputTransparent="{Binding IsReorderTarget}">
                 <Label Text="Identité" Style="{StaticResource SectionTitle}" />
                 <Entry Text="{Binding Identity}" Placeholder="Nom, prénom, entreprise…" ReturnType="Next"
                        IsReadOnly="{Binding IsIdentityEditable, Converter={StaticResource InverseBooleanConverter}}" />
@@ -330,10 +330,12 @@
                                     </Border>
                                 </VerticalStackLayout>
                                 <Button Text="＋ Ajouter un champ" Clicked="OnAddFieldClicked"
+                                        InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}"
                                         HorizontalOptions="Start" Padding="10,5"
                                         IsVisible="{Binding CanEditBlockStructure}"
                                         IsEnabled="{Binding IsUnlocked}" />
                                 <Button Text="＋ Ajouter ici" Clicked="OnInsertAfterBlockClicked"
+                                        InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}"
                                         HorizontalOptions="Fill" Padding="12,7"
                                         BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}"
                                         IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
