@@ -17,7 +17,7 @@ Le problème principal identifié par l'audit n'est pas un bouton isolé : c'est
 1. **Une action principale claire par écran.** Les actions secondaires sont discrètes et contextuelles.
 2. **Pas de sauvegarde manuelle répétitive.** Les modifications du contenu sont enregistrées automatiquement, avec un état de sauvegarde compréhensible et une possibilité de récupération/annulation.
 3. **Contenu et structure sont deux responsabilités distinctes.** Modifier les valeurs d'un contact ne modifie jamais son modèle ; modifier le modèle ne doit jamais écraser les valeurs des contacts.
-4. **La structure est manipulable visuellement.** Les pages, blocs et champs peuvent être ajoutés, modifiés et réordonnés par glisser-déposer avec des cibles et un retour visuel clairs.
+4. **La structure est manipulable au doigt.** Toute insertion et tout déplacement essentiel sont accessibles par des commandes tactiles explicites et contextuelles. Le glisser-déposer peut exister comme raccourci facultatif, jamais comme unique moyen d'agir.
 5. **Ne pas réinventer ce qui fonctionne.** L'agenda et les rendez-vous sont confirmés fonctionnels : améliorer leur lisibilité sans réécrire leur logique métier ni casser les parcours existants.
 6. **Préserver les données et les fonctions existantes.** Exports, sauvegardes externes, import, rendez-vous, templates et données historiques doivent rester compatibles.
 7. **Les outils sont secondaires.** Ils ne doivent pas concurrencer les parcours métier principaux.
@@ -65,12 +65,15 @@ Le problème principal identifié par l'audit n'est pas un bouton isolé : c'est
 ### Lot 4 — Éditeur de structure et construction des fiches
 
 - [ ] Rendre le mode structure immédiatement reconnaissable et distinct du mode contenu.
-- [ ] Permettre de réordonner les pages, les blocs et les champs par glisser-déposer ; le déplacement doit fonctionner sur appareil Android tactile, pas seulement être présent dans le XAML.
-- [ ] Permettre de déposer un bloc ou un champ indépendant sur l'onglet d'une autre page pour le déplacer entre pages, sans modifier ses identifiants ni les valeurs du contact ; les champs appartenant à un bloc restent dans leur bloc.
-- [ ] Afficher une cible de dépôt et un retour visuel pendant le déplacement ; gérer les dépôts invalides sans perte ni duplication.
-- [ ] Supprimer les anciennes flèches haut/bas lorsqu'un glisser-déposer fiable les remplace.
+- [ ] Insérer un élément exactement à l'endroit choisi : un bouton d'ajout contextuel apparaît entre les éléments et après le dernier élément, sans obliger à remonter en haut de la fiche.
+- [ ] Ouvrir depuis ce point d'insertion un panneau inférieur tactile présentant les types de champs et les actions de création de bloc ; éviter les chaînes de menus et dialogues techniques.
+- [ ] Ajouter un champ dans le bloc choisi ou comme champ indépendant, selon le contexte explicite de l'utilisateur.
+- [ ] Ajouter un bloc à la position choisie, y compris après un bloc existant, et non systématiquement en fin de page.
+- [ ] Déplacer un bloc ou un champ par une action « Déplacer » accessible depuis son menu contextuel ; choisir la page et la position cible avec des commandes tactiles explicites.
+- [ ] Permettre de déplacer un bloc ou un champ indépendant entre pages sans modifier ses identifiants ni les valeurs du contact ; les champs appartenant à un bloc restent dans leur bloc.
+- [ ] Le glisser-déposer peut être conservé comme raccourci facultatif uniquement après validation tactile Android et iOS ; aucune opération essentielle ne doit en dépendre.
 - [ ] Placer un bouton + d'ajout de page directement à côté des onglets de pages.
-- [ ] Proposer une palette visuelle d'éléments à ajouter, avec blocs et types de champs que l'utilisateur peut glisser vers une page ou un bloc ; ne pas cacher ce parcours dans des menus d'action successifs.
+- [ ] Supprimer la palette horizontale permanente située au-dessus du formulaire : les outils d'ajout apparaissent à l'endroit où l'utilisateur souhaite agir.
 - [ ] Corriger le contraste de la page sélectionnée : l'onglet actif doit être immédiatement reconnaissable dans tous les thèmes.
 - [ ] Clarifier visuellement la différence entre un bloc (groupe de champs) et un champ indépendant.
 - [ ] Réduire les actions visibles en permanence ; afficher modifier, supprimer, enregistrer comme modèle et autres actions dans le contexte de l'élément.
@@ -80,7 +83,7 @@ Le problème principal identifié par l'audit n'est pas un bouton isolé : c'est
 - [ ] Exiger un nom explicite pour tout champ indépendant et valider les structures avant sauvegarde.
 - [ ] Préserver les valeurs des contacts lors de toute évolution de structure, avec règles explicites pour les changements de type et suppressions.
 
-**Acceptation :** un utilisateur peut créer une fiche complète, ajouter pages/blocs/champs, changer leur ordre par toucher-glisser, prévisualiser le résultat, enregistrer un template et appliquer le template sans perdre les valeurs existantes. Chaque action a un résultat visuel évident.
+**Acceptation :** un utilisateur peut créer une fiche complète, ajouter pages/blocs/champs à la position voulue, déplacer les éléments par commandes tactiles explicites, prévisualiser le résultat, enregistrer un template et appliquer le template sans perdre les valeurs existantes. Le glisser-déposer n'est qu'un raccourci optionnel. Chaque action a un résultat visuel évident.
 
 ### Lot 5 — Cohérence visuelle et réduction de la charge cognitive
 
@@ -140,3 +143,21 @@ Lorsqu'un audit est validé par le propriétaire :
 8. après chaque lot, un rapport compare les critères d'acceptation aux résultats observés et met à jour ce document.
 
 **Cette règle s'applique à tous les audits futurs du projet, pas uniquement à l'audit UX.**
+
+
+## Décision complémentaire validée — refonte de l'éditeur tactile (19 décembre 2026)
+
+Le propriétaire a validé le nouvel audit UX après constat que le drag-and-drop de l'éditeur ne fonctionne pas sur l'émulateur et que la palette horizontale placée en haut de la fiche est mal positionnée. Cette décision précise et remplace les critères d'interaction du Lot 4 qui reposaient sur le drag-and-drop obligatoire ; les anciens critères restent conservés dans l'historique Git.
+
+### Objectifs complémentaires obligatoires
+
+- [ ] Retirer la palette d'ajout permanente située avant le contenu de la fiche.
+- [ ] Fournir un point d'insertion contextuel après chaque bloc et après le dernier élément visible.
+- [ ] Ouvrir un panneau inférieur depuis ce point d'insertion, avec les types de champs et la création de bloc.
+- [ ] Conserver le contexte d'insertion : ajouter un champ dans le bloc choisi, créer un champ indépendant ou insérer un bloc à cet emplacement.
+- [ ] Permettre le déplacement sans drag-and-drop obligatoire : menu « Déplacer », choix de la page, puis position d'insertion.
+- [ ] Réutiliser les mêmes principes et comportements dans l'éditeur de modèles.
+- [ ] Supprimer ou désactiver les anciens gestes obligatoires et les contrôles redondants lorsque le nouveau parcours les remplace.
+- [ ] Vérifier sur Android tactile l'ajout au milieu et en fin de fiche, l'ajout de champ dans un bloc, le déplacement intra-page et inter-pages, puis la conservation des données après fermeture/réouverture.
+
+**Priorité : P0.** Cette refonte est prioritaire sur les finitions visuelles. Les opérations de structure doivent rester compatibles avec les transactions SQLite, les IDs existants, les valeurs dynamiques, les sauvegardes et les templates privés par contact.
