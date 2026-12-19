@@ -495,21 +495,30 @@ public partial class ClientEditViewModel(
     {
         var block = await _dynamicRecordViewModel.AddBlockAsync(name, cancellationToken);
         await PlaceBlockOnSelectedPageAsync(block, cancellationToken);
-        if (anchorItemId is Guid anchor && anchor != Guid.Empty && !string.IsNullOrWhiteSpace(anchorItemType))
-        {
-            var page = Pages.FirstOrDefault(item => item.Id == SelectedPageId);
-            var ordered = page?.Items.OrderBy(item => item.DisplayOrder).ToList() ?? [];
-            var anchorIndex = ordered.FindIndex(item => string.Equals(item.Type, anchorItemType, StringComparison.OrdinalIgnoreCase) &&
-                (anchorItemType == "Block" ? item.BlockId == anchor : item.FieldId == anchor));
-            var next = anchorIndex >= 0 && anchorIndex + 1 < ordered.Count ? ordered[anchorIndex + 1] : null;
-            if (next is not null)
-            {
-                var nextId = next.Type == "Block" ? next.BlockId : next.FieldId;
-                if (nextId is Guid targetId && targetId != Guid.Empty)
-                    await MovePageItemOnSelectedPageAsync("Block", block.BlockDefinitionId, next.Type, targetId, cancellationToken);
-            }
-        }
+        await MoveNewBlockAfterItemAsync(block, anchorItemType, anchorItemId, cancellationToken);
         ObserveDynamicFields();
+    }
+
+    public async Task AddBlockFromTemplateAfterAsync(Guid blockTemplateId, string? anchorItemType, Guid? anchorItemId, CancellationToken cancellationToken = default)
+    {
+        var block = await _dynamicRecordViewModel.AddBlockFromTemplateAsync(blockTemplateId, cancellationToken);
+        await PlaceBlockOnSelectedPageAsync(block, cancellationToken);
+        await MoveNewBlockAfterItemAsync(block, anchorItemType, anchorItemId, cancellationToken);
+        ObserveDynamicFields();
+    }
+
+    private async Task MoveNewBlockAfterItemAsync(DynamicRecordBlockItem block, string? anchorItemType, Guid? anchorItemId, CancellationToken cancellationToken)
+    {
+        if (anchorItemId is not Guid anchor || anchor == Guid.Empty || string.IsNullOrWhiteSpace(anchorItemType)) return;
+        var page = Pages.FirstOrDefault(item => item.Id == SelectedPageId);
+        var ordered = page?.Items.OrderBy(item => item.DisplayOrder).ToList() ?? [];
+        var anchorIndex = ordered.FindIndex(item => string.Equals(item.Type, anchorItemType, StringComparison.OrdinalIgnoreCase) &&
+            (anchorItemType == "Block" ? item.BlockId == anchor : item.FieldId == anchor));
+        var next = anchorIndex >= 0 && anchorIndex + 1 < ordered.Count ? ordered[anchorIndex + 1] : null;
+        if (next is null) return;
+        var nextId = next.Type == "Block" ? next.BlockId : next.FieldId;
+        if (nextId is Guid targetId && targetId != Guid.Empty)
+            await MovePageItemOnSelectedPageAsync("Block", block.BlockDefinitionId, next.Type, targetId, cancellationToken);
     }
     public Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.GetBlockTemplatesAsync(cancellationToken);
