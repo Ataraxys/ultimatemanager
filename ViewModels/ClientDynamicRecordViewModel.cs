@@ -1268,7 +1268,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     };
     public bool HasDisplayValue => !string.IsNullOrWhiteSpace(DisplayValue);
     // All populated values share the same read-only display; address editing keeps its dedicated inputs.
-    public bool IsValueReadOnly => !IsMeetings && !IsDocument && !IsEditing && !IsBlockEditing;
+    public bool IsValueReadOnly => !IsMeetings && !IsDocument && !IsEditing;
 
     public string Value
     {
