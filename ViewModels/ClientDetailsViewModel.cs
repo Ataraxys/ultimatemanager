@@ -22,6 +22,9 @@ public partial class ClientDetailsViewModel(
     private readonly IClientDetailsPersistenceService _detailsPersistenceService = detailsPersistenceService;
     private readonly SemaphoreSlim _autoSaveGate = new(1, 1);
     private CancellationTokenSource? _autoSaveCts;
+    private Client? _editingClientSnapshot;
+    private IReadOnlyDictionary<Guid, string> _editingFieldSnapshot = new Dictionary<Guid, string>();
+    private bool _isRestoringSession;
     private readonly HashSet<DynamicRecordFieldItem> _observedFields = [];
     private static readonly HashSet<string> AutoSaveProperties =
     [
@@ -157,6 +160,8 @@ public partial class ClientDetailsViewModel(
             return Task.CompletedTask;
         }
 
+        _editingClientSnapshot = CloneClient(CurrentClient);
+        _editingFieldSnapshot = _dynamicRecordViewModel.CaptureFieldValues();
         _dynamicRecordViewModel.BeginEditing();
         IsEditing = true;
         ObserveDynamicFields();
@@ -203,7 +208,7 @@ public partial class ClientDetailsViewModel(
 
     private void ScheduleAutoSave()
     {
-        if (!IsEditing || CurrentClient is null) return;
+        if (!IsEditing || CurrentClient is null || _isRestoringSession) return;
         _autoSaveCts?.Cancel();
         var cts = new CancellationTokenSource();
         _autoSaveCts = cts;
@@ -278,6 +283,7 @@ public partial class ClientDetailsViewModel(
         await FlushAutoSaveAsync(cancellationToken);
         _dynamicRecordViewModel.EndEditing();
         IsEditing = false;
+        ClearEditingSnapshot();
         NotifyComputedProperties();
     }
 
@@ -305,22 +311,89 @@ public partial class ClientDetailsViewModel(
             await FlushAutoSaveAsync(cancellationToken);
             _dynamicRecordViewModel.EndEditing();
             IsEditing = false;
+            ClearEditingSnapshot();
             NotifyComputedProperties();
             return true;
         }
         finally { IsSaving = false; }
     }
 
-    public async Task CancelEditingAsync()
+    public async Task CancelEditingAsync(CancellationToken cancellationToken = default)
     {
-        if (CurrentClient is null)
-        {
+        if (CurrentClient is null || !IsEditing)
             return;
-        }
 
-        IsEditing = false;
-        _dynamicRecordViewModel.EndEditing();
-        await LoadAsync(CurrentClient.Id);
+        var clientSnapshot = _editingClientSnapshot
+            ?? throw new InvalidOperationException("L’état initial de la session d’édition est indisponible.");
+        var recordId = _dynamicRecordViewModel.RecordId;
+        if (recordId == Guid.Empty)
+            throw new InvalidOperationException("La fiche dynamique n’est pas persistée.");
+
+        _autoSaveCts?.Cancel();
+        await _autoSaveGate.WaitAsync(cancellationToken);
+        _isRestoringSession = true;
+        try
+        {
+            // Les autosauvegardes peuvent déjà avoir écrit les changements : on réécrit
+            // explicitement l’instantané de début de session, pas une simple relecture SQLite.
+            CurrentClient = CloneClient(clientSnapshot);
+            LoadEditableClientFields();
+            _dynamicRecordViewModel.RestoreFieldValues(_editingFieldSnapshot);
+            await _detailsPersistenceService.SaveAsync(
+                CurrentClient,
+                recordId,
+                _dynamicRecordViewModel.CaptureFieldValues(),
+                cancellationToken);
+
+            _dynamicRecordViewModel.EndEditing();
+            IsEditing = false;
+            ClearEditingSnapshot();
+            AutoSaveStatus = "Modifications annulées";
+            OnPropertyChanged(nameof(AutoSaveStatus));
+            OnPropertyChanged(nameof(HasAutoSaveError));
+            NotifyComputedProperties();
+        }
+        catch
+        {
+            // Garder la session ouverte et l’instantané restauré à l’écran : l’utilisateur
+            // peut relancer la sauvegarde plutôt que perdre silencieusement son annulation.
+            AutoSaveStatus = "Échec de l’annulation — réessayez";
+            OnPropertyChanged(nameof(AutoSaveStatus));
+            OnPropertyChanged(nameof(HasAutoSaveError));
+            throw;
+        }
+        finally
+        {
+            _isRestoringSession = false;
+            _autoSaveGate.Release();
+        }
+    }
+
+    private static Client CloneClient(Client source) => new()
+    {
+        Id = source.Id,
+        WorkspaceId = source.WorkspaceId,
+        Identity = source.Identity,
+        FirstName = source.FirstName,
+        LastName = source.LastName,
+        TagsJson = source.TagsJson,
+        PhoneNumber = source.PhoneNumber,
+        Email = source.Email,
+        Address = source.Address,
+        PostalCode = source.PostalCode,
+        City = source.City,
+        Country = source.Country,
+        Latitude = source.Latitude,
+        Longitude = source.Longitude,
+        Comment = source.Comment,
+        CreatedAt = source.CreatedAt,
+        UpdatedAt = source.UpdatedAt
+    };
+
+    private void ClearEditingSnapshot()
+    {
+        _editingClientSnapshot = null;
+        _editingFieldSnapshot = new Dictionary<Guid, string>();
     }
 
     public Task CallDynamicFieldAsync(DynamicRecordFieldItem field)

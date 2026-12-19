@@ -183,6 +183,19 @@ public sealed class ClientDynamicRecordViewModel(
         }
     }
 
+    public void RestoreFieldValues(IReadOnlyDictionary<Guid, string> values)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        foreach (var field in AllFields)
+        {
+            field.RestoreSerializedValue(values.GetValueOrDefault(field.Id));
+        }
+
+        _initialFieldValues.Clear();
+        foreach (var field in AllFields.Where(field => !field.IsMeetings))
+            _initialFieldValues[field.Id] = field.SerializeValue();
+    }
+
     public async Task LoadAsync(Guid clientId, Guid templateId, CancellationToken cancellationToken = default)
     {
         var record = await _formService.GetOrCreateRecordAsync(clientId, templateId, cancellationToken);
@@ -1329,6 +1342,36 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         FieldType.Date => hasSavedValue ? JsonSerializer.Serialize(DateValue) : string.Empty,
         _ => JsonSerializer.Serialize(Value)
     };
+
+    public void RestoreSerializedValue(string? json)
+    {
+        value = string.Empty;
+        booleanValue = false;
+        dateValue = DateTime.Today;
+        phoneNumber = string.Empty;
+        countryCode = string.Empty;
+        isPrimaryPhone = false;
+        address = string.Empty;
+        latitude = string.Empty;
+        longitude = string.Empty;
+        documentPath = string.Empty;
+        hasSavedValue = false;
+
+        OnPropertyChanged(nameof(Value));
+        OnPropertyChanged(nameof(BooleanValue));
+        OnPropertyChanged(nameof(DateValue));
+        OnPropertyChanged(nameof(IsDateSet));
+        OnPropertyChanged(nameof(PhoneNumber));
+        OnPropertyChanged(nameof(CountryCode));
+        OnPropertyChanged(nameof(IsPrimaryPhone));
+        OnPropertyChanged(nameof(Address));
+        OnPropertyChanged(nameof(Latitude));
+        OnPropertyChanged(nameof(Longitude));
+        OnPropertyChanged(nameof(DocumentPath));
+
+        LoadValue(json);
+        NotifyDisplayValueChanged();
+    }
 
     private void LoadValue(string? json)
     {
