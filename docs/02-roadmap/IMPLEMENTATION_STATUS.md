@@ -238,3 +238,6 @@ Aucune ligne de ce tableau ne constitue une validation finale. Le statut doit ê
 - **Limite de validation :** aucune interaction tactile Android n'a encore été vérifiée. Le tri, la combinaison recherche/filtre, les erreurs, les gestes de balayage et les actions externes restent à tester sur l'application.
 
 - **Autosave des champs indépendants :** correction d'un oubli détecté en revue de code : les observateurs d'autosave couvrent désormais les champs contenus dans les blocs ET les champs indépendants, dans les deux parcours de fiche. Commit : `1d8937e`. Statut : **Implémenté non vérifié** ; test de saisie/sauvegarde/réouverture à effectuer pour chaque type de champ.
+
+
+- **Consultation de la fiche — identité non éditable visuellement :** en mode consultation, l'identité est désormais rendue comme un texte (Label) et non comme un champ Entry simplement verrouillé. Le champ de saisie n'apparaît qu'en mode modification. Cela réduit le faux affordance d'édition et clarifie la séparation consultation / modification. Commit : `c32853f`. Statut : **Implémenté non vérifié** ; vérifier le rendu, le retour en mode édition et les tailles d'écran Android.
