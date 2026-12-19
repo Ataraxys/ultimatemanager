@@ -528,12 +528,13 @@ public sealed class TemplatePreviewItem
 {
     private TemplatePreviewItem(string title) => Title = title;
     public string Title { get; }
+    public bool HasTitle => !string.IsNullOrWhiteSpace(Title);
     public ObservableCollection<TemplatePreviewField> Fields { get; } = [];
 
     public static TemplatePreviewItem ForBlock(string title) => new(title);
     public static TemplatePreviewItem ForStandaloneField(TemplateFieldEditorItem field)
     {
-        var item = new TemplatePreviewItem(field.Label);
+        var item = new TemplatePreviewItem(string.Empty);
         item.Fields.Add(TemplatePreviewField.From(field));
         return item;
     }
