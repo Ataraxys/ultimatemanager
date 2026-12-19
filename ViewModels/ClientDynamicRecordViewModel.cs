@@ -44,7 +44,7 @@ public sealed class ClientDynamicRecordViewModel(
                 return Blocks.Concat(StandaloneFields.Select(CreateStandaloneDisplayItem)).ToList();
 
             var blocksById = Blocks.ToDictionary(block => block.BlockDefinitionId);
-            var fieldsById = StandaloneFields.ToDictionary(field => field.Id);
+            var fieldsById = StandaloneFields.ToDictionary(standaloneField => standaloneField.Id);
             var displayedItems = new List<DynamicRecordBlockItem>();
 
             foreach (var item in page.Items.OrderBy(item => item.DisplayOrder))
