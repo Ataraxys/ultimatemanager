@@ -79,14 +79,13 @@
                                     StrokeShape="RoundRectangle 16">
                                 <VerticalStackLayout Spacing="8">
                                     <HorizontalStackLayout Spacing="8" IsVisible="{Binding IsStandaloneGroup}" HorizontalOptions="End">
-                                        <Button Text="{Binding LockLabel}"
+                                        <Button Text="···"
                                                 Clicked="OnBlockLockClicked"
                                                 Padding="2"
-                                                FontSize="11"
+                                                FontSize="18"
                                                 BackgroundColor="Transparent"
-                                                TextColor="{StaticResource Gray500}"
-                                                Opacity="0.55"
-                                                SemanticProperties.Description="{Binding LockDescription}" />
+                                                TextColor="{DynamicResource TextSecondary}"
+                                                SemanticProperties.Description="Options du bloc" />
                                     </HorizontalStackLayout>
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8"
                                           IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}">
