@@ -103,7 +103,7 @@
                         </BindableLayout.ItemTemplate>
                     </HorizontalStackLayout>
                 </ScrollView>
-                <Button Text="Déplacer la page" Clicked="OnMovePageClicked" HorizontalOptions="Start" Padding="10,5"
+                <Button Text="Déplacer la page" Clicked="OnMovePageClicked" HorizontalOptions="Start" Padding="10,5" IsVisible="{Binding IsStructureEditorVisible}"
                         BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" />
             </VerticalStackLayout>
 
