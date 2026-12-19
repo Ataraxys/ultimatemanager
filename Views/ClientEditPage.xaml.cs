@@ -937,6 +937,104 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             await _viewModel.DeleteFieldAsync(block, field);
     }
 
+
+    private DynamicRecordFieldItem? _panField;
+    private DynamicRecordBlockItem? _panBlock;
+    private double _panLastY;
+    private double _panRemainder;
+    private bool _panMoveInProgress;
+
+    // PanGestureRecognizer works with a direct finger gesture on Android.
+    // Reordering the observable collections while the finger moves makes
+    // neighbouring rows move out of the way before the gesture is released.
+    private async void OnReorderPanUpdated(object? sender, PanUpdatedEventArgs e)
+    {
+        if (!_viewModel.IsStructureEditing || sender is not PanGestureRecognizer pan)
+            return;
+
+        if (e.StatusType == GestureStatus.Started)
+        {
+            _panField = pan.BindingContext as DynamicRecordFieldItem;
+            _panBlock = pan.BindingContext as DynamicRecordBlockItem;
+            if (_panBlock?.IsStandaloneGroup == true)
+                _panBlock = null;
+            _panLastY = 0;
+            _panRemainder = 0;
+            IsReorderDragActive = _panField is not null || _panBlock is not null;
+            if (pan.Parent is VisualElement handle)
+                handle.Scale = 1.06;
+            return;
+        }
+
+        if (e.StatusType == GestureStatus.Running)
+        {
+            if (_panMoveInProgress || (_panField is null && _panBlock is null))
+                return;
+
+            _panRemainder += e.TotalY - _panLastY;
+            _panLastY = e.TotalY;
+            const double step = 38d;
+            if (Math.Abs(_panRemainder) < step)
+                return;
+
+            var direction = _panRemainder > 0 ? 1 : -1;
+            _panRemainder -= direction * step;
+            _panMoveInProgress = true;
+            try
+            {
+                if (_panField is not null)
+                {
+                    var block = _viewModel.FindBlock(_panField);
+                    if (block is not null && !block.IsStandaloneGroup &&
+                        block.Fields.IndexOf(_panField) + direction is var targetIndex &&
+                        targetIndex >= 0 && targetIndex < block.Fields.Count)
+                    {
+                        await _viewModel.MoveFieldAsync(block, _panField, direction);
+                    }
+                }
+                else if (_panBlock is not null)
+                {
+                    var blocks = _viewModel.EditableDynamicBlocks
+                        .Where(item => !item.IsStandaloneGroup)
+                        .ToList();
+                    var index = blocks.IndexOf(_panBlock);
+                    var targetIndex = index + direction;
+                    if (index >= 0 && targetIndex >= 0 && targetIndex < blocks.Count)
+                    {
+                        await _viewModel.MoveBlockOnSelectedPageAsync(
+                            _panBlock.BlockDefinitionId,
+                            blocks[targetIndex].BlockDefinitionId,
+                            placeAfter: direction > 0);
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
+                EndReorderPan(pan);
+            }
+            finally
+            {
+                _panMoveInProgress = false;
+            }
+            return;
+        }
+
+        if (e.StatusType is GestureStatus.Completed or GestureStatus.Canceled)
+            EndReorderPan(pan);
+    }
+
+    private void EndReorderPan(PanGestureRecognizer pan)
+    {
+        if (pan.Parent is VisualElement handle)
+            handle.Scale = 1;
+        _panField = null;
+        _panBlock = null;
+        _panLastY = 0;
+        _panRemainder = 0;
+        IsReorderDragActive = false;
+    }
+
     private void OnBlockDragStarting(object? sender, DragStartingEventArgs e)
     {
         if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
