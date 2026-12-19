@@ -1297,12 +1297,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         _activeDropTarget = target;
         _activeDropInsertAfter = insertAfter;
-        _activeDropTargetOriginalMargin = target.Margin;
-        target.Margin = new Thickness(
-            target.Margin.Left,
-            target.Margin.Top + 10,
-            target.Margin.Right,
-            target.Margin.Bottom + 10);
+        if (_activeDropTargetOriginalMargin is null)
+        {
+            _activeDropTargetOriginalMargin = target.Margin;
+            target.Margin = new Thickness(
+                target.Margin.Left,
+                target.Margin.Top + 10,
+                target.Margin.Right,
+                target.Margin.Bottom + 10);
+        }
 
         // BindableLayout owns the children collection of its host layout.
         // Never inject temporary children into that collection: doing so can
