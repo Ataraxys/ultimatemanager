@@ -1293,7 +1293,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void SetTailDropZoneVisual(object? sender, bool isTarget)
     {
-        if (sender is not Border target)
+        if (GetDropTargetElement(sender) is not Border target)
             return;
 
         if (!isTarget)
@@ -1325,7 +1325,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void SetDropTargetVisual(object? sender, bool isTarget, bool insertAfter)
     {
-        if (sender is not VisualElement target)
+        if (GetDropTargetElement(sender) is not VisualElement target)
             return;
 
         if (!isTarget)
@@ -1385,7 +1385,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private bool ResolveDropInsertAfter(object? sender, DragEventArgs e)
     {
-        if (sender is not VisualElement target)
+        if (GetDropTargetElement(sender) is not VisualElement target)
             return false;
 
         var position = e.GetPosition(target);
@@ -1397,7 +1397,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private bool ResolveDropInsertAfter(object? sender, DropEventArgs e)
     {
-        if (sender is not VisualElement target)
+        if (GetDropTargetElement(sender) is not VisualElement target)
             return false;
 
         var position = e.GetPosition(target);
@@ -1406,6 +1406,17 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         return position.Value.Y >= target.Height / 2d;
     }
+
+    // MAUI raises gesture events from the GestureRecognizer, not reliably
+    // from the visual element that owns it. Resolve the attached view before
+    // measuring pointer position or applying drop-target feedback.
+    private static VisualElement? GetDropTargetElement(object? sender) =>
+        sender switch
+        {
+            VisualElement visual => visual,
+            GestureRecognizer recognizer when recognizer.Parent is VisualElement parent => parent,
+            _ => null
+        };
 
     private void BeginReorderDrag() =>
         IsReorderDragActive = true;
