@@ -136,7 +136,7 @@
                                     <BindableLayout.ItemTemplate>
                                         <DataTemplate x:DataType="viewModels:DynamicRecordFieldItem">
                                             <VerticalStackLayout Spacing="4">
-                                                <VerticalStackLayout.GestureRecognizers><DropGestureRecognizer AllowDrop="True" DragOver="OnDropTargetDragOver" DragLeave="OnDropTargetDragLeave" Drop="OnFieldDrop" /></VerticalStackLayout.GestureRecognizers>
+                                                <VerticalStackLayout.GestureRecognizers><DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" DragOver="OnDropTargetDragOver" DragLeave="OnDropTargetDragLeave" Drop="OnFieldDrop" /></VerticalStackLayout.GestureRecognizers>
                                                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                                                      <Label Text="{Binding Label}" FontSize="13" TextColor="{StaticResource Gray500}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
                                                      <Entry Text="{Binding Label}" Placeholder="Nom du champ" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" Unfocused="OnFieldNameUnfocused" />
