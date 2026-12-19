@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="UltimateManager.MainPage"
              Title="Accueil"
-             BackgroundColor="{DynamicResource Background}">
+             BackgroundColor="{DynamicResource PageBackground}">
     <ScrollView>
         <VerticalStackLayout Padding="24,32" Spacing="22">
             <VerticalStackLayout Spacing="6">
