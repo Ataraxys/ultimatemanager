@@ -1092,7 +1092,7 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
             }
         }
     }
-    public string LockLabel => IsUnlocked ? "Déverrouillé" : "Verrouillé";
+    public string LockLabel => IsUnlocked ? "Terminer" : "Modifier";
     public string LockIndicator => IsUnlocked ? "○" : "●";
     public string LockDescription => IsStandaloneGroup
         ? (IsUnlocked ? "Verrouiller ce champ autonome" : "Déverrouiller ce champ autonome")
