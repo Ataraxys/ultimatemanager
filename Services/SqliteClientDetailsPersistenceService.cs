@@ -6,7 +6,7 @@ namespace UltimateManager.Services;
 
 /// <summary>
 /// MAUI orchestration facade. Contact persistence is coordinated by an Application use case;
-/// backup generation remains an application-host side effect.
+/// portable backup creation is an explicit user action from the home screen.
 /// </summary>
 public sealed class SqliteClientDetailsPersistenceService : IClientDetailsPersistenceService
 {
