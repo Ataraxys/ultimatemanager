@@ -12,6 +12,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private bool _hasClientQuery;
     private DynamicRecordBlockItem? _insertTargetBlock;
     private bool _insertAsStandalone;
+    private VisualElement? _activeDropTarget;
 
     public ClientEditPage()
     {
@@ -208,7 +209,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnPageDrop(object? sender, DropEventArgs e)
     {
-        SetDropTargetVisual(sender, false);
+        ResetDropTargetVisual();
         if (!_viewModel.IsStructureEditing ||
             sender is not DropGestureRecognizer { BindingContext: DynamicFormTemplatePage target })
             return;
@@ -673,7 +674,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnBlockDrop(object? sender, DropEventArgs e)
     {
-        SetDropTargetVisual(sender, false);
+        ResetDropTargetVisual();
         if (!_viewModel.IsStructureEditing) return;
         if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordBlockItem target }) return;
 
@@ -734,7 +735,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnFieldDrop(object? sender, DropEventArgs e)
     {
-        SetDropTargetVisual(sender, false);
+        ResetDropTargetVisual();
         if (!_viewModel.IsStructureEditing) return;
         if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordFieldItem target }) return;
 
@@ -841,17 +842,56 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     }
 
     private void OnDropTargetDragLeave(object? sender, DragEventArgs e) =>
-        SetDropTargetVisual(sender, false);
+        ResetDropTargetVisual();
 
-    private static void SetDropTargetVisual(object? sender, bool isTarget)
+    private void SetDropTargetVisual(object? sender, bool isTarget)
     {
         if (sender is not DropGestureRecognizer { Parent: VisualElement target })
             return;
 
-        // Show a clear insertion cue while dragging; restore the exact resting state on leave/drop.
-        target.TranslationY = isTarget ? 8 : 0;
-        target.Scale = isTarget ? 1.015 : 1;
-        target.Opacity = isTarget ? 0.78 : 1;
+        if (!isTarget)
+        {
+            if (ReferenceEquals(_activeDropTarget, target))
+                ResetDropTargetVisual();
+            return;
+        }
+
+        if (!ReferenceEquals(_activeDropTarget, target))
+            ResetDropTargetVisual();
+
+        _activeDropTarget = target;
+        target.Scale = 1.015;
+        target.Opacity = 0.82;
+
+        // Move the following siblings down to expose a clear insertion slot.
+        if (target.Parent is Layout parent)
+        {
+            var siblings = parent.Children.OfType<VisualElement>().ToList();
+            var targetIndex = siblings.IndexOf(target);
+            if (targetIndex >= 0)
+            {
+                for (var index = targetIndex + 1; index < siblings.Count; index++)
+                    siblings[index].TranslationY = 18;
+            }
+        }
+    }
+
+    private void ResetDropTargetVisual()
+    {
+        if (_activeDropTarget?.Parent is Layout parent)
+        {
+            foreach (var sibling in parent.Children.OfType<VisualElement>())
+                sibling.TranslationY = 0;
+        }
+
+        if (_activeDropTarget is not null)
+        {
+            _activeDropTarget.TranslationY = 0;
+            _activeDropTarget.Scale = 1;
+            _activeDropTarget.Opacity = 1;
+        }
+
+        _activeDropTarget = null;
     }
 
     private async void OnCallDynamicFieldClicked(object? sender, EventArgs e)
