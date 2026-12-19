@@ -281,3 +281,14 @@ Le premier retour utilisateur a identifié quatre défauts bloquants : filtres C
 - **Glisser-déposer des éléments existants :** le mécanisme de déplacement des pages, blocs et champs existants est toujours à vérifier sur appareil. La compilation et le code XAML ne suffisent pas à déclarer le geste fonctionnel. Un test Android tactile reste obligatoire avant de rouvrir le test utilisateur comme validé.
 - **Écart assumé :** la palette est maintenant visible dans le mode structure ; les gestes de glisser-déposer de la palette et des éléments existants doivent être éprouvés sur appareil Android réel. Aucun objectif n'est marqué « Vérifié » à ce stade.
 
+
+
+### Validation CI — recherche Contacts et transfert natif Android (19 décembre 2026)
+
+- **HEAD validé :** `f78f7a70e94e4de3fe719d34ace8cb20bb16e2d2` sur `feature/ux-experience`.
+- **Workflow GitHub Actions #50436925666 : PASS.** Le harness « SQLite and dynamic forms regression harness » et le build « MAUI Android Release build » sont tous deux terminés avec succès.
+- **Répertoire Contacts :** la recherche nom/tag, les chips de tags, le tri compact et la réinitialisation des filtres sont inclus dans le HEAD validé. Les interactions et le rendu restent à contrôler sur appareil.
+- **Éditeur de structure :** bouton + page adjacent aux onglets et palette visuelle des blocs/14 types de champs inclus dans le HEAD validé.
+- **Transfert Android :** les sources de glisser-déposer renseignent maintenant un payload texte natif en plus des propriétés MAUI. Au dépôt, le code privilégie les propriétés MAUI puis lit `DropEventArgs.Data.GetTextAsync()` comme solution de repli pour reconstruire le type et les identifiants. Cela traite le cas où Android transporte le ClipData texte sans restituer le dictionnaire de propriétés.
+- **Limite explicite :** cette CI prouve la compilation et les régressions couvertes par le harness, pas le déclenchement tactile des événements MAUI Drag/Drop ni le comportement réel de ClipData sur un téléphone. Le drag-and-drop reste **Implémenté non vérifié** ; aucun lot UX n'est déclaré terminé.
+- **Prochaine vérification :** test sur appareil Android réel des 3 catégories de gestes : palette vers page/bloc/champ, déplacement page/bloc/champ existant, déplacement inter-pages. Contrôler également le feedback de cible et la conservation des valeurs après fermeture/réouverture.
