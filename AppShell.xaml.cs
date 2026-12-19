@@ -33,6 +33,12 @@ namespace UltimateManager
             NavigateTo(AgendaItem);
         }
 
+        private async void OnToolsSelected(object sender, EventArgs e)
+        {
+            FlyoutIsPresented = false;
+            await Shell.Current.GoToAsync("ToolsPage");
+        }
+
         private void NavigateTo(FlyoutItem destination)
         {
             CurrentItem = destination;
