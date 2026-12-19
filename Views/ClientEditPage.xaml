@@ -83,10 +83,40 @@
             </HorizontalStackLayout>
             <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsStructureEditing}"><HorizontalStackLayout Spacing="6"><Button Text="Renommer" Clicked="OnRenamePageClicked" Padding="10,4" /><Button Text="Supprimer" Clicked="OnDeletePageClicked" Padding="10,4" /></HorizontalStackLayout></Grid>
 
-            <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
-                <Label Text="Blocs et objets" Style="{StaticResource SectionTitle}" />
-                <Button Grid.Column="1" Text="＋ Ajouter" Clicked="OnAddStructureItemClicked" IsVisible="{Binding IsStructureEditing}" Padding="12,6" FontSize="13" />
-            </Grid>
+            <Label Text="Blocs et objets" Style="{StaticResource SectionTitle}" />
+            <Border Padding="10" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 14" IsVisible="{Binding IsStructureEditing}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Ajouter un élément — glissez-le sur une page ou dans un bloc" FontSize="12" TextColor="{StaticResource Gray500}" />
+                    <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                        <HorizontalStackLayout Spacing="8">
+                            <Border Padding="14,10" Stroke="{StaticResource Gray300}" StrokeShape="RoundRectangle 12" BackgroundColor="{StaticResource Secondary}">
+                                <Border.GestureRecognizers>
+                                    <DragGestureRecognizer CanDrag="True" DragStarting="OnPaletteBlockDragStarting" />
+                                </Border.GestureRecognizers>
+                                <VerticalStackLayout Spacing="2">
+                                    <Label Text="▦" FontSize="20" TextColor="{StaticResource Primary}" HorizontalOptions="Center" />
+                                    <Label Text="Bloc" FontSize="12" TextColor="{StaticResource Primary}" />
+                                </VerticalStackLayout>
+                            </Border>
+                            <HorizontalStackLayout BindableLayout.ItemsSource="{Binding FieldPaletteItems}" Spacing="8">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="viewModels:FieldPaletteItem">
+                                        <Border Padding="12,10" Stroke="{StaticResource Gray300}" StrokeShape="RoundRectangle 12" BackgroundColor="{StaticResource Secondary}">
+                                            <Border.GestureRecognizers>
+                                                <DragGestureRecognizer BindingContext="{Binding .}" CanDrag="True" DragStarting="OnPaletteFieldDragStarting" />
+                                            </Border.GestureRecognizers>
+                                            <VerticalStackLayout Spacing="2">
+                                                <Label Text="⠿" FontSize="17" TextColor="{StaticResource Primary}" HorizontalOptions="Center" />
+                                                <Label Text="{Binding Label}" FontSize="12" TextColor="{StaticResource Primary}" />
+                                            </VerticalStackLayout>
+                                        </Border>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </HorizontalStackLayout>
+                        </HorizontalStackLayout>
+                    </ScrollView>
+                </VerticalStackLayout>
+            </Border>
             <Button Text="Sauvegarder comme modèle"
                     Clicked="OnSaveStructureAsTemplateClicked"
                     HorizontalOptions="Start"
