@@ -97,6 +97,7 @@ internal sealed class DynamicFormServiceStub : IClientTemplateCatalogManagementS
     public Task DeleteFieldAsync(Guid fieldId, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task MoveBlockAsync(Guid templateId, Guid blockId, int offset, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task MoveFieldAsync(Guid blockId, Guid fieldId, int offset, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task MoveFieldToBlockAsync(Guid sourceBlockId, Guid targetBlockId, Guid fieldId, int targetIndex, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task SaveFieldValueAsync(Guid recordId, Guid fieldDefinitionId, string valueJson, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task SaveFieldValuesAsync(Guid recordId, IReadOnlyDictionary<Guid, string> values, CancellationToken cancellationToken = default)
     {
