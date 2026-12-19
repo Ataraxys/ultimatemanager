@@ -1066,6 +1066,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         if (!ReferenceEquals(_activeDropTarget, target))
             ResetDropTargetVisual();
+        else if (_activeDropIndicator is not null)
+            return;
 
         _activeDropTarget = target;
         target.Scale = 1.015;
