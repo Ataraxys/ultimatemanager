@@ -1101,7 +1101,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                     StrokeThickness = 2,
                     Padding = new Thickness(8, 6),
                     Margin = new Thickness(0, 3),
-                    StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(8) },
+                    StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(8) },
                     Content = new Label
                     {
                         Text = "Déposer ici",
@@ -1199,9 +1199,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        var documentsDirectory = Path.Combine(FileSystem.AppDataDirectory, "documents");
+        var documentsDirectory = System.IO.Path.Combine(FileSystem.AppDataDirectory, "documents");
         Directory.CreateDirectory(documentsDirectory);
-        var destination = Path.Combine(documentsDirectory, $"{Guid.NewGuid()}_{file.FileName}");
+        var destination = System.IO.Path.Combine(documentsDirectory, $"{Guid.NewGuid()}_{file.FileName}");
         await using var source = await file.OpenReadAsync();
         await using var target = File.Create(destination);
         await source.CopyToAsync(target);
