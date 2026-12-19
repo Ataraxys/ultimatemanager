@@ -42,36 +42,21 @@
             </VerticalStackLayout>
 
             <Label Text="Pages de la fiche" Style="{StaticResource SectionTitle}" />
-            <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
-                <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Pages}" Spacing="8">
-                    <BindableLayout.ItemTemplate>
-                        <DataTemplate x:DataType="application:DynamicFormTemplatePage">
-                            <Button Text="{Binding Title}"
-                                    Clicked="OnPageSelected"
-                                    Padding="14,8" />
-                        </DataTemplate>
-                    </BindableLayout.ItemTemplate>
-                </HorizontalStackLayout>
-            </ScrollView>
-            <HorizontalStackLayout Spacing="6" IsVisible="{Binding IsStructureEditing}">
-                <Button Text="+ Page" Clicked="OnAddPageClicked" Padding="10,4" />
-                <Button Text="Renommer" Clicked="OnRenamePageClicked" Padding="10,4" />
-                <Button Text="Supprimer" Clicked="OnDeletePageClicked" Padding="10,4" />
-                <Button Text="↑" Clicked="OnMovePageUpClicked" Padding="8,4" />
-                <Button Text="↓" Clicked="OnMovePageDownClicked" Padding="8,4" />
+            <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never" HorizontalOptions="FillAndExpand">
+                    <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Pages}" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="application:DynamicFormTemplatePage">
+                                <Border Padding="4,2" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 12"><Border.GestureRecognizers><DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" Drop="OnPageDrop" /></Border.GestureRecognizers><HorizontalStackLayout Spacing="2"><Border WidthRequest="34" HeightRequest="38" BackgroundColor="Transparent" StrokeThickness="0" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"><Border.GestureRecognizers><DragGestureRecognizer BindingContext="{Binding .}" CanDrag="True" DragStarting="OnPageDragStarting" /></Border.GestureRecognizers><Label Text="⠿" FontSize="18" TextColor="{StaticResource Gray500}" HorizontalOptions="Center" VerticalOptions="Center" /></Border><Button Text="{Binding Title}" Clicked="OnPageSelected" Padding="10,8" BackgroundColor="Transparent" /></HorizontalStackLayout></Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </HorizontalStackLayout>
+                </ScrollView>
+
             </HorizontalStackLayout>
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsStructureEditing}"><HorizontalStackLayout Spacing="6"><Button Text="Renommer" Clicked="OnRenamePageClicked" Padding="10,4" /><Button Text="Supprimer" Clicked="OnDeletePageClicked" Padding="10,4" /></HorizontalStackLayout></Grid>
 
             <Label Text="Blocs et objets" Style="{StaticResource SectionTitle}" />
-            <HorizontalStackLayout Spacing="8">
-                <Button Text="+ Ajouter un bloc"
-                        Clicked="OnAddBlockClicked"
-                        HorizontalOptions="Start"
-                        IsVisible="{Binding IsStructureEditing}" />
-                <Button Text="+ Champ autonome"
-                        Clicked="OnAddStandaloneFieldClicked"
-                        HorizontalOptions="Start"
-                        IsVisible="{Binding IsStructureEditing}" />
-            </HorizontalStackLayout>
             <Button Text="Sauvegarder comme modèle"
                     Clicked="OnSaveStructureAsTemplateClicked"
                     HorizontalOptions="Start"
@@ -83,82 +68,102 @@
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="viewModels:DynamicRecordBlockItem">
                         <Border Padding="14" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 16">
+                            <Border.GestureRecognizers>
+                                <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" Drop="OnBlockDrop" />
+                            </Border.GestureRecognizers>
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding IsStandaloneGroup}" Value="True">
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="StrokeThickness" Value="0" />
+                                    <Setter Property="BackgroundColor" Value="Transparent" />
+                                </DataTrigger>
+                            </Border.Triggers>
                             <VerticalStackLayout Spacing="8">
-                                 <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="4">
-                                    <Label Text="{Binding Name}" FontAttributes="Bold" IsVisible="{Binding IsStandaloneGroup}" />
-                                    <Entry Text="{Binding Name}" Placeholder="Nom du bloc" FontAttributes="Bold"
-                                           IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}"
-                                           IsReadOnly="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
-                                    <Button Grid.Column="1" Text="↑" Clicked="OnMoveBlockUpClicked" Padding="6,0" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" IsEnabled="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}"/>
-                                    <Button Grid.Column="2" Text="↓" Clicked="OnMoveBlockDownClicked" Padding="6,0" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" IsEnabled="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}"/>
-                                    <Button Grid.Column="3" Text="+ Objet" Clicked="OnAddFieldClicked" Padding="6,0" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" IsEnabled="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}"/>
-                                    <Button Grid.Column="4" Text="Suppr." Clicked="OnDeleteBlockClicked" Padding="6,0" TextColor="#C62828" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" IsEnabled="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}"/>
-                                    <Button Grid.Column="5" Text="Modèle" Clicked="OnSaveBlockAsTemplateClicked" Padding="6,0" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" IsEnabled="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}"/>
+                                <HorizontalStackLayout Spacing="8" IsVisible="{Binding IsStandaloneGroup}">
+                                    <Label Text="Champs indépendants" FontAttributes="Bold" VerticalOptions="Center" />
+                                    <Button Text="{Binding LockLabel}" Clicked="OnBlockLockClicked"
+                                            Padding="5,2" FontSize="16"
+                                            SemanticProperties.Description="{Binding LockDescription}"
+                                            IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
+                                </HorizontalStackLayout>
+                                 <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="6"
+                                       IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}">
+                                    <Border WidthRequest="42" HeightRequest="42" BackgroundColor="Transparent" StrokeThickness="0" HorizontalOptions="Center" VerticalOptions="Center" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"><Border.GestureRecognizers><DragGestureRecognizer BindingContext="{Binding .}" CanDrag="True" DragStarting="OnBlockDragStarting" /></Border.GestureRecognizers><Label Text="⠿" FontSize="22" TextColor="{StaticResource Gray500}" HorizontalOptions="Center" VerticalOptions="Center" /></Border>
+                                    <Entry Grid.Column="1" Text="{Binding Name}" Placeholder="Nom du bloc" FontAttributes="Bold"
+                                           IsReadOnly="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" Unfocused="OnBlockNameUnfocused" />
+                                    <Button Grid.Column="2" Text="Suppr." Clicked="OnDeleteBlockClicked" Padding="6,0" TextColor="#C62828" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
+                                    <Button Grid.Column="3" Text="Modèle" Clicked="OnSaveBlockAsTemplateClicked" Padding="6,0" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
+                                    <Button Grid.Column="4" Text="{Binding LockLabel}" Clicked="OnBlockLockClicked" Padding="5,2" FontSize="16"
+                                            SemanticProperties.Description="{Binding LockDescription}"
+                                            IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
                                 </Grid>
                                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
                                     <BindableLayout.ItemTemplate>
                                         <DataTemplate x:DataType="viewModels:DynamicRecordFieldItem">
                                             <VerticalStackLayout Spacing="4">
-                                                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
-                                                     <Label Text="{Binding Label}" FontSize="13" TextColor="{StaticResource Gray500}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
-                                                     <Entry Text="{Binding Label}" Placeholder="Nom du champ" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
-                                                     <Button Grid.Column="1" Text="↑" Clicked="OnMoveFieldUpClicked" Padding="6,0" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
-                                                     <Button Grid.Column="2" Text="↓" Clicked="OnMoveFieldDownClicked" Padding="6,0" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
-                                                     <Button Grid.Column="3" Text="Suppr." Clicked="OnDeleteFieldClicked" Padding="6,0" TextColor="#C62828" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
+                                                <VerticalStackLayout.GestureRecognizers>
+                                                    <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" Drop="OnFieldDrop" />
+                                                </VerticalStackLayout.GestureRecognizers>
+                                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                                                    <Border WidthRequest="42" HeightRequest="42" BackgroundColor="Transparent" StrokeThickness="0" HorizontalOptions="Center" VerticalOptions="Center"><Border.GestureRecognizers><DragGestureRecognizer BindingContext="{Binding .}" CanDrag="True" DragStarting="OnFieldDragStarting" /></Border.GestureRecognizers><Label Text="⠿" FontSize="20" TextColor="{StaticResource Gray500}" HorizontalOptions="Center" VerticalOptions="Center" /></Border>
+                                                     <Label Grid.Column="1" Text="{Binding Label}" FontSize="13" TextColor="{StaticResource Gray500}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
+                                                     <Entry Grid.Column="1" Text="{Binding Label}" Placeholder="Nom du champ" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" Unfocused="OnFieldNameUnfocused" />
+                                                     <Button Grid.Column="2" Text="Suppr." Clicked="OnDeleteFieldClicked" Padding="6,0" TextColor="#C62828" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                                 </Grid>
                                                 <VerticalStackLayout IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" Spacing="3">
                                                     <Entry Text="{Binding OptionsText, Mode=TwoWay}" Placeholder="Options : option 1 ; option 2"
                                                            IsVisible="{Binding IsDropdown}" Unfocused="OnFieldOptionsUnfocused" />
                                                 </VerticalStackLayout>
                                                 <Grid IsVisible="{Binding IsSimple}" ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                                    <Entry Text="{Binding Value}" Placeholder="Saisir une valeur" Keyboard="{Binding InputKeyboard}" />
+                                                    <Entry Text="{Binding Value}" Placeholder="Saisir une valeur" Keyboard="{Binding InputKeyboard}" IsReadOnly="{Binding IsValueReadOnly}" />
                                                     <Button Grid.Column="1" Text="Écrire" Clicked="OnOpenDynamicFieldClicked" IsVisible="{Binding IsEmail}" Padding="8,3" />
                                                     <Button Grid.Column="1" Text="Ouvrir" Clicked="OnOpenDynamicFieldClicked" IsVisible="{Binding IsUrl}" Padding="8,3" />
                                                 </Grid>
                                                 <Editor Text="{Binding Value, Mode=TwoWay}"
                                                         IsVisible="{Binding IsLongText}"
                                                         AutoSize="TextChanges"
-                                                        MinimumHeightRequest="90" />
-                                                <CheckBox IsVisible="{Binding IsCheckbox}" IsChecked="{Binding BooleanValue}" HorizontalOptions="Start" />
+                                                        MinimumHeightRequest="90"
+                                                        IsReadOnly="{Binding IsValueReadOnly}" />
+                                                <CheckBox IsVisible="{Binding IsCheckbox}" IsChecked="{Binding BooleanValue}" IsEnabled="{Binding IsEditing}" HorizontalOptions="Start" />
                                                 <HorizontalStackLayout IsVisible="{Binding IsDate}" Spacing="8">
-                                                    <CheckBox IsChecked="{Binding IsDateSet}" />
+                                                    <CheckBox IsChecked="{Binding IsDateSet}" IsEnabled="{Binding IsEditing}" />
                                                     <Label Text="Date renseignée" VerticalOptions="Center" />
-                                                    <DatePicker Date="{Binding DateValue}" IsVisible="{Binding IsDateSet}" />
+                                                    <DatePicker Date="{Binding DateValue}" IsVisible="{Binding IsDateSet}" IsEnabled="{Binding IsEditing}" />
                                                 </HorizontalStackLayout>
-                                                <Picker IsVisible="{Binding IsDropdown}" ItemsSource="{Binding Options}" SelectedItem="{Binding DropdownValue, Mode=TwoWay}" />
+                                                <Picker IsVisible="{Binding IsDropdown}" ItemsSource="{Binding Options}" SelectedItem="{Binding DropdownValue, Mode=TwoWay}" IsEnabled="{Binding IsEditing}" />
                                                 <Grid IsVisible="{Binding IsPhone}" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                                                    <Entry Text="{Binding CountryCode}" Keyboard="Telephone" Placeholder="+33" WidthRequest="80" />
-                                                    <Entry Grid.Column="1" Text="{Binding PhoneNumber}" Keyboard="Telephone" Placeholder="Téléphone" />
+                                                    <Entry Text="{Binding CountryCode}" Keyboard="Telephone" Placeholder="+33" WidthRequest="80" IsEnabled="{Binding IsEditing}" />
+                                                    <Entry Grid.Column="1" Text="{Binding PhoneNumber}" Keyboard="Telephone" Placeholder="Téléphone" IsEnabled="{Binding IsEditing}" />
                                                     <Button Grid.Column="2" Text="Appeler" Clicked="OnCallDynamicFieldClicked" IsVisible="{Binding HasPhoneValue}" Padding="8,3" />
                                                 </Grid>
                                                 <HorizontalStackLayout IsVisible="{Binding IsPhone}" Spacing="8">
-                                                    <CheckBox IsChecked="{Binding IsPrimaryPhone}" />
+                                                    <CheckBox IsChecked="{Binding IsPrimaryPhone}" IsEnabled="{Binding IsEditing}" />
                                                     <Label Text="Téléphone principal" VerticalOptions="Center" />
                                                 </HorizontalStackLayout>
                                                 <VerticalStackLayout IsVisible="{Binding IsAddress}" Spacing="6">
-                                                    <Entry Text="{Binding Address}" Placeholder="Adresse" />
+                                                    <Entry Text="{Binding Address}" Placeholder="Adresse" IsReadOnly="{Binding IsValueReadOnly}" />
                                                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                                        <Entry Text="{Binding Latitude}" Placeholder="Latitude" Keyboard="Numeric" />
-                                                        <Entry Grid.Column="1" Text="{Binding Longitude}" Placeholder="Longitude" Keyboard="Numeric" />
+                                                        <Entry Text="{Binding Latitude}" Placeholder="Latitude" Keyboard="Numeric" IsReadOnly="{Binding IsValueReadOnly}" />
+                                                        <Entry Grid.Column="1" Text="{Binding Longitude}" Placeholder="Longitude" Keyboard="Numeric" IsReadOnly="{Binding IsValueReadOnly}" />
                                                     </Grid>
                                                     <HorizontalStackLayout Spacing="8">
-                                                        <Button Text="Choisir sur la carte" Clicked="OnPickLocationClicked" Padding="10,4" />
+                                                        <Button Text="Choisir sur la carte" Clicked="OnPickLocationClicked" Padding="10,4" IsEnabled="{Binding IsEditing}" />
                                                         <Button Text="Ouvrir dans Google Maps" Clicked="OnOpenMapClicked" Padding="10,4" />
                                                     </HorizontalStackLayout>
                                                 </VerticalStackLayout>
                                                 <VerticalStackLayout IsVisible="{Binding IsGeoPoint}" Spacing="6">
                                                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                                        <Entry Text="{Binding Latitude}" Placeholder="Latitude" Keyboard="Numeric" />
-                                                        <Entry Grid.Column="1" Text="{Binding Longitude}" Placeholder="Longitude" Keyboard="Numeric" />
+                                                        <Entry Text="{Binding Latitude}" Placeholder="Latitude" Keyboard="Numeric" IsReadOnly="{Binding IsValueReadOnly}" />
+                                                        <Entry Grid.Column="1" Text="{Binding Longitude}" Placeholder="Longitude" Keyboard="Numeric" IsReadOnly="{Binding IsValueReadOnly}" />
                                                     </Grid>
                                                     <HorizontalStackLayout Spacing="8">
-                                                        <Button Text="Choisir sur la carte" Clicked="OnPickLocationClicked" Padding="10,4" />
+                                                        <Button Text="Choisir sur la carte" Clicked="OnPickLocationClicked" Padding="10,4" IsEnabled="{Binding IsEditing}" />
                                                         <Button Text="Ouvrir dans Google Maps" Clicked="OnOpenMapClicked" Padding="10,4" />
                                                     </HorizontalStackLayout>
                                                 </VerticalStackLayout>
                                                 <Grid IsVisible="{Binding IsDocument}" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                                                     <Entry Text="{Binding DisplayValue}" IsReadOnly="True" Placeholder="Aucun document" />
-                                                    <Button Grid.Column="1" Text="Choisir" Clicked="OnPickDocumentClicked" />
+                                                    <Button Grid.Column="1" Text="Choisir" Clicked="OnPickDocumentClicked" IsEnabled="{Binding IsEditing}" />
                                                     <Button Grid.Column="2" Text="Ouvrir" Clicked="OnOpenDocumentClicked" IsVisible="{Binding HasDocumentValue}" />
                                                 </Grid>
                                                 <VerticalStackLayout IsVisible="{Binding IsMeetings}" Spacing="8">
@@ -183,17 +188,50 @@
                                         </DataTemplate>
                                     </BindableLayout.ItemTemplate>
                                 </VerticalStackLayout>
+                                <Button Text="＋ Champ"
+                                        Clicked="OnAddFieldClicked"
+                                        Padding="12,6"
+                                        HorizontalOptions="Start"
+                                        FontSize="13"
+                                        IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
+                                        SemanticProperties.Description="Ajouter un champ à ce bloc" />
+
                             </VerticalStackLayout>
                         </Border>
                     </DataTemplate>
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
+            <Button Text="＋ Champ indépendant"
+                    Clicked="OnAddStandaloneFieldClicked"
+                    Padding="12,6"
+                    HorizontalOptions="Start"
+                    FontSize="13"
+                    IsVisible="{Binding IsStructureEditing}"
+                    SemanticProperties.Description="Ajouter un champ indépendant sur cette page" />
+            <Button Text="＋ Bloc"
+                    Clicked="OnAddBlockClicked"
+                    Padding="12,6"
+                    HorizontalOptions="Start"
+                    FontSize="13"
+                    IsVisible="{Binding IsStructureEditing}"
+                    SemanticProperties.Description="Ajouter un bloc" />
+            <Button Text="＋ Page"
+                    Clicked="OnAddPageClicked"
+                    Padding="12,6"
+                    HorizontalOptions="Start"
+                    FontSize="13"
+                    IsVisible="{Binding IsStructureEditing}"
+                    SemanticProperties.Description="Ajouter une page" />
 
             <Label Text="{Binding ValidationError}" TextColor="#C62828" IsVisible="{Binding ValidationError, Converter={StaticResource StringNotEmptyConverter}}" />
             <ActivityIndicator IsRunning="{Binding IsBusy}"
                                IsVisible="{Binding IsBusy}"
                                Color="{StaticResource Primary}"
                                HorizontalOptions="Center" />
+            <Label Text="{Binding AutoSaveStatus}"
+                   FontSize="11"
+                   TextColor="{StaticResource Gray500}"
+                   HorizontalOptions="End" />
 
             <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                 <Button Text="Annuler"
@@ -207,9 +245,10 @@
                         TextColor="{StaticResource Gray900}"
                         IsVisible="{Binding IsStructureEditing}" />
                 <Button Grid.Column="1"
-                        Text="Enregistrer"
+                        Text="Créer la fiche"
                         Clicked="OnSaveClicked"
-                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}" />
+                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}"
+                        IsVisible="{Binding IsNewClient}" />
             </Grid>
         </VerticalStackLayout>
     </ScrollView>

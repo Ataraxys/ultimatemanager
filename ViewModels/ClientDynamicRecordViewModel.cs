@@ -52,8 +52,12 @@ public sealed class ClientDynamicRecordViewModel(
             {
                 if (pendingStandaloneFields.Count == 0)
                     return;
-                displayedItems.Add(new DynamicRecordBlockItem(
-                    Guid.Empty, "Champs autonomes", pendingStandaloneFields.ToArray()));
+                var standaloneGroup = new DynamicRecordBlockItem(
+                    Guid.Empty, string.Empty, pendingStandaloneFields.ToArray())
+                {
+                    IsUnlocked = pendingStandaloneFields.Any(candidateField => candidateField.IsEditing)
+                };
+                displayedItems.Add(standaloneGroup);
                 pendingStandaloneFields.Clear();
             }
 
@@ -157,6 +161,20 @@ public sealed class ClientDynamicRecordViewModel(
         }
     }
 
+    public void BeginEditing(DynamicRecordFieldItem selectedField)
+    {
+        ArgumentNullException.ThrowIfNull(selectedField);
+        if (!AllFields.Contains(selectedField))
+            throw new InvalidOperationException("Ce champ n'appartient pas à la fiche actuellement ouverte.");
+
+        _initialFieldValues.Clear();
+        foreach (var field in AllFields)
+        {
+            field.IsEditing = ReferenceEquals(field, selectedField);
+            _initialFieldValues[field.Id] = field.SerializeValue();
+        }
+    }
+
     public void EndEditing()
     {
         foreach (var field in AllFields)
@@ -174,12 +192,24 @@ public sealed class ClientDynamicRecordViewModel(
     public async Task LoadAsync(EntityRecordModel record, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(record);
+        var template = await _formService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
+        await LoadAsync(record, template, cancellationToken);
+    }
+
+    public async Task LoadAsync(
+        EntityRecordModel record,
+        TemplateDefinition template,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        ArgumentNullException.ThrowIfNull(template);
+        if (record.Record.TemplateId != template.Template.Id)
+            throw new InvalidOperationException("Le modèle fourni ne correspond pas à la fiche.");
         IsBusy = true;
         OnPropertyChanged(nameof(IsBusy));
         try
         {
-            var template = await _formService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
-                ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
             _recordId = record.Record.Id;
             _externalEntityId = record.Record.ExternalEntityId;
             _isDraft = false;
@@ -317,8 +347,14 @@ public sealed class ClientDynamicRecordViewModel(
                                          _draftValuesByField.TryGetValue(key, out var valueJson)
                             ? new FieldValue { ValueJson = valueJson }
                             : null;
-                        return new DynamicRecordFieldItem(field, savedValue, _serializer);
-                    }));
+                        return new DynamicRecordFieldItem(field, savedValue, _serializer)
+                        {
+                            IsEditing = true
+                        };
+                    }))
+                {
+                    IsUnlocked = true
+                };
                 Blocks.Add(blockItem);
                 foreach (var field in blockItem.Fields)
                 {
@@ -332,7 +368,10 @@ public sealed class ClientDynamicRecordViewModel(
                                  _draftValuesByField.TryGetValue(key, out var valueJson)
                     ? new FieldValue { ValueJson = valueJson }
                     : null;
-                var field = new DynamicRecordFieldItem(definition, savedValue, _serializer);
+                var field = new DynamicRecordFieldItem(definition, savedValue, _serializer)
+                {
+                    IsEditing = true
+                };
                 StandaloneFields.Add(field);
                 _initialFieldValues[field.Id] = field.SerializeValue();
             }
@@ -581,7 +620,10 @@ public sealed class ClientDynamicRecordViewModel(
     {
         if (SelectedPageId == Guid.Empty)
             throw new InvalidOperationException("Le modèle ne contient aucune page.");
+        if (string.IsNullOrWhiteSpace(label))
+            throw new ArgumentException("Le nom du champ est obligatoire.", nameof(label));
 
+        var fieldName = label.Trim();
         FieldDefinition definition;
         if (_isDraft)
         {
@@ -589,7 +631,7 @@ public sealed class ClientDynamicRecordViewModel(
             {
                 Id = Guid.NewGuid(),
                 BlockDefinitionId = Guid.Empty,
-                Label = label?.Trim() ?? string.Empty,
+                Label = fieldName,
                 FieldType = fieldType,
                 DisplayOrder = StandaloneFields.Count,
                 OptionsJson = fieldType == FieldType.Dropdown
@@ -600,7 +642,7 @@ public sealed class ClientDynamicRecordViewModel(
         else
         {
             definition = await _formService.AddStandaloneFieldAsync(
-                _templateId, SelectedPageId, label?.Trim() ?? string.Empty, fieldType, cancellationToken);
+                _templateId, SelectedPageId, fieldName, fieldType, cancellationToken);
             if (fieldType == FieldType.Dropdown)
             {
                 definition.OptionsJson = JsonSerializer.Serialize(new[] { "Option 1", "Option 2" });
@@ -623,7 +665,8 @@ public sealed class ClientDynamicRecordViewModel(
 
         StandaloneFields.Add(new DynamicRecordFieldItem(definition, null, _serializer)
         {
-            MeetingsContactId = _externalEntityId
+            MeetingsContactId = _externalEntityId,
+            IsEditing = _isDraft
         });
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(DisplayBlocks));
@@ -675,7 +718,8 @@ public sealed class ClientDynamicRecordViewModel(
             };
             var draftField = new DynamicRecordFieldItem(definition, null, _serializer)
             {
-                MeetingsContactId = _externalEntityId
+                MeetingsContactId = _externalEntityId,
+                IsEditing = true
             };
             block.Fields.Add(draftField);
             return;
@@ -970,6 +1014,23 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
     public bool IsStandaloneGroup => BlockDefinitionId == Guid.Empty;
     public bool IsStructureEditing { get; set; }
     public bool CanEditBlockStructure => IsStructureEditing && !IsStandaloneGroup;
+    private bool isUnlocked;
+    public bool IsUnlocked
+    {
+        get => isUnlocked;
+        set
+        {
+            if (SetProperty(ref isUnlocked, value))
+            {
+                OnPropertyChanged(nameof(LockLabel));
+                OnPropertyChanged(nameof(LockDescription));
+            }
+        }
+    }
+    public string LockLabel => IsUnlocked ? "🔓" : "🔒";
+    public string LockDescription => IsStandaloneGroup
+        ? (IsUnlocked ? "Terminer la modification des champs indépendants" : "Modifier les champs indépendants de cette page")
+        : (IsUnlocked ? "Verrouiller les champs de ce bloc" : "Déverrouiller les champs de ce bloc");
     private string name = name;
 
     public string Name
@@ -1104,7 +1165,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     };
     public bool HasDisplayValue => !string.IsNullOrWhiteSpace(DisplayValue);
     // All populated values share the same read-only display; address editing keeps its dedicated inputs.
-    public bool IsValueReadOnly => !IsMeetings && !IsDocument && !IsEditing && HasDisplayValue;
+    public bool IsValueReadOnly => !IsMeetings && !IsDocument && !IsEditing;
 
     public string Value
     {

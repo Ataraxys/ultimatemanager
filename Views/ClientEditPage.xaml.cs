@@ -67,19 +67,38 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
-    private void OnPageSwiped(object? sender, SwipedEventArgs e)
+    private async void OnPageSwiped(object? sender, SwipedEventArgs e)
     {
         var pages = _viewModel.Pages.OrderBy(page => page.DisplayOrder).ToList();
         var index = pages.FindIndex(page => page.Id == _viewModel.SelectedPageId);
         var target = index + (e.Direction == SwipeDirection.Left ? 1 : -1);
         if (index >= 0 && target >= 0 && target < pages.Count)
+        {
+            await _viewModel.FlushAutoSaveAsync();
             _viewModel.SelectPage(pages[target].Id);
+        }
     }
 
-    private void OnPageSelected(object? sender, EventArgs e)
+    private async void OnPageSelected(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: DynamicFormTemplatePage page })
+        {
+            await _viewModel.FlushAutoSaveAsync();
             _viewModel.SelectPage(page.Id);
+        }
+    }
+
+    private async void OnBlockLockClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: DynamicRecordBlockItem block }) return;
+        try
+        {
+            await _viewModel.ToggleBlockLockAsync(block);
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Enregistrement impossible", exception.Message, "OK");
+        }
     }
 
     private async void OnAddPageClicked(object? sender, EventArgs e)
@@ -109,11 +128,39 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         catch (Exception exception) { await DisplayAlertAsync("Suppression impossible", exception.Message, "OK"); }
     }
 
-    private async void OnMovePageUpClicked(object? sender, EventArgs e) =>
-        await _viewModel.MovePageAsync(_viewModel.SelectedPageId, -1);
+    private async void OnAddStructureItemClicked(object? sender, EventArgs e)
+    {
+        var action = await DisplayActionSheetAsync("Ajouter à la fiche", "Annuler", null, "Ajouter une page", "Ajouter un bloc", "Ajouter un champ indépendant");
+        switch (action)
+        {
+            case "Ajouter une page": OnAddPageClicked(sender, e); break;
+            case "Ajouter un bloc": OnAddBlockClicked(sender, e); break;
+            case "Ajouter un champ indépendant": OnAddStandaloneFieldClicked(sender, e); break;
+        }
+    }
 
-    private async void OnMovePageDownClicked(object? sender, EventArgs e) =>
-        await _viewModel.MovePageAsync(_viewModel.SelectedPageId, 1);
+    private void OnPageDragStarting(object? sender, DragStartingEventArgs e)
+    {
+        if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
+        if (sender is DragGestureRecognizer { BindingContext: DynamicFormTemplatePage page })
+            e.Data.Properties["client-page-id"] = page.Id.ToString();
+    }
+
+    private async void OnPageDrop(object? sender, DropEventArgs e)
+    {
+        if (!_viewModel.IsStructureEditing) return;
+        if (sender is not DropGestureRecognizer { BindingContext: DynamicFormTemplatePage target } ||
+            !TryGetGuid(e, "client-page-id", out var sourceId) || sourceId == target.Id) return;
+
+        try
+        {
+            await _viewModel.MovePageToTargetAsync(sourceId, target.Id);
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
+        }
+    }
 
     private async void OnAddBlockClicked(object? sender, EventArgs e)
     {
@@ -214,18 +261,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
-    private async void OnMoveBlockUpClicked(object? sender, EventArgs e) => await MoveBlockAsync(sender, -1);
-
-    private async void OnMoveBlockDownClicked(object? sender, EventArgs e) => await MoveBlockAsync(sender, 1);
-
-    private async Task MoveBlockAsync(object? sender, int offset)
-    {
-        if (sender is Button { BindingContext: DynamicRecordBlockItem block } && !block.IsStandaloneGroup)
-        {
-            await _viewModel.MoveBlockAsync(block, offset);
-        }
-    }
-
     private async void OnAddStandaloneFieldClicked(object? sender, EventArgs e)
     {
         var fieldTypes = new Dictionary<string, FieldType>
@@ -245,13 +280,19 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             ["Document"] = FieldType.Document,
             ["Agenda / rendez-vous"] = FieldType.Meetings
         };
-        var selectedType = await DisplayActionSheetAsync("Type du champ autonome", "Annuler", null, fieldTypes.Keys.ToArray());
+        var selectedType = await DisplayActionSheetAsync("Quel type de champ ajouter ?", "Annuler", null, fieldTypes.Keys.ToArray());
         if (selectedType is null || !fieldTypes.TryGetValue(selectedType, out var fieldType))
             return;
 
-        var label = await DisplayPromptAsync("Libellé du champ", "Libellé facultatif", "Ajouter", "Annuler");
-        if (label is not null)
-            await _viewModel.AddStandaloneFieldAsync(fieldType, label);
+        var label = await DisplayPromptAsync(
+            "Nom du champ",
+            "Ce nom sera affiché sur la fiche",
+            "Ajouter",
+            "Annuler");
+        if (string.IsNullOrWhiteSpace(label))
+            return;
+
+        await _viewModel.AddStandaloneFieldAsync(fieldType, label.Trim());
     }
 
     private async void OnAddFieldClicked(object? sender, EventArgs e)
@@ -291,6 +332,32 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
+    private async void OnBlockNameUnfocused(object? sender, FocusEventArgs e)
+    {
+        if (sender is not Entry { BindingContext: DynamicRecordBlockItem }) return;
+        try
+        {
+            await _viewModel.SaveStructureAsync();
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Modification non sauvegardée", exception.Message, "OK");
+        }
+    }
+
+    private async void OnFieldNameUnfocused(object? sender, FocusEventArgs e)
+    {
+        if (sender is not Entry { BindingContext: DynamicRecordFieldItem }) return;
+        try
+        {
+            await _viewModel.SaveStructureAsync();
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Modification non sauvegardée", exception.Message, "OK");
+        }
+    }
+
     private async void OnFieldOptionsUnfocused(object? sender, FocusEventArgs e)
     {
         if (sender is not Entry { BindingContext: DynamicRecordFieldItem field }) return;
@@ -321,23 +388,112 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             await _viewModel.DeleteFieldAsync(block, field);
     }
 
-    private async void OnMoveFieldUpClicked(object? sender, EventArgs e) => await MoveFieldAsync(sender, -1);
-
-    private async void OnMoveFieldDownClicked(object? sender, EventArgs e) => await MoveFieldAsync(sender, 1);
-
-    private async Task MoveFieldAsync(object? sender, int offset)
+    private void OnBlockDragStarting(object? sender, DragStartingEventArgs e)
     {
-        if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
+        if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
+        if (sender is DragGestureRecognizer { BindingContext: DynamicRecordBlockItem block } && !block.IsStandaloneGroup)
+            e.Data.Properties["client-block-id"] = block.BlockDefinitionId.ToString();
+    }
+
+    private async void OnBlockDrop(object? sender, DropEventArgs e)
+    {
+        if (!_viewModel.IsStructureEditing) return;
+        if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordBlockItem target } ||
+            !TryGetGuid(e, "client-block-id", out var sourceId)) return;
+
+        var source = _viewModel.EditableDynamicBlocks
+            .FirstOrDefault(block => !block.IsStandaloneGroup && block.BlockDefinitionId == sourceId);
+        if (source is null || source == target) return;
+
+        try
         {
+            if (target.IsStandaloneGroup)
+            {
+                var targetField = target.Fields.FirstOrDefault();
+                if (targetField is null) return;
+                await _viewModel.MovePageItemOnSelectedPageAsync(
+                    "Block", source.BlockDefinitionId, "Field", targetField.Id);
+            }
+            else
+            {
+                await _viewModel.MoveBlockOnSelectedPageAsync(source.BlockDefinitionId, target.BlockDefinitionId);
+            }
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
+        }
+    }
+
+    private void OnFieldDragStarting(object? sender, DragStartingEventArgs e)
+    {
+        if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
+        if (sender is not DragGestureRecognizer { BindingContext: DynamicRecordFieldItem field }) return;
+        var block = _viewModel.FindBlock(field);
+        if (block is null) return;
+
+        e.Data.Properties["client-field-id"] = field.Id.ToString();
+        e.Data.Properties["client-field-block-id"] = block.IsStandaloneGroup
+            ? Guid.Empty.ToString()
+            : block.BlockDefinitionId.ToString();
+    }
+
+    private async void OnFieldDrop(object? sender, DropEventArgs e)
+    {
+        if (!_viewModel.IsStructureEditing) return;
+        if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordFieldItem target } ||
+            !TryGetGuid(e, "client-field-id", out var sourceId) ||
+            !TryGetGuid(e, "client-field-block-id", out var sourceBlockId)) return;
+
+        var targetBlock = _viewModel.FindBlock(target);
+        if (targetBlock is null) return;
+
+        var source = _viewModel.EditableDynamicBlocks
+            .SelectMany(block => block.Fields)
+            .FirstOrDefault(field => field.Id == sourceId);
+        var sourceBlock = source is null ? null : _viewModel.FindBlock(source);
+        if (source is null || source == target || sourceBlock is null) return;
+
+        if (sourceBlock.IsStandaloneGroup)
+        {
+            var targetType = targetBlock.IsStandaloneGroup ? "Field" : "Block";
+            var targetId = targetBlock.IsStandaloneGroup ? target.Id : targetBlock.BlockDefinitionId;
+            try
+            {
+                await _viewModel.MovePageItemOnSelectedPageAsync("Field", source.Id, targetType, targetId);
+            }
+            catch (Exception exception)
+            {
+                await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
+            }
             return;
         }
 
-        var block = _viewModel.FindBlock(field);
-        if (block is null) return;
-        if (block.IsStandaloneGroup)
-            await _viewModel.MoveStandaloneFieldAsync(field, offset);
-        else
-            await _viewModel.MoveFieldAsync(block, field, offset);
+        if (targetBlock.IsStandaloneGroup)
+            return;
+
+        if (sourceBlock.BlockDefinitionId != sourceBlockId ||
+            sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId) return;
+
+        var fields = sourceBlock.Fields.ToList();
+        var from = fields.IndexOf(source);
+        var to = fields.IndexOf(target);
+        if (from < 0 || to < 0) return;
+        var direction = from < to ? 1 : -1;
+        while (from != to)
+        {
+            await _viewModel.MoveFieldAsync(sourceBlock, source, direction);
+            fields = _viewModel.FindBlock(source)?.Fields.ToList() ?? new List<DynamicRecordFieldItem>();
+            from = fields.IndexOf(source);
+            if (from < 0) return;
+        }
+    }
+
+    private static bool TryGetGuid(DropEventArgs e, string key, out Guid value)
+    {
+        value = Guid.Empty;
+        return e.Data.Properties.TryGetValue(key, out var raw) &&
+               Guid.TryParse(raw?.ToString(), out value);
     }
 
     private async void OnCallDynamicFieldClicked(object? sender, EventArgs e)
@@ -456,6 +612,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
             else
             {
+                await _viewModel.FlushAutoSaveAsync();
                 await _viewModel.SaveStructureAsync();
                 if (!await _viewModel.SaveDynamicAsync())
                 {
@@ -472,14 +629,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
             await App.Services.GetRequiredService<Services.IAutomaticBackupService>().SaveAfterChangeAsync();
 
-            if (isNewClient)
-            {
-                await DisplayAlertAsync(
-                    "Sauvegarde recommandée",
-                    "Une sauvegarde de vos clients a été créée. Utilisez l’action « Sauvegarder » et placez ce fichier sur un drive si possible pour ne pas le perdre.",
-                    "Compris");
-            }
-
             await Shell.Current.GoToAsync(isNewClient ? $"../ClientDetailsPage?id={_viewModel.ClientId}" : "..");
         }
         catch (Exception exception)
@@ -490,13 +639,23 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnCancelClicked(object? sender, EventArgs e)
     {
-        if (_viewModel.IsStructureEditing && !await DisplayAlertAsync(
-                "Quitter l’édition de structure",
-                "Les changements de blocs et de champs sont appliqués au fur et à mesure. Les valeurs non enregistrées seront abandonnées. Continuer ?",
-                "Quitter",
+        if (_viewModel.IsNewClient && !await DisplayAlertAsync(
+                "Abandonner la fiche",
+                "Cette nouvelle fiche n’a pas encore été créée. Les informations saisies seront perdues. Continuer ?",
+                "Abandonner",
                 "Rester"))
         {
             return;
+        }
+
+        try
+        {
+            await _viewModel.FlushAutoSaveAsync();
+        }
+        catch (Exception exception)
+        {
+            if (!await DisplayAlertAsync("Modifications non sauvegardées", exception.Message, "Quitter quand même", "Rester"))
+                return;
         }
 
         _viewModel.CancelDraft();

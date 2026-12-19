@@ -21,6 +21,8 @@ public sealed class TemplateEditorViewModel(
 
     public ObservableCollection<TemplateFieldEditorItem> StandaloneFields { get; } = [];
 
+    public ObservableCollection<TemplatePageEditorItem> PageItems { get; } = [];
+
     public Guid SelectedPageId { get; private set; }
 
     public Guid TemplateId { get; private set; }
@@ -63,8 +65,95 @@ public sealed class TemplateEditorViewModel(
         {
             Blocks.Add(new TemplateBlockEditorItem(block));
         }
+        RefreshPageItems();
         OnPropertyChanged(nameof(TemplateName));
         OnPropertyChanged(nameof(CanSaveAsTemplate));
+    }
+
+    public void SelectPage(Guid pageId)
+    {
+        if (Pages.All(page => page.Id != pageId) || SelectedPageId == pageId) return;
+        SelectedPageId = pageId;
+        OnPropertyChanged(nameof(SelectedPageId));
+        RefreshPageItems();
+    }
+
+    private void RefreshPageItems()
+    {
+        PageItems.Clear();
+        var page = Pages.FirstOrDefault(item => item.Id == SelectedPageId);
+        if (page is null) return;
+
+        foreach (var item in page.Items.OrderBy(item => item.DisplayOrder))
+        {
+            if (string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) && item.BlockId is Guid blockId)
+            {
+                var block = Blocks.FirstOrDefault(candidate => candidate.Id == blockId);
+                if (block is not null) PageItems.Add(TemplatePageEditorItem.ForBlock(block));
+            }
+            else if (string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) && item.FieldId is Guid fieldId)
+            {
+                var field = StandaloneFields.FirstOrDefault(candidate => candidate.Id == fieldId);
+                if (field is not null) PageItems.Add(TemplatePageEditorItem.ForField(field));
+            }
+        }
+    }
+
+    private async Task ReloadPageLayoutAsync(CancellationToken cancellationToken = default)
+    {
+        var template = await _formService.GetTemplateAsync(TemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("Le modèle demandé n’existe plus.");
+        Pages.Clear();
+        foreach (var page in template.Pages.OrderBy(page => page.DisplayOrder)) Pages.Add(page);
+        if (Pages.All(page => page.Id != SelectedPageId))
+            SelectedPageId = Pages.FirstOrDefault()?.Id ?? Guid.Empty;
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(SelectedPageId));
+        RefreshPageItems();
+    }
+
+    public async Task MovePageItemAsync(TemplatePageEditorItem item, int targetIndex, CancellationToken cancellationToken = default)
+    {
+        var sourceIndex = PageItems.IndexOf(item);
+        if (sourceIndex < 0 || PageItems.Count == 0) return;
+        targetIndex = Math.Clamp(targetIndex, 0, PageItems.Count - 1);
+        if (sourceIndex == targetIndex) return;
+
+        var reordered = PageItems.ToList();
+        reordered.RemoveAt(sourceIndex);
+        reordered.Insert(targetIndex, item);
+        var pages = Pages.Select(page => page.Id == SelectedPageId
+            ? page with { Items = reordered.Select((entry, index) => entry.ToPageItem(index)).ToArray() }
+            : page).ToArray();
+        await _formService.UpdatePageLayoutAsync(TemplateId, pages, cancellationToken);
+        Pages.Clear();
+        foreach (var page in pages) Pages.Add(page);
+        PageItems.Move(sourceIndex, targetIndex);
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
+
+    private async Task PlaceBlockOnSelectedPageAsync(Guid blockId, CancellationToken cancellationToken)
+    {
+        if (SelectedPageId == Guid.Empty)
+            throw new InvalidOperationException("Le modèle ne contient aucune page.");
+
+        var pages = Pages.Select(page =>
+        {
+            var retainedItems = page.Items
+                .Where(item => !(string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) && item.BlockId == blockId))
+                .ToList();
+            if (page.Id == SelectedPageId)
+                retainedItems.Add(new DynamicFormTemplatePageItem("Block", blockId, null, retainedItems.Count));
+            return page with
+            {
+                Items = retainedItems.Select((item, index) => item with { DisplayOrder = index }).ToArray()
+            };
+        }).ToArray();
+
+        await _formService.UpdatePageLayoutAsync(TemplateId, pages, cancellationToken);
+        Pages.Clear();
+        foreach (var page in pages) Pages.Add(page);
+        RefreshPageItems();
     }
 
     public async Task AddBlockAsync(string name, CancellationToken cancellationToken = default)
@@ -72,6 +161,8 @@ public sealed class TemplateEditorViewModel(
         var block = await _formService.AddBlockAsync(TemplateId, string.IsNullOrWhiteSpace(name) ? "Nouveau bloc" : name, cancellationToken);
         Blocks.Add(new TemplateBlockEditorItem(new BlockDefinitionModel { Block = block }));
         RefreshBlockOrders();
+        await PlaceBlockOnSelectedPageAsync(block.Id, cancellationToken);
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
     public Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(CancellationToken cancellationToken = default) =>
@@ -82,6 +173,7 @@ public sealed class TemplateEditorViewModel(
         var model = await _formService.AddBlockFromTemplateAsync(TemplateId, blockTemplateId, cancellationToken);
         Blocks.Add(new TemplateBlockEditorItem(model));
         RefreshBlockOrders();
+        await PlaceBlockOnSelectedPageAsync(model.Block.Id, cancellationToken);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
@@ -99,16 +191,18 @@ public sealed class TemplateEditorViewModel(
     {
         if (SelectedPageId == Guid.Empty)
             throw new InvalidOperationException("Le modèle ne contient aucune page.");
+        if (string.IsNullOrWhiteSpace(label))
+            throw new ArgumentException("Le nom du champ est obligatoire.", nameof(label));
+
         var field = await _formService.AddStandaloneFieldAsync(
-            TemplateId, SelectedPageId,
-            string.IsNullOrWhiteSpace(label) ? GetDefaultLabel(fieldType) : label,
-            fieldType, cancellationToken);
+            TemplateId, SelectedPageId, label.Trim(), fieldType, cancellationToken);
         if (fieldType == FieldType.Dropdown)
         {
             field.OptionsJson = JsonSerializer.Serialize(new[] { "Option 1", "Option 2" });
             await _formService.UpdateFieldAsync(field, cancellationToken);
         }
         StandaloneFields.Add(new TemplateFieldEditorItem(field));
+        await ReloadPageLayoutAsync(cancellationToken);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
@@ -191,6 +285,7 @@ public sealed class TemplateEditorViewModel(
         await _formService.DeleteBlockAsync(block.Id, cancellationToken);
         Blocks.Remove(block);
         RefreshBlockOrders();
+        await ReloadPageLayoutAsync(cancellationToken);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
@@ -198,7 +293,15 @@ public sealed class TemplateEditorViewModel(
     {
         await _formService.DeleteFieldAsync(field.Id, cancellationToken);
         StandaloneFields.Remove(field);
+        await ReloadPageLayoutAsync(cancellationToken);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
+
+    public async Task MoveStandaloneFieldAsync(TemplateFieldEditorItem field, int targetIndex, CancellationToken cancellationToken = default)
+    {
+        var pageItem = PageItems.FirstOrDefault(item => item.Field == field);
+        if (pageItem is not null)
+            await MovePageItemAsync(pageItem, targetIndex, cancellationToken);
     }
 
     public async Task DeleteFieldAsync(TemplateFieldEditorItem field, TemplateBlockEditorItem block, CancellationToken cancellationToken = default)
@@ -211,6 +314,12 @@ public sealed class TemplateEditorViewModel(
 
     public async Task MoveBlockAsync(TemplateBlockEditorItem block, int offset, CancellationToken cancellationToken = default)
     {
+        var pageItem = PageItems.FirstOrDefault(item => item.Block == block);
+        if (pageItem is not null)
+        {
+            await MovePageItemAsync(pageItem, PageItems.IndexOf(pageItem) + offset, cancellationToken);
+            return;
+        }
         await _formService.MoveBlockAsync(TemplateId, block.Id, offset, cancellationToken);
         var index = Blocks.IndexOf(block);
         var target = Math.Clamp(index + offset, 0, Blocks.Count - 1);
@@ -310,11 +419,31 @@ public sealed class TemplateFieldEditorItem : ObservableObject
             if (SetProperty(Model.FieldType, value, Model, (item, type) => item.FieldType = type))
             {
                 OnPropertyChanged(nameof(IsDropdown));
+                OnPropertyChanged(nameof(FieldTypeLabel));
             }
         }
     }
 
     public bool IsDropdown => FieldType == FieldType.Dropdown;
+
+    public string FieldTypeLabel => FieldType switch
+    {
+        FieldType.ShortText => "Texte court",
+        FieldType.LongText => "Texte long",
+        FieldType.Number => "Nombre",
+        FieldType.Date => "Date",
+        FieldType.Phone => "Téléphone",
+        FieldType.Address => "Adresse",
+        FieldType.GeoPoint => "Coordonnées GPS",
+        FieldType.Email => "Email",
+        FieldType.Url => "Lien web",
+        FieldType.Checkbox => "Case à cocher",
+        FieldType.Dropdown => "Liste déroulante",
+        FieldType.Comment => "Commentaire",
+        FieldType.Document => "Document",
+        FieldType.Meetings => "Rendez-vous",
+        _ => "Champ"
+    };
 
     public string OptionsText
     {
@@ -327,4 +456,39 @@ public sealed class TemplateFieldEditorItem : ObservableObject
         get => Model.DisplayOrder;
         set => SetProperty(Model.DisplayOrder, value, Model, (item, order) => item.DisplayOrder = order);
     }
+}
+
+
+public sealed class TemplatePageEditorItem
+{
+    private TemplatePageEditorItem(TemplateBlockEditorItem? block, TemplateFieldEditorItem? field)
+    {
+        Block = block;
+        Field = field;
+    }
+
+    public TemplateBlockEditorItem? Block { get; }
+    public TemplateFieldEditorItem? Field { get; }
+    public bool IsBlock => Block is not null;
+    public bool IsStandaloneField => Field is not null;
+    public string Title => Block?.Name ?? Field?.Label ?? string.Empty;
+
+    public static TemplatePageEditorItem ForBlock(TemplateBlockEditorItem block) => new(block, null);
+    public static TemplatePageEditorItem ForField(TemplateFieldEditorItem field) => new(null, field);
+
+    public DynamicFormTemplatePageItem ToPageItem(int displayOrder) => IsBlock
+        ? new DynamicFormTemplatePageItem("Block", Block!.Id, null, displayOrder)
+        : new DynamicFormTemplatePageItem("Field", null, Field!.Id, displayOrder);
+}
+
+
+public sealed class TemplatePageItemTemplateSelector : DataTemplateSelector
+{
+    public DataTemplate? BlockTemplate { get; set; }
+    public DataTemplate? StandaloneFieldTemplate { get; set; }
+
+    protected override DataTemplate OnSelectTemplate(object item, BindableObject container) =>
+        item is TemplatePageEditorItem { IsBlock: true }
+            ? BlockTemplate ?? throw new InvalidOperationException("Le modèle d'affichage des blocs n'est pas configuré.")
+            : StandaloneFieldTemplate ?? throw new InvalidOperationException("Le modèle d'affichage des champs n'est pas configuré.");
 }
