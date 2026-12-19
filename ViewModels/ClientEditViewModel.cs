@@ -122,6 +122,17 @@ public partial class ClientEditViewModel(
         }
     }
 
+    public IReadOnlyList<FieldPaletteItem> FieldPaletteItems { get; } =
+    [
+        new("Texte court", FieldType.ShortText), new("Texte long", FieldType.LongText),
+        new("Nombre", FieldType.Number), new("Date", FieldType.Date),
+        new("Téléphone", FieldType.Phone), new("Adresse", FieldType.Address),
+        new("GPS", FieldType.GeoPoint), new("E-mail", FieldType.Email),
+        new("URL", FieldType.Url), new("Case à cocher", FieldType.Checkbox),
+        new("Liste", FieldType.Dropdown), new("Commentaire", FieldType.Comment),
+        new("Document", FieldType.Document), new("Rendez-vous", FieldType.Meetings)
+    ];
+
     public IReadOnlyList<DynamicFormTemplatePage> Pages => _dynamicRecordViewModel.Pages;
 
     public Guid SelectedPageId => _dynamicRecordViewModel.SelectedPageId;
@@ -1088,3 +1099,5 @@ public partial class ClientEditViewModel(
         return false;
     }
 }
+
+public sealed record FieldPaletteItem(string Label, FieldType Type);
