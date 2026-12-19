@@ -128,16 +128,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         catch (Exception exception) { await DisplayAlertAsync("Suppression impossible", exception.Message, "OK"); }
     }
 
-        await _viewModel.MovePageAsync(_viewModel.SelectedPageId, 1);
-
     private async void OnAddStructureItemClicked(object? sender, EventArgs e)
     {
         var action = await DisplayActionSheetAsync("Ajouter à la fiche", "Annuler", null, "Ajouter une page", "Ajouter un bloc", "Ajouter un champ indépendant");
         switch (action)
         {
-            case "Ajouter une page": await OnAddPageClicked(sender, e); break;
-            case "Ajouter un bloc": await OnAddBlockClicked(sender, e); break;
-            case "Ajouter un champ indépendant": await OnAddStandaloneFieldClicked(sender, e); break;
+            case "Ajouter une page": OnAddPageClicked(sender, e); break;
+            case "Ajouter un bloc": OnAddBlockClicked(sender, e); break;
+            case "Ajouter un champ indépendant": OnAddStandaloneFieldClicked(sender, e); break;
         }
     }
 
