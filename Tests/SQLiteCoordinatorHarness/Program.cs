@@ -105,7 +105,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("92_CONTACT_TEMPLATE_AND_PROVISIONING_REJECT_NON_CLIENT_RECORD", TestContactTemplateRepairRejectsNonClientRecordAsync),
     ("93_DYNAMIC_RECORDS_ARE_SCOPED_BY_ENTITY_TYPE", TestDynamicRecordsAreScopedByEntityTypeAsync),
     ("94_DYNAMIC_RECORDS_REJECT_TEMPLATE_ENTITY_TYPE_MISMATCH", TestDynamicRecordsRejectTemplateEntityTypeMismatchAsync),
-    ("95_STANDALONE_FIELDS_PERSIST_CLONE_AND_DELETE", TestStandaloneFieldsPersistCloneAndDeleteAsync)
+    ("95_STANDALONE_FIELDS_PERSIST_CLONE_AND_DELETE", TestStandaloneFieldsPersistCloneAndDeleteAsync),
+    ("96_CLIENT_PAGE_LAYOUT_REORDERS_BLOCKS_AND_STANDALONE_FIELDS", TestClientPageLayoutReordersMixedItemsAsync)
 };
 
 var failed = 0;
@@ -1689,6 +1690,36 @@ static async Task TestDraftTemplateSwitchAndCancelNoWritesAsync()
         "L'annulation d'un brouillon doit laisser les données persistantes intactes.");
 }
 
+static async Task TestClientPageLayoutReordersMixedItemsAsync()
+{
+    var formService = new DynamicFormServiceStub();
+    var recordViewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+        formService, new DynamicFieldValueSerializer(), new MapProviderStub(), new AutomaticBackupStub());
+    var viewModel = new UltimateManager.ViewModels.ClientEditViewModel(
+        new ClientServiceStub(), new MapProviderStub(), formService, formService, recordViewModel);
+    var template = CreateDraftTemplate("Disposition", ("Information", FieldType.ShortText));
+    var firstBlockId = template.Blocks[0].Block.Id;
+    var secondBlock = new BlockDefinition { Id = Guid.NewGuid(), Name = "Deuxième bloc", DisplayOrder = 1 };
+    template.Blocks.Add(new BlockDefinitionModel { Block = secondBlock, Fields = [] });
+    var standaloneField = new FieldDefinition
+    {
+        Id = Guid.NewGuid(), BlockDefinitionId = Guid.Empty, Label = "Champ indépendant",
+        FieldType = FieldType.ShortText, DisplayOrder = 0
+    };
+    template.StandaloneFields.Add(standaloneField);
+    await recordViewModel.LoadDraftAsync(template);
+    viewModel.Load(null);
+    await viewModel.MovePageItemOnSelectedPageAsync("Block", firstBlockId, "Field", standaloneField.Id);
+    var items = viewModel.Pages.Single().Items.OrderBy(item => item.DisplayOrder).ToList();
+    Assert(items.Select(item => item.BlockId ?? item.FieldId).SequenceEqual(
+        new Guid?[] { secondBlock.Id, standaloneField.Id, firstBlockId }),
+        "Le bloc doit être déplacé après le champ indépendant dans l'ordre de la page.");
+    await viewModel.MovePageItemOnSelectedPageAsync("Field", standaloneField.Id, "Block", secondBlock.Id);
+    items = viewModel.Pages.Single().Items.OrderBy(item => item.DisplayOrder).ToList();
+    Assert(items.Select(item => item.BlockId ?? item.FieldId).SequenceEqual(
+        new Guid?[] { standaloneField.Id, secondBlock.Id, firstBlockId }),
+        "Le champ indépendant doit pouvoir être déplacé avant un bloc.");
+}
 static async Task TestClientEditSaveCreatesDraftOnceAsync()
 {
     var formService = new DynamicFormServiceStub();
