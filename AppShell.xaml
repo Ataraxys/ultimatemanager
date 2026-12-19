@@ -8,13 +8,7 @@
     FlyoutBackgroundColor="{DynamicResource Surface}"
     Title="UltimateManager">
 
-    <FlyoutItem x:Name="HomeItem" Title="Accueil" Route="Home">
-        <Tab>
-            <ShellContent x:Name="HomeContent" Title="Accueil" Route="HomePage" />
-        </Tab>
-    </FlyoutItem>
-
-    <FlyoutItem x:Name="ContactsItem" Title="Contacts" Route="Contacts">
+<FlyoutItem x:Name="ContactsItem" Title="Contacts" Route="Contacts">
         <Tab>
             <ShellContent x:Name="ContactsContent" Title="Contacts" Route="ClientsPage" />
         </Tab>
@@ -30,7 +24,7 @@
         <Grid
             BackgroundColor="{DynamicResource Surface}"
             Padding="24,32"
-            RowDefinitions="Auto,Auto,Auto,Auto,Auto,*">
+            RowDefinitions="Auto,Auto,Auto,Auto,*">
 
             <VerticalStackLayout Spacing="6">
                 <Label Text="ULTIMATEMANAGER"
@@ -52,19 +46,7 @@
                      Margin="0,24,0,20"
                      BackgroundColor="{DynamicResource Border}" />
 
-            <Button Grid.Row="2"
-                    Text="Accueil"
-                    Clicked="OnHomeSelected"
-                    HorizontalOptions="Fill"
-                    BackgroundColor="{DynamicResource AccentSoft}"
-                    TextColor="{DynamicResource Accent}"
-                    FontFamily="OpenSansSemibold"
-                    FontSize="16"
-                    CornerRadius="12"
-                    Padding="18,14"
-                    MinimumHeightRequest="56" />
-
-            <Button Grid.Row="3"
+<Button Grid.Row="2"
                     Text="Contacts"
                     Clicked="OnContactsSelected"
                     HorizontalOptions="Fill"
@@ -76,7 +58,7 @@
                     Padding="18,14"
                     MinimumHeightRequest="56" />
 
-            <Button Grid.Row="4"
+            <Button Grid.Row="3"
                     Text="Agenda"
                     Clicked="OnAgendaSelected"
                     HorizontalOptions="Fill"
@@ -88,7 +70,7 @@
                     Padding="18,14"
                     MinimumHeightRequest="56" />
 
-            <Label Grid.Row="5"
+            <Label Grid.Row="4"
                    Text="UltimateManager"
                    FontSize="11"
                    TextColor="{DynamicResource TextSecondary}"
