@@ -976,7 +976,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         ResetTailDropZoneVisual();
         var dragText = await e.Data.GetTextAsync();
         if (!_viewModel.IsStructureEditing) { EndReorderDrag(); return; }
-        if (sender is not BindableObject { BindingContext: DynamicRecordBlockItem target }) { EndReorderDrag(); return; }
+        if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem target)
+        {
+            EndReorderDrag();
+            return;
+        }
 
         var insertAfter = ResolveDropInsertAfter(sender, e);
 
@@ -992,67 +996,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
             }
 
-            if (TryGetGuid(e, dragText, "client-field-id", out var droppedFieldId) &&
-                TryGetGuid(e, dragText, "client-field-block-id", out var droppedFieldBlockId))
-            {
-                e.Handled = true;
-                var droppedField = _viewModel.EditableDynamicBlocks
-                    .SelectMany(block => block.Fields)
-                    .FirstOrDefault(field => field.Id == droppedFieldId);
-                var droppedSourceBlock = droppedField is null ? null : _viewModel.FindBlock(droppedField);
-                if (droppedField is null || droppedSourceBlock is null ||
-                    droppedSourceBlock.BlockDefinitionId != droppedFieldBlockId)
-                    return;
-
-                if (droppedSourceBlock.IsStandaloneGroup)
-                {
-                    if (target.IsStandaloneGroup &&
-                        target.Fields.FirstOrDefault()?.Id == droppedField.Id)
-                        return;
-
-                    var targetType = target.IsStandaloneGroup ? "Field" : "Block";
-                    var targetId = target.IsStandaloneGroup
-                        ? target.Fields.FirstOrDefault()?.Id ?? Guid.Empty
-                        : target.BlockDefinitionId;
-                    await _viewModel.MovePageItemOnSelectedPageAsync(
-                        "Field", droppedField.Id, targetType, targetId, placeAfter: insertAfter);
-                    return;
-                }
-
-                if (!target.IsStandaloneGroup)
-                {
-                    if (droppedSourceBlock != target)
-                    {
-                        var targetIndex = insertAfter ? target.Fields.Count : 0;
-                        await _viewModel.MoveFieldToBlockAsync(
-                            droppedSourceBlock,
-                            target,
-                            droppedField,
-                            targetIndex);
-                    }
-                    else
-                    {
-                        var currentIndex = target.Fields.IndexOf(droppedField);
-                        if (currentIndex < 0)
-                            return;
-
-                        var direction = insertAfter ? 1 : -1;
-                        while (currentIndex >= 0 && currentIndex < target.Fields.Count)
-                        {
-                            var reachedBoundary = insertAfter
-                                ? currentIndex >= target.Fields.Count - 1
-                                : currentIndex == 0;
-                            if (reachedBoundary)
-                                break;
-
-                            await _viewModel.MoveFieldAsync(target, droppedField, direction);
-                            currentIndex = target.Fields.IndexOf(droppedField);
-                        }
-                    }
-                }
-
+            // Fields cannot be dropped on block targets.
+            if (TryGetGuid(e, dragText, "client-field-id", out _))
                 return;
-            }
 
             if (!TryGetGuid(e, dragText, "client-block-id", out var sourceId))
                 return;
@@ -1064,15 +1010,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
 
             if (target.IsStandaloneGroup)
-            {
-                var targetField = target.Fields.FirstOrDefault();
-                if (targetField is null)
-                    return;
-
-                await _viewModel.MovePageItemOnSelectedPageAsync(
-                    "Block", source.BlockDefinitionId, "Field", targetField.Id, placeAfter: insertAfter);
                 return;
-            }
 
             await _viewModel.MoveBlockOnSelectedPageAsync(
                 source.BlockDefinitionId,
@@ -1121,7 +1059,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         ResetTailDropZoneVisual();
         var dragText = await e.Data.GetTextAsync();
         if (!_viewModel.IsStructureEditing) { EndReorderDrag(); return; }
-        if (sender is not BindableObject { BindingContext: DynamicRecordFieldItem target }) { EndReorderDrag(); return; }
+        if (GetDropTargetBindingContext(sender) is not DynamicRecordFieldItem target)
+        {
+            EndReorderDrag();
+            return;
+        }
 
         var targetBlock = _viewModel.FindBlock(target);
         if (targetBlock is null) { EndReorderDrag(); return; }
@@ -1153,38 +1095,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             if (source is null || source == target || sourceBlock is null)
                 return;
 
-            if (sourceBlock.IsStandaloneGroup)
-            {
-                var targetType = targetBlock.IsStandaloneGroup ? "Field" : "Block";
-                var targetId = targetBlock.IsStandaloneGroup ? target.Id : targetBlock.BlockDefinitionId;
-                await _viewModel.MovePageItemOnSelectedPageAsync(
-                    "Field",
-                    source.Id,
-                    targetType,
-                    targetId,
-                    placeAfter: insertAfter);
+            // Fields can only be reordered with fields in the same parent block.
+            if (sourceBlock.IsStandaloneGroup || targetBlock.IsStandaloneGroup ||
+                sourceBlock.BlockDefinitionId != sourceBlockId ||
+                sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId)
                 return;
-            }
-
-            if (targetBlock.IsStandaloneGroup || sourceBlock.BlockDefinitionId != sourceBlockId)
-                return;
-
-            if (sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId)
-            {
-                var targetIndex = targetBlock.Fields.IndexOf(target);
-                if (targetIndex < 0)
-                    return;
-
-                if (insertAfter)
-                    targetIndex++;
-
-                await _viewModel.MoveFieldToBlockAsync(
-                    sourceBlock,
-                    targetBlock,
-                    source,
-                    targetIndex);
-                return;
-            }
 
             var fields = sourceBlock.Fields.ToList();
             var from = fields.IndexOf(source);
@@ -1415,6 +1330,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         {
             VisualElement visual => visual,
             GestureRecognizer recognizer when recognizer.Parent is VisualElement parent => parent,
+            _ => null
+        };
+
+    private static object? GetDropTargetBindingContext(object? sender) =>
+        sender switch
+        {
+            BindableObject bindable => bindable.BindingContext,
+            GestureRecognizer recognizer when recognizer.Parent is BindableObject parent => parent.BindingContext,
             _ => null
         };
 
