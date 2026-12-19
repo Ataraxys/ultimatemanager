@@ -19,6 +19,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private bool _isReorderDragActive;
     private bool _isBlockDragActive;
     private bool _isFieldDragActive;
+    private Guid _draggedFieldParentBlockId;
     private Thickness? _activeDropTargetOriginalMargin;
 
     public bool IsReorderDragActive
@@ -1071,6 +1072,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         var parentBlockId = block.IsStandaloneGroup ? Guid.Empty : block.BlockDefinitionId;
+        _draggedFieldParentBlockId = parentBlockId;
         e.Data.Text = $"UltimateManager|field|{field.Id}|{parentBlockId}";
         e.Data.Properties["client-field-id"] = field.Id.ToString();
         e.Data.Properties["client-field-block-id"] = parentBlockId.ToString();
@@ -1221,6 +1223,34 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         {
             e.AcceptedOperation = DataPackageOperation.None;
             return;
+        }
+
+        var targetContext = GetDropTargetBindingContext(sender);
+        if (IsBlockDragActive && targetContext is not DynamicRecordBlockItem)
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            return;
+        }
+
+        if (IsFieldDragActive)
+        {
+            if (targetContext is not DynamicRecordFieldItem targetField)
+            {
+                e.AcceptedOperation = DataPackageOperation.None;
+                return;
+            }
+
+            var targetBlock = _viewModel.FindBlock(targetField);
+            var sameInsertionLevel = targetBlock is not null &&
+                (_draggedFieldParentBlockId == Guid.Empty
+                    ? targetBlock.IsStandaloneGroup
+                    : !targetBlock.IsStandaloneGroup &&
+                      targetBlock.BlockDefinitionId == _draggedFieldParentBlockId);
+            if (!sameInsertionLevel)
+            {
+                e.AcceptedOperation = DataPackageOperation.None;
+                return;
+            }
         }
 
         // MAUI exposes Copy/Link/None; the app performs the structural move itself on drop.
@@ -1435,6 +1465,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         IsReorderDragActive = false;
         IsBlockDragActive = false;
         IsFieldDragActive = false;
+        _draggedFieldParentBlockId = Guid.Empty;
     }
 
     private async void OnCallDynamicFieldClicked(object? sender, EventArgs e)
