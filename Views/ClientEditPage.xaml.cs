@@ -986,6 +986,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         BeginReorderDrag("block");
+        foreach (var item in _viewModel.EditableDynamicBlocks)
+        {
+            item.IsReorderTarget = !ReferenceEquals(item, block);
+            foreach (var field in item.Fields)
+                field.IsReorderTarget = false;
+        }
         e.Data.Text = $"UltimateManager|block|{block.BlockDefinitionId}";
         e.Data.Properties["client-block-id"] = block.BlockDefinitionId.ToString();
     }
@@ -1107,12 +1113,27 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         {
             // Standalone fields participate in page-level ordering, exactly like blocks.
             BeginReorderDrag("block");
+            foreach (var item in _viewModel.EditableDynamicBlocks)
+            {
+                item.IsReorderTarget = !ReferenceEquals(item, block);
+                foreach (var itemField in item.Fields)
+                    itemField.IsReorderTarget = false;
+            }
             e.Data.Text = $"UltimateManager|field|{field.Id}|{Guid.Empty}";
             e.Data.Properties["client-field-id"] = field.Id.ToString();
             e.Data.Properties["client-field-block-id"] = Guid.Empty.ToString();
             return;
         }
 
+        BeginReorderDrag("field");
+        foreach (var item in _viewModel.EditableDynamicBlocks)
+        {
+            item.IsReorderTarget = false;
+            foreach (var itemField in item.Fields)
+                itemField.IsReorderTarget = !item.IsStandaloneGroup &&
+                    item.BlockDefinitionId == parentBlockId &&
+                    !ReferenceEquals(itemField, field);
+        }
         e.Data.Text = $"UltimateManager|field|{field.Id}|{parentBlockId}";
         e.Data.Properties["client-field-id"] = field.Id.ToString();
         e.Data.Properties["client-field-block-id"] = parentBlockId.ToString();
@@ -1283,7 +1304,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         var targetContext = GetDropTargetBindingContext(sender);
-        if (IsBlockDragActive && targetContext is not DynamicRecordBlockItem)
+        if (IsBlockDragActive &&
+            (targetContext is not DynamicRecordBlockItem targetBlock || !targetBlock.IsReorderTarget))
         {
             e.AcceptedOperation = DataPackageOperation.None;
             return;
@@ -1291,7 +1313,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         if (IsFieldDragActive)
         {
-            if (targetContext is not DynamicRecordFieldItem targetField)
+            if (targetContext is not DynamicRecordFieldItem targetField || !targetField.IsReorderTarget)
             {
                 e.AcceptedOperation = DataPackageOperation.None;
                 return;
@@ -1577,6 +1599,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         ResetDropTargetVisual();
         ResetTailDropZoneVisual();
+        foreach (var item in _viewModel.EditableDynamicBlocks)
+        {
+            item.IsReorderTarget = false;
+            foreach (var field in item.Fields)
+                field.IsReorderTarget = false;
+        }
         IsReorderDragActive = false;
         IsBlockDragActive = false;
         IsFieldDragActive = false;
