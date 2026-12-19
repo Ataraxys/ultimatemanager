@@ -4,11 +4,15 @@
  x:Class="UltimateManager.Views.ClientsPage" x:DataType="viewModels:ClientsViewModel" Title="Contacts"
  BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource OffBlack}}">
  <ContentPage.ToolbarItems><ToolbarItem Text="Outils" Clicked="OnToolsClicked" Order="Secondary" Priority="0"/></ContentPage.ToolbarItems>
- <Grid Padding="22,18,22,24" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="18">
+ <Grid Padding="22,18,22,24" RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="18">
   <VerticalStackLayout Spacing="6"><Label Text="ULTIMATEMANAGER" Style="{StaticResource Eyebrow}"/><Label Text="Vos contacts" Style="{StaticResource PageTitle}"/><Label Text="Toutes vos relations professionnelles, au même endroit." Style="{StaticResource MutedText}"/></VerticalStackLayout>
   <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="4"><SearchBar Placeholder="Rechercher un contact" Text="{Binding SearchText}" SearchCommand="{Binding SearchCommand}" CancelButtonColor="{StaticResource Primary}" BackgroundColor="Transparent"/></Border>
-  <Grid Grid.Row="2" ColumnDefinitions="*,Auto" VerticalOptions="Center"><Label Text="RÉPERTOIRE" Style="{StaticResource Eyebrow}" VerticalOptions="Center"/><Label Grid.Column="1" Text="{Binding Clients.Count, StringFormat='{0} contacts'}" Style="{StaticResource MutedText}" VerticalOptions="Center"/></Grid>
-  <Grid Grid.Row="3">
+  <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="10">
+   <Border Style="{StaticResource CardBorder}" Padding="8,2"><VerticalStackLayout Spacing="2"><Label Text="FILTRER PAR TAG" Style="{StaticResource Eyebrow}" FontSize="10"/><Picker ItemsSource="{Binding TagOptions}" SelectedItem="{Binding SelectedTag}" Title="Tous les tags" FontSize="13" /></VerticalStackLayout></Border>
+   <Border Grid.Column="1" Style="{StaticResource CardBorder}" Padding="8,2"><VerticalStackLayout Spacing="2"><Label Text="TRIER PAR" Style="{StaticResource Eyebrow}" FontSize="10"/><Picker ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSortOption}" FontSize="13" /></VerticalStackLayout></Border>
+  </Grid>
+  <Grid Grid.Row="3" ColumnDefinitions="*,Auto" VerticalOptions="Center"><Label Text="RÉPERTOIRE" Style="{StaticResource Eyebrow}" VerticalOptions="Center"/><Label Grid.Column="1" Text="{Binding FilteredCount, StringFormat='{0} contacts'}" Style="{StaticResource MutedText}" VerticalOptions="Center"/></Grid>
+  <Grid Grid.Row="4">
    <CollectionView ItemsSource="{Binding Clients}" SelectionMode="None" Margin="0,2,0,76">
     <CollectionView.EmptyView><VerticalStackLayout Spacing="10" HorizontalOptions="Center" VerticalOptions="Center">
      <Border WidthRequest="64" HeightRequest="64" BackgroundColor="{StaticResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 22" HorizontalOptions="Center"><Label Text="＋" FontSize="32" TextColor="{StaticResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/></Border>

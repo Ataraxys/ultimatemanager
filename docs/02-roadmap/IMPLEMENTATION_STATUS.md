@@ -223,3 +223,6 @@ Aucune ligne de ce tableau ne constitue une validation finale. Le statut doit ê
 - **Onglets de pages — contraste de sélection :** les onglets comparent maintenant leur identifiant à `SelectedPageId` et appliquent un fond/texte contrasté en thème clair et sombre. Statut : **Implémenté non vérifié** ; le comportement doit être contrôlé sur les deux thèmes et après changement de page.
 
 - **Correction CI — converters d'onglets :** le premier build Android du commit `441d629` a détecté une signature incorrecte de `IMultiValueConverter` (les valeurs doivent être reçues en `object[]`). Correction appliquée ; statut toujours **Implémenté non vérifié** jusqu'au nouveau build.
+
+
+- **Répertoire Contacts — filtre et tri :** ajout d'un filtre par tags disponibles dans le jeu de résultats, d'un tri par nom ou date de modification, et d'un compteur qui reflète la liste réellement affichée. La recherche existante reste déléguée au repository ; une temporisation de 250 ms évite les requêtes à chaque frappe. Statut : **Implémenté non vérifié** jusqu'au build Android et aux tests de parcours (tags multiples, aucun résultat, tri et recherche combinés).
