@@ -723,26 +723,35 @@ public partial class ClientEditViewModel(
         await SavePageLayoutAsync(pages, pages[targetIndex].Id, cancellationToken);
     }
 
-    public async Task MoveBlockOnSelectedPageAsync(
-        Guid sourceBlockId,
-        Guid targetBlockId,
+    public async Task MovePageItemOnSelectedPageAsync(
+        string sourceType,
+        Guid sourceId,
+        string targetType,
+        Guid targetId,
         CancellationToken cancellationToken = default)
     {
-        if (sourceBlockId == Guid.Empty || targetBlockId == Guid.Empty || sourceBlockId == targetBlockId)
+        if (sourceId == Guid.Empty || targetId == Guid.Empty ||
+            string.Equals(sourceType, targetType, StringComparison.OrdinalIgnoreCase) && sourceId == targetId)
             return;
+
+        static bool Matches(DynamicFormTemplatePageItem item, string type, Guid id) =>
+            string.Equals(item.Type, type, StringComparison.OrdinalIgnoreCase) &&
+            (string.Equals(type, "Block", StringComparison.OrdinalIgnoreCase)
+                ? item.BlockId == id
+                : string.Equals(type, "Field", StringComparison.OrdinalIgnoreCase) && item.FieldId == id);
 
         var pages = Pages.ToList();
         var pageIndex = pages.FindIndex(page =>
             page.Id == SelectedPageId &&
-            page.Items.Any(item => item.BlockId == sourceBlockId) &&
-            page.Items.Any(item => item.BlockId == targetBlockId));
+            page.Items.Any(item => Matches(item, sourceType, sourceId)) &&
+            page.Items.Any(item => Matches(item, targetType, targetId)));
         if (pageIndex < 0)
             return;
 
         var page = pages[pageIndex];
         var items = page.Items.OrderBy(item => item.DisplayOrder).ToList();
-        var sourceIndex = items.FindIndex(item => item.BlockId == sourceBlockId);
-        var targetIndex = items.FindIndex(item => item.BlockId == targetBlockId);
+        var sourceIndex = items.FindIndex(item => Matches(item, sourceType, sourceId));
+        var targetIndex = items.FindIndex(item => Matches(item, targetType, targetId));
         if (sourceIndex < 0 || targetIndex < 0 || sourceIndex == targetIndex)
             return;
 
@@ -757,6 +766,12 @@ public partial class ClientEditViewModel(
 
         await SavePageLayoutAsync(pages, SelectedPageId, cancellationToken);
     }
+
+    public Task MoveBlockOnSelectedPageAsync(
+        Guid sourceBlockId,
+        Guid targetBlockId,
+        CancellationToken cancellationToken = default) =>
+        MovePageItemOnSelectedPageAsync("Block", sourceBlockId, "Block", targetBlockId, cancellationToken);
 
     public async Task MoveStandaloneFieldAsync(
         DynamicRecordFieldItem field,
