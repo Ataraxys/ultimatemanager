@@ -252,6 +252,32 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         }
         catch (Exception exception) { await DisplayAlertAsync("Ajout impossible", exception.Message, "OK"); }
     }
+    private async void OnMovePageItemClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: TemplatePageEditorItem item }) return;
+        var pageChoices = _viewModel.Pages.OrderBy(page => page.DisplayOrder).ToList();
+        var pageTitle = await DisplayActionSheetAsync("Déplacer vers quelle page ?", "Annuler", null, pageChoices.Select(page => page.Title).ToArray());
+        var targetPage = pageChoices.FirstOrDefault(page => page.Title == pageTitle);
+        if (targetPage is null) return;
+        var itemType = item.IsBlock ? "Block" : "Field";
+        var itemId = item.IsBlock ? item.Block!.Id : item.Field!.Id;
+        var targetItems = targetPage.Items.OrderBy(entry => entry.DisplayOrder).Where(entry =>
+            !(string.Equals(entry.Type, itemType, StringComparison.OrdinalIgnoreCase) &&
+              (itemType == "Block" ? entry.BlockId == itemId : entry.FieldId == itemId))).ToList();
+        string Describe(UltimateManager.Application.Abstractions.DynamicFormTemplatePageItem entry)
+        {
+            if (entry.Type == "Block") return _viewModel.Blocks.FirstOrDefault(block => block.Id == entry.BlockId)?.Name ?? "Bloc";
+            return _viewModel.StandaloneFields.FirstOrDefault(field => field.Id == entry.FieldId)?.Label ?? "Champ";
+        }
+        var labels = targetItems.Select(Describe).ToList();
+        var choices = labels.Select((label, index) => $"Avant : {label} ({index + 1})").Append("À la fin de la page").ToArray();
+        var selected = await DisplayActionSheetAsync("Choisir la position", "Annuler", null, choices);
+        if (string.IsNullOrWhiteSpace(selected) || selected == "Annuler") return;
+        var targetIndex = selected == "À la fin de la page" ? targetItems.Count : Array.IndexOf(choices, selected);
+        if (targetIndex < 0) return;
+        try { await _viewModel.MovePageItemToPageAsync(item, targetPage.Id, targetIndex); }
+        catch (Exception exception) { await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK"); }
+    }
     private async void OnAddBlockClicked(object? sender, EventArgs e)
     {
         var action = await DisplayActionSheetAsync("Ajouter un bloc", "Annuler", null, "Créer un bloc vide", "Depuis un bloc enregistré");
