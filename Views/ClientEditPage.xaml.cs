@@ -184,11 +184,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (sourceBlock is null || sourceBlock.IsStandaloneGroup)
         {
             var standaloneChoice = await DisplayActionSheetAsync(
-                $"Champ « {field.Label} »",
+                $"Champ autonome « {field.Label} »",
                 "Annuler",
                 null,
+                "Réorganiser dans la page",
                 "Supprimer le champ");
-            if (standaloneChoice == "Supprimer le champ")
+            if (standaloneChoice == "Réorganiser dans la page")
+                await MovePageItemAsync("Field", field.Id, field.Label);
+            else if (standaloneChoice == "Supprimer le champ")
                 OnDeleteFieldClicked(sender, e);
             return;
         }
@@ -399,7 +402,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         AddElementSheet.IsVisible = false;
         _insertTargetBlock = null;
-        _insertAsStandalone = false;
     }
 
     private async void OnAddStandaloneFieldFromSheetClicked(object? sender, EventArgs e)
