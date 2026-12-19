@@ -129,11 +129,11 @@
                                         <DataTemplate x:DataType="viewModels:DynamicRecordFieldItem">
                                             <VerticalStackLayout Spacing="4">
                                                 
-                                                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
-                                                     <Label Grid.Column="1" Text="{Binding Label}" FontSize="13" TextColor="{StaticResource Gray500}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
-                                                     <Entry Grid.Column="1" Text="{Binding Label}" Placeholder="Nom du champ" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" Unfocused="OnFieldNameUnfocused" />
-                                                     <Button Grid.Column="2" Text="Déplacer" Clicked="OnMoveFieldClicked" Padding="6,0" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
-                                                     <Button Grid.Column="3" Text="Suppr." Clicked="OnDeleteFieldClicked" Padding="6,0" TextColor="#C62828" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
+                                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                                                     <Label Text="{Binding Label}" FontSize="13" TextColor="{StaticResource Gray500}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
+                                                     <Entry Text="{Binding Label}" Placeholder="Nom du champ" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" Unfocused="OnFieldNameUnfocused" />
+                                                     <Button Grid.Column="1" Text="Déplacer" Clicked="OnMoveFieldClicked" Padding="6,0" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
+                                                     <Button Grid.Column="2" Text="Suppr." Clicked="OnDeleteFieldClicked" Padding="6,0" TextColor="#C62828" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                                 </Grid>
                                                 <VerticalStackLayout IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" Spacing="3">
                                                     <Entry Text="{Binding OptionsText, Mode=TwoWay}" Placeholder="Options : option 1 ; option 2"
