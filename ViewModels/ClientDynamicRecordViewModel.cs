@@ -192,6 +192,7 @@ public sealed class ClientDynamicRecordViewModel(
         foreach (var field in AllFields)
         {
             field.IsEditing = false;
+            field.IsBlockEditing = false;
         }
     }
 
