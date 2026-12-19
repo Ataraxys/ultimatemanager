@@ -112,9 +112,6 @@
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="viewModels:DynamicRecordBlockItem">
                         <VerticalStackLayout Spacing="0">
-                                                    <VerticalStackLayout.GestureRecognizers>
-                                                        <DragGestureRecognizer BindingContext="{Binding .}" DragStarting="OnFieldDragStarting" DropCompleted="OnReorderDropCompleted" />
-                                                    </VerticalStackLayout.GestureRecognizers>
                                                     <Border AutomationId="InsertionBefore" HeightRequest="28" Margin="0" Padding="0" StrokeThickness="0" BackgroundColor="Transparent"
                                     IsVisible="{Binding IsReorderTarget}">
                                 <Border.GestureRecognizers>
@@ -209,6 +206,9 @@
                                     <BindableLayout.ItemTemplate>
                                         <DataTemplate x:DataType="viewModels:DynamicRecordFieldItem">
                                             <VerticalStackLayout Spacing="0">
+                                                    <VerticalStackLayout.GestureRecognizers>
+                                                        <DragGestureRecognizer BindingContext="{Binding .}" DragStarting="OnFieldDragStarting" DropCompleted="OnReorderDropCompleted" />
+                                                    </VerticalStackLayout.GestureRecognizers>
                                                     <Border AutomationId="InsertionBefore" HeightRequest="24" Margin="0" Padding="0" StrokeThickness="0" BackgroundColor="Transparent"
                                                             IsVisible="{Binding IsReorderTarget}">
                                                         <Border.GestureRecognizers>
