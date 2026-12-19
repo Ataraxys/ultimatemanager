@@ -9,6 +9,8 @@
             <converters:NullToFalseConverter x:Key="NullToFalseConverter" />
             <converters:StringNotEmptyConverter x:Key="StringNotEmptyConverter" />
             <converters:ContactInitialsConverter x:Key="ContactInitialsConverter" />
+            <converters:PageTabBackgroundConverter x:Key="PageTabBackgroundConverter" />
+            <converters:PageTabTextColorConverter x:Key="PageTabTextColorConverter" />
             <converters:InverseBooleanConverter x:Key="InverseBooleanConverter" />
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Resources/Styles/Colors.xaml" />

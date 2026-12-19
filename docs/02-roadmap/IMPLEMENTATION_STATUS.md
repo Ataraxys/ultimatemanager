@@ -218,3 +218,6 @@ Aucune ligne de ce tableau ne constitue une validation finale. Le statut doit ê
 - **Destinations Groupes et Activités :** non ajoutées à la navigation active, car les modules métier ne sont pas encore utilisables. Cette décision respecte le critère anti-destination vide de `UX_PRODUCT_OBJECTIVES.md`.
 - **Contacts au démarrage :** déjà configuré dans `AppShell.xaml.cs`; à vérifier dans le parcours réel.
 - **Limites de validation :** aucune compilation ni validation tactile Android n'a été exécutée dans cette session. Ne pas considérer le Lot 1 comme terminé.
+
+
+- **Onglets de pages — contraste de sélection :** les onglets comparent maintenant leur identifiant à `SelectedPageId` et appliquent un fond/texte contrasté en thème clair et sombre. Statut : **Implémenté non vérifié** ; le comportement doit être contrôlé sur les deux thèmes et après changement de page.
