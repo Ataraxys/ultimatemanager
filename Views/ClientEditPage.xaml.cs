@@ -458,27 +458,23 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         var sourceBlock = source is null ? null : _viewModel.FindBlock(source);
         if (source is null || source == target || sourceBlock is null) return;
 
-        if (sourceBlock.IsStandaloneGroup || targetBlock.IsStandaloneGroup)
+        if (sourceBlock.IsStandaloneGroup)
         {
-            if (!sourceBlock.IsStandaloneGroup || !targetBlock.IsStandaloneGroup || sourceBlockId != Guid.Empty) return;
-            var page = _viewModel.Pages.FirstOrDefault(item =>
-                item.Items.Any(layoutItem => layoutItem.FieldId == source.Id));
-            if (page is null ||
-                !page.Items.Any(layoutItem => layoutItem.FieldId == target.Id)) return;
-
-            while (true)
+            var targetType = targetBlock.IsStandaloneGroup ? "Field" : "Block";
+            var targetId = targetBlock.IsStandaloneGroup ? target.Id : targetBlock.BlockDefinitionId;
+            try
             {
-                var orderedItems = page.Items.OrderBy(item => item.DisplayOrder).ToList();
-                var sourceIndex = orderedItems.FindIndex(item => item.FieldId == source.Id);
-                var targetIndex = orderedItems.FindIndex(item => item.FieldId == target.Id);
-                if (sourceIndex < 0 || targetIndex < 0 || sourceIndex == targetIndex) return;
-
-                await _viewModel.MoveStandaloneFieldAsync(source, sourceIndex < targetIndex ? 1 : -1);
-                page = _viewModel.Pages.FirstOrDefault(item =>
-                    item.Items.Any(layoutItem => layoutItem.FieldId == source.Id));
-                if (page is null) return;
+                await _viewModel.MovePageItemOnSelectedPageAsync("Field", source.Id, targetType, targetId);
             }
+            catch (Exception exception)
+            {
+                await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
+            }
+            return;
         }
+
+        if (targetBlock.IsStandaloneGroup)
+            return;
 
         if (sourceBlock.BlockDefinitionId != sourceBlockId ||
             sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId) return;
