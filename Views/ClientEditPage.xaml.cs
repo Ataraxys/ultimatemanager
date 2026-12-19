@@ -1015,9 +1015,35 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
             }
 
-            // Fields cannot be dropped on block targets.
-            if (TryGetGuid(e, dragText, "client-field-id", out _))
+            // A standalone field is a page-level item and is moved like a block.
+            if (TryGetGuid(e, dragText, "client-field-id", out var sourceFieldId) &&
+                TryGetGuid(e, dragText, "client-field-block-id", out var sourceParentId))
+            {
+                if (sourceParentId != Guid.Empty)
+                    return;
+
+                var sourceField = _viewModel.EditableDynamicBlocks
+                    .Where(block => block.IsStandaloneGroup)
+                    .SelectMany(block => block.Fields)
+                    .FirstOrDefault(field => field.Id == sourceFieldId);
+                if (sourceField is null)
+                    return;
+
+                e.Handled = true;
+                if (target.IsStandaloneGroup)
+                {
+                    var targetField = target.Fields.FirstOrDefault();
+                    if (targetField is not null && targetField.Id != sourceField.Id)
+                        await _viewModel.MovePageItemOnSelectedPageAsync(
+                            "Field", sourceField.Id, "Field", targetField.Id, placeAfter: insertAfter);
+                }
+                else
+                {
+                    await _viewModel.MovePageItemOnSelectedPageAsync(
+                        "Field", sourceField.Id, "Block", target.BlockDefinitionId, placeAfter: insertAfter);
+                }
                 return;
+            }
 
             if (!TryGetGuid(e, dragText, "client-block-id", out var sourceId))
                 return;
@@ -1075,6 +1101,23 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         e.Data.Text = $"UltimateManager|field|{field.Id}|{parentBlockId}";
         e.Data.Properties["client-field-id"] = field.Id.ToString();
         e.Data.Properties["client-field-block-id"] = parentBlockId.ToString();
+    }
+
+    private void OnStandaloneFieldDragStarting(object? sender, DragStartingEventArgs e)
+    {
+        if (!_viewModel.IsStructureEditing ||
+            sender is not BindableObject { BindingContext: DynamicRecordBlockItem { IsStandaloneGroup: true, Fields.Count: > 0 } item })
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        var field = item.Fields[0];
+        BeginReorderDrag("block");
+        _draggedFieldParentBlockId = Guid.Empty;
+        e.Data.Text = $"UltimateManager|field|{field.Id}|{Guid.Empty}";
+        e.Data.Properties["client-field-id"] = field.Id.ToString();
+        e.Data.Properties["client-field-block-id"] = Guid.Empty.ToString();
     }
 
     private void OnReorderDropCompleted(object? sender, DropCompletedEventArgs e) =>
