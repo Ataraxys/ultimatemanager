@@ -208,7 +208,8 @@
                                 </VerticalStackLayout>
                                 <Button Text="＋ Ajouter un champ" Clicked="OnAddFieldClicked"
                                         HorizontalOptions="Start" Padding="10,5"
-                                        IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
+                                        IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
+                                        IsEnabled="{Binding IsUnlocked}" />
                                 <Button Text="＋ Ajouter ici" Clicked="OnInsertAfterBlockClicked"
                                         HorizontalOptions="Fill" Padding="12,7"
                                         BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}"
