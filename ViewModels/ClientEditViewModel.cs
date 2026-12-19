@@ -33,6 +33,7 @@ public partial class ClientEditViewModel(
     private CancellationTokenSource? _coreAutoSaveCts;
     private bool _isLoadingClient;
     private bool _coreAutoSavePending;
+    private readonly SemaphoreSlim _coreSaveGate = new(1, 1);
     private readonly HashSet<DynamicRecordFieldItem> _observedFields = [];
     private static readonly HashSet<string> AutoSaveProperties =
     [
@@ -233,17 +234,24 @@ public partial class ClientEditViewModel(
         try
         {
             await Task.Delay(750, cts.Token);
-            if (!TryParseCoordinate(Latitude, out var latitude) ||
-                !TryParseCoordinate(Longitude, out var longitude))
-                throw new InvalidOperationException("Les coordonnées GPS ne sont pas valides.");
+            await _coreSaveGate.WaitAsync(cts.Token);
+            try
+            {
+                if (!ReferenceEquals(_coreAutoSaveCts, cts))
+                    return;
+                if (string.IsNullOrWhiteSpace(Identity) ||
+                    !TryParseCoordinate(Latitude, out var latitude) ||
+                    !TryParseCoordinate(Longitude, out var longitude))
+                    throw new InvalidOperationException("Vérifiez l’identité et les coordonnées GPS.");
 
-            if (!ReferenceEquals(_coreAutoSaveCts, cts))
-                return;
-            if (string.IsNullOrWhiteSpace(Identity))
-                throw new InvalidOperationException("L’identité est obligatoire.");
-            await _clientService.UpdateAsync(CreateClient(latitude, longitude));
-            _coreAutoSavePending = false;
-            AutoSaveStatus = "Enregistré automatiquement";
+                await _clientService.UpdateAsync(CreateClient(latitude, longitude));
+                _coreAutoSavePending = false;
+                AutoSaveStatus = "Enregistré automatiquement";
+            }
+            finally
+            {
+                _coreSaveGate.Release();
+            }
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
         catch
@@ -577,8 +585,16 @@ public partial class ClientEditViewModel(
                 !TryParseCoordinate(Longitude, out var longitude))
                 throw new InvalidOperationException("Vérifiez l’identité et les coordonnées avant de quitter.");
 
-            await _clientService.UpdateAsync(CreateClient(latitude, longitude));
-            _coreAutoSavePending = false;
+            await _coreSaveGate.WaitAsync(cancellationToken);
+            try
+            {
+                await _clientService.UpdateAsync(CreateClient(latitude, longitude));
+                _coreAutoSavePending = false;
+            }
+            finally
+            {
+                _coreSaveGate.Release();
+            }
         }
 
         AutoSaveStatus = "Enregistré automatiquement";
