@@ -58,7 +58,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         if (sender is not BindableObject { BindingContext: DynamicRecordBlockItem targetBlock } ||
-            targetBlock.IsStandaloneGroup)
+            targetBlock.IsStandaloneGroup || !targetBlock.IsFieldEndDropTarget)
         {
             EndReorderDrag();
             return;
@@ -1396,10 +1396,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnTailDropTargetDragOver(object? sender, DragEventArgs e)
     {
-        if (!_viewModel.IsStructureEditing ||
-            !IsFieldDragActive ||
-            GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem targetBlock ||
-            !targetBlock.IsFieldEndDropTarget)
+        if (!_viewModel.IsStructureEditing)
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            return;
+        }
+
+        var target = GetDropTargetElement(sender);
+        var isPageEnd = target is Border { AutomationId: "PageEndInsertion" } && IsBlockDragActive;
+        var isBlockEnd = IsFieldDragActive &&
+            GetDropTargetBindingContext(sender) is DynamicRecordBlockItem targetBlock &&
+            targetBlock.IsFieldEndDropTarget;
+        if (!isPageEnd && !isBlockEnd)
         {
             e.AcceptedOperation = DataPackageOperation.None;
             return;
