@@ -268,9 +268,14 @@
                         HorizontalOptions="Fill" />
             </Grid>
             <Label Text="{Binding ValidationError}" TextColor="#C62828" IsVisible="{Binding ValidationError, Converter={StaticResource StringNotEmptyConverter}}" />
-            <Grid IsVisible="{Binding IsEditing}" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <Grid IsVisible="{Binding IsEditing}" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                 <Label Text="{Binding AutoSaveStatus}" FontSize="12" TextColor="{StaticResource Gray500}" VerticalOptions="Center" />
-                <Button Grid.Column="1" Text="Terminé" Clicked="OnFinishEditingClicked" Padding="16,8" />
+                <Button Grid.Column="1"
+                        Text="Réessayer"
+                        Clicked="OnRetryAutoSaveClicked"
+                        Padding="10,8"
+                        IsVisible="{Binding HasAutoSaveError}" />
+                <Button Grid.Column="2" Text="Terminé" Clicked="OnFinishEditingClicked" Padding="16,8" />
             </Grid>
         </VerticalStackLayout>
     </ScrollView>
