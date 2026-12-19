@@ -581,10 +581,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnCancelClicked(object? sender, EventArgs e)
     {
-        if (_viewModel.IsStructureEditing && !await DisplayAlertAsync(
-                "Quitter l’édition de structure",
-                "Les changements de blocs et de champs sont appliqués au fur et à mesure. Les valeurs non enregistrées seront abandonnées. Continuer ?",
-                "Quitter",
+        if (_viewModel.IsNewClient && !await DisplayAlertAsync(
+                "Abandonner la fiche",
+                "Cette nouvelle fiche n’a pas encore été créée. Les informations saisies seront perdues. Continuer ?",
+                "Abandonner",
                 "Rester"))
         {
             return;
