@@ -353,6 +353,8 @@ public partial class ClientDetailsViewModel(
         {
             await FlushAutoSaveAsync(cancellationToken);
             _dynamicRecordViewModel.EndEditing();
+            foreach (var block in EditableDynamicBlocks)
+                block.IsUnlocked = false;
             IsEditing = false;
             ClearEditingSnapshot();
             NotifyComputedProperties();
@@ -390,6 +392,8 @@ public partial class ClientDetailsViewModel(
                 cancellationToken);
 
             _dynamicRecordViewModel.EndEditing();
+            foreach (var block in EditableDynamicBlocks)
+                block.IsUnlocked = false;
             IsEditing = false;
             ClearEditingSnapshot();
             AutoSaveStatus = "Modifications annulées";
