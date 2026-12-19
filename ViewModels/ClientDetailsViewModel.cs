@@ -35,6 +35,8 @@ public partial class ClientDetailsViewModel(
 
     public string AutoSaveStatus { get; private set; } = string.Empty;
 
+    public bool HasAutoSaveError => AutoSaveStatus.StartsWith("Échec", StringComparison.Ordinal);
+
     public IReadOnlyList<DynamicRecordBlockItem> EditableDynamicBlocks => _dynamicRecordViewModel.DisplayBlocks;
 
     public IReadOnlyList<DynamicRecordFieldItem> EditableStandaloneFields => _dynamicRecordViewModel.StandaloneFields;
@@ -160,6 +162,7 @@ public partial class ClientDetailsViewModel(
         ObserveDynamicFields();
         AutoSaveStatus = "Modifications en cours…";
         OnPropertyChanged(nameof(AutoSaveStatus));
+        OnPropertyChanged(nameof(HasAutoSaveError));
         return Task.CompletedTask;
     }
 
@@ -206,6 +209,7 @@ public partial class ClientDetailsViewModel(
         _autoSaveCts = cts;
         AutoSaveStatus = "Modifications en cours…";
         OnPropertyChanged(nameof(AutoSaveStatus));
+        OnPropertyChanged(nameof(HasAutoSaveError));
         _ = SaveAfterPauseAsync(cts);
     }
 
@@ -228,6 +232,7 @@ public partial class ClientDetailsViewModel(
             IsSaving = false;
             OnPropertyChanged(nameof(IsSaving));
             OnPropertyChanged(nameof(AutoSaveStatus));
+        OnPropertyChanged(nameof(HasAutoSaveError));
             if (ReferenceEquals(_autoSaveCts, cts)) _autoSaveCts = null;
             cts.Dispose();
         }
@@ -264,6 +269,7 @@ public partial class ClientDetailsViewModel(
             await SavePendingChangesAsync(cancellationToken);
             AutoSaveStatus = "Enregistré automatiquement";
             OnPropertyChanged(nameof(AutoSaveStatus));
+        OnPropertyChanged(nameof(HasAutoSaveError));
         }
     }
 
