@@ -17,6 +17,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private bool _activeDropInsertAfter;
     private Border? _activeTailDropZone;
     private bool _isReorderDragActive;
+    private bool _isBlockDragActive;
+    private bool _isFieldDragActive;
+    private Thickness? _activeDropTargetOriginalMargin;
 
     public bool IsReorderDragActive
     {
@@ -29,6 +32,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             _isReorderDragActive = value;
             OnPropertyChanged();
         }
+    }
+
+    public bool IsBlockDragActive
+    {
+        get => _isBlockDragActive;
+        private set { if (_isBlockDragActive == value) return; _isBlockDragActive = value; OnPropertyChanged(); }
+    }
+
+    public bool IsFieldDragActive
+    {
+        get => _isFieldDragActive;
+        private set { if (_isFieldDragActive == value) return; _isFieldDragActive = value; OnPropertyChanged(); }
     }
 
     private async void OnBlockFieldsEndDrop(object? sender, DropEventArgs e)
@@ -957,7 +972,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void OnBlockDragStarting(object? sender, DragStartingEventArgs e)
     {
         if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
-        BeginReorderDrag();
+        BeginReorderDrag("block");
         if (sender is BindableObject { BindingContext: DynamicRecordBlockItem block } && !block.IsStandaloneGroup)
         {
             e.Data.Text = $"UltimateManager|block|{block.BlockDefinitionId}";
@@ -1041,7 +1056,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void OnFieldDragStarting(object? sender, DragStartingEventArgs e)
     {
         if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
-        BeginReorderDrag();
+        BeginReorderDrag("field");
         if (sender is not BindableObject { BindingContext: DynamicRecordFieldItem field })
         {
             EndReorderDrag();
@@ -1282,6 +1297,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         _activeDropTarget = target;
         _activeDropInsertAfter = insertAfter;
+        _activeDropTargetOriginalMargin = target.Margin;
+        target.Margin = new Thickness(
+            target.Margin.Left,
+            target.Margin.Top + 10,
+            target.Margin.Right,
+            target.Margin.Bottom + 10);
 
         // BindableLayout owns the children collection of its host layout.
         // Never inject temporary children into that collection: doing so can
@@ -1315,12 +1336,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         if (_activeDropTarget is not null)
         {
+            if (_activeDropTargetOriginalMargin is Thickness originalMargin)
+                _activeDropTarget.Margin = originalMargin;
             _activeDropTarget.TranslationY = 0;
             _activeDropTarget.Scale = 1;
             _activeDropTarget.Opacity = 1;
         }
 
         _activeDropIndicator = null;
+        _activeDropTargetOriginalMargin = null;
         _activeDropTarget = null;
         _activeDropInsertAfter = false;
     }
@@ -1391,14 +1415,23 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             _ => null
         };
 
-    private void BeginReorderDrag() =>
+    private void BeginReorderDrag(string? dragKind = null)
+    {
         IsReorderDragActive = true;
+        if (dragKind is not null)
+        {
+            IsBlockDragActive = string.Equals(dragKind, "block", StringComparison.Ordinal);
+            IsFieldDragActive = string.Equals(dragKind, "field", StringComparison.Ordinal);
+        }
+    }
 
     private void EndReorderDrag()
     {
         ResetDropTargetVisual();
         ResetTailDropZoneVisual();
         IsReorderDragActive = false;
+        IsBlockDragActive = false;
+        IsFieldDragActive = false;
     }
 
     private async void OnCallDynamicFieldClicked(object? sender, EventArgs e)
