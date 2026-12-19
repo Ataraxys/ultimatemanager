@@ -1,15 +1,112 @@
-# Copilot Instructions
+# Copilot Instructions — UltimateManager
 
-## General Guidelines
-- Toute décision architecturale importante doit être répercutée dans `docs/01-architecture/DECISIONS.md` ainsi que dans les documents concernés.
-- Ne pas présenter un test de harness comme preuve que le problème rencontré dans l’application réelle est résolu; distinguer clairement validation automatisée et observation du comportement réel/base de données.
-- **Workflow Git du projet :** ChatGPT est autorisé par le propriétaire à utiliser les outils GitHub connectés pour modifier et committer sur la branche unique `feature/ux-experience`. Ne jamais modifier `develop` ou `main` directement, ne jamais créer de branche supplémentaire pour une sous-tâche, ne jamais supprimer de branche sans accord explicite et ne jamais fusionner vers `develop`/`main` sans accord explicite. Les autres agents doivent respecter ce workflow et ne pas créer de branches concurrentes.
+> **Instruction permanente :** appliquer ces règles à chaque demande et avant toute modification du dépôt. Elles complètent `AGENTS.md` et les instructions spécialisées de `.github/instructions/`. En cas de doute, lire les fichiers concernés avant d'agir. Ne jamais supposer qu'une règle est facultative parce que la demande paraît limitée.
 
-## Project-Specific Rules
-- Préférence d’architecture : commencer avec OpenStreetMap pour la carte, permettre à l’utilisateur de toucher un point afin de préremplir latitude/longitude, et isoler le fournisseur cartographique derrière une abstraction facilement remplaçable. L’utilisateur corrige qu’une sélection Google Maps ne doit pas faire quitter immédiatement le mode Modifier; l’édition doit rester ouverte et la sélection doit mettre à jour le brouillon. Ne pas déclencher une sauvegarde/navigation automatique qui ferme le mode d’édition lors de l’ouverture ou du retour de la modale cartographique.
-- Pour la fiche client, l’utilisateur veut un seul bouton « Modifier » qui permet de modifier directement les données du modèle depuis la fiche, sans navigation vers une page séparée ni boutons de modèles supplémentaires. Un bouton distinct « ✎ » sert à modifier directement le template/la structure. L’édition doit être discrète avec un symbole ✎ en haut à droite. Chaque client possède sa propre structure de fiche (type XML/modèle local) ; l’utilisateur peut enregistrer cette structure comme template via une action « Sauvegarder comme modèle », sans demander de définir le template par défaut dans la fiche. Les templates créés depuis une fiche ne doivent être ajoutés à la liste que lorsque l’utilisateur le demande explicitement. Le menu Templates reste responsable du choix du template par défaut, utilisé à la création d’un client; la création doit permettre de choisir un autre template et d’afficher un aperçu. Tous les blocs doivent être éditables, pas uniquement le premier. Le mode Modifier doit uniquement éditer les données et le contenu; la structure, le style, les dimensions, l’ordre et les blocs/champs doivent rester inchangés. Consultation et modification du contenu doivent partager le même rendu. Le bouton « Modifier » active l’édition des seules valeurs, sans toucher à la structure ; les changements sont persistés automatiquement dans SQLite après une courte temporisation et lors de la sortie de l’écran, sans demander un clic Enregistrer à chaque fois. Un indicateur discret affiche l’état de sauvegarde et une erreur reste visible si la persistance échoue. Le bouton crayon ouvre séparément l’édition de structure (pages, blocs, champs, ordre et templates). L’édition du contenu ne doit jamais modifier la structure ; l’édition de structure ne doit pas écraser les valeurs des contacts. Chaque client possède une fiche dynamique existante qui doit rester éditable. Le chargement de la fiche doit préserver le record et son modèle associés; ne pas bloquer l’édition ou migrer/supprimer des données sans migration conservatrice.
-- Pour les fiches dynamiques, préférer une persistance hybride SQLite relationnelle : tables séparées pour clients, blocs, champs et templates, une ligne par bloc et par élément, valeurs personnelles en ValueJson et configuration en ConfigJson, types C# fortement typés et extensibles, transactions pour les opérations multi-écritures, sans colonne par champ personnalisé ni fiche entière dans un JSON. Les modifications d’une fiche doivent être isolées du template d’origine et compatibles avec les données existantes. Pour les champs dynamiques textuels, utiliser un Value Object fortement typé contenant le texte, sur le modèle de AddressValue, avec sérialisation/désérialisation et persistance SQLite de la valeur objet plutôt qu’une chaîne brute.
-- Pour les fiches contact : aucun template par défaut automatique; seul un template de départ minimal avec adresse et sans prénom/nom (affichés en haut du contact). Chaque contact possède une structure de template privée, entièrement flexible, où tous les blocs sont supprimables. Un template n'apparaît dans le menu des templates et ne peut servir à la création d'un autre contact qu'après action explicite « sauvegarder comme modèle ».
-- Pour la Mission 1, privilégier une conception minimale : SQLiteDatabaseCoordinator centralise connexion, initialisation, verrouillage, transactions et sauvegarde pré-migration ; SchemaMigrationRunner gère uniquement les migrations ; RestoreCoordinator orchestre uniquement la restauration, le staging et le journal. Ne pas créer d’abstractions séparées sans responsabilité indépendante démontrée.
-- Pour ce dépôt MAUI, respecter MVVM, injecter les dépendances par constructeur, ne pas accéder à SQLite depuis Views/ViewModels, séparer édition des données et de la structure, conserver l’édition temporaire avec Enregistrer/Annuler, et éviter la résolution de services via App.Services.
-- L’affichage de la fiche contact doit être strictement dérivé du template privé référencé par le RecordId/TemplateId du contact. Ne jamais injecter de blocs ou champs statiques de présentation (par ex. « Contact et adresse ») dans les données dynamiques; aucune source secondaire ne doit diverger du template associé au contact. La suppression d’un bloc doit être reflétée immédiatement et après réouverture.- L’affichage de la fiche contact doit être strictement dérivé du template privé référencé par le RecordId/TemplateId du contact. Ne jamais injecter de blocs ou champs statiques de présentation (par ex. « Contact et adresse ») dans les données dynamiques; aucune source secondaire ne doit diverger du template associé au contact. La suppression d’un bloc doit être reflétée immédiatement et après réouverture.
+## 1. Lecture obligatoire avant toute modification
+
+Lire intégralement :
+- `AGENTS.md`
+- `.github/copilot-instructions.md` (ce fichier)
+- Les instructions applicables dans `.github/instructions/` :
+  - `domain.instructions.md` pour Domain/Application ;
+  - `maui-ui.instructions.md` pour XAML, Views, ViewModels et composition MAUI ;
+  - `persistence.instructions.md` pour SQLite, persistance et sauvegardes ;
+  - `testing.instructions.md` pour les tests.
+- `docs/01-architecture/DECISIONS.md` et les documents d'architecture concernés.
+
+Examiner le code existant, ses appels et ses tests avant de modifier un contrat, une abstraction ou un comportement. En cas de contradiction entre documents, préserver les données et le comportement existants puis signaler le conflit explicitement.
+
+## 2. Architecture et règles de développement non négociables
+
+- Respecter la Clean Architecture modulaire et les frontières réellement présentes : Domain indépendant des frameworks et de l'infrastructure ; Application porte les cas d'utilisation et abstractions ; Infrastructure implémente la persistance et les intégrations ; MAUI compose les dépendances et présente l'interface.
+- Respecter MVVM et l'injection par constructeur. Le code-behind reste limité à la présentation et à la navigation.
+- Aucun accès SQLite depuis les Views ou ViewModels. Aucun service locator via `App.Services`.
+- Ne pas ajouter de couche, interface, pattern, dépendance ou abstraction sans responsabilité indépendante et bénéfice concret démontrés.
+- Ne pas déplacer en bloc les modèles historiques MAUI/SQLite vers Domain ou Application. Vérifier leurs usages et séparer les responsabilités progressivement.
+- Préserver les données existantes, l'isolation par Workspace, les contrats et la compatibilité. Toute évolution de schéma doit être migratoire, conservatrice et testée.
+- Ne jamais masquer une erreur, supprimer un test ou assouplir une validation pour obtenir une compilation verte.
+- Garder les changements ciblés sur le besoin ; pas de refactoring opportuniste.
+
+## 3. Règles produit — fiches, contenu, structure et templates
+
+- Une fiche contact est dynamique et son affichage est strictement dérivé du template privé référencé par son RecordId/TemplateId. Ne pas injecter de blocs ou champs statiques de présentation dans les données dynamiques. La suppression d'un bloc doit être visible immédiatement et après réouverture.
+- Chaque contact possède sa propre structure privée. Aucun template par défaut global ne doit être appliqué automatiquement. Le template initial est minimal, avec adresse ; prénom et nom sont affichés en haut du contact, pas comme champs du template initial.
+- Un template créé depuis une fiche n'est ajouté au catalogue et réutilisable pour d'autres contacts qu'après action explicite « Sauvegarder comme modèle ». Le menu Templates gère le choix du template par défaut pour la création ; la création peut aussi permettre de choisir un autre template et d'en voir un aperçu.
+- La fiche utilise le même rendu en consultation et en édition des valeurs.
+- Le bouton « Modifier » sert à modifier les valeurs/contenus uniquement. Il ne doit jamais changer la structure, le style, les dimensions, l'ordre, les blocs ou les champs.
+- Les modifications de valeurs sont sauvegardées automatiquement dans SQLite après une courte temporisation et à la sortie de l'écran. Ne pas imposer un clic « Enregistrer » répétitif. Afficher un indicateur discret de sauvegarde et rendre les erreurs de persistance visibles. Préserver les mécanismes temporaires/Annuler existants lorsqu'ils sont explicitement nécessaires au parcours, sans contredire l'autosauvegarde des valeurs.
+- Le bouton crayon « ✎ » est distinct : il ouvre l'édition de structure (pages, blocs, champs, ordre et templates). Modifier la structure ne doit jamais écraser les valeurs des contacts.
+- Tous les blocs doivent pouvoir être édités, pas uniquement le premier.
+- La sauvegarde d'une structure comme modèle est explicite ; ne pas demander de définir un modèle par défaut depuis la fiche.
+- Les templates et les fiches sont indépendants. Les modifications d'une fiche ne doivent pas altérer le template d'origine.
+
+## 4. Règles impératives des blocs et champs — UX
+
+- Les blocs réels restent de vrais blocs. Ne jamais les transformer en une collection artificielle de champs indépendants.
+- Les champs autonomes sont des éléments de premier niveau, individuellement identifiables, affichés aux côtés des blocs. Ne pas les regrouper dans un faux bloc « Champs indépendants ».
+- **Chaque bloc possède son propre verrou.** Pas de verrou global qui remplace les verrous individuels.
+- Déverrouiller un bloc autorise la modification de ses valeurs et l'ajout de champs dans ce bloc. Verrouiller ce bloc empêche ces opérations.
+- Plusieurs blocs peuvent être déverrouillés indépendamment.
+- Un champ autonome conserve son propre état de verrouillage et reste distinct des champs appartenant à un bloc.
+- L'ajout d'un champ dans un bloc exige que ce bloc soit déverrouillé. L'ajout d'un champ autonome est une action distincte au niveau de la page.
+- Le crayon d'édition de structure reste distinct des verrous de contenu.
+- Les commandes de verrouillage doivent être discrètes et épurées : petite icône monochrome intégrée à l'en-tête, sans gros cadenas, gros bouton ni libellé encombrant. Garder une zone tactile confortable sur mobile et un état compréhensible.
+- Ne pas ajouter de boutons redondants « Modifier », de commandes globales inutiles ou surcharger l'écran d'accueil.
+
+## 5. Règles impératives du drag-and-drop et de la réorganisation
+
+Un élément qu'on peut saisir mais qu'on ne sait pas où déposer n'est pas une fonctionnalité terminée.
+
+- Pendant le glissement, montrer des zones de dépôt explicites, visibles et suffisamment grandes pour une interaction au doigt.
+- Montrer clairement les positions d'insertion avant/après les éléments pertinents et une zone de dépôt à la fin de la page.
+- Indiquer précisément où l'élément sera inséré avant le relâchement.
+- Gérer la réorganisation des blocs, des champs autonomes et des champs au sein des blocs.
+- Gérer les déplacements de champs entre blocs uniquement lorsque le modèle et les règles fonctionnelles l'autorisent.
+- Préserver la distinction entre un champ appartenant à un bloc et un champ autonome ; ne jamais perdre ou dupliquer de données lors d'un déplacement.
+- Nettoyer les indicateurs visuels lors d'un dépôt, d'une annulation ou d'un échec.
+- La solution doit fonctionner sur Android tactile, pas seulement à la souris ou dans le designer. Vérifier les limites réelles des API MAUI sur Android ; si le mécanisme natif ne fournit pas une interaction fiable, choisir une interaction tactile adaptée sans contourner MVVM ni introduire une architecture parallèle.
+- Ne pas présenter les flèches haut/bas comme solution principale au drag-and-drop. Une solution alternative accessible peut exister, mais les zones de dépôt doivent rester évidentes.
+
+## 6. Persistance, formulaires dynamiques et cartes
+
+- Pour les fiches dynamiques, préserver la persistance SQLite relationnelle : entités/lignes distinctes pour clients, blocs, champs et templates ; valeurs personnelles en `ValueJson`, configuration en `ConfigJson` ; pas de fiche entière dans un JSON unique ni de colonne par champ personnalisé.
+- Utiliser des types C# fortement typés et extensibles, transactions pour les opérations multi-écritures et Value Objects pour les valeurs complexes/textuelles, sur le modèle de `AddressValue`.
+- Les modifications d'une fiche restent isolées du template d'origine et compatibles avec les données existantes.
+- Pour la Mission 1, garder une conception minimale : `SQLiteDatabaseCoordinator` centralise connexion, initialisation, verrouillage, transactions et sauvegarde pré-migration ; `SchemaMigrationRunner` gère les migrations ; `RestoreCoordinator` orchestre restauration, staging et journal. Ne pas multiplier les abstractions sans responsabilité indépendante.
+- OpenStreetMap est le fournisseur cartographique initial préféré, derrière une abstraction remplaçable (`IMapProvider`). L'utilisateur peut toucher un point pour préremplir latitude/longitude.
+- La sélection d'un point dans la carte doit mettre à jour le brouillon sans fermer le mode Modifier ni déclencher une navigation/sauvegarde qui ferait perdre l'édition. Ne pas confondre les préférences initiales OpenStreetMap avec le code actuellement présent : vérifier l'état réel avant toute intervention.
+
+## 7. Workflow Git impératif
+
+- Branche unique de développement et de test : `feature/ux-experience`. Toute modification de code se fait directement sur cette branche.
+- Ne jamais créer de branche de tâche, de correctif ou d'agent.
+- Ne jamais modifier `develop` ou `main), ni fusionner vers ces branches sans accord explicite.
+- Ne jamais supprimer de branche ni réécrire l'historique sans accord explicite.
+- Vérifier le SHA courant avant une mise à jour et éviter d'écraser les changements concurrents.
+
+## 8. Vérifications et honnêteté des résultats
+
+Après un lot significatif, exécuter les vérifications pertinentes dans l'environnement disponible :
+1. Build de la cible concernée, notamment Android Release pour les changements MAUI.
+2. Harness SQLite/dynamic forms si la persistance, les templates ou les fiches dynamiques sont concernés.
+3. Tests ciblés de non-régression.
+4. Essai sur émulateur/appareil Android pour les interactions tactiles lorsque possible.
+
+Distinguer explicitement les tests réussis, échoués, non exécutés et bloqués. Une compilation ou un harness ne prouve pas à lui seul que le parcours réel fonctionne. Ne jamais prétendre qu'un test manuel, une installation ou un essai sur appareil a été effectué s'il ne l'a pas été.
+
+## 9. Rapport final obligatoire
+
+À la fin de chaque intervention, fournir en français un rapport directement copiable contenant :
+- **Statut** : terminé, partiel ou bloqué.
+- **Périmètre** : objectif et comportements traités.
+- **Fichiers modifiés** : liste et rôle.
+- **Décisions** : choix techniques importants et raisons.
+- **Tests / résultats** : commandes réellement exécutées et résultats exacts.
+- **Risques / points bloquants** : limites restantes et vérifications manuelles nécessaires.
+- **Prochaines étapes** : actions utiles uniquement.
+
+Ne pas inventer de pourcentage d'avancement. Si un pourcentage est demandé, le rattacher à des critères de livraison explicites.
+
+## 10. Priorités produit
+
+Privilégier la fiabilité, la simplicité d'utilisation, la préservation des données et les fonctionnalités réellement livrables. Une architecture suffisamment propre, testée et évolutive vaut mieux qu'un refactoring perpétuel visant une perfection théorique. Ne pas retarder indéfiniment les fonctionnalités par des nettoyages non essentiels.
