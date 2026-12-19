@@ -55,8 +55,14 @@ public sealed class ClientDynamicRecordViewModel(
                 }
             }
 
-            // Keep every real block intact. Standalone field page items are not a
-            // substitute for the block/field hierarchy used by the editor.
+            // Keep every real block intact. Older records may not yet have block
+            // entries in their page layout; never let a missing layout entry hide a block.
+            foreach (var block in Blocks)
+            {
+                if (!orderedBlocks.Contains(block))
+                    orderedBlocks.Add(block);
+            }
+
             return orderedBlocks;
         }
     }
