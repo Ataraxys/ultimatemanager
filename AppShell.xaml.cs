@@ -11,9 +11,7 @@ namespace UltimateManager
         {
             InitializeComponent();
 
-            HomeContent.ContentTemplate =
-                new DataTemplate(() => services.GetRequiredService<MainPage>());
-            ContactsContent.ContentTemplate =
+ContactsContent.ContentTemplate =
                 new DataTemplate(() => services.GetRequiredService<ClientsPage>());
             AgendaContent.ContentTemplate =
                 new DataTemplate(() => services.GetRequiredService<AgendaPage>());
@@ -21,7 +19,6 @@ namespace UltimateManager
             RegisterRoutes();
         }
 
-        private void OnHomeSelected(object sender, EventArgs e) => NavigateTo(HomeItem);
         private void OnContactsSelected(object sender, EventArgs e) => NavigateTo(ContactsItem);
         private void OnAgendaSelected(object sender, EventArgs e) => NavigateTo(AgendaItem);
 
