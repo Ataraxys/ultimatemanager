@@ -58,6 +58,8 @@ public partial class ClientDetailsViewModel(
 
     public bool HasDynamicBlocks => _dynamicRecordViewModel.Blocks.Count > 0 || _dynamicRecordViewModel.StandaloneFields.Count > 0;
 
+    public bool IsIdentityEditing => false;
+
     public string TemplateName => _dynamicRecordViewModel.TemplateName;
 
     public Guid TemplateId => _dynamicRecordViewModel.TemplateId;
