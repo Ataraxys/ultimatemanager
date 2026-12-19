@@ -262,9 +262,9 @@
                         HorizontalOptions="Fill" />
             </Grid>
             <Label Text="{Binding ValidationError}" TextColor="#C62828" IsVisible="{Binding ValidationError, Converter={StaticResource StringNotEmptyConverter}}" />
-            <Grid IsVisible="{Binding IsEditing}" ColumnDefinitions="*,*" ColumnSpacing="12">
-                <Button Text="Annuler" Clicked="OnCancelEditClicked" />
-                <Button Grid.Column="1" Text="Enregistrer" Clicked="OnSaveEditClicked" IsEnabled="{Binding IsSaving, Converter={StaticResource InverseBooleanConverter}}" />
+            <Grid IsVisible="{Binding IsEditing}" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <Label Text="{Binding AutoSaveStatus}" FontSize="12" TextColor="{StaticResource Gray500}" VerticalOptions="Center" />
+                <Button Grid.Column="1" Text="Terminé" Clicked="OnFinishEditingClicked" Padding="16,8" />
             </Grid>
         </VerticalStackLayout>
     </ScrollView>

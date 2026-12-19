@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using UltimateManager.Models;
@@ -19,6 +20,20 @@ public partial class ClientDetailsViewModel(
     private readonly ClientDynamicRecordViewModel _dynamicRecordViewModel = dynamicRecordViewModel;
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IClientDetailsPersistenceService _detailsPersistenceService = detailsPersistenceService;
+    private readonly SemaphoreSlim _autoSaveGate = new(1, 1);
+    private CancellationTokenSource? _autoSaveCts;
+    private readonly HashSet<DynamicRecordFieldItem> _observedFields = [];
+    private static readonly HashSet<string> AutoSaveProperties =
+    [
+        nameof(DynamicRecordFieldItem.Value), nameof(DynamicRecordFieldItem.BooleanValue),
+        nameof(DynamicRecordFieldItem.DateValue), nameof(DynamicRecordFieldItem.IsDateSet),
+        nameof(DynamicRecordFieldItem.PhoneNumber), nameof(DynamicRecordFieldItem.CountryCode),
+        nameof(DynamicRecordFieldItem.IsPrimaryPhone), nameof(DynamicRecordFieldItem.Address),
+        nameof(DynamicRecordFieldItem.Latitude), nameof(DynamicRecordFieldItem.Longitude),
+        nameof(DynamicRecordFieldItem.DocumentPath), nameof(DynamicRecordFieldItem.DropdownValue)
+    ];
+
+    public string AutoSaveStatus { get; private set; } = string.Empty;
 
     public IReadOnlyList<DynamicRecordBlockItem> EditableDynamicBlocks => _dynamicRecordViewModel.DisplayBlocks;
 
@@ -31,6 +46,7 @@ public partial class ClientDetailsViewModel(
     public void SelectPage(Guid pageId)
     {
         _dynamicRecordViewModel.SelectPage(pageId);
+        ObserveDynamicFields();
         OnPropertyChanged(nameof(SelectedPageId));
         OnPropertyChanged(nameof(EditableDynamicBlocks));
     }
@@ -119,6 +135,7 @@ public partial class ClientDetailsViewModel(
             CurrentClient = await _clientService.GetByIdAsync(id);
             LoadEditableClientFields();
             await EnsureDynamicRecordLoadedAsync();
+            ObserveDynamicFields();
             OnPropertyChanged(nameof(EditableDynamicBlocks));
             OnPropertyChanged(nameof(Pages));
             OnPropertyChanged(nameof(SelectedPageId));
@@ -140,7 +157,118 @@ public partial class ClientDetailsViewModel(
 
         _dynamicRecordViewModel.BeginEditing();
         IsEditing = true;
+        ObserveDynamicFields();
+        AutoSaveStatus = "Modifications en cours…";
+        OnPropertyChanged(nameof(AutoSaveStatus));
         return Task.CompletedTask;
+    }
+
+    partial void OnIdentityChanged(string value) => ScheduleAutoSave();
+    partial void OnTagsTextChanged(string value) => ScheduleAutoSave();
+    partial void OnPhoneNumberChanged(string value) => ScheduleAutoSave();
+    partial void OnEmailChanged(string value) => ScheduleAutoSave();
+    partial void OnAddressChanged(string value) => ScheduleAutoSave();
+    partial void OnPostalCodeChanged(string value) => ScheduleAutoSave();
+    partial void OnCityChanged(string value) => ScheduleAutoSave();
+    partial void OnCountryChanged(string value) => ScheduleAutoSave();
+    partial void OnCommentChanged(string value) => ScheduleAutoSave();
+    partial void OnLatitudeChanged(string value) => ScheduleAutoSave();
+    partial void OnLongitudeChanged(string value) => ScheduleAutoSave();
+
+    private void ObserveDynamicFields()
+    {
+        foreach (var field in _observedFields)
+            field.PropertyChanged -= OnDynamicFieldPropertyChanged;
+        _observedFields.Clear();
+        foreach (var field in EditableDynamicBlocks.SelectMany(block => block.Fields))
+        {
+            _observedFields.Add(field);
+            field.PropertyChanged += OnDynamicFieldPropertyChanged;
+        }
+    }
+
+    private void OnDynamicFieldPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (IsEditing && sender is DynamicRecordFieldItem field && field.IsEditing &&
+            e.PropertyName is not null && AutoSaveProperties.Contains(e.PropertyName))
+            ScheduleAutoSave();
+    }
+
+    private void ScheduleAutoSave()
+    {
+        if (!IsEditing || CurrentClient is null) return;
+        _autoSaveCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        _autoSaveCts = cts;
+        AutoSaveStatus = "Modifications en cours…";
+        OnPropertyChanged(nameof(AutoSaveStatus));
+        _ = SaveAfterPauseAsync(cts);
+    }
+
+    private async Task SaveAfterPauseAsync(CancellationTokenSource cts)
+    {
+        try
+        {
+            await Task.Delay(800, cts.Token);
+            IsSaving = true;
+            await SavePendingChangesAsync(cts.Token);
+            AutoSaveStatus = "Enregistré automatiquement";
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
+        catch
+        {
+            AutoSaveStatus = "Échec de sauvegarde — réessayez";
+        }
+        finally
+        {
+            IsSaving = false;
+            OnPropertyChanged(nameof(IsSaving));
+            OnPropertyChanged(nameof(AutoSaveStatus));
+            if (ReferenceEquals(_autoSaveCts, cts)) _autoSaveCts = null;
+            cts.Dispose();
+        }
+    }
+
+    private async Task SavePendingChangesAsync(CancellationToken cancellationToken)
+    {
+        if (CurrentClient is null || !IsEditing) return;
+        await _autoSaveGate.WaitAsync(cancellationToken);
+        try
+        {
+            ValidationError = _dynamicRecordViewModel.ValidateFieldValues();
+            if (!string.IsNullOrWhiteSpace(ValidationError))
+                throw new InvalidOperationException(ValidationError);
+            var recordId = _dynamicRecordViewModel.RecordId;
+            if (recordId == Guid.Empty || _dynamicRecordViewModel.IsDraft)
+                throw new InvalidOperationException("La fiche n’est pas encore persistée.");
+            ApplyEditableClientFields(CurrentClient);
+            var values = _dynamicRecordViewModel.CaptureFieldValues();
+            await _detailsPersistenceService.SaveAsync(CurrentClient, recordId, values, cancellationToken);
+            NotifyComputedProperties();
+        }
+        finally
+        {
+            _autoSaveGate.Release();
+        }
+    }
+
+    public async Task FlushAutoSaveAsync(CancellationToken cancellationToken = default)
+    {
+        _autoSaveCts?.Cancel();
+        if (IsEditing)
+        {
+            await SavePendingChangesAsync(cancellationToken);
+            AutoSaveStatus = "Enregistré automatiquement";
+            OnPropertyChanged(nameof(AutoSaveStatus));
+        }
+    }
+
+    public async Task FinishEditingAsync(CancellationToken cancellationToken = default)
+    {
+        await FlushAutoSaveAsync(cancellationToken);
+        _dynamicRecordViewModel.EndEditing();
+        IsEditing = false;
+        NotifyComputedProperties();
     }
 
     public Task BeginContentEditingAsync() => BeginEditingAsync();
@@ -160,38 +288,17 @@ public partial class ClientDetailsViewModel(
 
     public async Task<bool> SaveEditingAsync(CancellationToken cancellationToken = default)
     {
-        var client = CurrentClient;
-        if (client is null || !IsEditing || IsSaving)
-        {
-            return false;
-        }
-
-        var recordId = _dynamicRecordViewModel.RecordId;
-        if (_dynamicRecordViewModel.IsDraft || recordId == Guid.Empty)
-        {
-            return false;
-        }
-
-        ValidationError = _dynamicRecordViewModel.ValidateFieldValues();
-        if (!string.IsNullOrWhiteSpace(ValidationError))
-            return false;
-
+        if (CurrentClient is null || !IsEditing || IsSaving) return false;
+        IsSaving = true;
         try
         {
-            IsSaving = true;
-            ApplyEditableClientFields(client);
-            var fieldValues = _dynamicRecordViewModel.CaptureFieldValues();
-            await _detailsPersistenceService.SaveAsync(client, recordId, fieldValues, cancellationToken);
-
+            await FlushAutoSaveAsync(cancellationToken);
             _dynamicRecordViewModel.EndEditing();
             IsEditing = false;
             NotifyComputedProperties();
             return true;
         }
-        finally
-        {
-            IsSaving = false;
-        }
+        finally { IsSaving = false; }
     }
 
     public async Task CancelEditingAsync()

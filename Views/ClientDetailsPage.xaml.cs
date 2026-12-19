@@ -23,6 +23,15 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         await _viewModel.BeginEditingAsync();
     }
 
+    private async void OnFinishEditingClicked(object? sender, EventArgs e)
+    {
+        try { await _viewModel.FinishEditingAsync(); }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Sauvegarde impossible", exception.Message, "OK");
+        }
+    }
+
     private void OnDynamicTextChanged(object? sender, TextChangedEventArgs e)
     {
         if (sender is not BindableObject { BindingContext: DynamicRecordFieldItem field } || !field.IsEditing)
@@ -58,6 +67,16 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
             await DisplayAlertAsync("Chargement impossible", exception.Message, "OK");
             return false;
         }
+    }
+
+    protected override async void OnDisappearing()
+    {
+        try { await _viewModel.FlushAutoSaveAsync(); }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Sauvegarde impossible", exception.Message, "OK");
+        }
+        base.OnDisappearing();
     }
 
     protected override async void OnAppearing()

@@ -15,6 +15,8 @@ namespace UltimateManager
             ContactsContent.ContentTemplate =
                 new DataTemplate(() => services.GetRequiredService<ClientsPage>());
 
+            CurrentItem = ContactsItem;
+
             AgendaContent.ContentTemplate =
                 new DataTemplate(() => services.GetRequiredService<AgendaPage>());
 
