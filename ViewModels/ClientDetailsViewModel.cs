@@ -38,6 +38,8 @@ public partial class ClientDetailsViewModel(
 
     public string AutoSaveStatus { get; private set; } = string.Empty;
 
+    public string EditLockLabel => IsEditing ? "🔓" : "🔒";
+
     public bool HasAutoSaveError => AutoSaveStatus.StartsWith("Échec", StringComparison.Ordinal);
 
     public IReadOnlyList<DynamicRecordBlockItem> EditableDynamicBlocks => _dynamicRecordViewModel.DisplayBlocks;
@@ -170,6 +172,8 @@ public partial class ClientDetailsViewModel(
         OnPropertyChanged(nameof(HasAutoSaveError));
         return Task.CompletedTask;
     }
+
+    partial void OnIsEditingChanged(bool value) => OnPropertyChanged(nameof(EditLockLabel));
 
     partial void OnIdentityChanged(string value) => ScheduleAutoSave();
     partial void OnTagsTextChanged(string value) => ScheduleAutoSave();
