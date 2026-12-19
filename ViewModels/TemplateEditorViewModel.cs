@@ -173,6 +173,47 @@ public sealed class TemplateEditorViewModel(
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
+    public async Task MovePageItemToPageAsync(TemplatePageEditorItem item, Guid targetPageId, int targetIndex, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        var itemType = item.IsBlock ? "Block" : "Field";
+        var itemId = item.IsBlock ? item.Block!.Id : item.Field!.Id;
+        var pages = Pages.OrderBy(page => page.DisplayOrder).ToList();
+        var sourcePageIndex = pages.FindIndex(page => page.Items.Any(entry =>
+            string.Equals(entry.Type, itemType, StringComparison.OrdinalIgnoreCase) &&
+            (itemType == "Block" ? entry.BlockId == itemId : entry.FieldId == itemId)));
+        var targetPageIndex = pages.FindIndex(page => page.Id == targetPageId);
+        if (sourcePageIndex < 0 || targetPageIndex < 0) return;
+        var sourcePage = pages[sourcePageIndex];
+        var sourceItems = sourcePage.Items.OrderBy(entry => entry.DisplayOrder).ToList();
+        var sourceItemIndex = sourceItems.FindIndex(entry =>
+            string.Equals(entry.Type, itemType, StringComparison.OrdinalIgnoreCase) &&
+            (itemType == "Block" ? entry.BlockId == itemId : entry.FieldId == itemId));
+        if (sourceItemIndex < 0) return;
+        var moving = sourceItems[sourceItemIndex];
+        sourceItems.RemoveAt(sourceItemIndex);
+        if (sourcePageIndex == targetPageIndex)
+        {
+            targetIndex = Math.Clamp(targetIndex, 0, sourceItems.Count);
+            sourceItems.Insert(targetIndex, moving);
+            pages[sourcePageIndex] = sourcePage with { Items = sourceItems.Select((entry, index) => entry with { DisplayOrder = index }).ToArray() };
+        }
+        else
+        {
+            var targetPage = pages[targetPageIndex];
+            var targetItems = targetPage.Items.OrderBy(entry => entry.DisplayOrder).ToList();
+            targetItems.Insert(Math.Clamp(targetIndex, 0, targetItems.Count), moving);
+            pages[sourcePageIndex] = sourcePage with { Items = sourceItems.Select((entry, index) => entry with { DisplayOrder = index }).ToArray() };
+            pages[targetPageIndex] = targetPage with { Items = targetItems.Select((entry, index) => entry with { DisplayOrder = index }).ToArray() };
+        }
+        await _formService.UpdatePageLayoutAsync(TemplateId, pages, cancellationToken);
+        Pages.Clear();
+        foreach (var page in pages) Pages.Add(page);
+        SelectedPageId = targetPageId;
+        OnPropertyChanged(nameof(SelectedPageId));
+        RefreshPageItems();
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
     private async Task PlaceBlockOnSelectedPageAsync(Guid blockId, CancellationToken cancellationToken)
     {
         if (SelectedPageId == Guid.Empty)
