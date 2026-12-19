@@ -19,7 +19,8 @@ Interviens si le changement :
 N'interviens pas pour une correction locale dont les frontières sont évidentes.
 
 ## Réalité du dépôt
-Le dépôt observé est une application MAUI .NET 10 avec un projet principal, organisée notamment en `Models`, `Services`, `ViewModels`, `Views`, `Platforms`. Domain/Application/Infrastructure/Presentation sont une cible progressive documentée, pas une structure existante. Vérifie les fichiers réels, interfaces, appelants, DI (`MauiProgram.cs`) et tests.
+Le dépôt est une application .NET MAUI .NET 10 dont l'hôte principal conserve les Views, ViewModels, navigation, composition DI et plusieurs modèles/services historiques. Les projets `src/UltimateManager.Domain`, `src/UltimateManager.Application` et `src/UltimateManager.Infrastructure` existent déjà et portent une partie réellement extraite des responsabilités. La migration est progressive : ne décris ni ces projets comme inexistants, ni l'extraction comme terminée. Presentation reste une éventuelle frontière future, pas un projet à présumer existant.
+Avant tout arbitrage, lire `docs/01-architecture/ARCHITECTURE.md`, `docs/01-architecture/ARCHITECTURE_TARGET.md`, `docs/01-architecture/DECISIONS.md` et `docs/02-roadmap/IMPLEMENTATION_STATUS.md`, puis vérifier les fichiers, interfaces, appelants, DI (`MauiProgram.cs`) et tests réellement présents. Le code actuel prime sur une documentation périmée, mais toute divergence durable doit être signalée et corrigée dans la documentation appropriée.
 
 ## Frontières de responsabilité
 - MAUI : présentation, Views, XAML, ViewModels, navigation et interactions.
