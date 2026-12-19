@@ -208,7 +208,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnPageDrop(object? sender, DropEventArgs e)
     {
-        SetDropTargetOpacity(sender, 1);
+        SetDropTargetVisual(sender, false);
         if (!_viewModel.IsStructureEditing ||
             sender is not DropGestureRecognizer { BindingContext: DynamicFormTemplatePage target })
             return;
@@ -673,7 +673,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnBlockDrop(object? sender, DropEventArgs e)
     {
-        SetDropTargetOpacity(sender, 1);
+        SetDropTargetVisual(sender, false);
         if (!_viewModel.IsStructureEditing) return;
         if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordBlockItem target }) return;
 
@@ -734,7 +734,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnFieldDrop(object? sender, DropEventArgs e)
     {
-        SetDropTargetOpacity(sender, 1);
+        SetDropTargetVisual(sender, false);
         if (!_viewModel.IsStructureEditing) return;
         if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordFieldItem target }) return;
 
@@ -837,16 +837,21 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         // MAUI exposes Copy/Link/None; the app performs the structural move itself on drop.
         e.AcceptedOperation = DataPackageOperation.Copy;
-        SetDropTargetOpacity(sender, 0.72);
+        SetDropTargetVisual(sender, true);
     }
 
     private void OnDropTargetDragLeave(object? sender, DragEventArgs e) =>
-        SetDropTargetOpacity(sender, 1);
+        SetDropTargetVisual(sender, false);
 
-    private static void SetDropTargetOpacity(object? sender, double opacity)
+    private static void SetDropTargetVisual(object? sender, bool isTarget)
     {
-        if (sender is DropGestureRecognizer { Parent: VisualElement target })
-            target.Opacity = opacity;
+        if (sender is not DropGestureRecognizer { Parent: VisualElement target })
+            return;
+
+        // Show a clear insertion cue while dragging; restore the exact resting state on leave/drop.
+        target.TranslationY = isTarget ? 8 : 0;
+        target.Scale = isTarget ? 1.015 : 1;
+        target.Opacity = isTarget ? 0.78 : 1;
     }
 
     private async void OnCallDynamicFieldClicked(object? sender, EventArgs e)
