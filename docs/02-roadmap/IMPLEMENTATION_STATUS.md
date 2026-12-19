@@ -1,6 +1,6 @@
 # État d’implémentation — UltimateManager
 
-État vérifié sur la branche `refactor/architecture-foundation-clean`. Les capacités cibles non présentes dans le code restent explicitement planifiées.
+État de référence : branche `feature/ux-experience`. Les capacités cibles non présentes dans le code restent explicitement planifiées. Les résultats techniques historiques ci-dessous conservent leur SHA d'origine ; ils ne valent pas validation du HEAD UX actuel.
 
 ## Présentation et architecture
 
@@ -226,3 +226,13 @@ Aucune ligne de ce tableau ne constitue une validation finale. Le statut doit ê
 
 
 - **Répertoire Contacts — filtre et tri :** ajout d'un filtre par tags disponibles dans le jeu de résultats, d'un tri par nom ou date de modification, et d'un compteur qui reflète la liste réellement affichée. La recherche existante reste déléguée au repository ; une temporisation de 250 ms évite les requêtes à chaque frappe. Statut : **Implémenté non vérifié** jusqu'au build Android et aux tests de parcours (tags multiples, aucun résultat, tri et recherche combinés).
+
+
+### Mise à jour UX — répertoire Contacts (19 décembre 2026)
+
+- **Filtres et tri :** filtre par tags, tri par nom/date de modification et compteur des résultats ajoutés dans le ViewModel du répertoire. Commit : `52504f0`. Statut : **Implémenté non vérifié**.
+- **États vides :** le message varie selon une recherche sans résultat, un filtre sans contact ou un répertoire réellement vide. Commit : `aef8db6`. Statut : **Implémenté non vérifié**.
+- **États d'erreur :** les échecs de chargement, de recherche et de suppression ne sont plus silencieux ; un message compréhensible et une action « Réessayer » sont proposés pour le chargement/la recherche. Commit : `aef8db6`. Statut : **Implémenté non vérifié**.
+- **Actions contextuelles :** balayage d'une fiche vers la gauche pour appeler ou composer un e-mail ; balayage vers la droite pour supprimer avec confirmation ; toucher la fiche ouvre toujours sa consultation. Commit : `76b91ef`. Statut : **Implémenté non vérifié**. Les actions téléphone/e-mail dépendent des données présentes et des applications disponibles sur l'appareil.
+- **Convertisseurs des onglets :** correction de la compilation (`Length` sur le tableau et qualification complète de `Microsoft.Maui.Controls.Application`). Commit : `72f4c11`. La CI de ce commit et celle des commits suivants est en cours au moment de cette mise à jour ; ne pas considérer le build Android comme validé.
+- **Limite de validation :** aucune interaction tactile Android n'a encore été vérifiée. Le tri, la combinaison recherche/filtre, les erreurs, les gestes de balayage et les actions externes restent à tester sur l'application.
