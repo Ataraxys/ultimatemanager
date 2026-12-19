@@ -197,6 +197,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
     private void OnCloseAddSheetClicked(object? sender, EventArgs e)
     {
         AddElementSheet.IsVisible = false;
+        StandaloneFieldModeButton.Text = "Champ indépendant";
         _insertAnchor = null;
         _insertAsStandalone = false;
     }
