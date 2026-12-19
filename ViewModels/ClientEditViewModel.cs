@@ -491,15 +491,16 @@ public partial class ClientEditViewModel(
         ObserveDynamicFields();
     }
 
-    public async Task AddBlockAfterAsync(string name, Guid? anchorBlockId, CancellationToken cancellationToken = default)
+    public async Task AddBlockAfterAsync(string name, string? anchorItemType, Guid? anchorItemId, CancellationToken cancellationToken = default)
     {
         var block = await _dynamicRecordViewModel.AddBlockAsync(name, cancellationToken);
         await PlaceBlockOnSelectedPageAsync(block, cancellationToken);
-        if (anchorBlockId is Guid anchor && anchor != Guid.Empty)
+        if (anchorItemId is Guid anchor && anchor != Guid.Empty && !string.IsNullOrWhiteSpace(anchorItemType))
         {
             var page = Pages.FirstOrDefault(item => item.Id == SelectedPageId);
             var ordered = page?.Items.OrderBy(item => item.DisplayOrder).ToList() ?? [];
-            var anchorIndex = ordered.FindIndex(item => item.Type == "Block" && item.BlockId == anchor);
+            var anchorIndex = ordered.FindIndex(item => string.Equals(item.Type, anchorItemType, StringComparison.OrdinalIgnoreCase) &&
+                (anchorItemType == "Block" ? item.BlockId == anchor : item.FieldId == anchor));
             var next = anchorIndex >= 0 && anchorIndex + 1 < ordered.Count ? ordered[anchorIndex + 1] : null;
             if (next is not null)
             {
