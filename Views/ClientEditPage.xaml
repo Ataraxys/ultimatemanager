@@ -259,11 +259,15 @@
                                                      </Border>
                                                      <Button Grid.Column="2" Text="···" Clicked="OnFieldOptionsClicked" Padding="8,2" FontSize="18" BackgroundColor="Transparent" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                                 </Grid>
-                                                <VerticalStackLayout IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" Spacing="3">
+                                                <VerticalStackLayout IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
+                                                                     InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}"
+                                                                     Spacing="3">
                                                     <Entry Text="{Binding OptionsText, Mode=TwoWay}" Placeholder="Options : option 1 ; option 2"
                                                            IsVisible="{Binding IsDropdown}" Unfocused="OnFieldOptionsUnfocused" />
                                                 </VerticalStackLayout>
-                                                <VerticalStackLayout IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.CanEditFieldValues}" Spacing="8">
+                                                <VerticalStackLayout IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.CanEditFieldValues}"
+                                                                     InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}"
+                                                                     Spacing="8">
                                                 <Grid IsVisible="{Binding IsSimple}" ColumnDefinitions="*,Auto" ColumnSpacing="6">
                                                     <Entry Text="{Binding Value}" Placeholder="Saisir une valeur" Keyboard="{Binding InputKeyboard}" IsReadOnly="{Binding IsValueReadOnly}" />
                                                     <Button Grid.Column="1" Text="Écrire" Clicked="OnOpenDynamicFieldClicked" IsVisible="{Binding IsEmail}" Padding="8,3" />
