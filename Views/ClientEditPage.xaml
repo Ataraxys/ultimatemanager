@@ -64,7 +64,7 @@
 
             <Label Text="Pages de la fiche" Style="{StaticResource SectionTitle}" />
             <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
-                <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never" HorizontalOptions="FillAndExpand">
+                <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never" HorizontalOptions="Fill">
                     <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Pages}" Spacing="8">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="application:DynamicFormTemplatePage">
