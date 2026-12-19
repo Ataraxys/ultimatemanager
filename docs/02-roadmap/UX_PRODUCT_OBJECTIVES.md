@@ -38,7 +38,8 @@ Le problème principal identifié par l'audit n'est pas un bouton isolé : c'est
 ### Lot 2 — Répertoire Contacts
 
 - [ ] Améliorer la recherche pour qu'elle soit immédiate, tolérante et cohérente avec les informations réellement indexées.
-- [ ] Ajouter des filtres utiles et visibles sans surcharger l'écran (notamment tags et champs pertinents).
+- [ ] Rechercher en saisissant librement un nom ou un tag ; la recherche doit porter sur les deux sans obliger à choisir une valeur exacte.
+- [ ] Proposer les tags existants sous forme de filtres visuels sélectionnables (chips), pas dans un Picker technique ; rendre la suppression des filtres évidente.
 - [ ] Ajouter un tri compréhensible et prévisible (nom, récemment modifié, et critères réellement disponibles).
 - [ ] Clarifier les actions sur un contact : ouvrir, modifier, appeler/contacter si disponible, supprimer avec confirmation.
 - [ ] Conserver un état vide utile, un indicateur de chargement et un retour d'erreur compréhensible.
@@ -68,8 +69,8 @@ Le problème principal identifié par l'audit n'est pas un bouton isolé : c'est
 - [ ] Permettre de déposer un bloc ou un champ indépendant sur l'onglet d'une autre page pour le déplacer entre pages, sans modifier ses identifiants ni les valeurs du contact ; les champs appartenant à un bloc restent dans leur bloc.
 - [ ] Afficher une cible de dépôt et un retour visuel pendant le déplacement ; gérer les dépôts invalides sans perte ni duplication.
 - [ ] Supprimer les anciennes flèches haut/bas lorsqu'un glisser-déposer fiable les remplace.
-- [ ] Placer les actions d'ajout de page, bloc et champ indépendant en bas de la zone de construction, de manière cohérente.
-- [ ] Supprimer le bouton + redondant près des onglets de pages.
+- [ ] Placer un bouton + d'ajout de page directement à côté des onglets de pages.
+- [ ] Proposer une palette visuelle d'éléments à ajouter, avec blocs et types de champs que l'utilisateur peut glisser vers une page ou un bloc ; ne pas cacher ce parcours dans des menus d'action successifs.
 - [ ] Corriger le contraste de la page sélectionnée : l'onglet actif doit être immédiatement reconnaissable dans tous les thèmes.
 - [ ] Clarifier visuellement la différence entre un bloc (groupe de champs) et un champ indépendant.
 - [ ] Réduire les actions visibles en permanence ; afficher modifier, supprimer, enregistrer comme modèle et autres actions dans le contexte de l'élément.
