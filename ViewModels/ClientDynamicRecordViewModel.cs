@@ -1078,6 +1078,12 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
     public bool IsStandaloneGroup => BlockDefinitionId == Guid.Empty;
     public bool CanAddField => IsUnlocked && !IsStandaloneGroup;
     public bool IsStructureEditing { get; set; }
+    private bool isReorderTarget;
+    public bool IsReorderTarget
+    {
+        get => isReorderTarget;
+        set => SetProperty(ref isReorderTarget, value);
+    }
     public bool CanEditBlockStructure => IsStructureEditing && !IsStandaloneGroup;
     private bool isUnlocked;
     public bool IsUnlocked
@@ -1127,7 +1133,14 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     private string label;
     private bool isEditing;
     private bool isBlockEditing;
+    private bool isReorderTarget;
     private bool hasSavedValue;
+
+    public bool IsReorderTarget
+    {
+        get => isReorderTarget;
+        set => SetProperty(ref isReorderTarget, value);
+    }
 
     public DynamicRecordFieldItem(FieldDefinition definition, FieldValue? savedValue, DynamicFieldValueSerializer serializer)
     {
