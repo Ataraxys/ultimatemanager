@@ -600,6 +600,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
+    private async void OnRetryAutoSaveClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            await _viewModel.FlushAutoSaveAsync();
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Sauvegarde impossible", exception.Message, "OK");
+        }
+    }
+
     private async void OnSaveClicked(object? sender, EventArgs e)
     {
         var isNewClient = !_viewModel.IsEditing;
