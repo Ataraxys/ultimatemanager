@@ -106,7 +106,7 @@
                                         </Label.GestureRecognizers>
                                     </Label>
                                     <Entry Grid.Column="1" Text="{Binding Name}" Placeholder="Nom du bloc" FontAttributes="Bold"
-                                           IsReadOnly="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
+                                           IsReadOnly="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" Unfocused="OnBlockNameUnfocused" />
                                     <Button Grid.Column="2" Text="Suppr." Clicked="OnDeleteBlockClicked" Padding="6,0" TextColor="#C62828" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                     <Button Grid.Column="3" Text="Modèle" Clicked="OnSaveBlockAsTemplateClicked" Padding="6,0" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                     <Button Grid.Column="4" Text="{Binding LockLabel}" Clicked="OnBlockLockClicked" Padding="5,2" FontSize="16"
@@ -127,7 +127,7 @@
                                                         </Label.GestureRecognizers>
                                                     </Label>
                                                      <Label Grid.Column="1" Text="{Binding Label}" FontSize="13" TextColor="{StaticResource Gray500}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
-                                                     <Entry Grid.Column="1" Text="{Binding Label}" Placeholder="Nom du champ" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
+                                                     <Entry Grid.Column="1" Text="{Binding Label}" Placeholder="Nom du champ" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" Unfocused="OnFieldNameUnfocused" />
                                                      <Button Grid.Column="2" Text="Suppr." Clicked="OnDeleteFieldClicked" Padding="6,0" TextColor="#C62828" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                                 </Grid>
                                                 <VerticalStackLayout IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" Spacing="3">
