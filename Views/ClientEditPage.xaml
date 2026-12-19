@@ -23,7 +23,7 @@
             <Border Padding="12,9" StrokeThickness="0" StrokeShape="RoundRectangle 12"
                     BackgroundColor="{StaticResource Secondary}"
                     IsVisible="{Binding IsExistingStructureEditing}">
-                <Label Text="MODE STRUCTURE  ·  Ajoutez des éléments et maintenez ⠿ pour les déplacer."
+                <Label Text="MODE STRUCTURE  ·  Déverrouillez un bloc pour ajouter ses champs. Maintenez ⠿ pour déplacer."
                        FontSize="12" TextColor="{StaticResource Primary}" />
             </Border>
             <Border Padding="12,9" StrokeThickness="0" StrokeShape="RoundRectangle 12"
