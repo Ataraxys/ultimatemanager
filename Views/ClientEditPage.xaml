@@ -164,7 +164,7 @@
                                                              IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
                                                              SemanticProperties.Description="Maintenir pour déplacer le champ">
                                                          <Border.GestureRecognizers>
-                                                             <DragGestureRecognizer BindingContext="{Binding .}" DragStarting="OnBlockDragStarting" DropCompleted="OnReorderDropCompleted" />
+                                                             <DragGestureRecognizer BindingContext="{Binding .}" DragStarting="OnFieldDragStarting" DropCompleted="OnReorderDropCompleted" />
                                                          </Border.GestureRecognizers>
                                                          <Label Text="⠿"
                                                                 FontSize="22"
