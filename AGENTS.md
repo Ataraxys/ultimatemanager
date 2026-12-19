@@ -37,11 +37,11 @@ En cas de contradiction, préserver les données et le comportement existants, p
 
 ## 4. Git et collaboration
 
-- Ne jamais travailler directement sur `develop`.
-- Les agents de code peuvent analyser et modifier les fichiers de travail, mais Git reste sous le contrôle de l'utilisateur : ne pas exécuter de commandes Git, créer/supprimer des branches, commit, push, rebase, merge, ouvrir/fermer des PR ou modifier directement GitHub.
-- Laisser les opérations Git et la publication à l'utilisateur ou à l'orchestrateur explicitement autorisé.
-- Ne pas supposer qu'une branche ou une PR est à jour : demander ou vérifier l'état courant avant toute recommandation.
-- Ne jamais écraser des modifications préexistantes non liées au lot.
+- Ne jamais modifier directement `develop` : toute intervention se fait sur une branche de travail dédiée, créée depuis l'état vérifié de `develop`.
+- L'assistant ChatGPT opérant dans cette conversation est explicitement autorisé par le propriétaire du dépôt à utiliser les outils GitHub connectés pour créer et mettre à jour une branche, modifier les fichiers, créer les commits et ouvrir ou actualiser une PR lorsque cela est utile.
+- Cette autorisation ne vaut pas autorisation de fusionner dans `develop`, de supprimer des branches ou de réécrire l'historique. Une fusion dans `develop` exige l'accord explicite de l'utilisateur.
+- Préférer une branche de travail unique par lot cohérent ; éviter de multiplier les branches et les PR pour des sous-tâches liées.
+- Vérifier l'état courant de la branche et les SHA des fichiers avant chaque mise à jour. Ne jamais écraser des modifications préexistantes non liées au lot.
 
 ## 5. Vérification et tests
 
