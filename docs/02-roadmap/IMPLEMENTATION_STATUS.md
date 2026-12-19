@@ -269,3 +269,15 @@ Aucune ligne de ce tableau ne constitue une validation finale. Le statut doit ê
 - **Drag-and-drop :** la compilation est validée, mais les déplacements de pages, blocs et champs, y compris inter-pages, restent à tester tactilement sur Android.
 - **Règle d'édition validée par le propriétaire :** autosauvegarde silencieuse avec état discret ; « Terminer » ferme la session après confirmation de la dernière sauvegarde ; « Annuler » restaure l'état initial de la session même si l'autosave l'a déjà persisté. L'objectif produit a été précisé dans `UX_PRODUCT_OBJECTIVES.md`. L'implémentation de la restauration de session reste à faire.
 
+
+
+### Corrections UX demandées après premier test (19 décembre 2026)
+
+Le premier retour utilisateur a identifié quatre défauts bloquants : filtres Contacts peu ergonomiques, recherche tag/nom insuffisante, glisser-déposer non fonctionnel sur appareil, emplacement incohérent du + page et absence de palette visuelle.
+
+- **Répertoire Contacts :** remplacement du Picker de tags par des chips sélectionnables ; la saisie recherche maintenant simultanément dans le nom et les tags existants. Le tri est accessible par une action compacte et le filtrage peut être effacé. Commits : `45ae8fd`, `9331738`, `76a4575`, `10ca366`, `89750cc`, `66dcaa9`. **Build Android et tests du HEAD courant : en attente CI.** Vérifier visuellement les chips, la recherche nom/tag combinée, le filtre actif et le retry après erreur.
+- **Ajout de page :** le bouton + est placé à côté des onglets de pages ; le bouton + Page en bas de la fiche a été supprimé. Commit : `317caf9`. **Build Android en attente CI.**
+- **Palette de structure :** une palette horizontale propose un bloc et les 14 types de champs comme sources de glisser-déposer. Les dépôts sur une page créent un bloc ou un champ indépendant ; les dépôts sur un bloc/champ ajoutent un champ au bloc cible. Commits : `46d0aa1`, `716c75d`, `ad18d65`. **Build Android en attente CI ; comportement tactile non vérifié.**
+- **Glisser-déposer des éléments existants :** le mécanisme de déplacement des pages, blocs et champs existants est toujours à vérifier sur appareil. La compilation et le code XAML ne suffisent pas à déclarer le geste fonctionnel. Un test Android tactile reste obligatoire avant de rouvrir le test utilisateur comme validé.
+- **Écart assumé :** la palette est maintenant visible dans le mode structure ; les gestes de glisser-déposer de la palette et des éléments existants doivent être éprouvés sur appareil Android réel. Aucun objectif n'est marqué « Vérifié » à ce stade.
+
