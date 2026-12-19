@@ -82,7 +82,6 @@
                                         </MultiBinding>
                                     </Button.TextColor>
                                 </Button></Border>
-                            </VerticalStackLayout>
                     </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </HorizontalStackLayout>
