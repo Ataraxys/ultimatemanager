@@ -66,6 +66,7 @@ Un élément qu'on peut saisir mais qu'on ne sait pas où déposer n'est pas une
 - Nettoyer les indicateurs visuels lors d'un dépôt, d'une annulation ou d'un échec.
 - La solution doit fonctionner sur Android tactile, pas seulement à la souris ou dans le designer. Vérifier les limites réelles des API MAUI sur Android ; si le mécanisme natif ne fournit pas une interaction fiable, choisir une interaction tactile adaptée sans contourner MVVM ni introduire une architecture parallèle.
 - Ne pas présenter les flèches haut/bas comme solution principale au drag-and-drop. Une solution alternative accessible peut exister, mais les zones de dépôt doivent rester évidentes.
+- **Valider fonctionnellement le drag-and-drop tactile.** Ne pas se contenter d'un build réussi ; s'assurer que l'interaction fonctionne comme prévu sur les appareils tactiles.
 
 ## 6. Persistance, formulaires dynamiques et cartes
 
@@ -87,6 +88,7 @@ Un élément qu'on peut saisir mais qu'on ne sait pas où déposer n'est pas une
 - Ne jamais modifier une autre branche, ni fusionner vers une branche d'intégration ou de publication, sans accord explicite de l'utilisateur.
 - Ne jamais supprimer de branche ni réécrire l'historique sans accord explicite.
 - Toute écriture distante doit cibler la branche réellement ouverte et vérifiée ; si elle ne peut pas être vérifiée, ne pas effectuer l'écriture.
+
 ## 8. Vérifications et honnêteté des résultats
 
 Après un lot significatif, exécuter les vérifications pertinentes dans l'environnement disponible :
