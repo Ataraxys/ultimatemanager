@@ -159,13 +159,7 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
     }
 
     [RelayCommand]
-    private async Task RetryAsync()
-    {
-        if (!string.IsNullOrWhiteSpace(SearchText))
-            await SearchAsync();
-        else
-            await LoadAsync();
-    }
+    private Task RetryAsync() => LoadAsync();
 
     [RelayCommand]
     private Task SearchAsync()
