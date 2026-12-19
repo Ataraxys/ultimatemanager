@@ -34,7 +34,8 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
     private string? errorMessage;
 
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
-    public bool HasActiveFilters => !string.IsNullOrWhiteSpace(SearchText) || SelectedTag != AllTagsOption;
+    public bool HasActiveFilters => !string.IsNullOrWhiteSpace(SearchText) ||
+        SelectedTag != AllTagsOption || SelectedSortOption != "Nom (A à Z)";
     public string EmptyTitle => !string.IsNullOrWhiteSpace(SearchText)
         ? "Aucun résultat"
         : SelectedTag != AllTagsOption
@@ -91,7 +92,11 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
         SearchText = string.Empty;
         SelectedSortOption = "Nom (A à Z)";
     }
-    partial void OnSelectedSortOptionChanged(string value) => ApplyDirectoryView();
+    partial void OnSelectedSortOptionChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasActiveFilters));
+        ApplyDirectoryView();
+    }
 
     [RelayCommand]
     private Task ImportAsync()
