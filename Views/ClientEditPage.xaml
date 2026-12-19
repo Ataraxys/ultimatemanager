@@ -224,7 +224,7 @@
                                                             </DataTrigger>
                                                         </Border.Triggers>
                                                     </Border>
-                                                    <VerticalStackLayout Spacing="4" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}">
+                                                    <VerticalStackLayout Spacing="4">
                                                         
                                                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                                                      <Label Text="{Binding Label}" FontSize="13" TextColor="{StaticResource Gray500}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
