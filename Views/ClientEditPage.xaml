@@ -314,7 +314,7 @@
                                         </DataTemplate>
                                     </BindableLayout.ItemTemplate>
                                 </VerticalStackLayout>
-                                <VerticalStackLayout IsVisible="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}">
+                                <VerticalStackLayout IsVisible="{Binding Source={x:Reference EditPage}, Path=IsFieldDragActive}">
                                     <Border Padding="10,8"
                                             Margin="0,2,0,2"
                                             Stroke="{StaticResource Gray200}"
@@ -348,7 +348,7 @@
                     Stroke="{StaticResource Gray200}"
                     StrokeShape="RoundRectangle 12"
                     BackgroundColor="{StaticResource Gray100}"
-                    IsVisible="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}">
+                    IsVisible="{Binding Source={x:Reference EditPage}, Path=IsBlockDragActive}">
                 <Border.GestureRecognizers>
                     <DropGestureRecognizer AllowDrop="True" DragOver="OnTailDropTargetDragOver" DragLeave="OnTailDropTargetDragLeave" Drop="OnPageEndDrop" />
                 </Border.GestureRecognizers>
