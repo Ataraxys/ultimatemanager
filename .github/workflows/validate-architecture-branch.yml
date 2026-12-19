@@ -3,11 +3,11 @@ name: Validate architecture branch
 on:
   push:
     branches:
-      - 'refactor/**'
+      - 'feature/ux-experience'
   pull_request:
     branches:
       - develop
-      - 'refactor/**'
+      - 'feature/ux-experience'
 
 permissions:
   contents: read
