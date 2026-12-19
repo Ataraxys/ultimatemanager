@@ -2004,6 +2004,25 @@ static async Task TestClientDetailsMapLocationSavesToClientAsync()
                serializer.DeserializeTextValue(savedValues[emptyDefinition.Id]) == string.Empty,
             "La sauvegarde n’a pas persisté toutes les valeurs du record chargé.");
 
+        // Une annulation doit restaurer l’instantané initial même après une autosauvegarde SQLite.
+        await initialViewModel.BeginEditingAsync();
+        initialViewModel.Identity = "Modification temporaire";
+        initialViewModel.TagsText = "tag temporaire";
+        fields[FieldType.ShortText].UpdateTextValue("valeur temporaire");
+        await initialViewModel.FlushAutoSaveAsync();
+        await initialViewModel.CancelEditingAsync();
+
+        var cancelledClient = await clientService.GetByIdAsync(client.Id)
+            ?? throw new InvalidOperationException("Le client annulé n’a pas été relu.");
+        var cancelledRecord = await formService.GetRecordAsync(record.Record.Id)
+            ?? throw new InvalidOperationException("La fiche annulée n’a pas été relue.");
+        var cancelledShortText = cancelledRecord.Blocks.SelectMany(item => item.Values)
+            .Single(value => value.FieldDefinitionId == definitions[FieldType.ShortText].Id);
+        Assert(cancelledClient.Identity == client.Identity &&
+               cancelledClient.TagsJson == client.TagsJson &&
+               serializer.Deserialize<TextValue>(cancelledShortText.ValueJson)?.Text == "texte",
+            "Annuler doit restaurer les valeurs du début de session, même après autosauvegarde.");
+
         var reopenedRecordViewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
             formService,
             serializer,
