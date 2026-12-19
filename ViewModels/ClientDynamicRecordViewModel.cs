@@ -1221,7 +1221,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         FieldType.Phone => string.Join(" ", new[] { CountryCode, PhoneNumber }.Where(item => !string.IsNullOrWhiteSpace(item))),
         FieldType.Address => BuildAddressDisplayValue(),
         FieldType.GeoPoint => BuildGeoPointDisplayValue(),
-        FieldType.Document => Path.GetFileName(DocumentPath),
+        FieldType.Document => System.IO.Path.GetFileName(DocumentPath),
         FieldType.Meetings => HasMeetings ? $"{Meetings.Count} rendez-vous" : string.Empty,
         FieldType.Checkbox => hasSavedValue ? BooleanValue ? "Oui" : "Non" : string.Empty,
         FieldType.Date => hasSavedValue ? DateValue.ToString("d", CultureInfo.CurrentCulture) : string.Empty,
@@ -1387,7 +1387,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
             ? _serializer.Serialize(new GeoPointValue { Latitude = geoLatitude, Longitude = geoLongitude })
             : string.Empty,
         FieldType.Comment => _serializer.Serialize(new CommentValue { Text = Value }),
-        FieldType.Document => _serializer.Serialize(new DocumentValue { FilePath = DocumentPath, FileName = Path.GetFileName(DocumentPath) }),
+        FieldType.Document => _serializer.Serialize(new DocumentValue { FilePath = DocumentPath, FileName = System.IO.Path.GetFileName(DocumentPath) }),
         FieldType.Meetings => string.Empty,
         FieldType.Checkbox => JsonSerializer.Serialize(BooleanValue),
         FieldType.Date => hasSavedValue ? JsonSerializer.Serialize(DateValue) : string.Empty,
