@@ -249,6 +249,7 @@ public sealed class ClientDynamicRecordViewModel(
             OnPropertyChanged(nameof(TemplateName));
             Blocks.Clear();
             StandaloneFields.Clear();
+            _standaloneDisplayItems.Clear();
             _initialFieldValues.Clear();
             foreach (var block in template.Blocks)
             {
@@ -351,6 +352,7 @@ public sealed class ClientDynamicRecordViewModel(
             OnPropertyChanged(nameof(TemplateName));
             Blocks.Clear();
             StandaloneFields.Clear();
+            _standaloneDisplayItems.Clear();
             _initialFieldValues.Clear();
             var fieldKeysById = template.Blocks.SelectMany(block => block.Fields)
                 .Concat(template.StandaloneFields)
@@ -708,6 +710,7 @@ public sealed class ClientDynamicRecordViewModel(
         if (_isDraft)
         {
             StandaloneFields.Remove(field);
+            _standaloneDisplayItems.Remove(field.Id);
             _pages = _pages.Select(page => page with
             {
                 Items = page.Items.Where(item => item.FieldId != field.Id).ToArray()
@@ -717,6 +720,7 @@ public sealed class ClientDynamicRecordViewModel(
 
         await _formService.DeleteFieldAsync(field.Id, cancellationToken);
         StandaloneFields.Remove(field);
+        _standaloneDisplayItems.Remove(field.Id);
         _pages = _pages.Select(page => page with
         {
             Items = page.Items.Where(item => item.FieldId != field.Id).ToArray()
