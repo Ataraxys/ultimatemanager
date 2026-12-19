@@ -23,6 +23,23 @@ public sealed class TemplateEditorViewModel(
 
     public ObservableCollection<TemplatePageEditorItem> PageItems { get; } = [];
 
+    public ObservableCollection<TemplatePreviewItem> PreviewItems { get; } = [];
+
+    private bool _isPreviewMode;
+    public bool IsPreviewMode
+    {
+        get => _isPreviewMode;
+        private set
+        {
+            if (SetProperty(ref _isPreviewMode, value))
+                OnPropertyChanged(nameof(PreviewButtonText));
+        }
+    }
+
+    public string PreviewButtonText => IsPreviewMode ? "Revenir à la structure" : "Voir l’aperçu";
+
+    public void TogglePreviewMode() => IsPreviewMode = !IsPreviewMode;
+
     public Guid SelectedPageId { get; private set; }
 
     public Guid TemplateId { get; private set; }
@@ -95,6 +112,28 @@ public sealed class TemplateEditorViewModel(
             {
                 var field = StandaloneFields.FirstOrDefault(candidate => candidate.Id == fieldId);
                 if (field is not null) PageItems.Add(TemplatePageEditorItem.ForField(field));
+            }
+        }
+
+        RefreshPreviewItems();
+    }
+
+    private void RefreshPreviewItems()
+    {
+        PreviewItems.Clear();
+        foreach (var item in PageItems)
+        {
+            if (item.Block is { } block)
+            {
+                var preview = TemplatePreviewItem.ForBlock(block.Name);
+                foreach (var field in block.Fields.OrderBy(field => field.DisplayOrder))
+                    preview.Fields.Add(TemplatePreviewField.From(field));
+                PreviewItems.Add(preview);
+            }
+            else if (item.Field is { } field)
+            {
+                var preview = TemplatePreviewItem.ForStandaloneField(field);
+                PreviewItems.Add(preview);
             }
         }
     }
@@ -481,6 +520,57 @@ public sealed class TemplatePageEditorItem
         : new DynamicFormTemplatePageItem("Field", null, Field!.Id, displayOrder);
 }
 
+
+
+public sealed class TemplatePreviewItem
+{
+    private TemplatePreviewItem(string title) => Title = title;
+    public string Title { get; }
+    public ObservableCollection<TemplatePreviewField> Fields { get; } = [];
+
+    public static TemplatePreviewItem ForBlock(string title) => new(title);
+    public static TemplatePreviewItem ForStandaloneField(TemplateFieldEditorItem field)
+    {
+        var item = new TemplatePreviewItem(field.Label);
+        item.Fields.Add(TemplatePreviewField.From(field));
+        return item;
+    }
+}
+
+public sealed class TemplatePreviewField
+{
+    private TemplatePreviewField(string label, string exampleValue)
+    {
+        Label = label;
+        ExampleValue = exampleValue;
+    }
+
+    public string Label { get; }
+    public string ExampleValue { get; }
+
+    public static TemplatePreviewField From(TemplateFieldEditorItem field)
+    {
+        var example = field.FieldType switch
+        {
+            FieldType.ShortText => "Texte à saisir",
+            FieldType.LongText => "Votre réponse…",
+            FieldType.Number => "0",
+            FieldType.Date => "JJ/MM/AAAA",
+            FieldType.Phone => "Numéro de téléphone",
+            FieldType.Address => "Adresse",
+            FieldType.GeoPoint => "Coordonnées GPS",
+            FieldType.Email => "nom@exemple.com",
+            FieldType.Url => "https://",
+            FieldType.Checkbox => "☐ Oui   ☐ Non",
+            FieldType.Dropdown => "Choisissez une option",
+            FieldType.Comment => "Ajouter un commentaire…",
+            FieldType.Document => "Aucun document ajouté",
+            FieldType.Meetings => "Aucun rendez-vous",
+            _ => "Valeur du champ"
+        };
+        return new TemplatePreviewField(field.Label, example);
+    }
+}
 
 public sealed class TemplatePageItemTemplateSelector : DataTemplateSelector
 {

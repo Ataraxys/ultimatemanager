@@ -38,6 +38,9 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
             await _viewModel.LoadAsync(id);
     }
 
+    private void OnTogglePreviewClicked(object? sender, EventArgs e) =>
+        _viewModel.TogglePreviewMode();
+
     private async Task<FieldType?> ChooseFieldTypeAsync(string title = "Type du champ")
     {
         var selected = await DisplayActionSheetAsync(title, "Annuler", null, FieldTypes.Keys.ToArray());
