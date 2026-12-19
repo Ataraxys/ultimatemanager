@@ -47,9 +47,7 @@
                     <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Pages}" Spacing="8">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="application:DynamicFormTemplatePage">
-                                <Button Text="{Binding Title}"
-                                        Clicked="OnPageSelected"
-                                        Padding="14,8" />
+                                <Button Text="{Binding Title}" Clicked="OnPageSelected" Padding="14,8"><Button.GestureRecognizers><DragGestureRecognizer BindingContext="{Binding .}" CanDrag="True" DragStarting="OnPageDragStarting" /><DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" Drop="OnPageDrop" /></Button.GestureRecognizers></Button>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </HorizontalStackLayout>
@@ -61,12 +59,7 @@
                         IsVisible="{Binding IsStructureEditing}"
                         SemanticProperties.Description="Ajouter une page" />
             </HorizontalStackLayout>
-            <HorizontalStackLayout Spacing="6" IsVisible="{Binding IsStructureEditing}">
-                <Button Text="Renommer" Clicked="OnRenamePageClicked" Padding="10,4" />
-                <Button Text="Supprimer" Clicked="OnDeletePageClicked" Padding="10,4" />
-                <Button Text="↑" Clicked="OnMovePageUpClicked" Padding="8,4" />
-                <Button Text="↓" Clicked="OnMovePageDownClicked" Padding="8,4" />
-            </HorizontalStackLayout>
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsStructureEditing}"><HorizontalStackLayout Spacing="6"><Button Text="Renommer" Clicked="OnRenamePageClicked" Padding="10,4" /><Button Text="Supprimer" Clicked="OnDeletePageClicked" Padding="10,4" /></HorizontalStackLayout><Button Grid.Column="1" Text="＋" Clicked="OnAddStructureItemClicked" WidthRequest="42" HeightRequest="38" Padding="0" FontSize="22" SemanticProperties.Description="Ajouter un élément à la fiche" /></Grid>
 
             <Label Text="Blocs et objets" Style="{StaticResource SectionTitle}" />
             <Button Text="Sauvegarder comme modèle"
