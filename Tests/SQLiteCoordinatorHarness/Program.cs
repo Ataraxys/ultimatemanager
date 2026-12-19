@@ -75,6 +75,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("61_SYSTEM_TEMPLATE_AND_BULK_PROPAGATION", TestSystemTemplateAndBulkPropagationAsync),
     ("63_BLOCK_TEMPLATE_ROUND_TRIP_AND_CLONE", TestBlockTemplateRoundTripAndCloneAsync),
     ("64_TEMPLATE_APPLIES_ONLY_TO_SELECTED_CLIENTS", TestTemplateAppliesOnlyToSelectedClientsAsync),
+    ("65_MOVE_FIELD_BETWEEN_BLOCKS_PRESERVES_VALUE", TestMoveFieldBetweenBlocksPreservesValueAsync),
     ("65_CLIENT_IDENTITY_AND_TAGS", TestClientIdentityAndTags),
     ("66_DYNAMIC_FIELD_TYPE_CHANGE_PRESERVES_VALUE", TestDynamicFieldTypeChangePreservesValueAsync),
     ("67_MEETING_CRUD_AND_CONTACT_DETACH", TestMeetingCrudAndContactDetachAsync),
@@ -181,6 +182,40 @@ static async Task TestDynamicRecordsAreScopedByEntityTypeAsync()
         DeleteTemporaryDirectory(root);
     }
 }
+
+static Task TestMoveFieldBetweenBlocksPreservesValueAsync() =>
+    WithDynamicServiceAndDatabaseAsync(async (service, coordinator) =>
+    {
+        var template = await service.CreateTemplateAsync("Fiche déplacement inter-blocs");
+        var sourceBlock = await service.AddBlockAsync(template.Template.Id, "Coordonnées");
+        var targetBlock = await service.AddBlockAsync(template.Template.Id, "Informations");
+        var field = await service.AddFieldAsync(sourceBlock.Id, "Téléphone secondaire", FieldType.Phone);
+        var record = await service.CreateRecordAsync(template.Template.Id);
+        const string savedValue = """{"countryCode":"+32","phoneNumber":"0470123456"}""";
+        await service.SaveFieldValuesAsync(record.Record.Id, new Dictionary<Guid, string>
+        {
+            [field.Id] = savedValue
+        });
+
+        var repository = new UltimateManager.Infrastructure.Persistence.SqliteDynamicFormStructureRepository(
+            coordinator,
+            new WorkspaceContextStub(template.Template.WorkspaceId));
+        await repository.MoveFieldToBlockAsync(sourceBlock.Id, targetBlock.Id, field.Id, 0);
+
+        var reloadedTemplate = await service.GetTemplateAsync(template.Template.Id)
+            ?? throw new InvalidOperationException("Le modèle n'a pas pu être rechargé après le déplacement.");
+        var movedField = reloadedTemplate.Blocks.Single(item => item.Block.Id == targetBlock.Id)
+            .Fields.SingleOrDefault(item => item.Id == field.Id);
+        var reloadedRecord = await service.GetRecordAsync(record.Record.Id)
+            ?? throw new InvalidOperationException("La fiche n'a pas pu être rechargée après le déplacement.");
+        var retainedValue = reloadedRecord.Blocks.SelectMany(item => item.Values)
+            .SingleOrDefault(item => item.FieldDefinitionId == field.Id);
+
+        Assert(movedField is not null && movedField.BlockDefinitionId == targetBlock.Id,
+            "Le champ doit être transféré dans le bloc cible sans changer son identifiant.");
+        Assert(retainedValue?.ValueJson == savedValue,
+            "Le déplacement entre blocs doit conserver exactement la valeur déjà enregistrée.");
+    });
 
 static Task TestStandaloneFieldsPersistCloneAndDeleteAsync() =>
     WithDynamicServiceAndDatabaseAsync(async (service, _) =>
