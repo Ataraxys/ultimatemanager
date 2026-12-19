@@ -166,6 +166,9 @@
                                                         <Label Text="Téléphone principal" VerticalOptions="Center" IsVisible="{Binding IsEditing}" />
                                                     </HorizontalStackLayout>
                                                     <VerticalStackLayout IsVisible="{Binding IsAddress}" Spacing="8">
+                                                        <Label Text="{Binding DisplayValue}"
+                                                               IsVisible="{Binding IsValueReadOnly}"
+                                                               LineBreakMode="WordWrap" />
                                                         <VerticalStackLayout Spacing="3">
                                                             <Label Text="Adresse :" FontSize="13" FontAttributes="Bold"
                                                                    TextColor="{StaticResource Gray600}"
@@ -213,6 +216,9 @@
                                                         </HorizontalStackLayout>
                                                     </VerticalStackLayout>
                                                     <VerticalStackLayout IsVisible="{Binding IsGeoPoint}" Spacing="6">
+                                                        <Label Text="{Binding DisplayValue}"
+                                                               IsVisible="{Binding IsValueReadOnly}"
+                                                               LineBreakMode="WordWrap" />
                                                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8"
                                                               IsVisible="{Binding IsEditing}">
                                                             <Entry Text="{Binding Latitude, Mode=TwoWay}"
