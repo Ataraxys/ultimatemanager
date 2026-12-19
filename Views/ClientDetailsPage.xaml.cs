@@ -20,7 +20,9 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
 
     private async void OnToggleBlockLockClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: DynamicRecordBlockItem block }) return;
+        // The lock is rendered as a Grid with a TapGestureRecognizer (not a Button).
+        // Resolve its binding context from the tapped visual element.
+        if (sender is not BindableObject { BindingContext: DynamicRecordBlockItem block }) return;
         try
         {
             await _viewModel.ToggleBlockLockAsync(block);
