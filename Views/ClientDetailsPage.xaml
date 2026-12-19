@@ -79,8 +79,15 @@
                                     StrokeShape="RoundRectangle 16">
                                 <VerticalStackLayout Spacing="8">
                                     <HorizontalStackLayout Spacing="8" IsVisible="{Binding IsStandaloneGroup}" HorizontalOptions="End">
-                                        <Button Text="···"
+                                        <Button Text="🔒︎"
                                                 Clicked="OnBlockLockClicked"
+                                                Padding="4"
+                                                FontSize="16"
+                                                BackgroundColor="Transparent"
+                                                TextColor="{StaticResource Primary}"
+                                                SemanticProperties.Description="Autoriser ou arrêter la modification des valeurs" />
+                                        <Button Text="···"
+                                                Clicked="OnBlockOptionsClicked"
                                                 Padding="2"
                                                 FontSize="18"
                                                 BackgroundColor="Transparent"
@@ -94,14 +101,20 @@
                                                LineBreakMode="WordWrap"
                                                VerticalOptions="Center" />
                                         <Button Grid.Column="1"
-                                                Text="{Binding LockLabel}"
+                                                Text="🔒︎"
                                                 Clicked="OnBlockLockClicked"
-                                                Padding="2"
-                                                FontSize="11"
+                                                Padding="4"
+                                                FontSize="16"
                                                 BackgroundColor="Transparent"
-                                                TextColor="{StaticResource Gray500}"
-                                                Opacity="0.55"
-                                                SemanticProperties.Description="{Binding LockDescription}" />
+                                                TextColor="{StaticResource Primary}"
+                                                SemanticProperties.Description="Autoriser ou arrêter la modification des valeurs">
+                                            <Button.Triggers>
+                                                <DataTrigger TargetType="Button" Binding="{Binding IsUnlocked}" Value="True">
+                                                    <Setter Property="Text" Value="🔓︎" />
+                                                    <Setter Property="TextColor" Value="{StaticResource Gray500}" />
+                                                </DataTrigger>
+                                            </Button.Triggers>
+                                        </Button>
                                     </Grid>
                                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
                                         <BindableLayout.ItemTemplate>
