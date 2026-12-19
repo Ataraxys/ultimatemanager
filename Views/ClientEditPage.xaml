@@ -310,11 +310,10 @@
                                                 </VerticalStackLayout>
                                                 </VerticalStackLayout>
                                             </VerticalStackLayout>
-</VerticalStackLayout>
                                         </DataTemplate>
                                     </BindableLayout.ItemTemplate>
                                 </VerticalStackLayout>
-                                <VerticalStackLayout IsVisible="{Binding Source={x:Reference EditPage}, Path=IsFieldDragActive}">
+                                <VerticalStackLayout IsVisible="{Binding IsFieldEndDropTarget}">
                                     <Border Padding="10,8"
                                             Margin="0,2,0,2"
                                             Stroke="{StaticResource Gray200}"
