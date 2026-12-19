@@ -3,41 +3,11 @@
  xmlns:models="clr-namespace:UltimateManager.Models" xmlns:viewModels="clr-namespace:UltimateManager.ViewModels"
  x:Name="ContactsPage" x:Class="UltimateManager.Views.ClientsPage" x:DataType="viewModels:ClientsViewModel" Title="Contacts"
  BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource OffBlack}}">
- <ContentPage.ToolbarItems><ToolbarItem Text="Outils" Clicked="OnToolsClicked" Order="Secondary" Priority="0"/></ContentPage.ToolbarItems>
- <Grid Padding="22,18,22,24" RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="18">
+  <Grid Padding="22,18,22,24" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="16">
   <VerticalStackLayout Spacing="6"><Label Text="ULTIMATEMANAGER" Style="{StaticResource Eyebrow}"/><Label Text="Vos contacts" Style="{StaticResource PageTitle}"/><Label Text="Toutes vos relations professionnelles, au même endroit." Style="{StaticResource MutedText}"/></VerticalStackLayout>
-  <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="4"><SearchBar Placeholder="Rechercher par nom ou tag" Text="{Binding SearchText}" SearchCommand="{Binding SearchCommand}" CancelButtonColor="{StaticResource Primary}" BackgroundColor="Transparent"/></Border>
-  <VerticalStackLayout Grid.Row="2" Spacing="9">
-   <Label Text="TAGS" Style="{StaticResource Eyebrow}" FontSize="10"/>
-   <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
-    <HorizontalStackLayout BindableLayout.ItemsSource="{Binding TagOptions}" Spacing="7">
-     <BindableLayout.ItemTemplate>
-      <DataTemplate x:DataType="viewModels:TagFilterOption">
-       <Button Text="{Binding Name}"
-               Command="{Binding Source={x:Reference ContactsPage}, Path=BindingContext.SelectTagCommand}"
-               CommandParameter="{Binding Name}"
-               Padding="13,7" CornerRadius="18" FontSize="12"
-               BackgroundColor="{StaticResource Secondary}"
-               TextColor="{StaticResource Primary}">
-        <Button.Triggers>
-         <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
-          <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
-          <Setter Property="TextColor" Value="White" />
-         </DataTrigger>
-        </Button.Triggers>
-       </Button>
-      </DataTemplate>
-     </BindableLayout.ItemTemplate>
-    </HorizontalStackLayout>
-   </ScrollView>
-   <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
-    <Label Text="{Binding SelectedSortOption}" Style="{StaticResource MutedText}" VerticalOptions="Center"/>
-    <Button Grid.Column="1" Text="Trier" Clicked="OnSortClicked" Padding="12,5" FontSize="12" />
-   </Grid>
-   <Button Text="Effacer les filtres" Command="{Binding ClearFiltersCommand}" IsVisible="{Binding HasActiveFilters}" HorizontalOptions="Start" Padding="0" FontSize="12" BackgroundColor="Transparent" TextColor="{StaticResource Primary}"/>
-  </VerticalStackLayout>
-  <Grid Grid.Row="3" ColumnDefinitions="*,Auto" VerticalOptions="Center"><Label Text="RÉPERTOIRE" Style="{StaticResource Eyebrow}" VerticalOptions="Center"/><Label Grid.Column="1" Text="{Binding FilteredCount, StringFormat='{0} contacts'}" Style="{StaticResource MutedText}" VerticalOptions="Center"/></Grid>
-  <Grid Grid.Row="4">
+  <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="4"><SearchBar Placeholder="Rechercher un contact ou un tag…" Text="{Binding SearchText}" SearchCommand="{Binding SearchCommand}" CancelButtonColor="{StaticResource Primary}" BackgroundColor="Transparent"/></Border>
+  <Grid Grid.Row="2" ColumnDefinitions="*,Auto" VerticalOptions="Center"><Label Text="RÉPERTOIRE" Style="{StaticResource Eyebrow}" VerticalOptions="Center"/><Label Grid.Column="1" Text="{Binding FilteredCount, StringFormat='{0} contacts'}" Style="{StaticResource MutedText}" VerticalOptions="Center"/></Grid>
+  <Grid Grid.Row="3">
    <CollectionView ItemsSource="{Binding Clients}" SelectionMode="None" Margin="0,2,0,76" IsVisible="{Binding HasError, Converter={StaticResource InverseBooleanConverter}}">
     <CollectionView.EmptyView><VerticalStackLayout Spacing="10" HorizontalOptions="Center" VerticalOptions="Center">
      <Border WidthRequest="64" HeightRequest="64" BackgroundColor="{StaticResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 22" HorizontalOptions="Center"><Label Text="＋" FontSize="32" TextColor="{StaticResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/></Border>
