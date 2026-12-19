@@ -746,6 +746,33 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
+        if (TryGetGuid(e, "client-field-id", out var droppedFieldId) &&
+            TryGetGuid(e, "client-field-block-id", out var droppedFieldBlockId))
+        {
+            e.Handled = true;
+            var droppedField = _viewModel.EditableDynamicBlocks
+                .SelectMany(block => block.Fields)
+                .FirstOrDefault(field => field.Id == droppedFieldId);
+            var droppedSourceBlock = droppedField is null ? null : _viewModel.FindBlock(droppedField);
+            if (droppedField is not null &&
+                droppedSourceBlock is { IsStandaloneGroup: false } &&
+                !target.IsStandaloneGroup &&
+                droppedSourceBlock.BlockDefinitionId == droppedFieldBlockId &&
+                droppedSourceBlock != target)
+            {
+                try
+                {
+                    await _viewModel.MoveFieldToBlockAsync(
+                        droppedSourceBlock, target, droppedField, target.Fields.Count);
+                }
+                catch (Exception exception)
+                {
+                    await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
+                }
+            }
+            return;
+        }
+
         if (!TryGetGuid(e, "client-block-id", out var sourceId)) return;
         e.Handled = true;
 
@@ -835,11 +862,25 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        if (targetBlock.IsStandaloneGroup)
+        if (targetBlock.IsStandaloneGroup || sourceBlock.BlockDefinitionId != sourceBlockId)
             return;
 
-        if (sourceBlock.BlockDefinitionId != sourceBlockId ||
-            sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId) return;
+        if (sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId)
+        {
+            try
+            {
+                await _viewModel.MoveFieldToBlockAsync(
+                    sourceBlock,
+                    targetBlock,
+                    source,
+                    targetBlock.Fields.IndexOf(target));
+            }
+            catch (Exception exception)
+            {
+                await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
+            }
+            return;
+        }
 
         var fields = sourceBlock.Fields.ToList();
         var from = fields.IndexOf(source);
