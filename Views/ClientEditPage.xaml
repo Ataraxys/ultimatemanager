@@ -79,11 +79,14 @@
                         </BindableLayout.ItemTemplate>
                     </HorizontalStackLayout>
                 </ScrollView>
-
+                <Button Text="＋" Clicked="OnAddPageClicked" IsVisible="{Binding IsStructureEditing}" WidthRequest="42" HeightRequest="42" Padding="0" CornerRadius="14" FontSize="22" SemanticProperties.Description="Ajouter une page" />
             </HorizontalStackLayout>
             <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsStructureEditing}"><HorizontalStackLayout Spacing="6"><Button Text="Renommer" Clicked="OnRenamePageClicked" Padding="10,4" /><Button Text="Supprimer" Clicked="OnDeletePageClicked" Padding="10,4" /></HorizontalStackLayout></Grid>
 
-            <Label Text="Blocs et objets" Style="{StaticResource SectionTitle}" />
+            <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                <Label Text="Blocs et objets" Style="{StaticResource SectionTitle}" />
+                <Button Grid.Column="1" Text="＋ Ajouter" Clicked="OnAddStructureItemClicked" IsVisible="{Binding IsStructureEditing}" Padding="12,6" FontSize="13" />
+            </Grid>
             <Button Text="Sauvegarder comme modèle"
                     Clicked="OnSaveStructureAsTemplateClicked"
                     HorizontalOptions="Start"
@@ -256,13 +259,7 @@
                     FontSize="13"
                     IsVisible="{Binding IsStructureEditing}"
                     SemanticProperties.Description="Ajouter un bloc" />
-            <Button Text="＋ Page"
-                    Clicked="OnAddPageClicked"
-                    Padding="12,6"
-                    HorizontalOptions="Start"
-                    FontSize="13"
-                    IsVisible="{Binding IsStructureEditing}"
-                    SemanticProperties.Description="Ajouter une page" />
+            
 
             <Label Text="{Binding ValidationError}" TextColor="#C62828" IsVisible="{Binding ValidationError, Converter={StaticResource StringNotEmptyConverter}}" />
             <ActivityIndicator IsRunning="{Binding IsBusy}"
