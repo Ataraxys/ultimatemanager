@@ -165,12 +165,45 @@ public partial class ClientDetailsViewModel(
         _editingClientSnapshot = CloneClient(CurrentClient);
         _editingFieldSnapshot = _dynamicRecordViewModel.CaptureFieldValues();
         _dynamicRecordViewModel.BeginEditing();
+        foreach (var block in EditableDynamicBlocks)
+        {
+            block.IsUnlocked = false;
+            foreach (var field in block.Fields)
+                field.IsEditing = false;
+        }
         IsEditing = true;
         ObserveDynamicFields();
         AutoSaveStatus = "Modifications en cours…";
         OnPropertyChanged(nameof(AutoSaveStatus));
         OnPropertyChanged(nameof(HasAutoSaveError));
         return Task.CompletedTask;
+    }
+
+    public async Task ToggleBlockLockAsync(DynamicRecordBlockItem block, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+
+        if (!IsEditing)
+            await BeginEditingAsync();
+
+        if (block.IsUnlocked)
+        {
+            await FlushAutoSaveAsync(cancellationToken);
+            foreach (var field in block.Fields)
+                field.IsEditing = false;
+            block.IsUnlocked = false;
+
+            if (!EditableDynamicBlocks.Any(item => item.IsUnlocked))
+                await FinishEditingAsync(cancellationToken);
+            return;
+        }
+
+        block.IsUnlocked = true;
+        foreach (var field in block.Fields)
+            field.IsEditing = true;
+        AutoSaveStatus = "Modifications en cours…";
+        OnPropertyChanged(nameof(AutoSaveStatus));
+        OnPropertyChanged(nameof(HasAutoSaveError));
     }
 
     partial void OnIsEditingChanged(bool value) => OnPropertyChanged(nameof(EditLockLabel));
@@ -286,6 +319,8 @@ public partial class ClientDetailsViewModel(
     {
         await FlushAutoSaveAsync(cancellationToken);
         _dynamicRecordViewModel.EndEditing();
+        foreach (var block in EditableDynamicBlocks)
+            block.IsUnlocked = false;
         IsEditing = false;
         ClearEditingSnapshot();
         NotifyComputedProperties();
