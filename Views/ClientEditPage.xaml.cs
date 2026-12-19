@@ -971,18 +971,23 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnBlockDragStarting(object? sender, DragStartingEventArgs e)
     {
-        if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
-        BeginReorderDrag("block");
-        if (sender is BindableObject { BindingContext: DynamicRecordBlockItem block } && !block.IsStandaloneGroup)
+        if (!_viewModel.IsStructureEditing ||
+            sender is not BindableObject { BindingContext: DynamicRecordBlockItem block })
         {
-            e.Data.Text = $"UltimateManager|block|{block.BlockDefinitionId}";
-            e.Data.Properties["client-block-id"] = block.BlockDefinitionId.ToString();
-        }
-        else
-        {
-            EndReorderDrag();
             e.Cancel = true;
+            return;
         }
+
+        if (block.IsStandaloneGroup)
+        {
+            // Standalone fields are page-level items; their own field row handles the drag.
+            e.Cancel = true;
+            return;
+        }
+
+        BeginReorderDrag("block");
+        e.Data.Text = $"UltimateManager|block|{block.BlockDefinitionId}";
+        e.Data.Properties["client-block-id"] = block.BlockDefinitionId.ToString();
     }
 
     private async void OnBlockDrop(object? sender, DropEventArgs e)
@@ -1269,6 +1274,61 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         return index >= 0 && index < parts.Length && Guid.TryParse(parts[index], out value);
     }
 
+    private void OnInsertionZoneDragOver(object? sender, DragEventArgs e)
+    {
+        if (!_viewModel.IsStructureEditing)
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            return;
+        }
+
+        var targetContext = GetDropTargetBindingContext(sender);
+        if (IsBlockDragActive && targetContext is not DynamicRecordBlockItem)
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            return;
+        }
+
+        if (IsFieldDragActive)
+        {
+            if (targetContext is not DynamicRecordFieldItem targetField)
+            {
+                e.AcceptedOperation = DataPackageOperation.None;
+                return;
+            }
+
+            var targetBlock = _viewModel.FindBlock(targetField);
+            var sameInsertionLevel = targetBlock is not null &&
+                (_draggedFieldParentBlockId == Guid.Empty
+                    ? targetBlock.IsStandaloneGroup
+                    : !targetBlock.IsStandaloneGroup &&
+                      targetBlock.BlockDefinitionId == _draggedFieldParentBlockId);
+            if (!sameInsertionLevel)
+            {
+                e.AcceptedOperation = DataPackageOperation.None;
+                return;
+            }
+        }
+
+        e.AcceptedOperation = DataPackageOperation.Copy;
+        if (GetDropTargetElement(sender) is Border zone)
+        {
+            zone.StrokeThickness = 2;
+            zone.Stroke = new SolidColorBrush(Color.FromArgb("#2563EB"));
+            zone.BackgroundColor = Color.FromArgb("#EAF2FF");
+        }
+    }
+
+    private void OnInsertionZoneDragLeave(object? sender, DragEventArgs e)
+    {
+        if (GetDropTargetElement(sender) is Border zone)
+        {
+            zone.StrokeThickness = 0;
+            zone.Stroke = Colors.Transparent;
+            zone.BackgroundColor = Colors.Transparent;
+        }
+    }
+
     private void OnDropTargetDragOver(object? sender, DragEventArgs e)
     {
         if (!_viewModel.IsStructureEditing)
@@ -1441,6 +1501,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         insertAfter = false;
         if (GetDropTargetElement(sender) is not VisualElement target || target.Height <= 0)
             return false;
+
+        // Dedicated insertion slots always mean "before this item".
+        if (target is Border { AutomationId: "InsertionBefore" })
+            return true;
 
         var position = e.GetPosition(target);
         if (!position.HasValue)
