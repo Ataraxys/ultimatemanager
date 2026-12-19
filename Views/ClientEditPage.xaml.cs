@@ -158,6 +158,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnPageDrop(object? sender, DropEventArgs e)
     {
+        SetDropTargetOpacity(sender, 1);
         if (!_viewModel.IsStructureEditing ||
             sender is not DropGestureRecognizer { BindingContext: DynamicFormTemplatePage target })
             return;
@@ -425,6 +426,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnBlockDrop(object? sender, DropEventArgs e)
     {
+        SetDropTargetOpacity(sender, 1);
         if (!_viewModel.IsStructureEditing) return;
         if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordBlockItem target } ||
             !TryGetGuid(e, "client-block-id", out var sourceId)) return;
@@ -468,6 +470,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnFieldDrop(object? sender, DropEventArgs e)
     {
+        SetDropTargetOpacity(sender, 1);
         if (!_viewModel.IsStructureEditing) return;
         if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordFieldItem target } ||
             !TryGetGuid(e, "client-field-id", out var sourceId) ||
