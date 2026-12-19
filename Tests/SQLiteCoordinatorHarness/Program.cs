@@ -2028,7 +2028,7 @@ static async Task TestClientDetailsMapLocationSavesToClientAsync()
                cancelledAddress?.Address == "Nouvelle adresse" &&
                cancelledAddress.Location?.Latitude == 48.2 &&
                cancelledAddress.Location.Longitude == 2.2,
-            "Annuler doit restaurer les valeurs du début de session, même après autosauvegarde.");
+            $"Annuler doit restaurer les valeurs du début de session. Réel: identité='{cancelledClient.Identity}', tags='{cancelledClient.TagsJson}' (attendu '{client.TagsJson}'), adresse='{cancelledClient.Address}', note='{serializer.DeserializeTextValue(cancelledNote.ValueJson)}', adresse dynamique='{cancelledAddress?.Address}', GPS='{cancelledAddress?.Location?.Latitude},{cancelledAddress?.Location?.Longitude}'.");
 
         var reopenedRecordViewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
             formService,
