@@ -24,9 +24,12 @@
                                  IsEnabled="{Binding IsLoading, Converter={StaticResource InverseBooleanConverter}}"
                                  Spacing="4">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                    <Button Text="Structure"
+                    <Button Text="✎"
                             Clicked="OnEditClicked"
-                            Padding="10,6"
+                            Padding="8,4"
+                            FontSize="20"
+                            BackgroundColor="Transparent"
+                            TextColor="{StaticResource Primary}"
                             VerticalOptions="Start"
                             IsEnabled="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}"
                             SemanticProperties.Description="Personnaliser la structure de la fiche" />
@@ -86,12 +89,44 @@
                                                IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}" />
                                         <Label Text="Champs indépendants" FontAttributes="Bold"
                                                IsVisible="{Binding IsStandaloneGroup}" VerticalOptions="Center" />
-                                        <Button Grid.Column="1"
-                                                Text="{Binding LockLabel}"
-                                                Clicked="OnToggleBlockLockClicked"
-                                                Padding="12,6"
-                                                FontSize="13"
-                                                SemanticProperties.Description="{Binding LockDescription}" />
+                                        <Grid Grid.Column="1" WidthRequest="40" HeightRequest="40"
+                                              BackgroundColor="Transparent"
+                                              SemanticProperties.Description="{Binding LockDescription}">
+                                            <Grid.GestureRecognizers>
+                                                <TapGestureRecognizer Tapped="OnToggleBlockLockClicked" />
+                                            </Grid.GestureRecognizers>
+                                            <Grid WidthRequest="22" HeightRequest="24"
+                                                  HorizontalOptions="Center" VerticalOptions="Center">
+                                                <Path Data="M6,10 H18 A2,2 0 0 1 20,12 V20 A2,2 0 0 1 18,22 H6 A2,2 0 0 1 4,20 V12 A2,2 0 0 1 6,10 Z"
+                                                      Stroke="{StaticResource Primary}" StrokeThickness="1.8" Fill="Transparent">
+                                                    <Path.Triggers>
+                                                        <DataTrigger TargetType="Path" Binding="{Binding IsUnlocked}" Value="True">
+                                                            <Setter Property="Stroke" Value="{StaticResource Gray400}" />
+                                                        </DataTrigger>
+                                                    </Path.Triggers>
+                                                </Path>
+                                                <Path Data="M8,10 V7 A4,4 0 0 1 16,7 V10"
+                                                      Stroke="{StaticResource Primary}" StrokeThickness="1.8" Fill="Transparent"
+                                                      StrokeLineCap="Round" StrokeLineJoin="Round">
+                                                    <Path.Triggers>
+                                                        <DataTrigger TargetType="Path" Binding="{Binding IsUnlocked}" Value="True">
+                                                            <Setter Property="Data" Value="M8,10 V7 A4,4 0 0 1 15,4" />
+                                                            <Setter Property="Stroke" Value="{StaticResource Gray400}" />
+                                                        </DataTrigger>
+                                                    </Path.Triggers>
+                                                </Path>
+                                                <Ellipse WidthRequest="2.8" HeightRequest="2.8"
+                                                         Fill="{StaticResource Primary}"
+                                                         VerticalOptions="Center" HorizontalOptions="Center"
+                                                         Margin="0,5,0,0">
+                                                    <Ellipse.Triggers>
+                                                        <DataTrigger TargetType="Ellipse" Binding="{Binding IsUnlocked}" Value="True">
+                                                            <Setter Property="Fill" Value="{StaticResource Gray400}" />
+                                                        </DataTrigger>
+                                                    </Ellipse.Triggers>
+                                                </Ellipse>
+                                            </Grid>
+                                        </Grid>
                                     </Grid>
                                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
                                         <BindableLayout.ItemTemplate>
