@@ -277,7 +277,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (sender is not Button { BindingContext: DynamicRecordBlockItem block })
             return;
 
-        var lockAction = block.IsUnlocked ? "Protéger la structure" : "Autoriser la modification de la structure";
+        var lockAction = block.IsUnlocked ? "Terminer la modification des valeurs" : "Modifier les valeurs";
         var actions = block.IsStandaloneGroup
             ? new[] { lockAction }
             : new[] { lockAction, "Réorganiser dans la page", "Enregistrer comme modèle", "Supprimer le bloc" };
