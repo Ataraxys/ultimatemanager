@@ -16,11 +16,6 @@
                         </Border.GestureRecognizers>
                         <VerticalStackLayout Spacing="12">
                             <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
-                                <Label Text="⠿" FontSize="22" TextColor="{StaticResource Gray500}" VerticalOptions="Center">
-                                    <Label.GestureRecognizers>
-                                        <DragGestureRecognizer BindingContext="{Binding .}" CanDrag="False" DragStarting="OnPageItemDragStarting" />
-                                    </Label.GestureRecognizers>
-                                </Label>
                                 <Label Grid.Column="1" Text="{Binding Block.Name}" FontFamily="OpenSansSemibold" FontSize="17" VerticalOptions="Center" />
                                 <Button Grid.Column="2" BindingContext="{Binding Block}" Text="✎" FontSize="18" Padding="8,2" Clicked="OnEditBlockClicked" />
                                 <Button Grid.Column="3" BindingContext="{Binding Block}" Text="×" FontSize="22" Padding="8,2" TextColor="#C62828" Clicked="OnDeleteBlockClicked" />
@@ -37,11 +32,6 @@
                                                 <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="False" Drop="OnFieldDrop" />
                                             </Border.GestureRecognizers>
                                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                                                <Label Text="⠿" FontSize="19" TextColor="{StaticResource Gray500}" VerticalOptions="Center">
-                                                    <Label.GestureRecognizers>
-                                                        <DragGestureRecognizer BindingContext="{Binding .}" CanDrag="False" DragStarting="OnFieldDragStarting" />
-                                                    </Label.GestureRecognizers>
-                                                </Label>
                                                 <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                                                     <Label Text="{Binding Label}" FontFamily="OpenSansSemibold" FontSize="14" />
                                                     <Label Text="{Binding FieldTypeLabel}" FontSize="11" TextColor="{StaticResource Gray500}" />
@@ -53,6 +43,7 @@
                                 </BindableLayout.ItemTemplate>
                             </VerticalStackLayout>
 
+                            <Button Text="Déplacer cet élément" Clicked="OnMovePageItemClicked" Padding="10,5" BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" HorizontalOptions="Start" />
                             <Button Text="＋ Ajouter ici" Clicked="OnInsertAfterItemClicked" Padding="12,7"
                                     BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}" />
                             <Button BindingContext="{Binding Block}" Text="Enregistrer ce bloc" Clicked="OnSaveBlockAsTemplateClicked"
@@ -77,6 +68,7 @@
                                 <Button Grid.Column="2" BindingContext="{Binding Field}" Text="✎" Clicked="OnEditStandaloneFieldClicked" Padding="8,2" />
                                 <Button Grid.Column="3" BindingContext="{Binding Field}" Text="×" Clicked="OnDeleteStandaloneFieldClicked" Padding="8,2" TextColor="#C62828" />
                             </Grid>
+                            <Button Text="Déplacer cet élément" Clicked="OnMovePageItemClicked" Padding="10,5" BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" HorizontalOptions="Start" />
                             <Button Text="＋ Ajouter ici" Clicked="OnInsertAfterItemClicked" Padding="10,5"
                                     BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}" />
                         </VerticalStackLayout>
