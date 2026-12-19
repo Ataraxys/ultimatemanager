@@ -14,6 +14,134 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private DynamicRecordBlockItem? _insertTargetBlock;
     private VisualElement? _activeDropTarget;
     private Border? _activeDropIndicator;
+    private bool _activeDropInsertAfter;
+    private Border? _activeTailDropZone;
+    private bool _isReorderDragActive;
+
+    public bool IsReorderDragActive
+    {
+        get => _isReorderDragActive;
+        private set
+        {
+            if (_isReorderDragActive == value)
+                return;
+
+            _isReorderDragActive = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private async void OnBlockFieldsEndDrop(object? sender, DropEventArgs e)
+    {
+        ResetDropTargetVisual();
+        ResetTailDropZoneVisual();
+        var dragText = await e.Data.GetTextAsync();
+        if (!_viewModel.IsStructureEditing)
+        {
+            EndReorderDrag();
+            return;
+        }
+
+        if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordBlockItem targetBlock } ||
+            targetBlock.IsStandaloneGroup)
+        {
+            EndReorderDrag();
+            return;
+        }
+
+        try
+        {
+            if (TryGetPaletteItem(e, out var paletteKind, out var paletteType, out _) && paletteKind == "field")
+            {
+                e.Handled = true;
+                var paletteItem = _viewModel.FieldPaletteItems.First(item => item.Type == paletteType);
+                var label = await DisplayPromptAsync("Nouveau champ dans le bloc", "Nom du champ", "Ajouter", "Annuler", paletteItem.Label);
+                if (!string.IsNullOrWhiteSpace(label))
+                    await _viewModel.AddFieldAsync(targetBlock, paletteType, label.Trim());
+
+                return;
+            }
+
+            if (!TryGetGuid(e, dragText, "client-field-id", out var sourceId) ||
+                !TryGetGuid(e, dragText, "client-field-block-id", out var sourceBlockId))
+                return;
+
+            e.Handled = true;
+
+            var source = _viewModel.EditableDynamicBlocks
+                .SelectMany(block => block.Fields)
+                .FirstOrDefault(field => field.Id == sourceId);
+            var sourceBlock = source is null ? null : _viewModel.FindBlock(source);
+            if (source is null || sourceBlock is null || sourceBlock.IsStandaloneGroup)
+                return;
+
+            if (sourceBlock.BlockDefinitionId != sourceBlockId)
+                return;
+
+            if (sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId)
+            {
+                await _viewModel.MoveFieldToBlockAsync(
+                    sourceBlock,
+                    targetBlock,
+                    source,
+                    targetBlock.Fields.Count);
+                return;
+            }
+
+            var currentIndex = targetBlock.Fields.IndexOf(source);
+            while (currentIndex >= 0 && currentIndex < targetBlock.Fields.Count - 1)
+            {
+                await _viewModel.MoveFieldAsync(targetBlock, source, 1);
+                currentIndex = targetBlock.Fields.IndexOf(source);
+            }
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
+        }
+        finally
+        {
+            EndReorderDrag();
+        }
+    }
+
+    private async void OnPageEndDrop(object? sender, DropEventArgs e)
+    {
+        ResetDropTargetVisual();
+        ResetTailDropZoneVisual();
+        var dragText = await e.Data.GetTextAsync();
+        if (!_viewModel.IsStructureEditing)
+        {
+            EndReorderDrag();
+            return;
+        }
+
+        try
+        {
+            if (TryGetGuid(e, dragText, "client-block-id", out var sourceBlockId))
+            {
+                e.Handled = true;
+                await _viewModel.MovePageItemToEndAsync("Block", sourceBlockId);
+                return;
+            }
+
+            if (TryGetGuid(e, dragText, "client-field-id", out var sourceFieldId) &&
+                TryGetGuid(e, dragText, "client-field-block-id", out var sourceParentBlockId) &&
+                sourceParentBlockId == Guid.Empty)
+            {
+                e.Handled = true;
+                await _viewModel.MovePageItemToEndAsync("Field", sourceFieldId);
+            }
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
+        }
+        finally
+        {
+            EndReorderDrag();
+        }
+    }
 
     public ClientEditPage()
     {
@@ -70,6 +198,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         {
             await DisplayAlertAsync("Modifications non sauvegardées", exception.Message, "OK");
         }
+        EndReorderDrag();
         base.OnDisappearing();
     }
 
@@ -333,6 +462,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private async void OnPageDrop(object? sender, DropEventArgs e)
     {
         ResetDropTargetVisual();
+        ResetTailDropZoneVisual();
         var dragText = await e.Data.GetTextAsync();
         if (!_viewModel.IsStructureEditing ||
             sender is not DropGestureRecognizer { BindingContext: DynamicFormTemplatePage target })
@@ -810,6 +940,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void OnBlockDragStarting(object? sender, DragStartingEventArgs e)
     {
         if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
+        BeginReorderDrag();
         if (sender is DragGestureRecognizer { BindingContext: DynamicRecordBlockItem block } && !block.IsStandaloneGroup)
         {
             e.Data.Text = $"UltimateManager|block|{block.BlockDefinitionId}";
@@ -817,6 +948,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
         else
         {
+            EndReorderDrag();
             e.Cancel = true;
         }
     }
@@ -824,106 +956,138 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private async void OnBlockDrop(object? sender, DropEventArgs e)
     {
         ResetDropTargetVisual();
+        ResetTailDropZoneVisual();
         var dragText = await e.Data.GetTextAsync();
-        if (!_viewModel.IsStructureEditing) return;
-        if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordBlockItem target }) return;
+        if (!_viewModel.IsStructureEditing) { EndReorderDrag(); return; }
+        if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordBlockItem target }) { EndReorderDrag(); return; }
 
-        if (TryGetPaletteItem(e, out var paletteKind, out var paletteType, out _) && paletteKind == "field")
-        {
-            e.Handled = true;
-            var paletteItem = _viewModel.FieldPaletteItems.First(item => item.Type == paletteType);
-            var label = await DisplayPromptAsync("Nouveau champ dans le bloc", "Nom du champ", "Ajouter", "Annuler", paletteItem.Label);
-            if (!string.IsNullOrWhiteSpace(label) && !target.IsStandaloneGroup)
-                await _viewModel.AddFieldAsync(target, paletteType, label.Trim());
-            return;
-        }
-
-        if (TryGetGuid(e, dragText, "client-field-id", out var droppedFieldId) &&
-            TryGetGuid(e, dragText, "client-field-block-id", out var droppedFieldBlockId))
-        {
-            e.Handled = true;
-            var droppedField = _viewModel.EditableDynamicBlocks
-                .SelectMany(block => block.Fields)
-                .FirstOrDefault(field => field.Id == droppedFieldId);
-            var droppedSourceBlock = droppedField is null ? null : _viewModel.FindBlock(droppedField);
-            if (droppedField is not null &&
-                droppedSourceBlock is not null &&
-                droppedSourceBlock.BlockDefinitionId == droppedFieldBlockId)
-            {
-                try
-                {
-                    if (droppedSourceBlock.IsStandaloneGroup)
-                    {
-                        if (target.IsStandaloneGroup &&
-                            target.Fields.FirstOrDefault()?.Id == droppedField.Id)
-                            return;
-
-                        var targetType = target.IsStandaloneGroup ? "Field" : "Block";
-                        var targetId = target.IsStandaloneGroup
-                            ? target.Fields.FirstOrDefault()?.Id ?? Guid.Empty
-                            : target.BlockDefinitionId;
-                        await _viewModel.MovePageItemOnSelectedPageAsync(
-                            "Field", droppedField.Id, targetType, targetId);
-                    }
-                    else if (!target.IsStandaloneGroup)
-                    {
-                        if (droppedSourceBlock != target)
-                        {
-                            await _viewModel.MoveFieldToBlockAsync(
-                                droppedSourceBlock, target, droppedField, target.Fields.Count);
-                        }
-                        else
-                        {
-                            var currentIndex = target.Fields.IndexOf(droppedField);
-                            while (currentIndex >= 0 && currentIndex < target.Fields.Count - 1)
-                            {
-                                await _viewModel.MoveFieldAsync(target, droppedField, 1);
-                                currentIndex = target.Fields.IndexOf(droppedField);
-                            }
-                        }
-                    }
-                }
-                catch (Exception exception)
-                {
-                    await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
-                }
-            }
-            return;
-        }
-
-        if (!TryGetGuid(e, dragText, "client-block-id", out var sourceId)) return;
-        e.Handled = true;
-
-        var source = _viewModel.EditableDynamicBlocks
-            .FirstOrDefault(block => !block.IsStandaloneGroup && block.BlockDefinitionId == sourceId);
-        if (source is null || source == target) return;
+        var insertAfter = ResolveDropInsertAfter(sender, e);
 
         try
         {
+            if (TryGetPaletteItem(e, out var paletteKind, out var paletteType, out _) && paletteKind == "field")
+            {
+                e.Handled = true;
+                var paletteItem = _viewModel.FieldPaletteItems.First(item => item.Type == paletteType);
+                var label = await DisplayPromptAsync("Nouveau champ dans le bloc", "Nom du champ", "Ajouter", "Annuler", paletteItem.Label);
+                if (!string.IsNullOrWhiteSpace(label) && !target.IsStandaloneGroup)
+                    await _viewModel.AddFieldAsync(target, paletteType, label.Trim());
+                return;
+            }
+
+            if (TryGetGuid(e, dragText, "client-field-id", out var droppedFieldId) &&
+                TryGetGuid(e, dragText, "client-field-block-id", out var droppedFieldBlockId))
+            {
+                e.Handled = true;
+                var droppedField = _viewModel.EditableDynamicBlocks
+                    .SelectMany(block => block.Fields)
+                    .FirstOrDefault(field => field.Id == droppedFieldId);
+                var droppedSourceBlock = droppedField is null ? null : _viewModel.FindBlock(droppedField);
+                if (droppedField is null || droppedSourceBlock is null ||
+                    droppedSourceBlock.BlockDefinitionId != droppedFieldBlockId)
+                    return;
+
+                if (droppedSourceBlock.IsStandaloneGroup)
+                {
+                    if (target.IsStandaloneGroup &&
+                        target.Fields.FirstOrDefault()?.Id == droppedField.Id)
+                        return;
+
+                    var targetType = target.IsStandaloneGroup ? "Field" : "Block";
+                    var targetId = target.IsStandaloneGroup
+                        ? target.Fields.FirstOrDefault()?.Id ?? Guid.Empty
+                        : target.BlockDefinitionId;
+                    await _viewModel.MovePageItemOnSelectedPageAsync(
+                        "Field", droppedField.Id, targetType, targetId, placeAfter: insertAfter);
+                    return;
+                }
+
+                if (!target.IsStandaloneGroup)
+                {
+                    if (droppedSourceBlock != target)
+                    {
+                        var targetIndex = insertAfter ? target.Fields.Count : 0;
+                        await _viewModel.MoveFieldToBlockAsync(
+                            droppedSourceBlock,
+                            target,
+                            droppedField,
+                            targetIndex);
+                    }
+                    else
+                    {
+                        var currentIndex = target.Fields.IndexOf(droppedField);
+                        if (currentIndex < 0)
+                            return;
+
+                        var direction = insertAfter ? 1 : -1;
+                        while (currentIndex >= 0 && currentIndex < target.Fields.Count)
+                        {
+                            var reachedBoundary = insertAfter
+                                ? currentIndex >= target.Fields.Count - 1
+                                : currentIndex == 0;
+                            if (reachedBoundary)
+                                break;
+
+                            await _viewModel.MoveFieldAsync(target, droppedField, direction);
+                            currentIndex = target.Fields.IndexOf(droppedField);
+                        }
+                    }
+                }
+
+                return;
+            }
+
+            if (!TryGetGuid(e, dragText, "client-block-id", out var sourceId))
+                return;
+
+            e.Handled = true;
+            var source = _viewModel.EditableDynamicBlocks
+                .FirstOrDefault(block => !block.IsStandaloneGroup && block.BlockDefinitionId == sourceId);
+            if (source is null || source == target)
+                return;
+
             if (target.IsStandaloneGroup)
             {
                 var targetField = target.Fields.FirstOrDefault();
-                if (targetField is null) return;
+                if (targetField is null)
+                    return;
+
                 await _viewModel.MovePageItemOnSelectedPageAsync(
-                    "Block", source.BlockDefinitionId, "Field", targetField.Id);
+                    "Block", source.BlockDefinitionId, "Field", targetField.Id, placeAfter: insertAfter);
+                return;
             }
-            else
-            {
-                await _viewModel.MoveBlockOnSelectedPageAsync(source.BlockDefinitionId, target.BlockDefinitionId);
-            }
+
+            await _viewModel.MoveBlockOnSelectedPageAsync(
+                source.BlockDefinitionId,
+                target.BlockDefinitionId,
+                placeAfter: insertAfter);
         }
         catch (Exception exception)
         {
             await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
+        }
+        finally
+        {
+            EndReorderDrag();
         }
     }
 
     private void OnFieldDragStarting(object? sender, DragStartingEventArgs e)
     {
         if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
-        if (sender is not DragGestureRecognizer { BindingContext: DynamicRecordFieldItem field }) return;
+        BeginReorderDrag();
+        if (sender is not DragGestureRecognizer { BindingContext: DynamicRecordFieldItem field })
+        {
+            EndReorderDrag();
+            e.Cancel = true;
+            return;
+        }
         var block = _viewModel.FindBlock(field);
-        if (block is null) return;
+        if (block is null)
+        {
+            EndReorderDrag();
+            return;
+        }
 
         var parentBlockId = block.IsStandaloneGroup ? Guid.Empty : block.BlockDefinitionId;
         e.Data.Text = $"UltimateManager|field|{field.Id}|{parentBlockId}";
@@ -931,82 +1095,108 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         e.Data.Properties["client-field-block-id"] = parentBlockId.ToString();
     }
 
+    private void OnReorderDropCompleted(object? sender, DropCompletedEventArgs e) =>
+        EndReorderDrag();
+
     private async void OnFieldDrop(object? sender, DropEventArgs e)
     {
         ResetDropTargetVisual();
+        ResetTailDropZoneVisual();
         var dragText = await e.Data.GetTextAsync();
-        if (!_viewModel.IsStructureEditing) return;
-        if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordFieldItem target }) return;
+        if (!_viewModel.IsStructureEditing) { EndReorderDrag(); return; }
+        if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordFieldItem target }) { EndReorderDrag(); return; }
 
         var targetBlock = _viewModel.FindBlock(target);
-        if (targetBlock is null) return;
+        if (targetBlock is null) { EndReorderDrag(); return; }
 
-        if (TryGetPaletteItem(e, out var paletteKind, out var paletteType, out _) && paletteKind == "field")
+        var insertAfter = ResolveDropInsertAfter(sender, e);
+
+        try
         {
+            if (TryGetPaletteItem(e, out var paletteKind, out var paletteType, out _) && paletteKind == "field")
+            {
+                e.Handled = true;
+                var paletteItem = _viewModel.FieldPaletteItems.First(item => item.Type == paletteType);
+                var label = await DisplayPromptAsync("Nouveau champ dans le bloc", "Nom du champ", "Ajouter", "Annuler", paletteItem.Label);
+                if (!string.IsNullOrWhiteSpace(label))
+                    await _viewModel.AddFieldAsync(targetBlock, paletteType, label.Trim());
+                return;
+            }
+
+            if (!TryGetGuid(e, dragText, "client-field-id", out var sourceId) ||
+                !TryGetGuid(e, dragText, "client-field-block-id", out var sourceBlockId))
+                return;
+
             e.Handled = true;
-            var paletteItem = _viewModel.FieldPaletteItems.First(item => item.Type == paletteType);
-            var label = await DisplayPromptAsync("Nouveau champ dans le bloc", "Nom du champ", "Ajouter", "Annuler", paletteItem.Label);
-            if (!string.IsNullOrWhiteSpace(label))
-                await _viewModel.AddFieldAsync(targetBlock, paletteType, label.Trim());
-            return;
-        }
 
-        if (!TryGetGuid(e, dragText, "client-field-id", out var sourceId) ||
-            !TryGetGuid(e, dragText, "client-field-block-id", out var sourceBlockId)) return;
-        e.Handled = true;
+            var source = _viewModel.EditableDynamicBlocks
+                .SelectMany(block => block.Fields)
+                .FirstOrDefault(field => field.Id == sourceId);
+            var sourceBlock = source is null ? null : _viewModel.FindBlock(source);
+            if (source is null || source == target || sourceBlock is null)
+                return;
 
-        var source = _viewModel.EditableDynamicBlocks
-            .SelectMany(block => block.Fields)
-            .FirstOrDefault(field => field.Id == sourceId);
-        var sourceBlock = source is null ? null : _viewModel.FindBlock(source);
-        if (source is null || source == target || sourceBlock is null) return;
-
-        if (sourceBlock.IsStandaloneGroup)
-        {
-            var targetType = targetBlock.IsStandaloneGroup ? "Field" : "Block";
-            var targetId = targetBlock.IsStandaloneGroup ? target.Id : targetBlock.BlockDefinitionId;
-            try
+            if (sourceBlock.IsStandaloneGroup)
             {
-                await _viewModel.MovePageItemOnSelectedPageAsync("Field", source.Id, targetType, targetId);
+                var targetType = targetBlock.IsStandaloneGroup ? "Field" : "Block";
+                var targetId = targetBlock.IsStandaloneGroup ? target.Id : targetBlock.BlockDefinitionId;
+                await _viewModel.MovePageItemOnSelectedPageAsync(
+                    "Field",
+                    source.Id,
+                    targetType,
+                    targetId,
+                    placeAfter: insertAfter);
+                return;
             }
-            catch (Exception exception)
-            {
-                await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
-            }
-            return;
-        }
 
-        if (targetBlock.IsStandaloneGroup || sourceBlock.BlockDefinitionId != sourceBlockId)
-            return;
+            if (targetBlock.IsStandaloneGroup || sourceBlock.BlockDefinitionId != sourceBlockId)
+                return;
 
-        if (sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId)
-        {
-            try
+            if (sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId)
             {
+                var targetIndex = targetBlock.Fields.IndexOf(target);
+                if (targetIndex < 0)
+                    return;
+
+                if (insertAfter)
+                    targetIndex++;
+
                 await _viewModel.MoveFieldToBlockAsync(
                     sourceBlock,
                     targetBlock,
                     source,
-                    targetBlock.Fields.IndexOf(target));
+                    targetIndex);
+                return;
             }
-            catch (Exception exception)
-            {
-                await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
-            }
-            return;
-        }
 
-        var fields = sourceBlock.Fields.ToList();
-        var from = fields.IndexOf(source);
-        var to = fields.IndexOf(target);
-        if (from < 0 || to < 0) return;
-        var direction = from < to ? 1 : -1;
-        while (from != to)
+            var fields = sourceBlock.Fields.ToList();
+            var from = fields.IndexOf(source);
+            var targetIndexInCurrent = fields.IndexOf(target);
+            if (from < 0 || targetIndexInCurrent < 0)
+                return;
+
+            var desiredIndex = targetIndexInCurrent + (insertAfter ? 1 : 0);
+            if (from < desiredIndex)
+                desiredIndex--;
+
+            desiredIndex = Math.Clamp(desiredIndex, 0, fields.Count - 1);
+            while (from != desiredIndex)
+            {
+                var direction = from < desiredIndex ? 1 : -1;
+                await _viewModel.MoveFieldAsync(sourceBlock, source, direction);
+                fields = _viewModel.FindBlock(source)?.Fields.ToList() ?? [];
+                from = fields.IndexOf(source);
+                if (from < 0)
+                    return;
+            }
+        }
+        catch (Exception exception)
         {
-            await _viewModel.MoveFieldAsync(sourceBlock, source, direction);
-            fields = _viewModel.FindBlock(source)?.Fields.ToList() ?? new List<DynamicRecordFieldItem>();
-            from = fields.IndexOf(source);
-            if (from < 0) return;
+            await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
+        }
+        finally
+        {
+            EndReorderDrag();
         }
     }
 
@@ -1061,13 +1251,62 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         // MAUI exposes Copy/Link/None; the app performs the structural move itself on drop.
         e.AcceptedOperation = DataPackageOperation.Copy;
-        SetDropTargetVisual(sender, true);
+        BeginReorderDrag();
+        SetDropTargetVisual(sender, true, ResolveDropInsertAfter(sender, e));
     }
 
     private void OnDropTargetDragLeave(object? sender, DragEventArgs e) =>
-        SetDropTargetVisual(sender, false);
+        SetDropTargetVisual(sender, false, false);
 
-    private void SetDropTargetVisual(object? sender, bool isTarget)
+    private void OnTailDropTargetDragOver(object? sender, DragEventArgs e)
+    {
+        if (!_viewModel.IsStructureEditing)
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            return;
+        }
+
+        e.AcceptedOperation = DataPackageOperation.Copy;
+        BeginReorderDrag();
+        SetTailDropZoneVisual(sender, true);
+    }
+
+    private void OnTailDropTargetDragLeave(object? sender, DragEventArgs e) =>
+        SetTailDropZoneVisual(sender, false);
+
+    private void SetTailDropZoneVisual(object? sender, bool isTarget)
+    {
+        if (sender is not DropGestureRecognizer { Parent: Border target })
+            return;
+
+        if (!isTarget)
+        {
+            if (ReferenceEquals(_activeTailDropZone, target))
+                ResetTailDropZoneVisual();
+            return;
+        }
+
+        if (!ReferenceEquals(_activeTailDropZone, target))
+            ResetTailDropZoneVisual();
+
+        _activeTailDropZone = target;
+        target.StrokeThickness = 2;
+        target.Stroke = new SolidColorBrush(Color.FromArgb("#2563EB"));
+        target.BackgroundColor = Color.FromArgb("#EAF2FF");
+    }
+
+    private void ResetTailDropZoneVisual()
+    {
+        if (_activeTailDropZone is null)
+            return;
+
+        _activeTailDropZone.StrokeThickness = 1;
+        _activeTailDropZone.Stroke = new SolidColorBrush(Color.FromArgb("#E5E7EB"));
+        _activeTailDropZone.BackgroundColor = Color.FromArgb("#F3F4F6");
+        _activeTailDropZone = null;
+    }
+
+    private void SetDropTargetVisual(object? sender, bool isTarget, bool insertAfter)
     {
         if (sender is not DropGestureRecognizer { Parent: VisualElement target })
             return;
@@ -1079,12 +1318,13 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        if (!ReferenceEquals(_activeDropTarget, target))
+        if (!ReferenceEquals(_activeDropTarget, target) || _activeDropInsertAfter != insertAfter)
             ResetDropTargetVisual();
         else if (_activeDropIndicator is not null)
             return;
 
         _activeDropTarget = target;
+        _activeDropInsertAfter = insertAfter;
         target.Scale = 1.015;
         target.Opacity = 0.82;
 
@@ -1094,6 +1334,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             var targetIndex = parent.Children.IndexOf(target);
             if (targetIndex >= 0)
             {
+                var indicatorText = insertAfter ? "Déposer après" : "Déposer avant";
                 _activeDropIndicator = new Border
                 {
                     BackgroundColor = Color.FromArgb("#EAF2FF"),
@@ -1104,7 +1345,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                     StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(8) },
                     Content = new Label
                     {
-                        Text = "Déposer ici",
+                        Text = indicatorText,
                         FontSize = 12,
                         FontAttributes = FontAttributes.Bold,
                         TextColor = Color.FromArgb("#1D4ED8"),
@@ -1112,7 +1353,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                         VerticalTextAlignment = TextAlignment.Center
                     }
                 };
-                parent.Children.Insert(targetIndex, _activeDropIndicator);
+                var insertIndex = Math.Clamp(targetIndex + (insertAfter ? 1 : 0), 0, parent.Children.Count);
+                parent.Children.Insert(insertIndex, _activeDropIndicator);
 
                 var siblings = parent.Children.OfType<VisualElement>().ToList();
                 var currentTargetIndex = siblings.IndexOf(target);
@@ -1142,6 +1384,41 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         _activeDropTarget = null;
+        _activeDropInsertAfter = false;
+    }
+
+    private bool ResolveDropInsertAfter(object? sender, DragEventArgs e)
+    {
+        if (sender is not DropGestureRecognizer { Parent: VisualElement target })
+            return false;
+
+        var position = e.GetPosition(target);
+        if (!position.HasValue || target.Height <= 0)
+            return false;
+
+        return position.Value.Y >= target.Height / 2d;
+    }
+
+    private bool ResolveDropInsertAfter(object? sender, DropEventArgs e)
+    {
+        if (sender is not DropGestureRecognizer { Parent: VisualElement target })
+            return false;
+
+        var position = e.GetPosition(target);
+        if (!position.HasValue || target.Height <= 0)
+            return false;
+
+        return position.Value.Y >= target.Height / 2d;
+    }
+
+    private void BeginReorderDrag() =>
+        IsReorderDragActive = true;
+
+    private void EndReorderDrag()
+    {
+        ResetDropTargetVisual();
+        ResetTailDropZoneVisual();
+        IsReorderDragActive = false;
     }
 
     private async void OnCallDynamicFieldClicked(object? sender, EventArgs e)

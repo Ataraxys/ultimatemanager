@@ -538,7 +538,7 @@ public partial class ClientEditViewModel(
             ? next.BlockId
             : next.FieldId;
         if (nextId is Guid targetId && targetId != Guid.Empty)
-            await MovePageItemOnSelectedPageAsync(newItemType, newItemId, next.Type, targetId, cancellationToken);
+            await MovePageItemOnSelectedPageAsync(newItemType, newItemId, next.Type, targetId, cancellationToken: cancellationToken);
     }
 
     private async Task MoveNewBlockAfterItemAsync(DynamicRecordBlockItem block, string? anchorItemType, Guid? anchorItemId, CancellationToken cancellationToken)
@@ -552,7 +552,7 @@ public partial class ClientEditViewModel(
         if (next is null) return;
         var nextId = next.Type == "Block" ? next.BlockId : next.FieldId;
         if (nextId is Guid targetId && targetId != Guid.Empty)
-            await MovePageItemOnSelectedPageAsync("Block", block.BlockDefinitionId, next.Type, targetId, cancellationToken);
+            await MovePageItemOnSelectedPageAsync("Block", block.BlockDefinitionId, next.Type, targetId, cancellationToken: cancellationToken);
     }
     public Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.GetBlockTemplatesAsync(cancellationToken);
@@ -843,6 +843,7 @@ public partial class ClientEditViewModel(
         Guid sourceId,
         string targetType,
         Guid targetId,
+        bool placeAfter = false,
         CancellationToken cancellationToken = default)
     {
         if (sourceId == Guid.Empty || targetId == Guid.Empty ||
@@ -874,6 +875,10 @@ public partial class ClientEditViewModel(
         items.RemoveAt(sourceIndex);
         if (sourceIndex < targetIndex)
             targetIndex--;
+        if (placeAfter)
+            targetIndex++;
+
+        targetIndex = Math.Clamp(targetIndex, 0, items.Count);
         items.Insert(targetIndex, source);
 
         pages[pageIndex] = page with
@@ -887,8 +892,9 @@ public partial class ClientEditViewModel(
     public Task MoveBlockOnSelectedPageAsync(
         Guid sourceBlockId,
         Guid targetBlockId,
+        bool placeAfter = false,
         CancellationToken cancellationToken = default) =>
-        MovePageItemOnSelectedPageAsync("Block", sourceBlockId, "Block", targetBlockId, cancellationToken);
+        MovePageItemOnSelectedPageAsync("Block", sourceBlockId, "Block", targetBlockId, placeAfter, cancellationToken);
 
     public async Task MovePageItemToEndAsync(string itemType, Guid itemId, CancellationToken cancellationToken = default)
     {
