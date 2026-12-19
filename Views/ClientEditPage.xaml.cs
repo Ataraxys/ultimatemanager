@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Maui.Controls.Shapes;
+using Microsoft.Maui.Graphics;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
