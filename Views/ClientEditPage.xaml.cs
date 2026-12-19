@@ -853,6 +853,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 {
                     if (droppedSourceBlock.IsStandaloneGroup)
                     {
+                        if (target.IsStandaloneGroup &&
+                            target.Fields.FirstOrDefault()?.Id == droppedField.Id)
+                            return;
+
                         var targetType = target.IsStandaloneGroup ? "Field" : "Block";
                         var targetId = target.IsStandaloneGroup
                             ? target.Fields.FirstOrDefault()?.Id ?? Guid.Empty
