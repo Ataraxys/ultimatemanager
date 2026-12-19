@@ -36,21 +36,21 @@
                                FontSize="28"
                                TextColor="{StaticResource Gray900}"
                                LineBreakMode="WordWrap"
-                               IsVisible="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
+                               IsVisible="{Binding IsIdentityEditing, Converter={StaticResource InverseBooleanConverter}}" />
                         <Entry Text="{Binding Identity, Mode=TwoWay}"
                                FontFamily="OpenSansSemibold"
                                FontSize="28"
                                TextColor="{StaticResource Gray900}"
                                Placeholder="Identité"
-                               IsVisible="{Binding IsEditing}" />
+                               IsVisible="{Binding IsIdentityEditing}" />
                         <Label Text="{Binding TagsText}"
                                FontSize="12"
                                TextColor="{StaticResource Primary}"
-                               IsVisible="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
+                               IsVisible="{Binding IsIdentityEditing, Converter={StaticResource InverseBooleanConverter}}" />
                         <Entry Text="{Binding TagsText, Mode=TwoWay}"
                                FontSize="13"
                                Placeholder="Tags séparés par des virgules"
-                               IsVisible="{Binding IsEditing}" />
+                               IsVisible="{Binding IsIdentityEditing}" />
                     </VerticalStackLayout>
                 </Grid>
                 <Label Text="Fiche client"
@@ -97,6 +97,10 @@
                                                     <Label Text="{Binding Label}"
                                                            FontSize="13"
                                                            TextColor="{StaticResource Gray500}" />
+                                                    <Button Text="Supprimer le champ" Clicked="OnDeleteDynamicFieldClicked"
+                                                            HorizontalOptions="End" Padding="6,2" FontSize="12"
+                                                            BackgroundColor="Transparent" TextColor="#C62828"
+                                                            IsVisible="{Binding IsBlockEditing}" />
                                                     <Label Text="{Binding DisplayValue}"
                                                            IsVisible="{Binding IsValueReadOnly}"
                                                            LineBreakMode="WordWrap" />
