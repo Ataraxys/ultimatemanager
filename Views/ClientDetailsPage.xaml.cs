@@ -23,7 +23,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         if (sender is not Button { BindingContext: DynamicRecordBlockItem block })
             return;
 
-        var action = block.IsUnlocked ? "Protéger la structure" : "Autoriser la modification de la structure";
+        var action = block.IsUnlocked ? "Terminer la modification des valeurs" : "Modifier les valeurs";
         var selected = await DisplayActionSheetAsync(
             block.IsStandaloneGroup ? "Options du champ" : $"Options de {block.Name}",
             "Annuler",
