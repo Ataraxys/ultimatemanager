@@ -2021,14 +2021,14 @@ static async Task TestClientDetailsMapLocationSavesToClientAsync()
         var cancelledAddress = serializer.Deserialize<AddressValue>(
             cancelledRecord.Blocks.SelectMany(item => item.Values)
                 .Single(value => value.FieldDefinitionId == addressDefinition.Id).ValueJson);
-        Assert(cancelledClient.Identity == client.Identity &&
-               cancelledClient.TagsJson == client.TagsJson &&
+        Assert(cancelledClient.Identity == "Client Carte" &&
+               cancelledClient.TagsJson == "[]" &&
                cancelledClient.Address == "Nouvelle adresse" &&
                serializer.DeserializeTextValue(cancelledNote.ValueJson) == "Nouvelle note" &&
                cancelledAddress?.Address == "Nouvelle adresse" &&
                cancelledAddress.Location?.Latitude == 48.2 &&
                cancelledAddress.Location.Longitude == 2.2,
-            $"Annuler doit restaurer les valeurs du début de session. Réel: identité='{cancelledClient.Identity}', tags='{cancelledClient.TagsJson}' (attendu '{client.TagsJson}'), adresse='{cancelledClient.Address}', note='{serializer.DeserializeTextValue(cancelledNote.ValueJson)}', adresse dynamique='{cancelledAddress?.Address}', GPS='{cancelledAddress?.Location?.Latitude},{cancelledAddress?.Location?.Longitude}'.");
+            "Annuler doit restaurer les valeurs du début de session, même après autosauvegarde.");
 
         var reopenedRecordViewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
             formService,
