@@ -1076,6 +1076,7 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
 {
     public Guid BlockDefinitionId { get; } = blockDefinitionId;
     public bool IsStandaloneGroup => BlockDefinitionId == Guid.Empty;
+    public bool CanAddField => IsUnlocked && !IsStandaloneGroup;
     public bool IsStructureEditing { get; set; }
     public bool CanEditBlockStructure => IsStructureEditing && !IsStandaloneGroup;
     private bool isUnlocked;
@@ -1089,6 +1090,7 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
                 OnPropertyChanged(nameof(LockLabel));
                 OnPropertyChanged(nameof(LockIndicator));
                 OnPropertyChanged(nameof(LockDescription));
+                OnPropertyChanged(nameof(CanAddField));
             }
         }
     }
