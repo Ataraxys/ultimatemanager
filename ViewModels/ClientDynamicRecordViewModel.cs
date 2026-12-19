@@ -41,45 +41,37 @@ public sealed class ClientDynamicRecordViewModel(
         {
             var page = _pages.FirstOrDefault(item => item.Id == SelectedPageId);
             if (page is null)
-                return Blocks.ToList();
+                return Blocks.Concat(StandaloneFields.Select(CreateStandaloneDisplayItem)).ToList();
 
             var blocksById = Blocks.ToDictionary(block => block.BlockDefinitionId);
-            var fieldsById = StandaloneFields.ToDictionary(standaloneField => standaloneField.Id);
+            var fieldsById = StandaloneFields.ToDictionary(field => field.Id);
             var displayedItems = new List<DynamicRecordBlockItem>();
-            var pendingStandaloneFields = new List<DynamicRecordFieldItem>();
-
-            void FlushStandaloneFields()
-            {
-                if (pendingStandaloneFields.Count == 0)
-                    return;
-                var standaloneGroup = new DynamicRecordBlockItem(
-                    Guid.Empty, string.Empty, pendingStandaloneFields.ToArray())
-                {
-                    IsUnlocked = pendingStandaloneFields.Any(candidateField => candidateField.IsEditing)
-                };
-                displayedItems.Add(standaloneGroup);
-                pendingStandaloneFields.Clear();
-            }
 
             foreach (var item in page.Items.OrderBy(item => item.DisplayOrder))
             {
                 if (string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) &&
                     item.BlockId is Guid blockId && blocksById.TryGetValue(blockId, out var block))
                 {
-                    FlushStandaloneFields();
                     displayedItems.Add(block);
                 }
                 else if (string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) &&
                          item.FieldId is Guid fieldId && fieldsById.TryGetValue(fieldId, out var standaloneField))
                 {
-                    pendingStandaloneFields.Add(standaloneField);
+                    // A standalone field is a first-class page item, exactly like a block.
+                    // Never aggregate adjacent fields into a synthetic "independent fields" block.
+                    displayedItems.Add(CreateStandaloneDisplayItem(standaloneField));
                 }
             }
 
-            FlushStandaloneFields();
             return displayedItems;
         }
     }
+
+    private static DynamicRecordBlockItem CreateStandaloneDisplayItem(DynamicRecordFieldItem field) =>
+        new(Guid.Empty, string.Empty, [field])
+        {
+            IsUnlocked = field.IsEditing
+        };
 
     public void SetPages(IReadOnlyList<DynamicFormTemplatePage> pages, Guid selectedPageId)
     {
