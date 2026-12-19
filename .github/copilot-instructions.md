@@ -78,11 +78,14 @@ Un élément qu'on peut saisir mais qu'on ne sait pas où déposer n'est pas une
 
 ## 7. Workflow Git impératif
 
-- Branche unique de développement et de test : `feature/ux-experience`. Toute modification de code se fait directement sur cette branche.
-- Ne jamais créer de branche de tâche, de correctif ou d'agent.
-- Ne jamais modifier `develop` ou `main), ni fusionner vers ces branches sans accord explicite.
+- Ne jamais coder sur une branche dont le nom est supposé ou repris d'une ancienne session. Le nom de la branche de travail peut évoluer.
+- Au début de chaque intervention, identifier la branche réellement active dans l'environnement Git du dépôt et vérifier son statut ainsi que le SHA courant.
+- Utiliser la branche de travail explicitement active ou désignée pour la session en cours. Si la branche attendue n'est pas identifiable sans ambiguïté, demander confirmation avant toute écriture.
+- Ne jamais inscrire un nom de branche de travail en dur dans les instructions, prompts, scripts ou rapports permanents.
+- Ne pas créer de branche de tâche, de correctif ou d'agent sauf demande explicite de l'utilisateur.
+- Ne jamais modifier une branche protégée, une branche d'intégration ou une branche de publication, ni fusionner vers celles-ci sans accord explicite de l'utilisateur. Identifier ces branches à partir de l'état réel du dépôt et des règles GitHub, sans supposer leurs noms.
 - Ne jamais supprimer de branche ni réécrire l'historique sans accord explicite.
-- Vérifier le SHA courant avant une mise à jour et éviter d'écraser les changements concurrents.
+- Avant chaque écriture GitHub, revérifier la branche cible et le SHA pour éviter d'écraser des changements concurrents.
 
 ## 8. Vérifications et honnêteté des résultats
 
