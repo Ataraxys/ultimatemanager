@@ -615,7 +615,7 @@ public partial class ClientEditViewModel(
 
         var fields = EditableDynamicBlocks
             .SelectMany(block => block.Fields)
-            .Concat(EditableStandaloneFields);
+            .Concat(_dynamicRecordViewModel.StandaloneFields);
 
         foreach (var field in fields.Distinct())
         {
