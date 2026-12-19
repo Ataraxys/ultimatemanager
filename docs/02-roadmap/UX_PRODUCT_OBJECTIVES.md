@@ -64,6 +64,7 @@ Le problème principal identifié par l'audit n'est pas un bouton isolé : c'est
 
 - [ ] Rendre le mode structure immédiatement reconnaissable et distinct du mode contenu.
 - [ ] Permettre de réordonner les pages, les blocs et les champs par glisser-déposer ; le déplacement doit fonctionner sur appareil Android tactile, pas seulement être présent dans le XAML.
+- [ ] Permettre de déposer un bloc ou un champ indépendant sur l'onglet d'une autre page pour le déplacer entre pages, sans modifier ses identifiants ni les valeurs du contact ; les champs appartenant à un bloc restent dans leur bloc.
 - [ ] Afficher une cible de dépôt et un retour visuel pendant le déplacement ; gérer les dépôts invalides sans perte ni duplication.
 - [ ] Supprimer les anciennes flèches haut/bas lorsqu'un glisser-déposer fiable les remplace.
 - [ ] Placer les actions d'ajout de page, bloc et champ indépendant en bas de la zone de construction, de manière cohérente.
