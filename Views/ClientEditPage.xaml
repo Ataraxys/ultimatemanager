@@ -47,7 +47,7 @@
                     <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Pages}" Spacing="8">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="application:DynamicFormTemplatePage">
-                                <Button Text="{Binding Title}" Clicked="OnPageSelected" Padding="14,8"><Button.GestureRecognizers><DragGestureRecognizer BindingContext="{Binding .}" CanDrag="True" DragStarting="OnPageDragStarting" /><DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" Drop="OnPageDrop" /></Button.GestureRecognizers></Button>
+                                <Border Padding="4,2" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 12"><Border.GestureRecognizers><DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" Drop="OnPageDrop" /></Border.GestureRecognizers><HorizontalStackLayout Spacing="2"><Border WidthRequest="34" HeightRequest="38" BackgroundColor="Transparent" StrokeThickness="0"><Border.GestureRecognizers><DragGestureRecognizer BindingContext="{Binding .}" CanDrag="True" DragStarting="OnPageDragStarting" /></Border.GestureRecognizers><Label Text="⠿" FontSize="18" TextColor="{StaticResource Gray500}" HorizontalOptions="Center" VerticalOptions="Center" /></Border><Button Text="{Binding Title}" Clicked="OnPageSelected" Padding="10,8" BackgroundColor="Transparent" /></HorizontalStackLayout></Border>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </HorizontalStackLayout>
