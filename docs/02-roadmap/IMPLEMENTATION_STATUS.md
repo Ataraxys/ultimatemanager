@@ -193,3 +193,20 @@ Le chat est prévu comme un module avec historique durable, pagination, auteur, 
 8. Concevoir Groups comme module métier indépendant, avec relations Workspace et règles d’appartenance explicites.
 
 Aucune étape de collaboration ou de synchronisation ne doit contourner les garanties de conservation, d’isolation et de migration.
+
+## Audit UX validé — 19 décembre 2026
+
+La feuille de route et les critères d'acceptation sont maintenus dans [UX_PRODUCT_OBJECTIVES.md](UX_PRODUCT_OBJECTIVES.md). État initial après inscription des objectifs : **En cours — aucun lot UX n'est encore intégralement vérifié sur le HEAD de `feature/ux-experience`**.
+
+| Domaine | État initial | Vérification encore nécessaire |
+|---|---|---|
+| Navigation et repères | Partiel | IA Contacts/Groupes/Activités/Agenda, outils secondaires, parcours complet |
+| Répertoire Contacts | Partiel | Recherche, filtres, tri et actions contextuelles |
+| Fiche et autosave | Implémenté non vérifié | Tests de persistance, navigation, erreur, récupération/annulation |
+| Éditeur structure / drag-drop | Implémenté non vérifié | Test tactile Android des pages, blocs et champs |
+| Templates et aperçu | Partiel | Aperçu réel, simplification et validation du parcours complet |
+| Cohérence visuelle | À faire | Contraste, hiérarchie, thèmes, tailles d'écran |
+| Agenda | Partiel | Jours hors mois visuellement distincts ; non-régression des rendez-vous |
+| Export et sauvegardes externes | À préserver / vérifier | Tests de non-régression et restauration sûre |
+
+Aucune ligne de ce tableau ne constitue une validation finale. Le statut doit être mis à jour avec le SHA exact du commit, les résultats du harness, du build et des tests manuels.

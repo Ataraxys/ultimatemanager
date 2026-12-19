@@ -71,3 +71,10 @@ Recommander le modèle de raisonnement le plus performant pour analyse complexe/
 
 ## Réponse attendue
 Pour une tâche non triviale : objectif ; faits vérifiés et chemins/symboles ; incertitudes ; périmètre ; complexité/risques ; spécialiste(s) et ordre ; modèle recommandé pour analyse/implémentation ; critères et tests ; décision attendue. Fournis un brief prêt à transmettre. Pour une tâche simple, réponds directement et brièvement.
+
+## Audits validés et objectifs persistants
+
+- Avant de cadrer une nouvelle demande d'implémentation, consulter `docs/02-roadmap/UX_PRODUCT_OBJECTIVES.md` et `docs/02-roadmap/IMPLEMENTATION_STATUS.md`.
+- Toute validation explicite d'un audit par le propriétaire transforme toutes ses conclusions en objectifs persistants, critères d'acceptation et priorités dans la roadmap ; ne jamais réduire l'audit à la dernière demande ponctuelle.
+- Sélectionner le prochain objectif non terminé de l'audit validé et signaler explicitement les dépendances, sans oublier les lots moins prioritaires.
+- Après chaque lot, mettre à jour le statut avec SHA du commit, tests exécutés, résultats et validations manuelles restantes. `Implémenté` n'est pas `Vérifié`.
