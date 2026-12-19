@@ -182,7 +182,10 @@ public partial class ClientDetailsViewModel(
         await _dynamicRecordViewModel.AddFieldAsync(block, fieldType, label, cancellationToken);
         var added = block.Fields.LastOrDefault();
         if (added is not null)
+        {
             added.IsEditing = true;
+            added.IsBlockEditing = true;
+        }
         ObserveDynamicFields();
         OnPropertyChanged(nameof(EditableDynamicBlocks));
         AutoSaveStatus = "Champ ajouté";
@@ -213,7 +216,10 @@ public partial class ClientDetailsViewModel(
             {
                 item.IsUnlocked = false;
                 foreach (var field in item.Fields)
+                {
                     field.IsEditing = false;
+                    field.IsBlockEditing = false;
+                }
             }
         }
 
@@ -221,7 +227,10 @@ public partial class ClientDetailsViewModel(
         {
             await FlushAutoSaveAsync(cancellationToken);
             foreach (var field in block.Fields)
+            {
                 field.IsEditing = false;
+                field.IsBlockEditing = false;
+            }
             block.IsUnlocked = false;
 
             if (!EditableDynamicBlocks.Any(item => item.IsUnlocked))
@@ -231,7 +240,10 @@ public partial class ClientDetailsViewModel(
 
         block.IsUnlocked = true;
         foreach (var field in block.Fields)
+        {
             field.IsEditing = true;
+            field.IsBlockEditing = true;
+        }
         AutoSaveStatus = "Modifications en cours…";
         OnPropertyChanged(nameof(AutoSaveStatus));
         OnPropertyChanged(nameof(HasAutoSaveError));
