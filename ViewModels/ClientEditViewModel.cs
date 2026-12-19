@@ -62,7 +62,8 @@ public partial class ClientEditViewModel(
 
     // New contacts must be buildable and fillable in one pass. Existing contacts keep
     // structure editing separate from value editing.
-    public bool CanEditFieldValues => !_isExistingClient || !_structureEditing;
+    public bool CanEditFieldValues =>
+        !_isExistingClient || !_structureEditing || _dynamicRecordViewModel.Blocks.Any(block => block.IsUnlocked);
 
     public bool IsExistingStructureEditing => _isExistingClient && _structureEditing;
 
@@ -666,12 +667,14 @@ public partial class ClientEditViewModel(
             foreach (var field in block.Fields)
                 field.IsEditing = false;
             block.IsUnlocked = false;
+            OnPropertyChanged(nameof(CanEditFieldValues));
             return;
         }
 
         block.IsUnlocked = true;
         foreach (var field in block.Fields)
             field.IsEditing = true;
+        OnPropertyChanged(nameof(CanEditFieldValues));
         AutoSaveStatus = "Modifications en cours…";
         OnPropertyChanged(nameof(AutoSaveStatus));
             OnPropertyChanged(nameof(HasAutoSaveError));
