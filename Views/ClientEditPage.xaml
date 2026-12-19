@@ -222,8 +222,10 @@
                     </DataTemplate>
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
-            
-            
+            <Button Text="＋ Ajouter à la page" Clicked="OnInsertAtPageEndClicked"
+                    HorizontalOptions="Fill" Padding="12,7"
+                    BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}"
+                    IsVisible="{Binding IsStructureEditing}" />
 
             <Label Text="{Binding ValidationError}" TextColor="#C62828" IsVisible="{Binding ValidationError, Converter={StaticResource StringNotEmptyConverter}}" />
             <ActivityIndicator IsRunning="{Binding IsBusy}"
