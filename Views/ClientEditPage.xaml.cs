@@ -711,7 +711,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private async void OnAddFieldClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: DynamicRecordBlockItem block } || block.IsStandaloneGroup)
+            return;
+
+        if (!block.IsUnlocked)
         {
+            await DisplayAlertAsync("Bloc verrouillé", "Déverrouillez ce bloc avec son cadenas avant d’y ajouter un champ.", "OK");
             return;
         }
 
