@@ -1320,60 +1320,38 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         if (!ReferenceEquals(_activeDropTarget, target) || _activeDropInsertAfter != insertAfter)
             ResetDropTargetVisual();
-        else if (_activeDropIndicator is not null)
-            return;
 
         _activeDropTarget = target;
         _activeDropInsertAfter = insertAfter;
-        target.Scale = 1.015;
-        target.Opacity = 0.82;
 
-        // Show a real insertion slot, not just a subtle opacity change.
-        if (target.Parent is Layout parent)
+        // BindableLayout owns the children collection of its host layout.
+        // Never inject temporary children into that collection: doing so can
+        // invalidate the generated item tree and break Android drop hit-testing.
+        target.Opacity = 0.92;
+        target.TranslationY = insertAfter ? 5 : -5;
+        if (target is Border border)
         {
-            var targetIndex = parent.Children.IndexOf(target);
-            if (targetIndex >= 0)
-            {
-                var indicatorText = insertAfter ? "Déposer après" : "Déposer avant";
-                _activeDropIndicator = new Border
-                {
-                    BackgroundColor = Color.FromArgb("#EAF2FF"),
-                    Stroke = new SolidColorBrush(Color.FromArgb("#2563EB")),
-                    StrokeThickness = 2,
-                    Padding = new Thickness(8, 6),
-                    Margin = new Thickness(0, 3),
-                    StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(8) },
-                    Content = new Label
-                    {
-                        Text = indicatorText,
-                        FontSize = 12,
-                        FontAttributes = FontAttributes.Bold,
-                        TextColor = Color.FromArgb("#1D4ED8"),
-                        HorizontalTextAlignment = TextAlignment.Center,
-                        VerticalTextAlignment = TextAlignment.Center
-                    }
-                };
-                var insertIndex = Math.Clamp(targetIndex + (insertAfter ? 1 : 0), 0, parent.Children.Count);
-                parent.Children.Insert(insertIndex, _activeDropIndicator);
-
-                var siblings = parent.Children.OfType<VisualElement>().ToList();
-                var currentTargetIndex = siblings.IndexOf(target);
-                for (var index = currentTargetIndex; index < siblings.Count; index++)
-                    siblings[index].TranslationY = 18;
-            }
+            border.StrokeThickness = 2;
+            border.Stroke = new SolidColorBrush(Color.FromArgb("#2563EB"));
+            border.BackgroundColor = Color.FromArgb("#EAF2FF");
+        }
+        else
+        {
+            target.BackgroundColor = Color.FromArgb("#EAF2FF");
         }
     }
 
     private void ResetDropTargetVisual()
     {
-        if (_activeDropIndicator?.Parent is Layout indicatorParent)
-            indicatorParent.Children.Remove(_activeDropIndicator);
-        _activeDropIndicator = null;
-
-        if (_activeDropTarget?.Parent is Layout parent)
+        if (_activeDropTarget is Border border)
         {
-            foreach (var sibling in parent.Children.OfType<VisualElement>())
-                sibling.TranslationY = 0;
+            border.StrokeThickness = 1;
+            border.Stroke = new SolidColorBrush(Color.FromArgb("#E5E7EB"));
+            border.BackgroundColor = Colors.Transparent;
+        }
+        else if (_activeDropTarget is not null)
+        {
+            _activeDropTarget.BackgroundColor = Colors.Transparent;
         }
 
         if (_activeDropTarget is not null)
@@ -1383,6 +1361,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             _activeDropTarget.Opacity = 1;
         }
 
+        _activeDropIndicator = null;
         _activeDropTarget = null;
         _activeDropInsertAfter = false;
     }
