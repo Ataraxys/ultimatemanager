@@ -613,7 +613,11 @@ public partial class ClientEditViewModel(
             field.PropertyChanged -= OnDynamicFieldPropertyChanged;
         _observedFields.Clear();
 
-        foreach (var field in EditableDynamicBlocks.SelectMany(block => block.Fields))
+        var fields = EditableDynamicBlocks
+            .SelectMany(block => block.Fields)
+            .Concat(EditableStandaloneFields);
+
+        foreach (var field in fields.Distinct())
         {
             _observedFields.Add(field);
             field.PropertyChanged += OnDynamicFieldPropertyChanged;
