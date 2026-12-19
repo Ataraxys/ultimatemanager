@@ -149,6 +149,26 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
+    private void OnPaletteBlockDragStarting(object? sender, DragStartingEventArgs e)
+    {
+        if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
+        e.Data.Properties["palette-item-kind"] = "block";
+    }
+
+    private void OnPaletteFieldDragStarting(object? sender, DragStartingEventArgs e)
+    {
+        if (!_viewModel.IsStructureEditing ||
+            sender is not DragGestureRecognizer { BindingContext: FieldPaletteItem item })
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        e.Data.Properties["palette-item-kind"] = "field";
+        e.Data.Properties["palette-field-type"] = item.Type.ToString();
+        e.Data.Properties["palette-field-label"] = item.Label;
+    }
+
     private void OnPageDragStarting(object? sender, DragStartingEventArgs e)
     {
         if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
@@ -165,6 +185,25 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         try
         {
+            if (TryGetPaletteItem(e, out var paletteKind, out var paletteType, out _))
+            {
+                _viewModel.SelectPage(target.Id);
+                if (paletteKind == "block")
+                {
+                    var name = await DisplayPromptAsync("Nouveau bloc", "Nom du bloc", "Ajouter", "Annuler", "Nouveau bloc");
+                    if (!string.IsNullOrWhiteSpace(name))
+                        await _viewModel.AddBlockAsync(name.Trim());
+                }
+                else
+                {
+                    var paletteItem = _viewModel.FieldPaletteItems.First(item => item.Type == paletteType);
+                    var label = await DisplayPromptAsync("Nouveau champ", "Nom du champ", "Ajouter", "Annuler", paletteItem.Label);
+                    if (!string.IsNullOrWhiteSpace(label))
+                        await _viewModel.AddStandaloneFieldAsync(paletteType, label.Trim());
+                }
+                return;
+            }
+
             if (TryGetGuid(e, "client-page-id", out var sourcePageId))
             {
                 if (sourcePageId != target.Id)
@@ -428,8 +467,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         SetDropTargetOpacity(sender, 1);
         if (!_viewModel.IsStructureEditing) return;
-        if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordBlockItem target } ||
-            !TryGetGuid(e, "client-block-id", out var sourceId)) return;
+        if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordBlockItem target }) return;
+
+        if (TryGetPaletteItem(e, out var paletteKind, out var paletteType, out _) && paletteKind == "field")
+        {
+            var paletteItem = _viewModel.FieldPaletteItems.First(item => item.Type == paletteType);
+            var label = await DisplayPromptAsync("Nouveau champ", "Nom du champ", "Ajouter", "Annuler", paletteItem.Label);
+            if (!string.IsNullOrWhiteSpace(label))
+                await _viewModel.AddFieldAsync(target, paletteType, label.Trim());
+            return;
+        }
+
+        if (!TryGetGuid(e, "client-block-id", out var sourceId)) return;
 
         var source = _viewModel.EditableDynamicBlocks
             .FirstOrDefault(block => !block.IsStandaloneGroup && block.BlockDefinitionId == sourceId);
@@ -472,11 +521,23 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         SetDropTargetOpacity(sender, 1);
         if (!_viewModel.IsStructureEditing) return;
-        if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordFieldItem target } ||
-            !TryGetGuid(e, "client-field-id", out var sourceId) ||
-            !TryGetGuid(e, "client-field-block-id", out var sourceBlockId)) return;
+        if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordFieldItem target }) return;
 
         var targetBlock = _viewModel.FindBlock(target);
+        if (targetBlock is null) return;
+
+        if (TryGetPaletteItem(e, out var paletteKind, out var paletteType, out _) && paletteKind == "field")
+        {
+            var paletteItem = _viewModel.FieldPaletteItems.First(item => item.Type == paletteType);
+            var label = await DisplayPromptAsync("Nouveau champ", "Nom du champ", "Ajouter", "Annuler", paletteItem.Label);
+            if (!string.IsNullOrWhiteSpace(label))
+                await _viewModel.AddFieldAsync(targetBlock, paletteType, label.Trim());
+            return;
+        }
+
+        if (!TryGetGuid(e, "client-field-id", out var sourceId) ||
+            !TryGetGuid(e, "client-field-block-id", out var sourceBlockId)) return;
+
         if (targetBlock is null) return;
 
         var source = _viewModel.EditableDynamicBlocks
@@ -518,6 +579,25 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             from = fields.IndexOf(source);
             if (from < 0) return;
         }
+    }
+
+    private static bool TryGetPaletteItem(DropEventArgs e, out string kind, out FieldType type, out string label)
+    {
+        kind = string.Empty;
+        type = default;
+        label = string.Empty;
+        if (!e.Data.Properties.TryGetValue("palette-item-kind", out var rawKind))
+            return false;
+
+        kind = rawKind?.ToString() ?? string.Empty;
+        if (kind == "block")
+            return true;
+
+        return kind == "field" &&
+            e.Data.Properties.TryGetValue("palette-field-type", out var rawType) &&
+            Enum.TryParse(rawType?.ToString(), out type) &&
+            e.Data.Properties.TryGetValue("palette-field-label", out var rawLabel) &&
+            (label = rawLabel?.ToString() ?? string.Empty).Length > 0;
     }
 
     private static bool TryGetGuid(DropEventArgs e, string key, out Guid value)
