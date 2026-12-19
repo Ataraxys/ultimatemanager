@@ -32,6 +32,7 @@ public partial class ClientEditViewModel(
     private CancellationTokenSource? _autoSaveCts;
     private CancellationTokenSource? _coreAutoSaveCts;
     private bool _isLoadingClient;
+    private bool _coreAutoSavePending;
     private readonly HashSet<DynamicRecordFieldItem> _observedFields = [];
     private static readonly HashSet<string> AutoSaveProperties =
     [
@@ -221,6 +222,7 @@ public partial class ClientEditViewModel(
         _coreAutoSaveCts?.Dispose();
         var cts = new CancellationTokenSource();
         _coreAutoSaveCts = cts;
+        _coreAutoSavePending = true;
         AutoSaveStatus = "Modifications en cours…";
         OnPropertyChanged(nameof(AutoSaveStatus));
         _ = SaveCoreFieldsAfterPauseAsync(cts);
@@ -235,7 +237,12 @@ public partial class ClientEditViewModel(
                 !TryParseCoordinate(Longitude, out var longitude))
                 throw new InvalidOperationException("Les coordonnées GPS ne sont pas valides.");
 
+            if (!ReferenceEquals(_coreAutoSaveCts, cts))
+                return;
+            if (string.IsNullOrWhiteSpace(Identity))
+                throw new InvalidOperationException("L’identité est obligatoire.");
             await _clientService.UpdateAsync(CreateClient(latitude, longitude));
+            _coreAutoSavePending = false;
             AutoSaveStatus = "Enregistré automatiquement";
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
@@ -560,8 +567,21 @@ public partial class ClientEditViewModel(
             return;
 
         _autoSaveCts?.Cancel();
+        _coreAutoSaveCts?.Cancel();
         await SavePendingFieldValuesAsync(cancellationToken);
-        AutoSaveStatus = "Enregistré";
+
+        if (_coreAutoSavePending)
+        {
+            if (string.IsNullOrWhiteSpace(Identity) ||
+                !TryParseCoordinate(Latitude, out var latitude) ||
+                !TryParseCoordinate(Longitude, out var longitude))
+                throw new InvalidOperationException("Vérifiez l’identité et les coordonnées avant de quitter.");
+
+            await _clientService.UpdateAsync(CreateClient(latitude, longitude));
+            _coreAutoSavePending = false;
+        }
+
+        AutoSaveStatus = "Enregistré automatiquement";
         OnPropertyChanged(nameof(AutoSaveStatus));
     }
 
