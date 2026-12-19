@@ -7,19 +7,16 @@ namespace UltimateManager.Views;
 public partial class ToolsPage : ContentPage
 {
     private readonly IClientBackupService _clientBackupService;
-    private readonly ICompleteBackupService _completeBackupService;
     private readonly IClientService _clientService;
     private readonly IAutomaticBackupService _automaticBackupService;
 
     public ToolsPage(
         IClientBackupService clientBackupService,
-        ICompleteBackupService completeBackupService,
         IClientService clientService,
         IAutomaticBackupService automaticBackupService)
     {
         InitializeComponent();
         _clientBackupService = clientBackupService;
-        _completeBackupService = completeBackupService;
         _clientService = clientService;
         _automaticBackupService = automaticBackupService;
     }
@@ -43,21 +40,6 @@ public partial class ToolsPage : ContentPage
             case "backup-import":
                 await ImportBackupAsync();
                 break;
-            case "backup-create":
-                await CreateBackupAsync();
-                break;
-        }
-    }
-
-    private async Task CreateBackupAsync()
-    {
-        try
-        {
-            await _completeBackupService.CreateAndShareAsync();
-        }
-        catch (Exception exception)
-        {
-            await DisplayAlertAsync("Sauvegarde", $"La sauvegarde a échoué : {exception.Message}", "OK");
         }
     }
 
