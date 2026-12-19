@@ -1056,14 +1056,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         target.Scale = 1.015;
         target.Opacity = 0.82;
 
-        // Move the following siblings down to expose a clear insertion slot.
+        // Shift the target and everything after it to expose a slot before the target.
         if (target.Parent is Layout parent)
         {
             var siblings = parent.Children.OfType<VisualElement>().ToList();
             var targetIndex = siblings.IndexOf(target);
             if (targetIndex >= 0)
             {
-                for (var index = targetIndex + 1; index < siblings.Count; index++)
+                for (var index = targetIndex; index < siblings.Count; index++)
                     siblings[index].TranslationY = 18;
             }
         }
