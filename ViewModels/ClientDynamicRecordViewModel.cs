@@ -1083,9 +1083,6 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         LoadValue(savedValue?.ValueJson);
     }
 
-    private bool canMoveIndependently;
-    public bool CanMoveIndependently { get => canMoveIndependently; set => SetProperty(ref canMoveIndependently, value); }
-
     public FieldDefinition Definition { get; }
     public Guid Id => Definition.Id;
     public string Label
