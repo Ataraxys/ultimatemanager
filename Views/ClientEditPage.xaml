@@ -132,7 +132,21 @@
                                                     <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" Drop="OnFieldDrop" />
                                                 </VerticalStackLayout.GestureRecognizers>
                                                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
-                                                    <Border WidthRequest="42" HeightRequest="42" BackgroundColor="Transparent" StrokeThickness="0" HorizontalOptions="Center" VerticalOptions="Center"><Border.GestureRecognizers><DragGestureRecognizer BindingContext="{Binding .}" CanDrag="True" DragStarting="OnFieldDragStarting" /></Border.GestureRecognizers><Label Text="⠿" FontSize="20" TextColor="{StaticResource Gray500}" HorizontalOptions="Center" VerticalOptions="Center" /></Border>
+                                                    <Border WidthRequest="42" HeightRequest="42"
+                                                            BackgroundColor="Transparent"
+                                                            StrokeThickness="0"
+                                                            HorizontalOptions="Center"
+                                                            VerticalOptions="Center"
+                                                            IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
+                                                            SemanticProperties.Description="Déplacer le champ">
+                                                        <Border.GestureRecognizers>
+                                                            <DragGestureRecognizer BindingContext="{Binding .}"
+                                                                                    CanDrag="True"
+                                                                                    DragStarting="OnFieldDragStarting" />
+                                                        </Border.GestureRecognizers>
+                                                        <Label Text="⠿" FontSize="20" TextColor="{StaticResource Gray500}"
+                                                               HorizontalOptions="Center" VerticalOptions="Center" />
+                                                    </Border>
                                                      <Label Grid.Column="1" Text="{Binding Label}" FontSize="13" TextColor="{StaticResource Gray500}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
                                                      <Entry Grid.Column="1" Text="{Binding Label}" Placeholder="Nom du champ" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" Unfocused="OnFieldNameUnfocused" />
                                                      <Button Grid.Column="2" Text="Suppr." Clicked="OnDeleteFieldClicked" Padding="6,0" TextColor="#C62828" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
