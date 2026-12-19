@@ -59,6 +59,8 @@ public partial class ClientEditViewModel(
 
     public bool IsStructureEditing => !_isExistingClient || _structureEditing;
 
+    public bool IsIdentityEditable => !_isExistingClient || !_structureEditing;
+
     public bool IsTemplateSelectionLoaded => _templateSelectionLoaded;
 
     public Guid ClientId => _clientId;
@@ -196,6 +198,7 @@ public partial class ClientEditViewModel(
         OnPropertyChanged(nameof(IsEditing));
         OnPropertyChanged(nameof(IsNewClient));
         OnPropertyChanged(nameof(IsStructureEditing));
+        OnPropertyChanged(nameof(IsIdentityEditable));
         OnPropertyChanged(nameof(ClientId));
         OnPropertyChanged(nameof(IdentityError));
         OnPropertyChanged(nameof(IsTemplateSelectionLoaded));

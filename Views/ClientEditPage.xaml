@@ -13,14 +13,28 @@
             <VerticalStackLayout.GestureRecognizers>
                 <SwipeGestureRecognizer Direction="Left,Right" Swiped="OnPageSwiped" />
             </VerticalStackLayout.GestureRecognizers>
+            <Border Padding="12,9" StrokeThickness="0" StrokeShape="RoundRectangle 12"
+                    BackgroundColor="{StaticResource Secondary}"
+                    IsVisible="{Binding IsStructureEditing}">
+                <Label Text="MODE STRUCTURE  ·  Modifiez les pages, blocs et champs. Les données du contact restent séparées."
+                       FontSize="12" TextColor="{StaticResource Primary}" />
+            </Border>
+            <Border Padding="12,9" StrokeThickness="0" StrokeShape="RoundRectangle 12"
+                    BackgroundColor="{StaticResource Secondary}"
+                    IsVisible="{Binding IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}">
+                <Label Text="MODE CONTENU  ·  Modifiez les informations. La structure de la fiche reste inchangée."
+                       FontSize="12" TextColor="{StaticResource Primary}" />
+            </Border>
             <VerticalStackLayout Spacing="8">
                 <Label Text="Identité" Style="{StaticResource SectionTitle}" />
-                <Entry Text="{Binding Identity}" Placeholder="Nom, prénom, entreprise…" ReturnType="Next" />
+                <Entry Text="{Binding Identity}" Placeholder="Nom, prénom, entreprise…" ReturnType="Next"
+                       IsReadOnly="{Binding IsIdentityEditable, Converter={StaticResource InverseBooleanConverter}}" />
                 <Label Text="{Binding IdentityError}"
                        IsVisible="{Binding IdentityError, Converter={StaticResource StringNotEmptyConverter}}"
                        TextColor="#C62828"
                        FontSize="12" />
-                <Entry Text="{Binding TagsText}" Placeholder="Tags (séparés par des virgules)" ReturnType="Done" />
+                <Entry Text="{Binding TagsText}" Placeholder="Tags (séparés par des virgules)" ReturnType="Done"
+                       IsReadOnly="{Binding IsIdentityEditable, Converter={StaticResource InverseBooleanConverter}}" />
             </VerticalStackLayout>
 
             <VerticalStackLayout IsVisible="{Binding IsStructureEditing}" Spacing="8">
@@ -60,7 +74,7 @@
             <Button Text="Sauvegarder comme modèle"
                     Clicked="OnSaveStructureAsTemplateClicked"
                     HorizontalOptions="Start"
-                    IsVisible="{Binding IsEditing}" />
+                    IsVisible="{Binding IsStructureEditing}" />
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding EditableDynamicBlocks}" Spacing="12">
                 <VerticalStackLayout.GestureRecognizers>
                     <SwipeGestureRecognizer Direction="Left,Right" Swiped="OnPageSwiped" />
