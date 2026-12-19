@@ -403,7 +403,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         if (!_viewModel.IsStructureEditing) return;
         if (sender is not DropGestureRecognizer { BindingContext: DynamicRecordBlockItem target } ||
-            target.IsStandaloneGroup || !TryGetGuid(e, "client-block-id", out var sourceId)) return;
+            !TryGetGuid(e, "client-block-id", out var sourceId)) return;
 
         var source = _viewModel.EditableDynamicBlocks
             .FirstOrDefault(block => !block.IsStandaloneGroup && block.BlockDefinitionId == sourceId);
@@ -411,7 +411,17 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         try
         {
-            await _viewModel.MoveBlockOnSelectedPageAsync(source.BlockDefinitionId, target.BlockDefinitionId);
+            if (target.IsStandaloneGroup)
+            {
+                var targetField = target.Fields.FirstOrDefault();
+                if (targetField is null) return;
+                await _viewModel.MovePageItemOnSelectedPageAsync(
+                    "Block", source.BlockDefinitionId, "Field", targetField.Id);
+            }
+            else
+            {
+                await _viewModel.MoveBlockOnSelectedPageAsync(source.BlockDefinitionId, target.BlockDefinitionId);
+            }
         }
         catch (Exception exception)
         {
