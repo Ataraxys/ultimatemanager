@@ -60,7 +60,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        if (sender is not BindableObject { BindingContext: DynamicRecordBlockItem targetBlock } ||
+        if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem targetBlock ||
             targetBlock.IsStandaloneGroup || !targetBlock.IsFieldEndDropTarget)
         {
             EndReorderDrag();
@@ -462,7 +462,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void OnPaletteFieldDragStarting(object? sender, DragStartingEventArgs e)
     {
         if (!_viewModel.IsStructureEditing ||
-            sender is not BindableObject { BindingContext: FieldPaletteItem item })
+            GetDropTargetBindingContext(sender) is not FieldPaletteItem item)
         {
             e.Cancel = true;
             return;
@@ -477,7 +477,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void OnPageDragStarting(object? sender, DragStartingEventArgs e)
     {
         if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
-        if (sender is BindableObject { BindingContext: DynamicFormTemplatePage page })
+        if (GetDropTargetBindingContext(sender) is DynamicFormTemplatePage page)
         {
             e.Data.Text = $"UltimateManager|page|{page.Id}";
             e.Data.Properties["client-page-id"] = page.Id.ToString();
@@ -494,7 +494,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         ResetTailDropZoneVisual();
         var dragText = await e.Data.GetTextAsync();
         if (!_viewModel.IsStructureEditing ||
-            sender is not BindableObject { BindingContext: DynamicFormTemplatePage target })
+            GetDropTargetBindingContext(sender) is not DynamicFormTemplatePage target)
             return;
 
         try
@@ -1633,7 +1633,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        const double edgeThreshold = 112;
+        const double edgeThreshold = 120;
         var direction = position.Value.Y < edgeThreshold
             ? -1
             : position.Value.Y > ClientEditScrollView.Height - edgeThreshold
@@ -1651,7 +1651,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
 
         _dragAutoScrollTimer = Dispatcher.CreateTimer();
-        _dragAutoScrollTimer.Interval = TimeSpan.FromMilliseconds(30);
+        _dragAutoScrollTimer.Interval = TimeSpan.FromMilliseconds(35);
         _dragAutoScrollTimer.Tick += OnDragAutoScrollTick;
         _dragAutoScrollTimer.Start();
     }
@@ -1668,7 +1668,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         var maxScroll = Math.Max(0, ClientEditScrollView.ContentSize.Height - ClientEditScrollView.Height);
         var targetY = Math.Clamp(
-            ClientEditScrollView.ScrollY + (_dragAutoScrollDirection * 24),
+            ClientEditScrollView.ScrollY + (_dragAutoScrollDirection * 20),
             0,
             maxScroll);
         if (Math.Abs(targetY - ClientEditScrollView.ScrollY) < 0.5)
