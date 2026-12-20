@@ -8,20 +8,22 @@ using UltimateManager.Services;
 namespace UltimateManager.ViewModels;
 
 public sealed record MeetingReminderOption(int Minutes, string Label);
-public sealed record MeetingAddressOption(string Label, string Address, bool IsCustom = false);
+public sealed record MeetingAddressOption(string Label, AddressValue Address, bool IsCustom = false);
 
 public partial class MeetingEditorViewModel(
     IMeetingService meetingService,
     IClientService clientService,
     IAutomaticBackupService backupService,
     IMeetingReminderService reminderService,
-    IDynamicFormQueryService dynamicFormQueryService) : ObservableObject
+    IDynamicFormQueryService dynamicFormQueryService,
+    IMapProvider mapProvider) : ObservableObject
 {
     private readonly IMeetingService _meetingService = meetingService;
     private readonly IClientService _clientService = clientService;
     private readonly IAutomaticBackupService _backupService = backupService;
     private readonly IMeetingReminderService _reminderService = reminderService;
     private readonly IDynamicFormQueryService _dynamicFormQueryService = dynamicFormQueryService;
+    private readonly IMapProvider _mapProvider = mapProvider;
     private bool _isLoading;
     private Guid _meetingId;
     private DateTime _createdAt;
@@ -33,7 +35,10 @@ public partial class MeetingEditorViewModel(
     partial void OnSelectedAddressOptionChanged(MeetingAddressOption? value)
     {
         if (value is not null)
-            Location = value.IsCustom ? string.Empty : value.Address;
+        {
+            if (value.IsCustom) { MeetingAddress = null; Location = string.Empty; }
+            else { MeetingAddress = value.Address; Location = value.Address.Address; }
+        }
     }
     public IReadOnlyList<string> StatusOptions { get; } = ["Prévu", "Terminé", "Annulé"];
     public IReadOnlyList<MeetingReminderOption> ReminderOptions { get; } =
@@ -54,6 +59,7 @@ public partial class MeetingEditorViewModel(
     [ObservableProperty] private bool isReminderEnabled;
     [ObservableProperty] private MeetingReminderOption? selectedReminderOption;
     [ObservableProperty] private string location = string.Empty;
+    [ObservableProperty] private AddressValue? meetingAddress;
     [ObservableProperty] private string notes = string.Empty;
     [ObservableProperty] private Client? selectedContact;
     public bool HasSelectedContact => SelectedContact is not null;
@@ -138,7 +144,8 @@ public partial class MeetingEditorViewModel(
             ReminderMinutesBefore = meeting.ReminderMinutesBefore;
             SelectedReminderOption = ReminderOptions.FirstOrDefault(option => option.Minutes == ReminderMinutesBefore)
                 ?? ReminderOptions.First(option => option.Minutes == 15);
-            Location = meeting.Location;
+            MeetingAddress = meeting.MeetingAddress ?? (string.IsNullOrWhiteSpace(meeting.Location) ? null : new AddressValue { Address = meeting.Location });
+            Location = MeetingAddress?.Address ?? meeting.Location;
             Notes = meeting.Notes;
             Status = meeting.Status;
             SelectedContact = meeting.ContactId is Guid selectedId
@@ -185,8 +192,8 @@ public partial class MeetingEditorViewModel(
                             if (!definitions.TryGetValue(value.FieldDefinitionId, out var definition))
                                 continue;
                             var address = ReadAddress(value.ValueJson);
-                            if (!string.IsNullOrWhiteSpace(address))
-                                AddAddressOption($"{definition.Label} — {address}", address);
+                            if (!string.IsNullOrWhiteSpace(address.Address))
+                                AddAddressOption($"{definition.Label} — {address.Address}", address);
                         }
                     }
                 }
@@ -197,14 +204,14 @@ public partial class MeetingEditorViewModel(
             }
 
             if (!string.IsNullOrWhiteSpace(contact.Address))
-                AddAddressOption($"Adresse principale — {contact.Address.Trim()}", contact.Address.Trim());
+                AddAddressOption($"Adresse principale — {contact.Address.Trim()}", new AddressValue { Address = contact.Address.Trim() });
         }
 
-        AddressOptions.Add(new MeetingAddressOption("Saisir une autre adresse…", string.Empty, true));
+        AddressOptions.Add(new MeetingAddressOption("Saisir une autre adresse…", new AddressValue(), true));
         OnPropertyChanged(nameof(HasContactAddresses));
         var existing = preserveCurrentLocation
             ? AddressOptions.FirstOrDefault(option => !option.IsCustom &&
-                string.Equals(option.Address, Location.Trim(), StringComparison.OrdinalIgnoreCase))
+                string.Equals(option.Address.Address, Location.Trim(), StringComparison.OrdinalIgnoreCase))
             : null;
         if (existing is not null)
             SelectedAddressOption = existing;
@@ -216,34 +223,40 @@ public partial class MeetingEditorViewModel(
             Location = currentLocation.Trim();
     }
 
-    private void AddAddressOption(string label, string address)
+    private void AddAddressOption(string label, AddressValue address)
     {
-        if (AddressOptions.Any(option => string.Equals(option.Address, address, StringComparison.OrdinalIgnoreCase)))
+        if (AddressOptions.Any(option => string.Equals(option.Address.Address, address.Address, StringComparison.OrdinalIgnoreCase)))
             return;
         AddressOptions.Add(new MeetingAddressOption(label, address));
     }
 
-    private static string ReadAddress(string? json)
+    private static AddressValue ReadAddress(string? json)
     {
-        if (string.IsNullOrWhiteSpace(json))
-            return string.Empty;
+        if (string.IsNullOrWhiteSpace(json)) return new AddressValue();
         try
         {
-            using var document = JsonDocument.Parse(json);
-            if (document.RootElement.ValueKind != JsonValueKind.Object)
-                return string.Empty;
-            foreach (var property in document.RootElement.EnumerateObject())
-            {
-                if (string.Equals(property.Name, "Address", StringComparison.OrdinalIgnoreCase) &&
-                    property.Value.ValueKind == JsonValueKind.String)
-                    return property.Value.GetString()?.Trim() ?? string.Empty;
-            }
+            var value = JsonSerializer.Deserialize<AddressValue>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            return value ?? new AddressValue();
         }
         catch (JsonException)
         {
-            return string.Empty;
+            return new AddressValue { Address = json.Trim() };
         }
-        return string.Empty;
+    }
+
+    public async Task PickAddressOnMapAsync(CancellationToken cancellationToken = default)
+    {
+        var initial = MeetingAddress?.Location is { } point
+            ? new LocationResult(point.Latitude, point.Longitude, Location)
+            : null;
+        var result = await _mapProvider.PickAsync(initial, cancellationToken);
+        if (result is null) return;
+        Location = result.Address;
+        MeetingAddress = new AddressValue
+        {
+            Address = result.Address,
+            Location = new GeoPointValue { Latitude = result.Latitude, Longitude = result.Longitude }
+        };
     }
 
     public Task<IReadOnlyList<Meeting>> GetConflictsAsync(CancellationToken cancellationToken = default)
@@ -290,6 +303,9 @@ public partial class MeetingEditorViewModel(
                 ReminderEnabled = IsReminderEnabled,
                 ReminderMinutesBefore = ReminderMinutesBefore,
                 Location = Location,
+                MeetingAddress = MeetingAddress is null && !string.IsNullOrWhiteSpace(Location)
+                    ? new AddressValue { Address = Location.Trim() }
+                    : MeetingAddress is null ? null : new AddressValue { Address = Location.Trim(), Location = MeetingAddress.Location },
                 Notes = Notes,
                 ContactId = SelectedContact?.Id,
                 Status = Status
