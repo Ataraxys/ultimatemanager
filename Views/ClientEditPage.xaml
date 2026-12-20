@@ -9,7 +9,7 @@
              x:DataType="viewModels:ClientEditViewModel"
              Title="Client">
     <Grid>
-    <ScrollView>
+    <ScrollView x:Name="ClientEditScrollView">
         <VerticalStackLayout Padding="20,16,20,28" Spacing="16">
             <VerticalStackLayout.GestureRecognizers>
                 <SwipeGestureRecognizer Direction="Left,Right" Swiped="OnPageSwiped" />
@@ -124,8 +124,8 @@
                                 </Border.GestureRecognizers>
                                 <Border.Triggers>
                                     <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EditPage}, Path=IsBlockDragActive}" Value="True">
-                                        <Setter Property="BackgroundColor" Value="#DCEBFF" />
-                                        <Setter Property="Stroke" Value="#2563EB" />
+                                        <Setter Property="BackgroundColor" Value="#F3F4F6" />
+                                        <Setter Property="Stroke" Value="#CBD5E1" />
                                         <Setter Property="StrokeThickness" Value="2" />
                                     </DataTrigger>
                                 </Border.Triggers>
@@ -246,8 +246,8 @@
                                                         </Border.GestureRecognizers>
                                                         <Border.Triggers>
                                                             <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EditPage}, Path=IsFieldDragActive}" Value="True">
-                                                                <Setter Property="BackgroundColor" Value="#DCEBFF" />
-                                                                <Setter Property="Stroke" Value="#2563EB" />
+                                                                <Setter Property="BackgroundColor" Value="#F3F4F6" />
+                                                                <Setter Property="Stroke" Value="#CBD5E1" />
                                                                 <Setter Property="StrokeThickness" Value="2" />
                                                             </DataTrigger>
                                                         </Border.Triggers>
