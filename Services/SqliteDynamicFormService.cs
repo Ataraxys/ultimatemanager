@@ -40,6 +40,9 @@ public sealed class SqliteDynamicFormService : IDynamicFormStructureEditingServi
     public Task<TemplateDefinition?> GetTemplateAsync(Guid templateId, CancellationToken cancellationToken = default) =>
         _queryService.GetTemplateAsync(templateId, cancellationToken);
 
+    public Task<TemplateDefinition> CreateTemplateAsync(string name, string entityType = "Entity", CancellationToken cancellationToken = default) =>
+        _templateService.CreateTemplateAsync(name, entityType, cancellationToken);
+
     public Task<TemplateDefinition> CloneTemplateAsync(Guid sourceTemplateId, string name, CancellationToken cancellationToken = default) =>
         _templateService.CloneTemplateAsync(sourceTemplateId, name, cancellationToken);
 
