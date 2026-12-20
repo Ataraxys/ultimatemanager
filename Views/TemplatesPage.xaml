@@ -41,6 +41,7 @@
         <Label Grid.Column="2" Text="›" FontSize="26" TextColor="{StaticResource Gray400}" VerticalOptions="Center" IsVisible="{Binding IsSystem, Converter={StaticResource InverseBooleanConverter}}"/>
         <Label Grid.Column="2" Text="🔒" FontSize="18" TextColor="{StaticResource Gray400}" VerticalOptions="Center" IsVisible="{Binding IsSystem}"/>
         <HorizontalStackLayout Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Spacing="8" HorizontalOptions="End">
+         <HorizontalStackLayout.Triggers><DataTrigger TargetType="HorizontalStackLayout" Binding="{Binding EntityType}" Value="ClientPage"><Setter Property="IsVisible" Value="False"/></DataTrigger></HorizontalStackLayout.Triggers>
          <Button Text="Choisir les contacts" Clicked="OnApplyToSelectedClicked" Style="{StaticResource QuietButton}" Padding="10,6"/>
          <Button Text="Tous les clients" Clicked="OnApplyToAllClicked" Style="{StaticResource QuietButton}" Padding="10,6"/>
         </HorizontalStackLayout>
