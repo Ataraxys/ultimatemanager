@@ -489,11 +489,12 @@ public partial class ClientEditViewModel(
     public Task RefreshMeetingsAsync(CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.RefreshMeetingsAsync(cancellationToken);
 
-    public async Task AddBlockAsync(string? name, CancellationToken cancellationToken = default)
+    public async Task<DynamicRecordBlockItem> AddBlockAsync(string? name, CancellationToken cancellationToken = default)
     {
         var block = await _dynamicRecordViewModel.AddBlockAsync(name, cancellationToken);
         await PlaceBlockOnSelectedPageAsync(block, cancellationToken);
         ObserveDynamicFields();
+        return block;
     }
 
     public async Task AddBlockAfterAsync(string name, string? anchorItemType, Guid? anchorItemId, CancellationToken cancellationToken = default)
