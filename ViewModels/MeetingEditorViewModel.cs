@@ -322,7 +322,14 @@ public partial class MeetingEditorViewModel(
                 Location = Location,
                 MeetingAddress = MeetingAddress is null && !string.IsNullOrWhiteSpace(Location)
                     ? new AddressValue { Address = Location.Trim() }
-                    : MeetingAddress is null ? null : new AddressValue { Address = Location.Trim(), Location = MeetingAddress.Location },
+                    : MeetingAddress is null ? null : new AddressValue
+                    {
+                        Address = Location.Trim(),
+                        Location = double.TryParse(Latitude, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var lat) &&
+                                   double.TryParse(Longitude, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var lon)
+                            ? new GeoPointValue { Latitude = lat, Longitude = lon }
+                            : MeetingAddress.Location
+                    },
                 Notes = Notes,
                 ContactId = SelectedContact?.Id,
                 Status = Status
