@@ -66,6 +66,8 @@ public partial class TemplatesViewModel(IClientTemplateCatalogManagementService 
     public async Task<int> ApplyTemplateToAllClientsAsync(EntityTemplate template, CancellationToken cancellationToken = default)
     {
         if (IsBusy) return 0;
+        if (string.Equals(template.EntityType, "ClientPage", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Un modèle de page ne peut pas remplacer une fiche complète.");
         if (template.OwnerEntityId is not null || (!template.IsReusable && !template.IsSystem))
             throw new InvalidOperationException("Un modèle privé ne peut pas être propagé.");
         try
