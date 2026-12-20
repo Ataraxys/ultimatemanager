@@ -31,8 +31,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     public bool IsCopyModeActive
     {
         get => _isCopyModeActive;
-        private set { if (_isCopyModeActive == value) return; _isCopyModeActive = value; OnPropertyChanged(); }
+        private set { if (_isCopyModeActive == value) return; _isCopyModeActive = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsPageEndDropZoneVisible)); }
     }
+
+    public bool IsPageEndDropZoneVisible => IsBlockDragActive || IsCopyModeActive;
 
     private sealed record ClipboardFieldSnapshot(string Label, FieldType Type, string OptionsJson, string ValueJson);
     private sealed record ClipboardBlockSnapshot(string Name, IReadOnlyList<ClipboardFieldSnapshot> Fields);
@@ -53,7 +55,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     public bool IsBlockDragActive
     {
         get => _isBlockDragActive;
-        private set { if (_isBlockDragActive == value) return; _isBlockDragActive = value; OnPropertyChanged(); }
+        private set { if (_isBlockDragActive == value) return; _isBlockDragActive = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsPageEndDropZoneVisible)); }
     }
 
     public bool IsFieldDragActive
@@ -357,6 +359,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (!string.IsNullOrWhiteSpace(snapshot.ValueJson))
             target.RestoreSerializedValue(snapshot.ValueJson);
     }
+
+    private async void OnPasteAtPageEndClicked(object? sender, EventArgs e) => await PasteClipboardAsync();
 
     private async void OnPageOptionsClicked(object? sender, EventArgs e)
     {
