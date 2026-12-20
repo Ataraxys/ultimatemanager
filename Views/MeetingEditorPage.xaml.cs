@@ -55,9 +55,19 @@ public partial class MeetingEditorPage : ContentPage
     private async void OnOpenLocationClicked(object? sender, EventArgs e)
     {
         if (string.IsNullOrWhiteSpace(_viewModel.Location)) return;
-        var url = $"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString(_viewModel.Location)}";
+        var point = _viewModel.MeetingAddress?.Location;
+        var query = point is not null
+            ? $"{point.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture)},{point.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}"
+            : _viewModel.Location;
+        var url = $"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString(query)}";
         try { await Launcher.Default.OpenAsync(url); }
         catch (Exception exception) { await DisplayAlertAsync("Ouverture de la carte impossible", exception.Message, "OK"); }
+    }
+
+    private async void OnPickLocationClicked(object? sender, EventArgs e)
+    {
+        try { await _viewModel.PickAddressOnMapAsync(); }
+        catch (Exception exception) { await DisplayAlertAsync("Sélection GPS impossible", exception.Message, "OK"); }
     }
 
     private async void OnDeleteClicked(object? sender, EventArgs e)
