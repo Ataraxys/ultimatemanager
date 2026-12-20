@@ -396,7 +396,7 @@
                     StrokeThickness="1.5"
                     StrokeShape="RoundRectangle 12"
                     BackgroundColor="#DCEBFF"
-                    IsVisible="{Binding Source={x:Reference EditPage}, Path=IsBlockDragActive}" >
+                    IsVisible="{Binding Source={x:Reference EditPage}, Path=IsPageEndDropZoneVisible}" >
                 <Border.GestureRecognizers>
                     <DropGestureRecognizer AllowDrop="True" DragOver="OnTailDropTargetDragOver" DragLeave="OnTailDropTargetDragLeave" Drop="OnPageEndDrop" />
                 </Border.GestureRecognizers>
