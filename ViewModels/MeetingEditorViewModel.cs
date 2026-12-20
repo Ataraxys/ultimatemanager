@@ -67,7 +67,10 @@ public partial class MeetingEditorViewModel(
     {
         OnPropertyChanged(nameof(HasSelectedContact));
         if (!_isLoading)
-            _ = LoadContactAddressesAsync(value, prefillLocation: true);
+            _ = LoadContactAddressesAsync(
+                value,
+                prefillLocation: value is not null,
+                preserveCurrentLocation: value is null && !string.IsNullOrWhiteSpace(Location));
     }
     [ObservableProperty] private string statusLabel = "Prévu";
 
@@ -158,6 +161,7 @@ public partial class MeetingEditorViewModel(
         bool prefillLocation,
         bool preserveCurrentLocation = false)
     {
+        var currentLocation = Location;
         AddressOptions.Clear();
         if (contact is not null)
         {
@@ -209,7 +213,7 @@ public partial class MeetingEditorViewModel(
         else
             SelectedAddressOption = AddressOptions.LastOrDefault();
         if (preserveCurrentLocation)
-            Location = Location.Trim();
+            Location = currentLocation.Trim();
     }
 
     private void AddAddressOption(string label, string address)
