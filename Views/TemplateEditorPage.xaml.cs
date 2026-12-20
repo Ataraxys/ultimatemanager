@@ -179,6 +179,23 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
             await _viewModel.DeleteStandaloneFieldAsync(field);
     }
 
+    private async void OnSavePageAsTemplateClicked(object? sender, EventArgs e)
+    {
+        var currentPage = _viewModel.Pages.FirstOrDefault(page => page.Id == _viewModel.SelectedPageId);
+        if (currentPage is null) return;
+        var name = await DisplayPromptAsync("Enregistrer la page", "Nom du modèle de page", "Enregistrer", "Annuler", initialValue: currentPage.Title);
+        if (string.IsNullOrWhiteSpace(name)) return;
+        try
+        {
+            await _viewModel.SaveSelectedPageAsTemplateAsync(name.Trim());
+            await DisplayAlertAsync("Page enregistrée", "Le modèle de page est disponible dans vos modèles.", "OK");
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Enregistrement impossible", exception.Message, "OK");
+        }
+    }
+
     private async void OnSaveAsTemplateClicked(object? sender, EventArgs e)
     {
         var defaultName = string.IsNullOrWhiteSpace(_viewModel.TemplateName)
