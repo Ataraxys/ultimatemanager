@@ -1078,6 +1078,12 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
     public Guid BlockDefinitionId { get; } = blockDefinitionId;
     public bool IsStandaloneGroup => BlockDefinitionId == Guid.Empty;
     public bool CanAddField => IsUnlocked && !IsStandaloneGroup;
+    private bool isFieldPaletteVisible;
+    public bool IsFieldPaletteVisible
+    {
+        get => isFieldPaletteVisible;
+        set => SetProperty(ref isFieldPaletteVisible, value);
+    }
     public bool IsStructureEditing { get; set; }
     private bool isReorderTarget;
     public bool IsReorderTarget
