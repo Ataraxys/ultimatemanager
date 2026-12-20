@@ -33,7 +33,7 @@
         <Grid
             BackgroundColor="{DynamicResource Surface}"
             Padding="24,32"
-            RowDefinitions="Auto,Auto,Auto,Auto,*">
+            RowDefinitions="Auto,Auto,Auto,Auto,Auto,*">
 
             <VerticalStackLayout Spacing="6">
                 <Label
@@ -85,8 +85,21 @@
                 Padding="18,14"
                 MinimumHeightRequest="56" />
 
-            <Label
+            <Button
                 Grid.Row="4"
+                Text="Outils"
+                Clicked="OnToolsSelected"
+                HorizontalOptions="Fill"
+                BackgroundColor="Transparent"
+                TextColor="{DynamicResource TextPrimary}"
+                FontFamily="OpenSansSemibold"
+                FontSize="16"
+                CornerRadius="12"
+                Padding="18,14"
+                MinimumHeightRequest="56" />
+
+            <Label
+                Grid.Row="5"
                 Text="UltimateManager"
                 FontSize="11"
                 TextColor="{DynamicResource TextSecondary}"

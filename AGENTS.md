@@ -37,11 +37,15 @@ En cas de contradiction, préserver les données et le comportement existants, p
 
 ## 4. Git et collaboration
 
-- Ne jamais travailler directement sur `develop`.
-- Les agents de code peuvent analyser et modifier les fichiers de travail, mais Git reste sous le contrôle de l'utilisateur : ne pas exécuter de commandes Git, créer/supprimer des branches, commit, push, rebase, merge, ouvrir/fermer des PR ou modifier directement GitHub.
-- Laisser les opérations Git et la publication à l'utilisateur ou à l'orchestrateur explicitement autorisé.
-- Ne pas supposer qu'une branche ou une PR est à jour : demander ou vérifier l'état courant avant toute recommandation.
-- Ne jamais écraser des modifications préexistantes non liées au lot.
+- Travailler directement sur la branche actuellement ouverte dans Visual Studio : c'est la branche de travail de référence.
+- Ne pas demander à l'utilisateur de préciser la branche si l'environnement Visual Studio/Git permet de lire la branche actuellement checkoutée.
+- Ne jamais changer de branche, créer de branche ou basculer vers une autre branche de sa propre initiative.
+- Ne jamais inscrire un nom de branche de travail en dur dans les instructions, prompts, scripts ou rapports permanents.
+- Avant toute modification, vérifier la branche actuellement checkoutée, le statut Git et le SHA courant. Préserver les changements non commités de l'utilisateur.
+- Si l'agent n'a pas accès à l'état Git local/à la branche ouverte dans Visual Studio, ne pas deviner et ne pas écrire sur une autre branche via GitHub : demander à l'utilisateur ou utiliser l'environnement local qui expose le checkout.
+- Ne jamais modifier une autre branche, ni fusionner vers une branche d'intégration ou de publication, sans accord explicite de l'utilisateur.
+- Ne jamais supprimer de branche ni réécrire l'historique sans accord explicite.
+- Toute écriture distante doit cibler la branche réellement ouverte et vérifiée ; si elle ne peut pas être vérifiée, ne pas effectuer l'écriture.
 
 ## 5. Vérification et tests
 

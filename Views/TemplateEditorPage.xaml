@@ -2,80 +2,182 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:viewModels="clr-namespace:UltimateManager.ViewModels"
+             xmlns:application="clr-namespace:UltimateManager.Application.Abstractions;assembly=UltimateManager.Application"
              x:Class="UltimateManager.Views.TemplateEditorPage"
              x:DataType="viewModels:TemplateEditorViewModel"
-             Title="Personnaliser le modèle">
-    <ContentPage.ToolbarItems>
-        <ToolbarItem Text="+ Bloc" Clicked="OnAddBlockClicked" />
-        <ToolbarItem Text="Sauvegarder comme modèle" Clicked="OnSaveAsTemplateClicked" IsEnabled="{Binding CanSaveAsTemplate}" />
-    </ContentPage.ToolbarItems>
-    <ScrollView>
-        <VerticalStackLayout Padding="20,16,20,28" Spacing="16">
-            <Label Text="{Binding TemplateName}"
-                   FontFamily="OpenSansSemibold"
-                   FontSize="26" />
-            <Label Text="Organisez les blocs et les champs de cette fiche."
-                   TextColor="{StaticResource Gray500}" />
-            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Blocks}"
-                                 Spacing="14">
-                <BindableLayout.ItemTemplate>
-                    <DataTemplate x:DataType="viewModels:TemplateBlockEditorItem">
-                        <Border Padding="14"
-                                Stroke="{StaticResource Gray200}"
-                                StrokeShape="RoundRectangle 16">
-                            <VerticalStackLayout Spacing="10">
-                                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto"
-                                      ColumnSpacing="6">
-                                    <Entry Text="{Binding Name}"
-                                           Completed="OnBlockNameCompleted"
-                                            Unfocused="OnBlockNameUnfocused"
-                                           ReturnType="Done" />
-                                    <Button Grid.Column="1"
-                                            Text="↑"
-                                            Clicked="OnMoveBlockUpClicked"
-                                            Padding="8,0" />
-                                    <Button Grid.Column="2"
-                                            Text="↓"
-                                            Clicked="OnMoveBlockDownClicked"
-                                            Padding="8,0" />
-                                    <Button Grid.Column="3"
-                                            Text="Suppr."
-                                            Clicked="OnDeleteBlockClicked"
-                                            Padding="8,0"
-                                            TextColor="#C62828" />
-                                    <Button Grid.Column="4"
-                                            Text="Modèle"
-                                            Clicked="OnSaveBlockAsTemplateClicked"
-                                            Padding="8,0" />
-                                </Grid>
-                                <Button Text="+ Ajouter un élément"
-                                        Clicked="OnAddFieldClicked"
-                                        HorizontalOptions="Start" />
-                                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}"
-                                                     Spacing="6">
-                                    <BindableLayout.ItemTemplate>
-                                        <DataTemplate x:DataType="viewModels:TemplateFieldEditorItem">
-                                            <VerticalStackLayout Spacing="4">
-                                                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="5">
-                                                    <Entry Text="{Binding Label}" Completed="OnFieldNameCompleted"
-                                                           Unfocused="OnFieldNameUnfocused" ReturnType="Done" />
-                                                    <Button Grid.Column="1" Text="{Binding FieldType}" Clicked="OnChangeFieldTypeClicked"
-                                                            FontSize="12" Padding="4,0" TextColor="{StaticResource Gray500}" VerticalOptions="Center" />
-                                                    <Button Grid.Column="2" Text="↑" Clicked="OnMoveFieldUpClicked" Padding="6,0" />
-                                                    <Button Grid.Column="3" Text="↓" Clicked="OnMoveFieldDownClicked" Padding="6,0" />
-                                                    <Button Grid.Column="4" Text="Suppr." Clicked="OnDeleteFieldClicked" Padding="6,0" TextColor="#C62828" />
-                                                </Grid>
-                                                <Entry Text="{Binding OptionsText, Mode=TwoWay}" Placeholder="Options : option 1 ; option 2"
-                                                       IsVisible="{Binding IsDropdown}" Unfocused="OnFieldOptionsUnfocused" />
-                                            </VerticalStackLayout>
-                                        </DataTemplate>
-                                    </BindableLayout.ItemTemplate>
-                                </VerticalStackLayout>
+             Title="Construire mon modèle">
+    <ContentPage.Resources>
+        <viewModels:TemplatePageItemTemplateSelector x:Key="TemplatePageItemTemplateSelector">
+            <viewModels:TemplatePageItemTemplateSelector.BlockTemplate>
+                <DataTemplate x:DataType="viewModels:TemplatePageEditorItem">
+                    <Border Padding="14" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 16">
+                        
+                        <VerticalStackLayout Spacing="12">
+                            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                                <Label Grid.Column="1" Text="{Binding Block.Name}" FontFamily="OpenSansSemibold" FontSize="17" VerticalOptions="Center" />
+                                <Button Grid.Column="2" BindingContext="{Binding Block}" Text="✎" FontSize="18" Padding="8,2" Clicked="OnEditBlockClicked" />
+                                <Button Grid.Column="3" BindingContext="{Binding Block}" Text="×" FontSize="22" Padding="8,2" TextColor="#C62828" Clicked="OnDeleteBlockClicked" />
+                            </Grid>
+
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Block.Fields}" Spacing="7">
+                                <BindableLayout.EmptyView>
+                                    <Label Text="Aucun champ dans ce bloc. Ajoutez-en un ci-dessous." TextColor="{StaticResource Gray500}" FontSize="13" Padding="4,2" />
+                                </BindableLayout.EmptyView>
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="viewModels:TemplateFieldEditorItem">
+                                        <Border Padding="10,8" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 12">
+                                            
+                                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                                                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                                    <Label Text="{Binding Label}" FontFamily="OpenSansSemibold" FontSize="14" />
+                                                    <Label Text="{Binding FieldTypeLabel}" FontSize="11" TextColor="{StaticResource Gray500}" />
+                                                </VerticalStackLayout>
+                                                <Button Grid.Column="1" Text="Déplacer" FontSize="11" Padding="8,3" Clicked="OnMoveFieldInBlockClicked" />
+                                                <Button Grid.Column="2" Text="✎" FontSize="18" Padding="10,3" Clicked="OnEditFieldClicked" />
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
                             </VerticalStackLayout>
+
+                            <Button Text="Déplacer cet élément" Clicked="OnMovePageItemClicked" Padding="10,5" BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" HorizontalOptions="Start" />
+                            <Button Text="＋ Ajouter ici" Clicked="OnInsertAfterItemClicked" Padding="12,7"
+                                    BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}" />
+                            <Button BindingContext="{Binding Block}" Text="Enregistrer ce bloc" Clicked="OnSaveBlockAsTemplateClicked"
+                                    HorizontalOptions="Start" Padding="10,5" FontSize="12" TextColor="{StaticResource Gray500}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </viewModels:TemplatePageItemTemplateSelector.BlockTemplate>
+
+            <viewModels:TemplatePageItemTemplateSelector.StandaloneFieldTemplate>
+                <DataTemplate x:DataType="viewModels:TemplatePageEditorItem">
+                    <Border Padding="8,6" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 10">
+                        
+                        <VerticalStackLayout Spacing="8">
+                            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="7">
+                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="{Binding Field.Label}" FontFamily="OpenSansSemibold" FontSize="14" />
+                                    <Label Text="{Binding Field.FieldTypeLabel}" FontSize="11" TextColor="{StaticResource Gray500}" />
+                                </VerticalStackLayout>
+                                <Button Grid.Column="2" BindingContext="{Binding Field}" Text="✎" Clicked="OnEditStandaloneFieldClicked" Padding="8,2" />
+                                <Button Grid.Column="3" BindingContext="{Binding Field}" Text="×" Clicked="OnDeleteStandaloneFieldClicked" Padding="8,2" TextColor="#C62828" />
+                            </Grid>
+                            <Button Text="Déplacer cet élément" Clicked="OnMovePageItemClicked" Padding="10,5" BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" HorizontalOptions="Start" />
+                            <Button Text="＋ Ajouter ici" Clicked="OnInsertAfterItemClicked" Padding="10,5"
+                                    BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </viewModels:TemplatePageItemTemplateSelector.StandaloneFieldTemplate>
+        </viewModels:TemplatePageItemTemplateSelector>
+    </ContentPage.Resources>
+
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Enregistrer comme modèle" Clicked="OnSaveAsTemplateClicked" IsEnabled="{Binding CanSaveAsTemplate}" />
+    </ContentPage.ToolbarItems>
+
+    <Grid>
+    <ScrollView>
+        <VerticalStackLayout Padding="20,16,20,32" Spacing="18">
+            <VerticalStackLayout Spacing="5">
+                <Label Text="{Binding TemplateName}" FontFamily="OpenSansSemibold" FontSize="26" />
+                <Label Text="Construisez votre fiche en ajoutant des éléments à l’endroit souhaité. Utilisez « Déplacer » pour réorganiser les pages et les éléments."
+                       TextColor="{StaticResource Gray500}" FontSize="13" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="8">
+                <Label Text="PAGES" FontSize="12" FontFamily="OpenSansSemibold" TextColor="{StaticResource Gray500}" />
+                <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                    <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Pages}" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="application:DynamicFormTemplatePage">
+                                <Button Text="{Binding Title}" BindingContext="{Binding .}" Clicked="OnPageSelected" Padding="14,8" />
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </HorizontalStackLayout>
+                </ScrollView>
+                <Button Text="Déplacer la page" Clicked="OnMovePageClicked" HorizontalOptions="Start" Padding="10,5" IsVisible="{Binding IsStructureEditorVisible}"
+                        BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" />
+            </VerticalStackLayout>
+
+            <Button Text="{Binding PreviewButtonText}" Clicked="OnTogglePreviewClicked"
+                    HorizontalOptions="Start" Padding="14,8" />
+
+            <VerticalStackLayout IsVisible="{Binding IsPreviewMode}" Spacing="12">
+                <Label Text="APERÇU DE LA FICHE" FontSize="12" FontFamily="OpenSansSemibold" TextColor="{StaticResource Gray500}" />
+                <Label Text="Voici une simulation de la fiche telle qu’elle apparaîtra lors de la consultation d’un contact."
+                       FontSize="13" TextColor="{StaticResource Gray500}" />
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding PreviewItems}" Spacing="14">
+                    <BindableLayout.EmptyView>
+                        <Border Padding="20" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 16">
+                            <Label Text="Cette page ne contient encore aucun élément." TextColor="{StaticResource Gray500}" />
                         </Border>
-                    </DataTemplate>
-                </BindableLayout.ItemTemplate>
+                    </BindableLayout.EmptyView>
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="viewModels:TemplatePreviewItem">
+                            <Border Padding="16" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 16">
+                                <VerticalStackLayout Spacing="12">
+                                    <Label Text="{Binding Title}" IsVisible="{Binding HasTitle}" FontFamily="OpenSansSemibold" FontSize="17" />
+                                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="10">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="viewModels:TemplatePreviewField">
+                                                <VerticalStackLayout Spacing="4">
+                                                    <Label Text="{Binding Label}" FontFamily="OpenSansSemibold" FontSize="13" />
+                                                    <Border Padding="11,9" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 9">
+                                                        <Label Text="{Binding ExampleValue}" TextColor="{StaticResource Gray500}" FontSize="13" />
+                                                    </Border>
+                                                </VerticalStackLayout>
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </VerticalStackLayout>
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+
+            <VerticalStackLayout IsVisible="{Binding IsStructureEditorVisible}" Spacing="18">
+            <Label Text="STRUCTURE DE LA PAGE" FontSize="12" FontFamily="OpenSansSemibold" TextColor="{StaticResource Gray500}" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding PageItems}"
+                                 BindableLayout.ItemTemplate="{StaticResource TemplatePageItemTemplateSelector}"
+                                 Spacing="12">
+                <BindableLayout.EmptyView>
+                    <Border Padding="20" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 16">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="Cette page est encore vide" FontFamily="OpenSansSemibold" FontSize="17" />
+                            <Label Text="Ajoutez un bloc ou un champ indépendant pour commencer." TextColor="{StaticResource Gray500}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </BindableLayout.EmptyView>
+            </VerticalStackLayout>
+
+            <Button Text="＋ Ajouter à la page" Clicked="OnInsertAtPageEndClicked" Padding="14,8" />
             </VerticalStackLayout>
         </VerticalStackLayout>
     </ScrollView>
+        <Grid x:Name="AddElementSheet" IsVisible="False" ZIndex="20" BackgroundColor="#66000000">
+            <BoxView BackgroundColor="Transparent"><BoxView.GestureRecognizers><TapGestureRecognizer Tapped="OnCloseAddSheetClicked" /></BoxView.GestureRecognizers></BoxView>
+            <Border VerticalOptions="End" Margin="10,0,10,10" Padding="18" MaximumHeightRequest="640" BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray900}}" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 24">
+                <ScrollView><VerticalStackLayout Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto"><Label Text="Ajouter à cet endroit" FontSize="19" FontFamily="OpenSansSemibold" VerticalOptions="Center" /><Button Grid.Column="1" Text="✕" Clicked="OnCloseAddSheetClicked" Padding="8,4" BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" /></Grid>
+                    <Button Text="＋ Créer un bloc" Clicked="OnAddBlockFromSheetClicked" HorizontalOptions="Fill" />
+                        <Button Text="Depuis un bloc enregistré" Clicked="OnAddBlockFromTemplateSheetClicked" HorizontalOptions="Fill" BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}" />
+                    <Label Text="Ajouter un champ" FontSize="13" FontFamily="OpenSansSemibold" TextColor="{StaticResource Gray500}" />
+                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                        <Button Text="Texte court" CommandParameter="ShortText" Clicked="OnAddFieldTypeClicked" /><Button Grid.Column="1" Text="Texte long" CommandParameter="LongText" Clicked="OnAddFieldTypeClicked" />
+                        <Button Grid.Row="1" Text="Nombre" CommandParameter="Number" Clicked="OnAddFieldTypeClicked" /><Button Grid.Row="1" Grid.Column="1" Text="Date" CommandParameter="Date" Clicked="OnAddFieldTypeClicked" />
+                        <Button Grid.Row="2" Text="Téléphone" CommandParameter="Phone" Clicked="OnAddFieldTypeClicked" /><Button Grid.Row="2" Grid.Column="1" Text="Adresse" CommandParameter="Address" Clicked="OnAddFieldTypeClicked" />
+                        <Button Grid.Row="3" Text="Coordonnées GPS" CommandParameter="GeoPoint" Clicked="OnAddFieldTypeClicked" /><Button Grid.Row="3" Grid.Column="1" Text="E-mail" CommandParameter="Email" Clicked="OnAddFieldTypeClicked" />
+                        <Button Grid.Row="4" Text="Lien web" CommandParameter="Url" Clicked="OnAddFieldTypeClicked" /><Button Grid.Row="4" Grid.Column="1" Text="Case à cocher" CommandParameter="Checkbox" Clicked="OnAddFieldTypeClicked" />
+                        <Button Grid.Row="5" Text="Liste" CommandParameter="Dropdown" Clicked="OnAddFieldTypeClicked" /><Button Grid.Row="5" Grid.Column="1" Text="Commentaire" CommandParameter="Comment" Clicked="OnAddFieldTypeClicked" />
+                        <Button Grid.Row="6" Text="Document" CommandParameter="Document" Clicked="OnAddFieldTypeClicked" /><Button Grid.Row="6" Grid.Column="1" Text="Rendez-vous" CommandParameter="Meetings" Clicked="OnAddFieldTypeClicked" />
+                    </Grid>
+                    <Button x:Name="StandaloneFieldModeButton" Text="Champ indépendant" Clicked="OnAddStandaloneFromSheetClicked" BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}" />
+                    <Button Text="Fermer" Clicked="OnCloseAddSheetClicked" BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" />
+                </VerticalStackLayout></ScrollView>
+            </Border>
+        </Grid>
+    </Grid>
 </ContentPage>

@@ -19,6 +19,8 @@ internal sealed class MeetingRow
     public DateTime EndAt { get; set; }
     public string Title { get; set; } = string.Empty;
     public bool IsAllDay { get; set; }
+    public bool ReminderEnabled { get; set; }
+    public int ReminderMinutesBefore { get; set; } = 15;
     public string Location { get; set; } = string.Empty;
     public string Notes { get; set; } = string.Empty;
     public MeetingStatus Status { get; set; } = MeetingStatus.Planned;

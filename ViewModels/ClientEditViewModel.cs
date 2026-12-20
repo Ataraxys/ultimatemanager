@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -28,12 +29,45 @@ public partial class ClientEditViewModel(
     private Guid _sourceTemplateId;
     private bool _templateSelectionLoaded;
     private bool _structureEditing;
+    private CancellationTokenSource? _autoSaveCts;
+    private CancellationTokenSource? _coreAutoSaveCts;
+    private bool _isLoadingClient;
+    private bool _coreAutoSavePending;
+    private readonly SemaphoreSlim _coreSaveGate = new(1, 1);
+    private readonly HashSet<DynamicRecordFieldItem> _observedFields = [];
+    private static readonly HashSet<string> AutoSaveProperties =
+    [
+        nameof(DynamicRecordFieldItem.Value),
+        nameof(DynamicRecordFieldItem.BooleanValue),
+        nameof(DynamicRecordFieldItem.DateValue),
+        nameof(DynamicRecordFieldItem.IsDateSet),
+        nameof(DynamicRecordFieldItem.PhoneNumber),
+        nameof(DynamicRecordFieldItem.CountryCode),
+        nameof(DynamicRecordFieldItem.IsPrimaryPhone),
+        nameof(DynamicRecordFieldItem.Address),
+        nameof(DynamicRecordFieldItem.Latitude),
+        nameof(DynamicRecordFieldItem.Longitude),
+        nameof(DynamicRecordFieldItem.DocumentPath)
+    ];
+
+    public string AutoSaveStatus { get; private set; } = string.Empty;
+    public bool HasAutoSaveError => AutoSaveStatus.StartsWith("Échec", StringComparison.Ordinal);
+    public bool IsSaving { get; private set; }
 
     public bool IsEditing => _isExistingClient;
 
     public bool IsNewClient => !_isExistingClient;
 
     public bool IsStructureEditing => !_isExistingClient || _structureEditing;
+
+    // New contacts must be buildable and fillable in one pass. Existing contacts keep
+    // structure editing separate from value editing.
+    public bool CanEditFieldValues =>
+        !_isExistingClient || !_structureEditing || EditableDynamicBlocks.Any(block => block.IsUnlocked);
+
+    public bool IsExistingStructureEditing => _isExistingClient && _structureEditing;
+
+    public bool IsIdentityEditable => !_isExistingClient || !_structureEditing;
 
     public bool IsTemplateSelectionLoaded => _templateSelectionLoaded;
 
@@ -95,6 +129,17 @@ public partial class ClientEditViewModel(
         }
     }
 
+    public IReadOnlyList<FieldPaletteItem> FieldPaletteItems { get; } =
+    [
+        new("Texte court", FieldType.ShortText), new("Texte long", FieldType.LongText),
+        new("Nombre", FieldType.Number), new("Date", FieldType.Date),
+        new("Téléphone", FieldType.Phone), new("Adresse", FieldType.Address),
+        new("GPS", FieldType.GeoPoint), new("E-mail", FieldType.Email),
+        new("URL", FieldType.Url), new("Case à cocher", FieldType.Checkbox),
+        new("Liste", FieldType.Dropdown), new("Commentaire", FieldType.Comment),
+        new("Document", FieldType.Document), new("Rendez-vous", FieldType.Meetings)
+    ];
+
     public IReadOnlyList<DynamicFormTemplatePage> Pages => _dynamicRecordViewModel.Pages;
 
     public Guid SelectedPageId => _dynamicRecordViewModel.SelectedPageId;
@@ -148,6 +193,7 @@ public partial class ClientEditViewModel(
 
     public void Load(Client? client, bool structureEditing = false)
     {
+        _isLoadingClient = true;
         _isExistingClient = client is not null;
         _structureEditing = structureEditing;
         _clientId = client?.Id ?? Guid.NewGuid();
@@ -171,14 +217,92 @@ public partial class ClientEditViewModel(
         OnPropertyChanged(nameof(IsEditing));
         OnPropertyChanged(nameof(IsNewClient));
         OnPropertyChanged(nameof(IsStructureEditing));
+        OnPropertyChanged(nameof(CanEditFieldValues));
+        OnPropertyChanged(nameof(IsExistingStructureEditing));
+        OnPropertyChanged(nameof(IsIdentityEditable));
         OnPropertyChanged(nameof(ClientId));
         OnPropertyChanged(nameof(IdentityError));
         OnPropertyChanged(nameof(IsTemplateSelectionLoaded));
+        _isLoadingClient = false;
+    }
+
+    partial void OnIdentityChanged(string value) => ScheduleCoreAutoSave();
+    partial void OnTagsTextChanged(string value) => ScheduleCoreAutoSave();
+    partial void OnPhoneNumberChanged(string value) => ScheduleCoreAutoSave();
+    partial void OnEmailChanged(string? value) => ScheduleCoreAutoSave();
+    partial void OnAddressChanged(string value) => ScheduleCoreAutoSave();
+    partial void OnPostalCodeChanged(string value) => ScheduleCoreAutoSave();
+    partial void OnCityChanged(string value) => ScheduleCoreAutoSave();
+    partial void OnCountryChanged(string value) => ScheduleCoreAutoSave();
+    partial void OnLatitudeChanged(string? value) => ScheduleCoreAutoSave();
+    partial void OnLongitudeChanged(string? value) => ScheduleCoreAutoSave();
+    partial void OnCommentChanged(string value) => ScheduleCoreAutoSave();
+
+    private void ScheduleCoreAutoSave()
+    {
+        if (!_isExistingClient || _isLoadingClient)
+            return;
+
+        _coreAutoSaveCts?.Cancel();
+        _coreAutoSaveCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _coreAutoSaveCts = cts;
+        _coreAutoSavePending = true;
+        AutoSaveStatus = "Modifications en cours…";
+        OnPropertyChanged(nameof(AutoSaveStatus));
+            OnPropertyChanged(nameof(HasAutoSaveError));
+        _ = SaveCoreFieldsAfterPauseAsync(cts);
+    }
+
+    private async Task SaveCoreFieldsAfterPauseAsync(CancellationTokenSource cts)
+    {
+        try
+        {
+            await Task.Delay(750, cts.Token);
+            await _coreSaveGate.WaitAsync(cts.Token);
+            try
+            {
+                if (!ReferenceEquals(_coreAutoSaveCts, cts))
+                    return;
+                if (string.IsNullOrWhiteSpace(Identity) ||
+                    !TryParseCoordinate(Latitude, out var latitude) ||
+                    !TryParseCoordinate(Longitude, out var longitude))
+                    throw new InvalidOperationException("Vérifiez l’identité et les coordonnées GPS.");
+
+                await _clientService.UpdateAsync(CreateClient(latitude, longitude));
+                if (ReferenceEquals(_coreAutoSaveCts, cts))
+                {
+                    _coreAutoSavePending = false;
+                    AutoSaveStatus = "Enregistré automatiquement";
+                }
+            }
+            finally
+            {
+                _coreSaveGate.Release();
+            }
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
+        catch
+        {
+            AutoSaveStatus = "Échec de sauvegarde — vérifiez les données";
+        }
+        finally
+        {
+            OnPropertyChanged(nameof(AutoSaveStatus));
+            OnPropertyChanged(nameof(HasAutoSaveError));
+            if (ReferenceEquals(_coreAutoSaveCts, cts))
+                _coreAutoSaveCts = null;
+            cts.Dispose();
+        }
     }
 
     public async Task LoadTemplateSelectionAsync(Guid clientId, CancellationToken cancellationToken = default)
     {
-        var templates = await _dynamicFormService.GetTemplatesAsync(cancellationToken);
+        // The full template catalog is only needed when the user can change structure.
+        // Content-only editing loads the single assigned template below instead.
+        var templates = _structureEditing || !_isExistingClient
+            ? await _dynamicFormService.GetTemplatesAsync(cancellationToken)
+            : Array.Empty<TemplateDefinition>();
         Templates.Clear();
         if (!_isExistingClient)
             Templates.Add(EmptyTemplate);
@@ -219,8 +343,10 @@ public partial class ClientEditViewModel(
             }
 
             _workingTemplateId = existingRecord.Record.TemplateId;
-            await _dynamicRecordViewModel.LoadAsync(existingRecord, cancellationToken);
-            _dynamicRecordViewModel.BeginEditing();
+            var selectedDefinition = templates.FirstOrDefault(item => item.Template.Id == existingRecord.Record.TemplateId)
+                ?? await _dynamicFormService.GetTemplateAsync(existingRecord.Record.TemplateId, cancellationToken)
+                ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
+            await _dynamicRecordViewModel.LoadAsync(existingRecord, selectedDefinition, cancellationToken);
             SelectedTemplate = selected;
         }
         else
@@ -233,6 +359,7 @@ public partial class ClientEditViewModel(
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(SelectedPageId));
         OnPropertyChanged(nameof(EditableDynamicBlocks));
+        ObserveDynamicFields();
         _templateSelectionLoaded = true;
         OnPropertyChanged(nameof(IsTemplateSelectionLoaded));
     }
@@ -262,13 +389,13 @@ public partial class ClientEditViewModel(
         _workingTemplateId = record.Record.TemplateId;
         _sourceTemplateId = template.Id;
         await _dynamicRecordViewModel.LoadAsync(record, cancellationToken);
-        _dynamicRecordViewModel.BeginEditing();
         SelectedTemplate = template;
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(SelectedPageId));
         OnPropertyChanged(nameof(EditableDynamicBlocks));
         OnPropertyChanged(nameof(SelectedTemplateId));
         OnPropertyChanged(nameof(SelectedTemplatePreview));
+        ObserveDynamicFields();
     }
 
     private async Task PrepareWorkingTemplateAsync(EntityTemplate template, CancellationToken cancellationToken)
@@ -366,8 +493,67 @@ public partial class ClientEditViewModel(
     {
         var block = await _dynamicRecordViewModel.AddBlockAsync(name, cancellationToken);
         await PlaceBlockOnSelectedPageAsync(block, cancellationToken);
+        ObserveDynamicFields();
     }
 
+    public async Task AddBlockAfterAsync(string name, string? anchorItemType, Guid? anchorItemId, CancellationToken cancellationToken = default)
+    {
+        var block = await _dynamicRecordViewModel.AddBlockAsync(name, cancellationToken);
+        await PlaceBlockOnSelectedPageAsync(block, cancellationToken);
+        await MoveNewBlockAfterItemAsync(block, anchorItemType, anchorItemId, cancellationToken);
+        ObserveDynamicFields();
+    }
+
+    public async Task AddBlockFromTemplateAfterAsync(Guid blockTemplateId, string? anchorItemType, Guid? anchorItemId, CancellationToken cancellationToken = default)
+    {
+        var block = await _dynamicRecordViewModel.AddBlockFromTemplateAsync(blockTemplateId, cancellationToken);
+        await PlaceBlockOnSelectedPageAsync(block, cancellationToken);
+        await MoveNewBlockAfterItemAsync(block, anchorItemType, anchorItemId, cancellationToken);
+        ObserveDynamicFields();
+    }
+
+    private async Task MoveNewPageItemAfterItemAsync(
+        string newItemType,
+        Guid newItemId,
+        string? anchorItemType,
+        Guid? anchorItemId,
+        CancellationToken cancellationToken)
+    {
+        if (newItemId == Guid.Empty || anchorItemId is not Guid anchor || anchor == Guid.Empty ||
+            string.IsNullOrWhiteSpace(anchorItemType))
+            return;
+
+        var page = Pages.FirstOrDefault(item => item.Id == SelectedPageId);
+        var ordered = page?.Items.OrderBy(item => item.DisplayOrder).ToList() ?? [];
+        var anchorIndex = ordered.FindIndex(item =>
+            string.Equals(item.Type, anchorItemType, StringComparison.OrdinalIgnoreCase) &&
+            (string.Equals(anchorItemType, "Block", StringComparison.OrdinalIgnoreCase)
+                ? item.BlockId == anchor
+                : item.FieldId == anchor));
+        var next = anchorIndex >= 0 && anchorIndex + 1 < ordered.Count ? ordered[anchorIndex + 1] : null;
+        if (next is null)
+            return;
+
+        var nextId = string.Equals(next.Type, "Block", StringComparison.OrdinalIgnoreCase)
+            ? next.BlockId
+            : next.FieldId;
+        if (nextId is Guid targetId && targetId != Guid.Empty)
+            await MovePageItemOnSelectedPageAsync(newItemType, newItemId, next.Type, targetId, cancellationToken: cancellationToken);
+    }
+
+    private async Task MoveNewBlockAfterItemAsync(DynamicRecordBlockItem block, string? anchorItemType, Guid? anchorItemId, CancellationToken cancellationToken)
+    {
+        if (anchorItemId is not Guid anchor || anchor == Guid.Empty || string.IsNullOrWhiteSpace(anchorItemType)) return;
+        var page = Pages.FirstOrDefault(item => item.Id == SelectedPageId);
+        var ordered = page?.Items.OrderBy(item => item.DisplayOrder).ToList() ?? [];
+        var anchorIndex = ordered.FindIndex(item => string.Equals(item.Type, anchorItemType, StringComparison.OrdinalIgnoreCase) &&
+            (anchorItemType == "Block" ? item.BlockId == anchor : item.FieldId == anchor));
+        var next = anchorIndex >= 0 && anchorIndex + 1 < ordered.Count ? ordered[anchorIndex + 1] : null;
+        if (next is null) return;
+        var nextId = next.Type == "Block" ? next.BlockId : next.FieldId;
+        if (nextId is Guid targetId && targetId != Guid.Empty)
+            await MovePageItemOnSelectedPageAsync("Block", block.BlockDefinitionId, next.Type, targetId, cancellationToken: cancellationToken);
+    }
     public Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.GetBlockTemplatesAsync(cancellationToken);
 
@@ -375,6 +561,7 @@ public partial class ClientEditViewModel(
     {
         var block = await _dynamicRecordViewModel.AddBlockFromTemplateAsync(blockTemplateId, cancellationToken);
         await PlaceBlockOnSelectedPageAsync(block, cancellationToken);
+        ObserveDynamicFields();
         return block;
     }
 
@@ -384,19 +571,42 @@ public partial class ClientEditViewModel(
     public Task UpdateFieldOptionsAsync(DynamicRecordFieldItem field, string optionsText, CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.UpdateFieldOptionsAsync(field, optionsText, cancellationToken);
 
-    public Task AddFieldAsync(DynamicRecordBlockItem block, FieldType fieldType, string? label, CancellationToken cancellationToken = default) =>
-        _dynamicRecordViewModel.AddFieldAsync(block, fieldType, label, cancellationToken);
+    public async Task AddFieldAsync(DynamicRecordBlockItem block, FieldType fieldType, string? label, CancellationToken cancellationToken = default)
+    {
+        await _dynamicRecordViewModel.AddFieldAsync(block, fieldType, label, cancellationToken);
+        ObserveDynamicFields();
+    }
 
     public async Task AddStandaloneFieldAsync(FieldType fieldType, string? label, CancellationToken cancellationToken = default)
     {
         await _dynamicRecordViewModel.AddStandaloneFieldAsync(fieldType, label, cancellationToken);
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(EditableDynamicBlocks));
+        ObserveDynamicFields();
+    }
+
+    public async Task AddStandaloneFieldAfterAsync(
+        FieldType fieldType,
+        string? label,
+        string? anchorItemType,
+        Guid? anchorItemId,
+        CancellationToken cancellationToken = default)
+    {
+        var existingIds = _dynamicRecordViewModel.StandaloneFields.Select(field => field.Id).ToHashSet();
+        await _dynamicRecordViewModel.AddStandaloneFieldAsync(fieldType, label, cancellationToken);
+        var field = _dynamicRecordViewModel.StandaloneFields.LastOrDefault(item => !existingIds.Contains(item.Id));
+        if (field is not null)
+            await MoveNewPageItemAfterItemAsync("Field", field.Id, anchorItemType, anchorItemId, cancellationToken);
+
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(EditableDynamicBlocks));
+        ObserveDynamicFields();
     }
 
     public async Task DeleteStandaloneFieldAsync(DynamicRecordFieldItem field, CancellationToken cancellationToken = default)
     {
         await _dynamicRecordViewModel.DeleteStandaloneFieldAsync(field, cancellationToken);
+        ObserveDynamicFields();
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(EditableDynamicBlocks));
     }
@@ -409,6 +619,7 @@ public partial class ClientEditViewModel(
             Items = page.Items.Where(item => item.BlockId != block.BlockDefinitionId).ToArray()
         }).ToList();
         _dynamicRecordViewModel.SetPages(pages, SelectedPageId);
+        ObserveDynamicFields();
         OnPropertyChanged(nameof(EditableDynamicBlocks));
     }
 
@@ -417,6 +628,9 @@ public partial class ClientEditViewModel(
 
     public Task MoveFieldAsync(DynamicRecordBlockItem block, DynamicRecordFieldItem field, int offset, CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.MoveFieldAsync(block, field, offset, cancellationToken);
+
+    public Task MoveFieldToBlockAsync(DynamicRecordBlockItem sourceBlock, DynamicRecordBlockItem targetBlock, DynamicRecordFieldItem field, int targetIndex, CancellationToken cancellationToken = default) =>
+        _dynamicRecordViewModel.MoveFieldToBlockAsync(sourceBlock, targetBlock, field, targetIndex, cancellationToken);
 
     public Task MoveBlockAsync(DynamicRecordBlockItem block, int offset, CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.MoveBlockAsync(block, offset, cancellationToken);
@@ -443,9 +657,144 @@ public partial class ClientEditViewModel(
     public Task<bool> SaveDynamicAsync(CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.SaveAsync(cancellationToken, persistAllValues: true);
 
+    public async Task ToggleBlockLockAsync(DynamicRecordBlockItem block, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+
+        if (block.IsUnlocked)
+        {
+            await FlushAutoSaveAsync(cancellationToken);
+            foreach (var field in block.Fields)
+                field.IsEditing = false;
+            block.IsUnlocked = false;
+            OnPropertyChanged(nameof(CanEditFieldValues));
+            return;
+        }
+
+        block.IsUnlocked = true;
+        foreach (var field in block.Fields)
+            field.IsEditing = true;
+        OnPropertyChanged(nameof(CanEditFieldValues));
+        AutoSaveStatus = "Modifications en cours…";
+        OnPropertyChanged(nameof(AutoSaveStatus));
+            OnPropertyChanged(nameof(HasAutoSaveError));
+    }
+
+    public async Task FlushAutoSaveAsync(CancellationToken cancellationToken = default)
+    {
+        if (!_isExistingClient)
+            return;
+
+        _autoSaveCts?.Cancel();
+        _coreAutoSaveCts?.Cancel();
+        await SavePendingFieldValuesAsync(cancellationToken);
+
+        if (_coreAutoSavePending)
+        {
+            if (string.IsNullOrWhiteSpace(Identity) ||
+                !TryParseCoordinate(Latitude, out var latitude) ||
+                !TryParseCoordinate(Longitude, out var longitude))
+                throw new InvalidOperationException("Vérifiez l’identité et les coordonnées avant de quitter.");
+
+            await _coreSaveGate.WaitAsync(cancellationToken);
+            try
+            {
+                await _clientService.UpdateAsync(CreateClient(latitude, longitude));
+                _coreAutoSavePending = false;
+            }
+            finally
+            {
+                _coreSaveGate.Release();
+            }
+        }
+
+        AutoSaveStatus = "Enregistré automatiquement";
+        OnPropertyChanged(nameof(AutoSaveStatus));
+            OnPropertyChanged(nameof(HasAutoSaveError));
+    }
+
+    private void ObserveDynamicFields()
+    {
+        foreach (var field in _observedFields)
+            field.PropertyChanged -= OnDynamicFieldPropertyChanged;
+        _observedFields.Clear();
+
+        var fields = EditableDynamicBlocks
+            .SelectMany(block => block.Fields)
+            .Concat(_dynamicRecordViewModel.StandaloneFields);
+
+        foreach (var field in fields.Distinct())
+        {
+            _observedFields.Add(field);
+            field.PropertyChanged += OnDynamicFieldPropertyChanged;
+        }
+    }
+
+    private void OnDynamicFieldPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (!_isExistingClient ||
+            sender is not DynamicRecordFieldItem field ||
+            !field.IsEditing ||
+            e.PropertyName is null ||
+            !AutoSaveProperties.Contains(e.PropertyName))
+            return;
+
+        ScheduleAutoSave();
+    }
+
+    private void ScheduleAutoSave()
+    {
+        _autoSaveCts?.Cancel();
+        _autoSaveCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _autoSaveCts = cts;
+        AutoSaveStatus = "Modifications en cours…";
+        OnPropertyChanged(nameof(AutoSaveStatus));
+            OnPropertyChanged(nameof(HasAutoSaveError));
+        _ = SaveAfterPauseAsync(cts);
+    }
+
+    private async Task SavePendingFieldValuesAsync(CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            if (await _dynamicRecordViewModel.SaveAsync(cancellationToken))
+                return;
+            if (attempt < 2)
+                await Task.Delay(200, cancellationToken);
+        }
+
+        throw new InvalidOperationException("La sauvegarde est occupée ou indisponible. Les modifications restent en mémoire.");
+    }
+
+    private async Task SaveAfterPauseAsync(CancellationTokenSource cts)
+    {
+        try
+        {
+            await Task.Delay(750, cts.Token);
+            IsSaving = true;
+            OnPropertyChanged(nameof(IsSaving));
+            await SavePendingFieldValuesAsync(cts.Token);
+            AutoSaveStatus = "Enregistré automatiquement";
+        }
+        catch (OperationCanceledException) { }
+        catch
+        {
+            AutoSaveStatus = "Échec de sauvegarde — réessayez";
+        }
+        finally
+        {
+            IsSaving = false;
+            OnPropertyChanged(nameof(IsSaving));
+            OnPropertyChanged(nameof(AutoSaveStatus));
+            OnPropertyChanged(nameof(HasAutoSaveError));
+        }
+    }
+
     public void SelectPage(Guid pageId)
     {
         _dynamicRecordViewModel.SelectPage(pageId);
+        ObserveDynamicFields();
         OnPropertyChanged(nameof(SelectedPageId));
         OnPropertyChanged(nameof(EditableDynamicBlocks));
     }
@@ -489,6 +838,135 @@ public partial class ClientEditViewModel(
         await SavePageLayoutAsync(pages, pages[targetIndex].Id, cancellationToken);
     }
 
+    public async Task MovePageItemOnSelectedPageAsync(
+        string sourceType,
+        Guid sourceId,
+        string targetType,
+        Guid targetId,
+        bool placeAfter = false,
+        CancellationToken cancellationToken = default)
+    {
+        if (sourceId == Guid.Empty || targetId == Guid.Empty ||
+            string.Equals(sourceType, targetType, StringComparison.OrdinalIgnoreCase) && sourceId == targetId)
+            return;
+
+        static bool Matches(DynamicFormTemplatePageItem item, string type, Guid id) =>
+            string.Equals(item.Type, type, StringComparison.OrdinalIgnoreCase) &&
+            (string.Equals(type, "Block", StringComparison.OrdinalIgnoreCase)
+                ? item.BlockId == id
+                : string.Equals(type, "Field", StringComparison.OrdinalIgnoreCase) && item.FieldId == id);
+
+        var pages = Pages.ToList();
+        var pageIndex = pages.FindIndex(page =>
+            page.Id == SelectedPageId &&
+            page.Items.Any(item => Matches(item, sourceType, sourceId)) &&
+            page.Items.Any(item => Matches(item, targetType, targetId)));
+        if (pageIndex < 0)
+            return;
+
+        var page = pages[pageIndex];
+        var items = page.Items.OrderBy(item => item.DisplayOrder).ToList();
+        var sourceIndex = items.FindIndex(item => Matches(item, sourceType, sourceId));
+        var targetIndex = items.FindIndex(item => Matches(item, targetType, targetId));
+        if (sourceIndex < 0 || targetIndex < 0 || sourceIndex == targetIndex)
+            return;
+
+        var source = items[sourceIndex];
+        items.RemoveAt(sourceIndex);
+        if (sourceIndex < targetIndex)
+            targetIndex--;
+        if (placeAfter)
+            targetIndex++;
+
+        targetIndex = Math.Clamp(targetIndex, 0, items.Count);
+        items.Insert(targetIndex, source);
+
+        pages[pageIndex] = page with
+        {
+            Items = items.Select((item, index) => item with { DisplayOrder = index }).ToArray()
+        };
+
+        await SavePageLayoutAsync(pages, SelectedPageId, cancellationToken);
+    }
+
+    public Task MoveBlockOnSelectedPageAsync(
+        Guid sourceBlockId,
+        Guid targetBlockId,
+        bool placeAfter = false,
+        CancellationToken cancellationToken = default) =>
+        MovePageItemOnSelectedPageAsync("Block", sourceBlockId, "Block", targetBlockId, placeAfter, cancellationToken);
+
+    public async Task MovePageItemToEndAsync(string itemType, Guid itemId, CancellationToken cancellationToken = default)
+    {
+        if (itemId == Guid.Empty) return;
+        static bool Matches(DynamicFormTemplatePageItem item, string type, Guid id) =>
+            string.Equals(item.Type, type, StringComparison.OrdinalIgnoreCase) &&
+            (string.Equals(type, "Block", StringComparison.OrdinalIgnoreCase) ? item.BlockId == id : item.FieldId == id);
+        var pages = Pages.ToList();
+        var pageIndex = pages.FindIndex(page => page.Items.Any(item => Matches(item, itemType, itemId)));
+        if (pageIndex < 0) return;
+        var page = pages[pageIndex];
+        var items = page.Items.OrderBy(item => item.DisplayOrder).ToList();
+        var sourceIndex = items.FindIndex(item => Matches(item, itemType, itemId));
+        if (sourceIndex < 0 || sourceIndex == items.Count - 1) return;
+        var moving = items[sourceIndex];
+        items.RemoveAt(sourceIndex);
+        items.Add(moving);
+        pages[pageIndex] = page with { Items = items.Select((item, index) => item with { DisplayOrder = index }).ToArray() };
+        await SavePageLayoutAsync(pages, page.Id, cancellationToken);
+    }
+    public async Task MovePageItemToPageAsync(
+        string itemType,
+        Guid itemId,
+        Guid targetPageId,
+        CancellationToken cancellationToken = default)
+    {
+        if (itemId == Guid.Empty || targetPageId == Guid.Empty ||
+            (!string.Equals(itemType, "Block", StringComparison.OrdinalIgnoreCase) &&
+             !string.Equals(itemType, "Field", StringComparison.OrdinalIgnoreCase)))
+            return;
+
+        static bool Matches(DynamicFormTemplatePageItem item, string type, Guid id) =>
+            string.Equals(item.Type, type, StringComparison.OrdinalIgnoreCase) &&
+            (string.Equals(type, "Block", StringComparison.OrdinalIgnoreCase)
+                ? item.BlockId == id
+                : item.FieldId == id);
+
+        var pages = Pages.OrderBy(page => page.DisplayOrder).ToList();
+        var sourcePageIndex = pages.FindIndex(page => page.Items.Any(item => Matches(item, itemType, itemId)));
+        var targetPageIndex = pages.FindIndex(page => page.Id == targetPageId);
+        if (sourcePageIndex < 0 || targetPageIndex < 0 || sourcePageIndex == targetPageIndex)
+            return;
+
+        var sourcePage = pages[sourcePageIndex];
+        var targetPage = pages[targetPageIndex];
+        if (targetPage.Items.Any(item => Matches(item, itemType, itemId)))
+            return;
+
+        var sourceItems = sourcePage.Items.OrderBy(item => item.DisplayOrder).ToList();
+        var itemIndex = sourceItems.FindIndex(item => Matches(item, itemType, itemId));
+        if (itemIndex < 0)
+            return;
+
+        var movingItem = sourceItems[itemIndex];
+        sourceItems.RemoveAt(itemIndex);
+        var targetItems = targetPage.Items.OrderBy(item => item.DisplayOrder).ToList();
+        targetItems.Add(movingItem with { DisplayOrder = targetItems.Count });
+
+        pages[sourcePageIndex] = sourcePage with
+        {
+            Items = sourceItems.Select((item, index) => item with { DisplayOrder = index }).ToArray()
+        };
+        pages[targetPageIndex] = targetPage with
+        {
+            Items = targetItems.Select((item, index) => item with { DisplayOrder = index }).ToArray()
+        };
+        pages = pages.Select((page, index) => page with { DisplayOrder = index }).ToList();
+
+        await SavePageLayoutAsync(pages, targetPageId, cancellationToken);
+    }
+
+
     public async Task MoveStandaloneFieldAsync(
         DynamicRecordFieldItem field,
         int offset,
@@ -510,6 +988,28 @@ public partial class ClientEditViewModel(
             Items = items.Select((entry, order) => entry with { DisplayOrder = order }).ToArray()
         };
         await SavePageLayoutAsync(pages, SelectedPageId, cancellationToken);
+    }
+
+    public async Task MovePageToTargetAsync(
+        Guid sourcePageId,
+        Guid targetPageId,
+        CancellationToken cancellationToken = default)
+    {
+        if (sourcePageId == Guid.Empty || targetPageId == Guid.Empty || sourcePageId == targetPageId)
+            return;
+
+        var pages = Pages.OrderBy(page => page.DisplayOrder).ToList();
+        var sourceIndex = pages.FindIndex(page => page.Id == sourcePageId);
+        var targetIndex = pages.FindIndex(page => page.Id == targetPageId);
+        if (sourceIndex < 0 || targetIndex < 0)
+            return;
+
+        var source = pages[sourceIndex];
+        pages.RemoveAt(sourceIndex);
+        pages.Insert(targetIndex, source);
+        pages = pages.Select((page, index) => page with { DisplayOrder = index }).ToList();
+
+        await SavePageLayoutAsync(pages, sourcePageId, cancellationToken);
     }
 
     public async Task MovePageAsync(Guid pageId, int offset, CancellationToken cancellationToken = default)
@@ -715,4 +1215,26 @@ public partial class ClientEditViewModel(
         coordinate = null;
         return false;
     }
+}
+
+public sealed record FieldPaletteItem(string Label, FieldType Type)
+{
+    public string Icon => Type switch
+    {
+        FieldType.ShortText => "Aa",
+        FieldType.LongText => "≡",
+        FieldType.Number => "123",
+        FieldType.Date => "▦",
+        FieldType.Phone => "☎",
+        FieldType.Address => "⌖",
+        FieldType.GeoPoint => "◎",
+        FieldType.Email => "@",
+        FieldType.Url => "↗",
+        FieldType.Checkbox => "☑",
+        FieldType.Dropdown => "☷",
+        FieldType.Comment => "❝",
+        FieldType.Document => "▤",
+        FieldType.Meetings => "◷",
+        _ => "＋"
+    };
 }

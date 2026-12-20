@@ -103,3 +103,7 @@ Ces modules restent indépendants et communiquent par des contrats Application e
 ## Règle de progression
 
 Aucune étape de collaboration ou de synchronisation ne doit contourner les garanties de conservation, d’isolation, d’autorisation et de migration. La conception des groupes est anticipée maintenant, mais leur implémentation commence seulement lorsque le socle d'identité, de Workspace et de persistance est fiable.
+
+## Objectifs UX validés
+
+L'audit UX validé est suivi dans [Objectifs produit — Audit UX validé](UX_PRODUCT_OBJECTIVES.md). Ces objectifs sont prioritaires pour les parcours utilisateur et doivent être exécutés selon leurs critères d'acceptation. Un objectif ne peut être déclaré terminé sans preuves de tests sur le commit concerné. La gouvernance des audits validés décrite dans ce document s'applique à toute la roadmap.

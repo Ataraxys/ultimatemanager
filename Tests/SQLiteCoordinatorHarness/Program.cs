@@ -75,6 +75,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("61_SYSTEM_TEMPLATE_AND_BULK_PROPAGATION", TestSystemTemplateAndBulkPropagationAsync),
     ("63_BLOCK_TEMPLATE_ROUND_TRIP_AND_CLONE", TestBlockTemplateRoundTripAndCloneAsync),
     ("64_TEMPLATE_APPLIES_ONLY_TO_SELECTED_CLIENTS", TestTemplateAppliesOnlyToSelectedClientsAsync),
+    ("65A_MOVE_FIELD_BETWEEN_BLOCKS_PRESERVES_VALUE", TestMoveFieldBetweenBlocksPreservesValueAsync),
     ("65_CLIENT_IDENTITY_AND_TAGS", TestClientIdentityAndTags),
     ("66_DYNAMIC_FIELD_TYPE_CHANGE_PRESERVES_VALUE", TestDynamicFieldTypeChangePreservesValueAsync),
     ("67_MEETING_CRUD_AND_CONTACT_DETACH", TestMeetingCrudAndContactDetachAsync),
@@ -182,6 +183,40 @@ static async Task TestDynamicRecordsAreScopedByEntityTypeAsync()
     }
 }
 
+static Task TestMoveFieldBetweenBlocksPreservesValueAsync() =>
+    WithDynamicServiceAndDatabaseAsync(async (service, coordinator) =>
+    {
+        var template = await service.CreateTemplateAsync("Fiche déplacement inter-blocs");
+        var sourceBlock = await service.AddBlockAsync(template.Template.Id, "Coordonnées");
+        var targetBlock = await service.AddBlockAsync(template.Template.Id, "Informations");
+        var field = await service.AddFieldAsync(sourceBlock.Id, "Information à conserver", FieldType.ShortText);
+        var record = await service.CreateRecordAsync(template.Template.Id);
+        const string savedValue = "\"valeur déjà enregistrée\"";
+        await service.SaveFieldValuesAsync(record.Record.Id, new Dictionary<Guid, string>
+        {
+            [field.Id] = savedValue
+        });
+
+        var repository = new UltimateManager.Infrastructure.Persistence.SqliteDynamicFormStructureRepository(
+            coordinator,
+            new WorkspaceContextStub(template.Template.WorkspaceId));
+        await repository.MoveFieldToBlockAsync(sourceBlock.Id, targetBlock.Id, field.Id, 0);
+
+        var reloadedTemplate = await service.GetTemplateAsync(template.Template.Id)
+            ?? throw new InvalidOperationException("Le modèle n'a pas pu être rechargé après le déplacement.");
+        var movedField = reloadedTemplate.Blocks.Single(item => item.Block.Id == targetBlock.Id)
+            .Fields.SingleOrDefault(item => item.Id == field.Id);
+        var reloadedRecord = await service.GetRecordAsync(record.Record.Id)
+            ?? throw new InvalidOperationException("La fiche n'a pas pu être rechargée après le déplacement.");
+        var retainedValue = reloadedRecord.Blocks.SelectMany(item => item.Values)
+            .SingleOrDefault(item => item.FieldDefinitionId == field.Id);
+
+        Assert(movedField is not null && movedField.BlockDefinitionId == targetBlock.Id,
+            "Le champ doit être transféré dans le bloc cible sans changer son identifiant.");
+        Assert(retainedValue?.ValueJson == savedValue,
+            "Le déplacement entre blocs doit conserver exactement la valeur déjà enregistrée.");
+    });
+
 static Task TestStandaloneFieldsPersistCloneAndDeleteAsync() =>
     WithDynamicServiceAndDatabaseAsync(async (service, _) =>
     {
@@ -207,6 +242,39 @@ static Task TestStandaloneFieldsPersistCloneAndDeleteAsync() =>
         Assert(reloadedRecord?.StandaloneFields.Single().Definition.Id == field.Id &&
                reloadedRecord.StandaloneFields.Single().Value?.ValueJson == "\"https://example.com\"",
             "La valeur du champ autonome n'a pas été sauvegardée et relue.");
+
+        var block = await service.AddBlockAsync(template.Template.Id, "Informations générales");
+        var beforeMove = await service.GetTemplateAsync(template.Template.Id)
+            ?? throw new InvalidOperationException("Le modèle n'a pas pu être rechargé avant déplacement.");
+        var firstPageId = page.Id;
+        var secondPageId = secondPage.Id;
+        var blockItem = beforeMove.Pages.SelectMany(item => item.Items)
+            .Single(item => item.BlockId == block.Id);
+        var standaloneItem = beforeMove.Pages.SelectMany(item => item.Items)
+            .Single(item => item.FieldId == field.Id);
+        var movedPages = beforeMove.Pages.Select(current =>
+        {
+            var items = current.Items.Where(item =>
+                item.BlockId != block.Id && item.FieldId != field.Id).ToList();
+            if (current.Id == secondPageId)
+                items.Add(blockItem with { DisplayOrder = items.Count });
+            if (current.Id == firstPageId)
+                items.Add(standaloneItem with { DisplayOrder = items.Count });
+            return current with
+            {
+                Items = items.Select((item, index) => item with { DisplayOrder = index }).ToArray()
+            };
+        }).ToList();
+        await service.UpdatePageLayoutAsync(template.Template.Id, movedPages);
+
+        var afterMove = await service.GetTemplateAsync(template.Template.Id)
+            ?? throw new InvalidOperationException("Le modèle n'a pas pu être rechargé après déplacement.");
+        Assert(afterMove.Pages.Single(item => item.Id == secondPageId).Items.Any(item => item.BlockId == block.Id) &&
+               afterMove.Pages.Single(item => item.Id == firstPageId).Items.Any(item => item.FieldId == field.Id),
+            "Le déplacement d'un bloc et d'un champ autonome entre pages n'a pas été persisté.");
+        var recordAfterMove = await service.GetRecordAsync(record.Record.Id);
+        Assert(recordAfterMove?.StandaloneFields.Single().Value?.ValueJson == "\"https://example.com\"",
+            "Le déplacement de la structure a modifié la valeur du champ autonome.");
 
         var clone = await service.CloneTemplateAsync(template.Template.Id, "Copie");
         Assert(clone.StandaloneFields.Count == 1 &&
@@ -1970,6 +2038,32 @@ static async Task TestClientDetailsMapLocationSavesToClientAsync()
         Assert(serializer.DeserializeTextValue(savedValues[noteDefinition.Id]) == "Nouvelle note" &&
                serializer.DeserializeTextValue(savedValues[emptyDefinition.Id]) == string.Empty,
             "La sauvegarde n’a pas persisté toutes les valeurs du record chargé.");
+
+        // Une annulation doit restaurer l’instantané initial même après une autosauvegarde SQLite.
+        await viewModel.BeginEditingAsync();
+        viewModel.Identity = "Modification temporaire";
+        viewModel.TagsText = "tag temporaire";
+        dynamicNote.Value = "valeur temporaire";
+        await viewModel.FlushAutoSaveAsync();
+        await viewModel.CancelEditingAsync();
+
+        var cancelledClient = await clientService.GetByIdAsync(client.Id)
+            ?? throw new InvalidOperationException("Le client annulé n’a pas été relu.");
+        var cancelledRecord = await formService.GetRecordAsync(record.Record.Id)
+            ?? throw new InvalidOperationException("La fiche annulée n’a pas été relue.");
+        var cancelledNote = cancelledRecord.Blocks.SelectMany(item => item.Values)
+            .Single(value => value.FieldDefinitionId == noteDefinition.Id);
+        var cancelledAddress = serializer.Deserialize<AddressValue>(
+            cancelledRecord.Blocks.SelectMany(item => item.Values)
+                .Single(value => value.FieldDefinitionId == addressDefinition.Id).ValueJson);
+        Assert(cancelledClient.Identity == "Client Carte" &&
+               cancelledClient.TagsJson == "[]" &&
+               cancelledClient.Address == "Nouvelle adresse" &&
+               serializer.DeserializeTextValue(cancelledNote.ValueJson) == "Nouvelle note" &&
+               cancelledAddress?.Address == "Nouvelle adresse" &&
+               cancelledAddress.Location?.Latitude == 48.2 &&
+               cancelledAddress.Location.Longitude == 2.2,
+            "Annuler doit restaurer les valeurs du début de session, même après autosauvegarde.");
 
         var reopenedRecordViewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
             formService,

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using UltimateManager.Models;
@@ -19,8 +20,38 @@ public partial class ClientDetailsViewModel(
     private readonly ClientDynamicRecordViewModel _dynamicRecordViewModel = dynamicRecordViewModel;
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IClientDetailsPersistenceService _detailsPersistenceService = detailsPersistenceService;
+    private readonly SemaphoreSlim _autoSaveGate = new(1, 1);
+    private CancellationTokenSource? _autoSaveCts;
+    private Client? _editingClientSnapshot;
+    private IReadOnlyDictionary<Guid, string> _editingFieldSnapshot = new Dictionary<Guid, string>();
+    private bool _isRestoringSession;
+    private readonly HashSet<DynamicRecordFieldItem> _observedFields = [];
+    private static readonly HashSet<string> AutoSaveProperties =
+    [
+        nameof(DynamicRecordFieldItem.Value), nameof(DynamicRecordFieldItem.BooleanValue),
+        nameof(DynamicRecordFieldItem.DateValue), nameof(DynamicRecordFieldItem.IsDateSet),
+        nameof(DynamicRecordFieldItem.PhoneNumber), nameof(DynamicRecordFieldItem.CountryCode),
+        nameof(DynamicRecordFieldItem.IsPrimaryPhone), nameof(DynamicRecordFieldItem.Address),
+        nameof(DynamicRecordFieldItem.Latitude), nameof(DynamicRecordFieldItem.Longitude),
+        nameof(DynamicRecordFieldItem.DocumentPath)
+    ];
+
+    public string AutoSaveStatus { get; private set; } = string.Empty;
+
+    public bool HasAutoSaveError => AutoSaveStatus.StartsWith("Échec", StringComparison.Ordinal);
 
     public IReadOnlyList<DynamicRecordBlockItem> EditableDynamicBlocks => _dynamicRecordViewModel.DisplayBlocks;
+
+    public IReadOnlyList<FieldPaletteItem> FieldPaletteItems { get; } =
+    [
+        new("Texte court", FieldType.ShortText), new("Texte long", FieldType.LongText),
+        new("Nombre", FieldType.Number), new("Date", FieldType.Date),
+        new("Téléphone", FieldType.Phone), new("Adresse", FieldType.Address),
+        new("GPS", FieldType.GeoPoint), new("E-mail", FieldType.Email),
+        new("Lien web", FieldType.Url), new("Case à cocher", FieldType.Checkbox),
+        new("Liste déroulante", FieldType.Dropdown), new("Commentaire", FieldType.Comment),
+        new("Document", FieldType.Document), new("Rendez-vous", FieldType.Meetings)
+    ];
 
     public IReadOnlyList<DynamicRecordFieldItem> EditableStandaloneFields => _dynamicRecordViewModel.StandaloneFields;
 
@@ -31,11 +62,14 @@ public partial class ClientDetailsViewModel(
     public void SelectPage(Guid pageId)
     {
         _dynamicRecordViewModel.SelectPage(pageId);
+        ObserveDynamicFields();
         OnPropertyChanged(nameof(SelectedPageId));
         OnPropertyChanged(nameof(EditableDynamicBlocks));
     }
 
     public bool HasDynamicBlocks => _dynamicRecordViewModel.Blocks.Count > 0 || _dynamicRecordViewModel.StandaloneFields.Count > 0;
+
+    public bool IsIdentityEditing => false;
 
     public string TemplateName => _dynamicRecordViewModel.TemplateName;
 
@@ -119,6 +153,7 @@ public partial class ClientDetailsViewModel(
             CurrentClient = await _clientService.GetByIdAsync(id);
             LoadEditableClientFields();
             await EnsureDynamicRecordLoadedAsync();
+            ObserveDynamicFields();
             OnPropertyChanged(nameof(EditableDynamicBlocks));
             OnPropertyChanged(nameof(Pages));
             OnPropertyChanged(nameof(SelectedPageId));
@@ -138,9 +173,211 @@ public partial class ClientDetailsViewModel(
             return Task.CompletedTask;
         }
 
+        _editingClientSnapshot = CloneClient(CurrentClient);
+        _editingFieldSnapshot = _dynamicRecordViewModel.CaptureFieldValues();
         _dynamicRecordViewModel.BeginEditing();
+        foreach (var block in EditableDynamicBlocks)
+            block.IsUnlocked = true;
         IsEditing = true;
+        ObserveDynamicFields();
+        AutoSaveStatus = "Modifications en cours…";
+        OnPropertyChanged(nameof(AutoSaveStatus));
+        OnPropertyChanged(nameof(HasAutoSaveError));
         return Task.CompletedTask;
+    }
+
+    public async Task AddFieldToBlockAsync(DynamicRecordBlockItem block, FieldType fieldType, string label, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+        if (!block.IsUnlocked || block.IsStandaloneGroup)
+            throw new InvalidOperationException("Activez d’abord la modification de ce bloc.");
+
+        await _dynamicRecordViewModel.AddFieldAsync(block, fieldType, label, cancellationToken);
+        var added = block.Fields.LastOrDefault();
+        if (added is not null)
+        {
+            added.IsEditing = true;
+            added.IsBlockEditing = true;
+        }
+        ObserveDynamicFields();
+        OnPropertyChanged(nameof(EditableDynamicBlocks));
+        AutoSaveStatus = "Champ ajouté";
+        OnPropertyChanged(nameof(AutoSaveStatus));
+    }
+
+    public async Task DeleteFieldFromBlockAsync(DynamicRecordBlockItem block, DynamicRecordFieldItem field, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+        ArgumentNullException.ThrowIfNull(field);
+        if (!block.IsUnlocked || !block.Fields.Contains(field))
+            throw new InvalidOperationException("Ce champ ne peut pas être supprimé dans l’état actuel.");
+
+        await FlushAutoSaveAsync(cancellationToken);
+        await _dynamicRecordViewModel.DeleteFieldAsync(block, field, cancellationToken);
+        ObserveDynamicFields();
+        OnPropertyChanged(nameof(EditableDynamicBlocks));
+    }
+
+    public async Task ToggleBlockLockAsync(DynamicRecordBlockItem block, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+
+        if (!IsEditing)
+        {
+            await BeginEditingAsync();
+            foreach (var item in EditableDynamicBlocks)
+            {
+                item.IsUnlocked = false;
+                foreach (var field in item.Fields)
+                {
+                    field.IsEditing = false;
+                    field.IsBlockEditing = false;
+                }
+            }
+        }
+
+        if (block.IsUnlocked)
+        {
+            await FlushAutoSaveAsync(cancellationToken);
+            foreach (var field in block.Fields)
+            {
+                field.IsEditing = false;
+                field.IsBlockEditing = false;
+            }
+            block.IsUnlocked = false;
+
+            if (!EditableDynamicBlocks.Any(item => item.IsUnlocked))
+                await FinishEditingAsync(cancellationToken);
+            return;
+        }
+
+        block.IsUnlocked = true;
+        foreach (var field in block.Fields)
+        {
+            field.IsEditing = true;
+            field.IsBlockEditing = true;
+        }
+        AutoSaveStatus = "Modifications en cours…";
+        OnPropertyChanged(nameof(AutoSaveStatus));
+        OnPropertyChanged(nameof(HasAutoSaveError));
+    }
+
+    partial void OnIdentityChanged(string value) => ScheduleAutoSave();
+    partial void OnTagsTextChanged(string value) => ScheduleAutoSave();
+    partial void OnPhoneNumberChanged(string value) => ScheduleAutoSave();
+    partial void OnEmailChanged(string value) => ScheduleAutoSave();
+    partial void OnAddressChanged(string value) => ScheduleAutoSave();
+    partial void OnPostalCodeChanged(string value) => ScheduleAutoSave();
+    partial void OnCityChanged(string value) => ScheduleAutoSave();
+    partial void OnCountryChanged(string value) => ScheduleAutoSave();
+    partial void OnCommentChanged(string value) => ScheduleAutoSave();
+    partial void OnLatitudeChanged(string value) => ScheduleAutoSave();
+    partial void OnLongitudeChanged(string value) => ScheduleAutoSave();
+
+    private void ObserveDynamicFields()
+    {
+        foreach (var field in _observedFields)
+            field.PropertyChanged -= OnDynamicFieldPropertyChanged;
+        _observedFields.Clear();
+        var fields = EditableDynamicBlocks
+            .SelectMany(block => block.Fields)
+            .Concat(EditableStandaloneFields);
+
+        foreach (var field in fields.Distinct())
+        {
+            _observedFields.Add(field);
+            field.PropertyChanged += OnDynamicFieldPropertyChanged;
+        }
+    }
+
+    private void OnDynamicFieldPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (IsEditing && sender is DynamicRecordFieldItem field && field.IsEditing &&
+            e.PropertyName is not null && AutoSaveProperties.Contains(e.PropertyName))
+            ScheduleAutoSave();
+    }
+
+    private void ScheduleAutoSave()
+    {
+        if (!IsEditing || CurrentClient is null || _isRestoringSession) return;
+        _autoSaveCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        _autoSaveCts = cts;
+        AutoSaveStatus = "Modifications en cours…";
+        OnPropertyChanged(nameof(AutoSaveStatus));
+        OnPropertyChanged(nameof(HasAutoSaveError));
+        _ = SaveAfterPauseAsync(cts);
+    }
+
+    private async Task SaveAfterPauseAsync(CancellationTokenSource cts)
+    {
+        try
+        {
+            await Task.Delay(800, cts.Token);
+            IsSaving = true;
+            await SavePendingChangesAsync(cts.Token);
+            AutoSaveStatus = "Enregistré automatiquement";
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
+        catch
+        {
+            AutoSaveStatus = "Échec de sauvegarde — réessayez";
+        }
+        finally
+        {
+            IsSaving = false;
+            OnPropertyChanged(nameof(IsSaving));
+            OnPropertyChanged(nameof(AutoSaveStatus));
+        OnPropertyChanged(nameof(HasAutoSaveError));
+            if (ReferenceEquals(_autoSaveCts, cts)) _autoSaveCts = null;
+            cts.Dispose();
+        }
+    }
+
+    private async Task SavePendingChangesAsync(CancellationToken cancellationToken)
+    {
+        if (CurrentClient is null || !IsEditing) return;
+        await _autoSaveGate.WaitAsync(cancellationToken);
+        try
+        {
+            ValidationError = _dynamicRecordViewModel.ValidateFieldValues();
+            if (!string.IsNullOrWhiteSpace(ValidationError))
+                throw new InvalidOperationException(ValidationError);
+            var recordId = _dynamicRecordViewModel.RecordId;
+            if (recordId == Guid.Empty || _dynamicRecordViewModel.IsDraft)
+                throw new InvalidOperationException("La fiche n’est pas encore persistée.");
+            ApplyEditableClientFields(CurrentClient);
+            var values = _dynamicRecordViewModel.CaptureFieldValues();
+            await _detailsPersistenceService.SaveAsync(CurrentClient, recordId, values, cancellationToken);
+            NotifyComputedProperties();
+        }
+        finally
+        {
+            _autoSaveGate.Release();
+        }
+    }
+
+    public async Task FlushAutoSaveAsync(CancellationToken cancellationToken = default)
+    {
+        _autoSaveCts?.Cancel();
+        if (IsEditing)
+        {
+            await SavePendingChangesAsync(cancellationToken);
+            AutoSaveStatus = "Enregistré automatiquement";
+            OnPropertyChanged(nameof(AutoSaveStatus));
+        OnPropertyChanged(nameof(HasAutoSaveError));
+        }
+    }
+
+    public async Task FinishEditingAsync(CancellationToken cancellationToken = default)
+    {
+        await FlushAutoSaveAsync(cancellationToken);
+        _dynamicRecordViewModel.EndEditing();
+        foreach (var block in EditableDynamicBlocks)
+            block.IsUnlocked = false;
+        IsEditing = false;
+        ClearEditingSnapshot();
+        NotifyComputedProperties();
     }
 
     public Task BeginContentEditingAsync() => BeginEditingAsync();
@@ -160,50 +397,101 @@ public partial class ClientDetailsViewModel(
 
     public async Task<bool> SaveEditingAsync(CancellationToken cancellationToken = default)
     {
-        var client = CurrentClient;
-        if (client is null || !IsEditing || IsSaving)
-        {
-            return false;
-        }
-
-        var recordId = _dynamicRecordViewModel.RecordId;
-        if (_dynamicRecordViewModel.IsDraft || recordId == Guid.Empty)
-        {
-            return false;
-        }
-
-        ValidationError = _dynamicRecordViewModel.ValidateFieldValues();
-        if (!string.IsNullOrWhiteSpace(ValidationError))
-            return false;
-
+        if (CurrentClient is null || !IsEditing || IsSaving) return false;
+        IsSaving = true;
         try
         {
-            IsSaving = true;
-            ApplyEditableClientFields(client);
-            var fieldValues = _dynamicRecordViewModel.CaptureFieldValues();
-            await _detailsPersistenceService.SaveAsync(client, recordId, fieldValues, cancellationToken);
-
+            await FlushAutoSaveAsync(cancellationToken);
             _dynamicRecordViewModel.EndEditing();
+            foreach (var block in EditableDynamicBlocks)
+                block.IsUnlocked = false;
             IsEditing = false;
+            ClearEditingSnapshot();
             NotifyComputedProperties();
             return true;
         }
+        finally { IsSaving = false; }
+    }
+
+    public async Task CancelEditingAsync(CancellationToken cancellationToken = default)
+    {
+        if (CurrentClient is null || !IsEditing)
+            return;
+
+        var clientSnapshot = _editingClientSnapshot
+            ?? throw new InvalidOperationException("L’état initial de la session d’édition est indisponible.");
+        var recordId = _dynamicRecordViewModel.RecordId;
+        if (recordId == Guid.Empty)
+            throw new InvalidOperationException("La fiche dynamique n’est pas persistée.");
+
+        _autoSaveCts?.Cancel();
+        await _autoSaveGate.WaitAsync(cancellationToken);
+        _isRestoringSession = true;
+        try
+        {
+            // Les autosauvegardes peuvent déjà avoir écrit les changements : on réécrit
+            // explicitement l’instantané de début de session, pas une simple relecture SQLite.
+            var restoredClient = CloneClient(clientSnapshot);
+            CurrentClient = restoredClient;
+            LoadEditableClientFields();
+            _dynamicRecordViewModel.RestoreFieldValues(_editingFieldSnapshot);
+            await _detailsPersistenceService.SaveAsync(
+                restoredClient,
+                recordId,
+                _dynamicRecordViewModel.CaptureFieldValues(),
+                cancellationToken);
+
+            _dynamicRecordViewModel.EndEditing();
+            foreach (var block in EditableDynamicBlocks)
+                block.IsUnlocked = false;
+            IsEditing = false;
+            ClearEditingSnapshot();
+            AutoSaveStatus = "Modifications annulées";
+            OnPropertyChanged(nameof(AutoSaveStatus));
+            OnPropertyChanged(nameof(HasAutoSaveError));
+            NotifyComputedProperties();
+        }
+        catch
+        {
+            // Garder la session ouverte et l’instantané restauré à l’écran : l’utilisateur
+            // peut relancer la sauvegarde plutôt que perdre silencieusement son annulation.
+            AutoSaveStatus = "Échec de l’annulation — réessayez";
+            OnPropertyChanged(nameof(AutoSaveStatus));
+            OnPropertyChanged(nameof(HasAutoSaveError));
+            throw;
+        }
         finally
         {
-            IsSaving = false;
+            _isRestoringSession = false;
+            _autoSaveGate.Release();
         }
     }
 
-    public async Task CancelEditingAsync()
+    private static Client CloneClient(Client source) => new()
     {
-        if (CurrentClient is null)
-        {
-            return;
-        }
+        Id = source.Id,
+        WorkspaceId = source.WorkspaceId,
+        Identity = source.Identity,
+        FirstName = source.FirstName,
+        LastName = source.LastName,
+        TagsJson = source.TagsJson,
+        PhoneNumber = source.PhoneNumber,
+        Email = source.Email,
+        Address = source.Address,
+        PostalCode = source.PostalCode,
+        City = source.City,
+        Country = source.Country,
+        Latitude = source.Latitude,
+        Longitude = source.Longitude,
+        Comment = source.Comment,
+        CreatedAt = source.CreatedAt,
+        UpdatedAt = source.UpdatedAt
+    };
 
-        IsEditing = false;
-        _dynamicRecordViewModel.EndEditing();
-        await LoadAsync(CurrentClient.Id);
+    private void ClearEditingSnapshot()
+    {
+        _editingClientSnapshot = null;
+        _editingFieldSnapshot = new Dictionary<Guid, string>();
     }
 
     public Task CallDynamicFieldAsync(DynamicRecordFieldItem field)

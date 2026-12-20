@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using UltimateManager.Models;
@@ -8,15 +9,17 @@ namespace UltimateManager.ViewModels;
 
 public partial class ClientsViewModel(IClientService clientService) : ObservableObject
 {
+    private const string AllTagsOption = "Tous les tags";
     private readonly IClientService _clientService = clientService;
-    private CancellationTokenSource? _searchCancellation;
+    private IReadOnlyList<Client> _sourceClients = [];
 
     public ObservableCollection<Client> Clients { get; } = [];
+    public ObservableCollection<TagFilterOption> TagOptions { get; } = [new TagFilterOption(AllTagsOption)];
+    public IReadOnlyList<string> SortOptions { get; } =
+        ["Nom (A à Z)", "Plus récemment modifiés", "Moins récemment modifiés"];
 
     public event EventHandler? AddRequested;
-
     public event EventHandler<Client>? ClientSelected;
-
     public event EventHandler? ImportRequested;
 
     [ObservableProperty]
@@ -26,11 +29,72 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
     [ObservableProperty]
     private string searchText = string.Empty;
 
+    [ObservableProperty]
+    private string? errorMessage;
+
+    public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
+    public bool HasActiveFilters => !string.IsNullOrWhiteSpace(SearchText) ||
+        SelectedTag != AllTagsOption || SelectedSortOption != "Nom (A à Z)";
+    public string EmptyTitle => !string.IsNullOrWhiteSpace(SearchText)
+        ? "Aucun résultat"
+        : SelectedTag != AllTagsOption
+            ? "Aucun contact pour ce tag"
+            : "Votre répertoire commence ici";
+    public string EmptyDescription => !string.IsNullOrWhiteSpace(SearchText)
+        ? "Essayez un autre nom ou modifiez votre recherche."
+        : SelectedTag != AllTagsOption
+            ? "Choisissez un autre tag pour afficher des contacts."
+            : "Ajoutez un contact pour créer votre première fiche.";
+
+    [ObservableProperty]
+    private string selectedTag = AllTagsOption;
+
+    [ObservableProperty]
+    private string selectedSortOption = "Nom (A à Z)";
+
+    [ObservableProperty]
+    private int filteredCount;
+
     public bool HasNoClients => !IsLoading && Clients.Count == 0;
 
     partial void OnSearchTextChanged(string value)
     {
+        OnPropertyChanged(nameof(EmptyTitle));
+        OnPropertyChanged(nameof(EmptyDescription));
+        OnPropertyChanged(nameof(HasActiveFilters));
         _ = SearchAsync();
+    }
+
+    partial void OnErrorMessageChanged(string? value) => OnPropertyChanged(nameof(HasError));
+
+    partial void OnSelectedTagChanged(string value)
+    {
+        OnPropertyChanged(nameof(EmptyTitle));
+        OnPropertyChanged(nameof(EmptyDescription));
+        OnPropertyChanged(nameof(HasActiveFilters));
+        RefreshTagSelection();
+        ApplyDirectoryView();
+    }
+
+    [RelayCommand]
+    private void SelectTag(string tag)
+    {
+        SelectedTag = string.Equals(SelectedTag, tag, StringComparison.CurrentCultureIgnoreCase)
+            ? AllTagsOption
+            : tag;
+    }
+
+    [RelayCommand]
+    private void ClearFilters()
+    {
+        SelectedTag = AllTagsOption;
+        SearchText = string.Empty;
+        SelectedSortOption = "Nom (A à Z)";
+    }
+    partial void OnSelectedSortOptionChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasActiveFilters));
+        ApplyDirectoryView();
     }
 
     [RelayCommand]
@@ -58,28 +122,39 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
     private async Task DeleteAsync(Client client)
     {
         if (IsLoading)
-        {
             return;
-        }
 
-        await _clientService.DeleteAsync(client.Id);
-        Clients.Remove(client);
-        OnPropertyChanged(nameof(HasNoClients));
+        try
+        {
+            ErrorMessage = null;
+            await _clientService.DeleteAsync(client.Id);
+            _sourceClients = _sourceClients.Where(item => item.Id != client.Id).ToList();
+            RefreshTagOptions();
+            ApplyDirectoryView();
+        }
+        catch
+        {
+            ErrorMessage = "La suppression a échoué. Vérifiez votre connexion locale puis réessayez.";
+        }
     }
 
     [RelayCommand]
     private async Task LoadAsync()
     {
         if (IsLoading)
-        {
             return;
-        }
 
         try
         {
+            ErrorMessage = null;
             IsLoading = true;
-            var clients = await _clientService.GetAllAsync();
-            ReplaceClients(clients);
+            _sourceClients = await _clientService.GetAllAsync();
+            RefreshTagOptions();
+            ApplyDirectoryView();
+        }
+        catch
+        {
+            ErrorMessage = "Impossible de charger vos contacts. Réessayez.";
         }
         finally
         {
@@ -88,42 +163,99 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
     }
 
     [RelayCommand]
-    private async Task SearchAsync()
+    private Task RetryAsync() => LoadAsync();
+
+    [RelayCommand]
+    private Task SearchAsync()
     {
-        _searchCancellation?.Cancel();
-        _searchCancellation?.Dispose();
-        _searchCancellation = new CancellationTokenSource();
-        var cancellationToken = _searchCancellation.Token;
-
-        try
-        {
-            IsLoading = true;
-            var clients = string.IsNullOrWhiteSpace(SearchText)
-                ? await _clientService.GetAllAsync(cancellationToken)
-                : await _clientService.SearchAsync(SearchText.Trim(), cancellationToken);
-
-            ReplaceClients(clients);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        finally
-        {
-            if (cancellationToken == _searchCancellation.Token)
-            {
-                IsLoading = false;
-            }
-        }
+        // Tous les contacts sont déjà chargés : recherche locale instantanée sur le nom
+        // et les tags, sans requête SQLite à chaque caractère.
+        ApplyDirectoryView();
+        return Task.CompletedTask;
     }
 
-    private void ReplaceClients(IEnumerable<Client> clients)
+    private void RefreshTagOptions()
     {
-        Clients.Clear();
-        foreach (var client in clients)
+        var tags = _sourceClients
+            .SelectMany(GetTags)
+            .Where(tag => !string.IsNullOrWhiteSpace(tag))
+            .Distinct(StringComparer.CurrentCultureIgnoreCase)
+            .OrderBy(tag => tag, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        var currentSelection = SelectedTag;
+        TagOptions.Clear();
+        TagOptions.Add(new TagFilterOption(AllTagsOption));
+        foreach (var tag in tags)
+            TagOptions.Add(new TagFilterOption(tag));
+
+        SelectedTag = tags.Contains(currentSelection, StringComparer.CurrentCultureIgnoreCase)
+            ? tags.First(tag => string.Equals(tag, currentSelection, StringComparison.CurrentCultureIgnoreCase))
+            : AllTagsOption;
+        RefreshTagSelection();
+    }
+
+    private void ApplyDirectoryView()
+    {
+        IEnumerable<Client> query = _sourceClients;
+
+        if (!string.IsNullOrWhiteSpace(SearchText))
         {
-            Clients.Add(client);
+            var term = SearchText.Trim();
+            query = query.Where(client =>
+                client.FullName.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+                GetTags(client).Any(tag => tag.Contains(term, StringComparison.CurrentCultureIgnoreCase)));
         }
 
+        if (!string.IsNullOrWhiteSpace(SelectedTag) && SelectedTag != AllTagsOption)
+            query = query.Where(client => GetTags(client).Contains(
+                SelectedTag, StringComparer.CurrentCultureIgnoreCase));
+
+        query = SelectedSortOption switch
+        {
+            "Plus récemment modifiés" => query.OrderByDescending(client => client.UpdatedAt)
+                .ThenBy(client => client.FullName, StringComparer.CurrentCultureIgnoreCase),
+            "Moins récemment modifiés" => query.OrderBy(client => client.UpdatedAt)
+                .ThenBy(client => client.FullName, StringComparer.CurrentCultureIgnoreCase),
+            _ => query.OrderBy(client => client.FullName, StringComparer.CurrentCultureIgnoreCase)
+        };
+
+        var visibleClients = query.ToList();
+        Clients.Clear();
+        foreach (var client in visibleClients)
+            Clients.Add(client);
+
+        FilteredCount = visibleClients.Count;
         OnPropertyChanged(nameof(HasNoClients));
     }
+
+    private void RefreshTagSelection()
+    {
+        foreach (var option in TagOptions)
+            option.IsSelected = string.Equals(option.Name, SelectedTag, StringComparison.CurrentCultureIgnoreCase);
+    }
+
+    private static IReadOnlyList<string> GetTags(Client client)
+    {
+        try
+        {
+            return (JsonSerializer.Deserialize<List<string>>(client.TagsJson) ?? [])
+                .Where(tag => !string.IsNullOrWhiteSpace(tag))
+                .Select(tag => tag.Trim())
+                .ToList();
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+}
+
+
+public partial class TagFilterOption(string name) : ObservableObject
+{
+    public string Name { get; } = name;
+
+    [ObservableProperty]
+    private bool isSelected;
 }

@@ -1,6 +1,6 @@
 # État d’implémentation — UltimateManager
 
-État vérifié sur la branche `refactor/architecture-foundation-clean`. Les capacités cibles non présentes dans le code restent explicitement planifiées.
+État de référence : branche `feature/ux-experience`. Les capacités cibles non présentes dans le code restent explicitement planifiées. Les résultats techniques historiques ci-dessous conservent leur SHA d'origine ; ils ne valent pas validation du HEAD UX actuel.
 
 ## Présentation et architecture
 
@@ -193,3 +193,131 @@ Le chat est prévu comme un module avec historique durable, pagination, auteur, 
 8. Concevoir Groups comme module métier indépendant, avec relations Workspace et règles d’appartenance explicites.
 
 Aucune étape de collaboration ou de synchronisation ne doit contourner les garanties de conservation, d’isolation et de migration.
+
+## Audit UX validé — 19 décembre 2026
+
+La feuille de route et les critères d'acceptation sont maintenus dans [UX_PRODUCT_OBJECTIVES.md](UX_PRODUCT_OBJECTIVES.md). État initial après inscription des objectifs : **En cours — aucun lot UX n'est encore intégralement vérifié sur le HEAD de `feature/ux-experience`**.
+
+| Domaine | État initial | Vérification encore nécessaire |
+|---|---|---|
+| Navigation et repères | Partiel | IA Contacts/Groupes/Activités/Agenda, outils secondaires, parcours complet |
+| Répertoire Contacts | Partiel | Recherche, filtres, tri et actions contextuelles |
+| Fiche et autosave | Implémenté non vérifié | Tests de persistance, navigation, erreur, récupération/annulation |
+| Éditeur structure / drag-drop | Implémenté non vérifié | Test tactile Android des pages, blocs et champs |
+| Templates et aperçu | Partiel | Aperçu réel, simplification et validation du parcours complet |
+| Cohérence visuelle | À faire | Contraste, hiérarchie, thèmes, tailles d'écran |
+| Agenda | Partiel | Jours hors mois visuellement distincts ; non-régression des rendez-vous |
+| Export et sauvegardes externes | À préserver / vérifier | Tests de non-régression et restauration sûre |
+
+Aucune ligne de ce tableau ne constitue une validation finale. Le statut doit être mis à jour avec le SHA exact du commit, les résultats du harness, du build et des tests manuels.
+
+
+## Suivi d'exécution de l'audit UX — 19 décembre 2026
+
+- **Navigation / outils secondaires :** première correction appliquée dans `Views/ClientsPage.xaml` : « Outils » passe du groupe principal au menu secondaire de la barre d'outils. Cela réduit la concurrence avec l'action métier principale du répertoire. Statut : **Implémenté non vérifié** jusqu'au contrôle visuel sur Android.
+- **Destinations Groupes et Activités :** non ajoutées à la navigation active, car les modules métier ne sont pas encore utilisables. Cette décision respecte le critère anti-destination vide de `UX_PRODUCT_OBJECTIVES.md`.
+- **Contacts au démarrage :** déjà configuré dans `AppShell.xaml.cs`; à vérifier dans le parcours réel.
+- **Limites de validation :** aucune compilation ni validation tactile Android n'a été exécutée dans cette session. Ne pas considérer le Lot 1 comme terminé.
+
+
+- **Onglets de pages — contraste de sélection :** les onglets comparent maintenant leur identifiant à `SelectedPageId` et appliquent un fond/texte contrasté en thème clair et sombre. Statut : **Implémenté non vérifié** ; le comportement doit être contrôlé sur les deux thèmes et après changement de page.
+
+- **Correction CI — converters d'onglets :** le premier build Android du commit `441d629` a détecté une signature incorrecte de `IMultiValueConverter` (les valeurs doivent être reçues en `object[]`). Correction appliquée ; statut toujours **Implémenté non vérifié** jusqu'au nouveau build.
+
+
+- **Répertoire Contacts — filtre et tri :** ajout d'un filtre par tags disponibles dans le jeu de résultats, d'un tri par nom ou date de modification, et d'un compteur qui reflète la liste réellement affichée. La recherche existante reste déléguée au repository ; une temporisation de 250 ms évite les requêtes à chaque frappe. Statut : **Implémenté non vérifié** jusqu'au build Android et aux tests de parcours (tags multiples, aucun résultat, tri et recherche combinés).
+
+
+### Mise à jour UX — répertoire Contacts (19 décembre 2026)
+
+- **Filtres et tri :** filtre par tags, tri par nom/date de modification et compteur des résultats ajoutés dans le ViewModel du répertoire. Commit : `52504f0`. Statut : **Implémenté non vérifié**.
+- **États vides :** le message varie selon une recherche sans résultat, un filtre sans contact ou un répertoire réellement vide. Commit : `aef8db6`. Statut : **Implémenté non vérifié**.
+- **États d'erreur :** les échecs de chargement, de recherche et de suppression ne sont plus silencieux ; un message compréhensible et une action « Réessayer » sont proposés pour le chargement/la recherche. Commit : `aef8db6`. Statut : **Implémenté non vérifié**.
+- **Actions contextuelles :** balayage d'une fiche vers la gauche pour appeler ou composer un e-mail ; balayage vers la droite pour supprimer avec confirmation ; toucher la fiche ouvre toujours sa consultation. Commit : `76b91ef`. Statut : **Implémenté non vérifié**. Les actions téléphone/e-mail dépendent des données présentes et des applications disponibles sur l'appareil.
+- **Convertisseurs des onglets :** correction de la compilation (`Length` sur le tableau et qualification complète de `Microsoft.Maui.Controls.Application`). Commit : `72f4c11`. La CI de ce commit et celle des commits suivants est en cours au moment de cette mise à jour ; ne pas considérer le build Android comme validé.
+- **Limite de validation :** aucune interaction tactile Android n'a encore été vérifiée. Le tri, la combinaison recherche/filtre, les erreurs, les gestes de balayage et les actions externes restent à tester sur l'application.
+
+- **Autosave des champs indépendants :** correction d'un oubli détecté en revue de code : les observateurs d'autosave couvrent désormais les champs contenus dans les blocs ET les champs indépendants, dans les deux parcours de fiche. Commit : `1d8937e`. Statut : **Implémenté non vérifié** ; test de saisie/sauvegarde/réouverture à effectuer pour chaque type de champ.
+
+
+- **Consultation de la fiche — identité non éditable visuellement :** en mode consultation, l'identité est désormais rendue comme un texte (Label) et non comme un champ Entry simplement verrouillé. Le champ de saisie n'apparaît qu'en mode modification. Cela réduit le faux affordance d'édition et clarifie la séparation consultation / modification. Commit : `c32853f`. Statut : **Implémenté non vérifié** ; vérifier le rendu, le retour en mode édition et les tailles d'écran Android.
+
+- **Consultation de la fiche — titres de blocs :** les noms de blocs sont désormais rendus en texte plutôt qu'en champs de saisie verrouillés. Avec le changement d'identité du commit `c32853f`, la consultation n'affiche plus de contrôles ressemblant inutilement à des zones éditables. Commit : `294fa34`. Statut : **Implémenté non vérifié** ; vérifier le rendu des blocs sans champ, avec longs titres et en mode sombre.
+
+- **Autosave — reprise après échec :** si la sauvegarde automatique échoue, la fiche affiche désormais une action « Réessayer » uniquement dans cet état. Elle relance immédiatement le flush de la fiche, sans réintroduire un bouton de sauvegarde systématique. Les erreurs restent visibles si la nouvelle tentative échoue. Commit : `ca2165a`. Statut : **Implémenté non vérifié** ; vérifier panne temporaire, reprise, absence de modifications et navigation pendant une sauvegarde.
+
+- **Autosave — cohérence de la reprise dans l'éditeur complet :** la même action conditionnelle « Réessayer » est maintenant disponible dans l'éditeur de structure/contenu lorsqu'une sauvegarde échoue. Elle appelle le flush existant ; elle n'apparaît pas en fonctionnement normal. Commit : `f4ca223`. Statut : **Implémenté non vérifié** ; vérifier les échecs du cœur Contact et des champs dynamiques, puis la reprise sans doublon de sauvegarde.
+
+- **Éditeur — poignée de déplacement des champs :** la poignée de drag-and-drop des champs n'est maintenant visible qu'en mode structure, comme celles des pages et des blocs. Elle ne pollue plus la consultation ou la modification de contenu et possède une description d'accessibilité. Commit : `93a310f`. Statut : **Implémenté non vérifié** ; vérifier l'affichage dans les trois modes et le drag-and-drop tactile.
+
+- **Drag-and-drop inter-pages :** les onglets de pages acceptent maintenant le dépôt d'un bloc ou d'un champ indépendant. Le déplacement met à jour la composition des pages sans modifier les identifiants ni les valeurs du contact. Le déplacement d'un champ appartenant à un bloc vers un onglet n'est volontairement pas proposé : ce champ reste dans son bloc. Commit : `3ce5476`. Statut : **Implémenté non vérifié** ; vérifier le geste tactile sur Android et les déplacements dans les deux sens.
+- **Test de non-régression structure inter-pages :** extension du harness SQLite pour déplacer un bloc et un champ indépendant entre deux pages, recharger le modèle et vérifier que la valeur du champ est inchangée. Commit : `6edd5fb`. **Harness SQLite : réussi sur ce SHA.** Le build Android Release de ce commit et les tests tactiles restent à confirmer.
+
+- **Drag-and-drop — retour visuel de cible :** les cibles de dépôt des pages, blocs et champs réagissent maintenant au survol du glisser-déposer (opacité temporaire) et annoncent une opération de déplacement ; le retour visuel disparaît à la sortie de la cible. Commit : `77e8d09`. Statut : **Implémenté non vérifié** ; vérifier le retour visuel, le dépôt et la restauration de l'apparence sur Android tactile.
+
+- **Drag-and-drop — restauration de la cible :** l'indication visuelle est aussi réinitialisée dès la réception d'un dépôt, y compris si l'opération ne produit aucun déplacement (dépôt invalide ou élément déjà à sa place). Commit : `0a072a4`. Statut : **Implémenté non vérifié**.
+
+- **Correction CI — opération de glisser-déposer :** le build Android a révélé que `DataPackageOperation.Move` n'existe pas dans l'API MAUI utilisée. La zone accepte désormais le transfert de données (`Copy`) tandis que le ViewModel effectue le déplacement réel de l'élément dans la structure locale. Cela sépare l'acceptation du geste de la mutation métier. À revalider sur build Android Release et appareil tactile.
+
+- **Aperçu des modèles :** ajout d'un mode aperçu distinct de l'éditeur de structure. Il présente la page sélectionnée, les blocs, les champs indépendants et des exemples de rendu adaptés au type de champ, sans exposer les commandes de modification. Statut : **Implémenté non vérifié** ; vérifier le rendu des 14 types de champs, la navigation entre pages et les thèmes clair/sombre sur Android.
+
+
+### Validation technique — prévisualisation des modèles et drag-and-drop (19 décembre 2026)
+
+- **CI du commit `d06ad72ea39c2f53f7fbd057a3fe06bdca5dd189` : réussie.** Le job « SQLite and dynamic forms regression harness » et le job « MAUI Android Release build » sont tous deux terminés avec succès (workflow run `50434057032`). Cela valide la compilation Android Release et le harness sur ce SHA, pas les interactions tactiles sur appareil.
+- **Aperçu des modèles :** implémentation présente dans le code ; le build Android et le harness passent sur le SHA ci-dessus. Reste à vérifier visuellement les 14 types de champs, la navigation entre pages et les thèmes clair/sombre sur appareil.
+- **Drag-and-drop :** la compilation est validée, mais les déplacements de pages, blocs et champs, y compris inter-pages, restent à tester tactilement sur Android.
+- **Règle d'édition validée par le propriétaire :** autosauvegarde silencieuse avec état discret ; « Terminer » ferme la session après confirmation de la dernière sauvegarde ; « Annuler » restaure l'état initial de la session même si l'autosave l'a déjà persisté. L'objectif produit a été précisé dans `UX_PRODUCT_OBJECTIVES.md`. La restauration de session est implémentée dans `ClientDetailsViewModel` ; le premier test a révélé une attente incorrecte sur l'identité historique normalisée (`Identity` vide dans l'objet de création, `FullName` chargé dans la fiche). L'assertion compare maintenant l'état réellement présent au début de la seconde session (`Client Carte`). Commit correctif du test : `4c8d0458f307d8708afed8b9bd7faaa8db331c73`. Validation CI de ce HEAD en attente.
+
+
+
+### Corrections UX demandées après premier test (19 décembre 2026)
+
+Le premier retour utilisateur a identifié quatre défauts bloquants : filtres Contacts peu ergonomiques, recherche tag/nom insuffisante, glisser-déposer non fonctionnel sur appareil, emplacement incohérent du + page et absence de palette visuelle.
+
+- **Répertoire Contacts :** remplacement du Picker de tags par des chips sélectionnables ; la saisie recherche maintenant simultanément dans le nom et les tags existants. Le tri est accessible par une action compacte et le filtrage peut être effacé. Commits : `45ae8fd`, `9331738`, `76a4575`, `10ca366`, `89750cc`, `66dcaa9`. **Build Android et tests du HEAD courant : en attente CI.** Vérifier visuellement les chips, la recherche nom/tag combinée, le filtre actif et le retry après erreur.
+- **Ajout de page :** le bouton + est placé à côté des onglets de pages ; le bouton + Page en bas de la fiche a été supprimé. Commit : `317caf9`. **Build Android en attente CI.**
+- **Palette de structure :** une palette horizontale propose un bloc et les 14 types de champs comme sources de glisser-déposer. Les dépôts sur une page créent un bloc ou un champ indépendant ; les dépôts sur un bloc/champ ajoutent un champ au bloc cible. Commits : `46d0aa1`, `716c75d`, `ad18d65`. **Build Android en attente CI ; comportement tactile non vérifié.**
+- **Glisser-déposer des éléments existants :** le mécanisme de déplacement des pages, blocs et champs existants est toujours à vérifier sur appareil. La compilation et le code XAML ne suffisent pas à déclarer le geste fonctionnel. Un test Android tactile reste obligatoire avant de rouvrir le test utilisateur comme validé.
+- **Écart assumé :** la palette est maintenant visible dans le mode structure ; les gestes de glisser-déposer de la palette et des éléments existants doivent être éprouvés sur appareil Android réel. Aucun objectif n'est marqué « Vérifié » à ce stade.
+
+
+
+### Validation CI — recherche Contacts et transfert natif Android (19 décembre 2026)
+
+- **HEAD validé :** `f78f7a70e94e4de3fe719d34ace8cb20bb16e2d2` sur `feature/ux-experience`.
+- **Workflow GitHub Actions #50436925666 : PASS.** Le harness « SQLite and dynamic forms regression harness » et le build « MAUI Android Release build » sont tous deux terminés avec succès.
+- **Répertoire Contacts :** la recherche nom/tag, les chips de tags, le tri compact et la réinitialisation des filtres sont inclus dans le HEAD validé. Les interactions et le rendu restent à contrôler sur appareil.
+- **Éditeur de structure :** bouton + page adjacent aux onglets et palette visuelle des blocs/14 types de champs inclus dans le HEAD validé.
+- **Transfert Android :** les sources de glisser-déposer renseignent maintenant un payload texte natif en plus des propriétés MAUI. Au dépôt, le code privilégie les propriétés MAUI puis lit `DropEventArgs.Data.GetTextAsync()` comme solution de repli pour reconstruire le type et les identifiants. Cela traite le cas où Android transporte le ClipData texte sans restituer le dictionnaire de propriétés.
+- **Limite explicite :** cette CI prouve la compilation et les régressions couvertes par le harness, pas le déclenchement tactile des événements MAUI Drag/Drop ni le comportement réel de ClipData sur un téléphone. Le drag-and-drop reste **Implémenté non vérifié** ; aucun lot UX n'est déclaré terminé.
+- **Prochaine vérification :** test sur appareil Android réel des 3 catégories de gestes : palette vers page/bloc/champ, déplacement page/bloc/champ existant, déplacement inter-pages. Contrôler également le feedback de cible et la conservation des valeurs après fermeture/réouverture.
+
+
+### Refonte UX validée — éditeur tactile contextuel (19 décembre 2026)
+
+- **Nouvelle décision produit :** le propriétaire a validé un nouvel audit qui remplace le drag-and-drop obligatoire par des actions tactiles explicites. Le détail est inscrit dans `UX_PRODUCT_OBJECTIVES.md` (priorité P0).
+- **Retrait de la palette permanente :** la palette horizontale située avant le contenu de la fiche a été supprimée.
+- **Ajout contextuel dans une fiche :** un bouton « + Ajouter ici » apparaît après chaque bloc et après le groupe des champs indépendants. Il ouvre un panneau inférieur avec les 14 types de champs, la création d'un bloc et le choix d'un champ indépendant.
+- **Insertion de blocs :** l'ajout d'un bloc après un bloc existant repositionne l'élément à l'emplacement choisi dans l'ordre de la page, au lieu de le laisser systématiquement en fin.
+- **Éditeur de modèles :** le même panneau inférieur et les points d'insertion contextuels sont ajoutés ; ajout de blocs/champs et choix de position entre pages.
+- **Déplacement explicite dans une fiche :** menu de déplacement pour les blocs et champs indépendants, choix de la page puis de la position ; correction de l'index lors d'un déplacement vers un élément situé après la source.
+- **Drag-and-drop :** les anciennes poignées sont masquées et les gestes natifs désactivés dans les éditeurs concernés. Aucun parcours essentiel ne repose désormais sur ces gestes.
+- **Commits de la refonte :** objectifs `5506914`; panneau/ajout fiche `ede1b81`, `a6f5402`, `5db09dd`; éditeur modèle `4cde744`, `5ff3e67`; déplacements explicites `8251288`, `76cd311`, `a1b258e`, `db7297e`, `96ef6b2`, `5976ffe`, `a95f5b4`, `ad84be9`, `8020a4b`; correction du test d'annulation `4c8d045`.
+- **Validation :** le build Android a réussi sur le commit `5ff3e6761a1c670ad757d3b993b452f1a26d62d5` (workflow `50438806375`), qui contient le panneau contextuel initial. Le harness échouait sur une assertion de test d'identité initiale, corrigée dans `4c8d045`. Les workflows des commits plus récents sont encore en cours/à terminer ; ne pas déclarer la refonte vérifiée avant succès du HEAD final.
+- **Limites restantes :** le déplacement des champs appartenant à un bloc se fait avec leur bloc afin de préserver la structure ; les champs indépendants ont leur action de déplacement propre. La validation tactile réelle Android reste obligatoire.
+- **Statut du Lot 4 :** En cours — les interactions sont implémentées, mais les validations CI du HEAD final et les essais tactiles ne sont pas encore tous établis.
+
+
+### Compléments de la refonte tactile — déplacement et modèles (19 décembre 2026)
+
+- **Réorganisation des fiches :** les pages disposent d'une action explicite « Déplacer » avec choix de destination ; les blocs et champs indépendants disposent d'un parcours de déplacement avec choix de page et position ; les champs à l'intérieur d'un bloc se réordonnent dans leur bloc, sans en sortir.
+- **Réorganisation des modèles :** même principe pour les pages, les blocs, les champs indépendants et les champs à l'intérieur d'un bloc. Les actions de structure sont masquées dans le mode aperçu.
+- **Modèles de blocs conservés :** le panneau inférieur permet de créer un bloc vide ou de réutiliser un bloc enregistré, dans l'éditeur de fiche comme dans l'éditeur de modèles. Le bloc est replacé après le point d'insertion choisi.
+- **Insertion précise :** lorsqu'on ajoute un bloc après le groupe des champs indépendants, l'ancrage utilise le dernier champ indépendant ; le nouveau bloc n'est pas simplement envoyé en fin de page.
+- **Commits complémentaires :** déplacement de page fiche `daf5f51`, `85247db`, `fc0a94e`; réutilisation de blocs `649a1cc`, `1b14636`, `9681d80`, `1ce9f83`, `18fb13d`; déplacement de pages/modèles `d8a1ead`, `ebab6a6`, `271353c`; déplacement des champs dans les blocs `07f4f4d`, `346f643`, `4dd0d8e`, `3e337db`; nettoyage `94dc792`, `c508f02`; visibilité aperçu `b01040b`.
+- **Harness SQLite : PASS** sur le commit `c508f028d2fc125974f6770825dbc84b038d35d0`, workflow `50439632916`. Le scénario d'annulation de session valide maintenant la restauration de l'identité réellement persistée au début de la session (`Client Carte`), ainsi que tags, adresse, coordonnées GPS et champs dynamiques.
+- **Build Android Release :** encore en cours pour le commit `c508f028d2fc125974f6770825dbc84b038d35d0` au moment de cette mise à jour. Le HEAD courant est `46f3459989dd66d44b48fd99415089b873c82c4b` ; le harness SQLite est PASS et le build Android Release est en cours. Ne pas déclarer la refonte vérifiée avant succès du build sur le HEAD courant.
+- **Validation tactile :** reste à effectuer sur l'émulateur Android puis appareil réel. Les critères prioritaires sont : ajout après un bloc du milieu, ajout après le dernier bloc, ajout dans un bloc, création/réutilisation d'un bloc, déplacement de page/bloc/champ, réouverture et contrôle des valeurs.
+
+- **Retrait définitif des anciens gestes :** les `DragGestureRecognizer` et `DropGestureRecognizer` ont été retirés des deux éditeurs XAML ; les poignées de drag obsolètes et leur aide de dépôt ne sont plus affichées. Le déplacement passe par les commandes « Déplacer ».

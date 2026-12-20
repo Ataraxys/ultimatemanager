@@ -15,6 +15,8 @@ namespace UltimateManager
             ContactsContent.ContentTemplate =
                 new DataTemplate(() => services.GetRequiredService<ClientsPage>());
 
+            CurrentItem = ContactsItem;
+
             AgendaContent.ContentTemplate =
                 new DataTemplate(() => services.GetRequiredService<AgendaPage>());
 
@@ -29,6 +31,12 @@ namespace UltimateManager
         private void OnAgendaSelected(object sender, EventArgs e)
         {
             NavigateTo(AgendaItem);
+        }
+
+        private async void OnToolsSelected(object sender, EventArgs e)
+        {
+            FlyoutIsPresented = false;
+            await Shell.Current.GoToAsync("ToolsPage");
         }
 
         private void NavigateTo(FlyoutItem destination)

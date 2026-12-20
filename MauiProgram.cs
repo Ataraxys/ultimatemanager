@@ -1,5 +1,6 @@
 ﻿using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection;
+using Plugin.LocalNotification;
 using UltimateManager.Services;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Application.UseCases;
@@ -19,6 +20,7 @@ namespace UltimateManager
             builder
                 .UseMauiApp<App>()
                 .UseMauiMaps()
+                .UseLocalNotification()
                 .ConfigureFonts(fonts =>
                 {
                     fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
@@ -88,6 +90,7 @@ namespace UltimateManager
             builder.Services.AddSingleton<IDynamicFormRecordService>(services => services.GetRequiredService<SqliteDynamicFormService>());
             builder.Services.AddSingleton<IMeetingRepository, SqliteMeetingRepository>();
             builder.Services.AddSingleton<IMeetingService, SqliteMeetingService>();
+            builder.Services.AddSingleton<IMeetingReminderService, MeetingReminderService>();
             builder.Services.AddSingleton<DynamicFieldValueSerializer>();
             builder.Services.AddSingleton<ThemeService>();
             builder.Services.AddSingleton<HttpClient>();

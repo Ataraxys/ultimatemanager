@@ -52,7 +52,8 @@ public sealed class SqliteMeetingService : IMeetingService
     {
         Id = meeting.Id, WorkspaceId = meeting.WorkspaceId, ContactId = meeting.ContactId,
         StartAt = meeting.StartAt, EndAt = meeting.EndAt, Title = meeting.Title,
-        IsAllDay = meeting.IsAllDay, Location = meeting.Location, Notes = meeting.Notes,
+        IsAllDay = meeting.IsAllDay, ReminderEnabled = meeting.ReminderEnabled,
+        ReminderMinutesBefore = meeting.ReminderMinutesBefore, Location = meeting.Location, Notes = meeting.Notes,
         Status = meeting.Status, CreatedAt = meeting.CreatedAt, UpdatedAt = meeting.UpdatedAt
     };
 
@@ -60,7 +61,8 @@ public sealed class SqliteMeetingService : IMeetingService
     {
         Id = meeting.Id, WorkspaceId = meeting.WorkspaceId, ContactId = meeting.ContactId,
         StartAt = meeting.StartAt, EndAt = meeting.EndAt, Title = meeting.Title,
-        IsAllDay = meeting.IsAllDay, Location = meeting.Location, Notes = meeting.Notes,
+        IsAllDay = meeting.IsAllDay, ReminderEnabled = meeting.ReminderEnabled,
+        ReminderMinutesBefore = meeting.ReminderMinutesBefore, Location = meeting.Location, Notes = meeting.Notes,
         Status = meeting.Status, CreatedAt = meeting.CreatedAt, UpdatedAt = meeting.UpdatedAt
     };
 
@@ -72,6 +74,8 @@ public sealed class SqliteMeetingService : IMeetingService
         target.StartAt = source.StartAt;
         target.EndAt = source.EndAt;
         target.Title = source.Title;
+        target.ReminderEnabled = source.ReminderEnabled;
+        target.ReminderMinutesBefore = source.ReminderMinutesBefore;
         target.Location = source.Location;
         target.Notes = source.Notes;
         target.CreatedAt = source.CreatedAt;
