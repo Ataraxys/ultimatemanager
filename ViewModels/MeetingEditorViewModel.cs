@@ -60,6 +60,11 @@ public partial class MeetingEditorViewModel(
     [ObservableProperty] private MeetingReminderOption? selectedReminderOption;
     [ObservableProperty] private string location = string.Empty;
     [ObservableProperty] private AddressValue? meetingAddress;
+    partial void OnLocationChanged(string value)
+    {
+        if (MeetingAddress is not null && !string.Equals(MeetingAddress.Address, value, StringComparison.Ordinal))
+            MeetingAddress = string.IsNullOrWhiteSpace(value) ? null : new AddressValue { Address = value.Trim() };
+    }
     [ObservableProperty] private string notes = string.Empty;
     [ObservableProperty] private Client? selectedContact;
     public bool HasSelectedContact => SelectedContact is not null;
@@ -169,6 +174,7 @@ public partial class MeetingEditorViewModel(
         bool preserveCurrentLocation = false)
     {
         var currentLocation = Location;
+        var currentAddress = MeetingAddress;
         AddressOptions.Clear();
         if (contact is not null)
         {
@@ -220,7 +226,10 @@ public partial class MeetingEditorViewModel(
         else
             SelectedAddressOption = AddressOptions.LastOrDefault();
         if (preserveCurrentLocation)
+        {
             Location = currentLocation.Trim();
+            if (existing is null) MeetingAddress = currentAddress;
+        }
     }
 
     private void AddAddressOption(string label, AddressValue address)
