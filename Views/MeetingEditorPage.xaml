@@ -24,6 +24,24 @@
                 <CheckBox IsChecked="{Binding IsAllDay}" />
                 <Label Text="Toute la journée" VerticalOptions="Center" />
             </HorizontalStackLayout>
+            <Border Padding="14" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 14"
+                    BackgroundColor="{StaticResource Gray100}">
+                <VerticalStackLayout Spacing="10">
+                    <HorizontalStackLayout Spacing="10">
+                        <CheckBox IsChecked="{Binding IsReminderEnabled}" />
+                        <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                            <Label Text="Me notifier avant le rendez-vous" FontAttributes="Bold" />
+                            <Label Text="Une alerte sera envoyée même si l’application est fermée."
+                                   FontSize="12" TextColor="{StaticResource Gray500}" />
+                        </VerticalStackLayout>
+                    </HorizontalStackLayout>
+                    <Picker Title="Délai du rappel"
+                            ItemsSource="{Binding ReminderOptions}"
+                            ItemDisplayBinding="{Binding Label}"
+                            SelectedItem="{Binding SelectedReminderOption}"
+                            IsVisible="{Binding IsReminderEnabled}" />
+                </VerticalStackLayout>
+            </Border>
             <Picker Title="Associer à un contact (facultatif)"
                     ItemsSource="{Binding Contacts}"
                     ItemDisplayBinding="{Binding FullName}"
