@@ -136,6 +136,7 @@ public sealed class TemplateEditorViewModel(
         var sourcePage = Pages.First(page => page.Id == SelectedPageId);
         var created = await _formService.CreateTemplateAsync(name.Trim(), "ClientPage", cancellationToken);
         var targetPage = created.Pages.OrderBy(page => page.DisplayOrder).First();
+        var savedItems = new List<DynamicFormTemplatePageItem>();
 
         foreach (var item in PageItems)
         {
@@ -148,6 +149,7 @@ public sealed class TemplateEditorViewModel(
                     field.OptionsJson = sourceField.Model.OptionsJson;
                     await _formService.UpdateFieldAsync(field, cancellationToken);
                 }
+                savedItems.Add(new DynamicFormTemplatePageItem("Block", block.Id, null, savedItems.Count));
             }
             else if (item.Field is { } sourceStandalone)
             {
@@ -155,12 +157,17 @@ public sealed class TemplateEditorViewModel(
                     created.Template.Id, targetPage.Id, sourceStandalone.Label, sourceStandalone.FieldType, cancellationToken);
                 field.OptionsJson = sourceStandalone.Model.OptionsJson;
                 await _formService.UpdateFieldAsync(field, cancellationToken);
+                savedItems.Add(new DynamicFormTemplatePageItem("Field", null, field.Id, savedItems.Count));
             }
         }
 
         var saved = await _formService.GetTemplateAsync(created.Template.Id, cancellationToken)
             ?? throw new InvalidOperationException("Le modèle de page créé est introuvable.");
-        var pages = saved.Pages.Select(page => page with { Title = sourcePage.Title }).ToArray();
+        var pages = saved.Pages.Select(page => page with
+        {
+            Title = sourcePage.Title,
+            Items = page.Id == targetPage.Id ? savedItems.ToArray() : page.Items
+        }).ToArray();
         await _formService.UpdatePageLayoutAsync(created.Template.Id, pages, cancellationToken);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
         return await _formService.GetTemplateAsync(created.Template.Id, cancellationToken)
