@@ -402,14 +402,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             else if (_clipboardField is { } fieldSnapshot &&
                      button.BindingContext is DynamicRecordFieldItem targetField)
             {
-                var targetBlock = _viewModel.FindBlock(targetField);
-                if (targetBlock is null) return;
+                var fieldTargetBlock = _viewModel.FindBlock(targetField);
+                if (fieldTargetBlock is null) return;
 
-                if (targetBlock.IsStandaloneGroup)
+                if (fieldTargetBlock.IsStandaloneGroup)
                 {
-                    var existingIds = targetBlock.Fields.Select(item => item.Id).ToHashSet();
+                    var existingIds = fieldTargetBlock.Fields.Select(item => item.Id).ToHashSet();
                     await _viewModel.AddStandaloneFieldAsync(fieldSnapshot.Type, fieldSnapshot.Label);
-                    var pasted = targetBlock.Fields.LastOrDefault(item => !existingIds.Contains(item.Id));
+                    var pasted = fieldTargetBlock.Fields.LastOrDefault(item => !existingIds.Contains(item.Id));
                     if (pasted is not null)
                     {
                         await _viewModel.MovePageItemOnSelectedPageAsync(
@@ -419,14 +419,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 }
                 else
                 {
-                    await _viewModel.AddFieldAsync(targetBlock, fieldSnapshot.Type, fieldSnapshot.Label);
-                    var pasted = targetBlock.Fields.LastOrDefault();
+                    await _viewModel.AddFieldAsync(fieldTargetBlock, fieldSnapshot.Type, fieldSnapshot.Label);
+                    var pasted = fieldTargetBlock.Fields.LastOrDefault();
                     if (pasted is not null)
                     {
-                        var targetIndex = targetBlock.Fields.IndexOf(targetField);
-                        var pastedIndex = targetBlock.Fields.IndexOf(pasted);
+                        var targetIndex = fieldTargetBlock.Fields.IndexOf(targetField);
+                        var pastedIndex = fieldTargetBlock.Fields.IndexOf(pasted);
                         if (targetIndex >= 0 && pastedIndex >= 0 && targetIndex != pastedIndex)
-                            await _viewModel.MoveFieldAsync(targetBlock, pasted, targetIndex - pastedIndex);
+                            await _viewModel.MoveFieldAsync(fieldTargetBlock, pasted, targetIndex - pastedIndex);
                         await RestoreClipboardFieldAsync(pasted, fieldSnapshot);
                     }
                 }
