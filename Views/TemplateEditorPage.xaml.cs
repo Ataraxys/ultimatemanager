@@ -243,6 +243,31 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         if (sender is Button button) button.Text = "✓ Champ indépendant sélectionné";
     }
 
+    private async void OnAddPageFromTemplateClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            var templates = await _viewModel.GetPageTemplatesAsync();
+            if (templates.Count == 0)
+            {
+                await DisplayAlertAsync("Aucun modèle", "Enregistrez d’abord une page comme modèle pour pouvoir la réutiliser.", "OK");
+                return;
+            }
+
+            var choices = templates.Select(template => template.Template.Name).ToArray();
+            var selected = await DisplayActionSheetAsync("Choisir un modèle de page", "Annuler", null, choices);
+            var index = Array.IndexOf(choices, selected);
+            if (index < 0) return;
+
+            await _viewModel.AddPageFromTemplateAsync(templates[index].Template.Id);
+            OnCloseAddSheetClicked(this, EventArgs.Empty);
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Ajout impossible", exception.Message, "OK");
+        }
+    }
+
     private async void OnAddFieldTypeClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { CommandParameter: string rawType } || !Enum.TryParse<FieldType>(rawType, out var type)) return;
