@@ -124,9 +124,9 @@
                                 </Border.GestureRecognizers>
                                 <Border.Triggers>
                                     <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EditPage}, Path=IsBlockDragActive}" Value="True">
-                                        <Setter Property="BackgroundColor" Value="{StaticResource Secondary}" />
-                                        <Setter Property="Stroke" Value="{StaticResource Primary}" />
-                                        <Setter Property="StrokeThickness" Value="1" />
+                                        <Setter Property="BackgroundColor" Value="#DCEBFF" />
+                                        <Setter Property="Stroke" Value="#2563EB" />
+                                        <Setter Property="StrokeThickness" Value="2" />
                                     </DataTrigger>
                                 </Border.Triggers>
                             </Border>
@@ -228,9 +228,9 @@
                                                         </Border.GestureRecognizers>
                                                         <Border.Triggers>
                                                             <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EditPage}, Path=IsFieldDragActive}" Value="True">
-                                                                <Setter Property="BackgroundColor" Value="{StaticResource Secondary}" />
-                                                                <Setter Property="Stroke" Value="{StaticResource Primary}" />
-                                                                <Setter Property="StrokeThickness" Value="1" />
+                                                                <Setter Property="BackgroundColor" Value="#DCEBFF" />
+                                                                <Setter Property="Stroke" Value="#2563EB" />
+                                                                <Setter Property="StrokeThickness" Value="2" />
                                                             </DataTrigger>
                                                         </Border.Triggers>
                                                     </Border>
@@ -337,9 +337,10 @@
                                 <VerticalStackLayout IsVisible="{Binding IsFieldEndDropTarget}">
                                     <Border Padding="10,8"
                                             Margin="0,2,0,2"
-                                            Stroke="{StaticResource Gray200}"
+                                            Stroke="#2563EB"
+                                            StrokeThickness="1.5"
                                             StrokeShape="RoundRectangle 10"
-                                            BackgroundColor="{StaticResource Gray100}"
+                                            BackgroundColor="#DCEBFF"
                                             IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}">
                                         <Border.GestureRecognizers>
                                             <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" DragOver="OnTailDropTargetDragOver" DragLeave="OnTailDropTargetDragLeave" Drop="OnBlockFieldsEndDrop" />
@@ -368,9 +369,10 @@
             </VerticalStackLayout>
             <Border x:Name="PageEndDropZone" AutomationId="PageEndInsertion"
                     Padding="12,10"
-                    Stroke="{StaticResource Gray200}"
+                    Stroke="#2563EB"
+                    StrokeThickness="1.5"
                     StrokeShape="RoundRectangle 12"
-                    BackgroundColor="{StaticResource Gray100}"
+                    BackgroundColor="#DCEBFF"
                     IsVisible="{Binding Source={x:Reference EditPage}, Path=IsBlockDragActive}">
                 <Border.GestureRecognizers>
                     <DropGestureRecognizer AllowDrop="True" DragOver="OnTailDropTargetDragOver" DragLeave="OnTailDropTargetDragLeave" Drop="OnPageEndDrop" />
