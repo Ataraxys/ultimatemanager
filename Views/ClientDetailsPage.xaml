@@ -82,14 +82,28 @@
                                     </DataTrigger>
                                 </Border.Triggers>
                                 <VerticalStackLayout Spacing="8">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                                         <Entry Text="{Binding Name}"
                                                FontAttributes="Bold"
                                                IsReadOnly="True"
                                                IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}" />
                                         <Label Text="Champs indépendants" FontAttributes="Bold"
                                                IsVisible="{Binding IsStandaloneGroup}" VerticalOptions="Center" />
-                                        <Grid Grid.Column="1" WidthRequest="40" HeightRequest="40"
+                                        <Border Grid.Column="1" WidthRequest="36" HeightRequest="36"
+                                                Stroke="{StaticResource Gray200}" StrokeThickness="1"
+                                                StrokeShape="RoundRectangle 12"
+                                                BackgroundColor="{StaticResource Secondary}"
+                                                IsVisible="{Binding CanAddField}"
+                                                SemanticProperties.Description="Ajouter un champ à ce bloc">
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer Tapped="OnAddFieldPaletteClicked" />
+                                            </Border.GestureRecognizers>
+                                            <Label Text="＋" FontSize="22" FontAttributes="Bold"
+                                                   TextColor="{StaticResource Primary}"
+                                                   HorizontalTextAlignment="Center"
+                                                   VerticalTextAlignment="Center" />
+                                        </Border>
+                                        <Grid Grid.Column="2" WidthRequest="40" HeightRequest="40"
                                               BackgroundColor="Transparent"
                                               SemanticProperties.Description="{Binding LockDescription}">
                                             <Grid.GestureRecognizers>
@@ -128,6 +142,54 @@
                                             </Grid>
                                         </Grid>
                                     </Grid>
+                                    <Border IsVisible="{Binding IsFieldPaletteVisible}"
+                                            Padding="12" Margin="0,2,0,4"
+                                            Stroke="{StaticResource Gray200}" StrokeThickness="1"
+                                            StrokeShape="RoundRectangle 14"
+                                            BackgroundColor="{StaticResource Secondary}">
+                                        <VerticalStackLayout Spacing="10">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <Label Text="Ajouter un champ" FontAttributes="Bold"
+                                                       TextColor="{StaticResource Gray900}" />
+                                                <Label Grid.Column="1" Text="Choisir un type"
+                                                       FontSize="11" TextColor="{StaticResource Gray500}" />
+                                            </Grid>
+                                            <FlexLayout BindableLayout.ItemsSource="{Binding Source={x:Reference DetailsPage}, Path=BindingContext.FieldPaletteItems}"
+                                                        Wrap="Wrap" Direction="Row" AlignItems="Start"
+                                                        JustifyContent="Start">
+                                                <BindableLayout.ItemTemplate>
+                                                    <DataTemplate x:DataType="viewModels:FieldPaletteItem">
+                                                        <Border Margin="0,0,7,7" Padding="9,7"
+                                                                Stroke="{StaticResource Gray200}" StrokeThickness="1"
+                                                                StrokeShape="RoundRectangle 12"
+                                                                BackgroundColor="#FFFFFF">
+                                                            <Border.GestureRecognizers>
+                                                                <TapGestureRecognizer Tapped="OnFieldPaletteItemClicked" />
+                                                            </Border.GestureRecognizers>
+                                                            <VerticalStackLayout Spacing="5" WidthRequest="78"
+                                                                                 HorizontalOptions="Center">
+                                                                <Border WidthRequest="34" HeightRequest="34"
+                                                                        StrokeThickness="0" StrokeShape="RoundRectangle 10"
+                                                                        BackgroundColor="{StaticResource Secondary}"
+                                                                        HorizontalOptions="Center">
+                                                                    <Label Text="{Binding Icon}" FontSize="17"
+                                                                           FontAttributes="Bold"
+                                                                           TextColor="{StaticResource Primary}"
+                                                                           HorizontalTextAlignment="Center"
+                                                                           VerticalTextAlignment="Center" />
+                                                                </Border>
+                                                                <Label Text="{Binding Label}" FontSize="11"
+                                                                       TextColor="{StaticResource Gray900}"
+                                                                       HorizontalTextAlignment="Center"
+                                                                       LineBreakMode="WordWrap"
+                                                                       MaxLines="2" />
+                                                            </VerticalStackLayout>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </BindableLayout.ItemTemplate>
+                                            </FlexLayout>
+                                        </VerticalStackLayout>
+                                    </Border>
                                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
                                         <BindableLayout.ItemTemplate>
                                             <DataTemplate x:DataType="viewModels:DynamicRecordFieldItem">
