@@ -1418,6 +1418,29 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         return index >= 0 && index < parts.Length && Guid.TryParse(parts[index], out value);
     }
 
+    private void OnReorderSurfaceDragOver(object? sender, DragEventArgs e)
+    {
+        if (!IsReorderDragActive || !_viewModel.IsStructureEditing)
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            return;
+        }
+
+        UpdateDragAutoScroll(e);
+        // The scroll surface only keeps tracking the pointer; actual drops are
+        // handled exclusively by the explicit insertion zones and page/block tails.
+        e.AcceptedOperation = DataPackageOperation.Copy;
+    }
+
+    private void OnReorderSurfaceDragLeave(object? sender, DragEventArgs e) =>
+        UpdateDragAutoScroll(e);
+
+    private void OnReorderSurfaceDrop(object? sender, DropEventArgs e)
+    {
+        // Dropping on a card body or blank surface is intentionally a no-op.
+        EndReorderDrag();
+    }
+
     private void OnInsertionZoneDragOver(object? sender, DragEventArgs e)
     {
         UpdateDragAutoScroll(e);
