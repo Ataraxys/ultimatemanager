@@ -136,6 +136,7 @@
                                     <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EditPage}, Path=IsBlockDragActive}" Value="True">
                                         <Setter Property="BackgroundColor" Value="#88A7B0BE" />
                                         <Setter Property="Stroke" Value="#AAB0B8C2" />
+                                        <Setter Property="Opacity" Value="0.42" />
                                     </DataTrigger>
                                     <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EditPage}, Path=IsFieldDragActive}" Value="True">
                                         <Setter Property="BackgroundColor" Value="#88A7B0BE" />
@@ -144,7 +145,7 @@
                                 </Border.Triggers>
                             <VerticalStackLayout Spacing="8" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsBlockDragActive}">
                                 <HorizontalStackLayout Spacing="4" IsVisible="{Binding IsStandaloneGroup}" HorizontalOptions="End"
-                                                       >
+                                                       Opacity="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive, Converter={StaticResource BooleanToOpacityConverter}}">
                                     
                                     <Grid WidthRequest="44" HeightRequest="44" BackgroundColor="Transparent" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" SemanticProperties.Description="{Binding LockDescription}">
                                         <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnBlockLockIconClicked" /></Grid.GestureRecognizers>
@@ -180,6 +181,11 @@
                                 <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="2"
                                       InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}"
                                       IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}">
+                                    <Grid.Triggers>
+                                        <DataTrigger TargetType="Grid" Binding="{Binding Source={x:Reference EditPage}, Path=IsFieldDragActive}" Value="True">
+                                            <Setter Property="Opacity" Value="0.32" />
+                                        </DataTrigger>
+                                    </Grid.Triggers>
                                     
                                     <Entry Text="{Binding Name}" Placeholder="Nom du bloc" FontAttributes="Bold"
                                            InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsReadOnly="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" Unfocused="OnBlockNameUnfocused" />
