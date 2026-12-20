@@ -42,6 +42,17 @@ public partial class ClientDetailsViewModel(
 
     public IReadOnlyList<DynamicRecordBlockItem> EditableDynamicBlocks => _dynamicRecordViewModel.DisplayBlocks;
 
+    public IReadOnlyList<FieldPaletteItem> FieldPaletteItems { get; } =
+    [
+        new("Texte court", FieldType.ShortText), new("Texte long", FieldType.LongText),
+        new("Nombre", FieldType.Number), new("Date", FieldType.Date),
+        new("Téléphone", FieldType.Phone), new("Adresse", FieldType.Address),
+        new("GPS", FieldType.GeoPoint), new("E-mail", FieldType.Email),
+        new("Lien web", FieldType.Url), new("Case à cocher", FieldType.Checkbox),
+        new("Liste déroulante", FieldType.Dropdown), new("Commentaire", FieldType.Comment),
+        new("Document", FieldType.Document), new("Rendez-vous", FieldType.Meetings)
+    ];
+
     public IReadOnlyList<DynamicRecordFieldItem> EditableStandaloneFields => _dynamicRecordViewModel.StandaloneFields;
 
     public IReadOnlyList<UltimateManager.Application.Abstractions.DynamicFormTemplatePage> Pages => _dynamicRecordViewModel.Pages;
