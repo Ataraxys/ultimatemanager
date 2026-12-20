@@ -82,4 +82,15 @@ public partial class AgendaPage : ContentPage
             await DisplayAlertAsync("Agenda indisponible", exception.Message, "OK");
         }
     }
+    private async void OnOpenMeetingMapClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: Meeting meeting } || string.IsNullOrWhiteSpace(meeting.Location)) return;
+        var point = meeting.MeetingAddress?.Location;
+        var query = point is not null
+            ? $"{point.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture)},{point.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}"
+            : meeting.Location;
+        var url = $"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString(query)}";
+        try { await Launcher.Default.OpenAsync(url); }
+        catch (Exception exception) { await DisplayAlertAsync("Ouverture de Google Maps impossible", exception.Message, "OK"); }
+    }
 }
