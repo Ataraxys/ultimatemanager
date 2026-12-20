@@ -12,6 +12,7 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
     private readonly IClientService _clientService;
     private readonly IClientTemplateAssignmentService _formService;
     private readonly IAutomaticBackupService _backupService;
+    private readonly Guid? _excludedClientId;
     private readonly ObservableCollection<SelectableClient> _allClients = [];
     private readonly ObservableCollection<SelectableClient> _visibleClients = [];
     private bool _isLoading;
@@ -20,12 +21,14 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
         EntityTemplate template,
         IClientService clientService,
         IClientTemplateAssignmentService formService,
-        IAutomaticBackupService backupService)
+        IAutomaticBackupService backupService,
+        Guid? excludedClientId = null)
     {
         _template = template;
         _clientService = clientService;
         _formService = formService;
         _backupService = backupService;
+        _excludedClientId = excludedClientId;
         Title = "Choisir les contacts";
 
         var search = new SearchBar { Placeholder = "Rechercher un contact", Margin = new Thickness(16, 8) };
@@ -73,7 +76,10 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
         {
             _isLoading = true;
             foreach (var client in await _clientService.GetAllAsync())
-                _allClients.Add(new SelectableClient(client));
+            {
+                if (_excludedClientId != client.Id)
+                    _allClients.Add(new SelectableClient(client));
+            }
             Filter(string.Empty);
         }
         catch (Exception exception)
