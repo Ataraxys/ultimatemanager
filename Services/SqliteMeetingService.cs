@@ -74,6 +74,8 @@ public sealed class SqliteMeetingService : IMeetingService
         target.StartAt = source.StartAt;
         target.EndAt = source.EndAt;
         target.Title = source.Title;
+        target.ReminderEnabled = source.ReminderEnabled;
+        target.ReminderMinutesBefore = source.ReminderMinutesBefore;
         target.Location = source.Location;
         target.Notes = source.Notes;
         target.CreatedAt = source.CreatedAt;
