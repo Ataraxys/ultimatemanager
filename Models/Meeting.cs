@@ -18,6 +18,7 @@ public sealed class Meeting
     public bool IsAllDay { get; set; }
     public bool ReminderEnabled { get; set; }
     public int ReminderMinutesBefore { get; set; } = 15;
+    public AddressValue? MeetingAddress { get; set; }
     public string Location { get; set; } = string.Empty;
     public string Notes { get; set; } = string.Empty;
     public MeetingStatus Status { get; set; } = MeetingStatus.Planned;
