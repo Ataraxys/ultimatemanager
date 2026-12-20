@@ -50,6 +50,47 @@ public sealed class TemplateEditorViewModel(
 
     public bool CanSaveAsTemplate => _isContactTemplate;
 
+    public async Task<TemplateDefinition> SaveSelectedPageAsTemplateAsync(string name, CancellationToken cancellationToken = default)
+    {
+        if (SelectedPageId == Guid.Empty)
+            throw new InvalidOperationException("Aucune page n’est sélectionnée.");
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Le nom du modèle est obligatoire.", nameof(name));
+
+        var sourcePage = Pages.First(page => page.Id == SelectedPageId);
+        var created = await _formService.CreateTemplateAsync(name.Trim(), "ClientPage", cancellationToken);
+        var targetPage = created.Pages.OrderBy(page => page.DisplayOrder).First();
+
+        foreach (var item in PageItems)
+        {
+            if (item.Block is { } sourceBlock)
+            {
+                var block = await _formService.AddBlockAsync(created.Template.Id, sourceBlock.Name, cancellationToken);
+                foreach (var sourceField in sourceBlock.Fields.OrderBy(field => field.DisplayOrder))
+                {
+                    var field = await _formService.AddFieldAsync(block.Id, sourceField.Label, sourceField.FieldType, cancellationToken);
+                    field.OptionsJson = sourceField.Model.OptionsJson;
+                    await _formService.UpdateFieldAsync(field, cancellationToken);
+                }
+            }
+            else if (item.Field is { } sourceStandalone)
+            {
+                var field = await _formService.AddStandaloneFieldAsync(
+                    created.Template.Id, targetPage.Id, sourceStandalone.Label, sourceStandalone.FieldType, cancellationToken);
+                field.OptionsJson = sourceStandalone.Model.OptionsJson;
+                await _formService.UpdateFieldAsync(field, cancellationToken);
+            }
+        }
+
+        var saved = await _formService.GetTemplateAsync(created.Template.Id, cancellationToken)
+            ?? throw new InvalidOperationException("Le modèle de page créé est introuvable.");
+        var pages = saved.Pages.Select(page => page with { Title = sourcePage.Title }).ToArray();
+        await _formService.UpdatePageLayoutAsync(created.Template.Id, pages, cancellationToken);
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+        return await _formService.GetTemplateAsync(created.Template.Id, cancellationToken)
+            ?? throw new InvalidOperationException("Le modèle de page n’a pas pu être relu.");
+    }
+
     public async Task<TemplateDefinition> SaveAsTemplateAsync(
         string name,
         CancellationToken cancellationToken = default)
