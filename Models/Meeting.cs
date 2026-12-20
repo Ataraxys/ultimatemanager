@@ -27,6 +27,24 @@ public sealed class Meeting
 
     public string ContactName { get; set; } = string.Empty;
 
+    public bool HasMeetingLocation =>
+        MeetingAddress?.Location is not null ||
+        !string.IsNullOrWhiteSpace(MeetingAddress?.Address) ||
+        !string.IsNullOrWhiteSpace(Location);
+
+    public string MeetingAddressDisplay
+    {
+        get
+        {
+            var address = MeetingAddress?.Address;
+            if (string.IsNullOrWhiteSpace(address)) address = Location;
+            var point = MeetingAddress?.Location;
+            if (point is null) return address ?? string.Empty;
+            var coordinates = $"GPS : {point.Latitude.ToString("F6", CultureInfo.InvariantCulture)}, {point.Longitude.ToString("F6", CultureInfo.InvariantCulture)}";
+            return string.IsNullOrWhiteSpace(address) ? coordinates : $"{address} · {coordinates}";
+        }
+    }
+
     public string DateDisplay => IsAllDay
         ? StartAt.ToString("dddd d MMMM yyyy", CultureInfo.CurrentCulture)
         : StartAt.ToString("dddd d MMMM yyyy · HH:mm", CultureInfo.CurrentCulture);
