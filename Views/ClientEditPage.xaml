@@ -145,7 +145,12 @@
                                 </Border.Triggers>
                             <VerticalStackLayout Spacing="8" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsBlockDragActive}">
                                 <HorizontalStackLayout Spacing="4" IsVisible="{Binding IsStandaloneGroup}" HorizontalOptions="End"
-                                                       Opacity="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive, Converter={StaticResource BooleanToOpacityConverter}}">
+                                                       >
+                                    <HorizontalStackLayout.Triggers>
+                                        <DataTrigger TargetType="HorizontalStackLayout" Binding="{Binding Source={x:Reference EditPage}, Path=IsFieldDragActive}" Value="True">
+                                            <Setter Property="Opacity" Value="0.32" />
+                                        </DataTrigger>
+                                    </HorizontalStackLayout.Triggers>
                                     
                                     <Grid WidthRequest="44" HeightRequest="44" BackgroundColor="Transparent" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" SemanticProperties.Description="{Binding LockDescription}">
                                         <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnBlockLockIconClicked" /></Grid.GestureRecognizers>
