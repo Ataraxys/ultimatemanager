@@ -142,6 +142,11 @@
                                         <Setter Property="BackgroundColor" Value="#88A7B0BE" />
                                         <Setter Property="Stroke" Value="#AAB0B8C2" />
                                     </DataTrigger>
+                                    <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EditPage}, Path=IsCopyModeActive}" Value="True">
+                                        <Setter Property="BackgroundColor" Value="#E5E7EB" />
+                                        <Setter Property="Stroke" Value="#9CA3AF" />
+                                        <Setter Property="Opacity" Value="0.62" />
+                                    </DataTrigger>
                                 </Border.Triggers>
                             <VerticalStackLayout Spacing="8" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsBlockDragActive}">
                                 <HorizontalStackLayout Spacing="4" IsVisible="{Binding IsStandaloneGroup}" HorizontalOptions="End"
@@ -391,14 +396,19 @@
                     StrokeThickness="1.5"
                     StrokeShape="RoundRectangle 12"
                     BackgroundColor="#DCEBFF"
-                    IsVisible="{Binding Source={x:Reference EditPage}, Path=IsBlockDragActive}">
+                    IsVisible="{Binding Source={x:Reference EditPage}, Path=IsBlockDragActive}" >
                 <Border.GestureRecognizers>
                     <DropGestureRecognizer AllowDrop="True" DragOver="OnTailDropTargetDragOver" DragLeave="OnTailDropTargetDragLeave" Drop="OnPageEndDrop" />
                 </Border.GestureRecognizers>
-                <Label Text="Déposer en fin de page"
-                       HorizontalTextAlignment="Center"
-                       FontAttributes="Bold"
-                       TextColor="{StaticResource Gray500}" />
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Déposer en fin de page"
+                           HorizontalTextAlignment="Center"
+                           FontAttributes="Bold"
+                           TextColor="{StaticResource Gray500}" />
+                    <Button Text="Coller sur cette page" Clicked="OnPasteAtPageEndClicked"
+                            IsVisible="{Binding Source={x:Reference EditPage}, Path=IsCopyModeActive}"
+                            HorizontalOptions="Center" Padding="16,7" />
+                </VerticalStackLayout>
             </Border>
             
             <Label Text="{Binding ValidationError}" TextColor="#C62828" IsVisible="{Binding ValidationError, Converter={StaticResource StringNotEmptyConverter}}" />
