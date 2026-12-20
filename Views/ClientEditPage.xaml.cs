@@ -19,6 +19,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private bool _isBlockDragActive;
     private bool _isFieldDragActive;
     private Guid _draggedFieldParentBlockId;
+    private IDispatcherTimer? _dragAutoScrollTimer;
+    private int _dragAutoScrollDirection;
+    private bool _isAutoScrolling;
     private Thickness? _activeDropTargetOriginalMargin;
 
     public bool IsReorderDragActive
@@ -1293,6 +1296,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnInsertionZoneDragOver(object? sender, DragEventArgs e)
     {
+        UpdateDragAutoScroll(e);
         if (!_viewModel.IsStructureEditing)
         {
             e.AcceptedOperation = DataPackageOperation.None;
@@ -1339,6 +1343,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnInsertionZoneDragLeave(object? sender, DragEventArgs e)
     {
+        UpdateDragAutoScroll(e);
         if (GetDropTargetElement(sender) is Border zone)
         {
             zone.StrokeThickness = 0;
@@ -1349,6 +1354,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnDropTargetDragOver(object? sender, DragEventArgs e)
     {
+        UpdateDragAutoScroll(e);
         if (!_viewModel.IsStructureEditing)
         {
             e.AcceptedOperation = DataPackageOperation.None;
@@ -1389,11 +1395,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         SetDropTargetVisual(sender, true, ResolveDropInsertAfter(sender, e));
     }
 
-    private void OnDropTargetDragLeave(object? sender, DragEventArgs e) =>
+    private void OnDropTargetDragLeave(object? sender, DragEventArgs e)
+    {
         SetDropTargetVisual(sender, false, false);
+        UpdateDragAutoScroll(e);
+    }
 
     private void OnTailDropTargetDragOver(object? sender, DragEventArgs e)
     {
+        UpdateDragAutoScroll(e);
         if (!_viewModel.IsStructureEditing)
         {
             e.AcceptedOperation = DataPackageOperation.None;
@@ -1415,8 +1425,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         SetTailDropZoneVisual(sender, true);
     }
 
-    private void OnTailDropTargetDragLeave(object? sender, DragEventArgs e) =>
+    private void OnTailDropTargetDragLeave(object? sender, DragEventArgs e)
+    {
         SetTailDropZoneVisual(sender, false);
+        UpdateDragAutoScroll(e);
+    }
 
     private void SetTailDropZoneVisual(object? sender, bool isTarget)
     {
@@ -1590,6 +1603,84 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             _ => null
         };
 
+    private void UpdateDragAutoScroll(DragEventArgs e)
+    {
+        if (!IsReorderDragActive)
+        {
+            StopDragAutoScroll();
+            return;
+        }
+
+        var position = e.GetPosition(ClientEditScrollView);
+        if (position is null)
+            return;
+
+        const double edgeThreshold = 76;
+        var direction = position.Value.Y < edgeThreshold
+            ? -1
+            : position.Value.Y > ClientEditScrollView.Height - edgeThreshold
+                ? 1
+                : 0;
+
+        _dragAutoScrollDirection = direction;
+        if (direction == 0)
+        {
+            StopDragAutoScroll();
+            return;
+        }
+
+        if (_dragAutoScrollTimer is not null)
+            return;
+
+        _dragAutoScrollTimer = Dispatcher.CreateTimer();
+        _dragAutoScrollTimer.Interval = TimeSpan.FromMilliseconds(45);
+        _dragAutoScrollTimer.Tick += OnDragAutoScrollTick;
+        _dragAutoScrollTimer.Start();
+    }
+
+    private async void OnDragAutoScrollTick(object? sender, EventArgs e)
+    {
+        if (_dragAutoScrollDirection == 0 || !IsReorderDragActive ||
+            _isAutoScrolling || ClientEditScrollView.Height <= 0)
+        {
+            if (_dragAutoScrollDirection == 0 || !IsReorderDragActive)
+                StopDragAutoScroll();
+            return;
+        }
+
+        var maxScroll = Math.Max(0, ClientEditScrollView.ContentSize.Height - ClientEditScrollView.Height);
+        var targetY = Math.Clamp(
+            ClientEditScrollView.ScrollY + (_dragAutoScrollDirection * 16),
+            0,
+            maxScroll);
+        if (Math.Abs(targetY - ClientEditScrollView.ScrollY) < 0.5)
+        {
+            StopDragAutoScroll();
+            return;
+        }
+
+        _isAutoScrolling = true;
+        try
+        {
+            await ClientEditScrollView.ScrollToAsync(0, targetY, false);
+        }
+        finally
+        {
+            _isAutoScrolling = false;
+        }
+    }
+
+    private void StopDragAutoScroll()
+    {
+        _dragAutoScrollDirection = 0;
+        if (_dragAutoScrollTimer is null)
+            return;
+
+        _dragAutoScrollTimer.Stop();
+        _dragAutoScrollTimer.Tick -= OnDragAutoScrollTick;
+        _dragAutoScrollTimer = null;
+    }
+
     private void BeginReorderDrag(string? dragKind = null)
     {
         IsReorderDragActive = true;
@@ -1602,6 +1693,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void EndReorderDrag()
     {
+        StopDragAutoScroll();
         ResetDropTargetVisual();
         ResetTailDropZoneVisual();
         foreach (var item in _viewModel.EditableDynamicBlocks)
