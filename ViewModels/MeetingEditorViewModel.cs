@@ -178,9 +178,16 @@ public partial class MeetingEditorViewModel(
             }, cancellationToken);
             _meetingId = meeting.Id;
             IsExistingMeeting = true;
-            var reminderScheduled = await _reminderService.ScheduleAsync(meeting, cancellationToken);
-            if (!reminderScheduled)
-                ErrorMessage = "Le rendez-vous est enregistré, mais les notifications sont désactivées sur cet appareil.";
+            try
+            {
+                var reminderScheduled = await _reminderService.ScheduleAsync(meeting, cancellationToken);
+                if (!reminderScheduled)
+                    ErrorMessage = "Le rendez-vous est enregistré, mais les notifications sont désactivées sur cet appareil.";
+            }
+            catch (Exception reminderException)
+            {
+                ErrorMessage = $"Le rendez-vous est enregistré, mais le rappel n’a pas pu être programmé : {reminderException.Message}";
+            }
             try
             {
                 await _backupService.SaveAfterChangeAsync(cancellationToken);
