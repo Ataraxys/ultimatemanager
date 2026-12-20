@@ -60,6 +60,8 @@ public partial class MeetingEditorViewModel(
     [ObservableProperty] private MeetingReminderOption? selectedReminderOption;
     [ObservableProperty] private string location = string.Empty;
     [ObservableProperty] private AddressValue? meetingAddress;
+    [ObservableProperty] private string latitude = string.Empty;
+    [ObservableProperty] private string longitude = string.Empty;
     partial void OnLocationChanged(string value)
     {
         if (MeetingAddress is not null && !string.Equals(MeetingAddress.Address, value, StringComparison.Ordinal))
@@ -151,6 +153,8 @@ public partial class MeetingEditorViewModel(
                 ?? ReminderOptions.First(option => option.Minutes == 15);
             MeetingAddress = meeting.MeetingAddress ?? (string.IsNullOrWhiteSpace(meeting.Location) ? null : new AddressValue { Address = meeting.Location });
             Location = MeetingAddress?.Address ?? meeting.Location;
+            Latitude = MeetingAddress?.Location?.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+            Longitude = MeetingAddress?.Location?.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
             Notes = meeting.Notes;
             Status = meeting.Status;
             SelectedContact = meeting.ContactId is Guid selectedId
@@ -268,6 +272,8 @@ public partial class MeetingEditorViewModel(
             Address = result.Address,
             Location = new GeoPointValue { Latitude = result.Latitude, Longitude = result.Longitude }
         };
+        Latitude = result.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Longitude = result.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
     public Task<IReadOnlyList<Meeting>> GetConflictsAsync(CancellationToken cancellationToken = default)
