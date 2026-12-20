@@ -1723,8 +1723,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private static object? GetDropTargetBindingContext(object? sender) =>
         sender switch
         {
-            BindableObject bindable => bindable.BindingContext,
             GestureRecognizer { Parent: BindableObject parent } => parent.BindingContext,
+            BindableObject bindable => bindable.BindingContext,
             _ => null
         };
 
