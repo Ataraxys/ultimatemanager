@@ -388,10 +388,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
                 if (targetBlock.IsStandaloneGroup)
                 {
-                    await _viewModel.AddStandaloneFieldAfterAsync(
-                        fieldSnapshot.Type, fieldSnapshot.Label, "Field", targetField.Id, placeAfter: false);
-                    var pasted = targetBlock.Fields.LastOrDefault();
-                    if (pasted is not null) await RestoreClipboardFieldAsync(pasted, fieldSnapshot);
+                    var existingIds = targetBlock.Fields.Select(item => item.Id).ToHashSet();
+                    await _viewModel.AddStandaloneFieldAsync(fieldSnapshot.Type, fieldSnapshot.Label);
+                    var pasted = targetBlock.Fields.LastOrDefault(item => !existingIds.Contains(item.Id));
+                    if (pasted is not null)
+                    {
+                        await _viewModel.MovePageItemOnSelectedPageAsync(
+                            "Field", pasted.Id, "Field", targetField.Id);
+                        await RestoreClipboardFieldAsync(pasted, fieldSnapshot);
+                    }
                 }
                 else
                 {
