@@ -825,8 +825,22 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         try
         {
-            await _viewModel.SaveCurrentStructureAsTemplateAsync(name.Trim());
-            await DisplayAlertAsync("Modèle sauvegardé", "Il est maintenant disponible lors de la création d’un autre contact.", "OK");
+            var savedTemplate = await _viewModel.SaveCurrentStructureAsTemplateAsync(name.Trim());
+            var propagate = await DisplayAlertAsync(
+                "Modèle sauvegardé",
+                "Le modèle est disponible. Voulez-vous maintenant l’appliquer à plusieurs autres contacts ?",
+                "Choisir les contacts",
+                "Plus tard");
+            if (propagate)
+            {
+                var selectionPage = new TemplateClientSelectionPage(
+                    savedTemplate.Template,
+                    App.Services.GetRequiredService<Services.IClientService>(),
+                    App.Services.GetRequiredService<Services.IClientTemplateAssignmentService>(),
+                    App.Services.GetRequiredService<Services.IAutomaticBackupService>(),
+                    _viewModel.ClientId);
+                await Navigation.PushModalAsync(new NavigationPage(selectionPage));
+            }
         }
         catch (Exception exception)
         {
