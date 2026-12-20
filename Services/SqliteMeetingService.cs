@@ -53,7 +53,7 @@ public sealed class SqliteMeetingService : IMeetingService
         Id = meeting.Id, WorkspaceId = meeting.WorkspaceId, ContactId = meeting.ContactId,
         StartAt = meeting.StartAt, EndAt = meeting.EndAt, Title = meeting.Title,
         IsAllDay = meeting.IsAllDay, ReminderEnabled = meeting.ReminderEnabled,
-        ReminderMinutesBefore = meeting.ReminderMinutesBefore, Location = meeting.Location, Notes = meeting.Notes,
+        ReminderMinutesBefore = meeting.ReminderMinutesBefore, MeetingAddress = meeting.MeetingAddress, Location = meeting.Location, Notes = meeting.Notes,
         Status = meeting.Status, CreatedAt = meeting.CreatedAt, UpdatedAt = meeting.UpdatedAt
     };
 
@@ -62,7 +62,7 @@ public sealed class SqliteMeetingService : IMeetingService
         Id = meeting.Id, WorkspaceId = meeting.WorkspaceId, ContactId = meeting.ContactId,
         StartAt = meeting.StartAt, EndAt = meeting.EndAt, Title = meeting.Title,
         IsAllDay = meeting.IsAllDay, ReminderEnabled = meeting.ReminderEnabled,
-        ReminderMinutesBefore = meeting.ReminderMinutesBefore, Location = meeting.Location, Notes = meeting.Notes,
+        ReminderMinutesBefore = meeting.ReminderMinutesBefore, MeetingAddress = meeting.MeetingAddress, Location = meeting.Location, Notes = meeting.Notes,
         Status = meeting.Status, CreatedAt = meeting.CreatedAt, UpdatedAt = meeting.UpdatedAt
     };
 
