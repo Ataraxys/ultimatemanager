@@ -103,18 +103,18 @@
                                 BackgroundColor="{DynamicResource Surface}"
                                 Stroke="{DynamicResource Border}"
                                 StrokeShape="RoundRectangle 14">
-                            <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="4">
+                            <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="4">
                                 <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="15" />
                                 <Label Grid.Column="1" Text="{Binding TimeDisplay}" FontAttributes="Bold"
                                        TextColor="{DynamicResource Accent}" />
                                 <Label Grid.Row="1" Text="{Binding ContactDisplay}" FontSize="12"
                                        TextColor="{DynamicResource TextSecondary}" />
-                                <Label Grid.Row="2" Text="{Binding Location}" FontSize="11"
+                                <Label Grid.Row="2" Grid.ColumnSpan="3" Text="{Binding MeetingAddressDisplay}" FontSize="11"
                                        TextColor="{DynamicResource TextSecondary}" />
-                                <Button Grid.Column="1" Grid.Row="2" Text="Maps" Clicked="OnOpenMeetingMapClicked"
+                                <Button Grid.Column="1" Grid.Row="3" Text="Maps" Clicked="OnOpenMeetingMapClicked"
                                         Padding="10,3" Style="{StaticResource QuietButton}"
-                                        IsVisible="{Binding Location, Converter={StaticResource StringNotEmptyConverter}}" />
-                                <Button Grid.Column="2" Grid.Row="2" Text="Ouvrir" Clicked="OnMeetingClicked"
+                                        IsVisible="{Binding HasMeetingLocation}" />
+                                <Button Grid.Column="2" Grid.Row="3" Text="Ouvrir" Clicked="OnMeetingClicked"
                                         Padding="10,3" Style="{StaticResource QuietButton}" />
                             </Grid>
                         </Border>
