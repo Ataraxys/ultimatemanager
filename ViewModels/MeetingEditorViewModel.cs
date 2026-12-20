@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Text.Json;
+using UltimateManager.Models.DynamicForms;
 using CommunityToolkit.Mvvm.ComponentModel;
 using UltimateManager.Models;
 using UltimateManager.Services;
@@ -6,21 +8,33 @@ using UltimateManager.Services;
 namespace UltimateManager.ViewModels;
 
 public sealed record MeetingReminderOption(int Minutes, string Label);
+public sealed record MeetingAddressOption(string Label, string Address, bool IsCustom = false);
 
 public partial class MeetingEditorViewModel(
     IMeetingService meetingService,
     IClientService clientService,
     IAutomaticBackupService backupService,
-    IMeetingReminderService reminderService) : ObservableObject
+    IMeetingReminderService reminderService,
+    IDynamicFormQueryService dynamicFormQueryService) : ObservableObject
 {
     private readonly IMeetingService _meetingService = meetingService;
     private readonly IClientService _clientService = clientService;
     private readonly IAutomaticBackupService _backupService = backupService;
     private readonly IMeetingReminderService _reminderService = reminderService;
+    private readonly IDynamicFormQueryService _dynamicFormQueryService = dynamicFormQueryService;
+    private bool _isLoading;
     private Guid _meetingId;
     private DateTime _createdAt;
 
     public ObservableCollection<Client> Contacts { get; } = [];
+    public ObservableCollection<MeetingAddressOption> AddressOptions { get; } = [];
+    public bool HasContactAddresses => AddressOptions.Any(option => !option.IsCustom);
+    [ObservableProperty] private MeetingAddressOption? selectedAddressOption;
+    partial void OnSelectedAddressOptionChanged(MeetingAddressOption? value)
+    {
+        if (value is not null)
+            Location = value.IsCustom ? string.Empty : value.Address;
+    }
     public IReadOnlyList<string> StatusOptions { get; } = ["Prévu", "Terminé", "Annulé"];
     public IReadOnlyList<MeetingReminderOption> ReminderOptions { get; } =
     [
@@ -49,7 +63,12 @@ public partial class MeetingEditorViewModel(
             ReminderMinutesBefore = value.Minutes;
     }
     public int ReminderMinutesBefore { get; private set; } = 15;
-    partial void OnSelectedContactChanged(Client? value) => OnPropertyChanged(nameof(HasSelectedContact));
+    partial void OnSelectedContactChanged(Client? value)
+    {
+        OnPropertyChanged(nameof(HasSelectedContact));
+        if (!_isLoading)
+            _ = LoadContactAddressesAsync(value, prefillLocation: true);
+    }
     [ObservableProperty] private string statusLabel = "Prévu";
 
     public MeetingStatus Status
@@ -74,6 +93,7 @@ public partial class MeetingEditorViewModel(
     public async Task LoadAsync(Guid? meetingId = null, Guid? contactId = null, CancellationToken cancellationToken = default)
     {
         IsBusy = true;
+        _isLoading = true;
         ErrorMessage = string.Empty;
         try
         {
@@ -124,8 +144,102 @@ public partial class MeetingEditorViewModel(
         }
         finally
         {
+            _isLoading = false;
             IsBusy = false;
         }
+
+        await LoadContactAddressesAsync(SelectedContact,
+            prefillLocation: !IsExistingMeeting || string.IsNullOrWhiteSpace(Location),
+            preserveCurrentLocation: IsExistingMeeting && !string.IsNullOrWhiteSpace(Location));
+    }
+
+    private async Task LoadContactAddressesAsync(
+        Client? contact,
+        bool prefillLocation,
+        bool preserveCurrentLocation = false)
+    {
+        AddressOptions.Clear();
+        if (contact is not null)
+        {
+            try
+            {
+                var record = await _dynamicFormQueryService.GetRecordForExternalEntityAsync(contact.Id);
+                if (record is not null)
+                {
+                    var template = await _dynamicFormQueryService.GetTemplateAsync(record.Record.TemplateId);
+                    if (template is not null)
+                    {
+                        var definitions = template.Blocks.SelectMany(block => block.Fields)
+                            .Concat(template.StandaloneFields)
+                            .Where(field => string.Equals(field.FieldType.ToString(), "Address", StringComparison.Ordinal))
+                            .ToDictionary(field => field.Id);
+
+                        var values = record.Blocks.SelectMany(block => block.Values)
+                            .Concat(record.StandaloneFields.Where(field => field.Value is not null).Select(field => field.Value!));
+                        foreach (var value in values)
+                        {
+                            if (!definitions.TryGetValue(value.FieldDefinitionId, out var definition))
+                                continue;
+                            var address = ReadAddress(value.ValueJson);
+                            if (!string.IsNullOrWhiteSpace(address))
+                                AddAddressOption($"{definition.Label} — {address}", address);
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                // A missing dynamic record must not prevent appointment creation.
+            }
+
+            if (!string.IsNullOrWhiteSpace(contact.Address))
+                AddAddressOption($"Adresse principale — {contact.Address.Trim()}", contact.Address.Trim());
+        }
+
+        AddressOptions.Add(new MeetingAddressOption("Saisir une autre adresse…", string.Empty, true));
+        OnPropertyChanged(nameof(HasContactAddresses));
+        var existing = preserveCurrentLocation
+            ? AddressOptions.FirstOrDefault(option => !option.IsCustom &&
+                string.Equals(option.Address, Location.Trim(), StringComparison.OrdinalIgnoreCase))
+            : null;
+        if (existing is not null)
+            SelectedAddressOption = existing;
+        else if (prefillLocation && AddressOptions.FirstOrDefault(option => !option.IsCustom) is { } first)
+            SelectedAddressOption = first;
+        else
+            SelectedAddressOption = AddressOptions.LastOrDefault();
+        if (preserveCurrentLocation)
+            Location = Location.Trim();
+    }
+
+    private void AddAddressOption(string label, string address)
+    {
+        if (AddressOptions.Any(option => string.Equals(option.Address, address, StringComparison.OrdinalIgnoreCase)))
+            return;
+        AddressOptions.Add(new MeetingAddressOption(label, address));
+    }
+
+    private static string ReadAddress(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return string.Empty;
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                return string.Empty;
+            foreach (var property in document.RootElement.EnumerateObject())
+            {
+                if (string.Equals(property.Name, "Address", StringComparison.OrdinalIgnoreCase) &&
+                    property.Value.ValueKind == JsonValueKind.String)
+                    return property.Value.GetString()?.Trim() ?? string.Empty;
+            }
+        }
+        catch (JsonException)
+        {
+            return string.Empty;
+        }
+        return string.Empty;
     }
 
     public Task<IReadOnlyList<Meeting>> GetConflictsAsync(CancellationToken cancellationToken = default)
