@@ -1,3 +1,4 @@
+using System.Text.Json;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Domain.Entities;
 using UltimateManager.Domain.Enums;
@@ -149,12 +150,21 @@ public sealed class SqliteMeetingRepository : IMeetingRepository
         }, cancellationToken);
     }
 
+    private static AddressValue? ReadAddress(string? storedValue)
+    {
+        if (string.IsNullOrWhiteSpace(storedValue)) return null;
+        if (!storedValue.TrimStart().StartsWith("{", StringComparison.Ordinal))
+            return new AddressValue { Address = storedValue };
+        try { return JsonSerializer.Deserialize<AddressValue>(storedValue, new JsonSerializerOptions(JsonSerializerDefaults.Web)); }
+        catch (JsonException) { return new AddressValue { Address = storedValue }; }
+    }
+
     private static Meeting Map(MeetingRow row) => new()
     {
         Id = row.Id, WorkspaceId = row.WorkspaceId, ContactId = row.ContactId,
         StartAt = row.StartAt, EndAt = row.EndAt, Title = row.Title, IsAllDay = row.IsAllDay, ReminderEnabled = row.ReminderEnabled,
         ReminderMinutesBefore = row.ReminderMinutesBefore,
-        Location = row.Location, Notes = row.Notes, Status = row.Status,
+        MeetingAddress = ReadAddress(row.Location), Location = ReadAddress(row.Location)?.Address ?? row.Location, Notes = row.Notes, Status = row.Status,
         CreatedAt = row.CreatedAt, UpdatedAt = row.UpdatedAt
     };
 
@@ -163,7 +173,7 @@ public sealed class SqliteMeetingRepository : IMeetingRepository
         Id = meeting.Id, WorkspaceId = meeting.WorkspaceId, ContactId = meeting.ContactId,
         StartAt = meeting.StartAt, EndAt = meeting.EndAt, Title = meeting.Title, IsAllDay = meeting.IsAllDay, ReminderEnabled = meeting.ReminderEnabled,
         ReminderMinutesBefore = meeting.ReminderMinutesBefore,
-        Location = meeting.Location, Notes = meeting.Notes, Status = meeting.Status,
+        Location = meeting.MeetingAddress is null ? meeting.Location : JsonSerializer.Serialize(meeting.MeetingAddress, new JsonSerializerOptions(JsonSerializerDefaults.Web)), Notes = meeting.Notes, Status = meeting.Status,
         CreatedAt = meeting.CreatedAt, UpdatedAt = meeting.UpdatedAt
     };
 }
