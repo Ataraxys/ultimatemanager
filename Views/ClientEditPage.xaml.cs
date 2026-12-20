@@ -31,7 +31,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     public bool IsCopyModeActive
     {
         get => _isCopyModeActive;
-        private set { if (_isCopyModeActive == value) return; _isCopyModeActive = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsPageEndDropZoneVisible)); }
+        private set
+        {
+            if (_isCopyModeActive == value) return;
+            _isCopyModeActive = value;
+            SetCopyInsertionTargets(value);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsPageEndDropZoneVisible));
+        }
     }
 
     public bool IsPageEndDropZoneVisible => IsBlockDragActive || IsCopyModeActive;
@@ -278,6 +285,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (title is null) return;
         try { await _viewModel.AddPageAsync(title); }
         catch (Exception exception) { await DisplayAlertAsync("Ajout impossible", exception.Message, "OK"); }
+    }
+
+
+    private void SetCopyInsertionTargets(bool active)
+    {
+        foreach (var block in _viewModel.EditableDynamicBlocks)
+        {
+            block.IsReorderTarget = active && _clipboardBlock is not null && !block.IsStandaloneGroup;
+            block.IsFieldEndDropTarget = false;
+            foreach (var field in block.Fields)
+                field.IsReorderTarget = active && _clipboardField is not null;
+        }
     }
 
     private static ClipboardFieldSnapshot CaptureField(DynamicRecordFieldItem field) =>
