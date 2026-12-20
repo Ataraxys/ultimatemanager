@@ -18,6 +18,55 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         BindingContext = _viewModel;
     }
 
+    private void OnAddFieldPaletteClicked(object? sender, EventArgs e)
+    {
+        if (sender is not BindableObject { BindingContext: DynamicRecordBlockItem block } || !block.CanAddField)
+            return;
+
+        foreach (var item in _viewModel.EditableDynamicBlocks)
+            item.IsFieldPaletteVisible = ReferenceEquals(item, block) && !block.IsFieldPaletteVisible;
+    }
+
+    private async void OnFieldPaletteItemClicked(object? sender, EventArgs e)
+    {
+        if (sender is not BindableObject { BindingContext: FieldPaletteItem item })
+            return;
+
+        DynamicRecordBlockItem? block = null;
+        for (var element = (sender as Element)?.Parent; element is not null; element = element.Parent)
+        {
+            if (element is BindableObject { BindingContext: DynamicRecordBlockItem parentBlock })
+            {
+                block = parentBlock;
+                break;
+            }
+        }
+
+        if (block is null || !block.CanAddField)
+            return;
+
+        var label = await DisplayPromptAsync(
+            "Nouveau champ",
+            "Nom du champ",
+            "Ajouter",
+            "Annuler",
+            item.Label,
+            maxLength: 80);
+
+        if (string.IsNullOrWhiteSpace(label))
+            return;
+
+        try
+        {
+            await _viewModel.AddFieldToBlockAsync(block, item.Type, label.Trim());
+            block.IsFieldPaletteVisible = false;
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Ajout impossible", exception.Message, "OK");
+        }
+    }
+
     private async void OnToggleBlockLockClicked(object? sender, EventArgs e)
     {
         // The lock is rendered as a Grid with a TapGestureRecognizer (not a Button).
