@@ -56,6 +56,11 @@
                     StrokeShape="RoundRectangle 12"
                     IsVisible="{Binding SelectedTemplatePreview, Converter={StaticResource StringNotEmptyConverter}}">
                 <VerticalStackLayout Spacing="4" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}">
+                                                        <VerticalStackLayout.Triggers>
+                                                            <DataTrigger TargetType="VerticalStackLayout" Binding="{Binding Source={x:Reference EditPage}, Path=IsFieldDragActive}" Value="True">
+                                                                <Setter Property="Opacity" Value="0.32" />
+                                                            </DataTrigger>
+                                                        </VerticalStackLayout.Triggers>
                     <Label Text="Aperçu" FontAttributes="Bold" />
                     <Label Text="{Binding SelectedTemplatePreview}" TextColor="{StaticResource Gray500}" />
                 </VerticalStackLayout>
@@ -126,6 +131,11 @@
                                 </Border.Triggers>
                             </Border>
                             <Border Padding="14" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 16">
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EditPage}, Path=IsBlockDragActive}" Value="True">
+                                        <Setter Property="Opacity" Value="0.38" />
+                                    </DataTrigger>
+                                </Border.Triggers>
                             <VerticalStackLayout Spacing="8">
                                 <HorizontalStackLayout Spacing="4" IsVisible="{Binding IsStandaloneGroup}" HorizontalOptions="End"
                                                        >
