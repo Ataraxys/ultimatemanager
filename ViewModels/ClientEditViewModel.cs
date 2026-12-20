@@ -1217,4 +1217,24 @@ public partial class ClientEditViewModel(
     }
 }
 
-public sealed record FieldPaletteItem(string Label, FieldType Type);
+public sealed record FieldPaletteItem(string Label, FieldType Type)
+{
+    public string Icon => Type switch
+    {
+        FieldType.ShortText => "Aa",
+        FieldType.LongText => "≡",
+        FieldType.Number => "123",
+        FieldType.Date => "▦",
+        FieldType.Phone => "☎",
+        FieldType.Address => "⌖",
+        FieldType.GeoPoint => "◎",
+        FieldType.Email => "@",
+        FieldType.Url => "↗",
+        FieldType.Checkbox => "☑",
+        FieldType.Dropdown => "☷",
+        FieldType.Comment => "❝",
+        FieldType.Document => "▤",
+        FieldType.Meetings => "◷",
+        _ => "＋"
+    };
+}
