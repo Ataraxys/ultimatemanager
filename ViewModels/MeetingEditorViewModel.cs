@@ -227,8 +227,10 @@ public partial class MeetingEditorViewModel(
             SelectedAddressOption = AddressOptions.LastOrDefault();
         if (preserveCurrentLocation)
         {
+            // Loading contact address choices must never replace the appointment's
+            // persisted GPS point with a text-only copy of the contact address.
             Location = currentLocation.Trim();
-            if (existing is null) MeetingAddress = currentAddress;
+            MeetingAddress = currentAddress;
         }
     }
 
