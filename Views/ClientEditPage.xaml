@@ -136,7 +136,7 @@
                                         <Setter Property="Opacity" Value="0.38" />
                                     </DataTrigger>
                                 </Border.Triggers>
-                            <VerticalStackLayout Spacing="8">
+                            <VerticalStackLayout Spacing="8" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsBlockDragActive}">
                                 <HorizontalStackLayout Spacing="4" IsVisible="{Binding IsStandaloneGroup}" HorizontalOptions="End"
                                                        >
                                     
@@ -172,6 +172,7 @@
                                     </Grid>
                                 </HorizontalStackLayout>
                                 <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="2"
+                                      InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}"
                                       IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}">
                                     
                                     <Entry Text="{Binding Name}" Placeholder="Nom du bloc" FontAttributes="Bold"
