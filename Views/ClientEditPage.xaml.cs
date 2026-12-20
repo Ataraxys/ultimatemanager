@@ -1613,7 +1613,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         var position = e.GetPosition(ClientEditScrollView);
         if (position is null)
+        {
+            StopDragAutoScroll();
             return;
+        }
 
         const double edgeThreshold = 76;
         var direction = position.Value.Y < edgeThreshold
