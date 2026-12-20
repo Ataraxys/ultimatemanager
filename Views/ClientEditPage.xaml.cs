@@ -287,7 +287,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnBlockLockIconClicked(object? sender, EventArgs e)
     {
-        if (sender is not BindableObject { BindingContext: DynamicRecordBlockItem block })
+        if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem block)
             return;
 
         try
@@ -1104,7 +1104,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
         BeginReorderDrag("field");
-        if (sender is not BindableObject { BindingContext: DynamicRecordFieldItem field })
+        if (GetDropTargetBindingContext(sender) is not DynamicRecordFieldItem field)
         {
             EndReorderDrag();
             e.Cancel = true;
@@ -1155,7 +1155,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void OnStandaloneFieldDragStarting(object? sender, DragStartingEventArgs e)
     {
         if (!_viewModel.IsStructureEditing ||
-            sender is not BindableObject { BindingContext: DynamicRecordBlockItem { IsStandaloneGroup: true, Fields.Count: > 0 } item })
+            GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem { IsStandaloneGroup: true, Fields.Count: > 0 } item)
         {
             e.Cancel = true;
             return;
@@ -1614,6 +1614,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         sender switch
         {
             BindableObject bindable => bindable.BindingContext,
+            GestureRecognizer { Parent: BindableObject parent } => parent.BindingContext,
             _ => null
         };
 
@@ -1632,7 +1633,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        const double edgeThreshold = 76;
+        const double edgeThreshold = 112;
         var direction = position.Value.Y < edgeThreshold
             ? -1
             : position.Value.Y > ClientEditScrollView.Height - edgeThreshold
@@ -1650,7 +1651,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
 
         _dragAutoScrollTimer = Dispatcher.CreateTimer();
-        _dragAutoScrollTimer.Interval = TimeSpan.FromMilliseconds(45);
+        _dragAutoScrollTimer.Interval = TimeSpan.FromMilliseconds(30);
         _dragAutoScrollTimer.Tick += OnDragAutoScrollTick;
         _dragAutoScrollTimer.Start();
     }
@@ -1667,7 +1668,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         var maxScroll = Math.Max(0, ClientEditScrollView.ContentSize.Height - ClientEditScrollView.Height);
         var targetY = Math.Clamp(
-            ClientEditScrollView.ScrollY + (_dragAutoScrollDirection * 16),
+            ClientEditScrollView.ScrollY + (_dragAutoScrollDirection * 24),
             0,
             maxScroll);
         if (Math.Abs(targetY - ClientEditScrollView.ScrollY) < 0.5)
