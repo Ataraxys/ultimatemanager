@@ -5,29 +5,50 @@ using UltimateManager.Services;
 
 namespace UltimateManager.ViewModels;
 
+public sealed record MeetingReminderOption(int Minutes, string Label);
+
 public partial class MeetingEditorViewModel(
     IMeetingService meetingService,
     IClientService clientService,
-    IAutomaticBackupService backupService) : ObservableObject
+    IAutomaticBackupService backupService,
+    IMeetingReminderService reminderService) : ObservableObject
 {
     private readonly IMeetingService _meetingService = meetingService;
     private readonly IClientService _clientService = clientService;
     private readonly IAutomaticBackupService _backupService = backupService;
+    private readonly IMeetingReminderService _reminderService = reminderService;
     private Guid _meetingId;
     private DateTime _createdAt;
 
     public ObservableCollection<Client> Contacts { get; } = [];
     public IReadOnlyList<string> StatusOptions { get; } = ["Prévu", "Terminé", "Annulé"];
+    public IReadOnlyList<MeetingReminderOption> ReminderOptions { get; } =
+    [
+        new(5, "5 minutes avant"),
+        new(10, "10 minutes avant"),
+        new(15, "15 minutes avant"),
+        new(30, "30 minutes avant"),
+        new(60, "1 heure avant"),
+        new(1440, "24 heures avant")
+    ];
 
     [ObservableProperty] private string title = string.Empty;
     [ObservableProperty] private DateTime meetingDate = DateTime.Today;
     [ObservableProperty] private TimeSpan startTime = new(9, 0, 0);
     [ObservableProperty] private TimeSpan endTime = new(10, 0, 0);
     [ObservableProperty] private bool isAllDay;
+    [ObservableProperty] private bool isReminderEnabled;
+    [ObservableProperty] private MeetingReminderOption? selectedReminderOption;
     [ObservableProperty] private string location = string.Empty;
     [ObservableProperty] private string notes = string.Empty;
     [ObservableProperty] private Client? selectedContact;
     public bool HasSelectedContact => SelectedContact is not null;
+    partial void OnSelectedReminderOptionChanged(MeetingReminderOption? value)
+    {
+        if (value is not null)
+            ReminderMinutesBefore = value.Minutes;
+    }
+    public int ReminderMinutesBefore { get; private set; } = 15;
     partial void OnSelectedContactChanged(Client? value) => OnPropertyChanged(nameof(HasSelectedContact));
     [ObservableProperty] private string statusLabel = "Prévu";
 
@@ -90,6 +111,10 @@ public partial class MeetingEditorViewModel(
             StartTime = meeting.StartAt.TimeOfDay;
             EndTime = meeting.EndAt.TimeOfDay;
             IsAllDay = meeting.IsAllDay;
+            IsReminderEnabled = meeting.ReminderEnabled;
+            ReminderMinutesBefore = meeting.ReminderMinutesBefore;
+            SelectedReminderOption = ReminderOptions.FirstOrDefault(option => option.Minutes == ReminderMinutesBefore)
+                ?? ReminderOptions.First(option => option.Minutes == 15);
             Location = meeting.Location;
             Notes = meeting.Notes;
             Status = meeting.Status;
@@ -144,6 +169,8 @@ public partial class MeetingEditorViewModel(
                 StartAt = start,
                 EndAt = end,
                 IsAllDay = IsAllDay,
+                ReminderEnabled = IsReminderEnabled,
+                ReminderMinutesBefore = ReminderMinutesBefore,
                 Location = Location,
                 Notes = Notes,
                 ContactId = SelectedContact?.Id,
@@ -151,13 +178,18 @@ public partial class MeetingEditorViewModel(
             }, cancellationToken);
             _meetingId = meeting.Id;
             IsExistingMeeting = true;
+            var reminderScheduled = await _reminderService.ScheduleAsync(meeting, cancellationToken);
+            if (!reminderScheduled)
+                ErrorMessage = "Le rendez-vous est enregistré, mais les notifications sont désactivées sur cet appareil.";
             try
             {
                 await _backupService.SaveAfterChangeAsync(cancellationToken);
             }
             catch (Exception backupException)
             {
-                ErrorMessage = $"Le rendez-vous est enregistré, mais la sauvegarde automatique a échoué : {backupException.Message}";
+                ErrorMessage = string.IsNullOrWhiteSpace(ErrorMessage)
+                    ? $"Le rendez-vous est enregistré, mais la sauvegarde automatique a échoué : {backupException.Message}"
+                    : $"{ErrorMessage} La sauvegarde automatique a également échoué : {backupException.Message}";
             }
             return true;
         }
@@ -177,6 +209,7 @@ public partial class MeetingEditorViewModel(
         if (_meetingId == Guid.Empty) return;
         ErrorMessage = string.Empty;
         await _meetingService.DeleteAsync(_meetingId, cancellationToken);
+        await _reminderService.CancelAsync(_meetingId);
         try
         {
             await _backupService.SaveAfterChangeAsync(cancellationToken);
