@@ -74,7 +74,8 @@
     </ContentPage.Resources>
 
     <ContentPage.ToolbarItems>
-        <ToolbarItem Text="Enregistrer comme modèle" Clicked="OnSaveAsTemplateClicked" IsEnabled="{Binding CanSaveAsTemplate}" />
+        <ToolbarItem Text="Enregistrer la page" Clicked="OnSavePageAsTemplateClicked" />
+        <ToolbarItem Text="Enregistrer la fiche" Clicked="OnSaveAsTemplateClicked" IsEnabled="{Binding CanSaveAsTemplate}" />
     </ContentPage.ToolbarItems>
 
     <Grid>
