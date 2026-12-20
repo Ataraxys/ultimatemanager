@@ -84,11 +84,12 @@ public partial class AgendaPage : ContentPage
     }
     private async void OnOpenMeetingMapClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: Meeting meeting } || string.IsNullOrWhiteSpace(meeting.Location)) return;
+        if (sender is not Button { BindingContext: Meeting meeting }) return;
         var point = meeting.MeetingAddress?.Location;
+        if (point is null && string.IsNullOrWhiteSpace(meeting.MeetingAddress?.Address) && string.IsNullOrWhiteSpace(meeting.Location)) return;
         var query = point is not null
             ? $"{point.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture)},{point.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}"
-            : meeting.Location;
+            : (string.IsNullOrWhiteSpace(meeting.MeetingAddress?.Address) ? meeting.Location : meeting.MeetingAddress.Address);
         var url = $"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString(query)}";
         try { await Launcher.Default.OpenAsync(url); }
         catch (Exception exception) { await DisplayAlertAsync("Ouverture de Google Maps impossible", exception.Message, "OK"); }
