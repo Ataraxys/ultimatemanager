@@ -12,7 +12,16 @@ internal sealed class MeetingReminderMigration : ISqliteMigration
 
     public void Apply(SQLite.SQLiteConnection connection)
     {
-        connection.Execute("ALTER TABLE Meetings ADD COLUMN ReminderEnabled INTEGER NOT NULL DEFAULT 0");
-        connection.Execute("ALTER TABLE Meetings ADD COLUMN ReminderMinutesBefore INTEGER NOT NULL DEFAULT 15");
+        var columns = connection.GetTableInfo("Meetings")
+            .Select(column => column.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        // A fresh database creates the table from the current row model in migration 5,
+        // while an upgraded database still needs these columns added here.
+        if (!columns.Contains(nameof(MeetingRow.ReminderEnabled)))
+            connection.Execute("ALTER TABLE Meetings ADD COLUMN ReminderEnabled INTEGER NOT NULL DEFAULT 0");
+
+        if (!columns.Contains(nameof(MeetingRow.ReminderMinutesBefore)))
+            connection.Execute("ALTER TABLE Meetings ADD COLUMN ReminderMinutesBefore INTEGER NOT NULL DEFAULT 15");
     }
 }
