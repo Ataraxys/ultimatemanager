@@ -360,6 +360,66 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             target.RestoreSerializedValue(snapshot.ValueJson);
     }
 
+
+    private async void OnPasteBeforeInsertionClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button button) return;
+        try
+        {
+            if (_clipboardBlock is { } blockSnapshot &&
+                button.BindingContext is DynamicRecordBlockItem targetBlock &&
+                !targetBlock.IsStandaloneGroup)
+            {
+                var pastedBlock = await _viewModel.AddBlockAsync($"{blockSnapshot.Name} (copie)");
+                foreach (var snapshot in blockSnapshot.Fields)
+                {
+                    await _viewModel.AddFieldAsync(pastedBlock, snapshot.Type, snapshot.Label);
+                    if (pastedBlock.Fields.LastOrDefault() is { } field)
+                        await RestoreClipboardFieldAsync(field, snapshot);
+                }
+                await _viewModel.MovePageItemOnSelectedPageAsync(
+                    "Block", pastedBlock.BlockDefinitionId, "Block", targetBlock.BlockDefinitionId);
+            }
+            else if (_clipboardField is { } fieldSnapshot &&
+                     button.BindingContext is DynamicRecordFieldItem targetField)
+            {
+                var targetBlock = _viewModel.FindBlock(targetField);
+                if (targetBlock is null) return;
+
+                if (targetBlock.IsStandaloneGroup)
+                {
+                    await _viewModel.AddStandaloneFieldAfterAsync(
+                        fieldSnapshot.Type, fieldSnapshot.Label, "Field", targetField.Id, placeAfter: false);
+                    var pasted = targetBlock.Fields.LastOrDefault();
+                    if (pasted is not null) await RestoreClipboardFieldAsync(pasted, fieldSnapshot);
+                }
+                else
+                {
+                    await _viewModel.AddFieldAsync(targetBlock, fieldSnapshot.Type, fieldSnapshot.Label);
+                    var pasted = targetBlock.Fields.LastOrDefault();
+                    if (pasted is not null)
+                    {
+                        var targetIndex = targetBlock.Fields.IndexOf(targetField);
+                        var pastedIndex = targetBlock.Fields.IndexOf(pasted);
+                        if (targetIndex >= 0 && pastedIndex >= 0 && targetIndex != pastedIndex)
+                            await _viewModel.MoveFieldAsync(targetBlock, pasted, targetIndex - pastedIndex);
+                        await RestoreClipboardFieldAsync(pasted, fieldSnapshot);
+                    }
+                }
+            }
+            else return;
+
+            await _viewModel.SaveDynamicAsync();
+            _clipboardBlock = null;
+            _clipboardField = null;
+            IsCopyModeActive = false;
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Collage impossible", exception.Message, "OK");
+        }
+    }
+
     private async void OnPasteAtPageEndClicked(object? sender, EventArgs e) => await PasteClipboardAsync();
 
     private async void OnPageOptionsClicked(object? sender, EventArgs e)
