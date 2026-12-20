@@ -1,5 +1,6 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Maui.Graphics;
+using System.Text.Json;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
@@ -23,6 +24,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private int _dragAutoScrollDirection;
     private bool _isAutoScrolling;
     private Thickness? _activeDropTargetOriginalMargin;
+    private ClipboardBlockSnapshot? _clipboardBlock;
+    private ClipboardFieldSnapshot? _clipboardField;
+    private bool _isCopyModeActive;
+
+    public bool IsCopyModeActive
+    {
+        get => _isCopyModeActive;
+        private set { if (_isCopyModeActive == value) return; _isCopyModeActive = value; OnPropertyChanged(); }
+    }
+
+    private sealed record ClipboardFieldSnapshot(string Label, FieldType Type, string OptionsJson, string ValueJson);
+    private sealed record ClipboardBlockSnapshot(string Name, IReadOnlyList<ClipboardFieldSnapshot> Fields);
 
     public bool IsReorderDragActive
     {
@@ -265,19 +278,100 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         catch (Exception exception) { await DisplayAlertAsync("Ajout impossible", exception.Message, "OK"); }
     }
 
+    private static ClipboardFieldSnapshot CaptureField(DynamicRecordFieldItem field) =>
+        new(field.Label, field.FieldType, field.Definition.OptionsJson, field.SerializeValue());
+
+    private void ActivateFieldClipboard(DynamicRecordFieldItem field)
+    {
+        _clipboardField = CaptureField(field);
+        _clipboardBlock = null;
+        IsCopyModeActive = true;
+    }
+
+    private async Task PasteClipboardAsync()
+    {
+        if (_clipboardBlock is null && _clipboardField is null) return;
+        try
+        {
+            if (_clipboardBlock is { } blockSnapshot)
+            {
+                var pastedBlock = await _viewModel.AddBlockAsync($"{blockSnapshot.Name} (copie)");
+                foreach (var fieldSnapshot in blockSnapshot.Fields)
+                {
+                    await _viewModel.AddFieldAsync(pastedBlock, fieldSnapshot.Type, fieldSnapshot.Label);
+                    var pastedField = pastedBlock.Fields.LastOrDefault();
+                    if (pastedField is not null)
+                        await RestoreClipboardFieldAsync(pastedField, fieldSnapshot);
+                }
+            }
+            else if (_clipboardField is { } fieldSnapshot)
+            {
+                var page = _viewModel.Pages.FirstOrDefault(item => item.Id == _viewModel.SelectedPageId);
+                var pageBlockIds = page?.Items.Where(item => string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase))
+                    .Select(item => item.BlockId).ToHashSet() ?? [];
+                var targets = _viewModel.EditableDynamicBlocks
+                    .Where(item => !item.IsStandaloneGroup && pageBlockIds.Contains(item.BlockDefinitionId)).ToList();
+                var choices = new[] { "Champ indépendant" }.Concat(targets.Select(item => item.Name)).ToArray();
+                var destination = await DisplayActionSheetAsync("Coller le champ dans…", "Annuler", null, choices);
+                if (destination is null || destination == "Annuler") return;
+                if (destination == "Champ indépendant")
+                {
+                    var existingIds = _viewModel.EditableDynamicBlocks.SelectMany(item => item.Fields).Select(item => item.Id).ToHashSet();
+                    await _viewModel.AddStandaloneFieldAsync(fieldSnapshot.Type, fieldSnapshot.Label);
+                    var pasted = _viewModel.EditableDynamicBlocks.SelectMany(item => item.Fields).FirstOrDefault(item => !existingIds.Contains(item.Id));
+                    if (pasted is not null) await RestoreClipboardFieldAsync(pasted, fieldSnapshot);
+                }
+                else
+                {
+                    var target = targets.FirstOrDefault(item => item.Name == destination);
+                    if (target is null) return;
+                    await _viewModel.AddFieldAsync(target, fieldSnapshot.Type, fieldSnapshot.Label);
+                    var pasted = target.Fields.LastOrDefault();
+                    if (pasted is not null) await RestoreClipboardFieldAsync(pasted, fieldSnapshot);
+                }
+            }
+
+            await _viewModel.SaveDynamicAsync();
+            _clipboardBlock = null;
+            _clipboardField = null;
+            IsCopyModeActive = false;
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Collage impossible", exception.Message, "OK");
+        }
+    }
+
+    private async Task RestoreClipboardFieldAsync(DynamicRecordFieldItem target, ClipboardFieldSnapshot snapshot)
+    {
+        if (target.IsDropdown && !string.IsNullOrWhiteSpace(snapshot.OptionsJson))
+        {
+            try
+            {
+                var options = JsonSerializer.Deserialize<List<string>>(snapshot.OptionsJson) ?? [];
+                if (options.Count >= 2)
+                    await _viewModel.UpdateFieldOptionsAsync(target, string.Join("; ", options));
+            }
+            catch (JsonException) { }
+        }
+        if (!string.IsNullOrWhiteSpace(snapshot.ValueJson))
+            target.RestoreSerializedValue(snapshot.ValueJson);
+    }
+
     private async void OnPageOptionsClicked(object? sender, EventArgs e)
     {
-        var selected = await DisplayActionSheetAsync(
-            "Options de la page",
-            "Annuler",
-            null,
-            "Renommer",
-            "Déplacer",
-            "Supprimer",
-            "Enregistrer la fiche comme modèle");
+        var actions = new List<string> { "Renommer", "Déplacer", "Supprimer", "Enregistrer la fiche comme modèle" };
+        if (_clipboardBlock is not null || _clipboardField is not null)
+        {
+            actions.Insert(0, "Coller ici");
+            actions.Insert(1, "Annuler la copie");
+        }
+        var selected = await DisplayActionSheetAsync("Options de la page", "Annuler", null, actions.ToArray());
 
         switch (selected)
         {
+            case "Coller ici": await PasteClipboardAsync(); break;
+            case "Annuler la copie": _clipboardBlock = null; _clipboardField = null; IsCopyModeActive = false; break;
             case "Renommer": OnRenamePageClicked(sender, e); break;
             case "Déplacer": OnMovePageClicked(sender, e); break;
             case "Supprimer": OnDeletePageClicked(sender, e); break;
@@ -307,14 +401,20 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         if (block.IsStandaloneGroup)
             return;
-        var actions = new[] { "Réorganiser dans la page", "Enregistrer comme modèle", "Supprimer le bloc" };
+        var actions = new[] { "Réorganiser dans la page", "Copier", "Enregistrer comme modèle", "Supprimer le bloc" };
         var selected = await DisplayActionSheetAsync(
             block.IsStandaloneGroup ? "Champ autonome" : $"Bloc « {block.Name} »",
             "Annuler",
             null,
             actions);
 
-        if (selected == "Réorganiser dans la page")
+        if (selected == "Copier")
+        {
+            _clipboardBlock = new ClipboardBlockSnapshot(block.Name, block.Fields.Select(CaptureField).ToList());
+            _clipboardField = null;
+            IsCopyModeActive = true;
+        }
+        else if (selected == "Réorganiser dans la page")
         {
             var others = _viewModel.EditableDynamicBlocks
                 .Where(item => !item.IsStandaloneGroup && item.BlockDefinitionId != block.BlockDefinitionId)
@@ -348,8 +448,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 "Annuler",
                 null,
                 "Réorganiser dans la page",
+                "Copier",
                 "Supprimer le champ");
-            if (standaloneChoice == "Réorganiser dans la page")
+            if (standaloneChoice == "Copier")
+                ActivateFieldClipboard(field);
+            else if (standaloneChoice == "Réorganiser dans la page")
                 await MovePageItemAsync("Field", field.Id, field.Label);
             else if (standaloneChoice == "Supprimer le champ")
                 OnDeleteFieldClicked(sender, e);
@@ -362,9 +465,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             null,
             "Réorganiser dans ce bloc",
             "Déplacer vers un autre bloc",
+            "Copier",
             "Supprimer le champ");
 
-        if (selected == "Réorganiser dans ce bloc")
+        if (selected == "Copier")
+            ActivateFieldClipboard(field);
+        else if (selected == "Réorganiser dans ce bloc")
         {
             var others = sourceBlock.Fields.Where(item => item.Id != field.Id).ToList();
             var choices = others.Select(item => $"Avant : {item.Label}").Append("À la fin du bloc").ToArray();
