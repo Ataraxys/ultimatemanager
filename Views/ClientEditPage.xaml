@@ -133,6 +133,10 @@
                                         <Setter Property="StrokeThickness" Value="2" />
                                     </DataTrigger>
                                 </Border.Triggers>
+                                <Button Text="Coller avant" Clicked="OnPasteBeforeInsertionClicked"
+                                        IsVisible="{Binding Source={x:Reference EditPage}, Path=IsCopyModeActive}"
+                                        HorizontalOptions="Center" VerticalOptions="Center" Padding="12,3"
+                                        BackgroundColor="#2563EB" TextColor="White" FontSize="11" />
                             </Border>
                             <Border Padding="14" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 16"
                                     BackgroundColor="Transparent">
@@ -260,6 +264,10 @@
                                                                 <Setter Property="StrokeThickness" Value="2" />
                                                             </DataTrigger>
                                                         </Border.Triggers>
+                                                        <Button Text="Coller avant" Clicked="OnPasteBeforeInsertionClicked"
+                                                                IsVisible="{Binding Source={x:Reference EditPage}, Path=IsCopyModeActive}"
+                                                                HorizontalOptions="Center" VerticalOptions="Center" Padding="10,2"
+                                                                BackgroundColor="#2563EB" TextColor="White" FontSize="10" />
                                                     </Border>
                                                     <VerticalStackLayout Spacing="4" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}">
                                                         
