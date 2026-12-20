@@ -50,7 +50,8 @@ public partial class TemplatesPage : ContentPage
     private async void OnApplyToSelectedClicked(object? sender, EventArgs e)
     {
         if (_viewModel.IsBusy || sender is not Button { BindingContext: EntityTemplate template } ||
-            template.OwnerEntityId is not null || !template.IsReusable)
+            template.OwnerEntityId is not null || !template.IsReusable ||
+            string.Equals(template.EntityType, "ClientPage", StringComparison.OrdinalIgnoreCase))
             return;
 
         var page = new TemplateClientSelectionPage(
@@ -63,7 +64,8 @@ public partial class TemplatesPage : ContentPage
 
     private async void OnApplyToAllClicked(object? sender, EventArgs e)
     {
-        if (_viewModel.IsBusy || sender is not Button { BindingContext: EntityTemplate template }) return;
+        if (_viewModel.IsBusy || sender is not Button { BindingContext: EntityTemplate template } ||
+            string.Equals(template.EntityType, "ClientPage", StringComparison.OrdinalIgnoreCase)) return;
         var confirmed = await DisplayAlertAsync(
             "Propager ce modèle",
             $"Remplacer la structure des fiches de tous les clients par « {template.Name} » ? Les valeurs dont le type et le libellé correspondent seront conservées. Les autres champs et leurs valeurs seront retirés. Cette action est irréversible.",
