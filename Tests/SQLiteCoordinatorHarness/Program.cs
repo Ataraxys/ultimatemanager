@@ -107,6 +107,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("93_DYNAMIC_RECORDS_ARE_SCOPED_BY_ENTITY_TYPE", TestDynamicRecordsAreScopedByEntityTypeAsync),
     ("94_DYNAMIC_RECORDS_REJECT_TEMPLATE_ENTITY_TYPE_MISMATCH", TestDynamicRecordsRejectTemplateEntityTypeMismatchAsync),
     ("95_STANDALONE_FIELDS_PERSIST_CLONE_AND_DELETE", TestStandaloneFieldsPersistCloneAndDeleteAsync)
+    ("96_STRUCTURE_UNDO_REDO_RESTORES_BLOCKS_FIELDS_AND_VALUES", TestStructureUndoRedoRestoresBlocksFieldsAndValuesAsync)
 };
 
 var failed = 0;
@@ -1833,6 +1834,45 @@ static async Task TestClientEditSaveCreatesDraftOnceAsync()
     Assert(formService.LastLoadedTemplateId == actualTemplateId,
         $"Le ViewModel a rechargé {formService.LastLoadedTemplateId} au lieu du template persisté {actualTemplateId}.");
     Assert(viewModel.IsEditing, "Le ViewModel doit passer en mode édition après la création.");
+}
+
+static async Task TestStructureUndoRedoRestoresBlocksFieldsAndValuesAsync()
+{
+    var service = new DynamicFormServiceStub();
+    var viewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+        service, new DynamicFieldValueSerializer(), new MapProviderStub(), new AutomaticBackupStub());
+    await viewModel.LoadDraftAsync(CreateDraftTemplate("Historique", ("Nom", FieldType.ShortText)));
+
+    var originalBlockCount = viewModel.Blocks.Count;
+    var addedBlock = await viewModel.AddBlockAsync("Bloc ajouté");
+    Assert(viewModel.CanUndoStructure, "L'ajout d'un bloc doit activer Annuler.");
+    Assert(viewModel.UndoStructure(), "L'ajout du bloc doit pouvoir être annulé.");
+    Assert(viewModel.Blocks.Count == originalBlockCount, "Annuler l'ajout doit retirer le bloc.");
+    Assert(viewModel.RedoStructure(), "L'ajout du bloc doit pouvoir être rétabli.");
+    Assert(viewModel.Blocks.Any(block => block.BlockDefinitionId == addedBlock.BlockDefinitionId),
+        "Rétablir doit restaurer le bloc avec son identifiant stable.");
+
+    var currentBlock = viewModel.Blocks.Single(block => block.BlockDefinitionId == addedBlock.BlockDefinitionId);
+    await viewModel.AddFieldAsync(currentBlock, FieldType.LongText, "Notes");
+    var addedFieldId = currentBlock.Fields.Single().Id;
+    currentBlock.Fields.Single().Value = "Valeur à préserver";
+    Assert(viewModel.UndoStructure(), "L'ajout du champ doit pouvoir être annulé.");
+    Assert(viewModel.Blocks.Single(block => block.BlockDefinitionId == addedBlock.BlockDefinitionId).Fields.Count == 0,
+        "Annuler l'ajout du champ doit le retirer sans supprimer le bloc.");
+    Assert(viewModel.RedoStructure(), "L'ajout du champ doit pouvoir être rétabli.");
+    var restoredField = viewModel.Blocks.Single(block => block.BlockDefinitionId == addedBlock.BlockDefinitionId)
+        .Fields.Single(field => field.Id == addedFieldId);
+    Assert(restoredField.Value == "Valeur à préserver",
+        "Le redo doit restaurer la valeur saisie avant l'annulation.");
+
+    await viewModel.AddStandaloneFieldAsync(FieldType.Email, "E-mail secondaire");
+    var standaloneId = viewModel.StandaloneFields.Single(field => field.Label == "E-mail secondaire").Id;
+    Assert(viewModel.UndoStructure(), "L'ajout d'un champ autonome doit pouvoir être annulé.");
+    Assert(viewModel.StandaloneFields.All(field => field.Id != standaloneId),
+        "Annuler doit retirer le champ autonome.");
+    Assert(viewModel.RedoStructure(), "L'ajout du champ autonome doit pouvoir être rétabli.");
+    Assert(viewModel.StandaloneFields.Any(field => field.Id == standaloneId),
+        "Redo doit restaurer le champ autonome avec son identifiant.");
 }
 
 static async Task TestExistingClientDynamicRecordLoadsAndSavesAsync()
