@@ -34,11 +34,23 @@ public partial class MeetingEditorViewModel(
     [ObservableProperty] private MeetingAddressOption? selectedAddressOption;
     partial void OnSelectedAddressOptionChanged(MeetingAddressOption? value)
     {
-        if (value is not null)
+        if (value is null)
+            return;
+
+        if (value.IsCustom)
         {
-            if (value.IsCustom) { MeetingAddress = null; Location = string.Empty; }
-            else { MeetingAddress = value.Address; Location = value.Address.Address; }
+            MeetingAddress = null;
+            Location = string.Empty;
+            Latitude = string.Empty;
+            Longitude = string.Empty;
+            return;
         }
+
+        // Reuse the selected AddressValue and expose its GPS point in the editor.
+        MeetingAddress = value.Address;
+        Location = value.Address.Address;
+        Latitude = value.Address.Location?.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+        Longitude = value.Address.Location?.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
     }
     public IReadOnlyList<string> StatusOptions { get; } = ["Prévu", "Terminé", "Annulé"];
     public IReadOnlyList<MeetingReminderOption> ReminderOptions { get; } =
@@ -64,8 +76,13 @@ public partial class MeetingEditorViewModel(
     [ObservableProperty] private string longitude = string.Empty;
     partial void OnLocationChanged(string value)
     {
-        if (MeetingAddress is not null && !string.Equals(MeetingAddress.Address, value, StringComparison.Ordinal))
-            MeetingAddress = string.IsNullOrWhiteSpace(value) ? null : new AddressValue { Address = value.Trim() };
+        if (MeetingAddress is not null &&
+            !string.Equals(MeetingAddress.Address, value, StringComparison.Ordinal))
+        {
+            // Update the selected value object in place; changing its label must not
+            // discard the GPS point attached to that address.
+            MeetingAddress.Address = value.Trim();
+        }
     }
     [ObservableProperty] private string notes = string.Empty;
     [ObservableProperty] private Client? selectedContact;
