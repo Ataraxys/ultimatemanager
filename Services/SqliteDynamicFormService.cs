@@ -72,6 +72,14 @@ public sealed class SqliteDynamicFormService : IDynamicFormStructureEditingServi
     public Task UpdatePageLayoutAsync(Guid templateId, IReadOnlyList<UltimateManager.Application.Abstractions.DynamicFormTemplatePage> pages, CancellationToken cancellationToken = default) =>
         _structureService.UpdatePageLayoutAsync(templateId, pages, cancellationToken);
 
+    public Task ReplaceStructureAsync(
+        Guid templateId,
+        IReadOnlyList<DynamicFormTemplateBlock> blocks,
+        IReadOnlyList<DynamicFormTemplateField> standaloneFields,
+        IReadOnlyList<DynamicFormTemplatePage> pages,
+        CancellationToken cancellationToken = default) =>
+        _structureService.ReplaceStructureAsync(templateId, blocks, standaloneFields, pages, cancellationToken);
+
     public Task UpdateBlockAsync(BlockDefinition block, CancellationToken cancellationToken = default) =>
         _structureService.UpdateBlockAsync(block, cancellationToken);
 
