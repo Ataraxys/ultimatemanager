@@ -605,7 +605,7 @@ public partial class ClientEditViewModel(
             ? next.BlockId
             : next.FieldId;
         if (nextId is Guid targetId && targetId != Guid.Empty)
-            await MovePageItemOnSelectedPageAsync(newItemType, newItemId, next.Type, targetId, cancellationToken: cancellationToken);
+            await MovePageItemOnSelectedPageAsync(newItemType, newItemId, next.Type, targetId, cancellationToken: cancellationToken, recordHistory: false);
     }
 
     private async Task MoveNewBlockAfterItemAsync(DynamicRecordBlockItem block, string? anchorItemType, Guid? anchorItemId, CancellationToken cancellationToken)
@@ -619,7 +619,7 @@ public partial class ClientEditViewModel(
         if (next is null) return;
         var nextId = next.Type == "Block" ? next.BlockId : next.FieldId;
         if (nextId is Guid targetId && targetId != Guid.Empty)
-            await MovePageItemOnSelectedPageAsync("Block", block.BlockDefinitionId, next.Type, targetId, cancellationToken: cancellationToken);
+            await MovePageItemOnSelectedPageAsync("Block", block.BlockDefinitionId, next.Type, targetId, cancellationToken: cancellationToken, recordHistory: false);
     }
     public Task<IReadOnlyList<BlockTemplateDefinition>> GetBlockTemplatesAsync(CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.GetBlockTemplatesAsync(cancellationToken);
@@ -911,7 +911,8 @@ public partial class ClientEditViewModel(
         string targetType,
         Guid targetId,
         bool placeAfter = false,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool recordHistory = true)
     {
         if (sourceId == Guid.Empty || targetId == Guid.Empty ||
             string.Equals(sourceType, targetType, StringComparison.OrdinalIgnoreCase) && sourceId == targetId)
@@ -953,7 +954,7 @@ public partial class ClientEditViewModel(
             Items = items.Select((item, index) => item with { DisplayOrder = index }).ToArray()
         };
 
-        await SavePageLayoutAsync(pages, SelectedPageId, cancellationToken);
+        await SavePageLayoutAsync(pages, SelectedPageId, cancellationToken, recordHistory);
     }
 
     public Task MoveBlockOnSelectedPageAsync(
@@ -1109,20 +1110,21 @@ public partial class ClientEditViewModel(
             Items = page.Items.Append(new DynamicFormTemplatePageItem(
                 "Block", block.BlockDefinitionId, null, page.Items.Count)).ToArray()
         };
-        await SavePageLayoutAsync(pages, page.Id, cancellationToken);
+        await SavePageLayoutAsync(pages, page.Id, cancellationToken, recordHistory: false);
     }
 
     private async Task SavePageLayoutAsync(
         IReadOnlyList<DynamicFormTemplatePage> pages,
         Guid selectedPageId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool recordHistory = true)
     {
         if (!_dynamicRecordViewModel.IsDraft)
         {
             await _dynamicFormService.UpdatePageLayoutAsync(_workingTemplateId, pages, cancellationToken);
             await _dynamicRecordViewModel.SaveBackupAfterChangeAsync(cancellationToken);
         }
-        _dynamicRecordViewModel.SetPages(pages, selectedPageId);
+        _dynamicRecordViewModel.SetPages(pages, selectedPageId, recordHistory);
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(SelectedPageId));
         OnPropertyChanged(nameof(EditableDynamicBlocks));
