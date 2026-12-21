@@ -312,6 +312,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private async Task PasteClipboardAsync()
     {
         if (_clipboardBlock is null && _clipboardField is null) return;
+        using var structureChange = _viewModel.BeginStructureChange();
         try
         {
             if (_clipboardBlock is { } blockSnapshot)
@@ -383,6 +384,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private async void OnPasteBeforeInsertionClicked(object? sender, EventArgs e)
     {
         if (sender is not Button button) return;
+        using var structureChange = _viewModel.BeginStructureChange();
         try
         {
             if (_clipboardBlock is { } blockSnapshot &&
