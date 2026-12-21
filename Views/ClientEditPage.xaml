@@ -48,7 +48,7 @@
                        IsReadOnly="{Binding IsIdentityEditable, Converter={StaticResource InverseBooleanConverter}}" />
             </VerticalStackLayout>
 
-            <VerticalStackLayout IsVisible="{Binding IsStructureEditing}" Spacing="8">
+            <VerticalStackLayout IsVisible="{Binding IsNewClient}" Spacing="8">
             <Label Text="Modèle de fiche" Style="{StaticResource SectionTitle}" />
             <Picker ItemsSource="{Binding Templates}"
                     ItemDisplayBinding="{Binding Name}"
