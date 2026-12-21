@@ -41,6 +41,29 @@ Ce document suit les conditions de publication de la première version Android. 
 - Les migrations sont centralisées dans `SqliteMigrationCatalog` et `SqliteMigrationRunner`; la couverture du catalogue ne remplace pas un essai sur des bases utilisateur réelles.
 - La CI n'a pas encore fourni de run ou de statut associé aux commits de cette branche dans les vérifications effectuées. Aucune validation de build ne doit être revendiquée avant obtention d'un résultat observable.
 
+## Résultats de l'audit persistance / sécurité (21 décembre 2026)
+
+### Constats confirmés
+
+- Le coordinateur SQLite sérialise les accès à une connexion unique et les migrations sont exécutées dans une transaction avec historique versionné. C'est une base saine, mais cela ne remplace pas les essais de migration sur des bases réelles.
+- Les lignes Dynamic Forms déclarent plusieurs index utiles (WorkspaceId, TemplateId, EntityRecordId, FieldDefinitionId, etc.). En revanche, les row models inspectés ne déclarent pas de clés étrangères SQLite ni de contraintes uniques métier pour les relations record/template/champ. Les repositories doivent donc continuer à faire les contrôles applicatifs ; un audit d'intégrité des données existantes reste nécessaire.
+- Les repositories de brouillons et de distribution de modèles effectuent leurs écritures dans des transactions. La distribution filtre les contacts et les records par Workspace et vérifie que le modèle source appartient au Workspace demandé. Les records orphelins ou dont le contact externe n'appartient pas à cet espace sont ignorés.
+- La distribution de modèles remplace les définitions privées des fiches et migre les valeurs en s'appuyant sur le couple (type de champ, libellé normalisé). Les doublons historiques ambigus sont volontairement ignorés. Ce comportement doit être couvert par des tests de conservation des données sur des cas réels avant publication ; une transaction ne garantit pas à elle seule l'absence de perte fonctionnelle.
+- L'export complet capture les sections dans une lecture SQLite sérialisée et filtre les données par Workspace. Les valeurs sont également filtrées sur les IDs de records et de champs exportés. Il faut encore vérifier explicitement les relations croisées record/template/field dans un audit d'intégrité, notamment pour les bases anciennes ou altérées.
+- La sauvegarde complète inclut les pièces jointes dans l'archive, mais l'archive ZIP n'est pas chiffrée. L'export JSON historique des clients existe également dans le stockage privé. Aucun mécanisme de restauration complète n'est disponible.
+- Le manifeste Android contient `allowBackup="false"` et les permissions déclarées incluent réseau, contacts, notifications, vibration, réveil et redémarrage. La justification produit et le parcours runtime de chacune restent à vérifier sur appareil.
+
+### Points à ne pas modifier sans plan de migration
+
+- Ne pas introduire de clés étrangères ou de contraintes uniques par simple modification des row models : il faut d'abord inventorier les doublons et orphelins existants, définir la réparation, puis tester une migration réversible sur des copies de bases historiques.
+- Ne pas chiffrer SQLite ou les archives en place sans définir la gestion des clés, la récupération après réinstallation, l'export utilisateur et la migration des données existantes.
+- Ne pas implémenter une restauration ZIP directement dans la base active. Le futur parcours doit valider intégralement le manifeste, les versions, les chemins d'attachements, les tailles et les relations avant bascule atomique, avec sauvegarde préalable et rollback.
+
+### État CI au dernier contrôle
+
+- HEAD de `feature/pre-playstore-hardening` : `df13814fd046bf5af164b6bba6102d729ca90b3e`.
+- Aucun check run ni workflow run n'était associé à ce HEAD au moment du contrôle. Cela signifie « validation non observée », pas « échec » ni « succès ».
+
 ## Règle de décision
 
 La publication est autorisée uniquement lorsque tous les bloquants sont résolus ou qu'une décision explicite et documentée accepte le risque. Une sauvegarde exportable sans restauration testée ne constitue pas un plan de reprise après incident.
