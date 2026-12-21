@@ -876,6 +876,91 @@ public partial class ClientEditViewModel(
         await SavePageLayoutAsync(pages, page.Id, cancellationToken);
     }
 
+    public async Task CopySelectedPageAsync(CancellationToken cancellationToken = default)
+    {
+        var sourcePage = Pages.FirstOrDefault(page => page.Id == SelectedPageId)
+            ?? throw new InvalidOperationException("La page à copier n’existe plus.");
+
+        using var structureChange = _dynamicRecordViewModel.BeginStructureChange();
+        var copiedItems = new List<DynamicFormTemplatePageItem>();
+        var copiedBlockIds = new Dictionary<Guid, Guid>();
+
+        foreach (var pageItem in sourcePage.Items.OrderBy(item => item.DisplayOrder))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (string.Equals(pageItem.Type, "Block", StringComparison.OrdinalIgnoreCase) &&
+                pageItem.BlockId is Guid blockId)
+            {
+                var sourceBlock = EditableDynamicBlocks.FirstOrDefault(block => block.BlockDefinitionId == blockId);
+                if (sourceBlock is null || sourceBlock.IsStandaloneGroup)
+                    continue;
+
+                var copiedBlock = await _dynamicRecordViewModel.AddBlockAsync($"{sourceBlock.Name} (copie)", cancellationToken);
+                copiedBlockIds[blockId] = copiedBlock.BlockDefinitionId;
+
+                foreach (var sourceField in sourceBlock.Fields)
+                {
+                    await _dynamicRecordViewModel.AddFieldAsync(copiedBlock, sourceField.FieldType, sourceField.Label, cancellationToken);
+                    var copiedField = copiedBlock.Fields.LastOrDefault();
+                    if (copiedField is not null)
+                        await CopyFieldContentAsync(sourceField, copiedField, cancellationToken);
+                }
+
+                copiedItems.Add(new DynamicFormTemplatePageItem("Block", copiedBlock.BlockDefinitionId, null, copiedItems.Count));
+            }
+            else if (string.Equals(pageItem.Type, "Field", StringComparison.OrdinalIgnoreCase) &&
+                     pageItem.FieldId is Guid fieldId)
+            {
+                var sourceField = _dynamicRecordViewModel.StandaloneFields.FirstOrDefault(field => field.Id == fieldId);
+                if (sourceField is null)
+                    continue;
+
+                var previousIds = _dynamicRecordViewModel.StandaloneFields.Select(field => field.Id).ToHashSet();
+                await _dynamicRecordViewModel.AddStandaloneFieldAsync(sourceField.FieldType, sourceField.Label, cancellationToken);
+                var copiedField = _dynamicRecordViewModel.StandaloneFields.LastOrDefault(field => !previousIds.Contains(field.Id));
+                if (copiedField is not null)
+                {
+                    await CopyFieldContentAsync(sourceField, copiedField, cancellationToken);
+                    copiedItems.Add(new DynamicFormTemplatePageItem("Field", null, copiedField.Id, copiedItems.Count));
+                }
+            }
+        }
+
+        var pages = Pages.Select(page => page with { DisplayOrder = page.DisplayOrder }).ToList();
+        var copiedPage = new DynamicFormTemplatePage(
+            Guid.NewGuid(),
+            $"{sourcePage.Title} (copie)",
+            pages.Count,
+            copiedItems);
+        pages.Add(copiedPage);
+        _dynamicRecordViewModel.SetPages(pages, copiedPage.Id, recordHistory: false);
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(SelectedPageId));
+        OnPropertyChanged(nameof(EditableDynamicBlocks));
+        ObserveDynamicFields();
+    }
+
+    private async Task CopyFieldContentAsync(
+        DynamicRecordFieldItem source,
+        DynamicRecordFieldItem target,
+        CancellationToken cancellationToken)
+    {
+        if (source.IsDropdown && !string.IsNullOrWhiteSpace(source.Definition.OptionsJson))
+        {
+            try
+            {
+                var options = System.Text.Json.JsonSerializer.Deserialize<List<string>>(source.Definition.OptionsJson) ?? [];
+                if (options.Count >= 2)
+                    await _dynamicRecordViewModel.UpdateFieldOptionsAsync(target, string.Join("; ", options), cancellationToken);
+            }
+            catch (System.Text.Json.JsonException) { }
+        }
+
+        if (source.FieldType != FieldType.Meetings)
+            target.RestoreSerializedValue(source.SerializeValue());
+    }
+
     public async Task RenamePageAsync(Guid pageId, string title, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(title))
