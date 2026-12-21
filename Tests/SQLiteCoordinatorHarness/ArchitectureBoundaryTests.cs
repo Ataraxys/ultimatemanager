@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using System.Text.RegularExpressions;
 
 internal static class ArchitectureBoundaryTests
 {
@@ -29,6 +30,8 @@ internal static class ArchitectureBoundaryTests
             ["UltimateManager.Domain.csproj"]);
         AssertInfrastructureProjectBoundary(root);
         AssertMauiCompositionBoundary(root);
+        AssertShellRoutesAreRegisteredInDependencyInjection(root);
+        AssertStaticServiceLocatorIsAbsent(root);
 
         var viewModelFiles = EnumerateSourceFiles(Path.Combine(root, "ViewModels"));
         var viewModelViolations = FindSourceViolations(root, viewModelFiles,
@@ -133,6 +136,53 @@ internal static class ArchitectureBoundaryTests
         if (!projectReferences.SequenceEqual(expectedReferences, StringComparer.OrdinalIgnoreCase))
             throw new InvalidOperationException(
                 $"The MAUI composition root must reference only Domain, Application and Infrastructure. Found: {string.Join(", ", projectReferences)}.");
+    }
+
+    private static void AssertStaticServiceLocatorIsAbsent(string root)
+    {
+        var sourceFiles = Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase) &&
+                           !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase) &&
+                           !path.Contains($"{Path.DirectorySeparatorChar}Tests{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase));
+        var usages = FindSourceViolations(root, sourceFiles, ["App.Services"]);
+        if (usages.Length > 0)
+            throw new InvalidOperationException(
+                "The application service locator must not be reintroduced:" +
+                Environment.NewLine + string.Join(Environment.NewLine, usages));
+    }
+
+    private static void AssertShellRoutesAreRegisteredInDependencyInjection(string root)
+    {
+        var shellPath = Path.Combine(root, "AppShell.xaml.cs");
+        var compositionPath = Path.Combine(root, "MauiProgram.cs");
+        if (!File.Exists(shellPath) || !File.Exists(compositionPath))
+            throw new FileNotFoundException("Shell or MAUI composition root is missing.");
+
+        var shell = File.ReadAllText(shellPath);
+        var composition = File.ReadAllText(compositionPath);
+        var routes = Regex.Matches(
+                shell,
+                @"Routing\.RegisterRoute\(nameof\((?<type>\w+)\),\s*typeof\(\k<type>\)\)")
+            .Select(match => match.Groups["type"].Value)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        if (routes.Length == 0)
+            throw new InvalidOperationException("No typed Shell routes were found to validate.");
+
+        var missing = routes.Where(type =>
+            !Regex.IsMatch(
+                composition,
+                $@"builder\.Services\.AddTransient\s*<\s*{Regex.Escape(type)}\s*>\s*\(") &&
+            !Regex.IsMatch(
+                composition,
+                $@"builder\.Services\.AddSingleton\s*<\s*{Regex.Escape(type)}\s*>\s*\("))
+            .ToArray();
+
+        if (missing.Length > 0)
+            throw new InvalidOperationException(
+                "Shell routes must resolve to pages registered in the MAUI dependency injection container: " +
+                string.Join(", ", missing));
     }
 
     private static void AssertInfrastructureProjectBoundary(string root)
