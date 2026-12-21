@@ -1792,9 +1792,11 @@ public sealed class DynamicRecordFieldItem : ObservableObject
 
     public bool TryGetCoordinates(out double latitude, out double longitude)
     {
-        var latitudeValid = double.TryParse(Latitude, NumberStyles.Float, CultureInfo.InvariantCulture, out latitude);
-        var longitudeValid = double.TryParse(Longitude, NumberStyles.Float, CultureInfo.InvariantCulture, out longitude);
-        return latitudeValid && longitudeValid;
+        var isValid = ClientLocationInputOperations.TryParseCoordinatePair(
+            Latitude, Longitude, out var parsedLatitude, out var parsedLongitude);
+        latitude = parsedLatitude ?? 0d;
+        longitude = parsedLongitude ?? 0d;
+        return isValid && parsedLatitude.HasValue && parsedLongitude.HasValue;
     }
 
     private static IReadOnlyList<string> DeserializeOptions(string optionsJson)

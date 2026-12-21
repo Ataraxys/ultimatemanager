@@ -146,3 +146,9 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - L'éditeur de rendez-vous réutilise les règles de parsing GPS de l'éditeur de contact : format invariant, bornes géographiques et rejet des valeurs non finies.
 - Une paire GPS doit être complète ; deux champs vides restent autorisés et conservent le comportement historique de repli sur le point déjà associé à l'adresse.
 - Les coordonnées renvoyées par le sélecteur cartographique sont validées avant de modifier l'adresse du rendez-vous. Une réponse invalide ne doit pas écraser le point existant.
+
+## Décision — validation des coordonnées des champs Adresse
+
+- Les coordonnées des champs dynamiques Adresse passent par le même parseur de paire GPS que les contacts et les rendez-vous.
+- Cela empêche la sérialisation d'une adresse avec une latitude ou longitude hors plage, non finie ou incomplète ; le champ GeoPoint conserve également ses contrôles spécifiques.
+- Les coordonnées absentes restent absentes et ne sont pas transformées en point GPS (les sorties numériques du helper sont ignorées lorsque la méthode retourne false).
