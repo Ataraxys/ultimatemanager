@@ -232,7 +232,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
         var fieldIds = allFields.Select(field => field.Id).ToArray();
         if (blocks.Any(block => block.Id == Guid.Empty || string.IsNullOrWhiteSpace(block.Name)) ||
             blockIds.Count != blocks.Count ||
-            allFields.Any(field => field.Id == Guid.Empty || string.IsNullOrWhiteSpace(field.Label)) ||
+            allFields.Any(field => field.Id == Guid.Empty) ||
             fieldIds.Distinct().Count() != fieldIds.Length)
             throw new InvalidOperationException("La structure contient des identifiants dupliqués ou des éléments invalides.");
 
