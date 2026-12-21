@@ -102,7 +102,10 @@ public sealed class ClientDynamicRecordViewModel(
         {
             var fields = block.Fields.OrderBy(field => field.DisplayOrder).Select(definition =>
             {
-                var item = new DynamicRecordFieldItem(definition, null, _serializer);
+                var item = new DynamicRecordFieldItem(definition, null, _serializer)
+                {
+                    MeetingsContactId = _externalEntityId
+                };
                 item.RestoreSerializedValue(snapshot.Values.GetValueOrDefault(definition.Id));
                 item.IsEditing = false;
                 return item;
@@ -115,7 +118,10 @@ public sealed class ClientDynamicRecordViewModel(
 
         foreach (var definition in template.StandaloneFields.OrderBy(field => field.DisplayOrder))
         {
-            var item = new DynamicRecordFieldItem(definition, null, _serializer);
+            var item = new DynamicRecordFieldItem(definition, null, _serializer)
+            {
+                MeetingsContactId = _externalEntityId
+            };
             item.RestoreSerializedValue(snapshot.Values.GetValueOrDefault(definition.Id));
             item.IsEditing = false;
             StandaloneFields.Add(item);
