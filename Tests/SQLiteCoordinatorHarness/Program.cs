@@ -108,7 +108,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("94_DYNAMIC_RECORDS_REJECT_TEMPLATE_ENTITY_TYPE_MISMATCH", TestDynamicRecordsRejectTemplateEntityTypeMismatchAsync),
     ("95_STANDALONE_FIELDS_PERSIST_CLONE_AND_DELETE", TestStandaloneFieldsPersistCloneAndDeleteAsync),
     ("96_STRUCTURE_UNDO_REDO_RESTORES_BLOCKS_FIELDS_AND_VALUES", TestStructureUndoRedoRestoresBlocksFieldsAndValuesAsync),
-    ("97_STRUCTURE_BATCH_IS_ONE_UNDO_STEP", TestStructureBatchIsOneUndoStepAsync)
+    ("97_STRUCTURE_BATCH_IS_ONE_UNDO_STEP", TestStructureBatchIsOneUndoStepAsync),
+    ("98_STANDALONE_FIELD_MIGRATION_PRESERVES_LEGACY_VALUES", TestStandaloneFieldMigrationPreservesLegacyValuesAsync)
 };
 
 var failed = 0;
@@ -614,6 +615,96 @@ static async Task TestDynamicFormsMigrationAdoptsLegacySchemaAsync()
         Assert(migrationCount == 8, "Les huit migrations globales doivent être journalisées une seule fois.");
         Assert(template[0].PageLayoutJson.Contains("Général", StringComparison.Ordinal),
             "La migration doit créer une page par défaut pour chaque template historique.");
+    });
+}
+
+static async Task TestStandaloneFieldMigrationPreservesLegacyValuesAsync()
+{
+    await WithCoordinatorAsync(async coordinator =>
+    {
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        var templateId = Guid.NewGuid();
+        var blockId = Guid.NewGuid();
+        var fieldId = Guid.NewGuid();
+        var recordId = Guid.NewGuid();
+        const string expectedValue = "\"valeur historique\"";
+
+        await coordinator.ExecuteTransactionAsync(connection =>
+        {
+            connection.CreateTable<LegacyEntityTemplate>();
+            connection.CreateTable<LegacyEntityRecord>();
+            connection.CreateTable<LegacyBlockDefinition>();
+            connection.CreateTable<LegacyFieldDefinition>();
+            connection.CreateTable<LegacyFieldValue>();
+            connection.Insert(new LegacyEntityTemplate
+            {
+                Id = templateId,
+                WorkspaceId = workspace.WorkspaceId,
+                Name = "Modèle historique",
+                EntityType = "Client",
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            });
+            connection.Insert(new LegacyEntityRecord
+            {
+                Id = recordId,
+                WorkspaceId = workspace.WorkspaceId,
+                TemplateId = templateId,
+                EntityType = "Client",
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            });
+            connection.Insert(new LegacyBlockDefinition
+            {
+                Id = blockId,
+                TemplateId = templateId,
+                Name = "Coordonnées",
+                DisplayOrder = 0
+            });
+            connection.Insert(new LegacyFieldDefinition
+            {
+                Id = fieldId,
+                BlockDefinitionId = blockId,
+                Label = "Téléphone",
+                FieldType = (int)FieldType.Phone,
+                DisplayOrder = 0,
+                OptionsJson = "[]"
+            });
+            connection.Insert(new LegacyFieldValue
+            {
+                Id = Guid.NewGuid(),
+                EntityRecordId = recordId,
+                FieldDefinitionId = fieldId,
+                ValueJson = expectedValue,
+                UpdatedAt = DateTime.UtcNow
+            });
+        });
+
+        var runner = new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
+            coordinator,
+            UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationCatalog.Create(workspace));
+        await runner.EnsureAppliedAsync();
+
+        var migrated = await coordinator.ReadAsync(async connection => new
+        {
+            Field = await connection.QueryAsync<LegacyFieldMigrationResult>(
+                "SELECT Id, BlockDefinitionId, TemplateId, Label FROM FieldDefinitions WHERE Id = ?", fieldId),
+            Value = await connection.ExecuteScalarAsync<string>(
+                "SELECT ValueJson FROM FieldValues WHERE EntityRecordId = ? AND FieldDefinitionId = ?",
+                recordId, fieldId),
+            BlockCount = await connection.ExecuteScalarAsync<int>(
+                "SELECT COUNT(*) FROM BlockDefinitions WHERE Id = ? AND TemplateId = ?", blockId, templateId)
+        });
+
+        Assert(migrated.Field.Count == 1 &&
+               migrated.Field[0].BlockDefinitionId == blockId &&
+               migrated.Field[0].TemplateId == templateId &&
+               migrated.Field[0].Label == "Téléphone",
+            "La migration doit conserver l'identité du champ et déduire son TemplateId depuis son bloc historique.");
+        Assert(migrated.Value == expectedValue,
+            "La migration de structure ne doit pas perdre les valeurs associées aux champs historiques.");
+        Assert(migrated.BlockCount == 1,
+            "La migration doit conserver le bloc parent historique.");
     });
 }
 
@@ -4644,6 +4735,48 @@ sealed class LegacyEntityTemplate
     public string EntityType { get; set; } = "Client";
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+}
+
+[SQLite.Table("BlockDefinitions")]
+sealed class LegacyBlockDefinition
+{
+    public LegacyBlockDefinition() { }
+    [SQLite.PrimaryKey] public Guid Id { get; set; }
+    [SQLite.Indexed] public Guid TemplateId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int DisplayOrder { get; set; }
+}
+
+[SQLite.Table("FieldDefinitions")]
+sealed class LegacyFieldDefinition
+{
+    public LegacyFieldDefinition() { }
+    [SQLite.PrimaryKey] public Guid Id { get; set; }
+    [SQLite.Indexed] public Guid BlockDefinitionId { get; set; }
+    public string Label { get; set; } = string.Empty;
+    public int FieldType { get; set; }
+    public int DisplayOrder { get; set; }
+    public string OptionsJson { get; set; } = "[]";
+}
+
+[SQLite.Table("FieldValues")]
+sealed class LegacyFieldValue
+{
+    public LegacyFieldValue() { }
+    [SQLite.PrimaryKey] public Guid Id { get; set; }
+    [SQLite.Indexed] public Guid EntityRecordId { get; set; }
+    [SQLite.Indexed] public Guid FieldDefinitionId { get; set; }
+    public string ValueJson { get; set; } = string.Empty;
+    public DateTime UpdatedAt { get; set; }
+}
+
+sealed class LegacyFieldMigrationResult
+{
+    public LegacyFieldMigrationResult() { }
+    public Guid Id { get; set; }
+    public Guid? BlockDefinitionId { get; set; }
+    public Guid TemplateId { get; set; }
+    public string Label { get; set; } = string.Empty;
 }
 
 [SQLite.Table("EntityRecords")]
