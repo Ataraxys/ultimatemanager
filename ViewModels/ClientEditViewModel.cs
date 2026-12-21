@@ -98,6 +98,26 @@ public partial class ClientEditViewModel(
         }
     }
 
+    public async Task CancelStructureEditingAsync(CancellationToken cancellationToken = default)
+    {
+        if (!_isExistingClient || !_structureEditing)
+            return;
+
+        await _dynamicRecordViewModel.CancelStructureDraftAsync(cancellationToken);
+        _structureEditing = false;
+        SelectedTemplate = Templates.FirstOrDefault(template => template.Id == _workingTemplateId);
+        ObserveDynamicFields();
+        OnPropertyChanged(nameof(IsStructureEditing));
+        OnPropertyChanged(nameof(IsExistingStructureEditing));
+        OnPropertyChanged(nameof(CanEditFieldValues));
+        OnPropertyChanged(nameof(IsIdentityEditable));
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(SelectedPageId));
+        OnPropertyChanged(nameof(EditableDynamicBlocks));
+        OnPropertyChanged(nameof(CanUndoStructure));
+        OnPropertyChanged(nameof(CanRedoStructure));
+    }
+
     public void CancelDraft()
     {
         if (_isExistingClient)
