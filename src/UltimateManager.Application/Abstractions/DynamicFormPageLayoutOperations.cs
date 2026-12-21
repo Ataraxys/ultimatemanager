@@ -6,6 +6,59 @@ namespace UltimateManager.Application.Abstractions;
 /// </summary>
 public static class DynamicFormPageLayoutOperations
 {
+    /// <summary>
+    /// Adds any template definitions that are not yet assigned to a page to the first page.
+    /// The caller supplies the fallback page ID so the transformation remains deterministic.
+    /// </summary>
+    public static IReadOnlyList<DynamicFormTemplatePage> EnsureAllDefinitionsPlaced(
+        IReadOnlyList<DynamicFormTemplatePage> pages,
+        IEnumerable<Guid> blockDefinitionIds,
+        IEnumerable<Guid> standaloneFieldDefinitionIds,
+        Guid fallbackPageId)
+    {
+        ArgumentNullException.ThrowIfNull(pages);
+        ArgumentNullException.ThrowIfNull(blockDefinitionIds);
+        ArgumentNullException.ThrowIfNull(standaloneFieldDefinitionIds);
+
+        var result = pages.ToList();
+        if (result.Count == 0)
+        {
+            if (fallbackPageId == Guid.Empty)
+                throw new ArgumentException("A non-empty fallback page ID is required when no page exists.", nameof(fallbackPageId));
+            result.Add(new DynamicFormTemplatePage(fallbackPageId, "Général", 0, []));
+        }
+
+        var assignedBlockIds = result.SelectMany(page => page.Items)
+            .Where(item => SameType(item.Type, "Block") && item.BlockId.HasValue)
+            .Select(item => item.BlockId!.Value)
+            .ToHashSet();
+        var assignedFieldIds = result.SelectMany(page => page.Items)
+            .Where(item => SameType(item.Type, "Field") && item.FieldId.HasValue)
+            .Select(item => item.FieldId!.Value)
+            .ToHashSet();
+
+        var additions = blockDefinitionIds
+            .Where(id => id != Guid.Empty && !assignedBlockIds.Contains(id))
+            .Distinct()
+            .Select(id => new DynamicFormTemplatePageItem("Block", id, null, 0))
+            .Concat(standaloneFieldDefinitionIds
+                .Where(id => id != Guid.Empty && !assignedFieldIds.Contains(id))
+                .Distinct()
+                .Select(id => new DynamicFormTemplatePageItem("Field", null, id, 0)))
+            .ToArray();
+
+        if (additions.Length == 0)
+            return result;
+
+        var firstPage = result[0];
+        result[0] = firstPage with
+        {
+            Items = firstPage.Items.Concat(additions.Select((item, index) =>
+                item with { DisplayOrder = firstPage.Items.Count + index })).ToArray()
+        };
+        return result;
+    }
+
     public static IReadOnlyList<DynamicFormTemplatePage>? MoveItemWithinPage(
         IReadOnlyList<DynamicFormTemplatePage> pages,
         Guid pageId,

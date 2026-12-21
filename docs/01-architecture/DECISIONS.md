@@ -80,6 +80,13 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - La duplication de page et la création/copie des définitions de blocs/champs restent volontairement hors de cette extraction : elles modifient les définitions et les valeurs, et ne sont pas de simples transformations de disposition.
 
 
+## Décision — complétion déterministe de la disposition des templates
+
+- La complétion de la disposition des pages est une transformation pure dans `DynamicFormPageLayoutOperations`.
+- Les définitions de blocs et de champs autonomes absentes des pages sont ajoutées une seule fois à la première page ; les définitions déjà affectées à une autre page ne sont pas déplacées.
+- Si aucune page n'existe, l'appelant fournit l'identifiant de la page de repli, ce qui garde la transformation déterministe et testable.
+- Le ViewModel reste responsable de fournir les identifiants des définitions et d'intégrer le résultat à son état observable.
+
 ## Décision — historique Undo/Redo borné des structures dynamiques
 
 - La mécanique générique des piles Undo/Redo est isolée dans `BoundedUndoRedoHistory<T>` (Application), avec une capacité explicite, une éviction des états les plus anciens et l'invalidation de Redo lors d'une nouvelle modification.

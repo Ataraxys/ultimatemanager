@@ -115,7 +115,67 @@ internal static class ArchitectureBoundaryTests
             DynamicFormPageLayoutOperations.MoveItemWithinPage(movedPage, firstPageId, "Block", firstBlock, "Block", firstBlock) is not null)
             throw new InvalidOperationException("Les déplacements invalides ou sans effet doivent être ignorés.");
 
+        AssertDefinitionsArePlacedExactlyOnce();
         AssertBoundedUndoRedoHistory();
+    }
+
+    private static void AssertDefinitionsArePlacedExactlyOnce()
+    {
+        var existingBlockId = Guid.NewGuid();
+        var missingBlockId = Guid.NewGuid();
+        var existingFieldId = Guid.NewGuid();
+        var missingFieldId = Guid.NewGuid();
+        var otherPageId = Guid.NewGuid();
+        IReadOnlyList<DynamicFormTemplatePage> pages =
+        [
+            new(Guid.NewGuid(), "Général", 0,
+            [
+                new("Block", existingBlockId, null, 0),
+                new("Field", null, existingFieldId, 1)
+            ]),
+            new(otherPageId, "Autres", 1,
+            [
+                new("Block", missingBlockId, null, 0)
+            ])
+        ];
+
+        var completed = DynamicFormPageLayoutOperations.EnsureAllDefinitionsPlaced(
+            pages,
+            [existingBlockId, missingBlockId, Guid.NewGuid()],
+            [existingFieldId, missingFieldId],
+            Guid.NewGuid());
+
+        if (completed[0].Items.Count != 4 ||
+            completed[0].Items[0].BlockId != existingBlockId ||
+            completed[0].Items[1].FieldId != existingFieldId ||
+            completed[0].Items[2].BlockId is null ||
+            completed[0].Items[2].DisplayOrder != 2 ||
+            completed[0].Items[3].FieldId is null ||
+            completed[0].Items[3].DisplayOrder != 3 ||
+            completed[1].Items.Count != 1 ||
+            completed[1].Items[0].BlockId != missingBlockId)
+            throw new InvalidOperationException("Les définitions non affectées doivent être ajoutées une seule fois à la première page, sans déplacer les éléments existants.");
+
+        var fallbackPageId = Guid.NewGuid();
+        var fallback = DynamicFormPageLayoutOperations.EnsureAllDefinitionsPlaced(
+            [],
+            [missingBlockId, missingBlockId],
+            [missingFieldId, missingFieldId],
+            fallbackPageId);
+        if (fallback.Count != 1 || fallback[0].Id != fallbackPageId ||
+            fallback[0].Title != "Général" ||
+            fallback[0].Items.Count != 2 ||
+            fallback[0].Items[0].DisplayOrder != 0 ||
+            fallback[0].Items[1].DisplayOrder != 1)
+            throw new InvalidOperationException("Une disposition vide doit créer une page de repli et dédupliquer les définitions.");
+
+        var unchanged = DynamicFormPageLayoutOperations.EnsureAllDefinitionsPlaced(
+            completed,
+            [existingBlockId, missingBlockId],
+            [existingFieldId, missingFieldId],
+            Guid.NewGuid());
+        if (unchanged.SelectMany(page => page.Items).Count() != 5)
+            throw new InvalidOperationException("L'opération doit être idempotente et ne pas dupliquer les définitions déjà placées.");
     }
 
     private static void AssertBoundedUndoRedoHistory()
