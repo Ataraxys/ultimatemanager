@@ -162,7 +162,7 @@ internal static class ArchitectureBoundaryTests
         var composition = File.ReadAllText(compositionPath);
         var routeMatches = Regex.Matches(
                 shell,
-                @"Routing\\.RegisterRoute\\(nameof\\((?<type>\\w+)\\),\\s*typeof\\(\\k<type>\\)\\)")
+                @"Routing\.RegisterRoute\(nameof\((?<type>\w+)\),\s*typeof\(\k<type>\)\)")
             .Select(match => match.Groups["type"].Value)
             .ToArray();
 
@@ -183,7 +183,7 @@ internal static class ArchitectureBoundaryTests
         var expectedRootPages = new[] { "ClientsPage", "AgendaPage" };
         var rootPageMatches = Regex.Matches(
                 shell,
-                @"new DataTemplate\\(\\(\\)\\s*=>\\s*services\\.GetRequiredService<(?<type>\\w+)>\\(\\)\\)")
+                @"new DataTemplate\(\(\)\s*=>\s*services\.GetRequiredService<(?<type>\w+)>\(\)\)")
             .Select(match => match.Groups["type"].Value)
             .ToArray();
         if (!rootPageMatches.OrderBy(type => type, StringComparer.Ordinal)
@@ -198,7 +198,7 @@ internal static class ArchitectureBoundaryTests
         var missingTransientRegistrations = allShellPages.Where(type =>
             !Regex.IsMatch(
                 composition,
-                $@"builder\\.Services\\.AddTransient\\s*<\\s*{Regex.Escape(type)}\\s*>\\s*\\("))
+                $@"builder\.Services\.AddTransient\s*<\s*{Regex.Escape(type)}\s*>\s*\("))
             .ToArray();
 
         if (missingTransientRegistrations.Length > 0)
