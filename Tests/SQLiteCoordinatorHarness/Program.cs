@@ -107,7 +107,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("93_DYNAMIC_RECORDS_ARE_SCOPED_BY_ENTITY_TYPE", TestDynamicRecordsAreScopedByEntityTypeAsync),
     ("94_DYNAMIC_RECORDS_REJECT_TEMPLATE_ENTITY_TYPE_MISMATCH", TestDynamicRecordsRejectTemplateEntityTypeMismatchAsync),
     ("95_STANDALONE_FIELDS_PERSIST_CLONE_AND_DELETE", TestStandaloneFieldsPersistCloneAndDeleteAsync),
-    ("96_STRUCTURE_UNDO_REDO_RESTORES_BLOCKS_FIELDS_AND_VALUES", TestStructureUndoRedoRestoresBlocksFieldsAndValuesAsync)
+    ("96_STRUCTURE_UNDO_REDO_RESTORES_BLOCKS_FIELDS_AND_VALUES", TestStructureUndoRedoRestoresBlocksFieldsAndValuesAsync),
+    ("97_STRUCTURE_BATCH_IS_ONE_UNDO_STEP", TestStructureBatchIsOneUndoStepAsync)
 };
 
 var failed = 0;
@@ -1900,6 +1901,31 @@ static async Task TestStructureUndoRedoRestoresBlocksFieldsAndValuesAsync()
     Assert(viewModel.RedoStructure(), "Le déplacement de page doit pouvoir être rétabli.");
     Assert(viewModel.Pages.Single(page => page.Id == targetPage.Id).Items.Any(item => item.BlockId == movedBlockId),
         "Redo doit replacer le bloc sur la page cible avec son identifiant stable.");
+}
+
+static async Task TestStructureBatchIsOneUndoStepAsync()
+{
+    var service = new DynamicFormServiceStub();
+    var viewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+        service, new DynamicFieldValueSerializer(), new MapProviderStub(), new AutomaticBackupStub());
+    await viewModel.LoadDraftAsync(CreateDraftTemplate("Copie atomique", ("Nom", FieldType.ShortText)));
+
+    Guid copiedBlockId;
+    using (viewModel.BeginStructureChange())
+    {
+        var copiedBlock = await viewModel.AddBlockAsync("Bloc copié");
+        copiedBlockId = copiedBlock.BlockDefinitionId;
+        await viewModel.AddFieldAsync(copiedBlock, FieldType.Email, "E-mail");
+    }
+
+    Assert(viewModel.Blocks.Single(block => block.BlockDefinitionId == copiedBlockId).Fields.Count == 1,
+        "Le lot doit contenir le bloc et son champ.");
+    Assert(viewModel.UndoStructure(), "Une copie groupée doit pouvoir être annulée.");
+    Assert(viewModel.Blocks.All(block => block.BlockDefinitionId != copiedBlockId),
+        "Un seul Undo doit retirer le bloc et tous ses champs.");
+    Assert(viewModel.RedoStructure(), "La copie groupée doit pouvoir être rétablie.");
+    Assert(viewModel.Blocks.Single(block => block.BlockDefinitionId == copiedBlockId).Fields.Count == 1,
+        "Un seul Redo doit restaurer le bloc et ses champs.");
 }
 
 static async Task TestExistingClientDynamicRecordLoadsAndSavesAsync()
