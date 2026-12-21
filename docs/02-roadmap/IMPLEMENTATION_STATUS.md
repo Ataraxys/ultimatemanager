@@ -323,3 +323,8 @@ Le premier retour utilisateur a identifié quatre défauts bloquants : filtres C
 - **Validation tactile :** reste à effectuer sur l'émulateur Android puis appareil réel. Les critères prioritaires sont : ajout après un bloc du milieu, ajout après le dernier bloc, ajout dans un bloc, création/réutilisation d'un bloc, déplacement de page/bloc/champ, réouverture et contrôle des valeurs.
 
 - **Retrait définitif des anciens gestes :** les `DragGestureRecognizer` et `DropGestureRecognizer` ont été retirés des deux éditeurs XAML ; les poignées de drag obsolètes et leur aide de dépôt ne sont plus affichées. Le déplacement passe par les commandes « Déplacer ».
+
+
+## Préparation de la publication Android
+
+Le suivi des critères de sortie, des blocages Play Store et des vérifications requises est centralisé dans [`PLAY_STORE_READINESS.md`](PLAY_STORE_READINESS.md). L'export de sauvegarde existe mais la restauration complète reste bloquée ; ne pas publier avant décision explicite et parcours de reprise fiable.
