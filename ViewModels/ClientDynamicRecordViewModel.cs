@@ -106,51 +106,60 @@ public sealed class ClientDynamicRecordViewModel(
     private void RestoreStructureSnapshot(StructureSnapshot snapshot)
     {
         var template = snapshot.Template;
+        var plan = DynamicRecordStructureSnapshotOperations.CreateRestorePlan(
+            template.Blocks.Select(block => new DynamicRecordSnapshotBlockDefinition(
+                block.Block.Id, block.Block.Name, block.Block.DisplayOrder,
+                block.Fields.Select(field => new DynamicRecordSnapshotFieldDefinition(field.Id, field.DisplayOrder)).ToArray())),
+            template.StandaloneFields.Select(field => new DynamicRecordSnapshotFieldDefinition(field.Id, field.DisplayOrder)),
+            snapshot.Values, snapshot.UnlockedBlockIds,
+            template.Pages.OrderBy(page => page.DisplayOrder).Select(page => page.Id), snapshot.SelectedPageId);
+
         TemplateName = template.Template.Name;
         _templateId = template.Template.Id;
-        _pages = template.Pages.ToList();
+        _pages = template.Pages.OrderBy(page => page.DisplayOrder).ToList();
         Blocks.Clear();
         StandaloneFields.Clear();
         _standaloneDisplayItems.Clear();
 
-        foreach (var block in template.Blocks.OrderBy(item => item.Block.DisplayOrder))
+        foreach (var block in plan.Blocks)
         {
-            var fields = block.Fields.OrderBy(field => field.DisplayOrder).Select(definition =>
+            var blockDefinition = template.Blocks.First(item => item.Block.Id == block.Id);
+            var fields = block.Fields.Select(fieldPlan =>
             {
+                var definition = blockDefinition.Fields.First(field => field.Id == fieldPlan.Id);
                 var item = new DynamicRecordFieldItem(definition, null, _serializer)
                 {
                     MeetingsContactId = _externalEntityId
                 };
-                item.RestoreSerializedValue(snapshot.Values.GetValueOrDefault(definition.Id));
+                item.RestoreSerializedValue(fieldPlan.SerializedValue);
                 item.IsEditing = false;
                 return item;
             }).ToList();
-            Blocks.Add(new DynamicRecordBlockItem(block.Block.Id, block.Block.Name, fields)
+            Blocks.Add(new DynamicRecordBlockItem(block.Id, block.Name, fields)
             {
-                IsUnlocked = snapshot.UnlockedBlockIds.Contains(block.Block.Id)
+                IsUnlocked = block.IsUnlocked
             });
         }
 
-        foreach (var definition in template.StandaloneFields.OrderBy(field => field.DisplayOrder))
+        foreach (var fieldPlan in plan.StandaloneFields)
         {
+            var definition = template.StandaloneFields.First(field => field.Id == fieldPlan.Id);
             var item = new DynamicRecordFieldItem(definition, null, _serializer)
             {
                 MeetingsContactId = _externalEntityId
             };
-            item.RestoreSerializedValue(snapshot.Values.GetValueOrDefault(definition.Id));
+            item.RestoreSerializedValue(fieldPlan.SerializedValue);
             item.IsEditing = false;
             StandaloneFields.Add(item);
         }
 
-        SelectedPageId = DynamicRecordStructureSnapshotOperations.ResolveSelectedPageId(
-            _pages.Select(page => page.Id), snapshot.SelectedPageId);
+        SelectedPageId = plan.SelectedPageId;
         OnPropertyChanged(nameof(TemplateName));
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(SelectedPageId));
         OnPropertyChanged(nameof(DisplayBlocks));
         _ = RefreshMeetingsAsync();
     }
-
     public ObservableCollection<DynamicRecordBlockItem> Blocks { get; } = [];
 
     public ObservableCollection<DynamicRecordFieldItem> StandaloneFields { get; } = [];

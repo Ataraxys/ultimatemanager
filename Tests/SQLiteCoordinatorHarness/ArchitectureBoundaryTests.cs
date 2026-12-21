@@ -316,7 +316,57 @@ internal static class ArchitectureBoundaryTests
 
         if (DynamicRecordStructureSnapshotOperations.ResolveSelectedPageId([], selectedPageId) != Guid.Empty)
             throw new InvalidOperationException("La restauration doit utiliser Guid.Empty lorsqu'aucune page n'existe.");
+
+        var blockId = Guid.NewGuid();
+        var firstFieldId = Guid.NewGuid();
+        var secondFieldId = Guid.NewGuid();
+        var standaloneId = Guid.NewGuid();
+        var valuesById = new Dictionary<Guid, string>
+        {
+            [firstFieldId] = "first-value",
+            [secondFieldId] = "second-value",
+            [standaloneId] = "standalone-value"
+        };
+        var unlocked = new HashSet<Guid> { blockId };
+        var plan = DynamicRecordStructureSnapshotOperations.CreateRestorePlan(
+        [
+            new(blockId, "Bloc", 2,
+            [
+                new(secondFieldId, 20),
+                new(firstFieldId, 10)
+            ])
+        ],
+        [
+            new(standaloneId, 5)
+        ],
+        valuesById,
+        unlocked,
+        pages,
+        selectedPageId);
+
+        if (plan.Blocks.Count != 1 || plan.Blocks[0].Id != blockId ||
+            plan.Blocks[0].Fields[0].Id != firstFieldId ||
+            plan.Blocks[0].Fields[0].SerializedValue != "first-value" ||
+            plan.Blocks[0].Fields[1].SerializedValue != "second-value" ||
+            !plan.Blocks[0].IsUnlocked ||
+            plan.StandaloneFields.Count != 1 ||
+            plan.StandaloneFields[0].Id != standaloneId ||
+            plan.StandaloneFields[0].SerializedValue != "standalone-value" ||
+            plan.SelectedPageId != selectedPageId)
+            throw new InvalidOperationException("Le plan de restauration doit ordonner les blocs et champs, restituer leurs valeurs et préserver les verrous et la page sélectionnée.");
+
+        var missingValuePlan = DynamicRecordStructureSnapshotOperations.CreateRestorePlan(
+            [new(blockId, "Bloc", 0, [new(firstFieldId, 0)])],
+            [],
+            new Dictionary<Guid, string>(),
+            new HashSet<Guid>(),
+            pages,
+            Guid.NewGuid());
+        if (missingValuePlan.Blocks[0].Fields[0].SerializedValue is not null ||
+            missingValuePlan.SelectedPageId != firstPageId)
+            throw new InvalidOperationException("Une valeur absente doit rester absente et une page inconnue doit retomber sur la première page.");
     }
+
     private static void AssertBoundedUndoRedoHistory()
     {
         var history = new BoundedUndoRedoHistory<int>(capacity: 2);

@@ -123,3 +123,9 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - La page mémorisée est conservée si elle existe dans la structure restaurée ; sinon, la première page est sélectionnée ; une structure sans page retourne `Guid.Empty`.
 - Le ViewModel conserve la reconstruction des objets observables, la restauration des valeurs et les notifications UI.
 - Le harness couvre les trois branches de résolution. Cela ne constitue pas à lui seul une preuve runtime de l'ensemble du cycle Undo/Redo.
+## Décision — préparation pure du plan de restauration des snapshots
+
+- `DynamicRecordStructureSnapshotOperations.CreateRestorePlan` projette les définitions de blocs/champs, les valeurs sérialisées, les états de verrouillage et la page sélectionnée vers un plan indépendant de MAUI.
+- Les blocs et champs sont ordonnés selon leurs `DisplayOrder`. Les valeurs absentes restent nulles ; les valeurs présentes sont associées par identifiant de définition.
+- Le ViewModel conserve la création des objets observables `DynamicRecordBlockItem` et `DynamicRecordFieldItem`, leur configuration Meetings, les notifications et le rafraîchissement asynchrone.
+- Le harness vérifie l'ordre, les valeurs, les champs autonomes, les verrous et le repli de page. Les règles de construction et de restauration des objets MAUI restent à couvrir par des tests d'intégration.
