@@ -878,7 +878,8 @@ public partial class ClientEditViewModel(
 
     public async Task CopySelectedPageAsync(CancellationToken cancellationToken = default)
     {
-        var sourcePage = Pages.FirstOrDefault(page => page.Id == SelectedPageId)
+        var originalPages = Pages.ToList();
+        var sourcePage = originalPages.FirstOrDefault(page => page.Id == SelectedPageId)
             ?? throw new InvalidOperationException("La page à copier n’existe plus.");
 
         using var structureChange = _dynamicRecordViewModel.BeginStructureChange();
@@ -925,7 +926,9 @@ public partial class ClientEditViewModel(
             }
         }
 
-        var pages = Pages.Select(page => page with { DisplayOrder = page.DisplayOrder }).ToList();
+        // AddBlockAsync temporarily appends new definitions to the selected page.
+        // Rebuild from the pre-copy layout so those items exist only on the duplicate.
+        var pages = originalPages.Select(page => page with { DisplayOrder = page.DisplayOrder }).ToList();
         var copiedPage = new DynamicFormTemplatePage(
             Guid.NewGuid(),
             $"{sourcePage.Title} (copie)",
