@@ -102,6 +102,7 @@ namespace UltimateManager
             builder.Services.AddTransient<ClientsPage>();
             builder.Services.AddTransient<AgendaPage>();
             builder.Services.AddSingleton<MeetingEditorPageFactory>();
+            builder.Services.AddSingleton<TemplateClientSelectionPageFactory>();
             builder.Services.AddTransient<MeetingEditorPage>();
             builder.Services.AddTransient<ToolsPage>();
             builder.Services.AddTransient<AppearancePage>();
