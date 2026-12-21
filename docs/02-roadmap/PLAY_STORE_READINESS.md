@@ -35,7 +35,7 @@ Ce document suit les conditions de publication de la première version Android. 
 
 ## Risques connus à traiter
 
-- `App.Services` est encore utilisé par `AgendaPage`, `TemplatesPage`, `ClientDetailsPage` et `ClientEditPage`. `App` expose actuellement le conteneur DI via une propriété statique ; les pages résolvent notamment les ViewModels de rendez-vous et des services métier à la demande. Le retrait doit se faire par injection constructeur et factories de navigation explicites, en préservant les routes Shell et les cycles de vie des pages.
+- `App.Services` reste utilisé par `TemplatesPage`, `ClientDetailsPage` et `ClientEditPage`. `AgendaPage` a été migrée vers une `MeetingEditorPageFactory` injectée ; cette factory concentre la création du ViewModel transitoire et l'initialisation du rendez-vous, mais utilise encore le fournisseur DI au point de composition UI. Le retrait complet de `App.Services` exige encore de revoir les routes Shell et les pages créées avec paramètres ou callbacks.
 - Les classes `ClientEditPage.xaml.cs`, `ClientDynamicRecordViewModel` et `ClientEditViewModel` restent volumineuses. Le découpage doit être progressif et protégé par des tests de non-régression.
 - `GooglePlaceSearchProvider` transforme les réponses HTTP non réussies en résultats vides/null. Cela masque les différences entre absence de résultat, clé invalide, quota et panne réseau ; le contrat d'erreur UX doit être amélioré sans rendre l'écran instable.
 - Les migrations sont centralisées dans `SqliteMigrationCatalog` et `SqliteMigrationRunner`; la couverture du catalogue ne remplace pas un essai sur des bases utilisateur réelles.
@@ -59,7 +59,12 @@ Ce document suit les conditions de publication de la première version Android. 
 4. Rendre l'initialisation Workspace explicitement orchestrée et tester démarrage à froid, échec de migration et annulation.
 5. Faire évoluer les contrats de recherche de lieux pour distinguer résultat vide et erreur, puis adapter l'UX.
 
-Aucun changement de comportement ou de durée de vie DI n'est appliqué sur la seule base de cet audit.
+### Première tranche de refactoring appliquée
+
+- `AgendaPage` reçoit désormais `MeetingEditorPageFactory` par constructeur et ne consulte plus `App.Services`.
+- La factory crée un ViewModel de rendez-vous neuf, charge le rendez-vous/contact demandé, applique la date initiale pour une création depuis l'agenda et transmet le callback d'actualisation.
+- Le comportement de création depuis le jour sélectionné et de modification d'un rendez-vous est conservé dans le code ; la validation runtime reste à faire.
+- La factory est enregistrée dans `MauiProgram`. Les autres pages n'ont pas encore été migrées.
 
 ## Résultats de l'audit persistance / sécurité (21 décembre 2026)
 
