@@ -35,9 +35,7 @@ public sealed class ClientDynamicRecordViewModel(
         IReadOnlySet<Guid> UnlockedBlockIds,
         Guid SelectedPageId);
 
-    private readonly Stack<StructureSnapshot> _undoHistory = [];
-    private readonly Stack<StructureSnapshot> _redoHistory = [];
-    private const int MaximumHistoryEntries = 50;
+    private readonly BoundedUndoRedoHistory<StructureSnapshot> _structureHistory = new(50);
     private int _structureChangeDepth;
 
     private sealed class StructureChangeScope(Action onDispose) : IDisposable
@@ -63,8 +61,8 @@ public sealed class ClientDynamicRecordViewModel(
 
     public event EventHandler? StructureHistoryChanged;
 
-    public bool CanUndoStructure => _isDraft && _undoHistory.Count > 0;
-    public bool CanRedoStructure => _isDraft && _redoHistory.Count > 0;
+    public bool CanUndoStructure => _isDraft && _structureHistory.CanUndo;
+    public bool CanRedoStructure => _isDraft && _structureHistory.CanRedo;
 
     private void NotifyStructureHistoryChanged()
     {
@@ -81,31 +79,26 @@ public sealed class ClientDynamicRecordViewModel(
     private void PushStructureUndo()
     {
         if (!_isDraft || _structureChangeDepth > 0) return;
-        _undoHistory.Push(CreateStructureSnapshot());
-        while (_undoHistory.Count > MaximumHistoryEntries)
-        {
-            var retained = _undoHistory.Take(MaximumHistoryEntries).Reverse().ToArray();
-            _undoHistory.Clear();
-            foreach (var snapshot in retained) _undoHistory.Push(snapshot);
-        }
-        _redoHistory.Clear();
+        _structureHistory.Push(CreateStructureSnapshot());
         NotifyStructureHistoryChanged();
     }
 
     public bool UndoStructure()
     {
-        if (!CanUndoStructure) return false;
-        _redoHistory.Push(CreateStructureSnapshot());
-        RestoreStructureSnapshot(_undoHistory.Pop());
+        if (!CanUndoStructure ||
+            !_structureHistory.TryUndo(CreateStructureSnapshot(), out var snapshot))
+            return false;
+        RestoreStructureSnapshot(snapshot);
         NotifyStructureHistoryChanged();
         return true;
     }
 
     public bool RedoStructure()
     {
-        if (!CanRedoStructure) return false;
-        _undoHistory.Push(CreateStructureSnapshot());
-        RestoreStructureSnapshot(_redoHistory.Pop());
+        if (!CanRedoStructure ||
+            !_structureHistory.TryRedo(CreateStructureSnapshot(), out var snapshot))
+            return false;
+        RestoreStructureSnapshot(snapshot);
         NotifyStructureHistoryChanged();
         return true;
     }
@@ -454,8 +447,7 @@ public sealed class ClientDynamicRecordViewModel(
     {
         await LoadAsync(record, template, cancellationToken);
         _isDraft = true;
-        _undoHistory.Clear();
-        _redoHistory.Clear();
+        _structureHistory.Clear();
         NotifyStructureHistoryChanged();
         foreach (var field in AllFields)
             field.IsEditing = false;
@@ -470,8 +462,7 @@ public sealed class ClientDynamicRecordViewModel(
         OnPropertyChanged(nameof(IsBusy));
         try
         {
-            _undoHistory.Clear();
-            _redoHistory.Clear();
+            _structureHistory.Clear();
             NotifyStructureHistoryChanged();
             if (_isDraft)
             {
@@ -1202,8 +1193,7 @@ public sealed class ClientDynamicRecordViewModel(
         var record = await _formService.GetRecordAsync(_recordId, cancellationToken)
             ?? throw new InvalidOperationException("La fiche d’origine est introuvable. Les modifications structurelles restent en mémoire et n’ont pas été abandonnées.");
         await LoadAsync(record, cancellationToken);
-        _undoHistory.Clear();
-        _redoHistory.Clear();
+        _structureHistory.Clear();
         NotifyStructureHistoryChanged();
         OnPropertyChanged(nameof(IsDraft));
     }
@@ -1239,8 +1229,7 @@ public sealed class ClientDynamicRecordViewModel(
             _templateId, blocks, standaloneFields, _pages, cancellationToken);
 
         _isDraft = false;
-        _undoHistory.Clear();
-        _redoHistory.Clear();
+        _structureHistory.Clear();
         NotifyStructureHistoryChanged();
         OnPropertyChanged(nameof(IsDraft));
         foreach (var field in AllFields)

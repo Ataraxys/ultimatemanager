@@ -78,3 +78,10 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - Les opérations pures retournent une nouvelle disposition ou `null` lorsqu'une commande est invalide ou sans effet. Elles ne déclenchent aucune écriture.
 - Les tests du harness couvrent le déplacement intra-page, le transfert inter-page, le réordonnancement des pages, la stabilité des identifiants et la normalisation des index.
 - La duplication de page et la création/copie des définitions de blocs/champs restent volontairement hors de cette extraction : elles modifient les définitions et les valeurs, et ne sont pas de simples transformations de disposition.
+
+
+## Décision — historique Undo/Redo borné des structures dynamiques
+
+- La mécanique générique des piles Undo/Redo est isolée dans `BoundedUndoRedoHistory<T>` (Application), avec une capacité explicite, une éviction des états les plus anciens et l'invalidation de Redo lors d'une nouvelle modification.
+- `ClientDynamicRecordViewModel` reste propriétaire de la capture et de la restauration des snapshots métier (template, valeurs, blocs déverrouillés et page sélectionnée) ainsi que des notifications UI.
+- Cette séparation ne déplace ni la persistance ni les règles de draft dans Application. Les tests couvrent la capacité, Undo/Redo, la création d'une nouvelle branche après Undo et Clear.

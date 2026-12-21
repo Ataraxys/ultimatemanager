@@ -114,6 +114,41 @@ internal static class ArchitectureBoundaryTests
             DynamicFormPageLayoutOperations.MoveItemToPage(movedPage, "Unknown", firstBlock, secondPageId) is not null ||
             DynamicFormPageLayoutOperations.MoveItemWithinPage(movedPage, firstPageId, "Block", firstBlock, "Block", firstBlock) is not null)
             throw new InvalidOperationException("Les déplacements invalides ou sans effet doivent être ignorés.");
+
+        AssertBoundedUndoRedoHistory();
+    }
+
+    private static void AssertBoundedUndoRedoHistory()
+    {
+        var history = new BoundedUndoRedoHistory<int>(capacity: 2);
+        history.Push(1);
+        history.Push(2);
+        history.Push(3);
+        if (!history.CanUndo || history.CanRedo)
+            throw new InvalidOperationException("Push doit activer Undo et effacer Redo.");
+
+        if (!history.TryUndo(4, out var previous) || previous != 3 ||
+            !history.TryUndo(3, out previous) || previous != 2 ||
+            history.TryUndo(2, out _))
+            throw new InvalidOperationException("La capacité doit conserver les deux états Undo les plus récents.");
+
+        if (!history.TryRedo(3, out var next) || next != 3 ||
+            !history.TryRedo(2, out next) || next != 4 ||
+            history.TryRedo(3, out _))
+            throw new InvalidOperationException("Redo doit restaurer les états dans l'ordre attendu.");
+
+        history.Push(10);
+        if (!history.TryUndo(11, out previous) || previous != 10)
+            throw new InvalidOperationException("Le nouvel état doit être annulable.");
+        history.Push(20);
+        if (history.CanRedo)
+            throw new InvalidOperationException("Une nouvelle modification après Undo doit invalider Redo.");
+
+        history.Clear();
+        if (history.CanUndo || history.CanRedo ||
+            history.TryUndo(0, out _) || history.TryRedo(0, out _))
+            throw new InvalidOperationException("Clear doit vider les deux historiques.");
+
     }
 
     private static string[] FindSourceViolations(
