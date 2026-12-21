@@ -42,8 +42,9 @@ En cas de contradiction, préserver les données et le comportement existants, p
 - Ne jamais changer de branche, créer de branche ou basculer vers une autre branche de sa propre initiative.
 - Ne jamais inscrire un nom de branche de travail en dur dans les instructions, prompts, scripts ou rapports permanents.
 - Avant toute modification, vérifier la branche actuellement checkoutée, le statut Git et le SHA courant. Préserver les changements non commités de l'utilisateur.
-- Si l'agent n'a pas accès à l'état Git local/à la branche ouverte dans Visual Studio, ne pas deviner et ne pas écrire sur une autre branche via GitHub : demander à l'utilisateur ou utiliser l'environnement local qui expose le checkout.
+- Si l'agent n'a pas accès à l'état Git local/à la branche ouverte dans Visual Studio, ne pas deviner la branche. En revanche, si la branche de travail a déjà été explicitement établie dans la conversation et que l'utilisateur demande de continuer dessus, cette branche constitue la cible autorisée pour les opérations GitHub distantes ; ne pas créer de branche de remplacement.
 - Ne jamais modifier une autre branche, ni fusionner vers une branche d'intégration ou de publication, sans accord explicite de l'utilisateur.
+- Lorsqu'une intervention est réalisée via GitHub faute d'accès au checkout local, cibler exclusivement la branche de travail explicitement établie, vérifier le SHA avant chaque série d'écritures et signaler clairement que les builds/tests locaux n'ont pas été exécutés. Ne pas présenter une modification distante comme testée.
 - Ne jamais supprimer de branche ni réécrire l'historique sans accord explicite.
 - Toute écriture distante doit cibler la branche réellement ouverte et vérifiée ; si elle ne peut pas être vérifiée, ne pas effectuer l'écriture.
 
