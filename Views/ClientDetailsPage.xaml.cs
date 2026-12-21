@@ -1,20 +1,27 @@
 using UltimateManager.Models.DynamicForms;
 using UltimateManager.ViewModels;
-using Microsoft.Extensions.DependencyInjection;
+using UltimateManager.Services;
 
 namespace UltimateManager.Views;
 
 public partial class ClientDetailsPage : ContentPage, IQueryAttributable
 {
     private readonly ClientDetailsViewModel _viewModel;
+    private readonly MeetingEditorPageFactory _meetingEditorPageFactory;
+    private readonly IClientService _clientService;
     private Guid _clientId;
     private Guid _loadedClientId;
     private bool _reloadOnAppearing;
 
-    public ClientDetailsPage()
+    public ClientDetailsPage(
+        ClientDetailsViewModel viewModel,
+        MeetingEditorPageFactory meetingEditorPageFactory,
+        IClientService clientService)
     {
         InitializeComponent();
-        _viewModel = App.Services.GetRequiredService<ClientDetailsViewModel>();
+        _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        _meetingEditorPageFactory = meetingEditorPageFactory ?? throw new ArgumentNullException(nameof(meetingEditorPageFactory));
+        _clientService = clientService ?? throw new ArgumentNullException(nameof(clientService));
         BindingContext = _viewModel;
     }
 
@@ -292,9 +299,11 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
     {
         try
         {
-            var viewModel = App.Services.GetRequiredService<MeetingEditorViewModel>();
-            var page = new MeetingEditorPage(viewModel, () => _viewModel.RefreshMeetingsAsync());
-            await viewModel.LoadAsync(meetingId, _clientId);
+            var page = await _meetingEditorPageFactory.CreateAsync(
+                meetingId,
+                contactId: _clientId,
+                initialDate: null,
+                onChanged: _viewModel.RefreshMeetingsAsync);
             await Navigation.PushModalAsync(new NavigationPage(page));
         }
         catch (Exception exception)
@@ -311,8 +320,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
             return;
         }
 
-        var service = App.Services.GetRequiredService<Services.IClientService>();
-        await service.DeleteAsync(_clientId);
+        await _clientService.DeleteAsync(_clientId);
         await Shell.Current.GoToAsync("..");
     }
 }
