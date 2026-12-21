@@ -1003,47 +1003,11 @@ public partial class ClientEditViewModel(
         CancellationToken cancellationToken = default,
         bool recordHistory = true)
     {
-        if (sourceId == Guid.Empty || targetId == Guid.Empty ||
-            string.Equals(sourceType, targetType, StringComparison.OrdinalIgnoreCase) && sourceId == targetId)
-            return;
+        var updatedPages = DynamicFormPageLayoutOperations.MoveItemWithinPage(
+            Pages, SelectedPageId, sourceType, sourceId, targetType, targetId, placeAfter);
+        if (updatedPages is null) return;
 
-        static bool Matches(DynamicFormTemplatePageItem item, string type, Guid id) =>
-            string.Equals(item.Type, type, StringComparison.OrdinalIgnoreCase) &&
-            (string.Equals(type, "Block", StringComparison.OrdinalIgnoreCase)
-                ? item.BlockId == id
-                : string.Equals(type, "Field", StringComparison.OrdinalIgnoreCase) && item.FieldId == id);
-
-        var pages = Pages.ToList();
-        var pageIndex = pages.FindIndex(page =>
-            page.Id == SelectedPageId &&
-            page.Items.Any(item => Matches(item, sourceType, sourceId)) &&
-            page.Items.Any(item => Matches(item, targetType, targetId)));
-        if (pageIndex < 0)
-            return;
-
-        var page = pages[pageIndex];
-        var items = page.Items.OrderBy(item => item.DisplayOrder).ToList();
-        var sourceIndex = items.FindIndex(item => Matches(item, sourceType, sourceId));
-        var targetIndex = items.FindIndex(item => Matches(item, targetType, targetId));
-        if (sourceIndex < 0 || targetIndex < 0 || sourceIndex == targetIndex)
-            return;
-
-        var source = items[sourceIndex];
-        items.RemoveAt(sourceIndex);
-        if (sourceIndex < targetIndex)
-            targetIndex--;
-        if (placeAfter)
-            targetIndex++;
-
-        targetIndex = Math.Clamp(targetIndex, 0, items.Count);
-        items.Insert(targetIndex, source);
-
-        pages[pageIndex] = page with
-        {
-            Items = items.Select((item, index) => item with { DisplayOrder = index }).ToArray()
-        };
-
-        await SavePageLayoutAsync(pages, SelectedPageId, cancellationToken, recordHistory);
+        await SavePageLayoutAsync(updatedPages, SelectedPageId, cancellationToken, recordHistory);
     }
 
     public Task MoveBlockOnSelectedPageAsync(
@@ -1078,51 +1042,12 @@ public partial class ClientEditViewModel(
         Guid targetPageId,
         CancellationToken cancellationToken = default)
     {
-        if (itemId == Guid.Empty || targetPageId == Guid.Empty ||
-            (!string.Equals(itemType, "Block", StringComparison.OrdinalIgnoreCase) &&
-             !string.Equals(itemType, "Field", StringComparison.OrdinalIgnoreCase)))
-            return;
+        var updatedPages = DynamicFormPageLayoutOperations.MoveItemToPage(
+            Pages, itemType, itemId, targetPageId);
+        if (updatedPages is null) return;
 
-        static bool Matches(DynamicFormTemplatePageItem item, string type, Guid id) =>
-            string.Equals(item.Type, type, StringComparison.OrdinalIgnoreCase) &&
-            (string.Equals(type, "Block", StringComparison.OrdinalIgnoreCase)
-                ? item.BlockId == id
-                : item.FieldId == id);
-
-        var pages = Pages.OrderBy(page => page.DisplayOrder).ToList();
-        var sourcePageIndex = pages.FindIndex(page => page.Items.Any(item => Matches(item, itemType, itemId)));
-        var targetPageIndex = pages.FindIndex(page => page.Id == targetPageId);
-        if (sourcePageIndex < 0 || targetPageIndex < 0 || sourcePageIndex == targetPageIndex)
-            return;
-
-        var sourcePage = pages[sourcePageIndex];
-        var targetPage = pages[targetPageIndex];
-        if (targetPage.Items.Any(item => Matches(item, itemType, itemId)))
-            return;
-
-        var sourceItems = sourcePage.Items.OrderBy(item => item.DisplayOrder).ToList();
-        var itemIndex = sourceItems.FindIndex(item => Matches(item, itemType, itemId));
-        if (itemIndex < 0)
-            return;
-
-        var movingItem = sourceItems[itemIndex];
-        sourceItems.RemoveAt(itemIndex);
-        var targetItems = targetPage.Items.OrderBy(item => item.DisplayOrder).ToList();
-        targetItems.Add(movingItem with { DisplayOrder = targetItems.Count });
-
-        pages[sourcePageIndex] = sourcePage with
-        {
-            Items = sourceItems.Select((item, index) => item with { DisplayOrder = index }).ToArray()
-        };
-        pages[targetPageIndex] = targetPage with
-        {
-            Items = targetItems.Select((item, index) => item with { DisplayOrder = index }).ToArray()
-        };
-        pages = pages.Select((page, index) => page with { DisplayOrder = index }).ToList();
-
-        await SavePageLayoutAsync(pages, targetPageId, cancellationToken);
+        await SavePageLayoutAsync(updatedPages, targetPageId, cancellationToken);
     }
-
 
     public async Task MoveStandaloneFieldAsync(
         DynamicRecordFieldItem field,
@@ -1152,35 +1077,18 @@ public partial class ClientEditViewModel(
         Guid targetPageId,
         CancellationToken cancellationToken = default)
     {
-        if (sourcePageId == Guid.Empty || targetPageId == Guid.Empty || sourcePageId == targetPageId)
-            return;
+        var updatedPages = DynamicFormPageLayoutOperations.MovePage(Pages, sourcePageId, targetPageId);
+        if (updatedPages is null) return;
 
-        var pages = Pages.OrderBy(page => page.DisplayOrder).ToList();
-        var sourceIndex = pages.FindIndex(page => page.Id == sourcePageId);
-        var targetIndex = pages.FindIndex(page => page.Id == targetPageId);
-        if (sourceIndex < 0 || targetIndex < 0)
-            return;
-
-        var source = pages[sourceIndex];
-        pages.RemoveAt(sourceIndex);
-        pages.Insert(targetIndex, source);
-        pages = pages.Select((page, index) => page with { DisplayOrder = index }).ToList();
-
-        await SavePageLayoutAsync(pages, sourcePageId, cancellationToken);
+        await SavePageLayoutAsync(updatedPages, sourcePageId, cancellationToken);
     }
 
     public async Task MovePageAsync(Guid pageId, int offset, CancellationToken cancellationToken = default)
     {
-        var pages = Pages.OrderBy(page => page.DisplayOrder).ToList();
-        var index = pages.FindIndex(page => page.Id == pageId);
-        if (index < 0) return;
-        var target = Math.Clamp(index + offset, 0, pages.Count - 1);
-        if (target == index) return;
-        var page = pages[index];
-        pages.RemoveAt(index);
-        pages.Insert(target, page);
-        pages = pages.Select((item, order) => item with { DisplayOrder = order }).ToList();
-        await SavePageLayoutAsync(pages, pageId, cancellationToken);
+        var updatedPages = DynamicFormPageLayoutOperations.MovePageByOffset(Pages, pageId, offset);
+        if (updatedPages is null) return;
+
+        await SavePageLayoutAsync(updatedPages, pageId, cancellationToken);
     }
 
     private async Task PlaceBlockOnSelectedPageAsync(
