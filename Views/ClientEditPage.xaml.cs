@@ -2111,6 +2111,27 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnCancelClicked(object? sender, EventArgs e)
     {
+        if (_viewModel.IsExistingStructureEditing)
+        {
+            if (!await DisplayAlertAsync(
+                    "Abandonner les changements de structure",
+                    "Les modifications de structure non validées seront abandonnées. Les données déjà enregistrées du contact seront conservées.",
+                    "Abandonner",
+                    "Continuer l’édition"))
+                return;
+
+            try
+            {
+                await _viewModel.CancelStructureEditingAsync();
+                await Shell.Current.GoToAsync("..");
+            }
+            catch (Exception exception)
+            {
+                await DisplayAlertAsync("Annulation impossible", exception.Message, "OK");
+            }
+            return;
+        }
+
         if (_viewModel.IsNewClient && !await DisplayAlertAsync(
                 "Abandonner la fiche",
                 "Cette nouvelle fiche n’a pas encore été créée. Les informations saisies seront perdues. Continuer ?",
