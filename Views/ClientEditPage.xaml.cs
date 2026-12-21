@@ -448,7 +448,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnPageOptionsClicked(object? sender, EventArgs e)
     {
-        var actions = new List<string> { "Renommer", "Déplacer", "Supprimer", "Enregistrer la fiche comme modèle" };
+        var actions = new List<string> { "Copier la page", "Renommer", "Déplacer", "Supprimer", "Enregistrer la fiche comme modèle" };
         if (_clipboardBlock is not null || _clipboardField is not null)
         {
             actions.Insert(0, "Coller ici");
@@ -460,7 +460,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         {
             case "Coller ici": await PasteClipboardAsync(); break;
             case "Annuler la copie": _clipboardBlock = null; _clipboardField = null; IsCopyModeActive = false; break;
-            case "Renommer": OnRenamePageClicked(sender, e); break;
+            case "Copier la page":\n                try { await _viewModel.CopySelectedPageAsync(); }\n                catch (Exception exception) { await DisplayAlertAsync("Copie impossible", exception.Message, "OK"); }\n                break;\n            case "Renommer": OnRenamePageClicked(sender, e); break;
             case "Déplacer": OnMovePageClicked(sender, e); break;
             case "Supprimer": OnDeletePageClicked(sender, e); break;
             case "Enregistrer la fiche comme modèle": OnSaveStructureAsTemplateClicked(sender, e); break;
