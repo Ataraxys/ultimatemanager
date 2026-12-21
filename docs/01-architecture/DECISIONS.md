@@ -61,3 +61,11 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - Stratégie de chiffrement au repos de SQLite et des archives de sauvegarde, avec gestion de clés adaptée au mobile.
 - Parcours de restauration complet, validé par tests de compatibilité, intégrité, rollback et fichiers joints.
 - Périmètre des fonctions cloud selon les offres commerciales.
+
+
+## Décision — activation des pages Shell par DI
+
+- Toutes les pages utilisées par `Routing.RegisterRoute` doivent être enregistrées en transient dans `MauiProgram`. Les pages racines des onglets Contacts et Agenda sont également créées via des `DataTemplate` qui résolvent leurs pages dans le conteneur.
+- Le harness d'architecture vérifie désormais les deux chemins d'activation : routes typées sans doublons et pages racines effectivement référencées par les templates Shell. Il vérifie que chacune possède un enregistrement transient.
+- L'accès à `IServiceProvider` dans `AppShell` est conservé comme frontière de composition UI : il sert uniquement à créer les pages racines et ne doit pas se propager dans les ViewModels ou le domaine.
+- Cette vérification est statique. Elle ne prouve pas qu'une page et toutes ses dépendances peuvent être activées à l'exécution, ni que les routes fonctionnent sur Android. Un test runtime de navigation reste nécessaire ; il devra être ajouté dans un environnement MAUI capable d'initialiser le Shell.

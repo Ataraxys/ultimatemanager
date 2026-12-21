@@ -160,29 +160,51 @@ internal static class ArchitectureBoundaryTests
 
         var shell = File.ReadAllText(shellPath);
         var composition = File.ReadAllText(compositionPath);
-        var routes = Regex.Matches(
+        var routeMatches = Regex.Matches(
                 shell,
-                @"Routing\.RegisterRoute\(nameof\((?<type>\w+)\),\s*typeof\(\k<type>\)\)")
+                @"Routing\\.RegisterRoute\\(nameof\\((?<type>\\w+)\\),\\s*typeof\\(\\k<type>\\)\\)")
             .Select(match => match.Groups["type"].Value)
-            .Distinct(StringComparer.Ordinal)
             .ToArray();
 
-        if (routes.Length == 0)
+        if (routeMatches.Length == 0)
             throw new InvalidOperationException("No typed Shell routes were found to validate.");
 
-        var missing = routes.Where(type =>
+        var duplicateRoutes = routeMatches
+            .GroupBy(type => type, StringComparer.Ordinal)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key)
+            .ToArray();
+        if (duplicateRoutes.Length > 0)
+            throw new InvalidOperationException(
+                "Shell route names must be registered exactly once: " + string.Join(", ", duplicateRoutes));
+
+        // Root tabs are activated lazily by DataTemplate, not by Routing.RegisterRoute.
+        // Keep their DI registration covered by the same composition boundary test.
+        var expectedRootPages = new[] { "ClientsPage", "AgendaPage" };
+        var rootPageMatches = Regex.Matches(
+                shell,
+                @"new DataTemplate\\(\\(\\)\\s*=>\\s*services\\.GetRequiredService<(?<type>\\w+)>\\(\\)\\)")
+            .Select(match => match.Groups["type"].Value)
+            .ToArray();
+        if (!rootPageMatches.OrderBy(type => type, StringComparer.Ordinal)
+                .SequenceEqual(expectedRootPages.OrderBy(type => type, StringComparer.Ordinal), StringComparer.Ordinal))
+            throw new InvalidOperationException(
+                "Shell root DataTemplates must resolve exactly ClientsPage and AgendaPage through DI. Found: " +
+                string.Join(", ", rootPageMatches));
+
+        var allShellPages = routeMatches.Concat(expectedRootPages)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        var missingTransientRegistrations = allShellPages.Where(type =>
             !Regex.IsMatch(
                 composition,
-                $@"builder\.Services\.AddTransient\s*<\s*{Regex.Escape(type)}\s*>\s*\(") &&
-            !Regex.IsMatch(
-                composition,
-                $@"builder\.Services\.AddSingleton\s*<\s*{Regex.Escape(type)}\s*>\s*\("))
+                $@"builder\\.Services\\.AddTransient\\s*<\\s*{Regex.Escape(type)}\\s*>\\s*\\("))
             .ToArray();
 
-        if (missing.Length > 0)
+        if (missingTransientRegistrations.Length > 0)
             throw new InvalidOperationException(
-                "Shell routes must resolve to pages registered in the MAUI dependency injection container: " +
-                string.Join(", ", missing));
+                "Every Shell route and root page must be registered as transient in the MAUI DI container: " +
+                string.Join(", ", missingTransientRegistrations));
     }
 
     private static void AssertInfrastructureProjectBoundary(string root)
