@@ -1146,6 +1146,21 @@ public sealed class ClientDynamicRecordViewModel(
             await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
+    public async Task CancelStructureDraftAsync(CancellationToken cancellationToken = default)
+    {
+        if (!_isDraft || _recordId == Guid.Empty)
+            return;
+
+        var record = await _formService.GetRecordAsync(_recordId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche d’origine est introuvable. Les modifications structurelles restent en mémoire et n’ont pas été abandonnées.");
+        await LoadAsync(record, cancellationToken);
+        _undoHistory.Clear();
+        _redoHistory.Clear();
+        OnPropertyChanged(nameof(CanUndoStructure));
+        OnPropertyChanged(nameof(CanRedoStructure));
+        OnPropertyChanged(nameof(IsDraft));
+    }
+
     public async Task SaveTemplateChangesAsync(CancellationToken cancellationToken = default)
     {
         if (!_isDraft)
