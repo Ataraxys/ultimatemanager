@@ -41,6 +41,26 @@ Ce document suit les conditions de publication de la première version Android. 
 - Les migrations sont centralisées dans `SqliteMigrationCatalog` et `SqliteMigrationRunner`; la couverture du catalogue ne remplace pas un essai sur des bases utilisateur réelles.
 - La CI n'a pas encore fourni de run ou de statut associé aux commits de cette branche dans les vérifications effectuées. Aucune validation de build ne doit être revendiquée avant obtention d'un résultat observable.
 
+## Résultats de l'audit composition MAUI / démarrage (21 décembre 2026)
+
+### Constats confirmés
+
+- Le point de composition est centralisé dans `MauiProgram.CreateMauiApp`, ce qui est une bonne base. Les repositories SQLite et le coordinateur sont enregistrés en singleton ; les pages et ViewModels principaux sont enregistrés en transient.
+- `App.xaml.cs` conserve néanmoins le conteneur dans `App.Services` statique. Les pages `AgendaPage`, `TemplatesPage`, `ClientDetailsPage` et `ClientEditPage` résolvent encore des dépendances directement. Le retrait exige de revoir aussi la création des pages modales et la navigation Shell, pas seulement de supprimer la propriété statique.
+- `SqliteLocalWorkspaceContext` lance `InitializeAsync` dans son constructeur et mémorise la Task. Les appels à `EnsureInitializedAsync` attendent bien cette tâche, mais le démarrage asynchrone implicite rend le moment de l'initialisation moins explicite et impose de vérifier que tous les consommateurs attendent l'initialisation avant d'utiliser `WorkspaceId`.
+- `SQLiteDatabaseCoordinator` centralise une connexion, un verrou asynchrone et l'initialisation lazy. Cette responsabilité est cohérente et ne justifie pas une réécriture sans preuve de défaut.
+- `GooglePlaceSearchProvider` convertit les réponses HTTP non réussies en résultats vides ou `null`. Cela masque les erreurs de configuration, quota et réseau. L'évolution doit préserver les contrats existants et permettre à l'interface d'afficher un état d'erreur compréhensible.
+
+### Ordre de refactoring recommandé
+
+1. Cartographier les routes Shell, les constructeurs et les créations manuelles de pages modales.
+2. Introduire des factories/navigation services typés pour les pages modales qui reçoivent des paramètres ou callbacks.
+3. Migrer une page à la fois vers l'injection constructeur, avec tests de navigation et de création de page.
+4. Rendre l'initialisation Workspace explicitement orchestrée et tester démarrage à froid, échec de migration et annulation.
+5. Faire évoluer les contrats de recherche de lieux pour distinguer résultat vide et erreur, puis adapter l'UX.
+
+Aucun changement de comportement ou de durée de vie DI n'est appliqué sur la seule base de cet audit.
+
 ## Résultats de l'audit persistance / sécurité (21 décembre 2026)
 
 ### Constats confirmés
