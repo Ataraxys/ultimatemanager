@@ -685,7 +685,7 @@ public partial class ClientEditViewModel(
         {
             Items = page.Items.Where(item => item.BlockId != block.BlockDefinitionId).ToArray()
         }).ToList();
-        _dynamicRecordViewModel.SetPages(pages, SelectedPageId);
+        _dynamicRecordViewModel.SetPages(pages, SelectedPageId, recordHistory: false);
         ObserveDynamicFields();
         OnPropertyChanged(nameof(EditableDynamicBlocks));
     }
