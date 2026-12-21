@@ -1984,6 +1984,30 @@ static async Task TestStructureUndoRedoRestoresBlocksFieldsAndValuesAsync()
     Assert(viewModel.Blocks.All(block => block.BlockDefinitionId != addedBlock.BlockDefinitionId),
         "Redo doit supprimer de nouveau le bloc.");
 
+    // Deleting one field must be undoable without changing sibling order or values.
+    var blockForFieldDelete = viewModel.Blocks.First();
+    var firstFieldBeforeDelete = blockForFieldDelete.Fields.First();
+    firstFieldBeforeDelete.Value = "Valeur du premier champ";
+    await viewModel.AddFieldAsync(blockForFieldDelete, FieldType.Email, "Champ conservé");
+    var retainedField = blockForFieldDelete.Fields.Single(field => field.Label == "Champ conservé");
+    retainedField.Value = "Valeur du champ conservé";
+    var expectedFieldOrder = blockForFieldDelete.Fields.Select(field => field.Id).ToArray();
+
+    await viewModel.DeleteFieldAsync(blockForFieldDelete, firstFieldBeforeDelete);
+    Assert(blockForFieldDelete.Fields.All(field => field.Id != firstFieldBeforeDelete.Id),
+        "La suppression doit retirer le champ du brouillon.");
+    Assert(viewModel.UndoStructure(), "La suppression d'un champ doit pouvoir être annulée.");
+    var restoredFieldBlock = viewModel.Blocks.Single(block => block.BlockDefinitionId == blockForFieldDelete.BlockDefinitionId);
+    Assert(restoredFieldBlock.Fields.Select(field => field.Id).SequenceEqual(expectedFieldOrder),
+        "Undo doit restaurer l'ordre et les identifiants des champs.");
+    Assert(restoredFieldBlock.Fields.Single(field => field.Id == firstFieldBeforeDelete.Id).Value == "Valeur du premier champ" &&
+           restoredFieldBlock.Fields.Single(field => field.Id == retainedField.Id).Value == "Valeur du champ conservé",
+        "Undo doit restaurer la valeur du champ supprimé sans altérer les champs voisins.");
+    Assert(viewModel.RedoStructure(), "La suppression d'un champ doit pouvoir être rétablie.");
+    Assert(viewModel.Blocks.Single(block => block.BlockDefinitionId == blockForFieldDelete.BlockDefinitionId)
+            .Fields.All(field => field.Id != firstFieldBeforeDelete.Id),
+        "Redo doit supprimer de nouveau uniquement le champ ciblé.");
+
     await viewModel.AddStandaloneFieldAsync(FieldType.Email, "E-mail secondaire");
     var standaloneId = viewModel.StandaloneFields.Single(field => field.Label == "E-mail secondaire").Id;
     Assert(viewModel.UndoStructure(), "L'ajout d'un champ autonome doit pouvoir être annulé.");
