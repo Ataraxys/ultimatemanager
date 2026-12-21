@@ -69,3 +69,12 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - Le harness d'architecture vérifie désormais les deux chemins d'activation : routes typées sans doublons et pages racines effectivement référencées par les templates Shell. Il vérifie que chacune possède un enregistrement transient.
 - L'accès à `IServiceProvider` dans `AppShell` est conservé comme frontière de composition UI : il sert uniquement à créer les pages racines et ne doit pas se propager dans les ViewModels ou le domaine.
 - Cette vérification est statique. Elle ne prouve pas qu'une page et toutes ses dépendances peuvent être activées à l'exécution, ni que les routes fonctionnent sur Android. Un test runtime de navigation reste nécessaire ; il devra être ajouté dans un environnement MAUI capable d'initialiser le Shell.
+
+
+## Décision — transformations pures de disposition des pages
+
+- Les algorithmes de déplacement d'éléments entre positions/pages et de réordonnancement des pages sont centralisés dans `DynamicFormPageLayoutOperations`, dans le projet Application. Cette classe ne dépend ni de MAUI, ni de SQLite, ni des ViewModels.
+- `ClientEditViewModel` reste responsable de l'orchestration : sauvegarde du layout, sauvegarde de secours, sélection de page, historique et notifications UI.
+- Les opérations pures retournent une nouvelle disposition ou `null` lorsqu'une commande est invalide ou sans effet. Elles ne déclenchent aucune écriture.
+- Les tests du harness couvrent le déplacement intra-page, le transfert inter-page, le réordonnancement des pages, la stabilité des identifiants et la normalisation des index.
+- La duplication de page et la création/copie des définitions de blocs/champs restent volontairement hors de cette extraction : elles modifient les définitions et les valeurs, et ne sont pas de simples transformations de disposition.

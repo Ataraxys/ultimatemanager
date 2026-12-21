@@ -32,6 +32,7 @@ internal static class ArchitectureBoundaryTests
         AssertMauiCompositionBoundary(root);
         AssertShellRoutesAreRegisteredInDependencyInjection(root);
         AssertStaticServiceLocatorIsAbsent(root);
+        AssertPageLayoutOperations();
 
         var viewModelFiles = EnumerateSourceFiles(Path.Combine(root, "ViewModels"));
         var viewModelViolations = FindSourceViolations(root, viewModelFiles,
@@ -66,6 +67,54 @@ internal static class ArchitectureBoundaryTests
         return Task.CompletedTask;
     }
 
+
+    private static void AssertPageLayoutOperations()
+    {
+        var firstBlock = Guid.NewGuid();
+        var secondBlock = Guid.NewGuid();
+        var standaloneField = Guid.NewGuid();
+        var firstPageId = Guid.NewGuid();
+        var secondPageId = Guid.NewGuid();
+        IReadOnlyList<DynamicFormTemplatePage> pages =
+        [
+            new(firstPageId, "Général", 0,
+            [
+                new("Block", firstBlock, null, 0),
+                new("Field", null, standaloneField, 1),
+                new("Block", secondBlock, null, 2)
+            ]),
+            new(secondPageId, "Autres", 1, [])
+        ];
+
+        var reordered = DynamicFormPageLayoutOperations.MoveItemWithinPage(
+            pages, firstPageId, "Block", secondBlock, "Block", firstBlock, placeAfter: false)
+            ?? throw new InvalidOperationException("Le déplacement intra-page valide doit produire une disposition.");
+        var reorderedItems = reordered[0].Items.OrderBy(item => item.DisplayOrder).ToArray();
+        if (reorderedItems[0].BlockId != secondBlock ||
+            reorderedItems[1].BlockId != firstBlock ||
+            reorderedItems[2].FieldId != standaloneField ||
+            !reorderedItems.Select(item => item.DisplayOrder).SequenceEqual([0, 1, 2]))
+            throw new InvalidOperationException("Le déplacement intra-page doit préserver les éléments et normaliser leur ordre.");
+
+        var moved = DynamicFormPageLayoutOperations.MoveItemToPage(
+            reordered, "Field", standaloneField, secondPageId)
+            ?? throw new InvalidOperationException("Le déplacement inter-page valide doit produire une disposition.");
+        if (moved[0].Items.Any(item => item.FieldId == standaloneField) ||
+            moved[1].Items.SingleOrDefault()?.FieldId != standaloneField ||
+            moved[1].Items[0].DisplayOrder != 0)
+            throw new InvalidOperationException("Le déplacement inter-page doit transférer exactement l'élément et normaliser les ordres.");
+
+        var movedPage = DynamicFormPageLayoutOperations.MovePage(moved, secondPageId, firstPageId)
+            ?? throw new InvalidOperationException("Le déplacement de page valide doit produire une disposition.");
+        if (movedPage[0].Id != secondPageId || movedPage[1].Id != firstPageId ||
+            !movedPage.Select(page => page.DisplayOrder).SequenceEqual([0, 1]))
+            throw new InvalidOperationException("Le déplacement de page doit préserver les identités et normaliser l'ordre.");
+
+        if (DynamicFormPageLayoutOperations.MovePage(movedPage, firstPageId, firstPageId) is not null ||
+            DynamicFormPageLayoutOperations.MoveItemToPage(movedPage, "Unknown", firstBlock, secondPageId) is not null ||
+            DynamicFormPageLayoutOperations.MoveItemWithinPage(movedPage, firstPageId, "Block", firstBlock, "Block", firstBlock) is not null)
+            throw new InvalidOperationException("Les déplacements invalides ou sans effet doivent être ignorés.");
+    }
 
     private static string[] FindSourceViolations(
         string root,
