@@ -4701,6 +4701,41 @@ static void Assert(bool condition, string message)
 }
 
 [SQLite.Table("Meetings")]
+static Task TestDynamicAddressGpsCoordinatesEnforcePairAndBounds()
+{
+    var field = new DynamicRecordFieldItem(
+        new FieldDefinition { Id = Guid.NewGuid(), Label = "Adresse", FieldType = FieldType.Address },
+        null,
+        new DynamicFieldValueSerializer());
+
+    field.Latitude = "50.8466";
+    field.Longitude = "4.3517";
+    Assert(field.TryGetCoordinates(out var latitude, out var longitude) &&
+        latitude == 50.8466d && longitude == 4.3517d,
+        "Une paire GPS valide d'adresse doit être exposée.");
+
+    field.Latitude = "50.8466";
+    field.Longitude = "";
+    Assert(!field.TryGetCoordinates(out _, out _),
+        "Une adresse ne doit pas exposer une paire GPS incomplète.");
+
+    field.Latitude = "90.0001";
+    field.Longitude = "4.3517";
+    Assert(!field.TryGetCoordinates(out _, out _),
+        "Une adresse ne doit pas exposer une latitude hors limites.");
+
+    field.Latitude = "50.8466";
+    field.Longitude = "180.0001";
+    Assert(!field.TryGetCoordinates(out _, out _),
+        "Une adresse ne doit pas exposer une longitude hors limites.");
+
+    field.Latitude = "";
+    field.Longitude = "";
+    Assert(!field.TryGetCoordinates(out _, out _),
+        "Une adresse sans coordonnées ne doit pas être considérée comme ayant un point GPS.");
+
+    return Task.CompletedTask;
+}
 sealed class LegacyMeetingSeedRow
 {
     public LegacyMeetingSeedRow() { }
@@ -4919,39 +4954,4 @@ static class TestCoordinatorRegistry
 }
 
 
-static Task TestDynamicAddressGpsCoordinatesEnforcePairAndBounds()
-{
-    var field = new DynamicRecordFieldItem(
-        new FieldDefinition { Id = Guid.NewGuid(), Label = "Adresse", FieldType = FieldType.Address },
-        null,
-        new DynamicFieldValueSerializer());
-
-    field.Latitude = "50.8466";
-    field.Longitude = "4.3517";
-    Assert(field.TryGetCoordinates(out var latitude, out var longitude) &&
-        latitude == 50.8466d && longitude == 4.3517d,
-        "Une paire GPS valide d'adresse doit être exposée.");
-
-    field.Latitude = "50.8466";
-    field.Longitude = "";
-    Assert(!field.TryGetCoordinates(out _, out _),
-        "Une adresse ne doit pas exposer une paire GPS incomplète.");
-
-    field.Latitude = "90.0001";
-    field.Longitude = "4.3517";
-    Assert(!field.TryGetCoordinates(out _, out _),
-        "Une adresse ne doit pas exposer une latitude hors limites.");
-
-    field.Latitude = "50.8466";
-    field.Longitude = "180.0001";
-    Assert(!field.TryGetCoordinates(out _, out _),
-        "Une adresse ne doit pas exposer une longitude hors limites.");
-
-    field.Latitude = "";
-    field.Longitude = "";
-    Assert(!field.TryGetCoordinates(out _, out _),
-        "Une adresse sans coordonnées ne doit pas être considérée comme ayant un point GPS.");
-
-    return Task.CompletedTask;
-}
 
