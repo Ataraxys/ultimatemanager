@@ -8,8 +8,9 @@
   <Grid Grid.Row="2" ColumnDefinitions="*,Auto" VerticalOptions="Center"><Label Text="CONTACTS DISPONIBLES" Style="{StaticResource Eyebrow}" VerticalOptions="Center"/><Button Grid.Column="1" Text="Tout sélectionner" Clicked="OnToggleAllClicked" Style="{StaticResource QuietButton}"/></Grid>
   <CollectionView x:Name="ContactsView" Grid.Row="3" ItemsSource="{Binding Contacts}">
    <CollectionView.EmptyView><VerticalStackLayout Spacing="8" HorizontalOptions="Center" VerticalOptions="Center">
-    <Label Text="Aucun contact importable trouvé." FontFamily="OpenSansSemibold" FontSize="17" HorizontalTextAlignment="Center"/>
-    <Label Text="Vérifiez l’autorisation d’accès aux contacts." Style="{StaticResource MutedText}" HorizontalTextAlignment="Center"/>
+    <Label Text="Vos contacts n’ont pas encore été chargés." FontFamily="OpenSansSemibold" FontSize="17" HorizontalTextAlignment="Center"/>
+    <Label Text="L’accès au carnet d’adresses ne sera demandé qu’après votre action." Style="{StaticResource MutedText}" HorizontalTextAlignment="Center"/>
+    <Button Text="Charger mes contacts" Clicked="OnLoadContactsClicked" IsEnabled="{Binding IsNotBusy}" Margin="0,8,0,0"/>
    </VerticalStackLayout></CollectionView.EmptyView>
    <CollectionView.ItemTemplate><DataTemplate>
     <Border Style="{StaticResource CardBorder}" Padding="13" Margin="0,0,0,9"><Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
