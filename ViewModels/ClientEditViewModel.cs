@@ -29,6 +29,23 @@ public partial class ClientEditViewModel(
     private Guid _sourceTemplateId;
     private bool _templateSelectionLoaded;
     private bool _structureEditing;
+    private bool _historyEventsSubscribed;
+
+    private void EnsureStructureHistorySubscription()
+    {
+        if (_historyEventsSubscribed) return;
+        _dynamicRecordViewModel.StructureHistoryChanged += OnStructureHistoryChanged;
+        _historyEventsSubscribed = true;
+    }
+
+    private void OnStructureHistoryChanged(object? sender, EventArgs e)
+    {
+        OnPropertyChanged(nameof(CanUndoStructure));
+        OnPropertyChanged(nameof(CanRedoStructure));
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(SelectedPageId));
+        OnPropertyChanged(nameof(EditableDynamicBlocks));
+    }
     private CancellationTokenSource? _autoSaveCts;
     private CancellationTokenSource? _coreAutoSaveCts;
     private bool _isLoadingClient;
@@ -343,6 +360,7 @@ public partial class ClientEditViewModel(
 
     public async Task LoadTemplateSelectionAsync(Guid clientId, CancellationToken cancellationToken = default)
     {
+        EnsureStructureHistorySubscription();
         // The full template catalog is only needed when the user can change structure.
         // Content-only editing loads the single assigned template below instead.
         var templates = _structureEditing || !_isExistingClient
