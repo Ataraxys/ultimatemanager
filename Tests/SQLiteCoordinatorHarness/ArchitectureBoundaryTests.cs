@@ -148,6 +148,7 @@ internal static class ArchitectureBoundaryTests
         AssertDefinitionsArePlacedExactlyOnce();
         AssertDraftFieldValueTransfer();
         AssertDynamicFieldValueValidation();
+        AssertDraftValueCapture();
         AssertBoundedUndoRedoHistory();
     }
 
@@ -211,6 +212,34 @@ internal static class ArchitectureBoundaryTests
 
         if (DynamicFieldValueValidationOperations.Validate([new(FieldType.Number, "Prix", "   ")]) != string.Empty)
             throw new InvalidOperationException("Une valeur facultative vide ne doit pas déclencher de validation.");
+    }
+
+    private static void AssertDraftValueCapture()
+    {
+        var firstId = Guid.NewGuid();
+        var meetingId = Guid.NewGuid();
+        var values = DynamicRecordDraftValueOperations.Capture(
+        [
+            new(firstId, false, "serialized-value"),
+            new(meetingId, true, "meeting-payload"),
+            new(Guid.NewGuid(), false, string.Empty)
+        ]);
+        if (values.Count != 2 || values[firstId] != "serialized-value" ||
+            values.Values.Any(value => value == "meeting-payload") ||
+            !values.Values.Contains(string.Empty))
+            throw new InvalidOperationException("La capture du brouillon doit exclure les champs Meetings, conserver les valeurs sérialisées et les valeurs vides.");
+
+        var duplicateId = Guid.NewGuid();
+        try
+        {
+            _ = DynamicRecordDraftValueOperations.Capture(
+            [new(duplicateId, false, "one"), new(duplicateId, false, "two")]);
+            throw new InvalidOperationException("La capture doit conserver le rejet des identifiants de champ dupliqués.");
+        }
+        catch (ArgumentException)
+        {
+            // ToDictionary's existing duplicate-key contract is intentionally preserved.
+        }
     }
 
     private static void AssertDefinitionsArePlacedExactlyOnce()

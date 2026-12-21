@@ -564,7 +564,9 @@ public sealed class ClientDynamicRecordViewModel(
     }
 
     public IReadOnlyDictionary<Guid, string> CaptureDraftValues() => _isDraft
-        ? AllFields.Where(field => !field.IsMeetings).ToDictionary(field => field.Id, field => field.SerializeValue())
+        ? DynamicRecordDraftValueOperations.Capture(AllFields.Select(field =>
+            new DynamicRecordDraftFieldValue(field.Id, field.IsMeetings,
+                field.IsMeetings ? string.Empty : field.SerializeValue())))
         : throw new InvalidOperationException("La fiche affichée n’est pas un brouillon.");
 
     public void ResetDraft()

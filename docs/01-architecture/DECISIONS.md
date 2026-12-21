@@ -109,3 +109,11 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - Le ViewModel ne fait que projeter les champs UI vers des entrées immuables et conserve l'ordre de validation ainsi que le premier message d'erreur.
 - Les règles existantes sont conservées : parsing numérique avec culture courante puis invariant, acceptation d'une URL HTTP(S) sans schéma (préfixée en HTTPS), contrôle des options sans distinction de casse et absence de validation sur les valeurs facultatives vides.
 - La validation ne dépend ni de MAUI ni de la persistance ; le harnais de régression couvre les cas valides et invalides.
+
+
+## Décision — capture des valeurs d'un brouillon dynamique
+
+- La projection des champs dynamiques vers le dictionnaire de valeurs d'un brouillon est isolée dans `DynamicRecordDraftValueOperations` (Application).
+- L'opération reçoit uniquement des identifiants, indicateurs Meetings et valeurs déjà sérialisées ; elle ne connaît aucun objet observable ou service MAUI.
+- Les champs Meetings sont exclus, les valeurs sérialisées vides sont conservées et les identifiants dupliqués continuent de provoquer l'exception de clé dupliquée de `ToDictionary`.
+- Le ViewModel conserve la vérification du mode brouillon et la sérialisation des objets UI. La restauration du snapshot reste orchestrée par le ViewModel.
