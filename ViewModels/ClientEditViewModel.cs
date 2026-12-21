@@ -142,6 +142,31 @@ public partial class ClientEditViewModel(
 
     public IReadOnlyList<DynamicFormTemplatePage> Pages => _dynamicRecordViewModel.Pages;
 
+    public bool CanUndoStructure => _dynamicRecordViewModel.CanUndoStructure;
+    public bool CanRedoStructure => _dynamicRecordViewModel.CanRedoStructure;
+
+    public bool UndoStructure()
+    {
+        var changed = _dynamicRecordViewModel.UndoStructure();
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(SelectedPageId));
+        OnPropertyChanged(nameof(EditableDynamicBlocks));
+        OnPropertyChanged(nameof(CanUndoStructure));
+        OnPropertyChanged(nameof(CanRedoStructure));
+        return changed;
+    }
+
+    public bool RedoStructure()
+    {
+        var changed = _dynamicRecordViewModel.RedoStructure();
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(SelectedPageId));
+        OnPropertyChanged(nameof(EditableDynamicBlocks));
+        OnPropertyChanged(nameof(CanUndoStructure));
+        OnPropertyChanged(nameof(CanRedoStructure));
+        return changed;
+    }
+
     public Guid SelectedPageId => _dynamicRecordViewModel.SelectedPageId;
 
     public string SelectedTemplatePreview => SelectedTemplate is null
