@@ -301,6 +301,24 @@ public sealed class ClientDynamicRecordViewModel(
         }
     }
 
+
+    /// <summary>
+    /// Starts an in-memory structure-editing session for an existing contact.
+    /// Unlike a new-contact draft, this keeps the real record and external entity IDs
+    /// so meeting fields remain bound to the same contact while persistence is paused.
+    /// </summary>
+    public async Task LoadStructureDraftAsync(
+        EntityRecordModel record,
+        TemplateDefinition template,
+        CancellationToken cancellationToken = default)
+    {
+        await LoadAsync(record, template, cancellationToken);
+        _isDraft = true;
+        foreach (var field in AllFields)
+            field.IsEditing = false;
+        OnPropertyChanged(nameof(IsDraft));
+    }
+
     public async Task LoadDraftAsync(TemplateDefinition template, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(template);
@@ -1019,38 +1037,40 @@ public sealed class ClientDynamicRecordViewModel(
 
     public async Task SaveTemplateChangesAsync(CancellationToken cancellationToken = default)
     {
-        if (_isDraft)
-        {
+        if (!_isDraft)
             return;
-        }
 
-        var template = await _formService.GetTemplateAsync(_templateId, cancellationToken)
-            ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
+        var blocks = Blocks.Select((block, blockOrder) =>
+            new DynamicFormTemplateBlock(
+                block.BlockDefinitionId,
+                block.Name.Trim(),
+                blockOrder,
+                block.Fields.Select((field, fieldOrder) =>
+                    new DynamicFormTemplateField(
+                        field.Id,
+                        field.Label.Trim(),
+                        field.FieldType,
+                        fieldOrder,
+                        field.Definition.OptionsJson)).ToArray()))
+            .ToArray();
+        var standaloneFields = StandaloneFields.Select((field, index) =>
+            new DynamicFormTemplateField(
+                field.Id,
+                field.Label.Trim(),
+                field.FieldType,
+                index,
+                field.Definition.OptionsJson))
+            .ToArray();
 
-        foreach (var blockItem in Blocks)
-        {
-            var block = template.Blocks.FirstOrDefault(item => item.Block.Id == blockItem.BlockDefinitionId)?.Block;
-            if (block is null)
-            {
-                continue;
-            }
+        await _formService.ReplaceStructureAsync(
+            _templateId, blocks, standaloneFields, _pages, cancellationToken);
 
-            block.Name = blockItem.Name.Trim();
-            await _formService.UpdateBlockAsync(block, cancellationToken);
-            var currentFields = template.Blocks.First(item => item.Block.Id == block.Id).Fields;
-            foreach (var fieldItem in blockItem.Fields)
-            {
-                var field = currentFields.FirstOrDefault(item => item.Id == fieldItem.Id);
-                if (field is null)
-                {
-                    continue;
-                }
-
-                // Seul le label change : identité, type, ordre et valeurs restent ceux de la base.
-                field.Label = fieldItem.Label.Trim();
-                await _formService.UpdateFieldAsync(field, cancellationToken);
-            }
-        }
+        _isDraft = false;
+        OnPropertyChanged(nameof(IsDraft));
+        foreach (var field in AllFields)
+            field.IsEditing = false;
+        await RefreshMeetingsAsync(cancellationToken);
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
     private static void MoveLocalItem<T>(ObservableCollection<T> items, T item, int offset)
