@@ -186,6 +186,7 @@ public sealed class ClientDynamicRecordViewModel(
     public void SetPages(IReadOnlyList<DynamicFormTemplatePage> pages, Guid selectedPageId)
     {
         ArgumentNullException.ThrowIfNull(pages);
+        if (_isDraft && !_pages.SequenceEqual(pages)) PushStructureUndo();
         _pages = pages.OrderBy(page => page.DisplayOrder).ToList();
         SelectedPageId = _pages.Any(page => page.Id == selectedPageId)
             ? selectedPageId
@@ -404,6 +405,10 @@ public sealed class ClientDynamicRecordViewModel(
     {
         await LoadAsync(record, template, cancellationToken);
         _isDraft = true;
+        _undoHistory.Clear();
+        _redoHistory.Clear();
+        OnPropertyChanged(nameof(CanUndoStructure));
+        OnPropertyChanged(nameof(CanRedoStructure));
         foreach (var field in AllFields)
             field.IsEditing = false;
         OnPropertyChanged(nameof(IsDraft));
@@ -417,6 +422,10 @@ public sealed class ClientDynamicRecordViewModel(
         OnPropertyChanged(nameof(IsBusy));
         try
         {
+            _undoHistory.Clear();
+            _redoHistory.Clear();
+            OnPropertyChanged(nameof(CanUndoStructure));
+            OnPropertyChanged(nameof(CanRedoStructure));
             if (_isDraft)
             {
                 var currentFields = AllFields.ToList();
@@ -961,6 +970,7 @@ public sealed class ClientDynamicRecordViewModel(
     {
         if (_isDraft)
         {
+            PushStructureUndo();
             var source = await _formService.GetBlockTemplateAsync(blockTemplateId, cancellationToken)
                 ?? throw new InvalidOperationException("Le modèle de bloc sélectionné est introuvable.");
             var block = new BlockDefinition
