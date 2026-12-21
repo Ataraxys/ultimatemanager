@@ -71,6 +71,9 @@ public partial class ClientEditViewModel(
     public bool HasAutoSaveError => AutoSaveStatus.StartsWith("Échec", StringComparison.Ordinal);
     public bool IsSaving { get; private set; }
 
+    // Expose le regroupement d'opérations structurelles au code-behind de la page.
+    public IDisposable BeginStructureChange() => _dynamicRecordViewModel.BeginStructureChange();
+
     public bool IsEditing => _isExistingClient;
 
     public bool IsNewClient => !_isExistingClient;
