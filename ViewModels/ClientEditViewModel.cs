@@ -346,7 +346,10 @@ public partial class ClientEditViewModel(
             var selectedDefinition = templates.FirstOrDefault(item => item.Template.Id == existingRecord.Record.TemplateId)
                 ?? await _dynamicFormService.GetTemplateAsync(existingRecord.Record.TemplateId, cancellationToken)
                 ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
-            await _dynamicRecordViewModel.LoadAsync(existingRecord, selectedDefinition, cancellationToken);
+            if (_structureEditing)
+                await _dynamicRecordViewModel.LoadStructureDraftAsync(existingRecord, selectedDefinition, cancellationToken);
+            else
+                await _dynamicRecordViewModel.LoadAsync(existingRecord, selectedDefinition, cancellationToken);
             SelectedTemplate = selected;
         }
         else
