@@ -106,7 +106,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("92_CONTACT_TEMPLATE_AND_PROVISIONING_REJECT_NON_CLIENT_RECORD", TestContactTemplateRepairRejectsNonClientRecordAsync),
     ("93_DYNAMIC_RECORDS_ARE_SCOPED_BY_ENTITY_TYPE", TestDynamicRecordsAreScopedByEntityTypeAsync),
     ("94_DYNAMIC_RECORDS_REJECT_TEMPLATE_ENTITY_TYPE_MISMATCH", TestDynamicRecordsRejectTemplateEntityTypeMismatchAsync),
-    ("95_STANDALONE_FIELDS_PERSIST_CLONE_AND_DELETE", TestStandaloneFieldsPersistCloneAndDeleteAsync)
+    ("95_STANDALONE_FIELDS_PERSIST_CLONE_AND_DELETE", TestStandaloneFieldsPersistCloneAndDeleteAsync),
     ("96_STRUCTURE_UNDO_REDO_RESTORES_BLOCKS_FIELDS_AND_VALUES", TestStructureUndoRedoRestoresBlocksFieldsAndValuesAsync)
 };
 
