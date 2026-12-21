@@ -2050,6 +2050,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
+    private void OnUndoStructureClicked(object? sender, EventArgs e)
+    {
+        if (_viewModel.UndoStructure())
+            EndReorderDrag();
+    }
+
+    private void OnRedoStructureClicked(object? sender, EventArgs e)
+    {
+        if (_viewModel.RedoStructure())
+            EndReorderDrag();
+    }
+
     private async void OnSaveClicked(object? sender, EventArgs e)
     {
         var isNewClient = !_viewModel.IsEditing;
