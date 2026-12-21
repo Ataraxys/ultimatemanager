@@ -1,4 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
 using UltimateManager.Models;
 using UltimateManager.ViewModels;
 
@@ -7,11 +6,13 @@ namespace UltimateManager.Views;
 public partial class AgendaPage : ContentPage
 {
     private readonly AgendaViewModel _viewModel;
+    private readonly MeetingEditorPageFactory _meetingEditorPageFactory;
 
-    public AgendaPage(AgendaViewModel viewModel)
+    public AgendaPage(AgendaViewModel viewModel, MeetingEditorPageFactory meetingEditorPageFactory)
     {
         InitializeComponent();
         _viewModel = viewModel;
+        _meetingEditorPageFactory = meetingEditorPageFactory;
         BindingContext = viewModel;
     }
 
@@ -70,11 +71,11 @@ public partial class AgendaPage : ContentPage
     {
         try
         {
-            var viewModel = App.Services.GetRequiredService<MeetingEditorViewModel>();
-            var page = new MeetingEditorPage(viewModel, () => RefreshAgendaAsync());
-            await viewModel.LoadAsync(meetingId, null);
-            if (meetingId is null)
-                viewModel.MeetingDate = _viewModel.SelectedDate.Date;
+            var page = await _meetingEditorPageFactory.CreateAsync(
+                meetingId,
+                contactId: null,
+                initialDate: meetingId is null ? _viewModel.SelectedDate.Date : null,
+                onChanged: RefreshAgendaAsync);
             await Navigation.PushModalAsync(new NavigationPage(page));
         }
         catch (Exception exception)
