@@ -27,7 +27,7 @@ public static class ClientTagInputOperations
         }
 
         return Normalize(value.Split(
-            [',', ';', '\\n'],
+            [',', ';', '\n'],
             StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
     }
 

@@ -81,7 +81,7 @@ internal static class ArchitectureBoundaryTests
         if (!json.SequenceEqual(["VIP", "urgent"]))
             throw new InvalidOperationException("Le JSON doit être normalisé, dédoublonné sans distinction de casse et conserver le premier ordre.");
 
-        var legacy = Parse("VIP, urgent;VIP\\nClient fidèle");
+        var legacy = Parse("VIP, urgent;VIP\nClient fidèle");
         if (!legacy.SequenceEqual(["VIP", "urgent", "Client fidèle"]))
             throw new InvalidOperationException("Le format historique séparé par virgules, points-virgules et retours ligne doit rester compatible.");
 
