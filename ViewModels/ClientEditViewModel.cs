@@ -1233,30 +1233,6 @@ public partial class ClientEditViewModel(
         UpdatedAt = DateTime.UtcNow
     };
 
-    private static List<string> ParseTags(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value)) return [];
-        try
-        {
-            if (value.TrimStart().StartsWith("[", StringComparison.Ordinal))
-            {
-                return (System.Text.Json.JsonSerializer.Deserialize<List<string>>(value) ?? [])
-                    .Where(tag => !string.IsNullOrWhiteSpace(tag))
-                    .Select(tag => tag.Trim())
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-            }
-        }
-        catch (System.Text.Json.JsonException)
-        {
-        }
-
-        return value.Split([',', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(tag => !string.IsNullOrWhiteSpace(tag))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-    }
-
 
 }
 

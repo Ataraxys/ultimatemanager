@@ -34,6 +34,7 @@ internal static class ArchitectureBoundaryTests
         AssertStaticServiceLocatorIsAbsent(root);
         AssertPageLayoutOperations();
         AssertClientLocationInputOperations();
+        AssertClientTagInputOperations();
 
         var viewModelFiles = EnumerateSourceFiles(Path.Combine(root, "ViewModels"));
         var viewModelViolations = FindSourceViolations(root, viewModelFiles,
@@ -68,6 +69,30 @@ internal static class ArchitectureBoundaryTests
         return Task.CompletedTask;
     }
 
+
+    private static void AssertClientTagInputOperations()
+    {
+        static string[] Parse(string? value) => ClientTagInputOperations.ParseTags(value).ToArray();
+
+        if (Parse(null).Length != 0 || Parse("  ").Length != 0)
+            throw new InvalidOperationException("Les tags absents ou vides doivent produire une collection vide.");
+
+        var json = Parse("  [\"VIP\", \" urgent \", \"vip\", null, \"\"]");
+        if (!json.SequenceEqual(["VIP", "urgent"]))
+            throw new InvalidOperationException("Le JSON doit être normalisé, dédoublonné sans distinction de casse et conserver le premier ordre.");
+
+        var legacy = Parse("VIP, urgent;VIP\\nClient fidèle");
+        if (!legacy.SequenceEqual(["VIP", "urgent", "Client fidèle"]))
+            throw new InvalidOperationException("Le format historique séparé par virgules, points-virgules et retours ligne doit rester compatible.");
+
+        var malformedJson = Parse("[VIP, urgent]");
+        if (!malformedJson.SequenceEqual(["[VIP", "urgent]"]))
+            throw new InvalidOperationException("Un ancien texte ressemblant à du JSON invalide doit conserver le fallback délimité.");
+
+        var scalarJson = Parse("[\"VIP\"]");
+        if (!scalarJson.SequenceEqual(["VIP"]))
+            throw new InvalidOperationException("Un tableau JSON valide doit être lu sans altérer les tags.");
+    }
 
     private static void AssertClientLocationInputOperations()
     {
