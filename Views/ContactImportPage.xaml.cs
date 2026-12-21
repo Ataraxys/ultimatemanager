@@ -62,15 +62,34 @@ public partial class ContactImportPage : ContentPage
                 SelectedTemplate = AvailableTemplates.FirstOrDefault(template => template.IsSystem) ?? AvailableTemplates.FirstOrDefault();
                 _templatesLoaded = true;
             }
-            if (Contacts.Count > 0 || IsImporting) return;
 
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Importation impossible", exception.Message, "OK");
+        }
+        finally
+        {
+            IsImporting = false;
+            OnPropertyChanged(nameof(IsNotBusy));
+        }
+    }
+
+    private async void OnLoadContactsClicked(object? sender, EventArgs e)
+    {
+        if (IsImporting || Contacts.Count > 0)
+            return;
+
+        try
+        {
             IsImporting = true;
             OnPropertyChanged(nameof(IsNotBusy));
             var contacts = await _importer.ImportAsync();
             foreach (var contact in contacts)
-            {
                 Contacts.Add(new ImportContactItem(contact));
-            }
+
+            if (contacts.Count == 0)
+                await DisplayAlertAsync("Aucun contact", "Aucun contact n’a été trouvé ou l’accès aux contacts n’a pas été autorisé.", "OK");
         }
         catch (Exception exception)
         {
