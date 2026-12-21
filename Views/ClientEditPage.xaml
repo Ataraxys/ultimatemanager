@@ -471,6 +471,11 @@
                         Clicked="OnSaveClicked"
                         IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}"
                         IsVisible="{Binding IsNewClient}" />
+                <Button Grid.Column="1"
+                        Text="Valider la structure"
+                        Clicked="OnSaveClicked"
+                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}"
+                        IsVisible="{Binding IsExistingStructureEditing}" />
             </Grid>
         </VerticalStackLayout>
     </ScrollView>
