@@ -146,9 +146,41 @@ internal static class ArchitectureBoundaryTests
             throw new InvalidOperationException("Un déplacement inter-page avec identifiant invalide ou page cible inconnue doit être ignoré.");
 
         AssertDefinitionsArePlacedExactlyOnce();
+        AssertDraftFieldValueTransfer();
         AssertBoundedUndoRedoHistory();
     }
 
+    private static void AssertDraftFieldValueTransfer()
+    {
+        var textKey = new DraftFieldKey(FieldType.ShortText, "NOM");
+        var saved = new Dictionary<DraftFieldKey, string> { [textKey] = "old" };
+        DraftFieldValueTransferOperations.MergeUniqueValues(saved,
+        [
+            new(FieldType.ShortText, " Nom ", "Alice"),
+            new(FieldType.Email, "Nom", "alice@example.test"),
+            new(FieldType.ShortText, "   ", "blank-label")
+        ]);
+        if (saved[textKey] != "Alice" || saved[new DraftFieldKey(FieldType.Email, "NOM")] != "alice@example.test" || saved.Count != 2)
+            throw new InvalidOperationException("Une clé unique doit être normalisée, isolée par type et ignorer les libellés vides.");
+
+        DraftFieldValueTransferOperations.MergeUniqueValues(saved,
+        [
+            new(FieldType.ShortText, "Nom", "one"),
+            new(FieldType.ShortText, " NOM ", "two")
+        ]);
+        if (saved.ContainsKey(textKey))
+            throw new InvalidOperationException("Une clé source devenue ambiguë doit invalider l'ancienne valeur.");
+
+        var target = DraftFieldValueTransferOperations.GetUniqueTargetKeys(
+        [
+            new(Guid.NewGuid(), FieldType.ShortText, "Nom"),
+            new(Guid.NewGuid(), FieldType.ShortText, " NOM "),
+            new(Guid.NewGuid(), FieldType.Email, "Nom"),
+            new(Guid.NewGuid(), FieldType.ShortText, "")
+        ]);
+        if (target.Count != 1 || target.Values.Single() != new DraftFieldKey(FieldType.Email, "NOM"))
+            throw new InvalidOperationException("Seules les clés cibles non vides et uniques doivent être réutilisables.");
+    }
     private static void AssertDefinitionsArePlacedExactlyOnce()
     {
         var existingBlockId = Guid.NewGuid();

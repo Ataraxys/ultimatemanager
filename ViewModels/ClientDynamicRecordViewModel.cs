@@ -28,7 +28,7 @@ public sealed class ClientDynamicRecordViewModel(
     private List<DynamicFormTemplatePage> _pages = [];
     private readonly Dictionary<Guid, string> _initialFieldValues = [];
     private readonly Dictionary<Guid, DynamicRecordBlockItem> _standaloneDisplayItems = [];
-    private readonly Dictionary<(FieldType Type, string Label), string> _draftValuesByField = [];
+    private readonly Dictionary<DraftFieldKey, string> _draftValuesByField = [];
     private sealed record StructureSnapshot(
         TemplateDefinition Template,
         IReadOnlyDictionary<Guid, string> Values,
@@ -439,22 +439,9 @@ public sealed class ClientDynamicRecordViewModel(
             NotifyStructureHistoryChanged();
             if (_isDraft)
             {
-                var currentFields = AllFields.ToList();
-                var ambiguousKeys = currentFields
-                    .GroupBy(GetDraftFieldKey)
-                    .Where(group => group.Key.Label.Length > 0 && group.Count() > 1)
-                    .Select(group => group.Key)
-                    .ToList();
-                foreach (var key in ambiguousKeys)
-                {
-                    _draftValuesByField.Remove(key);
-                }
-
-                foreach (var group in currentFields.GroupBy(GetDraftFieldKey)
-                             .Where(group => group.Key.Label.Length > 0 && group.Count() == 1))
-                {
-                    _draftValuesByField[group.Key] = group.Single().SerializeValue();
-                }
+                var currentValues = AllFields.Select(field =>
+                    new DraftFieldValue(field.FieldType, field.Label, field.SerializeValue()));
+                DraftFieldValueTransferOperations.MergeUniqueValues(_draftValuesByField, currentValues);
             }
 
             _recordId = Guid.Empty;
@@ -483,14 +470,10 @@ public sealed class ClientDynamicRecordViewModel(
             StandaloneFields.Clear();
             _standaloneDisplayItems.Clear();
             _initialFieldValues.Clear();
-            var fieldKeysById = template.Blocks.SelectMany(block => block.Fields)
-                .Concat(template.StandaloneFields)
-                .Select(field => (Field: field, Key: GetDraftFieldKey(field.FieldType, field.Label)))
-                .Where(item => item.Key.Label.Length > 0)
-                .GroupBy(item => item.Key)
-                .Where(group => group.Count() == 1)
-                .Select(group => group.Single())
-                .ToDictionary(item => item.Field.Id, item => item.Key);
+            var fieldKeysById = DraftFieldValueTransferOperations.GetUniqueTargetKeys(
+                template.Blocks.SelectMany(block => block.Fields)
+                    .Concat(template.StandaloneFields)
+                    .Select(field => new DraftFieldDefinitionKey(field.Id, field.FieldType, field.Label)));
             foreach (var block in template.Blocks.OrderBy(item => item.Block.DisplayOrder))
             {
                 var fieldDefinitions = block.Fields.OrderBy(field => field.DisplayOrder).ToList();
@@ -1226,11 +1209,6 @@ public sealed class ClientDynamicRecordViewModel(
         }
     }
 
-    private static (FieldType Type, string Label) GetDraftFieldKey(DynamicRecordFieldItem field) =>
-        GetDraftFieldKey(field.FieldType, field.Label);
-
-    private static (FieldType Type, string Label) GetDraftFieldKey(FieldType fieldType, string? label) =>
-        (fieldType, string.IsNullOrWhiteSpace(label) ? string.Empty : label.Trim().ToUpperInvariant());
 }
 
 public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, IEnumerable<DynamicRecordFieldItem> fields) : ObservableObject

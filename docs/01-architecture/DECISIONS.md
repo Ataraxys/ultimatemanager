@@ -92,3 +92,12 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - La mécanique générique des piles Undo/Redo est isolée dans `BoundedUndoRedoHistory<T>` (Application), avec une capacité explicite, une éviction des états les plus anciens et l'invalidation de Redo lors d'une nouvelle modification.
 - `ClientDynamicRecordViewModel` reste propriétaire de la capture et de la restauration des snapshots métier (template, valeurs, blocs déverrouillés et page sélectionnée) ainsi que des notifications UI.
 - Cette séparation ne déplace ni la persistance ni les règles de draft dans Application. Les tests couvrent la capacité, Undo/Redo, la création d'une nouvelle branche après Undo et Clear.
+
+
+## Décision — transfert des valeurs entre templates de brouillon
+
+- Le rapprochement des champs lors d'un changement de template est une transformation pure d'Application (`DraftFieldValueTransferOperations`).
+- La clé de transfert reste le couple type + libellé normalisé (trim et majuscules invariantes), conformément au comportement existant.
+- Une valeur est transférée uniquement si la clé apparaît exactement une fois dans le brouillon source et dans le template cible. Une clé source ambiguë invalide toute ancienne valeur mémorisée ; une clé cible ambiguë n'est pas réutilisée.
+- Les libellés vides ne servent jamais d'identifiant. Les types différents restent distincts même si leur libellé est identique.
+- Le ViewModel conserve l'orchestration et la sérialisation ; Application ne connaît ni les objets UI ni le format de stockage des champs.
