@@ -2035,6 +2035,34 @@ static async Task TestStructureUndoRedoRestoresBlocksFieldsAndValuesAsync()
     Assert(blockAfterMoveRedo.Fields.Single(field => field.Id == movedField.Id).Value == "Valeur déplacée",
         "Redo doit préserver la valeur du champ déplacé.");
 
+    // Moving a field across blocks must preserve its identity and value and be fully undoable.
+    var sourceBlockBeforeTransfer = viewModel.Blocks.Single(block => block.BlockDefinitionId == blockForFieldDelete.BlockDefinitionId);
+    var targetBlock = await viewModel.AddBlockAsync("Bloc de destination");
+    var sourceOrderBeforeTransfer = sourceBlockBeforeTransfer.Fields.Select(field => field.Id).ToArray();
+    await viewModel.MoveFieldToBlockAsync(sourceBlockBeforeTransfer, targetBlock, movedField, 0);
+    Assert(sourceBlockBeforeTransfer.Fields.All(field => field.Id != movedField.Id) &&
+           targetBlock.Fields.Single().Id == movedField.Id,
+        "Le déplacement inter-blocs doit retirer le champ de la source et l'insérer dans la cible.");
+    Assert(targetBlock.Fields.Single().Value == "Valeur déplacée",
+        "Le déplacement inter-blocs doit conserver la valeur du champ.");
+
+    Assert(viewModel.UndoStructure(), "Le déplacement inter-blocs doit pouvoir être annulé.");
+    var sourceBlockAfterTransferUndo = viewModel.Blocks.Single(block => block.BlockDefinitionId == sourceBlockBeforeTransfer.BlockDefinitionId);
+    var targetBlockAfterTransferUndo = viewModel.Blocks.Single(block => block.BlockDefinitionId == targetBlock.BlockDefinitionId);
+    Assert(sourceBlockAfterTransferUndo.Fields.Select(field => field.Id).SequenceEqual(sourceOrderBeforeTransfer),
+        "Undo doit restaurer l'ordre et le contenu du bloc source.");
+    Assert(targetBlockAfterTransferUndo.Fields.All(field => field.Id != movedField.Id),
+        "Undo doit retirer le champ du bloc cible.");
+    Assert(sourceBlockAfterTransferUndo.Fields.Single(field => field.Id == movedField.Id).Value == "Valeur déplacée",
+        "Undo doit préserver la valeur du champ revenu dans le bloc source.");
+
+    Assert(viewModel.RedoStructure(), "Le déplacement inter-blocs doit pouvoir être rétabli.");
+    var sourceBlockAfterTransferRedo = viewModel.Blocks.Single(block => block.BlockDefinitionId == sourceBlockBeforeTransfer.BlockDefinitionId);
+    var targetBlockAfterTransferRedo = viewModel.Blocks.Single(block => block.BlockDefinitionId == targetBlock.BlockDefinitionId);
+    Assert(sourceBlockAfterTransferRedo.Fields.All(field => field.Id != movedField.Id) &&
+           targetBlockAfterTransferRedo.Fields.Single(field => field.Id == movedField.Id).Value == "Valeur déplacée",
+        "Redo doit replacer le champ dans le bloc cible sans perdre sa valeur.");
+
     await viewModel.AddStandaloneFieldAsync(FieldType.Email, "E-mail secondaire");
     var standaloneId = viewModel.StandaloneFields.Single(field => field.Label == "E-mail secondaire").Id;
     Assert(viewModel.UndoStructure(), "L'ajout d'un champ autonome doit pouvoir être annulé.");
