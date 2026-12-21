@@ -11,6 +11,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 {
     private readonly ClientEditViewModel _viewModel;
     private readonly UltimateManager.Services.IClientService _clientService;
+    private readonly UltimateManager.Services.IClientTemplateAssignmentService _templateAssignmentService;
+    private readonly UltimateManager.Services.IAutomaticBackupService _automaticBackupService;
+    private readonly MeetingEditorPageFactory _meetingEditorPageFactory;
     private bool _hasClientQuery;
     private DynamicRecordBlockItem? _insertTargetBlock;
     private View? _activeDropTarget;
@@ -180,11 +183,19 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
-    public ClientEditPage(ClientEditViewModel viewModel, UltimateManager.Services.IClientService clientService)
+    public ClientEditPage(
+        ClientEditViewModel viewModel,
+        UltimateManager.Services.IClientService clientService,
+        UltimateManager.Services.IClientTemplateAssignmentService templateAssignmentService,
+        UltimateManager.Services.IAutomaticBackupService automaticBackupService,
+        MeetingEditorPageFactory meetingEditorPageFactory)
     {
         InitializeComponent();
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _clientService = clientService ?? throw new ArgumentNullException(nameof(clientService));
+        _templateAssignmentService = templateAssignmentService ?? throw new ArgumentNullException(nameof(templateAssignmentService));
+        _automaticBackupService = automaticBackupService ?? throw new ArgumentNullException(nameof(automaticBackupService));
+        _meetingEditorPageFactory = meetingEditorPageFactory ?? throw new ArgumentNullException(nameof(meetingEditorPageFactory));
         BindingContext = _viewModel;
         _viewModel.Load(null);
     }
@@ -1037,9 +1048,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             {
                 var selectionPage = new TemplateClientSelectionPage(
                     savedTemplate.Template,
-                    App.Services.GetRequiredService<Services.IClientService>(),
-                    App.Services.GetRequiredService<Services.IClientTemplateAssignmentService>(),
-                    App.Services.GetRequiredService<Services.IAutomaticBackupService>(),
+                    _clientService,
+                    _templateAssignmentService,
+                    _automaticBackupService,
                     _viewModel.ClientId);
                 await Navigation.PushModalAsync(new NavigationPage(selectionPage));
             }
@@ -2037,9 +2048,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         try
         {
-            var viewModel = App.Services.GetRequiredService<MeetingEditorViewModel>();
-            var page = new MeetingEditorPage(viewModel, () => _viewModel.RefreshMeetingsAsync());
-            await viewModel.LoadAsync(meetingId, _viewModel.ClientId);
+            var page = await _meetingEditorPageFactory.CreateAsync(
+                meetingId,
+                contactId: _viewModel.ClientId,
+                initialDate: null,
+                onChanged: _viewModel.RefreshMeetingsAsync);
             await Navigation.PushModalAsync(new NavigationPage(page));
         }
         catch (Exception exception)
@@ -2109,7 +2122,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 }
             }
 
-            await App.Services.GetRequiredService<Services.IAutomaticBackupService>().SaveAfterChangeAsync();
+            await _automaticBackupService.SaveAfterChangeAsync();
 
             await Shell.Current.GoToAsync(isNewClient ? $"../ClientDetailsPage?id={_viewModel.ClientId}" : "..");
         }
