@@ -46,7 +46,7 @@ Ce document suit les conditions de publication de la première version Android. 
 ### Constats confirmés
 
 - Le point de composition est centralisé dans `MauiProgram.CreateMauiApp`, ce qui est une bonne base. Les repositories SQLite et le coordinateur sont enregistrés en singleton ; les pages et ViewModels principaux sont enregistrés en transient.
-- `App.xaml.cs` conserve néanmoins le conteneur dans `App.Services` statique. Les pages `AgendaPage`, `TemplatesPage`, `ClientDetailsPage` et `ClientEditPage` résolvent encore des dépendances directement. Le retrait exige de revoir aussi la création des pages modales et la navigation Shell, pas seulement de supprimer la propriété statique.
+- `App.xaml.cs` conserve encore le conteneur dans `App.Services` statique. `AgendaPage`, `ClientDetailsPage` et `ClientEditPage` ont été migrées vers l'injection constructeur pour leurs dépendances de page ; `TemplatesPage` utilise encore le service locator pour construire sa page modale de sélection. Le retrait global de `App.Services` reste donc incomplet.
 - `SqliteLocalWorkspaceContext` lance `InitializeAsync` dans son constructeur et mémorise la Task. Les appels à `EnsureInitializedAsync` attendent bien cette tâche, mais le démarrage asynchrone implicite rend le moment de l'initialisation moins explicite et impose de vérifier que tous les consommateurs attendent l'initialisation avant d'utiliser `WorkspaceId`.
 - `SQLiteDatabaseCoordinator` centralise une connexion, un verrou asynchrone et l'initialisation lazy. Cette responsabilité est cohérente et ne justifie pas une réécriture sans preuve de défaut.
 - `GooglePlaceSearchProvider` convertit les réponses HTTP non réussies en résultats vides ou `null`. Cela masque les erreurs de configuration, quota et réseau. L'évolution doit préserver les contrats existants et permettre à l'interface d'afficher un état d'erreur compréhensible.
@@ -55,7 +55,7 @@ Ce document suit les conditions de publication de la première version Android. 
 
 1. Cartographier les routes Shell, les constructeurs et les créations manuelles de pages modales.
 2. Introduire des factories/navigation services typés pour les pages modales qui reçoivent des paramètres ou callbacks.
-3. Migrer une page à la fois vers l'injection constructeur, avec tests de navigation et de création de page.
+3. Migrer une page à la fois vers l'injection constructeur, avec tests de navigation et de création de page ; vérifier explicitement l'activation DI des routes Shell sur la cible MAUI.
 4. Rendre l'initialisation Workspace explicitement orchestrée et tester démarrage à froid, échec de migration et annulation.
 5. Faire évoluer les contrats de recherche de lieux pour distinguer résultat vide et erreur, puis adapter l'UX.
 
@@ -64,7 +64,11 @@ Ce document suit les conditions de publication de la première version Android. 
 - `AgendaPage` reçoit désormais `MeetingEditorPageFactory` par constructeur et ne consulte plus `App.Services`.
 - La factory crée un ViewModel de rendez-vous neuf, charge le rendez-vous/contact demandé, applique la date initiale pour une création depuis l'agenda et transmet le callback d'actualisation.
 - Le comportement de création depuis le jour sélectionné et de modification d'un rendez-vous est conservé dans le code ; la validation runtime reste à faire.
-- La factory est enregistrée dans `MauiProgram`. Les autres pages n'ont pas encore été migrées.
+- La factory est enregistrée dans `MauiProgram`. `ClientDetailsPage` et `ClientEditPage` reçoivent maintenant leurs dépendances par constructeur ; leurs résolutions directes via `App.Services` ont été retirées.
+- `ClientDetailsPage` réutilise la factory pour ouvrir l'éditeur de rendez-vous avec l'ID du client et le callback de rafraîchissement de ses rendez-vous.
+- `ClientEditPage` reçoit également le service client, les services d'affectation de modèles et de sauvegarde automatique, ainsi que la factory de rendez-vous. La création de la page modale de sélection de clients et l'enregistrement de sauvegarde passent par ces dépendances injectées.
+- Les routes Shell restent déclarées par type (`Routing.RegisterRoute`). L'activation de ces constructeurs par le mécanisme de création de pages MAUI doit être confirmée par compilation et test de navigation sur appareil ; aucune validation runtime n'est revendiquée à ce stade.
+- `TemplatesPage` conserve encore trois résolutions via `App.Services` pour créer `TemplateClientSelectionPage`. La propriété statique ne peut donc pas encore être supprimée.
 
 ## Résultats de l'audit persistance / sécurité (21 décembre 2026)
 
