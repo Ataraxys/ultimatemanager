@@ -4741,6 +4741,17 @@ static Task TestDynamicAddressGpsCoordinatesEnforcePairAndBounds()
         restored.Latitude == "50.8466" && restored.Longitude == "4.3517",
         "La réouverture d'une adresse doit restaurer le libellé et les deux coordonnées GPS.");
 
+    const string legacyAddressJson = """
+        {"Street":"Rue de la Loi","Number":"16","PostalCode":"1000","City":"Bruxelles","Country":"Belgique","Location":{"Latitude":50.8466,"Longitude":4.3517}}
+        """;
+    var restoredLegacy = new DynamicRecordFieldItem(
+        definition,
+        new FieldValue { FieldDefinitionId = definition.Id, ValueJson = legacyAddressJson },
+        serializer);
+    Assert(restoredLegacy.Address == "16 Rue de la Loi, 1000, Bruxelles, Belgique" &&
+        restoredLegacy.Latitude == "50.8466" && restoredLegacy.Longitude == "4.3517",
+        "La lecture d'une ancienne adresse structurée doit préserver son adresse recomposée et son point GPS.");
+
     field.Latitude = "50.8466";
     field.Longitude = "";
     Assert(!field.TryGetCoordinates(out _, out _) &&
