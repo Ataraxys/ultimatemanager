@@ -147,6 +147,7 @@ internal static class ArchitectureBoundaryTests
 
         AssertDefinitionsArePlacedExactlyOnce();
         AssertDraftFieldValueTransfer();
+        AssertDynamicFieldValueValidation();
         AssertBoundedUndoRedoHistory();
     }
 
@@ -181,6 +182,37 @@ internal static class ArchitectureBoundaryTests
         if (target.Count != 1 || target.Values.Single() != new DraftFieldKey(FieldType.Email, "NOM"))
             throw new InvalidOperationException("Seules les clés cibles non vides et uniques doivent être réutilisables.");
     }
+    private static void AssertDynamicFieldValueValidation()
+    {
+        var valid = DynamicFieldValueValidationOperations.Validate(
+        [
+            new(FieldType.Number, "Prix", "12,50"),
+            new(FieldType.Email, "Email", "person@example.test"),
+            new(FieldType.Url, "Site", "example.test"),
+            new(FieldType.Dropdown, "Statut", "Actif", ["Actif", "Inactif"]),
+            new(FieldType.ShortText, "Nom", "Alice")
+        ]);
+        if (valid.Length != 0)
+            throw new InvalidOperationException("Les nombres locaux, emails, URL sans schéma et options existantes doivent être acceptés.");
+
+        var invalidCases = new[]
+        {
+            (new DynamicFieldValidationInput(FieldType.Number, "Prix", "douze"), "doit contenir un nombre valide"),
+            (new DynamicFieldValidationInput(FieldType.Email, "Email", "pas-une-adresse"), "email"),
+            (new DynamicFieldValidationInput(FieldType.Url, "Site", "javascript:alert(1)"), "URL"),
+            (new DynamicFieldValidationInput(FieldType.Dropdown, "Statut", "Archivé", ["Actif"]), "options")
+        };
+        foreach (var (field, expectedMessage) in invalidCases)
+        {
+            var error = DynamicFieldValueValidationOperations.Validate([field]);
+            if (!error.Contains(expectedMessage, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"La validation du champ {field.FieldType} doit retourner son message d'erreur spécifique.");
+        }
+
+        if (DynamicFieldValueValidationOperations.Validate([new(FieldType.Number, "Prix", "   ")]) != string.Empty)
+            throw new InvalidOperationException("Une valeur facultative vide ne doit pas déclencher de validation.");
+    }
+
     private static void AssertDefinitionsArePlacedExactlyOnce()
     {
         var existingBlockId = Guid.NewGuid();

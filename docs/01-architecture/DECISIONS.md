@@ -101,3 +101,11 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - Une valeur est transférée uniquement si la clé apparaît exactement une fois dans le brouillon source et dans le template cible. Une clé source ambiguë invalide toute ancienne valeur mémorisée ; une clé cible ambiguë n'est pas réutilisée.
 - Les libellés vides ne servent jamais d'identifiant. Les types différents restent distincts même si leur libellé est identique.
 - Le ViewModel conserve l'orchestration et la sérialisation ; Application ne connaît ni les objets UI ni le format de stockage des champs.
+
+
+## Décision — validation des valeurs de champs dynamiques
+
+- Les règles de validation de type Number, Email, Url et Dropdown sont centralisées dans une transformation pure d'Application (`DynamicFieldValueValidationOperations`).
+- Le ViewModel ne fait que projeter les champs UI vers des entrées immuables et conserve l'ordre de validation ainsi que le premier message d'erreur.
+- Les règles existantes sont conservées : parsing numérique avec culture courante puis invariant, acceptation d'une URL HTTP(S) sans schéma (préfixée en HTTPS), contrôle des options sans distinction de casse et absence de validation sur les valeurs facultatives vides.
+- La validation ne dépend ni de MAUI ni de la persistance ; le harnais de régression couvre les cas valides et invalides.
