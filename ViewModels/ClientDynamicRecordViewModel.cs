@@ -142,9 +142,8 @@ public sealed class ClientDynamicRecordViewModel(
             StandaloneFields.Add(item);
         }
 
-        SelectedPageId = _pages.Any(page => page.Id == snapshot.SelectedPageId)
-            ? snapshot.SelectedPageId
-            : _pages.FirstOrDefault()?.Id ?? Guid.Empty;
+        SelectedPageId = DynamicRecordStructureSnapshotOperations.ResolveSelectedPageId(
+            _pages.Select(page => page.Id), snapshot.SelectedPageId);
         OnPropertyChanged(nameof(TemplateName));
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(SelectedPageId));

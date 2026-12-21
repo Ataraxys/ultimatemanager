@@ -13,3 +13,16 @@ public static class DynamicRecordDraftValueOperations
             .ToDictionary(field => field.Id, field => field.SerializedValue);
     }
 }
+/// <summary>Pure decisions used when restoring a dynamic-form structure snapshot.</summary>
+public static class DynamicRecordStructureSnapshotOperations
+{
+    public static Guid ResolveSelectedPageId(IEnumerable<Guid> pageIds, Guid requestedPageId)
+    {
+        ArgumentNullException.ThrowIfNull(pageIds);
+        var orderedPageIds = pageIds as IReadOnlyList<Guid> ?? pageIds.ToArray();
+        if (orderedPageIds.Contains(requestedPageId))
+            return requestedPageId;
+
+        return orderedPageIds.Count > 0 ? orderedPageIds[0] : Guid.Empty;
+    }
+}

@@ -117,3 +117,9 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - L'opération reçoit uniquement des identifiants, indicateurs Meetings et valeurs déjà sérialisées ; elle ne connaît aucun objet observable ou service MAUI.
 - Les champs Meetings sont exclus, les valeurs sérialisées vides sont conservées et les identifiants dupliqués continuent de provoquer l'exception de clé dupliquée de `ToDictionary`.
 - Le ViewModel conserve la vérification du mode brouillon et la sérialisation des objets UI. La restauration du snapshot reste orchestrée par le ViewModel.
+## Décision — résolution de la page sélectionnée lors de la restauration d'un snapshot
+
+- La résolution de l'identifiant de page mémorisé est une transformation pure d'Application (`DynamicRecordStructureSnapshotOperations`).
+- La page mémorisée est conservée si elle existe dans la structure restaurée ; sinon, la première page est sélectionnée ; une structure sans page retourne `Guid.Empty`.
+- Le ViewModel conserve la reconstruction des objets observables, la restauration des valeurs et les notifications UI.
+- Le harness couvre les trois branches de résolution. Cela ne constitue pas à lui seul une preuve runtime de l'ensemble du cycle Undo/Redo.

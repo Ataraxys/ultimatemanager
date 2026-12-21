@@ -149,6 +149,7 @@ internal static class ArchitectureBoundaryTests
         AssertDraftFieldValueTransfer();
         AssertDynamicFieldValueValidation();
         AssertDraftValueCapture();
+        AssertStructureSnapshotPageSelection();
         AssertBoundedUndoRedoHistory();
     }
 
@@ -301,6 +302,21 @@ internal static class ArchitectureBoundaryTests
             throw new InvalidOperationException("L'opération doit être idempotente et ne pas dupliquer les définitions déjà placées.");
     }
 
+    private static void AssertStructureSnapshotPageSelection()
+    {
+        var firstPageId = Guid.NewGuid();
+        var selectedPageId = Guid.NewGuid();
+        var pages = new[] { firstPageId, selectedPageId };
+
+        if (DynamicRecordStructureSnapshotOperations.ResolveSelectedPageId(pages, selectedPageId) != selectedPageId)
+            throw new InvalidOperationException("La restauration doit conserver la page sélectionnée lorsqu'elle existe encore.");
+
+        if (DynamicRecordStructureSnapshotOperations.ResolveSelectedPageId(pages, Guid.NewGuid()) != firstPageId)
+            throw new InvalidOperationException("La restauration doit revenir à la première page lorsque la page mémorisée n'existe plus.");
+
+        if (DynamicRecordStructureSnapshotOperations.ResolveSelectedPageId([], selectedPageId) != Guid.Empty)
+            throw new InvalidOperationException("La restauration doit utiliser Guid.Empty lorsqu'aucune page n'existe.");
+    }
     private static void AssertBoundedUndoRedoHistory()
     {
         var history = new BoundedUndoRedoHistory<int>(capacity: 2);
