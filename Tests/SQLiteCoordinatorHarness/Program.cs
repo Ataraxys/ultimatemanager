@@ -2517,6 +2517,16 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
             ?? throw new InvalidOperationException("La fiche dynamique n’a pas été relue.");
         var persistedValues = persistedRecord.Blocks.SelectMany(item => item.Values)
             .ToDictionary(item => item.FieldDefinitionId, item => item.ValueJson);
+        using (var persistedAddressDocument = JsonDocument.Parse(persistedValues[definitions[FieldType.Address].Id]))
+        {
+            var persistedAddress = persistedAddressDocument.RootElement;
+            var persistedLocation = persistedAddress.GetProperty("location");
+            Assert(persistedAddress.GetProperty("address").GetString() == "1 rue du Test" &&
+                   persistedLocation.ValueKind == JsonValueKind.Object &&
+                   persistedLocation.GetProperty("latitude").GetDouble() == 48.8566d &&
+                   persistedLocation.GetProperty("longitude").GetDouble() == 2.3522d,
+                "La sauvegarde SQLite d'une adresse doit conserver le libellé et le point GPS dans le même objet structuré.");
+        }
         Assert(definitions.Values.All(definition => persistedValues.ContainsKey(definition.Id)),
             "Tous les IDs de champs complémentaires doivent avoir une valeur SQLite.");
         foreach (var (type, expectedText) in new Dictionary<FieldType, string>
