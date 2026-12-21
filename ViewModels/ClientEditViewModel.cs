@@ -330,8 +330,8 @@ public partial class ClientEditViewModel(
                 if (!ReferenceEquals(_coreAutoSaveCts, cts))
                     return;
                 if (string.IsNullOrWhiteSpace(Identity) ||
-                    !TryParseCoordinate(Latitude, out var latitude) ||
-                    !TryParseCoordinate(Longitude, out var longitude))
+                    !ClientLocationInputOperations.TryParseCoordinate(Latitude, out var latitude) ||
+                    !ClientLocationInputOperations.TryParseCoordinate(Longitude, out var longitude))
                     throw new InvalidOperationException("Vérifiez l’identité et les coordonnées GPS.");
 
                 await _clientService.UpdateAsync(CreateClient(latitude, longitude));
@@ -525,8 +525,8 @@ public partial class ClientEditViewModel(
     public async Task<bool> SaveNewClientAsync(CancellationToken cancellationToken = default)
     {
         if (_isExistingClient || !ValidateForSave() || IsBusy ||
-            !TryParseCoordinate(Latitude, out var latitudeValue) ||
-            !TryParseCoordinate(Longitude, out var longitudeValue))
+            !ClientLocationInputOperations.TryParseCoordinate(Latitude, out var latitudeValue) ||
+            !ClientLocationInputOperations.TryParseCoordinate(Longitude, out var longitudeValue))
         {
             return false;
         }
@@ -762,8 +762,8 @@ public partial class ClientEditViewModel(
         if (_coreAutoSavePending)
         {
             if (string.IsNullOrWhiteSpace(Identity) ||
-                !TryParseCoordinate(Latitude, out var latitude) ||
-                !TryParseCoordinate(Longitude, out var longitude))
+                !ClientLocationInputOperations.TryParseCoordinate(Latitude, out var latitude) ||
+                !ClientLocationInputOperations.TryParseCoordinate(Longitude, out var longitude))
                 throw new InvalidOperationException("Vérifiez l’identité et les coordonnées avant de quitter.");
 
             await _coreSaveGate.WaitAsync(cancellationToken);
@@ -1151,8 +1151,8 @@ public partial class ClientEditViewModel(
         ValidationError = _dynamicRecordViewModel.ValidateFieldValues();
         return !HasErrors &&
                string.IsNullOrWhiteSpace(ValidationError) &&
-               TryParseCoordinate(Latitude, out _) &&
-               TryParseCoordinate(Longitude, out _);
+               ClientLocationInputOperations.TryParseCoordinate(Latitude, out _) &&
+               ClientLocationInputOperations.TryParseCoordinate(Longitude, out _);
     }
 
     [RelayCommand]
@@ -1163,8 +1163,8 @@ public partial class ClientEditViewModel(
             return;
         }
 
-        var latitude = TryParseCoordinate(Latitude, out var currentLatitude) ? currentLatitude : null;
-        var longitude = TryParseCoordinate(Longitude, out var currentLongitude) ? currentLongitude : null;
+        var latitude = ClientLocationInputOperations.TryParseCoordinate(Latitude, out var currentLatitude) ? currentLatitude : null;
+        var longitude = ClientLocationInputOperations.TryParseCoordinate(Longitude, out var currentLongitude) ? currentLongitude : null;
         var initialLocation = latitude.HasValue && longitude.HasValue
             ? new LocationResult(latitude.Value, longitude.Value, Address)
             : null;
@@ -1181,22 +1181,15 @@ public partial class ClientEditViewModel(
     {
         Latitude = location.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Longitude = location.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        Address = NormalizeAddress(location.Address);
-    }
-
-    private static string NormalizeAddress(string? address)
-    {
-        return string.IsNullOrWhiteSpace(address)
-            ? string.Empty
-            : string.Join(", ", address.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        Address = ClientLocationInputOperations.NormalizeAddress(location.Address);
     }
 
     [RelayCommand]
     public async Task<bool> SaveAsync()
     {
         if (!ValidateForSave() || IsBusy ||
-            !TryParseCoordinate(Latitude, out var latitudeValue) ||
-            !TryParseCoordinate(Longitude, out var longitudeValue))
+            !ClientLocationInputOperations.TryParseCoordinate(Latitude, out var latitudeValue) ||
+            !ClientLocationInputOperations.TryParseCoordinate(Longitude, out var longitudeValue))
         {
             return false;
         }
@@ -1264,23 +1257,7 @@ public partial class ClientEditViewModel(
             .ToList();
     }
 
-    private static bool TryParseCoordinate(string? value, out double? coordinate)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            coordinate = null;
-            return true;
-        }
 
-        if (double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var parsed))
-        {
-            coordinate = parsed;
-            return true;
-        }
-
-        coordinate = null;
-        return false;
-    }
 }
 
 public sealed record FieldPaletteItem(string Label, FieldType Type)

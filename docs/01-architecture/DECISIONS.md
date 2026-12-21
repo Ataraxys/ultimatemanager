@@ -19,6 +19,10 @@
 - La sauvegarde complète est actuellement exportable mais sa restauration n'est pas implémentée. Ne pas présenter l'export ZIP comme une stratégie de restauration disponible.
 - Le manifeste Android désactive désormais `allowBackup` pour éviter l'inclusion automatique des données privées dans les sauvegardes système Android. L'export applicatif explicite reste distinct de cette politique.
 
+## Décision — opérations pures de saisie de localisation
+
+- La normalisation d'adresse et l'analyse des coordonnées textuelles sont des opérations pures de l'Application, partagées par le ViewModel d'édition et testées sans dépendance MAUI. Le format numérique reste invariant (`.`) et les champs vides représentent une coordonnée absente ; les règles historiques de parsing sont conservées.
+
 ## Décision structurante — architecture et persistance
 
 UltimateManager adopte une Clean Architecture modulaire avec Ports & Adapters et DDD pragmatique. Les projets `UltimateManager.Domain`, `UltimateManager.Application` et `UltimateManager.Infrastructure` sont créés ; l'extraction des composants existants se fait progressivement.

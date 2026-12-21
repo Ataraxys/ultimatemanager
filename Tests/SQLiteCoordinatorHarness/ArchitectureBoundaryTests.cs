@@ -33,6 +33,7 @@ internal static class ArchitectureBoundaryTests
         AssertShellRoutesAreRegisteredInDependencyInjection(root);
         AssertStaticServiceLocatorIsAbsent(root);
         AssertPageLayoutOperations();
+        AssertClientLocationInputOperations();
 
         var viewModelFiles = EnumerateSourceFiles(Path.Combine(root, "ViewModels"));
         var viewModelViolations = FindSourceViolations(root, viewModelFiles,
@@ -67,6 +68,23 @@ internal static class ArchitectureBoundaryTests
         return Task.CompletedTask;
     }
 
+
+    private static void AssertClientLocationInputOperations()
+    {
+        if (ClientLocationInputOperations.NormalizeAddress(null) != string.Empty ||
+            ClientLocationInputOperations.NormalizeAddress("  ") != string.Empty ||
+            ClientLocationInputOperations.NormalizeAddress("  Rue A  \r\n  1000 Bruxelles  \nBelgique ") != "Rue A, 1000 Bruxelles, Belgique")
+            throw new InvalidOperationException("La normalisation d'adresse doit supprimer les lignes vides et espaces sans perdre les segments.");
+
+        if (!ClientLocationInputOperations.TryParseCoordinate("50.8466", out var latitude) || latitude != 50.8466d ||
+            !ClientLocationInputOperations.TryParseCoordinate("", out var emptyCoordinate) || emptyCoordinate is not null ||
+            !ClientLocationInputOperations.TryParseCoordinate("   ", out var whitespaceCoordinate) || whitespaceCoordinate is not null)
+            throw new InvalidOperationException("Les coordonnées doivent être analysées en invariant et les valeurs vides rester nulles.");
+
+        if (ClientLocationInputOperations.TryParseCoordinate("50,8466", out var invalidCoordinate) || invalidCoordinate is not null ||
+            ClientLocationInputOperations.TryParseCoordinate("north", out invalidCoordinate) || invalidCoordinate is not null)
+            throw new InvalidOperationException("Une coordonnée invalide ne doit pas être acceptée ni partiellement convertie.");
+    }
 
     private static void AssertPageLayoutOperations()
     {
