@@ -115,6 +115,23 @@ internal static class ArchitectureBoundaryTests
             DynamicFormPageLayoutOperations.MoveItemWithinPage(movedPage, firstPageId, "Block", firstBlock, "Block", firstBlock) is not null)
             throw new InvalidOperationException("Les déplacements invalides ou sans effet doivent être ignorés.");
 
+        var placeAfter = DynamicFormPageLayoutOperations.MoveItemWithinPage(
+            pages, firstPageId, "Block", firstBlock, "Block", secondBlock, placeAfter: true)
+            ?? throw new InvalidOperationException("Le déplacement avec insertion après la cible doit produire une disposition.");
+        var placeAfterItems = placeAfter[0].Items.OrderBy(item => item.DisplayOrder).ToArray();
+        if (placeAfterItems[0].FieldId != standaloneField ||
+            placeAfterItems[1].BlockId != secondBlock ||
+            placeAfterItems[2].BlockId != firstBlock)
+            throw new InvalidOperationException("placeAfter doit insérer l'élément immédiatement après la cible, sans perdre les autres éléments.");
+
+        var offsetPage = DynamicFormPageLayoutOperations.MovePageByOffset(
+            movedPage, firstPageId, -1)
+            ?? throw new InvalidOperationException("Le déplacement de page par décalage valide doit produire une disposition.");
+        if (offsetPage[0].Id != firstPageId ||
+            !offsetPage.Select(page => page.DisplayOrder).SequenceEqual([0, 1]) ||
+            DynamicFormPageLayoutOperations.MovePageByOffset(offsetPage, firstPageId, -1) is not null)
+            throw new InvalidOperationException("Le déplacement par décalage doit respecter les bornes et normaliser les ordres.");
+
         AssertDefinitionsArePlacedExactlyOnce();
         AssertBoundedUndoRedoHistory();
     }
