@@ -1873,6 +1873,33 @@ static async Task TestStructureUndoRedoRestoresBlocksFieldsAndValuesAsync()
     Assert(viewModel.RedoStructure(), "L'ajout du champ autonome doit pouvoir être rétabli.");
     Assert(viewModel.StandaloneFields.Any(field => field.Id == standaloneId),
         "Redo doit restaurer le champ autonome avec son identifiant.");
+
+    // A page-layout move must be one undoable structural change and retain stable IDs.
+    var originalPages = viewModel.Pages.ToList();
+    var sourcePage = originalPages.First();
+    var movedBlockId = viewModel.Blocks.First().BlockDefinitionId;
+    var movedBlockItem = sourcePage.Items.Single(item => item.BlockId == movedBlockId);
+    var targetPage = new DynamicFormTemplatePage(Guid.NewGuid(), "Page cible", originalPages.Count, []);
+    var movedPages = originalPages
+        .Select(page => page.Id == sourcePage.Id
+            ? page with { Items = page.Items.Where(item => item.BlockId != movedBlockId)
+                .Select((item, index) => item with { DisplayOrder = index }).ToArray() }
+            : page)
+        .Append(targetPage with { Items = [movedBlockItem with { DisplayOrder = 0 }] })
+        .Select((page, index) => page with { DisplayOrder = index })
+        .ToArray();
+
+    viewModel.SetPages(movedPages, targetPage.Id);
+    Assert(viewModel.Pages.Single(page => page.Id == targetPage.Id).Items.Any(item => item.BlockId == movedBlockId),
+        "Le déplacement doit placer le bloc sur la page cible.");
+    Assert(viewModel.UndoStructure(), "Le déplacement de page doit pouvoir être annulé.");
+    Assert(viewModel.Pages.All(page => page.Id != targetPage.Id),
+        "Undo doit retirer la page cible créée avec le déplacement.");
+    Assert(viewModel.Pages.Single(page => page.Id == sourcePage.Id).Items.Any(item => item.BlockId == movedBlockId),
+        "Undo doit replacer le bloc sur sa page d'origine.");
+    Assert(viewModel.RedoStructure(), "Le déplacement de page doit pouvoir être rétabli.");
+    Assert(viewModel.Pages.Single(page => page.Id == targetPage.Id).Items.Any(item => item.BlockId == movedBlockId),
+        "Redo doit replacer le bloc sur la page cible avec son identifiant stable.");
 }
 
 static async Task TestExistingClientDynamicRecordLoadsAndSavesAsync()
