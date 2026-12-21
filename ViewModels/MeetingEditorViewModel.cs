@@ -230,8 +230,16 @@ public partial class MeetingEditorViewModel(
                 // A missing dynamic record must not prevent appointment creation.
             }
 
-            if (!string.IsNullOrWhiteSpace(contact.Address))
-                AddAddressOption($"Adresse principale — {contact.Address.Trim()}", new AddressValue { Address = contact.Address.Trim() });
+            // The dynamic Address field is the canonical contact address. Use the
+            // legacy Clients.Address column only for contacts that have no dynamic
+            // Address value, so the picker does not show two competing address models.
+            if (!AddressOptions.Any(option => !option.IsCustom) &&
+                !string.IsNullOrWhiteSpace(contact.Address))
+            {
+                AddAddressOption(
+                    $"Adresse principale — {contact.Address.Trim()}",
+                    new AddressValue { Address = contact.Address.Trim() });
+            }
         }
 
         AddressOptions.Add(new MeetingAddressOption("Saisir une autre adresse…", new AddressValue(), true));
