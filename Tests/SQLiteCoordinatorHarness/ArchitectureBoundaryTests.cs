@@ -388,7 +388,7 @@ internal static class ArchitectureBoundaryTests
             new(laterBlockId, "Second", 1, [new(secondFieldId, laterBlockId, "B", "Text", 1, null)]),
             new(blockId, "First", 0,
             [
-                new(secondFieldId, blockId, "Second field", "Text", 1, "{\\"b\\":2}"),
+                new(secondFieldId, blockId, "Second field", "Text", 1, """{"b":2}"""),
                 new(firstFieldId, blockId, "First field", "Address", 0, null)
             ])
         ],
@@ -399,7 +399,7 @@ internal static class ArchitectureBoundaryTests
 
         if (plan.Blocks.Count != 2 || plan.Blocks[0].Id != blockId ||
             plan.Blocks[0].Fields[0].Id != firstFieldId ||
-            plan.Blocks[0].Fields[1].OptionsJson != "{\\"b\\":2}" ||
+            plan.Blocks[0].Fields[1].OptionsJson != """{"b":2}""" ||
             plan.Blocks[1].Id != laterBlockId ||
             plan.StandaloneFields[0].Label != "Note" ||
             plan.StandaloneFields[1].Id != standaloneId)
