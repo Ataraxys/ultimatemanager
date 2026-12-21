@@ -35,7 +35,7 @@ Ce document suit les conditions de publication de la première version Android. 
 
 ## Risques connus à traiter
 
-- `App.Services` est encore utilisé par plusieurs pages MAUI ; le service locator doit être supprimé progressivement au profit de l'injection constructeur.
+- `App.Services` est encore utilisé par `AgendaPage`, `TemplatesPage`, `ClientDetailsPage` et `ClientEditPage`. `App` expose actuellement le conteneur DI via une propriété statique ; les pages résolvent notamment les ViewModels de rendez-vous et des services métier à la demande. Le retrait doit se faire par injection constructeur et factories de navigation explicites, en préservant les routes Shell et les cycles de vie des pages.
 - Les classes `ClientEditPage.xaml.cs`, `ClientDynamicRecordViewModel` et `ClientEditViewModel` restent volumineuses. Le découpage doit être progressif et protégé par des tests de non-régression.
 - `GooglePlaceSearchProvider` transforme les réponses HTTP non réussies en résultats vides/null. Cela masque les différences entre absence de résultat, clé invalide, quota et panne réseau ; le contrat d'erreur UX doit être amélioré sans rendre l'écran instable.
 - Les migrations sont centralisées dans `SqliteMigrationCatalog` et `SqliteMigrationRunner`; la couverture du catalogue ne remplace pas un essai sur des bases utilisateur réelles.
@@ -61,8 +61,8 @@ Ce document suit les conditions de publication de la première version Android. 
 
 ### État CI au dernier contrôle
 
-- HEAD de `feature/pre-playstore-hardening` : `df13814fd046bf5af164b6bba6102d729ca90b3e`.
-- Aucun check run ni workflow run n'était associé à ce HEAD au moment du contrôle. Cela signifie « validation non observée », pas « échec » ni « succès ».
+- HEAD vérifié lors du contrôle du 21 décembre 2026 : `ccecd625245d0b3558147ad7696dd26a1ba2e007`.
+- Le statut combiné ne retourne aucun check et aucun workflow run `push` n'est associé à ce commit. La validation CI est donc **non observée** : ni succès ni échec ne peuvent être affirmés.
 
 ## Règle de décision
 
