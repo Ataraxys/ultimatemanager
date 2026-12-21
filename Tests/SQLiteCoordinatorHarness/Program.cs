@@ -2008,6 +2008,33 @@ static async Task TestStructureUndoRedoRestoresBlocksFieldsAndValuesAsync()
             .Fields.All(field => field.Id != firstFieldBeforeDelete.Id),
         "Redo doit supprimer de nouveau uniquement le champ ciblé.");
 
+    // Reordering a field inside its block must preserve identity and value across Undo/Redo.
+    var blockForFieldMove = viewModel.Blocks.Single(block => block.BlockDefinitionId == blockForFieldDelete.BlockDefinitionId);
+    await viewModel.AddFieldAsync(blockForFieldMove, FieldType.ShortText, "Troisième champ");
+    var movedField = blockForFieldMove.Fields.Single(field => field.Label == "Troisième champ");
+    movedField.Value = "Valeur déplacée";
+    var orderBeforeMove = blockForFieldMove.Fields.Select(field => field.Id).ToArray();
+    await viewModel.MoveFieldAsync(blockForFieldMove, movedField, -1);
+    var orderAfterMove = blockForFieldMove.Fields.Select(field => field.Id).ToArray();
+    Assert(orderAfterMove.SequenceEqual(orderBeforeMove.Reverse()),
+        "Le déplacement vers le haut doit modifier uniquement l'ordre des champs du bloc.");
+    Assert(blockForFieldMove.Fields.Single(field => field.Id == movedField.Id).Value == "Valeur déplacée",
+        "Le déplacement doit conserver la valeur du champ.");
+
+    Assert(viewModel.UndoStructure(), "Le déplacement d'un champ doit pouvoir être annulé.");
+    var blockAfterMoveUndo = viewModel.Blocks.Single(block => block.BlockDefinitionId == blockForFieldDelete.BlockDefinitionId);
+    Assert(blockAfterMoveUndo.Fields.Select(field => field.Id).SequenceEqual(orderBeforeMove),
+        "Undo doit restaurer l'ordre initial des champs.");
+    Assert(blockAfterMoveUndo.Fields.Single(field => field.Id == movedField.Id).Value == "Valeur déplacée",
+        "Undo doit préserver la valeur du champ déplacé.");
+
+    Assert(viewModel.RedoStructure(), "Le déplacement d'un champ doit pouvoir être rétabli.");
+    var blockAfterMoveRedo = viewModel.Blocks.Single(block => block.BlockDefinitionId == blockForFieldDelete.BlockDefinitionId);
+    Assert(blockAfterMoveRedo.Fields.Select(field => field.Id).SequenceEqual(orderAfterMove),
+        "Redo doit rétablir le nouvel ordre des champs.");
+    Assert(blockAfterMoveRedo.Fields.Single(field => field.Id == movedField.Id).Value == "Valeur déplacée",
+        "Redo doit préserver la valeur du champ déplacé.");
+
     await viewModel.AddStandaloneFieldAsync(FieldType.Email, "E-mail secondaire");
     var standaloneId = viewModel.StandaloneFields.Single(field => field.Label == "E-mail secondaire").Id;
     Assert(viewModel.UndoStructure(), "L'ajout d'un champ autonome doit pouvoir être annulé.");
