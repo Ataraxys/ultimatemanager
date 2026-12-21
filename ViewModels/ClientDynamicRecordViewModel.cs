@@ -662,7 +662,10 @@ public sealed class ClientDynamicRecordViewModel(
             return false;
         }
 
-        if (_isDraft)
+        // A structure-editing session for an existing contact is an in-memory draft,
+        // but its record ID remains valid: field values may still auto-save without
+        // committing the pending template structure. Only new-contact drafts have no record.
+        if (_isDraft && _recordId == Guid.Empty)
         {
             return true;
         }
