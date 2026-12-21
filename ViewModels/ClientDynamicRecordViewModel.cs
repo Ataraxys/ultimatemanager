@@ -32,6 +32,7 @@ public sealed class ClientDynamicRecordViewModel(
     private sealed record StructureSnapshot(
         TemplateDefinition Template,
         IReadOnlyDictionary<Guid, string> Values,
+        IReadOnlySet<Guid> UnlockedBlockIds,
         Guid SelectedPageId);
 
     private readonly Stack<StructureSnapshot> _undoHistory = [];
@@ -51,7 +52,9 @@ public sealed class ClientDynamicRecordViewModel(
     }
 
     private StructureSnapshot CreateStructureSnapshot() =>
-        new(CaptureDraftTemplate(TemplateName), CaptureDraftValues(), SelectedPageId);
+        new(CaptureDraftTemplate(TemplateName), CaptureDraftValues(),
+            Blocks.Where(block => block.IsUnlocked).Select(block => block.BlockDefinitionId).ToHashSet(),
+            SelectedPageId);
 
     private void PushStructureUndo()
     {
@@ -106,7 +109,7 @@ public sealed class ClientDynamicRecordViewModel(
             }).ToList();
             Blocks.Add(new DynamicRecordBlockItem(block.Block.Id, block.Block.Name, fields)
             {
-                IsUnlocked = true
+                IsUnlocked = snapshot.UnlockedBlockIds.Contains(block.Block.Id)
             });
         }
 
@@ -907,6 +910,7 @@ public sealed class ClientDynamicRecordViewModel(
     {
         if (_isDraft)
         {
+            PushStructureUndo();
             var draftBlock = new BlockDefinition
             {
                 Id = Guid.NewGuid(),
@@ -1197,6 +1201,9 @@ public sealed class ClientDynamicRecordViewModel(
             _templateId, blocks, standaloneFields, _pages, cancellationToken);
 
         _isDraft = false;
+        _undoHistory.Clear();
+        _redoHistory.Clear();
+        NotifyStructureHistoryChanged();
         OnPropertyChanged(nameof(IsDraft));
         foreach (var field in AllFields)
             field.IsEditing = false;
