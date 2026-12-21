@@ -4,21 +4,19 @@
     {
         public static IServiceProvider Services { get; private set; } = null!;
 
-        private AppShell _appShell = null!;
+        private readonly AppShell _appShell;
 
         public App(IServiceProvider services)
         {
             InitializeComponent();
             Services = services;
+
+            // Apply the saved palette before creating the Shell. ThemeService updates
+            // application resources in place, so changing themes must not recreate
+            // the navigation root or discard the current navigation state.
             var themeService = services.GetRequiredService<UltimateManager.Services.ThemeService>();
-            themeService.ThemeChanged += (_, _) =>
-            {
-                var window = Windows.FirstOrDefault();
-                if (window is null) return;
-                _appShell = services.GetRequiredService<AppShell>();
-                window.Page = _appShell;
-            };
             themeService.ApplySavedTheme();
+
             _appShell = services.GetRequiredService<AppShell>();
         }
 

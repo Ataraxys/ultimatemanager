@@ -98,3 +98,10 @@ Ce document suit les conditions de publication de la première version Android. 
 ## Règle de décision
 
 La publication est autorisée uniquement lorsque tous les bloquants sont résolus ou qu'une décision explicite et documentée accepte le risque. Une sauvegarde exportable sans restauration testée ne constitue pas un plan de reprise après incident.
+
+### Correction du cycle de vie Shell et du changement de thème (21 décembre 2026)
+
+- Le gestionnaire ThemeChanged dans App.xaml.cs recréait un nouvel AppShell et remplaçait Window.Page à chaque changement de thème. Cette opération pouvait réinitialiser la navigation et perdre le contexte de la page courante alors que ThemeService met déjà à jour les ressources de l'application en place.
+- Le Shell est désormais créé une seule fois au démarrage et conservé en lecture seule. Le thème sauvegardé est appliqué avant sa création ; les changements ultérieurs de palette ne remplacent plus la racine de navigation.
+- La correction est volontairement limitée au cycle de vie UI. La propriété statique App.Services est conservée pour compatibilité tant que l'inventaire exhaustif de ses usages n'a pas été vérifié sur cette branche. Sa suppression reste un chantier distinct.
+- Validation attendue : build Android Release et harness SQLite sur le commit qui contient cette correction. Aucun test runtime de changement de thème/navigation n'est revendiqué sans exécution sur appareil.
