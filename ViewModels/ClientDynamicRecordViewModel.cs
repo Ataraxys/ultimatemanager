@@ -805,10 +805,7 @@ public sealed class ClientDynamicRecordViewModel(
     {
         if (SelectedPageId == Guid.Empty)
             throw new InvalidOperationException("Le modèle ne contient aucune page.");
-        if (string.IsNullOrWhiteSpace(label))
-            throw new ArgumentException("Le nom du champ est obligatoire.", nameof(label));
-
-        var fieldName = label.Trim();
+        var fieldName = label?.Trim() ?? string.Empty;
         PushStructureUndo();
         FieldDefinition definition;
         if (_isDraft)
