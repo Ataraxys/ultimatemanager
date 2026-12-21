@@ -29,6 +29,96 @@ public sealed class ClientDynamicRecordViewModel(
     private readonly Dictionary<Guid, string> _initialFieldValues = [];
     private readonly Dictionary<Guid, DynamicRecordBlockItem> _standaloneDisplayItems = [];
     private readonly Dictionary<(FieldType Type, string Label), string> _draftValuesByField = [];
+    private sealed record StructureSnapshot(
+        TemplateDefinition Template,
+        IReadOnlyDictionary<Guid, string> Values,
+        Guid SelectedPageId);
+
+    private readonly Stack<StructureSnapshot> _undoHistory = [];
+    private readonly Stack<StructureSnapshot> _redoHistory = [];
+    private const int MaximumHistoryEntries = 50;
+
+    public bool CanUndoStructure => _isDraft && _undoHistory.Count > 0;
+    public bool CanRedoStructure => _isDraft && _redoHistory.Count > 0;
+
+    private StructureSnapshot CreateStructureSnapshot() =>
+        new(CaptureDraftTemplate(TemplateName), CaptureDraftValues(), SelectedPageId);
+
+    private void PushStructureUndo()
+    {
+        if (!_isDraft) return;
+        _undoHistory.Push(CreateStructureSnapshot());
+        while (_undoHistory.Count > MaximumHistoryEntries)
+        {
+            var retained = _undoHistory.Take(MaximumHistoryEntries).Reverse().ToArray();
+            _undoHistory.Clear();
+            foreach (var snapshot in retained) _undoHistory.Push(snapshot);
+        }
+        _redoHistory.Clear();
+        OnPropertyChanged(nameof(CanUndoStructure));
+        OnPropertyChanged(nameof(CanRedoStructure));
+    }
+
+    public bool UndoStructure()
+    {
+        if (!CanUndoStructure) return false;
+        _redoHistory.Push(CreateStructureSnapshot());
+        RestoreStructureSnapshot(_undoHistory.Pop());
+        return true;
+    }
+
+    public bool RedoStructure()
+    {
+        if (!CanRedoStructure) return false;
+        _undoHistory.Push(CreateStructureSnapshot());
+        RestoreStructureSnapshot(_redoHistory.Pop());
+        return true;
+    }
+
+    private void RestoreStructureSnapshot(StructureSnapshot snapshot)
+    {
+        var template = snapshot.Template;
+        TemplateName = template.Template.Name;
+        _templateId = template.Template.Id;
+        _pages = template.Pages.ToList();
+        Blocks.Clear();
+        StandaloneFields.Clear();
+        _standaloneDisplayItems.Clear();
+
+        foreach (var block in template.Blocks.OrderBy(item => item.Block.DisplayOrder))
+        {
+            var fields = block.Fields.OrderBy(field => field.DisplayOrder).Select(definition =>
+            {
+                var item = new DynamicRecordFieldItem(definition, null, _serializer);
+                item.RestoreSerializedValue(snapshot.Values.GetValueOrDefault(definition.Id));
+                item.IsEditing = false;
+                return item;
+            }).ToList();
+            Blocks.Add(new DynamicRecordBlockItem(block.Block.Id, block.Block.Name, fields)
+            {
+                IsUnlocked = true
+            });
+        }
+
+        foreach (var definition in template.StandaloneFields.OrderBy(field => field.DisplayOrder))
+        {
+            var item = new DynamicRecordFieldItem(definition, null, _serializer);
+            item.RestoreSerializedValue(snapshot.Values.GetValueOrDefault(definition.Id));
+            item.IsEditing = false;
+            StandaloneFields.Add(item);
+        }
+
+        SelectedPageId = _pages.Any(page => page.Id == snapshot.SelectedPageId)
+            ? snapshot.SelectedPageId
+            : _pages.FirstOrDefault()?.Id ?? Guid.Empty;
+        OnPropertyChanged(nameof(TemplateName));
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(SelectedPageId));
+        OnPropertyChanged(nameof(DisplayBlocks));
+        OnPropertyChanged(nameof(CanUndoStructure));
+        OnPropertyChanged(nameof(CanRedoStructure));
+        _ = RefreshMeetingsAsync();
+    }
 
     public ObservableCollection<DynamicRecordBlockItem> Blocks { get; } = [];
 
@@ -670,6 +760,7 @@ public sealed class ClientDynamicRecordViewModel(
             throw new ArgumentException("Le nom du champ est obligatoire.", nameof(label));
 
         var fieldName = label.Trim();
+        PushStructureUndo();
         FieldDefinition definition;
         if (_isDraft)
         {
@@ -728,6 +819,7 @@ public sealed class ClientDynamicRecordViewModel(
     {
         if (_isDraft)
         {
+            PushStructureUndo();
             StandaloneFields.Remove(field);
             _standaloneDisplayItems.Remove(field.Id);
             _pages = _pages.Select(page => page with
@@ -755,6 +847,7 @@ public sealed class ClientDynamicRecordViewModel(
     {
         if (_isDraft)
         {
+            PushStructureUndo();
             var definition = new FieldDefinition
             {
                 Id = Guid.NewGuid(),
@@ -852,6 +945,8 @@ public sealed class ClientDynamicRecordViewModel(
         if (options.Count < 2)
             throw new InvalidOperationException("Une liste déroulante doit contenir au moins deux options.");
 
+        if (_isDraft && !string.Equals(field.Definition.OptionsJson, JsonSerializer.Serialize(options), StringComparison.Ordinal))
+            PushStructureUndo();
         field.SetOptions(options);
         if (!_isDraft)
         {
@@ -930,6 +1025,7 @@ public sealed class ClientDynamicRecordViewModel(
     {
         if (_isDraft)
         {
+            PushStructureUndo();
             MoveLocalItem(Blocks, block, offset);
             return;
         }
@@ -951,6 +1047,7 @@ public sealed class ClientDynamicRecordViewModel(
     {
         if (_isDraft)
         {
+            PushStructureUndo();
             Blocks.Remove(block);
             return;
         }
@@ -967,6 +1064,7 @@ public sealed class ClientDynamicRecordViewModel(
     {
         if (_isDraft)
         {
+            PushStructureUndo();
             block.Fields.Remove(field);
             return;
         }
@@ -984,6 +1082,7 @@ public sealed class ClientDynamicRecordViewModel(
     {
         if (_isDraft)
         {
+            PushStructureUndo();
             MoveLocalItem(block.Fields, field, offset);
             return;
         }
@@ -1014,6 +1113,8 @@ public sealed class ClientDynamicRecordViewModel(
             !sourceBlock.Fields.Contains(field))
             return;
 
+        if (_isDraft)
+            PushStructureUndo();
         if (!_isDraft)
             await _formService.MoveFieldToBlockAsync(
                 sourceBlock.BlockDefinitionId,
