@@ -1,6 +1,6 @@
 # État d’implémentation — UltimateManager
 
-État de référence : branche `feature/ux-experience`. Les capacités cibles non présentes dans le code restent explicitement planifiées. Les résultats techniques historiques ci-dessous conservent leur SHA d'origine ; ils ne valent pas validation du HEAD UX actuel.
+État de référence : photographie fonctionnelle issue de `develop` au démarrage du lot de préparation Play Store. Les corrections de durcissement sont suivies sur une branche dédiée dérivée de `develop`. Les résultats techniques historiques ci-dessous conservent leur SHA d'origine ; ils ne valent pas validation du HEAD courant.
 
 ## Présentation et architecture
 
@@ -123,7 +123,9 @@ Le moteur reste un moteur de fiches et de records dynamiques ; il ne remplace pa
 | Clés étrangères explicites et contraintes d’intégrité | À faire |
 | Suppression logique et métadonnées de synchronisation | À faire |
 | Sauvegarde JSON historique des contacts | Présent; les snapshots préservent TagsJson brut et les mutations Contacts (création, modification, suppression, détails) utilisent l’orchestration commune |
-| Archive de sauvegarde complète | Présent |
+| Archive de sauvegarde complète | Présent; export ZIP versionné et stockage temporaire atomique |
+| Partage automatique au premier changement | Supprimé; une modification ordinaire ne déclenche plus de partage externe |
+| Sauvegarde Android automatique du répertoire privé | Désactivée via `android:allowBackup=\"false\"`; export applicatif explicite conservé |
 | Restauration complète sûre et réversible | Bloqué/désactivé; le parcours refuse actuellement la restauration sans modifier la base |
 | Synchronisation locale/distante | À faire |
 
