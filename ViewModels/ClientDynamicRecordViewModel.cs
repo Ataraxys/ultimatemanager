@@ -38,6 +38,28 @@ public sealed class ClientDynamicRecordViewModel(
     private readonly Stack<StructureSnapshot> _undoHistory = [];
     private readonly Stack<StructureSnapshot> _redoHistory = [];
     private const int MaximumHistoryEntries = 50;
+    private int _structureChangeDepth;
+
+    private sealed class StructureChangeScope(Action onDispose) : IDisposable
+    {
+        private Action? _onDispose = onDispose;
+        public void Dispose() => Interlocked.Exchange(ref _onDispose, null)?.Invoke();
+    }
+
+    public IDisposable BeginStructureChange()
+    {
+        if (!_isDraft)
+            return new StructureChangeScope(static () => { });
+
+        if (_structureChangeDepth == 0)
+            PushStructureUndo();
+
+        _structureChangeDepth++;
+        return new StructureChangeScope(() =>
+        {
+            _structureChangeDepth = Math.Max(0, _structureChangeDepth - 1);
+        });
+    }
 
     public event EventHandler? StructureHistoryChanged;
 
@@ -58,7 +80,7 @@ public sealed class ClientDynamicRecordViewModel(
 
     private void PushStructureUndo()
     {
-        if (!_isDraft) return;
+        if (!_isDraft || _structureChangeDepth > 0) return;
         _undoHistory.Push(CreateStructureSnapshot());
         while (_undoHistory.Count > MaximumHistoryEntries)
         {
