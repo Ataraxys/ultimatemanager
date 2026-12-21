@@ -155,5 +155,6 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 
 ## Décision — parsing des tags de contact
 
-- La lecture des tags du contact est centralisée dans `ClientTagInputOperations` (Application), sans dépendance au ViewModel ou à MAUI.\n- Les tableaux JSON restent le format prioritaire ; les anciennes chaînes délimitées par virgules, points-virgules ou retours ligne restent acceptées. Un JSON mal formé conserve le fallback historique.
+- La lecture des tags du contact est centralisée dans `ClientTagInputOperations` (Application), sans dépendance au ViewModel ou à MAUI.
+- Les tableaux JSON restent le format prioritaire ; les anciennes chaînes délimitées par virgules, points-virgules ou retours ligne restent acceptées. Un JSON mal formé conserve le fallback historique.
 - Les tags vides sont ignorés, les espaces externes sont retirés et les doublons sont éliminés sans distinction de casse en conservant la première occurrence et son ordre.
