@@ -102,6 +102,17 @@ internal static class ArchitectureBoundaryTests
             if (ClientLocationInputOperations.TryParseLongitude(invalidLongitude, out var parsed) || parsed is not null)
                 throw new InvalidOperationException("Une longitude non finie ou hors plage doit être rejetée.");
         }
+
+        if (!ClientLocationInputOperations.TryParseCoordinatePair("50.8466", "4.3517", out var pairedLatitude, out var pairedLongitude) ||
+            pairedLatitude != 50.8466d || pairedLongitude != 4.3517d ||
+            !ClientLocationInputOperations.TryParseCoordinatePair("", "", out pairedLatitude, out pairedLongitude) ||
+            pairedLatitude is not null || pairedLongitude is not null)
+            throw new InvalidOperationException("Une paire GPS valide ou entièrement absente doit être acceptée.");
+
+        if (ClientLocationInputOperations.TryParseCoordinatePair("50.8466", "", out pairedLatitude, out pairedLongitude) ||
+            pairedLatitude is not null || pairedLongitude is not null ||
+            ClientLocationInputOperations.TryParseCoordinatePair("91", "4.3517", out pairedLatitude, out pairedLongitude))
+            throw new InvalidOperationException("Une paire GPS incomplète ou hors plage doit être rejetée.");
     }
 
     private static void AssertPageLayoutOperations()

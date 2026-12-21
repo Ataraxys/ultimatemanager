@@ -140,3 +140,9 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - Les champs de latitude et longitude sont analysés avec le format invariant déjà utilisé par l'éditeur, puis contrôlés selon leurs domaines géographiques respectifs : latitude [-90, 90], longitude [-180, 180].
 - Les valeurs non finies (NaN et infinis) sont rejetées. Une chaîne vide reste une coordonnée absente, conformément au comportement existant.
 - Les contrôles sont partagés par les parcours de validation, d'enregistrement et de sélection de position ; le modèle de localisation UI n'est pas déplacé dans Application.
+
+## Décision — coordonnées des rendez-vous
+
+- L'éditeur de rendez-vous réutilise les règles de parsing GPS de l'éditeur de contact : format invariant, bornes géographiques et rejet des valeurs non finies.
+- Une paire GPS doit être complète ; deux champs vides restent autorisés et conservent le comportement historique de repli sur le point déjà associé à l'adresse.
+- Les coordonnées renvoyées par le sélecteur cartographique sont validées avant de modifier l'adresse du rendez-vous. Une réponse invalide ne doit pas écraser le point existant.

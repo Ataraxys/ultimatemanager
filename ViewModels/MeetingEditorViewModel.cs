@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
 using UltimateManager.Models.DynamicForms;
+using UltimateManager.Application.Abstractions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using UltimateManager.Models;
 using UltimateManager.Services;
@@ -291,6 +292,15 @@ public partial class MeetingEditorViewModel(
             : null;
         var result = await _mapProvider.PickAsync(initial, cancellationToken);
         if (result is null) return;
+        var latitudeText = result.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var longitudeText = result.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (!ClientLocationInputOperations.TryParseCoordinatePair(latitudeText, longitudeText, out _, out _))
+        {
+            ErrorMessage = "Le point GPS retourné par la carte est invalide.";
+            return;
+        }
+
+        ErrorMessage = string.Empty;
         Location = result.Address;
         MeetingAddress = new AddressValue
         {
@@ -325,6 +335,13 @@ public partial class MeetingEditorViewModel(
 
         var start = MeetingDate.Date.Add(IsAllDay ? TimeSpan.Zero : StartTime);
         var end = IsAllDay ? start.AddDays(1) : MeetingDate.Date.Add(EndTime);
+        if (!ClientLocationInputOperations.TryParseCoordinatePair(
+            Latitude, Longitude, out var parsedLatitude, out var parsedLongitude))
+        {
+            ErrorMessage = "Les coordonnées GPS doivent être valides et contenir une latitude et une longitude.";
+            return false;
+        }
+
         if (!IsAllDay && end <= start)
         {
             ErrorMessage = "L’heure de fin doit être postérieure à l’heure de début.";
@@ -345,15 +362,14 @@ public partial class MeetingEditorViewModel(
                 ReminderEnabled = IsReminderEnabled,
                 ReminderMinutesBefore = ReminderMinutesBefore,
                 Location = Location,
-                MeetingAddress = MeetingAddress is null && !string.IsNullOrWhiteSpace(Location)
-                    ? new AddressValue { Address = Location.Trim() }
-                    : MeetingAddress is null ? null : new AddressValue
+                MeetingAddress = MeetingAddress is null && string.IsNullOrWhiteSpace(Location)
+                    ? null
+                    : new AddressValue
                     {
                         Address = Location.Trim(),
-                        Location = double.TryParse(Latitude, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var lat) &&
-                                   double.TryParse(Longitude, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var lon)
-                            ? new GeoPointValue { Latitude = lat, Longitude = lon }
-                            : MeetingAddress.Location
+                        Location = parsedLatitude.HasValue && parsedLongitude.HasValue
+                            ? new GeoPointValue { Latitude = parsedLatitude.Value, Longitude = parsedLongitude.Value }
+                            : MeetingAddress?.Location
                     },
                 Notes = Notes,
                 ContactId = SelectedContact?.Id,
