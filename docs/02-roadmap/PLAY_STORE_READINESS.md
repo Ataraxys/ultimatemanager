@@ -22,8 +22,8 @@ Ce document suit les conditions de publication de la première version Android. 
 
 ## Vérifications techniques à obtenir
 
-- [ ] Build Android Release du HEAD de cette branche avec les secrets de publication fournis via CI.
-- [ ] Harness SQLite complet sur le même commit.
+- [x] Build Android Release du HEAD contrôlé par GitHub Actions (compilation uniquement, sans génération ni publication d'artefact de distribution).
+- [x] Harness SQLite complet sur le même commit : 97 scénarios, `RESULT failed=0`.
 - [ ] Test d'installation propre sur appareil Android réel.
 - [ ] Test de mise à jour depuis la version précédente, avec conservation des données.
 - [ ] Test des migrations depuis une base issue d'une version antérieure représentative.
@@ -39,7 +39,7 @@ Ce document suit les conditions de publication de la première version Android. 
 - Les classes `ClientEditPage.xaml.cs`, `ClientDynamicRecordViewModel` et `ClientEditViewModel` restent volumineuses. Le découpage doit être progressif et protégé par des tests de non-régression.
 - `GooglePlaceSearchProvider` transforme les réponses HTTP non réussies en résultats vides/null. Cela masque les différences entre absence de résultat, clé invalide, quota et panne réseau ; le contrat d'erreur UX doit être amélioré sans rendre l'écran instable.
 - Les migrations sont centralisées dans `SqliteMigrationCatalog` et `SqliteMigrationRunner`; la couverture du catalogue ne remplace pas un essai sur des bases utilisateur réelles.
-- La CI n'a pas encore fourni de run ou de statut associé aux commits de cette branche dans les vérifications effectuées. Aucune validation de build ne doit être revendiquée avant obtention d'un résultat observable.
+- Le run GitHub Actions `50748451330` associé au HEAD `c9a4637f96a62df25c12566cb0ce024faab41633` a terminé avec succès pour les deux jobs (Android Release et harness SQLite). Les étapes et conclusions des jobs ont été consultées ; le build comporte trois avertissements CS8622 sur les handlers Shell.
 
 ## Résultats de l'audit composition MAUI / démarrage (21 décembre 2026)
 
@@ -90,10 +90,13 @@ Ce document suit les conditions de publication de la première version Android. 
 - Ne pas chiffrer SQLite ou les archives en place sans définir la gestion des clés, la récupération après réinstallation, l'export utilisateur et la migration des données existantes.
 - Ne pas implémenter une restauration ZIP directement dans la base active. Le futur parcours doit valider intégralement le manifeste, les versions, les chemins d'attachements, les tailles et les relations avant bascule atomique, avec sauvegarde préalable et rollback.
 
-### État CI au dernier contrôle
+### État CI au contrôle du 21 décembre 2026
 
-- HEAD vérifié lors du contrôle du 21 décembre 2026 : `ccecd625245d0b3558147ad7696dd26a1ba2e007`.
-- Le statut combiné ne retourne aucun check et aucun workflow run `push` n'est associé à ce commit. La validation CI est donc **non observée** : ni succès ni échec ne peuvent être affirmés.
+- HEAD contrôlé : `c9a4637f96a62df25c12566cb0ce024faab41633` (`feature/pre-playstore-hardening`).
+- Run GitHub Actions : `50748451330`, conclusion globale `success`.
+- Job Android Release : `success`, compilation terminée. Trois avertissements CS8622 subsistaient sur les paramètres `sender` des handlers Shell.
+- Job SQLite / formulaires dynamiques : `success`, 97 scénarios exécutés, `RESULT failed=0`.
+- Un ancien run `49944582733` sur le commit `ee8ce7da8230234988ef40237b2fd05a8862c195` avait échoué sur `SYSTEM_TEMPLATE_AND_BULK_PROPAGATION` (appel à `Single()` sur une séquence vide). Ce run concernait le ref `refactor/architecture-foundation-clean`, pas le HEAD contrôlé de `feature/pre-playstore-hardening`; il ne doit pas être présenté comme un échec du HEAD actuel.
 
 ## Règle de décision
 
@@ -105,3 +108,12 @@ La publication est autorisée uniquement lorsque tous les bloquants sont résolu
 - Le Shell est désormais créé une seule fois au démarrage et conservé en lecture seule. Le thème sauvegardé est appliqué avant sa création ; les changements ultérieurs de palette ne remplacent plus la racine de navigation.
 - La correction est volontairement limitée au cycle de vie UI. La propriété statique App.Services est conservée pour compatibilité tant que l'inventaire exhaustif de ses usages n'a pas été vérifié sur cette branche. Sa suppression reste un chantier distinct.
 - Validation attendue : build Android Release et harness SQLite sur le commit qui contient cette correction. Aucun test runtime de changement de thème/navigation n'est revendiqué sans exécution sur appareil.
+
+
+### Durcissement ciblé Shell après validation CI (21 décembre 2026)
+
+- Les paramètres `sender` des trois handlers Shell ont été rendus nullable conformément aux annotations de `EventHandler`, pour supprimer les avertissements CS8622 observés dans le build.
+- La navigation vers `ToolsPage` utilise désormais `GoToAsync` sur l'instance Shell courante au lieu de passer par `Shell.Current`, ce qui évite une dépendance statique inutile dans le handler.
+- Les routes continuent d'être enregistrées par type avec des noms dérivés de `nameof`; les pages enregistrées transient dans `MauiProgram` restent activées par le mécanisme de routage MAUI. La compilation CI ne prouve pas à elle seule leur activation runtime : un test de navigation sur appareil reste requis.
+- `App.Services` reste exposé dans `App.xaml.cs`. Les quatre pages migrées listées plus haut reçoivent leurs dépendances par constructeur, mais l'absence de tous les usages dans l'ensemble du dépôt n'est pas encore démontrée par une recherche exhaustive sur le contenu exact de ce HEAD. Ne pas supprimer la propriété avant cet inventaire.
+- Aucun APK/AAB ni artefact de publication n'a été généré ou demandé dans cette tranche.
