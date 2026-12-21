@@ -5,16 +5,19 @@
 - La cible est .NET MAUI .NET 10.
 - L'application reste local-first et utilisable offline.
 - Les identifiants métier sont des Guid.
-- Les données sont isolées par Workspace ; `Client.WorkspaceId` est déjà présent dans le modèle actuel.
+- Les données sont isolées par Workspace ; les repositories Contact et Meeting appliquent ce périmètre et les opérations Dynamic Forms doivent conserver le même invariant.
 - Les valeurs des champs personnalisés sont séparées de la configuration de structure.
 - Le champ autonome « Coordonnées GPS » n'est plus proposé à la création : les coordonnées appartiennent au Value Object Adresse. `GeoPointValue` reste le type interne de `AddressValue.Location`; la prise en charge de `FieldType.GeoPoint` est conservée temporairement pour lire les anciennes fiches sans perte de données.
 - Un champ dynamique de type Adresse reste un Value Object fortement typé. L'interface expose une adresse complète et deux coordonnées distinctes.
 - Les templates et les fiches sont indépendants.
 - L'édition des données et l'édition de la structure sont deux responsabilités distinctes.
 - Chaque contact possède un template privé ; aucun template global n'est appliqué automatiquement.
-- OpenStreetMap est le fournisseur cartographique de départ préféré, derrière une abstraction remplaçable.
+- OpenStreetMap reste la préférence produit cible, derrière une abstraction remplaçable. **L'implémentation actuelle enregistre Google Maps et Google Places** : ce choix devra être aligné avant publication ou explicitement assumé.
 - Aucune suppression automatique de donnée métier sans règle de conservation explicite.
 - La restauration SQLite et celle des fichiers doivent être coordonnées par une stratégie temporaire, réversible et journalisée.
+- Les sauvegardes automatiques restent dans le stockage privé de l'application. Leur partage est une action explicite de l'utilisateur.
+- La sauvegarde complète est actuellement exportable mais sa restauration n'est pas implémentée. Ne pas présenter l'export ZIP comme une stratégie de restauration disponible.
+- Le manifeste Android désactive désormais `allowBackup` pour éviter l'inclusion automatique des données privées dans les sauvegardes système Android. L'export applicatif explicite reste distinct de cette politique.
 
 ## Décision structurante — architecture et persistance
 
@@ -38,12 +41,13 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 
 ## État observé à ne pas confondre avec la cible
 
-- Le projet MAUI contient encore les Views, ViewModels, modèles SQLite et services.
-- `Client` est encore un modèle annoté SQLite utilisé directement par plusieurs couches.
-- Les services SQLite utilisent le coordinateur centralisé ; les migrations ne sont pas encore regroupées dans un runner versionné.
-- Le code cartographique enregistre actuellement Google comme fournisseur.
+- Le projet MAUI contient encore les Views, ViewModels, modèles de compatibilité et services ; l'extraction vers Domain/Application/Infrastructure est réelle mais partielle.
+- `Client` conserve des usages historiques dans l'hôte MAUI ; le modèle Domain `Contact` et le `ContactRow` Infrastructure existent déjà.
+- Les migrations SQLite sont centralisées dans `SqliteMigrationCatalog` et exécutées par `SqliteMigrationRunner`. Le catalogue observé comprend les versions 1 à 8 ; toute nouvelle migration doit être ajoutée à ce catalogue et testée sur des bases existantes.
+- `SQLiteDatabaseCoordinator` centralise la connexion et la sérialisation des accès. Cela ne prouve pas à lui seul que chaque requête Dynamic Forms est correctement filtrée par Workspace : les repositories doivent rester audités.
+- Le code cartographique enregistre actuellement Google Maps et Google Places, malgré la préférence produit OSM documentée.
 - Les utilisateurs, groupes, permissions, API distante et synchronisation ne sont pas implémentés.
-- Les projets Domain/Application/Infrastructure existent, mais le code n'a pas encore été extrait.
+- La Clean Architecture n'est pas achevée : le code-behind, les ViewModels et certains services restent dans le projet MAUI.
 
 ## Décisions à prendre plus tard
 
@@ -54,4 +58,6 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - Modèle exact de rôles et permissions.
 - Politique de partage des templates.
 - Stratégie de versionnement des structures dynamiques et de conservation des données.
+- Stratégie de chiffrement au repos de SQLite et des archives de sauvegarde, avec gestion de clés adaptée au mobile.
+- Parcours de restauration complet, validé par tests de compatibilité, intégrité, rollback et fichiers joints.
 - Périmètre des fonctions cloud selon les offres commerciales.
