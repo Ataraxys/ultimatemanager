@@ -580,7 +580,7 @@ public sealed class ClientDynamicRecordViewModel(
                     Label = field.Label,
                     FieldType = Enum.Parse<FieldType>(field.FieldType, ignoreCase: false),
                     DisplayOrder = field.DisplayOrder,
-                    OptionsJson = field.OptionsJson
+                    OptionsJson = field.OptionsJson ?? string.Empty
                 }).ToList()
             }).ToList(),
             StandaloneFields = plan.StandaloneFields.Select(field => new FieldDefinition
@@ -590,7 +590,7 @@ public sealed class ClientDynamicRecordViewModel(
                 Label = field.Label,
                 FieldType = Enum.Parse<FieldType>(field.FieldType, ignoreCase: false),
                 DisplayOrder = field.DisplayOrder,
-                OptionsJson = field.OptionsJson
+                OptionsJson = field.OptionsJson ?? string.Empty
             }).ToList()
         };
     }
