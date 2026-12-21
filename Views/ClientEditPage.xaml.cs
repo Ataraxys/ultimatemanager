@@ -1,4 +1,3 @@
-﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Maui.Graphics;
 using System.Text.Json;
 using UltimateManager.Application.Abstractions;
@@ -11,6 +10,7 @@ namespace UltimateManager.Views;
 public partial class ClientEditPage : ContentPage, IQueryAttributable
 {
     private readonly ClientEditViewModel _viewModel;
+    private readonly UltimateManager.Services.IClientService _clientService;
     private bool _hasClientQuery;
     private DynamicRecordBlockItem? _insertTargetBlock;
     private View? _activeDropTarget;
@@ -180,10 +180,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
-    public ClientEditPage()
+    public ClientEditPage(ClientEditViewModel viewModel, UltimateManager.Services.IClientService clientService)
     {
         InitializeComponent();
-        _viewModel = App.Services.GetRequiredService<ClientEditViewModel>();
+        _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        _clientService = clientService ?? throw new ArgumentNullException(nameof(clientService));
         BindingContext = _viewModel;
         _viewModel.Load(null);
     }
@@ -217,8 +218,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
             }
 
-            var clientService = App.Services.GetRequiredService<Services.IClientService>();
-            var client = await clientService.GetByIdAsync(id);
+            var client = await _clientService.GetByIdAsync(id);
             _viewModel.Load(client, structureEditing);
             await _viewModel.LoadTemplateSelectionAsync(id);
         }
