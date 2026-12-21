@@ -119,3 +119,12 @@ La publication est autorisée uniquement lorsque tous les bloquants sont résolu
 - Les routes continuent d'être enregistrées par type avec des noms dérivés de `nameof`; les pages enregistrées transient dans `MauiProgram` restent activées par le mécanisme de routage MAUI. La compilation CI ne prouve pas à elle seule leur activation runtime : un test de navigation sur appareil reste requis.
 - `App.Services` reste exposé dans `App.xaml.cs`. Les quatre pages migrées listées plus haut reçoivent leurs dépendances par constructeur, mais l'absence de tous les usages dans l'ensemble du dépôt n'est pas encore démontrée par une recherche exhaustive sur le contenu exact de ce HEAD. Ne pas supprimer la propriété avant cet inventaire.
 - Aucun APK/AAB ni artefact de publication n'a été généré ou demandé dans cette tranche.
+
+
+### Retrait du service locator statique App.Services (21 décembre 2026)
+
+- L'inventaire des fichiers applicatifs consultés sur le contenu exact de `feature/pre-playstore-hardening` ne révèle plus aucun consommateur de `App.Services`. Les anciennes occurrences visibles dans l'index de recherche GitHub correspondent à une révision antérieure et ne sont pas présentes dans les fichiers de la branche vérifiés.
+- Les pages et points d'entrée contrôlés utilisent l'injection constructeur ou des factories typées : `AppShell`, `ClientsPage`, `AgendaPage`, `ClientDetailsPage`, `ClientEditPage`, `ToolsPage`, `ContactImportPage`, `TemplatesPage`, `TemplateEditorPage`, `TemplateClientSelectionPage`, `MeetingEditorPage`, ainsi que les ViewModels applicatifs associés.
+- La propriété statique `App.Services` et son affectation au démarrage peuvent donc être retirées. Les résolutions de dépendances nécessaires au démarrage restent faites via le fournisseur injecté dans le constructeur de `App`.
+- Cette vérification est fondée sur l'inspection des sources applicatives et des pages de la branche ; la recherche GitHub globale ne permet pas de cibler une branche et n'a pas été utilisée comme preuve d'absence.
+- Aucun changement n'est apporté aux routes Shell ni à leur activation dans cette tranche. Le test runtime des routes avec constructeurs injectés reste à effectuer sur l'émulateur.
