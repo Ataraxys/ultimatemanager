@@ -46,7 +46,7 @@ En cas de contradiction, préserver les données et le comportement existants, p
 - Ne jamais modifier une autre branche, ni fusionner vers une branche d'intégration ou de publication, sans accord explicite de l'utilisateur.
 - Lorsqu'une intervention est réalisée via GitHub faute d'accès au checkout local, cibler exclusivement la branche de travail explicitement établie, vérifier le SHA avant chaque série d'écritures et signaler clairement que les builds/tests locaux n'ont pas été exécutés. Ne pas présenter une modification distante comme testée.
 - Ne jamais supprimer de branche ni réécrire l'historique sans accord explicite.
-- Toute écriture distante doit cibler la branche réellement ouverte et vérifiée ; si elle ne peut pas être vérifiée, ne pas effectuer l'écriture.
+- Toute écriture distante doit cibler exclusivement la branche de travail explicitement établie et autorisée. Vérifier le HEAD avant la série d'écritures et le SHA de chaque fichier juste avant sa mise à jour. Si la cible n'est pas établie ou si le HEAD a changé de façon inattendue, suspendre les écritures et réexaminer l'état du dépôt.
 
 ## 5. Vérification et tests
 
