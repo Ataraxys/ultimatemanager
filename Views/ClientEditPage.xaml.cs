@@ -123,6 +123,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 targetBlock.BlockDefinitionId != _draggedFieldParentBlockId)
                 return;
 
+            // A multi-position drag is one user action and must be undone atomically.
+            using var structureChange = _viewModel.BeginStructureChange();
             var currentIndex = targetBlock.Fields.IndexOf(source);
             while (currentIndex >= 0 && currentIndex < targetBlock.Fields.Count - 1)
             {
@@ -1447,6 +1449,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 desiredIndex--;
 
             desiredIndex = Math.Clamp(desiredIndex, 0, fields.Count - 1);
+            // Several adjacent moves implement one drag gesture: keep a single Undo entry.
+            using var structureChange = _viewModel.BeginStructureChange();
             while (from != desiredIndex)
             {
                 var direction = from < desiredIndex ? 1 : -1;
