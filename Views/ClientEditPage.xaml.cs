@@ -11,9 +11,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 {
     private readonly ClientEditViewModel _viewModel;
     private readonly UltimateManager.Services.IClientService _clientService;
-    private readonly UltimateManager.Services.IClientTemplateAssignmentService _templateAssignmentService;
     private readonly UltimateManager.Services.IAutomaticBackupService _automaticBackupService;
     private readonly MeetingEditorPageFactory _meetingEditorPageFactory;
+    private readonly TemplateClientSelectionPageFactory _selectionPageFactory;
     private bool _hasClientQuery;
     private DynamicRecordBlockItem? _insertTargetBlock;
     private View? _activeDropTarget;
@@ -186,16 +186,16 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     public ClientEditPage(
         ClientEditViewModel viewModel,
         UltimateManager.Services.IClientService clientService,
-        UltimateManager.Services.IClientTemplateAssignmentService templateAssignmentService,
         UltimateManager.Services.IAutomaticBackupService automaticBackupService,
-        MeetingEditorPageFactory meetingEditorPageFactory)
+        MeetingEditorPageFactory meetingEditorPageFactory,
+        TemplateClientSelectionPageFactory selectionPageFactory)
     {
         InitializeComponent();
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _clientService = clientService ?? throw new ArgumentNullException(nameof(clientService));
-        _templateAssignmentService = templateAssignmentService ?? throw new ArgumentNullException(nameof(templateAssignmentService));
         _automaticBackupService = automaticBackupService ?? throw new ArgumentNullException(nameof(automaticBackupService));
         _meetingEditorPageFactory = meetingEditorPageFactory ?? throw new ArgumentNullException(nameof(meetingEditorPageFactory));
+        _selectionPageFactory = selectionPageFactory ?? throw new ArgumentNullException(nameof(selectionPageFactory));
         BindingContext = _viewModel;
         _viewModel.Load(null);
     }
@@ -1046,12 +1046,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 "Plus tard");
             if (propagate)
             {
-                var selectionPage = new TemplateClientSelectionPage(
-                    savedTemplate.Template,
-                    _clientService,
-                    _templateAssignmentService,
-                    _automaticBackupService,
-                    _viewModel.ClientId);
+                var selectionPage = _selectionPageFactory.Create(savedTemplate.Template, _viewModel.ClientId);
                 await Navigation.PushModalAsync(new NavigationPage(selectionPage));
             }
         }
