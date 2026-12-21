@@ -836,8 +836,10 @@ public sealed class ClientDynamicRecordViewModel(
 
         field.SetOptions(options);
         if (!_isDraft)
+        {
             await _formService.UpdateFieldAsync(field.Definition, cancellationToken);
-        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+            await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+        }
     }
 
     public async Task<DynamicRecordBlockItem> AddBlockFromTemplateAsync(
