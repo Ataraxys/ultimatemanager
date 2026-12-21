@@ -3,11 +3,11 @@ name: Validate architecture branch
 on:
   push:
     branches:
-      - 'feature/ux-experience'
+      - 'feature/pre-playstore-hardening'
   pull_request:
     branches:
       - develop
-      - 'feature/ux-experience'
+      - 'feature/pre-playstore-hardening'
 
 permissions:
   contents: read
@@ -29,7 +29,7 @@ jobs:
         run: dotnet run --configuration Release --project Tests/SQLiteCoordinatorHarness/SQLiteCoordinatorHarness.csproj
 
   maui-android-build:
-    name: MAUI Android Release build and test APK
+    name: MAUI Android Release build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -45,14 +45,3 @@ jobs:
 
       - name: Build Android Release
         run: dotnet build UltimateManager.csproj --configuration Release --framework net10.0-android
-
-      - name: Publish installable Android test APK
-        run: dotnet publish UltimateManager.csproj --configuration Debug --framework net10.0-android -p:AndroidPackageFormats=apk -p:PublishDir="${{ github.workspace }}/artifacts/android-test/"
-
-      - name: Upload Android test APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: UltimateManager-Android-Test-APK
-          path: artifacts/android-test/**/*.apk
-          if-no-files-found: error
-          retention-days: 14
