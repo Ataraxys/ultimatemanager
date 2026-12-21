@@ -92,11 +92,13 @@ Ce document suit les conditions de publication de la première version Android. 
 
 ### État CI au contrôle du 21 décembre 2026
 
-- HEAD contrôlé : `c9a4637f96a62df25c12566cb0ce024faab41633` (`feature/pre-playstore-hardening`).
-- Run GitHub Actions : `50748451330`, conclusion globale `success`.
-- Job Android Release : `success`, compilation terminée. Trois avertissements CS8622 subsistaient sur les paramètres `sender` des handlers Shell.
-- Job SQLite / formulaires dynamiques : `success`, 97 scénarios exécutés, `RESULT failed=0`.
-- Un ancien run `49944582733` sur le commit `ee8ce7da8230234988ef40237b2fd05a8862c195` avait échoué sur `SYSTEM_TEMPLATE_AND_BULK_PROPAGATION` (appel à `Single()` sur une séquence vide). Ce run concernait le ref `refactor/architecture-foundation-clean`, pas le HEAD contrôlé de `feature/pre-playstore-hardening`; il ne doit pas être présenté comme un échec du HEAD actuel.
+- HEAD de référence antérieur : `c9a4637f96a62df25c12566cb0ce024faab41633` (`feature/pre-playstore-hardening`), run `50748451330` réussi.
+- HEAD actuel après durcissement Shell et mise à jour documentaire : `7199ef1300db0ec50ee6e1d9b6e10b2c235878a4`.
+- Run GitHub Actions du HEAD actuel : `50751027316` (run 2132), conclusion globale `success`.
+- Job Android Release : `success`, compilation terminée.
+- Job SQLite / formulaires dynamiques : `success`, harness terminé sans échec.
+- Le run `50750991159` (run 2131), déclenché par le commit Shell précédent, a également validé le harness SQLite ; son job Android était encore en cours lors du contrôle final. Le run 2132 sur le HEAD actuel est la référence de validation.
+- Un ancien run `49944582733` sur le commit `ee8ce7da8230234988ef40237b2fd05a8862c195` avait échoué sur `SYSTEM_TEMPLATE_AND_BULK_PROPAGATION` (appel à `Single()` sur une séquence vide). Ce run concernait le ref `refactor/architecture-foundation-clean`, pas le HEAD actuel de `feature/pre-playstore-hardening`; il ne doit pas être présenté comme un échec du HEAD actuel.
 
 ## Règle de décision
 
