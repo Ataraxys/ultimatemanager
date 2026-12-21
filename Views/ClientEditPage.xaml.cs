@@ -1,5 +1,6 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Maui.Graphics;
+using System.Text.Json;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
@@ -19,7 +20,31 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private bool _isBlockDragActive;
     private bool _isFieldDragActive;
     private Guid _draggedFieldParentBlockId;
+    private IDispatcherTimer? _dragAutoScrollTimer;
+    private int _dragAutoScrollDirection;
+    private bool _isAutoScrolling;
     private Thickness? _activeDropTargetOriginalMargin;
+    private ClipboardBlockSnapshot? _clipboardBlock;
+    private ClipboardFieldSnapshot? _clipboardField;
+    private bool _isCopyModeActive;
+
+    public bool IsCopyModeActive
+    {
+        get => _isCopyModeActive;
+        private set
+        {
+            if (_isCopyModeActive == value) return;
+            _isCopyModeActive = value;
+            SetCopyInsertionTargets(value);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsPageEndDropZoneVisible));
+        }
+    }
+
+    public bool IsPageEndDropZoneVisible => IsBlockDragActive || IsCopyModeActive;
+
+    private sealed record ClipboardFieldSnapshot(string Label, FieldType Type, string OptionsJson, string ValueJson);
+    private sealed record ClipboardBlockSnapshot(string Name, IReadOnlyList<ClipboardFieldSnapshot> Fields);
 
     public bool IsReorderDragActive
     {
@@ -37,7 +62,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     public bool IsBlockDragActive
     {
         get => _isBlockDragActive;
-        private set { if (_isBlockDragActive == value) return; _isBlockDragActive = value; OnPropertyChanged(); }
+        private set { if (_isBlockDragActive == value) return; _isBlockDragActive = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsPageEndDropZoneVisible)); }
     }
 
     public bool IsFieldDragActive
@@ -57,7 +82,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        if (sender is not BindableObject { BindingContext: DynamicRecordBlockItem targetBlock } ||
+        if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem targetBlock ||
             targetBlock.IsStandaloneGroup || !targetBlock.IsFieldEndDropTarget)
         {
             EndReorderDrag();
@@ -98,6 +123,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 targetBlock.BlockDefinitionId != _draggedFieldParentBlockId)
                 return;
 
+            // A multi-position drag is one user action and must be undone atomically.
+            using var structureChange = _viewModel.BeginStructureChange();
             var currentIndex = targetBlock.Fields.IndexOf(source);
             while (currentIndex >= 0 && currentIndex < targetBlock.Fields.Count - 1)
             {
@@ -262,19 +289,185 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         catch (Exception exception) { await DisplayAlertAsync("Ajout impossible", exception.Message, "OK"); }
     }
 
+
+    private void SetCopyInsertionTargets(bool active)
+    {
+        foreach (var block in _viewModel.EditableDynamicBlocks)
+        {
+            block.IsReorderTarget = active && _clipboardBlock is not null && !block.IsStandaloneGroup;
+            block.IsFieldEndDropTarget = false;
+            foreach (var field in block.Fields)
+                field.IsReorderTarget = active && _clipboardField is not null;
+        }
+    }
+
+    private static ClipboardFieldSnapshot CaptureField(DynamicRecordFieldItem field) =>
+        new(field.Label, field.FieldType, field.Definition.OptionsJson, field.SerializeValue());
+
+    private void ActivateFieldClipboard(DynamicRecordFieldItem field)
+    {
+        _clipboardField = CaptureField(field);
+        _clipboardBlock = null;
+        IsCopyModeActive = true;
+    }
+
+    private async Task PasteClipboardAsync()
+    {
+        if (_clipboardBlock is null && _clipboardField is null) return;
+        using var structureChange = _viewModel.BeginStructureChange();
+        try
+        {
+            if (_clipboardBlock is { } blockSnapshot)
+            {
+                var pastedBlock = await _viewModel.AddBlockAsync($"{blockSnapshot.Name} (copie)");
+                foreach (var fieldSnapshot in blockSnapshot.Fields)
+                {
+                    await _viewModel.AddFieldAsync(pastedBlock, fieldSnapshot.Type, fieldSnapshot.Label);
+                    var pastedField = pastedBlock.Fields.LastOrDefault();
+                    if (pastedField is not null)
+                        await RestoreClipboardFieldAsync(pastedField, fieldSnapshot);
+                }
+            }
+            else if (_clipboardField is { } fieldSnapshot)
+            {
+                var page = _viewModel.Pages.FirstOrDefault(item => item.Id == _viewModel.SelectedPageId);
+                var pageBlockIds = page?.Items.Where(item => string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase))
+                    .Select(item => item.BlockId).ToHashSet() ?? [];
+                var targets = _viewModel.EditableDynamicBlocks
+                    .Where(item => !item.IsStandaloneGroup && pageBlockIds.Contains(item.BlockDefinitionId)).ToList();
+                var choices = new[] { "Champ indépendant" }.Concat(targets.Select(item => item.Name)).ToArray();
+                var destination = await DisplayActionSheetAsync("Coller le champ dans…", "Annuler", null, choices);
+                if (destination is null || destination == "Annuler") return;
+                if (destination == "Champ indépendant")
+                {
+                    var existingIds = _viewModel.EditableDynamicBlocks.SelectMany(item => item.Fields).Select(item => item.Id).ToHashSet();
+                    await _viewModel.AddStandaloneFieldAsync(fieldSnapshot.Type, fieldSnapshot.Label);
+                    var pasted = _viewModel.EditableDynamicBlocks.SelectMany(item => item.Fields).FirstOrDefault(item => !existingIds.Contains(item.Id));
+                    if (pasted is not null) await RestoreClipboardFieldAsync(pasted, fieldSnapshot);
+                }
+                else
+                {
+                    var target = targets.FirstOrDefault(item => item.Name == destination);
+                    if (target is null) return;
+                    await _viewModel.AddFieldAsync(target, fieldSnapshot.Type, fieldSnapshot.Label);
+                    var pasted = target.Fields.LastOrDefault();
+                    if (pasted is not null) await RestoreClipboardFieldAsync(pasted, fieldSnapshot);
+                }
+            }
+
+            await _viewModel.SaveDynamicAsync();
+            _clipboardBlock = null;
+            _clipboardField = null;
+            IsCopyModeActive = false;
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Collage impossible", exception.Message, "OK");
+        }
+    }
+
+    private async Task RestoreClipboardFieldAsync(DynamicRecordFieldItem target, ClipboardFieldSnapshot snapshot)
+    {
+        if (target.IsDropdown && !string.IsNullOrWhiteSpace(snapshot.OptionsJson))
+        {
+            try
+            {
+                var options = JsonSerializer.Deserialize<List<string>>(snapshot.OptionsJson) ?? [];
+                if (options.Count >= 2)
+                    await _viewModel.UpdateFieldOptionsAsync(target, string.Join("; ", options));
+            }
+            catch (JsonException) { }
+        }
+        if (!string.IsNullOrWhiteSpace(snapshot.ValueJson))
+            target.RestoreSerializedValue(snapshot.ValueJson);
+    }
+
+
+    private async void OnPasteBeforeInsertionClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button button) return;
+        using var structureChange = _viewModel.BeginStructureChange();
+        try
+        {
+            if (_clipboardBlock is { } blockSnapshot &&
+                button.BindingContext is DynamicRecordBlockItem targetBlock &&
+                !targetBlock.IsStandaloneGroup)
+            {
+                var pastedBlock = await _viewModel.AddBlockAsync($"{blockSnapshot.Name} (copie)");
+                foreach (var snapshot in blockSnapshot.Fields)
+                {
+                    await _viewModel.AddFieldAsync(pastedBlock, snapshot.Type, snapshot.Label);
+                    if (pastedBlock.Fields.LastOrDefault() is { } field)
+                        await RestoreClipboardFieldAsync(field, snapshot);
+                }
+                await _viewModel.MovePageItemOnSelectedPageAsync(
+                    "Block", pastedBlock.BlockDefinitionId, "Block", targetBlock.BlockDefinitionId);
+            }
+            else if (_clipboardField is { } fieldSnapshot &&
+                     button.BindingContext is DynamicRecordFieldItem targetField)
+            {
+                var fieldTargetBlock = _viewModel.FindBlock(targetField);
+                if (fieldTargetBlock is null) return;
+
+                if (fieldTargetBlock.IsStandaloneGroup)
+                {
+                    var existingIds = fieldTargetBlock.Fields.Select(item => item.Id).ToHashSet();
+                    await _viewModel.AddStandaloneFieldAsync(fieldSnapshot.Type, fieldSnapshot.Label);
+                    var pasted = fieldTargetBlock.Fields.LastOrDefault(item => !existingIds.Contains(item.Id));
+                    if (pasted is not null)
+                    {
+                        await _viewModel.MovePageItemOnSelectedPageAsync(
+                            "Field", pasted.Id, "Field", targetField.Id);
+                        await RestoreClipboardFieldAsync(pasted, fieldSnapshot);
+                    }
+                }
+                else
+                {
+                    await _viewModel.AddFieldAsync(fieldTargetBlock, fieldSnapshot.Type, fieldSnapshot.Label);
+                    var pasted = fieldTargetBlock.Fields.LastOrDefault();
+                    if (pasted is not null)
+                    {
+                        var targetIndex = fieldTargetBlock.Fields.IndexOf(targetField);
+                        var pastedIndex = fieldTargetBlock.Fields.IndexOf(pasted);
+                        if (targetIndex >= 0 && pastedIndex >= 0 && targetIndex != pastedIndex)
+                            await _viewModel.MoveFieldAsync(fieldTargetBlock, pasted, targetIndex - pastedIndex);
+                        await RestoreClipboardFieldAsync(pasted, fieldSnapshot);
+                    }
+                }
+            }
+            else return;
+
+            await _viewModel.SaveDynamicAsync();
+            _clipboardBlock = null;
+            _clipboardField = null;
+            IsCopyModeActive = false;
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Collage impossible", exception.Message, "OK");
+        }
+    }
+
+    private async void OnPasteAtPageEndClicked(object? sender, EventArgs e) => await PasteClipboardAsync();
+
     private async void OnPageOptionsClicked(object? sender, EventArgs e)
     {
-        var selected = await DisplayActionSheetAsync(
-            "Options de la page",
-            "Annuler",
-            null,
-            "Renommer",
-            "Déplacer",
-            "Supprimer",
-            "Enregistrer la fiche comme modèle");
+        var actions = new List<string> { "Copier la page", "Renommer", "Déplacer", "Supprimer", "Enregistrer la fiche comme modèle" };
+        if (_clipboardBlock is not null || _clipboardField is not null)
+        {
+            actions.Insert(0, "Coller ici");
+            actions.Insert(1, "Annuler la copie");
+        }
+        var selected = await DisplayActionSheetAsync("Options de la page", "Annuler", null, actions.ToArray());
 
         switch (selected)
         {
+            case "Coller ici": await PasteClipboardAsync(); break;
+            case "Annuler la copie": _clipboardBlock = null; _clipboardField = null; IsCopyModeActive = false; break;
+            case "Copier la page":
+                try { await _viewModel.CopySelectedPageAsync(); }
+                catch (Exception exception) { await DisplayAlertAsync("Copie impossible", exception.Message, "OK"); }
+                break;
             case "Renommer": OnRenamePageClicked(sender, e); break;
             case "Déplacer": OnMovePageClicked(sender, e); break;
             case "Supprimer": OnDeletePageClicked(sender, e); break;
@@ -284,7 +477,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnBlockLockIconClicked(object? sender, EventArgs e)
     {
-        if (sender is not BindableObject { BindingContext: DynamicRecordBlockItem block })
+        if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem block)
             return;
 
         try
@@ -304,14 +497,20 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         if (block.IsStandaloneGroup)
             return;
-        var actions = new[] { "Réorganiser dans la page", "Enregistrer comme modèle", "Supprimer le bloc" };
+        var actions = new[] { "Réorganiser dans la page", "Copier", "Enregistrer comme modèle", "Supprimer le bloc" };
         var selected = await DisplayActionSheetAsync(
             block.IsStandaloneGroup ? "Champ autonome" : $"Bloc « {block.Name} »",
             "Annuler",
             null,
             actions);
 
-        if (selected == "Réorganiser dans la page")
+        if (selected == "Copier")
+        {
+            _clipboardBlock = new ClipboardBlockSnapshot(block.Name, block.Fields.Select(CaptureField).ToList());
+            _clipboardField = null;
+            IsCopyModeActive = true;
+        }
+        else if (selected == "Réorganiser dans la page")
         {
             var others = _viewModel.EditableDynamicBlocks
                 .Where(item => !item.IsStandaloneGroup && item.BlockDefinitionId != block.BlockDefinitionId)
@@ -345,8 +544,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 "Annuler",
                 null,
                 "Réorganiser dans la page",
+                "Copier",
                 "Supprimer le champ");
-            if (standaloneChoice == "Réorganiser dans la page")
+            if (standaloneChoice == "Copier")
+                ActivateFieldClipboard(field);
+            else if (standaloneChoice == "Réorganiser dans la page")
                 await MovePageItemAsync("Field", field.Id, field.Label);
             else if (standaloneChoice == "Supprimer le champ")
                 OnDeleteFieldClicked(sender, e);
@@ -359,9 +561,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             null,
             "Réorganiser dans ce bloc",
             "Déplacer vers un autre bloc",
+            "Copier",
             "Supprimer le champ");
 
-        if (selected == "Réorganiser dans ce bloc")
+        if (selected == "Copier")
+            ActivateFieldClipboard(field);
+        else if (selected == "Réorganiser dans ce bloc")
         {
             var others = sourceBlock.Fields.Where(item => item.Id != field.Id).ToList();
             var choices = others.Select(item => $"Avant : {item.Label}").Append("À la fin du bloc").ToArray();
@@ -459,7 +664,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void OnPaletteFieldDragStarting(object? sender, DragStartingEventArgs e)
     {
         if (!_viewModel.IsStructureEditing ||
-            sender is not BindableObject { BindingContext: FieldPaletteItem item })
+            GetDropTargetBindingContext(sender) is not FieldPaletteItem item)
         {
             e.Cancel = true;
             return;
@@ -474,7 +679,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void OnPageDragStarting(object? sender, DragStartingEventArgs e)
     {
         if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
-        if (sender is BindableObject { BindingContext: DynamicFormTemplatePage page })
+        if (GetDropTargetBindingContext(sender) is DynamicFormTemplatePage page)
         {
             e.Data.Text = $"UltimateManager|page|{page.Id}";
             e.Data.Properties["client-page-id"] = page.Id.ToString();
@@ -491,7 +696,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         ResetTailDropZoneVisual();
         var dragText = await e.Data.GetTextAsync();
         if (!_viewModel.IsStructureEditing ||
-            sender is not BindableObject { BindingContext: DynamicFormTemplatePage target })
+            GetDropTargetBindingContext(sender) is not DynamicFormTemplatePage target)
             return;
 
         try
@@ -822,8 +1027,22 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         try
         {
-            await _viewModel.SaveCurrentStructureAsTemplateAsync(name.Trim());
-            await DisplayAlertAsync("Modèle sauvegardé", "Il est maintenant disponible lors de la création d’un autre contact.", "OK");
+            var savedTemplate = await _viewModel.SaveCurrentStructureAsTemplateAsync(name.Trim());
+            var propagate = await DisplayAlertAsync(
+                "Modèle sauvegardé",
+                "Le modèle est disponible. Voulez-vous maintenant l’appliquer à plusieurs autres contacts ?",
+                "Choisir les contacts",
+                "Plus tard");
+            if (propagate)
+            {
+                var selectionPage = new TemplateClientSelectionPage(
+                    savedTemplate.Template,
+                    App.Services.GetRequiredService<Services.IClientService>(),
+                    App.Services.GetRequiredService<Services.IClientTemplateAssignmentService>(),
+                    App.Services.GetRequiredService<Services.IAutomaticBackupService>(),
+                    _viewModel.ClientId);
+                await Navigation.PushModalAsync(new NavigationPage(selectionPage));
+            }
         }
         catch (Exception exception)
         {
@@ -1087,7 +1306,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
         BeginReorderDrag("field");
-        if (sender is not BindableObject { BindingContext: DynamicRecordFieldItem field })
+        if (GetDropTargetBindingContext(sender) is not DynamicRecordFieldItem field)
         {
             EndReorderDrag();
             e.Cancel = true;
@@ -1138,7 +1357,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void OnStandaloneFieldDragStarting(object? sender, DragStartingEventArgs e)
     {
         if (!_viewModel.IsStructureEditing ||
-            sender is not BindableObject { BindingContext: DynamicRecordBlockItem { IsStandaloneGroup: true, Fields.Count: > 0 } item })
+            GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem { IsStandaloneGroup: true, Fields.Count: > 0 } item)
         {
             e.Cancel = true;
             return;
@@ -1230,6 +1449,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 desiredIndex--;
 
             desiredIndex = Math.Clamp(desiredIndex, 0, fields.Count - 1);
+            // Several adjacent moves implement one drag gesture: keep a single Undo entry.
+            using var structureChange = _viewModel.BeginStructureChange();
             while (from != desiredIndex)
             {
                 var direction = from < desiredIndex ? 1 : -1;
@@ -1291,8 +1512,32 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         return index >= 0 && index < parts.Length && Guid.TryParse(parts[index], out value);
     }
 
+    private void OnReorderSurfaceDragOver(object? sender, DragEventArgs e)
+    {
+        if (!IsReorderDragActive || !_viewModel.IsStructureEditing)
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            return;
+        }
+
+        UpdateDragAutoScroll(e);
+        // The scroll surface only keeps tracking the pointer; actual drops are
+        // handled exclusively by the explicit insertion zones and page/block tails.
+        e.AcceptedOperation = DataPackageOperation.Copy;
+    }
+
+    private void OnReorderSurfaceDragLeave(object? sender, DragEventArgs e) =>
+        UpdateDragAutoScroll(e);
+
+    private void OnReorderSurfaceDrop(object? sender, DropEventArgs e)
+    {
+        // Dropping on a card body or blank surface is intentionally a no-op.
+        EndReorderDrag();
+    }
+
     private void OnInsertionZoneDragOver(object? sender, DragEventArgs e)
     {
+        UpdateDragAutoScroll(e);
         if (!_viewModel.IsStructureEditing)
         {
             e.AcceptedOperation = DataPackageOperation.None;
@@ -1339,6 +1584,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnInsertionZoneDragLeave(object? sender, DragEventArgs e)
     {
+        UpdateDragAutoScroll(e);
         if (GetDropTargetElement(sender) is Border zone)
         {
             zone.StrokeThickness = 0;
@@ -1349,6 +1595,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnDropTargetDragOver(object? sender, DragEventArgs e)
     {
+        UpdateDragAutoScroll(e);
         if (!_viewModel.IsStructureEditing)
         {
             e.AcceptedOperation = DataPackageOperation.None;
@@ -1389,11 +1636,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         SetDropTargetVisual(sender, true, ResolveDropInsertAfter(sender, e));
     }
 
-    private void OnDropTargetDragLeave(object? sender, DragEventArgs e) =>
+    private void OnDropTargetDragLeave(object? sender, DragEventArgs e)
+    {
         SetDropTargetVisual(sender, false, false);
+        UpdateDragAutoScroll(e);
+    }
 
     private void OnTailDropTargetDragOver(object? sender, DragEventArgs e)
     {
+        UpdateDragAutoScroll(e);
         if (!_viewModel.IsStructureEditing)
         {
             e.AcceptedOperation = DataPackageOperation.None;
@@ -1415,8 +1666,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         SetTailDropZoneVisual(sender, true);
     }
 
-    private void OnTailDropTargetDragLeave(object? sender, DragEventArgs e) =>
+    private void OnTailDropTargetDragLeave(object? sender, DragEventArgs e)
+    {
         SetTailDropZoneVisual(sender, false);
+        UpdateDragAutoScroll(e);
+    }
 
     private void SetTailDropZoneVisual(object? sender, bool isTarget)
     {
@@ -1586,9 +1840,91 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private static object? GetDropTargetBindingContext(object? sender) =>
         sender switch
         {
+            GestureRecognizer { Parent: BindableObject parent } => parent.BindingContext,
             BindableObject bindable => bindable.BindingContext,
             _ => null
         };
+
+    private void UpdateDragAutoScroll(DragEventArgs e)
+    {
+        if (!IsReorderDragActive)
+        {
+            StopDragAutoScroll();
+            return;
+        }
+
+        var position = e.GetPosition(ClientEditScrollView);
+        if (position is null)
+        {
+            StopDragAutoScroll();
+            return;
+        }
+
+        const double edgeThreshold = 120;
+        var direction = position.Value.Y < edgeThreshold
+            ? -1
+            : position.Value.Y > ClientEditScrollView.Height - edgeThreshold
+                ? 1
+                : 0;
+
+        _dragAutoScrollDirection = direction;
+        if (direction == 0)
+        {
+            StopDragAutoScroll();
+            return;
+        }
+
+        if (_dragAutoScrollTimer is not null)
+            return;
+
+        _dragAutoScrollTimer = Dispatcher.CreateTimer();
+        _dragAutoScrollTimer.Interval = TimeSpan.FromMilliseconds(35);
+        _dragAutoScrollTimer.Tick += OnDragAutoScrollTick;
+        _dragAutoScrollTimer.Start();
+    }
+
+    private async void OnDragAutoScrollTick(object? sender, EventArgs e)
+    {
+        if (_dragAutoScrollDirection == 0 || !IsReorderDragActive ||
+            _isAutoScrolling || ClientEditScrollView.Height <= 0)
+        {
+            if (_dragAutoScrollDirection == 0 || !IsReorderDragActive)
+                StopDragAutoScroll();
+            return;
+        }
+
+        var maxScroll = Math.Max(0, ClientEditScrollView.ContentSize.Height - ClientEditScrollView.Height);
+        var targetY = Math.Clamp(
+            ClientEditScrollView.ScrollY + (_dragAutoScrollDirection * 20),
+            0,
+            maxScroll);
+        if (Math.Abs(targetY - ClientEditScrollView.ScrollY) < 0.5)
+        {
+            StopDragAutoScroll();
+            return;
+        }
+
+        _isAutoScrolling = true;
+        try
+        {
+            await ClientEditScrollView.ScrollToAsync(0, targetY, false);
+        }
+        finally
+        {
+            _isAutoScrolling = false;
+        }
+    }
+
+    private void StopDragAutoScroll()
+    {
+        _dragAutoScrollDirection = 0;
+        if (_dragAutoScrollTimer is null)
+            return;
+
+        _dragAutoScrollTimer.Stop();
+        _dragAutoScrollTimer.Tick -= OnDragAutoScrollTick;
+        _dragAutoScrollTimer = null;
+    }
 
     private void BeginReorderDrag(string? dragKind = null)
     {
@@ -1602,6 +1938,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void EndReorderDrag()
     {
+        StopDragAutoScroll();
         ResetDropTargetVisual();
         ResetTailDropZoneVisual();
         foreach (var item in _viewModel.EditableDynamicBlocks)
@@ -1723,6 +2060,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
+    private void OnUndoStructureClicked(object? sender, EventArgs e)
+    {
+        if (_viewModel.UndoStructure())
+            EndReorderDrag();
+    }
+
+    private void OnRedoStructureClicked(object? sender, EventArgs e)
+    {
+        if (_viewModel.RedoStructure())
+            EndReorderDrag();
+    }
+
     private async void OnSaveClicked(object? sender, EventArgs e)
     {
         var isNewClient = !_viewModel.IsEditing;
@@ -1772,6 +2121,27 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnCancelClicked(object? sender, EventArgs e)
     {
+        if (_viewModel.IsExistingStructureEditing)
+        {
+            if (!await DisplayAlertAsync(
+                    "Abandonner les changements de structure",
+                    "Les modifications de structure non validées seront abandonnées. Les données déjà enregistrées du contact seront conservées.",
+                    "Abandonner",
+                    "Continuer l’édition"))
+                return;
+
+            try
+            {
+                await _viewModel.CancelStructureEditingAsync();
+                await Shell.Current.GoToAsync("..");
+            }
+            catch (Exception exception)
+            {
+                await DisplayAlertAsync("Annulation impossible", exception.Message, "OK");
+            }
+            return;
+        }
+
         if (_viewModel.IsNewClient && !await DisplayAlertAsync(
                 "Abandonner la fiche",
                 "Cette nouvelle fiche n’a pas encore été créée. Les informations saisies seront perdues. Continuer ?",

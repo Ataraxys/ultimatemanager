@@ -179,6 +179,23 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
             await _viewModel.DeleteStandaloneFieldAsync(field);
     }
 
+    private async void OnSavePageAsTemplateClicked(object? sender, EventArgs e)
+    {
+        var currentPage = _viewModel.Pages.FirstOrDefault(page => page.Id == _viewModel.SelectedPageId);
+        if (currentPage is null) return;
+        var name = await DisplayPromptAsync("Enregistrer la page", "Nom du modèle de page", "Enregistrer", "Annuler", initialValue: currentPage.Title);
+        if (string.IsNullOrWhiteSpace(name)) return;
+        try
+        {
+            await _viewModel.SaveSelectedPageAsTemplateAsync(name.Trim());
+            await DisplayAlertAsync("Page enregistrée", "Le modèle de page est disponible dans vos modèles.", "OK");
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Enregistrement impossible", exception.Message, "OK");
+        }
+    }
+
     private async void OnSaveAsTemplateClicked(object? sender, EventArgs e)
     {
         var defaultName = string.IsNullOrWhiteSpace(_viewModel.TemplateName)
@@ -224,6 +241,31 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
     {
         _insertAsStandalone = true;
         if (sender is Button button) button.Text = "✓ Champ indépendant sélectionné";
+    }
+
+    private async void OnAddPageFromTemplateClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            var templates = await _viewModel.GetPageTemplatesAsync();
+            if (templates.Count == 0)
+            {
+                await DisplayAlertAsync("Aucun modèle", "Enregistrez d’abord une page comme modèle pour pouvoir la réutiliser.", "OK");
+                return;
+            }
+
+            var choices = templates.Select(template => template.Template.Name).ToArray();
+            var selected = await DisplayActionSheetAsync("Choisir un modèle de page", "Annuler", null, choices);
+            var index = Array.IndexOf(choices, selected);
+            if (index < 0) return;
+
+            await _viewModel.AddPageFromTemplateAsync(templates[index].Template.Id);
+            OnCloseAddSheetClicked(this, EventArgs.Empty);
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Ajout impossible", exception.Message, "OK");
+        }
     }
 
     private async void OnAddFieldTypeClicked(object? sender, EventArgs e)

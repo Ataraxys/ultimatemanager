@@ -35,12 +35,15 @@
         </Border>
         <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
          <Label Text="{Binding Name}" FontFamily="OpenSansSemibold" FontSize="16"/>
-         <Label Text="{Binding EntityType}" Style="{StaticResource MutedText}"/>
+         <Label Text="Modèle de fiche" Style="{StaticResource MutedText}">
+          <Label.Triggers><DataTrigger TargetType="Label" Binding="{Binding EntityType}" Value="ClientPage"><Setter Property="Text" Value="Modèle de page"/></DataTrigger></Label.Triggers>
+         </Label>
          <Label Text="Modèle intégré · Verrouillé" TextColor="{StaticResource Gray500}" FontSize="11" IsVisible="{Binding IsSystem}"/>
         </VerticalStackLayout>
         <Label Grid.Column="2" Text="›" FontSize="26" TextColor="{StaticResource Gray400}" VerticalOptions="Center" IsVisible="{Binding IsSystem, Converter={StaticResource InverseBooleanConverter}}"/>
         <Label Grid.Column="2" Text="🔒" FontSize="18" TextColor="{StaticResource Gray400}" VerticalOptions="Center" IsVisible="{Binding IsSystem}"/>
         <HorizontalStackLayout Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Spacing="8" HorizontalOptions="End">
+         <HorizontalStackLayout.Triggers><DataTrigger TargetType="HorizontalStackLayout" Binding="{Binding EntityType}" Value="ClientPage"><Setter Property="IsVisible" Value="False"/></DataTrigger></HorizontalStackLayout.Triggers>
          <Button Text="Choisir les contacts" Clicked="OnApplyToSelectedClicked" Style="{StaticResource QuietButton}" Padding="10,6"/>
          <Button Text="Tous les clients" Clicked="OnApplyToAllClicked" Style="{StaticResource QuietButton}" Padding="10,6"/>
         </HorizontalStackLayout>

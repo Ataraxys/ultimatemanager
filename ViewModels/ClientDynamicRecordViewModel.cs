@@ -29,6 +29,135 @@ public sealed class ClientDynamicRecordViewModel(
     private readonly Dictionary<Guid, string> _initialFieldValues = [];
     private readonly Dictionary<Guid, DynamicRecordBlockItem> _standaloneDisplayItems = [];
     private readonly Dictionary<(FieldType Type, string Label), string> _draftValuesByField = [];
+    private sealed record StructureSnapshot(
+        TemplateDefinition Template,
+        IReadOnlyDictionary<Guid, string> Values,
+        IReadOnlySet<Guid> UnlockedBlockIds,
+        Guid SelectedPageId);
+
+    private readonly Stack<StructureSnapshot> _undoHistory = [];
+    private readonly Stack<StructureSnapshot> _redoHistory = [];
+    private const int MaximumHistoryEntries = 50;
+    private int _structureChangeDepth;
+
+    private sealed class StructureChangeScope(Action onDispose) : IDisposable
+    {
+        private Action? _onDispose = onDispose;
+        public void Dispose() => Interlocked.Exchange(ref _onDispose, null)?.Invoke();
+    }
+
+    public IDisposable BeginStructureChange()
+    {
+        if (!_isDraft)
+            return new StructureChangeScope(static () => { });
+
+        if (_structureChangeDepth == 0)
+            PushStructureUndo();
+
+        _structureChangeDepth++;
+        return new StructureChangeScope(() =>
+        {
+            _structureChangeDepth = Math.Max(0, _structureChangeDepth - 1);
+        });
+    }
+
+    public event EventHandler? StructureHistoryChanged;
+
+    public bool CanUndoStructure => _isDraft && _undoHistory.Count > 0;
+    public bool CanRedoStructure => _isDraft && _redoHistory.Count > 0;
+
+    private void NotifyStructureHistoryChanged()
+    {
+        OnPropertyChanged(nameof(CanUndoStructure));
+        OnPropertyChanged(nameof(CanRedoStructure));
+        StructureHistoryChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private StructureSnapshot CreateStructureSnapshot() =>
+        new(CaptureDraftTemplate(TemplateName), CaptureDraftValues(),
+            Blocks.Where(block => block.IsUnlocked).Select(block => block.BlockDefinitionId).ToHashSet(),
+            SelectedPageId);
+
+    private void PushStructureUndo()
+    {
+        if (!_isDraft || _structureChangeDepth > 0) return;
+        _undoHistory.Push(CreateStructureSnapshot());
+        while (_undoHistory.Count > MaximumHistoryEntries)
+        {
+            var retained = _undoHistory.Take(MaximumHistoryEntries).Reverse().ToArray();
+            _undoHistory.Clear();
+            foreach (var snapshot in retained) _undoHistory.Push(snapshot);
+        }
+        _redoHistory.Clear();
+        NotifyStructureHistoryChanged();
+    }
+
+    public bool UndoStructure()
+    {
+        if (!CanUndoStructure) return false;
+        _redoHistory.Push(CreateStructureSnapshot());
+        RestoreStructureSnapshot(_undoHistory.Pop());
+        NotifyStructureHistoryChanged();
+        return true;
+    }
+
+    public bool RedoStructure()
+    {
+        if (!CanRedoStructure) return false;
+        _undoHistory.Push(CreateStructureSnapshot());
+        RestoreStructureSnapshot(_redoHistory.Pop());
+        NotifyStructureHistoryChanged();
+        return true;
+    }
+
+    private void RestoreStructureSnapshot(StructureSnapshot snapshot)
+    {
+        var template = snapshot.Template;
+        TemplateName = template.Template.Name;
+        _templateId = template.Template.Id;
+        _pages = template.Pages.ToList();
+        Blocks.Clear();
+        StandaloneFields.Clear();
+        _standaloneDisplayItems.Clear();
+
+        foreach (var block in template.Blocks.OrderBy(item => item.Block.DisplayOrder))
+        {
+            var fields = block.Fields.OrderBy(field => field.DisplayOrder).Select(definition =>
+            {
+                var item = new DynamicRecordFieldItem(definition, null, _serializer)
+                {
+                    MeetingsContactId = _externalEntityId
+                };
+                item.RestoreSerializedValue(snapshot.Values.GetValueOrDefault(definition.Id));
+                item.IsEditing = false;
+                return item;
+            }).ToList();
+            Blocks.Add(new DynamicRecordBlockItem(block.Block.Id, block.Block.Name, fields)
+            {
+                IsUnlocked = snapshot.UnlockedBlockIds.Contains(block.Block.Id)
+            });
+        }
+
+        foreach (var definition in template.StandaloneFields.OrderBy(field => field.DisplayOrder))
+        {
+            var item = new DynamicRecordFieldItem(definition, null, _serializer)
+            {
+                MeetingsContactId = _externalEntityId
+            };
+            item.RestoreSerializedValue(snapshot.Values.GetValueOrDefault(definition.Id));
+            item.IsEditing = false;
+            StandaloneFields.Add(item);
+        }
+
+        SelectedPageId = _pages.Any(page => page.Id == snapshot.SelectedPageId)
+            ? snapshot.SelectedPageId
+            : _pages.FirstOrDefault()?.Id ?? Guid.Empty;
+        OnPropertyChanged(nameof(TemplateName));
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(SelectedPageId));
+        OnPropertyChanged(nameof(DisplayBlocks));
+        _ = RefreshMeetingsAsync();
+    }
 
     public ObservableCollection<DynamicRecordBlockItem> Blocks { get; } = [];
 
@@ -64,13 +193,23 @@ public sealed class ClientDynamicRecordViewModel(
                 }
             }
 
-            foreach (var block in Blocks)
+            // Only show definitions that are not assigned to any page as a fallback.
+            // Items assigned to another page must not leak into the selected page.
+            var placedBlockIds = _pages.SelectMany(item => item.Items)
+                .Where(item => string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) && item.BlockId.HasValue)
+                .Select(item => item.BlockId!.Value)
+                .ToHashSet();
+            foreach (var block in Blocks.Where(item => !placedBlockIds.Contains(item.BlockDefinitionId)))
             {
                 if (!orderedItems.Contains(block))
                     orderedItems.Add(block);
             }
 
-            foreach (var standaloneField in StandaloneFields)
+            var placedStandaloneFieldIds = _pages.SelectMany(item => item.Items)
+                .Where(item => string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) && item.FieldId.HasValue)
+                .Select(item => item.FieldId!.Value)
+                .ToHashSet();
+            foreach (var standaloneField in StandaloneFields.Where(item => !placedStandaloneFieldIds.Contains(item.Id)))
             {
                 var displayItem = GetStandaloneDisplayItem(standaloneField);
                 if (!orderedItems.Contains(displayItem))
@@ -93,9 +232,10 @@ public sealed class ClientDynamicRecordViewModel(
         return item;
     }
 
-    public void SetPages(IReadOnlyList<DynamicFormTemplatePage> pages, Guid selectedPageId)
+    public void SetPages(IReadOnlyList<DynamicFormTemplatePage> pages, Guid selectedPageId, bool recordHistory = true)
     {
         ArgumentNullException.ThrowIfNull(pages);
+        if (recordHistory && _isDraft && !_pages.SequenceEqual(pages)) PushStructureUndo();
         _pages = pages.OrderBy(page => page.DisplayOrder).ToList();
         SelectedPageId = _pages.Any(page => page.Id == selectedPageId)
             ? selectedPageId
@@ -301,6 +441,27 @@ public sealed class ClientDynamicRecordViewModel(
         }
     }
 
+
+    /// <summary>
+    /// Starts an in-memory structure-editing session for an existing contact.
+    /// Unlike a new-contact draft, this keeps the real record and external entity IDs
+    /// so meeting fields remain bound to the same contact while persistence is paused.
+    /// </summary>
+    public async Task LoadStructureDraftAsync(
+        EntityRecordModel record,
+        TemplateDefinition template,
+        CancellationToken cancellationToken = default)
+    {
+        await LoadAsync(record, template, cancellationToken);
+        _isDraft = true;
+        _undoHistory.Clear();
+        _redoHistory.Clear();
+        NotifyStructureHistoryChanged();
+        foreach (var field in AllFields)
+            field.IsEditing = false;
+        OnPropertyChanged(nameof(IsDraft));
+    }
+
     public async Task LoadDraftAsync(TemplateDefinition template, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(template);
@@ -309,6 +470,9 @@ public sealed class ClientDynamicRecordViewModel(
         OnPropertyChanged(nameof(IsBusy));
         try
         {
+            _undoHistory.Clear();
+            _redoHistory.Clear();
+            NotifyStructureHistoryChanged();
             if (_isDraft)
             {
                 var currentFields = AllFields.ToList();
@@ -536,7 +700,10 @@ public sealed class ClientDynamicRecordViewModel(
             return false;
         }
 
-        if (_isDraft)
+        // A structure-editing session for an existing contact is an in-memory draft,
+        // but its record ID remains valid: field values may still auto-save without
+        // committing the pending template structure. Only new-contact drafts have no record.
+        if (_isDraft && _recordId == Guid.Empty)
         {
             return true;
         }
@@ -648,10 +815,8 @@ public sealed class ClientDynamicRecordViewModel(
     {
         if (SelectedPageId == Guid.Empty)
             throw new InvalidOperationException("Le modèle ne contient aucune page.");
-        if (string.IsNullOrWhiteSpace(label))
-            throw new ArgumentException("Le nom du champ est obligatoire.", nameof(label));
-
-        var fieldName = label.Trim();
+        var fieldName = label?.Trim() ?? string.Empty;
+        PushStructureUndo();
         FieldDefinition definition;
         if (_isDraft)
         {
@@ -710,6 +875,7 @@ public sealed class ClientDynamicRecordViewModel(
     {
         if (_isDraft)
         {
+            PushStructureUndo();
             StandaloneFields.Remove(field);
             _standaloneDisplayItems.Remove(field.Id);
             _pages = _pages.Select(page => page with
@@ -737,6 +903,7 @@ public sealed class ClientDynamicRecordViewModel(
     {
         if (_isDraft)
         {
+            PushStructureUndo();
             var definition = new FieldDefinition
             {
                 Id = Guid.NewGuid(),
@@ -781,6 +948,7 @@ public sealed class ClientDynamicRecordViewModel(
     {
         if (_isDraft)
         {
+            PushStructureUndo();
             var draftBlock = new BlockDefinition
             {
                 Id = Guid.NewGuid(),
@@ -834,10 +1002,14 @@ public sealed class ClientDynamicRecordViewModel(
         if (options.Count < 2)
             throw new InvalidOperationException("Une liste déroulante doit contenir au moins deux options.");
 
+        if (_isDraft && !string.Equals(field.Definition.OptionsJson, JsonSerializer.Serialize(options), StringComparison.Ordinal))
+            PushStructureUndo();
         field.SetOptions(options);
         if (!_isDraft)
+        {
             await _formService.UpdateFieldAsync(field.Definition, cancellationToken);
-        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+            await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+        }
     }
 
     public async Task<DynamicRecordBlockItem> AddBlockFromTemplateAsync(
@@ -846,6 +1018,7 @@ public sealed class ClientDynamicRecordViewModel(
     {
         if (_isDraft)
         {
+            PushStructureUndo();
             var source = await _formService.GetBlockTemplateAsync(blockTemplateId, cancellationToken)
                 ?? throw new InvalidOperationException("Le modèle de bloc sélectionné est introuvable.");
             var block = new BlockDefinition
@@ -910,6 +1083,7 @@ public sealed class ClientDynamicRecordViewModel(
     {
         if (_isDraft)
         {
+            PushStructureUndo();
             MoveLocalItem(Blocks, block, offset);
             return;
         }
@@ -931,6 +1105,7 @@ public sealed class ClientDynamicRecordViewModel(
     {
         if (_isDraft)
         {
+            PushStructureUndo();
             Blocks.Remove(block);
             return;
         }
@@ -947,6 +1122,7 @@ public sealed class ClientDynamicRecordViewModel(
     {
         if (_isDraft)
         {
+            PushStructureUndo();
             block.Fields.Remove(field);
             return;
         }
@@ -964,6 +1140,7 @@ public sealed class ClientDynamicRecordViewModel(
     {
         if (_isDraft)
         {
+            PushStructureUndo();
             MoveLocalItem(block.Fields, field, offset);
             return;
         }
@@ -994,6 +1171,8 @@ public sealed class ClientDynamicRecordViewModel(
             !sourceBlock.Fields.Contains(field))
             return;
 
+        if (_isDraft)
+            PushStructureUndo();
         if (!_isDraft)
             await _formService.MoveFieldToBlockAsync(
                 sourceBlock.BlockDefinitionId,
@@ -1015,40 +1194,59 @@ public sealed class ClientDynamicRecordViewModel(
             await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
+    public async Task CancelStructureDraftAsync(CancellationToken cancellationToken = default)
+    {
+        if (!_isDraft || _recordId == Guid.Empty)
+            return;
+
+        var record = await _formService.GetRecordAsync(_recordId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche d’origine est introuvable. Les modifications structurelles restent en mémoire et n’ont pas été abandonnées.");
+        await LoadAsync(record, cancellationToken);
+        _undoHistory.Clear();
+        _redoHistory.Clear();
+        NotifyStructureHistoryChanged();
+        OnPropertyChanged(nameof(IsDraft));
+    }
+
     public async Task SaveTemplateChangesAsync(CancellationToken cancellationToken = default)
     {
-        if (_isDraft)
-        {
+        if (!_isDraft)
             return;
-        }
 
-        var template = await _formService.GetTemplateAsync(_templateId, cancellationToken)
-            ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
+        var blocks = Blocks.Select((block, blockOrder) =>
+            new DynamicFormTemplateBlock(
+                block.BlockDefinitionId,
+                block.Name.Trim(),
+                blockOrder,
+                block.Fields.Select((field, fieldOrder) =>
+                    new DynamicFormTemplateField(
+                        field.Id,
+                        field.Label.Trim(),
+                        field.FieldType,
+                        fieldOrder,
+                        field.Definition.OptionsJson)).ToArray()))
+            .ToArray();
+        var standaloneFields = StandaloneFields.Select((field, index) =>
+            new DynamicFormTemplateField(
+                field.Id,
+                field.Label.Trim(),
+                field.FieldType,
+                index,
+                field.Definition.OptionsJson))
+            .ToArray();
 
-        foreach (var blockItem in Blocks)
-        {
-            var block = template.Blocks.FirstOrDefault(item => item.Block.Id == blockItem.BlockDefinitionId)?.Block;
-            if (block is null)
-            {
-                continue;
-            }
+        await _formService.ReplaceStructureAsync(
+            _templateId, blocks, standaloneFields, _pages, cancellationToken);
 
-            block.Name = blockItem.Name.Trim();
-            await _formService.UpdateBlockAsync(block, cancellationToken);
-            var currentFields = template.Blocks.First(item => item.Block.Id == block.Id).Fields;
-            foreach (var fieldItem in blockItem.Fields)
-            {
-                var field = currentFields.FirstOrDefault(item => item.Id == fieldItem.Id);
-                if (field is null)
-                {
-                    continue;
-                }
-
-                // Seul le label change : identité, type, ordre et valeurs restent ceux de la base.
-                field.Label = fieldItem.Label.Trim();
-                await _formService.UpdateFieldAsync(field, cancellationToken);
-            }
-        }
+        _isDraft = false;
+        _undoHistory.Clear();
+        _redoHistory.Clear();
+        NotifyStructureHistoryChanged();
+        OnPropertyChanged(nameof(IsDraft));
+        foreach (var field in AllFields)
+            field.IsEditing = false;
+        await RefreshMeetingsAsync(cancellationToken);
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
     private static void MoveLocalItem<T>(ObservableCollection<T> items, T item, int offset)

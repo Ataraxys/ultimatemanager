@@ -74,7 +74,8 @@
     </ContentPage.Resources>
 
     <ContentPage.ToolbarItems>
-        <ToolbarItem Text="Enregistrer comme modèle" Clicked="OnSaveAsTemplateClicked" IsEnabled="{Binding CanSaveAsTemplate}" />
+        <ToolbarItem Text="Enregistrer la page" Clicked="OnSavePageAsTemplateClicked" />
+        <ToolbarItem Text="Enregistrer la fiche" Clicked="OnSaveAsTemplateClicked" IsEnabled="{Binding CanSaveAsTemplate}" />
     </ContentPage.ToolbarItems>
 
     <Grid>
@@ -163,6 +164,7 @@
                 <ScrollView><VerticalStackLayout Spacing="12">
                     <Grid ColumnDefinitions="*,Auto"><Label Text="Ajouter à cet endroit" FontSize="19" FontFamily="OpenSansSemibold" VerticalOptions="Center" /><Button Grid.Column="1" Text="✕" Clicked="OnCloseAddSheetClicked" Padding="8,4" BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" /></Grid>
                     <Button Text="＋ Créer un bloc" Clicked="OnAddBlockFromSheetClicked" HorizontalOptions="Fill" />
+                    <Button Text="▤ Ajouter une page depuis un modèle" Clicked="OnAddPageFromTemplateClicked" HorizontalOptions="Fill" BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}" />
                         <Button Text="Depuis un bloc enregistré" Clicked="OnAddBlockFromTemplateSheetClicked" HorizontalOptions="Fill" BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}" />
                     <Label Text="Ajouter un champ" FontSize="13" FontFamily="OpenSansSemibold" TextColor="{StaticResource Gray500}" />
                     <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="8">

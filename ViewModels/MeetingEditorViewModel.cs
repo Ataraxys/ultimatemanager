@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Text.Json;
+using UltimateManager.Models.DynamicForms;
 using CommunityToolkit.Mvvm.ComponentModel;
 using UltimateManager.Models;
 using UltimateManager.Services;
@@ -6,21 +8,50 @@ using UltimateManager.Services;
 namespace UltimateManager.ViewModels;
 
 public sealed record MeetingReminderOption(int Minutes, string Label);
+public sealed record MeetingAddressOption(string Label, AddressValue Address, bool IsCustom = false);
 
 public partial class MeetingEditorViewModel(
     IMeetingService meetingService,
     IClientService clientService,
     IAutomaticBackupService backupService,
-    IMeetingReminderService reminderService) : ObservableObject
+    IMeetingReminderService reminderService,
+    IDynamicFormQueryService dynamicFormQueryService,
+    IMapProvider mapProvider) : ObservableObject
 {
     private readonly IMeetingService _meetingService = meetingService;
     private readonly IClientService _clientService = clientService;
     private readonly IAutomaticBackupService _backupService = backupService;
     private readonly IMeetingReminderService _reminderService = reminderService;
+    private readonly IDynamicFormQueryService _dynamicFormQueryService = dynamicFormQueryService;
+    private readonly IMapProvider _mapProvider = mapProvider;
+    private bool _isLoading;
     private Guid _meetingId;
     private DateTime _createdAt;
 
     public ObservableCollection<Client> Contacts { get; } = [];
+    public ObservableCollection<MeetingAddressOption> AddressOptions { get; } = [];
+    public bool HasContactAddresses => AddressOptions.Any(option => !option.IsCustom);
+    [ObservableProperty] private MeetingAddressOption? selectedAddressOption;
+    partial void OnSelectedAddressOptionChanged(MeetingAddressOption? value)
+    {
+        if (value is null)
+            return;
+
+        if (value.IsCustom)
+        {
+            MeetingAddress = null;
+            Location = string.Empty;
+            Latitude = string.Empty;
+            Longitude = string.Empty;
+            return;
+        }
+
+        // Reuse the selected AddressValue and expose its GPS point in the editor.
+        MeetingAddress = value.Address;
+        Location = value.Address.Address;
+        Latitude = value.Address.Location?.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+        Longitude = value.Address.Location?.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+    }
     public IReadOnlyList<string> StatusOptions { get; } = ["Prévu", "Terminé", "Annulé"];
     public IReadOnlyList<MeetingReminderOption> ReminderOptions { get; } =
     [
@@ -40,6 +71,19 @@ public partial class MeetingEditorViewModel(
     [ObservableProperty] private bool isReminderEnabled;
     [ObservableProperty] private MeetingReminderOption? selectedReminderOption;
     [ObservableProperty] private string location = string.Empty;
+    [ObservableProperty] private AddressValue? meetingAddress;
+    [ObservableProperty] private string latitude = string.Empty;
+    [ObservableProperty] private string longitude = string.Empty;
+    partial void OnLocationChanged(string value)
+    {
+        if (MeetingAddress is not null &&
+            !string.Equals(MeetingAddress.Address, value, StringComparison.Ordinal))
+        {
+            // Update the selected value object in place; changing its label must not
+            // discard the GPS point attached to that address.
+            MeetingAddress.Address = value.Trim();
+        }
+    }
     [ObservableProperty] private string notes = string.Empty;
     [ObservableProperty] private Client? selectedContact;
     public bool HasSelectedContact => SelectedContact is not null;
@@ -49,7 +93,15 @@ public partial class MeetingEditorViewModel(
             ReminderMinutesBefore = value.Minutes;
     }
     public int ReminderMinutesBefore { get; private set; } = 15;
-    partial void OnSelectedContactChanged(Client? value) => OnPropertyChanged(nameof(HasSelectedContact));
+    partial void OnSelectedContactChanged(Client? value)
+    {
+        OnPropertyChanged(nameof(HasSelectedContact));
+        if (!_isLoading)
+            _ = LoadContactAddressesAsync(
+                value,
+                prefillLocation: value is not null,
+                preserveCurrentLocation: value is null && !string.IsNullOrWhiteSpace(Location));
+    }
     [ObservableProperty] private string statusLabel = "Prévu";
 
     public MeetingStatus Status
@@ -74,6 +126,7 @@ public partial class MeetingEditorViewModel(
     public async Task LoadAsync(Guid? meetingId = null, Guid? contactId = null, CancellationToken cancellationToken = default)
     {
         IsBusy = true;
+        _isLoading = true;
         ErrorMessage = string.Empty;
         try
         {
@@ -115,7 +168,10 @@ public partial class MeetingEditorViewModel(
             ReminderMinutesBefore = meeting.ReminderMinutesBefore;
             SelectedReminderOption = ReminderOptions.FirstOrDefault(option => option.Minutes == ReminderMinutesBefore)
                 ?? ReminderOptions.First(option => option.Minutes == 15);
-            Location = meeting.Location;
+            MeetingAddress = meeting.MeetingAddress ?? (string.IsNullOrWhiteSpace(meeting.Location) ? null : new AddressValue { Address = meeting.Location });
+            Location = MeetingAddress?.Address ?? meeting.Location;
+            Latitude = MeetingAddress?.Location?.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+            Longitude = MeetingAddress?.Location?.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
             Notes = meeting.Notes;
             Status = meeting.Status;
             SelectedContact = meeting.ContactId is Guid selectedId
@@ -124,8 +180,125 @@ public partial class MeetingEditorViewModel(
         }
         finally
         {
+            _isLoading = false;
             IsBusy = false;
         }
+
+        await LoadContactAddressesAsync(SelectedContact,
+            prefillLocation: !IsExistingMeeting || string.IsNullOrWhiteSpace(Location),
+            preserveCurrentLocation: IsExistingMeeting && !string.IsNullOrWhiteSpace(Location));
+    }
+
+    private async Task LoadContactAddressesAsync(
+        Client? contact,
+        bool prefillLocation,
+        bool preserveCurrentLocation = false)
+    {
+        var currentLocation = Location;
+        var currentAddress = MeetingAddress;
+        AddressOptions.Clear();
+        if (contact is not null)
+        {
+            try
+            {
+                var record = await _dynamicFormQueryService.GetRecordForExternalEntityAsync(contact.Id);
+                if (record is not null)
+                {
+                    var template = await _dynamicFormQueryService.GetTemplateAsync(record.Record.TemplateId);
+                    if (template is not null)
+                    {
+                        var definitions = template.Blocks.SelectMany(block => block.Fields)
+                            .Concat(template.StandaloneFields)
+                            .Where(field => string.Equals(field.FieldType.ToString(), "Address", StringComparison.Ordinal))
+                            .ToDictionary(field => field.Id);
+
+                        var values = record.Blocks.SelectMany(block => block.Values)
+                            .Concat(record.StandaloneFields.Where(field => field.Value is not null).Select(field => field.Value!));
+                        foreach (var value in values)
+                        {
+                            if (!definitions.TryGetValue(value.FieldDefinitionId, out var definition))
+                                continue;
+                            var address = ReadAddress(value.ValueJson);
+                            if (!string.IsNullOrWhiteSpace(address.Address))
+                                AddAddressOption($"{definition.Label} — {address.Address}", address);
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                // A missing dynamic record must not prevent appointment creation.
+            }
+
+            // The dynamic Address field is the canonical contact address. Use the
+            // legacy Clients.Address column only for contacts that have no dynamic
+            // Address value, so the picker does not show two competing address models.
+            if (!AddressOptions.Any(option => !option.IsCustom) &&
+                !string.IsNullOrWhiteSpace(contact.Address))
+            {
+                AddAddressOption(
+                    $"Adresse principale — {contact.Address.Trim()}",
+                    new AddressValue { Address = contact.Address.Trim() });
+            }
+        }
+
+        AddressOptions.Add(new MeetingAddressOption("Saisir une autre adresse…", new AddressValue(), true));
+        OnPropertyChanged(nameof(HasContactAddresses));
+        var existing = preserveCurrentLocation
+            ? AddressOptions.FirstOrDefault(option => !option.IsCustom &&
+                string.Equals(option.Address.Address, Location.Trim(), StringComparison.OrdinalIgnoreCase))
+            : null;
+        if (existing is not null)
+            SelectedAddressOption = existing;
+        else if (prefillLocation && AddressOptions.FirstOrDefault(option => !option.IsCustom) is { } first)
+            SelectedAddressOption = first;
+        else
+            SelectedAddressOption = AddressOptions.LastOrDefault();
+        if (preserveCurrentLocation)
+        {
+            // Loading contact address choices must never replace the appointment's
+            // persisted GPS point with a text-only copy of the contact address.
+            Location = currentLocation.Trim();
+            MeetingAddress = currentAddress;
+        }
+    }
+
+    private void AddAddressOption(string label, AddressValue address)
+    {
+        if (AddressOptions.Any(option => string.Equals(option.Address.Address, address.Address, StringComparison.OrdinalIgnoreCase)))
+            return;
+        AddressOptions.Add(new MeetingAddressOption(label, address));
+    }
+
+    private static AddressValue ReadAddress(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return new AddressValue();
+        try
+        {
+            var value = JsonSerializer.Deserialize<AddressValue>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            return value ?? new AddressValue();
+        }
+        catch (JsonException)
+        {
+            return new AddressValue { Address = json.Trim() };
+        }
+    }
+
+    public async Task PickAddressOnMapAsync(CancellationToken cancellationToken = default)
+    {
+        var initial = MeetingAddress?.Location is { } point
+            ? new LocationResult(point.Latitude, point.Longitude, Location)
+            : null;
+        var result = await _mapProvider.PickAsync(initial, cancellationToken);
+        if (result is null) return;
+        Location = result.Address;
+        MeetingAddress = new AddressValue
+        {
+            Address = result.Address,
+            Location = new GeoPointValue { Latitude = result.Latitude, Longitude = result.Longitude }
+        };
+        Latitude = result.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Longitude = result.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
     public Task<IReadOnlyList<Meeting>> GetConflictsAsync(CancellationToken cancellationToken = default)
@@ -172,6 +345,16 @@ public partial class MeetingEditorViewModel(
                 ReminderEnabled = IsReminderEnabled,
                 ReminderMinutesBefore = ReminderMinutesBefore,
                 Location = Location,
+                MeetingAddress = MeetingAddress is null && !string.IsNullOrWhiteSpace(Location)
+                    ? new AddressValue { Address = Location.Trim() }
+                    : MeetingAddress is null ? null : new AddressValue
+                    {
+                        Address = Location.Trim(),
+                        Location = double.TryParse(Latitude, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var lat) &&
+                                   double.TryParse(Longitude, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var lon)
+                            ? new GeoPointValue { Latitude = lat, Longitude = lon }
+                            : MeetingAddress.Location
+                    },
                 Notes = Notes,
                 ContactId = SelectedContact?.Id,
                 Status = Status

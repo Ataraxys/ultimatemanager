@@ -106,7 +106,9 @@ var tests = new (string Name, Func<Task> Test)[]
     ("92_CONTACT_TEMPLATE_AND_PROVISIONING_REJECT_NON_CLIENT_RECORD", TestContactTemplateRepairRejectsNonClientRecordAsync),
     ("93_DYNAMIC_RECORDS_ARE_SCOPED_BY_ENTITY_TYPE", TestDynamicRecordsAreScopedByEntityTypeAsync),
     ("94_DYNAMIC_RECORDS_REJECT_TEMPLATE_ENTITY_TYPE_MISMATCH", TestDynamicRecordsRejectTemplateEntityTypeMismatchAsync),
-    ("95_STANDALONE_FIELDS_PERSIST_CLONE_AND_DELETE", TestStandaloneFieldsPersistCloneAndDeleteAsync)
+    ("95_STANDALONE_FIELDS_PERSIST_CLONE_AND_DELETE", TestStandaloneFieldsPersistCloneAndDeleteAsync),
+    ("96_STRUCTURE_UNDO_REDO_RESTORES_BLOCKS_FIELDS_AND_VALUES", TestStructureUndoRedoRestoresBlocksFieldsAndValuesAsync),
+    ("97_STRUCTURE_BATCH_IS_ONE_UNDO_STEP", TestStructureBatchIsOneUndoStepAsync)
 };
 
 var failed = 0;
@@ -609,7 +611,7 @@ static async Task TestDynamicFormsMigrationAdoptsLegacySchemaAsync()
             "La migration doit conserver et convertir le propriétaire legacy du template.");
         Assert(recordColumns.Any(column => column.Name == "ExternalEntityId"),
             "La migration doit ajouter ExternalEntityId aux anciens EntityRecords.");
-        Assert(migrationCount == 7, "Les sept migrations globales doivent être journalisées une seule fois.");
+        Assert(migrationCount == 8, "Les huit migrations globales doivent être journalisées une seule fois.");
         Assert(template[0].PageLayoutJson.Contains("Général", StringComparison.Ordinal),
             "La migration doit créer une page par défaut pour chaque template historique.");
     });
@@ -918,7 +920,7 @@ static async Task TestWorkspaceContextReusesExistingSchemaAsync()
         var columns = await coordinator.ReadAsync(connection => connection.GetTableInfoAsync("Workspaces"));
         var migrationVersion = await coordinator.ReadAsync(connection =>
             connection.ExecuteScalarAsync<int>("SELECT MAX(Version) FROM SchemaMigrations"));
-        Assert(columns.Any(column => column.Name == "DefaultTemplateId") && migrationVersion == 7,
+        Assert(columns.Any(column => column.Name == "DefaultTemplateId") && migrationVersion == 8,
             "La colonne DefaultTemplateId doit être ajoutée par la migration Workspace versionnée.");
     }
     finally
@@ -1259,8 +1261,8 @@ static async Task TestClientInitializationIdempotentAsync()
         var systemFields = raw.ExecuteScalar<int>(
             "SELECT COUNT(*) FROM FieldDefinitions WHERE BlockDefinitionId IN " +
             "(SELECT Id FROM BlockDefinitions WHERE TemplateId IN (SELECT Id FROM EntityTemplates WHERE IsSystem = 1))");
-        Assert(version == 7 && name == "Initial contact schema compatibility",
-            "Les sept migrations globales doivent être enregistrées une seule fois.");
+        Assert(version == 8 && name == "Initial contact schema compatibility",
+            "Les huit migrations globales doivent être enregistrées une seule fois.");
         Assert(systemTemplates == 1 && systemBlocks == 3 && systemFields == 5,
             "Le bootstrapper doit créer une seule fiche système avec ses blocs et champs initiaux.");
     });
@@ -1833,6 +1835,100 @@ static async Task TestClientEditSaveCreatesDraftOnceAsync()
     Assert(formService.LastLoadedTemplateId == actualTemplateId,
         $"Le ViewModel a rechargé {formService.LastLoadedTemplateId} au lieu du template persisté {actualTemplateId}.");
     Assert(viewModel.IsEditing, "Le ViewModel doit passer en mode édition après la création.");
+}
+
+static async Task TestStructureUndoRedoRestoresBlocksFieldsAndValuesAsync()
+{
+    var service = new DynamicFormServiceStub();
+    var viewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+        service, new DynamicFieldValueSerializer(), new MapProviderStub(), new AutomaticBackupStub());
+    await viewModel.LoadDraftAsync(CreateDraftTemplate("Historique", ("Nom", FieldType.ShortText)));
+
+    var originalBlockCount = viewModel.Blocks.Count;
+    var addedBlock = await viewModel.AddBlockAsync("Bloc ajouté");
+    Assert(viewModel.CanUndoStructure, "L'ajout d'un bloc doit activer Annuler.");
+    Assert(viewModel.UndoStructure(), "L'ajout du bloc doit pouvoir être annulé.");
+    Assert(viewModel.Blocks.Count == originalBlockCount, "Annuler l'ajout doit retirer le bloc.");
+    Assert(viewModel.RedoStructure(), "L'ajout du bloc doit pouvoir être rétabli.");
+    Assert(viewModel.Blocks.Any(block => block.BlockDefinitionId == addedBlock.BlockDefinitionId),
+        "Rétablir doit restaurer le bloc avec son identifiant stable.");
+
+    var currentBlock = viewModel.Blocks.Single(block => block.BlockDefinitionId == addedBlock.BlockDefinitionId);
+    await viewModel.AddFieldAsync(currentBlock, FieldType.LongText, "Notes");
+    var addedFieldId = currentBlock.Fields.Single().Id;
+    currentBlock.Fields.Single().Value = "Valeur à préserver";
+    Assert(viewModel.UndoStructure(), "L'ajout du champ doit pouvoir être annulé.");
+    Assert(viewModel.Blocks.Single(block => block.BlockDefinitionId == addedBlock.BlockDefinitionId).Fields.Count == 0,
+        "Annuler l'ajout du champ doit le retirer sans supprimer le bloc.");
+    Assert(viewModel.RedoStructure(), "L'ajout du champ doit pouvoir être rétabli.");
+    var restoredField = viewModel.Blocks.Single(block => block.BlockDefinitionId == addedBlock.BlockDefinitionId)
+        .Fields.Single(field => field.Id == addedFieldId);
+    Assert(restoredField.Value == "Valeur à préserver",
+        "Le redo doit restaurer la valeur saisie avant l'annulation.");
+
+    await viewModel.AddStandaloneFieldAsync(FieldType.Email, "E-mail secondaire");
+    var standaloneId = viewModel.StandaloneFields.Single(field => field.Label == "E-mail secondaire").Id;
+    Assert(viewModel.UndoStructure(), "L'ajout d'un champ autonome doit pouvoir être annulé.");
+    Assert(viewModel.StandaloneFields.All(field => field.Id != standaloneId),
+        "Annuler doit retirer le champ autonome.");
+    Assert(viewModel.RedoStructure(), "L'ajout du champ autonome doit pouvoir être rétabli.");
+    Assert(viewModel.StandaloneFields.Any(field => field.Id == standaloneId),
+        "Redo doit restaurer le champ autonome avec son identifiant.");
+
+    // A page-layout move must be one undoable structural change and retain stable IDs.
+    var originalPages = viewModel.Pages.ToList();
+    var sourcePage = originalPages.First();
+    var movedBlockId = viewModel.Blocks.First().BlockDefinitionId;
+    var movedBlockItem = sourcePage.Items.Single(item => item.BlockId == movedBlockId);
+    var targetPage = new DynamicFormTemplatePage(Guid.NewGuid(), "Page cible", originalPages.Count, []);
+    var movedPages = originalPages
+        .Select(page => page.Id == sourcePage.Id
+            ? page with { Items = page.Items.Where(item => item.BlockId != movedBlockId)
+                .Select((item, index) => item with { DisplayOrder = index }).ToArray() }
+            : page)
+        .Append(targetPage with { Items = [movedBlockItem with { DisplayOrder = 0 }] })
+        .Select((page, index) => page with { DisplayOrder = index })
+        .ToArray();
+
+    viewModel.SetPages(movedPages, targetPage.Id);
+    Assert(viewModel.Pages.Single(page => page.Id == targetPage.Id).Items.Any(item => item.BlockId == movedBlockId),
+        "Le déplacement doit placer le bloc sur la page cible.");
+    Assert(viewModel.UndoStructure(), "Le déplacement de page doit pouvoir être annulé.");
+    Assert(viewModel.Pages.All(page => page.Id != targetPage.Id),
+        "Undo doit retirer la page cible créée avec le déplacement.");
+    Assert(viewModel.Pages.Single(page => page.Id == sourcePage.Id).Items.Any(item => item.BlockId == movedBlockId),
+        "Undo doit replacer le bloc sur sa page d'origine.");
+    Assert(viewModel.RedoStructure(), "Le déplacement de page doit pouvoir être rétabli.");
+    Assert(viewModel.Pages.Single(page => page.Id == targetPage.Id).Items.Any(item => item.BlockId == movedBlockId),
+        "Redo doit replacer le bloc sur la page cible avec son identifiant stable.");
+    viewModel.SelectPage(sourcePage.Id);
+    Assert(viewModel.DisplayBlocks.All(block => block.BlockDefinitionId != movedBlockId),
+        "Un bloc affecté à une autre page ne doit pas apparaître dans la page source.");
+}
+
+static async Task TestStructureBatchIsOneUndoStepAsync()
+{
+    var service = new DynamicFormServiceStub();
+    var viewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+        service, new DynamicFieldValueSerializer(), new MapProviderStub(), new AutomaticBackupStub());
+    await viewModel.LoadDraftAsync(CreateDraftTemplate("Copie atomique", ("Nom", FieldType.ShortText)));
+
+    Guid copiedBlockId;
+    using (viewModel.BeginStructureChange())
+    {
+        var copiedBlock = await viewModel.AddBlockAsync("Bloc copié");
+        copiedBlockId = copiedBlock.BlockDefinitionId;
+        await viewModel.AddFieldAsync(copiedBlock, FieldType.Email, "E-mail");
+    }
+
+    Assert(viewModel.Blocks.Single(block => block.BlockDefinitionId == copiedBlockId).Fields.Count == 1,
+        "Le lot doit contenir le bloc et son champ.");
+    Assert(viewModel.UndoStructure(), "Une copie groupée doit pouvoir être annulée.");
+    Assert(viewModel.Blocks.All(block => block.BlockDefinitionId != copiedBlockId),
+        "Un seul Undo doit retirer le bloc et tous ses champs.");
+    Assert(viewModel.RedoStructure(), "La copie groupée doit pouvoir être rétablie.");
+    Assert(viewModel.Blocks.Single(block => block.BlockDefinitionId == copiedBlockId).Fields.Count == 1,
+        "Un seul Redo doit restaurer le bloc et ses champs.");
 }
 
 static async Task TestExistingClientDynamicRecordLoadsAndSavesAsync()

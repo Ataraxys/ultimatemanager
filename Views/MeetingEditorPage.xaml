@@ -12,11 +12,11 @@
             <DatePicker Date="{Binding MeetingDate}" />
             <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding IsAllDay, Converter={StaticResource InverseBooleanConverter}}">
                 <VerticalStackLayout Spacing="4">
-                    <Label Text="Début" FontSize="12" TextColor="{StaticResource Gray500}" />
+                    <Label Text="Début" FontSize="12" TextColor="{StaticResource Gray900}" />
                     <TimePicker Time="{Binding StartTime}" />
                 </VerticalStackLayout>
                 <VerticalStackLayout Grid.Column="1" Spacing="4">
-                    <Label Text="Fin" FontSize="12" TextColor="{StaticResource Gray500}" />
+                    <Label Text="Fin" FontSize="12" TextColor="{StaticResource Gray900}" />
                     <TimePicker Time="{Binding EndTime}" />
                 </VerticalStackLayout>
             </Grid>
@@ -32,7 +32,7 @@
                         <VerticalStackLayout Spacing="2" VerticalOptions="Center">
                             <Label Text="Me notifier avant le rendez-vous" FontAttributes="Bold" />
                             <Label Text="Une alerte sera envoyée même si l’application est fermée."
-                                   FontSize="12" TextColor="{StaticResource Gray500}" />
+                                   FontSize="12" TextColor="{StaticResource Gray900}" />
                         </VerticalStackLayout>
                     </HorizontalStackLayout>
                     <Picker Title="Délai du rappel"
@@ -48,11 +48,33 @@
                     SelectedItem="{Binding SelectedContact}" />
             <Button Text="Retirer le contact" Clicked="OnClearContactClicked" IsVisible="{Binding HasSelectedContact}"
                     BackgroundColor="Transparent" TextColor="{StaticResource Primary}" HorizontalOptions="Start" />
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <Entry Text="{Binding Location}" Placeholder="Lieu (facultatif)" />
-                <Button Grid.Column="1" Text="Carte" Clicked="OnOpenLocationClicked"
-                        IsVisible="{Binding Location, Converter={StaticResource StringNotEmptyConverter}}" />
-            </Grid>
+            <VerticalStackLayout Spacing="6" IsVisible="{Binding HasContactAddresses}">
+                <Label Text="Adresse du rendez-vous" FontAttributes="Bold" TextColor="{StaticResource Gray900}" />
+                <Picker Title="Choisir une adresse du contact ou une autre adresse"
+                        ItemsSource="{Binding AddressOptions}"
+                        ItemDisplayBinding="{Binding Label}"
+                        SelectedItem="{Binding SelectedAddressOption}" />
+            </VerticalStackLayout>
+            <VerticalStackLayout Spacing="8">
+                <VerticalStackLayout Spacing="3">
+                    <Label Text="Adresse :" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource Gray600}" />
+                    <Entry Text="{Binding Location}" Placeholder="Adresse complète" />
+                </VerticalStackLayout>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <VerticalStackLayout Spacing="3">
+                        <Label Text="Latitude :" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource Gray600}" />
+                        <Entry Text="{Binding Latitude}" Placeholder="Latitude" Keyboard="Numeric" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" Spacing="3">
+                        <Label Text="Longitude :" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource Gray600}" />
+                        <Entry Text="{Binding Longitude}" Placeholder="Longitude" Keyboard="Numeric" />
+                    </VerticalStackLayout>
+                </Grid>
+                <HorizontalStackLayout Spacing="8">
+                    <Button Text="Choisir sur la carte" Clicked="OnPickLocationClicked" Padding="10,4" SemanticProperties.Hint="Choisir ou corriger les coordonnées GPS" />
+                    <Button Text="Ouvrir dans Google Maps" Clicked="OnOpenLocationClicked" Padding="10,4" IsVisible="{Binding Location, Converter={StaticResource StringNotEmptyConverter}}" />
+                </HorizontalStackLayout>
+            </VerticalStackLayout>
             <Editor Text="{Binding Notes}" Placeholder="Notes" AutoSize="TextChanges" MinimumHeightRequest="100" />
             <Picker Title="Statut" ItemsSource="{Binding StatusOptions}" SelectedItem="{Binding StatusLabel}" />
             <Label Text="{Binding ErrorMessage}" TextColor="#C62828" IsVisible="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyConverter}}" />

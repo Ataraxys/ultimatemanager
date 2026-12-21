@@ -50,6 +50,130 @@ public sealed class TemplateEditorViewModel(
 
     public bool CanSaveAsTemplate => _isContactTemplate;
 
+    public async Task<IReadOnlyList<TemplateDefinition>> GetPageTemplatesAsync(CancellationToken cancellationToken = default)
+    {
+        var templates = await _formService.GetTemplatesAsync(cancellationToken);
+        return templates
+            .Where(template => string.Equals(template.Template.EntityType, "ClientPage", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(template => template.Template.Name)
+            .ToArray();
+    }
+
+    public async Task AddPageFromTemplateAsync(Guid pageTemplateId, CancellationToken cancellationToken = default)
+    {
+        var source = await _formService.GetTemplateAsync(pageTemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("Le modèle de page est introuvable.");
+        var sourcePage = source.Pages.OrderBy(page => page.DisplayOrder).FirstOrDefault()
+            ?? throw new InvalidOperationException("Ce modèle ne contient aucune page.");
+
+        var current = await _formService.GetTemplateAsync(TemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche en cours est introuvable.");
+        var newPageId = Guid.NewGuid();
+        var newPage = new DynamicFormTemplatePage(
+            newPageId,
+            sourcePage.Title,
+            current.Pages.Count,
+            Array.Empty<DynamicFormTemplatePageItem>());
+        var initialPages = current.Pages.OrderBy(page => page.DisplayOrder).Append(newPage)
+            .Select((page, index) => page with { DisplayOrder = index }).ToArray();
+        await _formService.UpdatePageLayoutAsync(TemplateId, initialPages, cancellationToken);
+
+        var insertedItems = new List<DynamicFormTemplatePageItem>();
+        var insertedBlockIds = new HashSet<Guid>();
+        foreach (var item in sourcePage.Items.OrderBy(item => item.DisplayOrder))
+        {
+            if (string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) && item.BlockId is Guid sourceBlockId)
+            {
+                var sourceBlock = source.Blocks.First(block => block.Block.Id == sourceBlockId);
+                var targetBlock = await _formService.AddBlockAsync(TemplateId, sourceBlock.Block.Name, cancellationToken);
+                insertedBlockIds.Add(targetBlock.Id);
+                foreach (var sourceField in sourceBlock.Fields.OrderBy(field => field.DisplayOrder))
+                {
+                    var targetField = await _formService.AddFieldAsync(
+                        targetBlock.Id, sourceField.Label, sourceField.FieldType, cancellationToken);
+                    targetField.OptionsJson = sourceField.OptionsJson;
+                    await _formService.UpdateFieldAsync(targetField, cancellationToken);
+                }
+                insertedItems.Add(new DynamicFormTemplatePageItem("Block", targetBlock.Id, null, insertedItems.Count));
+            }
+            else if (string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) && item.FieldId is Guid sourceFieldId)
+            {
+                var sourceField = source.StandaloneFields.First(field => field.Id == sourceFieldId);
+                var targetField = await _formService.AddStandaloneFieldAsync(
+                    TemplateId, newPageId, sourceField.Label, sourceField.FieldType, cancellationToken);
+                targetField.OptionsJson = sourceField.OptionsJson;
+                await _formService.UpdateFieldAsync(targetField, cancellationToken);
+                insertedItems.Add(new DynamicFormTemplatePageItem("Field", null, targetField.Id, insertedItems.Count));
+            }
+        }
+
+        var latest = await _formService.GetTemplateAsync(TemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche en cours est introuvable.");
+        var finalPages = latest.Pages.OrderBy(page => page.DisplayOrder).Select(page =>
+        {
+            var retained = page.Items
+                .Where(item => !(string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) &&
+                                 item.BlockId is Guid blockId && insertedBlockIds.Contains(blockId)))
+                .ToArray();
+            return page.Id == newPageId
+                ? page with { Title = sourcePage.Title, Items = insertedItems.ToArray() }
+                : page with { Items = retained.Select((item, index) => item with { DisplayOrder = index }).ToArray() };
+        }).ToArray();
+        await _formService.UpdatePageLayoutAsync(TemplateId, finalPages, cancellationToken);
+        SelectedPageId = newPageId;
+        await ReloadPageLayoutAsync(cancellationToken);
+        OnPropertyChanged(nameof(SelectedPageId));
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
+
+    public async Task<TemplateDefinition> SaveSelectedPageAsTemplateAsync(string name, CancellationToken cancellationToken = default)
+    {
+        if (SelectedPageId == Guid.Empty)
+            throw new InvalidOperationException("Aucune page n’est sélectionnée.");
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Le nom du modèle est obligatoire.", nameof(name));
+
+        var sourcePage = Pages.First(page => page.Id == SelectedPageId);
+        var created = await _formService.CreateTemplateAsync(name.Trim(), "ClientPage", cancellationToken);
+        var targetPage = created.Pages.OrderBy(page => page.DisplayOrder).First();
+        var savedItems = new List<DynamicFormTemplatePageItem>();
+
+        foreach (var item in PageItems)
+        {
+            if (item.Block is { } sourceBlock)
+            {
+                var block = await _formService.AddBlockAsync(created.Template.Id, sourceBlock.Name, cancellationToken);
+                foreach (var sourceField in sourceBlock.Fields.OrderBy(field => field.DisplayOrder))
+                {
+                    var field = await _formService.AddFieldAsync(block.Id, sourceField.Label, sourceField.FieldType, cancellationToken);
+                    field.OptionsJson = sourceField.Model.OptionsJson;
+                    await _formService.UpdateFieldAsync(field, cancellationToken);
+                }
+                savedItems.Add(new DynamicFormTemplatePageItem("Block", block.Id, null, savedItems.Count));
+            }
+            else if (item.Field is { } sourceStandalone)
+            {
+                var field = await _formService.AddStandaloneFieldAsync(
+                    created.Template.Id, targetPage.Id, sourceStandalone.Label, sourceStandalone.FieldType, cancellationToken);
+                field.OptionsJson = sourceStandalone.Model.OptionsJson;
+                await _formService.UpdateFieldAsync(field, cancellationToken);
+                savedItems.Add(new DynamicFormTemplatePageItem("Field", null, field.Id, savedItems.Count));
+            }
+        }
+
+        var saved = await _formService.GetTemplateAsync(created.Template.Id, cancellationToken)
+            ?? throw new InvalidOperationException("Le modèle de page créé est introuvable.");
+        var pages = saved.Pages.Select(page => page with
+        {
+            Title = sourcePage.Title,
+            Items = page.Id == targetPage.Id ? savedItems.ToArray() : page.Items
+        }).ToArray();
+        await _formService.UpdatePageLayoutAsync(created.Template.Id, pages, cancellationToken);
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+        return await _formService.GetTemplateAsync(created.Template.Id, cancellationToken)
+            ?? throw new InvalidOperationException("Le modèle de page n’a pas pu être relu.");
+    }
+
     public async Task<TemplateDefinition> SaveAsTemplateAsync(
         string name,
         CancellationToken cancellationToken = default)
