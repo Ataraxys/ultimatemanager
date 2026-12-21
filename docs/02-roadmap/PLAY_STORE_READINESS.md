@@ -35,7 +35,7 @@ Ce document suit les conditions de publication de la première version Android. 
 
 ## Risques connus à traiter
 
-- `App.Services` reste exposé statiquement dans `App.xaml.cs`, mais les pages `AgendaPage`, `ClientDetailsPage`, `ClientEditPage` et `TemplatesPage` n'en dépendent plus. Les pages modales de rendez-vous et de sélection de clients sont construites par des factories injectées. Le retrait de la propriété statique exige encore un inventaire de tous les usages hors de ces pages et une migration des routes Shell.
+- La propriété statique `App.Services` a été supprimée de `App.xaml.cs` après vérification des consommateurs applicatifs sur la branche. Les pages et factories contrôlées utilisent l'injection constructeur ; le test runtime des routes Shell reste à effectuer sur appareil.
 - Les classes `ClientEditPage.xaml.cs`, `ClientDynamicRecordViewModel` et `ClientEditViewModel` restent volumineuses. Le découpage doit être progressif et protégé par des tests de non-régression.
 - `GooglePlaceSearchProvider` transforme les réponses HTTP non réussies en résultats vides/null. Cela masque les différences entre absence de résultat, clé invalide, quota et panne réseau ; le contrat d'erreur UX doit être amélioré sans rendre l'écran instable.
 - Les migrations sont centralisées dans `SqliteMigrationCatalog` et `SqliteMigrationRunner`; la couverture du catalogue ne remplace pas un essai sur des bases utilisateur réelles.
@@ -135,3 +135,11 @@ La publication est autorisée uniquement lorsque tous les bloquants sont résolu
 - Le snapshot d'export complet transporte désormais les contacts via le DTO de sauvegarde lossless `ContactBackupSnapshot` plutôt que de les convertir en entités métier puis de reconstruire les chaînes JSON.
 - Le champ `TagsJson` est copié à l'identique dans `clients.json`. Cela évite de normaliser ou de remplacer silencieusement par une liste vide un ancien contenu JSON malformé.
 - Le scénario d'export complet vérifie cette conservation sur un payload historique malformé, tout en conservant les assertions d'isolation Workspace.
+
+### Import des contacts et contrôle CI (21 décembre 2026)
+
+- La détection des doublons de l'import téléphone compare d'abord les numéros normalisés non vides, puis retombe sur l'adresse e-mail normalisée. Un numéro vide ou composé uniquement de caractères non numériques ne peut plus créer de faux doublon.
+- L'écran d'import ne demande plus l'accès aux contacts à son ouverture. La lecture du carnet d'adresses et la demande de permission commencent après activation explicite de « Charger mes contacts ».
+- `Info.plist` contient `NSContactsUsageDescription` pour expliquer l'accès aux contacts sur iOS.
+- HEAD contrôlé : `23ce9315867932c9de39a490e16c4142c114d423` (`feature/pre-playstore-hardening`). Le run GitHub Actions `50767697890` a terminé avec succès : build Android Release et harness SQLite / formulaires dynamiques.
+- Cette validation CI ne remplace pas le test sur appareil du refus et de la révocation de permission, ni la vérification tactile du parcours complet d'import.
