@@ -132,6 +132,19 @@ internal static class ArchitectureBoundaryTests
             DynamicFormPageLayoutOperations.MovePageByOffset(offsetPage, firstPageId, -1) is not null)
             throw new InvalidOperationException("Le déplacement par décalage doit respecter les bornes et normaliser les ordres.");
 
+        var clampedOffsetPage = DynamicFormPageLayoutOperations.MovePageByOffset(
+            movedPage, secondPageId, 99)
+            ?? throw new InvalidOperationException("Un décalage positif important doit déplacer la page vers la dernière position.");
+        if (clampedOffsetPage[^1].Id != secondPageId ||
+            !clampedOffsetPage.Select(page => page.DisplayOrder).SequenceEqual([0, 1]))
+            throw new InvalidOperationException("Un décalage hors limite doit être borné à la dernière page et renormaliser les index.");
+
+        if (DynamicFormPageLayoutOperations.MoveItemToPage(
+                movedPage, "Block", Guid.Empty, secondPageId) is not null ||
+            DynamicFormPageLayoutOperations.MoveItemToPage(
+                movedPage, "Block", firstBlock, Guid.NewGuid()) is not null)
+            throw new InvalidOperationException("Un déplacement inter-page avec identifiant invalide ou page cible inconnue doit être ignoré.");
+
         AssertDefinitionsArePlacedExactlyOnce();
         AssertBoundedUndoRedoHistory();
     }
