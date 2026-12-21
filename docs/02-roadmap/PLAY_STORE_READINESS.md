@@ -23,7 +23,7 @@ Ce document suit les conditions de publication de la première version Android. 
 ## Vérifications techniques à obtenir
 
 - [x] Build Android Release du HEAD contrôlé par GitHub Actions (compilation uniquement, sans génération ni publication d'artefact de distribution).
-- [x] Harness SQLite complet sur le même commit : 97 scénarios, `RESULT failed=0`.
+- [x] Harness SQLite complet sur le même commit : 98 scénarios déclarés, `RESULT failed=0` (96 PASS et 2 NOT_TESTED pour des points d'injection de panne non exposés).
 - [ ] Test d'installation propre sur appareil Android réel.
 - [ ] Test de mise à jour depuis la version précédente, avec conservation des données.
 - [ ] Test des migrations depuis une base issue d'une version antérieure représentative.
@@ -39,14 +39,14 @@ Ce document suit les conditions de publication de la première version Android. 
 - Les classes `ClientEditPage.xaml.cs`, `ClientDynamicRecordViewModel` et `ClientEditViewModel` restent volumineuses. Le découpage doit être progressif et protégé par des tests de non-régression.
 - `GooglePlaceSearchProvider` transforme les réponses HTTP non réussies en résultats vides/null. Cela masque les différences entre absence de résultat, clé invalide, quota et panne réseau ; le contrat d'erreur UX doit être amélioré sans rendre l'écran instable.
 - Les migrations sont centralisées dans `SqliteMigrationCatalog` et `SqliteMigrationRunner`; la couverture du catalogue ne remplace pas un essai sur des bases utilisateur réelles.
-- Le run GitHub Actions `50748451330` associé au HEAD `c9a4637f96a62df25c12566cb0ce024faab41633` a terminé avec succès pour les deux jobs (Android Release et harness SQLite). Les étapes et conclusions des jobs ont été consultées ; le build comporte trois avertissements CS8622 sur les handlers Shell.
+- Le run GitHub Actions `50748451330` associé au HEAD `c9a4637f96a62df25c12566cb0ce024faab41633` a terminé avec succès pour les deux jobs (Android Release et harness SQLite). Les étapes et conclusions des jobs ont été consultées ; le build comportait alors trois avertissements CS8622 sur les handlers Shell, corrigés dans une tranche ultérieure.
 
 ## Résultats de l'audit composition MAUI / démarrage (21 décembre 2026)
 
 ### Constats confirmés
 
 - Le point de composition est centralisé dans `MauiProgram.CreateMauiApp`, ce qui est une bonne base. Les repositories SQLite et le coordinateur sont enregistrés en singleton ; les pages et ViewModels principaux sont enregistrés en transient.
-- `App.xaml.cs` conserve encore le conteneur dans `App.Services` statique, mais `AgendaPage`, `ClientDetailsPage`, `ClientEditPage` et `TemplatesPage` reçoivent désormais leurs dépendances par constructeur. Les pages modales avec paramètres utilisent des factories typées. Le retrait global de la propriété statique reste à faire après inventaire de tous ses usages et validation des routes.
+- À la date de cet audit initial, plusieurs pages utilisaient encore `App.Services`. Cette dette a depuis été résolue : la propriété statique et son affectation ont été supprimées, les pages et factories contrôlées utilisent l'injection constructeur, et le harness interdit désormais toute réintroduction de `App.Services` dans les sources C# de production.
 - `SqliteLocalWorkspaceContext` lance `InitializeAsync` dans son constructeur et mémorise la Task. Les appels à `EnsureInitializedAsync` attendent bien cette tâche, mais le démarrage asynchrone implicite rend le moment de l'initialisation moins explicite et impose de vérifier que tous les consommateurs attendent l'initialisation avant d'utiliser `WorkspaceId`.
 - `SQLiteDatabaseCoordinator` centralise une connexion, un verrou asynchrone et l'initialisation lazy. Cette responsabilité est cohérente et ne justifie pas une réécriture sans preuve de défaut.
 - `GooglePlaceSearchProvider` convertit les réponses HTTP non réussies en résultats vides ou `null`. Cela masque les erreurs de configuration, quota et réseau. L'évolution doit préserver les contrats existants et permettre à l'interface d'afficher un état d'erreur compréhensible.
@@ -117,7 +117,7 @@ La publication est autorisée uniquement lorsque tous les bloquants sont résolu
 - Les paramètres `sender` des trois handlers Shell ont été rendus nullable conformément aux annotations de `EventHandler`, pour supprimer les avertissements CS8622 observés dans le build.
 - La navigation vers `ToolsPage` utilise désormais `GoToAsync` sur l'instance Shell courante au lieu de passer par `Shell.Current`, ce qui évite une dépendance statique inutile dans le handler.
 - Les routes continuent d'être enregistrées par type avec des noms dérivés de `nameof`; les pages enregistrées transient dans `MauiProgram` restent activées par le mécanisme de routage MAUI. La compilation CI ne prouve pas à elle seule leur activation runtime : un test de navigation sur appareil reste requis.
-- `App.Services` reste exposé dans `App.xaml.cs`. Les quatre pages migrées listées plus haut reçoivent leurs dépendances par constructeur, mais l'absence de tous les usages dans l'ensemble du dépôt n'est pas encore démontrée par une recherche exhaustive sur le contenu exact de ce HEAD. Ne pas supprimer la propriété avant cet inventaire.
+- État historique de cette tranche : le service locator était encore exposé à ce moment-là. Il a été retiré dans la tranche ultérieure documentée ci-dessous ; le harness actuel protège cette décision.
 - Aucun APK/AAB ni artefact de publication n'a été généré ou demandé dans cette tranche.
 
 
@@ -151,3 +151,13 @@ La publication est autorisée uniquement lorsque tous les bloquants sont résolu
 - La factory `MeetingEditorPageFactory` conserve une résolution DI au point de composition UI pour obtenir un ViewModel neuf par éditeur ; ce service locator localisé est intentionnel et distinct de l'ancien accès statique global.
 - La politique Microsoft consultée le 21 décembre 2026 indique que .NET MAUI 10 est encore supporté jusqu'au 11 mai 2027, tandis que .NET MAUI 11 est supporté jusqu'au 9 mai 2028. MAUI 10 doit rester sur son dernier niveau de maintenance pour bénéficier du support. Une montée vers MAUI 11 ne doit pas être automatique : cette version exige Android API 24 au minimum, contre le minimum 23 actuellement déclaré dans le projet. Évaluer et tester ce changement séparément avant de modifier le framework cible.
 - Références officielles : [cycle de support .NET MAUI](https://dotnet.microsoft.com/fr-fr/platform/support/policy/maui) (mise à jour du 7 décembre 2026) et [cycle de support .NET](https://dotnet.microsoft.com/fr-fr/platform/support/policy) (mise à jour du 8 décembre 2026).
+
+
+### État consolidé après garde-fous Shell / DI (21 décembre 2026)
+
+- HEAD de branche au contrôle : `2f24234c11d43ff85977f750d1a7a3e59218ce81` (`feature/pre-playstore-hardening`).
+- Run GitHub Actions `50771812851` (2148), sur le commit `3edb92fc4872be777e6facf8ea5f63c4d824e3b9` : succès.
+- Run GitHub Actions `50771845092` (2149), sur le HEAD `2f24234c11d43ff85977f750d1a7a3e59218ce81` : succès. Le job Android Release et le job SQLite / formulaires dynamiques sont tous deux terminés avec la conclusion `success`.
+- Le log du harness confirme 98 scénarios déclarés : 96 `PASS`, 2 `NOT_TESTED` (injection d'échec de fermeture et de libération, faute de seam de test), et `RESULT failed=0`. Ne pas assimiler les deux scénarios `NOT_TESTED` à des tests exécutés.
+- Le contrôle statique couvre les routes Shell enregistrées par `Routing.RegisterRoute` et leurs pages DI, ainsi que l'absence de `App.Services` dans les sources de production. Il ne valide pas l'activation réelle d'une route ni le cycle de vie sur Android.
+- Le run 2149 ne génère ni APK/AAB ni artefact de publication. Les essais d'installation, de navigation, de changement de thème et de gestes restent à effectuer sur l'émulateur ou un appareil réel.
