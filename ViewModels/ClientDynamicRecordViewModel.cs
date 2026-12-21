@@ -120,10 +120,11 @@ public sealed class ClientDynamicRecordViewModel(
     {
         var template = snapshot.Template;
         var plan = DynamicRecordStructureSnapshotOperations.CreateRestorePlan(
-            template.Blocks.Select(block => new DynamicRecordSnapshotBlockDefinition(
-                block.Block.Id, block.Block.Name, block.Block.DisplayOrder,
+            snapshot.Data.Structure.Blocks.Select(block => new DynamicRecordSnapshotBlockDefinition(
+                block.Id, block.Name, block.DisplayOrder,
                 block.Fields.Select(field => new DynamicRecordSnapshotFieldDefinition(field.Id, field.DisplayOrder)).ToArray())),
-            template.StandaloneFields.Select(field => new DynamicRecordSnapshotFieldDefinition(field.Id, field.DisplayOrder)),
+            snapshot.Data.Structure.StandaloneFields.Select(field =>
+                new DynamicRecordSnapshotFieldDefinition(field.Id, field.DisplayOrder)),
             snapshot.Data.Values, snapshot.Data.UnlockedBlockIds,
             template.Pages.OrderBy(page => page.DisplayOrder).Select(page => page.Id), snapshot.Data.SelectedPageId);
 
