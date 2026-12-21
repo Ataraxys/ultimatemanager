@@ -4702,38 +4702,76 @@ static void Assert(bool condition, string message)
 
 static Task TestDynamicAddressGpsCoordinatesEnforcePairAndBounds()
 {
-    var field = new DynamicRecordFieldItem(
-        new FieldDefinition { Id = Guid.NewGuid(), Label = "Adresse", FieldType = FieldType.Address },
-        null,
-        new DynamicFieldValueSerializer());
+    var definition = new FieldDefinition
+    {
+        Id = Guid.NewGuid(),
+        Label = "Adresse",
+        FieldType = FieldType.Address
+    };
+    var serializer = new DynamicFieldValueSerializer();
+    var field = new DynamicRecordFieldItem(definition, null, serializer)
+    {
+        Address = "Bruxelles, Belgique",
+        Latitude = "50.8466",
+        Longitude = "4.3517"
+    };
 
-    field.Latitude = "50.8466";
-    field.Longitude = "4.3517";
     Assert(field.TryGetCoordinates(out var latitude, out var longitude) &&
         latitude == 50.8466d && longitude == 4.3517d,
         "Une paire GPS valide d'adresse doit être exposée.");
 
+    var serialized = field.SerializeValue();
+    using (var document = JsonDocument.Parse(serialized))
+    {
+        var root = document.RootElement;
+        Assert(root.GetProperty("address").GetString() == "Bruxelles, Belgique",
+            "La sérialisation d'une adresse doit conserver son libellé.");
+        var location = root.GetProperty("location");
+        Assert(location.ValueKind == JsonValueKind.Object &&
+            location.GetProperty("latitude").GetDouble() == 50.8466d &&
+            location.GetProperty("longitude").GetDouble() == 4.3517d,
+            "La sérialisation d'une adresse doit conserver la paire GPS valide.");
+    }
+
+    var restored = new DynamicRecordFieldItem(
+        definition,
+        new FieldValue { FieldDefinitionId = definition.Id, ValueJson = serialized },
+        serializer);
+    Assert(restored.Address == "Bruxelles, Belgique" &&
+        restored.Latitude == "50.8466" && restored.Longitude == "4.3517",
+        "La réouverture d'une adresse doit restaurer le libellé et les deux coordonnées GPS.");
+
     field.Latitude = "50.8466";
     field.Longitude = "";
-    Assert(!field.TryGetCoordinates(out _, out _),
-        "Une adresse ne doit pas exposer une paire GPS incomplète.");
+    Assert(!field.TryGetCoordinates(out _, out _) &&
+        HasNoSerializedLocation(field.SerializeValue()),
+        "Une adresse ne doit pas sérialiser une paire GPS incomplète.");
 
     field.Latitude = "90.0001";
     field.Longitude = "4.3517";
-    Assert(!field.TryGetCoordinates(out _, out _),
-        "Une adresse ne doit pas exposer une latitude hors limites.");
+    Assert(!field.TryGetCoordinates(out _, out _) &&
+        HasNoSerializedLocation(field.SerializeValue()),
+        "Une adresse ne doit pas sérialiser une latitude hors limites.");
 
     field.Latitude = "50.8466";
     field.Longitude = "180.0001";
-    Assert(!field.TryGetCoordinates(out _, out _),
-        "Une adresse ne doit pas exposer une longitude hors limites.");
+    Assert(!field.TryGetCoordinates(out _, out _) &&
+        HasNoSerializedLocation(field.SerializeValue()),
+        "Une adresse ne doit pas sérialiser une longitude hors limites.");
 
     field.Latitude = "";
     field.Longitude = "";
-    Assert(!field.TryGetCoordinates(out _, out _),
+    Assert(!field.TryGetCoordinates(out _, out _) &&
+        HasNoSerializedLocation(field.SerializeValue()),
         "Une adresse sans coordonnées ne doit pas être considérée comme ayant un point GPS.");
 
     return Task.CompletedTask;
+
+    static bool HasNoSerializedLocation(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.GetProperty("location").ValueKind == JsonValueKind.Null;
+    }
 }
 [SQLite.Table("Meetings")]
 sealed class LegacyMeetingSeedRow
