@@ -2047,7 +2047,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 meetingId,
                 contactId: _viewModel.ClientId,
                 initialDate: null,
-                onChanged: _viewModel.RefreshMeetingsAsync);
+                onChanged: () => _viewModel.RefreshMeetingsAsync());
             await Navigation.PushModalAsync(new NavigationPage(page));
         }
         catch (Exception exception)
