@@ -268,7 +268,7 @@ public partial class ClientEditViewModel(
         _templateSelectionLoaded = false;
 
         Identity = client?.FullName ?? string.Empty;
-        TagsText = string.Join(", ", ParseTags(client?.TagsJson));
+        TagsText = string.Join(", ", ClientTagInputOperations.ParseTags(client?.TagsJson));
         PhoneNumber = client?.PhoneNumber ?? string.Empty;
         Email = client?.Email;
         Address = client?.Address ?? string.Empty;
@@ -1145,7 +1145,7 @@ public partial class ClientEditViewModel(
     public bool ValidateForSave()
     {
         Identity = Identity.Trim();
-        TagsText = string.Join(", ", ParseTags(TagsText));
+        TagsText = string.Join(", ", ClientTagInputOperations.ParseTags(TagsText));
         ValidateAllProperties();
         OnPropertyChanged(nameof(IdentityError));
         ValidationError = _dynamicRecordViewModel.ValidateFieldValues();
@@ -1219,7 +1219,7 @@ public partial class ClientEditViewModel(
         Identity = Identity.Trim(),
         FirstName = Identity.Trim(),
         LastName = string.Empty,
-        TagsJson = System.Text.Json.JsonSerializer.Serialize(ParseTags(TagsText)),
+        TagsJson = System.Text.Json.JsonSerializer.Serialize(ClientTagInputOperations.ParseTags(TagsText)),
         PhoneNumber = PhoneNumber.Trim(),
         Email = string.IsNullOrWhiteSpace(Email) ? null : Email.Trim(),
         Address = Address.Trim(),
