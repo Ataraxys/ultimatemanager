@@ -110,7 +110,7 @@
                 </ScrollView>
                 <Button Text="＋" Clicked="OnAddPageClicked" IsVisible="{Binding IsStructureEditing}" WidthRequest="42" HeightRequest="42" Padding="0" CornerRadius="14" FontSize="22" SemanticProperties.Description="Ajouter une page" />
             </HorizontalStackLayout>
-            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsStructureEditing}"><Button Text="⋮" Clicked="OnPageOptionsClicked" HorizontalOptions="End" Padding="8,4" BackgroundColor="Transparent" TextColor="{StaticResource Primary}" FontSize="12" /></Grid>
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsStructureEditing}"><Button Text="⋮" Clicked="OnPageOptionsClicked" HorizontalOptions="End" Padding="8,4" BackgroundColor="Transparent" TextColor="{StaticResource Primary}" FontSize="20" /></Grid>
 
             <Label Text="Contenu de la fiche" Style="{StaticResource SectionTitle}" />
             <Button Text="＋ Ajouter un élément" Clicked="OnInsertAtPageEndClicked"
@@ -259,7 +259,7 @@
                                         </Border.GestureRecognizers>
                                         <Label Text="⠿" FontSize="22" TextColor="{StaticResource Primary}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
                                     </Border>
-                                    <Button Grid.Column="3" Text="⋮" Clicked="OnBlockOptionsClicked" Padding="8,2" FontSize="18" BackgroundColor="Transparent" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
+                                    <Button Grid.Column="3" Text="⋮" Clicked="OnBlockOptionsClicked" Padding="8,2" FontSize="20" BackgroundColor="Transparent" TextColor="{StaticResource Primary}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                 </Grid>
                                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
                                     <BindableLayout.ItemTemplate>
@@ -295,7 +295,7 @@
                                                           <Label Text="⠿" FontSize="20" TextColor="{StaticResource Primary}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
                                                       </Border>
                                                      
-                                                     <Button Grid.Column="2" Text="···" Clicked="OnFieldOptionsClicked" Padding="8,2" FontSize="18" BackgroundColor="Transparent" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
+                                                     <Button Grid.Column="2" Text="⋮" Clicked="OnFieldOptionsClicked" Padding="8,2" FontSize="20" BackgroundColor="Transparent" TextColor="{StaticResource Primary}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                                 </Grid>
                                                 <VerticalStackLayout IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
                                                                      InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}"
