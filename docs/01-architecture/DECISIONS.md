@@ -158,3 +158,11 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - La lecture des tags du contact est centralisée dans `ClientTagInputOperations` (Application), sans dépendance au ViewModel ou à MAUI.
 - Les tableaux JSON restent le format prioritaire ; les anciennes chaînes délimitées par virgules, points-virgules ou retours ligne restent acceptées. Un JSON mal formé conserve le fallback historique.
 - Les tags vides sont ignorés, les espaces externes sont retirés et les doublons sont éliminés sans distinction de casse en conservant la première occurrence et son ordre.
+
+
+## Décision — capture pure de la structure des brouillons dynamiques
+
+- La projection ordonnée des définitions de blocs, champs et champs autonomes vers un plan de capture est centralisée dans `DynamicRecordStructureSnapshotCaptureOperations` (Application).
+- Le plan transporte uniquement des identifiants, libellés, noms de types, ordres et options sérialisées ; il ne dépend ni de MAUI ni des modèles observables.
+- Le ViewModel conserve la conversion vers les modèles de template historiques et la copie des pages, afin de préserver les contrats de persistance.
+- Les tests vérifient l'ordre des blocs/champs et la conservation des identifiants, types et options. La sérialisation des valeurs reste dans `DynamicRecordDraftValueOperations`.

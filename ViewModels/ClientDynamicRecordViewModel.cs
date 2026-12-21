@@ -537,36 +537,46 @@ public sealed class ClientDynamicRecordViewModel(
             throw new InvalidOperationException("La fiche affichée n’est pas un brouillon.");
         }
 
+        var plan = DynamicRecordStructureSnapshotCaptureOperations.CreatePlan(
+            Blocks.Select((block, blockOrder) => new DynamicRecordSnapshotCaptureBlock(
+                block.BlockDefinitionId, block.Name, blockOrder,
+                block.Fields.Select((field, fieldOrder) => new DynamicRecordSnapshotCaptureField(
+                    field.Id, block.BlockDefinitionId, field.Label, field.FieldType.ToString(),
+                    fieldOrder, field.Definition.OptionsJson)).ToArray())),
+            StandaloneFields.Select((field, index) => new DynamicRecordSnapshotCaptureField(
+                field.Id, Guid.Empty, field.Label, field.FieldType.ToString(),
+                index, field.Definition.OptionsJson)));
+
         return new TemplateDefinition
         {
             Template = new EntityTemplate { Id = _templateId, Name = name, EntityType = entityType },
             Pages = _pages.ToList(),
-            Blocks = Blocks.Select((block, blockOrder) => new BlockDefinitionModel
+            Blocks = plan.Blocks.Select(block => new BlockDefinitionModel
             {
                 Block = new BlockDefinition
                 {
-                    Id = block.BlockDefinitionId,
+                    Id = block.Id,
                     Name = block.Name,
-                    DisplayOrder = blockOrder
+                    DisplayOrder = block.DisplayOrder
                 },
-                Fields = block.Fields.Select((field, fieldOrder) => new FieldDefinition
+                Fields = block.Fields.Select(field => new FieldDefinition
                 {
                     Id = field.Id,
-                    BlockDefinitionId = block.BlockDefinitionId,
+                    BlockDefinitionId = field.BlockDefinitionId,
                     Label = field.Label,
-                    FieldType = field.FieldType,
-                    DisplayOrder = fieldOrder,
-                    OptionsJson = field.Definition.OptionsJson
+                    FieldType = Enum.Parse<FieldType>(field.FieldType, ignoreCase: false),
+                    DisplayOrder = field.DisplayOrder,
+                    OptionsJson = field.OptionsJson
                 }).ToList()
             }).ToList(),
-            StandaloneFields = StandaloneFields.Select((field, index) => new FieldDefinition
+            StandaloneFields = plan.StandaloneFields.Select(field => new FieldDefinition
             {
                 Id = field.Id,
                 BlockDefinitionId = Guid.Empty,
                 Label = field.Label,
-                FieldType = field.FieldType,
-                DisplayOrder = index,
-                OptionsJson = field.Definition.OptionsJson
+                FieldType = Enum.Parse<FieldType>(field.FieldType, ignoreCase: false),
+                DisplayOrder = field.DisplayOrder,
+                OptionsJson = field.OptionsJson
             }).ToList()
         };
     }
