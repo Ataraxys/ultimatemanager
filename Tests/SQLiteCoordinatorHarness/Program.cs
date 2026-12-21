@@ -3467,7 +3467,7 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
                values.Count == 1 && values[0].ValueJson == "\"A\"" &&
                blockTemplates.Count == 0 && blockTemplateFields.Count == 0,
             "Les sections de valeurs et blocs d’enregistrement doivent conserver leurs données, et les sections de modèles de blocs vides doivent rester désérialisables.");
-        Assert(clients.Count == 1 && clients[0].FirstName == "A",
+        Assert(clients.Count == 1 && clients[0].FirstName == "A" && clients[0].TagsJson == "{legacy malformed",
             $"Le backup complet inclut les clients d'un Workspace étranger. Count={clients.Count}; items={string.Join(';', clients.Select(client => $"{client.FirstName}:{client.WorkspaceId}"))}; expectedWorkspace={activeWorkspaceId}.");
         Assert(records.Count == 1 && records[0].WorkspaceId == activeWorkspaceId, "Le backup complet inclut les records d'un Workspace étranger.");
         Assert(templates.All(template => template.WorkspaceId == activeWorkspaceId), "Le backup complet inclut les templates d'un Workspace étranger.");
@@ -3493,6 +3493,7 @@ static void InsertBackupWorkspaceData(SQLite.SQLiteConnection connection, Guid w
     var now = DateTime.UtcNow;
     var client = CreateClient(name, "Client");
     client.WorkspaceId = workspaceId;
+    client.TagsJson = name == "A" ? "{legacy malformed" : "[\"B\"]";
     var template = new EntityTemplate { Id = Guid.NewGuid(), WorkspaceId = workspaceId, Name = name, CreatedAt = now, UpdatedAt = now };
     var block = new BlockDefinition { Id = Guid.NewGuid(), TemplateId = template.Id, Name = "Données", DisplayOrder = 0 };
     var field = new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = block.Id, Label = "Valeur", FieldType = FieldType.ShortText };

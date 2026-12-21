@@ -18,7 +18,7 @@ public interface ICompleteBackupSnapshotRepository
 public sealed record CompleteBackupSnapshot(
     Guid WorkspaceId,
     string WorkspaceJson,
-    IReadOnlyList<Contact> Contacts,
+    IReadOnlyList<ContactBackupSnapshot> Contacts,
     IReadOnlyList<Meeting> Meetings,
     string TemplatesJson,
     string BlocksJson,

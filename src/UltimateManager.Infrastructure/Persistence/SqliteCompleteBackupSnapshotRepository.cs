@@ -48,7 +48,24 @@ public sealed class SqliteCompleteBackupSnapshotRepository : ICompleteBackupSnap
 
             var contactRows = await connection.Table<ContactRow>()
                 .Where(item => item.WorkspaceId == workspaceId).ToListAsync();
-            var contacts = contactRows.Select(MapContact).ToList();
+            var contacts = contactRows.Select(row => new ContactBackupSnapshot(
+                row.Id,
+                row.WorkspaceId,
+                row.Identity,
+                row.FirstName,
+                row.LastName,
+                row.TagsJson,
+                row.PhoneNumber,
+                row.Email,
+                row.Address,
+                row.PostalCode,
+                row.City,
+                row.Country,
+                row.Latitude,
+                row.Longitude,
+                row.Comment,
+                row.CreatedAt,
+                row.UpdatedAt)).ToList();
 
             var meetingRows = await connection.Table<MeetingRow>()
                 .Where(item => item.WorkspaceId == workspaceId).OrderBy(item => item.StartAt).ToListAsync();
@@ -95,34 +112,6 @@ public sealed class SqliteCompleteBackupSnapshotRepository : ICompleteBackupSnap
                 JsonSerializer.Serialize(blockTemplateFields, SerializerOptions),
                 fields.ToDictionary(field => field.Id, field => field.FieldType));
         }, cancellationToken);
-    }
-
-    private static Contact MapContact(ContactRow row)
-    {
-        IReadOnlyList<string> tags;
-        try { tags = JsonSerializer.Deserialize<List<string>>(row.TagsJson) ?? []; }
-        catch (JsonException) { tags = []; }
-
-        return new Contact
-        {
-            Id = row.Id,
-            WorkspaceId = row.WorkspaceId,
-            Identity = row.Identity,
-            FirstName = row.FirstName,
-            LastName = row.LastName,
-            Tags = tags,
-            PhoneNumber = row.PhoneNumber,
-            Email = row.Email,
-            Address = row.Address,
-            PostalCode = row.PostalCode,
-            City = row.City,
-            Country = row.Country,
-            Latitude = row.Latitude,
-            Longitude = row.Longitude,
-            Comment = row.Comment,
-            CreatedAt = row.CreatedAt,
-            UpdatedAt = row.UpdatedAt
-        };
     }
 
     private static Meeting MapMeeting(MeetingRow row) => new()

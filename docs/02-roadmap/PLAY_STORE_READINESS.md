@@ -128,3 +128,10 @@ La publication est autorisée uniquement lorsque tous les bloquants sont résolu
 - La propriété statique `App.Services` et son affectation au démarrage peuvent donc être retirées. Les résolutions de dépendances nécessaires au démarrage restent faites via le fournisseur injecté dans le constructeur de `App`.
 - Cette vérification est fondée sur l'inspection des sources applicatives et des pages de la branche ; la recherche GitHub globale ne permet pas de cibler une branche et n'a pas été utilisée comme preuve d'absence.
 - Aucun changement n'est apporté aux routes Shell ni à leur activation dans cette tranche. Le test runtime des routes avec constructeurs injectés reste à effectuer sur l'émulateur.
+
+
+### Conservation des données de tags dans l'export complet (21 décembre 2026)
+
+- Le snapshot d'export complet transporte désormais les contacts via le DTO de sauvegarde lossless `ContactBackupSnapshot` plutôt que de les convertir en entités métier puis de reconstruire les chaînes JSON.
+- Le champ `TagsJson` est copié à l'identique dans `clients.json`. Cela évite de normaliser ou de remplacer silencieusement par une liste vide un ancien contenu JSON malformé.
+- Le scénario d'export complet vérifie cette conservation sur un payload historique malformé, tout en conservant les assertions d'isolation Workspace.
