@@ -23,20 +23,20 @@ namespace UltimateManager
             RegisterRoutes();
         }
 
-        private void OnContactsSelected(object sender, EventArgs e)
+        private void OnContactsSelected(object? sender, EventArgs e)
         {
             NavigateTo(ContactsItem);
         }
 
-        private void OnAgendaSelected(object sender, EventArgs e)
+        private void OnAgendaSelected(object? sender, EventArgs e)
         {
             NavigateTo(AgendaItem);
         }
 
-        private async void OnToolsSelected(object sender, EventArgs e)
+        private async void OnToolsSelected(object? sender, EventArgs e)
         {
             FlyoutIsPresented = false;
-            await Shell.Current.GoToAsync("ToolsPage");
+            await GoToAsync(nameof(ToolsPage));
         }
 
         private void NavigateTo(FlyoutItem destination)
@@ -50,14 +50,14 @@ namespace UltimateManager
             if (_routesRegistered)
                 return;
 
-            Routing.RegisterRoute("MeetingEditorPage", typeof(MeetingEditorPage));
-            Routing.RegisterRoute("ClientDetailsPage", typeof(ClientDetailsPage));
-            Routing.RegisterRoute("ClientEditPage", typeof(ClientEditPage));
-            Routing.RegisterRoute("ContactImportPage", typeof(ContactImportPage));
-            Routing.RegisterRoute("ToolsPage", typeof(ToolsPage));
-            Routing.RegisterRoute("AppearancePage", typeof(AppearancePage));
-            Routing.RegisterRoute("TemplatesPage", typeof(TemplatesPage));
-            Routing.RegisterRoute("TemplateEditorPage", typeof(TemplateEditorPage));
+            Routing.RegisterRoute(nameof(MeetingEditorPage), typeof(MeetingEditorPage));
+            Routing.RegisterRoute(nameof(ClientDetailsPage), typeof(ClientDetailsPage));
+            Routing.RegisterRoute(nameof(ClientEditPage), typeof(ClientEditPage));
+            Routing.RegisterRoute(nameof(ContactImportPage), typeof(ContactImportPage));
+            Routing.RegisterRoute(nameof(ToolsPage), typeof(ToolsPage));
+            Routing.RegisterRoute(nameof(AppearancePage), typeof(AppearancePage));
+            Routing.RegisterRoute(nameof(TemplatesPage), typeof(TemplatesPage));
+            Routing.RegisterRoute(nameof(TemplateEditorPage), typeof(TemplateEditorPage));
 
             _routesRegistered = true;
         }
