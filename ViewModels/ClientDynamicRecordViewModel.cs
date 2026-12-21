@@ -31,9 +31,7 @@ public sealed class ClientDynamicRecordViewModel(
     private readonly Dictionary<DraftFieldKey, string> _draftValuesByField = [];
     private sealed record StructureSnapshot(
         TemplateDefinition Template,
-        IReadOnlyDictionary<Guid, string> Values,
-        IReadOnlySet<Guid> UnlockedBlockIds,
-        Guid SelectedPageId);
+        DynamicRecordStructureSnapshotData Data);
 
     private readonly BoundedUndoRedoHistory<StructureSnapshot> _structureHistory = new(50);
     private int _structureChangeDepth;
@@ -71,10 +69,25 @@ public sealed class ClientDynamicRecordViewModel(
         StructureHistoryChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private StructureSnapshot CreateStructureSnapshot() =>
-        new(CaptureDraftTemplate(TemplateName), CaptureDraftValues(),
-            Blocks.Where(block => block.IsUnlocked).Select(block => block.BlockDefinitionId).ToHashSet(),
-            SelectedPageId);
+    private StructureSnapshot CreateStructureSnapshot()
+    {
+        var template = CaptureDraftTemplate(TemplateName);
+        var structure = DynamicRecordStructureSnapshotCaptureOperations.CreatePlan(
+            template.Blocks.Select(block => new DynamicRecordSnapshotCaptureBlock(
+                block.Block.Id, block.Block.Name, block.Block.DisplayOrder,
+                block.Fields.Select(field => new DynamicRecordSnapshotCaptureField(
+                    field.Id, field.BlockDefinitionId, field.Label, field.FieldType.ToString(),
+                    field.DisplayOrder, field.OptionsJson)).ToArray())),
+            template.StandaloneFields.Select(field => new DynamicRecordSnapshotCaptureField(
+                field.Id, Guid.Empty, field.Label, field.FieldType.ToString(),
+                field.DisplayOrder, field.OptionsJson)));
+
+        var data = DynamicRecordStructureSnapshotCaptureOperations.CreateSnapshotData(
+            structure, CaptureDraftValues(),
+            Blocks.Where(block => block.IsUnlocked).Select(block => block.BlockDefinitionId),
+            template.Pages.Select(page => page.Id), SelectedPageId);
+        return new StructureSnapshot(template, data);
+    }
 
     private void PushStructureUndo()
     {
@@ -111,8 +124,8 @@ public sealed class ClientDynamicRecordViewModel(
                 block.Block.Id, block.Block.Name, block.Block.DisplayOrder,
                 block.Fields.Select(field => new DynamicRecordSnapshotFieldDefinition(field.Id, field.DisplayOrder)).ToArray())),
             template.StandaloneFields.Select(field => new DynamicRecordSnapshotFieldDefinition(field.Id, field.DisplayOrder)),
-            snapshot.Values, snapshot.UnlockedBlockIds,
-            template.Pages.OrderBy(page => page.DisplayOrder).Select(page => page.Id), snapshot.SelectedPageId);
+            snapshot.Data.Values, snapshot.Data.UnlockedBlockIds,
+            template.Pages.OrderBy(page => page.DisplayOrder).Select(page => page.Id), snapshot.Data.SelectedPageId);
 
         TemplateName = template.Template.Name;
         _templateId = template.Template.Id;

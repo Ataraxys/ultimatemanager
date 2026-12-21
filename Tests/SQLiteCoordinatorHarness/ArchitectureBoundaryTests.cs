@@ -404,6 +404,20 @@ internal static class ArchitectureBoundaryTests
             plan.StandaloneFields[0].Label != "Note" ||
             plan.StandaloneFields[1].Id != standaloneId)
             throw new InvalidOperationException("La capture de structure doit ordonner les blocs et champs sans perdre les types, options ou identifiants.");
+        var firstPageId = Guid.NewGuid();
+        var sourceValues = new Dictionary<Guid, string> { [firstFieldId] = "serialized-value" };
+        var unlockedIds = new[] { blockId };
+        var snapshot = DynamicRecordStructureSnapshotCaptureOperations.CreateSnapshotData(
+            plan, sourceValues, unlockedIds, [firstPageId], Guid.NewGuid());
+        sourceValues[firstFieldId] = "mutated-after-capture";
+        unlockedIds[0] = laterBlockId;
+
+        if (snapshot.Values[firstFieldId] != "serialized-value" ||
+            !snapshot.UnlockedBlockIds.Contains(blockId) ||
+            snapshot.UnlockedBlockIds.Contains(laterBlockId) ||
+            snapshot.SelectedPageId != firstPageId ||
+            !ReferenceEquals(snapshot.Structure, plan))
+            throw new InvalidOperationException("Le snapshot doit détacher les valeurs et verrous de leurs sources et résoudre une page sélectionnée absente.");
     }
 
     private static void AssertStructureSnapshotPageSelection()

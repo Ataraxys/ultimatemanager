@@ -166,3 +166,11 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - Le plan transporte uniquement des identifiants, libellés, noms de types, ordres et options sérialisées ; il ne dépend ni de MAUI ni des modèles observables.
 - Le ViewModel conserve la conversion vers les modèles de template historiques et la copie des pages, afin de préserver les contrats de persistance.
 - Les tests vérifient l'ordre des blocs/champs et la conservation des identifiants, types et options. La sérialisation des valeurs reste dans `DynamicRecordDraftValueOperations`.
+
+
+## Décision — enveloppe de capture des snapshots structurels
+
+- `DynamicRecordStructureSnapshotCaptureOperations.CreateSnapshotData` regroupe le plan ordonné de structure, une copie détachée des valeurs sérialisées, les identifiants des blocs déverrouillés et la page sélectionnée.
+- La page sélectionnée est normalisée à la capture : elle est conservée si elle existe, sinon la première page disponible est retenue, ou `Guid.Empty` si aucune page n'existe.
+- Le ViewModel conserve le `TemplateDefinition` historique nécessaire à la restauration des modèles UI ; l'enveloppe Application contient les métadonnées pures du snapshot et ne remplace pas le contrat de persistance.
+- Le harness vérifie l'isolation des collections sources après capture et le repli déterministe de la page. La reconstruction des objets MAUI reste une responsabilité du ViewModel.
