@@ -205,6 +205,185 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
         }, cancellationToken);
     }
 
+
+    /// <summary>
+    /// Replaces a complete template structure atomically. Existing field values are retained
+    /// by stable field ID; removed fields with stored values and removed blocks with instances
+    /// are rejected so a structural edit can never silently discard contact data.
+    /// </summary>
+    public async Task ReplaceStructureAsync(
+        Guid templateId,
+        IReadOnlyList<DynamicFormTemplateBlock> blocks,
+        IReadOnlyList<DynamicFormTemplateField> standaloneFields,
+        IReadOnlyList<DynamicFormTemplatePage> pages,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(blocks);
+        ArgumentNullException.ThrowIfNull(standaloneFields);
+        ArgumentNullException.ThrowIfNull(pages);
+        if (pages.Count == 0)
+            throw new InvalidOperationException("Un modèle doit conserver au moins une page.");
+
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+
+        var allFields = blocks.SelectMany(block => block.Fields).Concat(standaloneFields).ToArray();
+        var blockIds = blocks.Select(block => block.Id).ToHashSet();
+        var fieldIds = allFields.Select(field => field.Id).ToArray();
+        if (blocks.Any(block => block.Id == Guid.Empty || string.IsNullOrWhiteSpace(block.Name)) ||
+            blockIds.Count != blocks.Count ||
+            allFields.Any(field => field.Id == Guid.Empty || string.IsNullOrWhiteSpace(field.Label)) ||
+            fieldIds.Distinct().Count() != fieldIds.Length)
+            throw new InvalidOperationException("La structure contient des identifiants dupliqués ou des éléments invalides.");
+
+        if (pages.Any(page => page.Id == Guid.Empty || string.IsNullOrWhiteSpace(page.Title)) ||
+            pages.Select(page => page.Id).Distinct().Count() != pages.Count)
+            throw new InvalidOperationException("Les pages doivent avoir des identifiants uniques et un titre.");
+
+        await _database.ExecuteTransactionAsync(transaction =>
+        {
+            var template = transaction.Find<EntityTemplateRow>(templateId);
+            EnsureEditableTemplate(template, workspaceId);
+
+            var existingBlocks = transaction.Table<BlockDefinitionRow>()
+                .Where(item => item.TemplateId == templateId).ToList();
+            var existingFields = transaction.Table<FieldDefinitionRow>()
+                .Where(item => item.TemplateId == templateId).ToList();
+            var existingBlockIds = existingBlocks.Select(item => item.Id).ToHashSet();
+            var existingFieldIds = existingFields.Select(item => item.Id).ToHashSet();
+
+            if (blocks.Any(block => existingBlockIds.Contains(block.Id) == false && block.Id != Guid.Empty) ||
+                allFields.Any(field => existingFieldIds.Contains(field.Id) == false && field.Id != Guid.Empty))
+            {
+                // New draft elements may use fresh IDs, but an ID already owned by another
+                // template must never be reassigned to this one.
+                var foreignBlockIds = blocks.Where(block => !existingBlockIds.Contains(block.Id))
+                    .Select(block => block.Id).ToArray();
+                var foreignFieldIds = allFields.Where(field => !existingFieldIds.Contains(field.Id))
+                    .Select(field => field.Id).ToArray();
+                if (foreignBlockIds.Any(id => transaction.Find<BlockDefinitionRow>(id) is not null) ||
+                    foreignFieldIds.Any(id => transaction.Find<FieldDefinitionRow>(id) is not null))
+                    throw new InvalidOperationException("Un élément de la structure appartient déjà à un autre modèle.");
+            }
+
+            var retainedBlockIds = blockIds;
+            var retainedFieldIds = fieldIds.ToHashSet();
+            var removedBlockIds = existingBlockIds.Except(retainedBlockIds).ToArray();
+            var removedFieldIds = existingFieldIds.Except(retainedFieldIds).ToArray();
+
+            foreach (var removedFieldId in removedFieldIds)
+            {
+                var valueCount = transaction.ExecuteScalar<int>(
+                    "SELECT COUNT(*) FROM FieldValues fv INNER JOIN EntityRecords er ON er.Id = fv.EntityRecordId " +
+                    "WHERE fv.FieldDefinitionId = ? AND er.TemplateId = ? AND er.WorkspaceId = ?",
+                    removedFieldId, templateId, workspaceId);
+                if (valueCount > 0)
+                    throw new InvalidOperationException(
+                        "Validation refusée : un champ supprimé contient des données. Déplacez ou videz explicitement ces données avant de retirer ce champ.");
+            }
+
+            foreach (var removedBlockId in removedBlockIds)
+            {
+                var instanceCount = transaction.ExecuteScalar<int>(
+                    "SELECT COUNT(*) FROM BlockInstances bi INNER JOIN EntityRecords er ON er.Id = bi.EntityRecordId " +
+                    "WHERE bi.BlockDefinitionId = ? AND er.TemplateId = ? AND er.WorkspaceId = ?",
+                    removedBlockId, templateId, workspaceId);
+                if (instanceCount > 0)
+                    throw new InvalidOperationException(
+                        "Validation refusée : un bloc supprimé possède une instance dans la fiche. Les instances doivent être conservées ou traitées explicitement.");
+            }
+
+            foreach (var block in blocks.OrderBy(item => item.DisplayOrder))
+            {
+                var row = existingBlocks.FirstOrDefault(item => item.Id == block.Id)
+                    ?? new BlockDefinitionRow { Id = block.Id, TemplateId = templateId };
+                row.Name = block.Name.Trim();
+                row.DisplayOrder = block.DisplayOrder;
+                if (existingBlocks.Any(item => item.Id == block.Id))
+                    transaction.Update(row);
+                else
+                    transaction.Insert(row);
+            }
+
+            foreach (var fieldEntry in blocks.SelectMany(block => block.Fields.Select(field => (BlockId: (Guid?)block.Id, Field: field)))
+                         .Concat(standaloneFields.Select(field => (BlockId: (Guid?)null, Field: field))))
+            {
+                var field = fieldEntry.Field;
+                if (fieldEntry.BlockId is Guid parentId && !retainedBlockIds.Contains(parentId))
+                    throw new InvalidOperationException("Un champ référence un bloc absent de la structure.");
+
+                var row = existingFields.FirstOrDefault(item => item.Id == field.Id)
+                    ?? new FieldDefinitionRow { Id = field.Id, TemplateId = templateId };
+                var oldType = (FieldType)row.FieldType;
+                if (existingFieldIds.Contains(field.Id) && oldType != field.FieldType)
+                {
+                    var values = transaction.Query<FieldValueRow>(
+                        "SELECT * FROM FieldValues WHERE FieldDefinitionId = ? " +
+                        "AND EntityRecordId IN (SELECT Id FROM EntityRecords WHERE TemplateId = ? AND WorkspaceId = ?)",
+                        field.Id, templateId, workspaceId);
+                    foreach (var value in values)
+                    {
+                        value.ValueJson = DynamicFormFieldValueConverter.Convert(oldType, field.FieldType, value.ValueJson);
+                        value.UpdatedAt = DateTime.UtcNow;
+                        transaction.Update(value);
+                    }
+                }
+
+                row.TemplateId = templateId;
+                row.BlockDefinitionId = fieldEntry.BlockId;
+                row.Label = field.Label.Trim();
+                row.FieldType = (int)field.FieldType;
+                row.DisplayOrder = field.DisplayOrder;
+                row.OptionsJson = field.OptionsJson ?? "[]";
+                if (existingFieldIds.Contains(field.Id))
+                    transaction.Update(row);
+                else
+                    transaction.Insert(row);
+            }
+
+            foreach (var fieldId in removedFieldIds)
+                transaction.Delete(existingFields.First(item => item.Id == fieldId));
+            foreach (var blockId in removedBlockIds)
+                transaction.Delete(existingBlocks.First(item => item.Id == blockId));
+
+            var normalizedPages = new List<DynamicFormTemplatePage>(pages.Count);
+            var assignedBlocks = new HashSet<Guid>();
+            var assignedStandaloneFields = new HashSet<Guid>();
+            foreach (var page in pages.OrderBy(item => item.DisplayOrder))
+            {
+                var items = new List<DynamicFormTemplatePageItem>();
+                foreach (var item in page.Items.OrderBy(item => item.DisplayOrder))
+                {
+                    if (string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) &&
+                        item.BlockId is Guid blockId && item.FieldId is null &&
+                        retainedBlockIds.Contains(blockId) && assignedBlocks.Add(blockId))
+                        items.Add(item with { Type = "Block", DisplayOrder = items.Count });
+                    else if (string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) &&
+                             item.FieldId is Guid fieldId && item.BlockId is null &&
+                             standaloneFields.Any(field => field.Id == fieldId) &&
+                             assignedStandaloneFields.Add(fieldId))
+                        items.Add(item with { Type = "Field", DisplayOrder = items.Count });
+                    else
+                        throw new InvalidOperationException("La composition des pages contient une référence invalide ou dupliquée.");
+                }
+                normalizedPages.Add(page with
+                {
+                    Title = page.Title.Trim(),
+                    DisplayOrder = normalizedPages.Count,
+                    Items = items
+                });
+            }
+
+            if (assignedBlocks.Count != retainedBlockIds.Count ||
+                assignedStandaloneFields.Count != standaloneFields.Count)
+                throw new InvalidOperationException("Chaque bloc et chaque champ autonome doit être placé exactement une fois.");
+
+            template!.PageLayoutJson = JsonSerializer.Serialize(new DynamicFormTemplatePageLayout(normalizedPages));
+            template.UpdatedAt = DateTime.UtcNow;
+            transaction.Update(template);
+        }, cancellationToken);
+    }
+
     public async Task UpdateBlockAsync(Guid blockId, string name, int displayOrder, CancellationToken cancellationToken = default)
     {
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
