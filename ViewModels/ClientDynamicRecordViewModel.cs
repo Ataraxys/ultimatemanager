@@ -193,13 +193,23 @@ public sealed class ClientDynamicRecordViewModel(
                 }
             }
 
-            foreach (var block in Blocks)
+            // Only show definitions that are not assigned to any page as a fallback.
+            // Items assigned to another page must not leak into the selected page.
+            var placedBlockIds = _pages.SelectMany(item => item.Items)
+                .Where(item => string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) && item.BlockId.HasValue)
+                .Select(item => item.BlockId!.Value)
+                .ToHashSet();
+            foreach (var block in Blocks.Where(item => !placedBlockIds.Contains(item.BlockDefinitionId)))
             {
                 if (!orderedItems.Contains(block))
                     orderedItems.Add(block);
             }
 
-            foreach (var standaloneField in StandaloneFields)
+            var placedStandaloneFieldIds = _pages.SelectMany(item => item.Items)
+                .Where(item => string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) && item.FieldId.HasValue)
+                .Select(item => item.FieldId!.Value)
+                .ToHashSet();
+            foreach (var standaloneField in StandaloneFields.Where(item => !placedStandaloneFieldIds.Contains(item.Id)))
             {
                 var displayItem = GetStandaloneDisplayItem(standaloneField);
                 if (!orderedItems.Contains(displayItem))
