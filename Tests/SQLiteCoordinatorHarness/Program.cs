@@ -4700,7 +4700,6 @@ static void Assert(bool condition, string message)
     }
 }
 
-[SQLite.Table("Meetings")]
 static Task TestDynamicAddressGpsCoordinatesEnforcePairAndBounds()
 {
     var field = new DynamicRecordFieldItem(
@@ -4736,6 +4735,7 @@ static Task TestDynamicAddressGpsCoordinatesEnforcePairAndBounds()
 
     return Task.CompletedTask;
 }
+[SQLite.Table("Meetings")]
 sealed class LegacyMeetingSeedRow
 {
     public LegacyMeetingSeedRow() { }
