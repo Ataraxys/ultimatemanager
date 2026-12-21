@@ -1901,6 +1901,9 @@ static async Task TestStructureUndoRedoRestoresBlocksFieldsAndValuesAsync()
     Assert(viewModel.RedoStructure(), "Le déplacement de page doit pouvoir être rétabli.");
     Assert(viewModel.Pages.Single(page => page.Id == targetPage.Id).Items.Any(item => item.BlockId == movedBlockId),
         "Redo doit replacer le bloc sur la page cible avec son identifiant stable.");
+    viewModel.SelectPage(sourcePage.Id);
+    Assert(viewModel.DisplayBlocks.All(block => block.BlockDefinitionId != movedBlockId),
+        "Un bloc affecté à une autre page ne doit pas apparaître dans la page source.");
 }
 
 static async Task TestStructureBatchIsOneUndoStepAsync()
