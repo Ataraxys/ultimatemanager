@@ -883,7 +883,6 @@ public partial class ClientEditViewModel(
 
         using var structureChange = _dynamicRecordViewModel.BeginStructureChange();
         var copiedItems = new List<DynamicFormTemplatePageItem>();
-        var copiedBlockIds = new Dictionary<Guid, Guid>();
 
         foreach (var pageItem in sourcePage.Items.OrderBy(item => item.DisplayOrder))
         {
@@ -897,7 +896,6 @@ public partial class ClientEditViewModel(
                     continue;
 
                 var copiedBlock = await _dynamicRecordViewModel.AddBlockAsync($"{sourceBlock.Name} (copie)", cancellationToken);
-                copiedBlockIds[blockId] = copiedBlock.BlockDefinitionId;
 
                 foreach (var sourceField in sourceBlock.Fields)
                 {
