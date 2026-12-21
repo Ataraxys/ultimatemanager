@@ -84,6 +84,24 @@ internal static class ArchitectureBoundaryTests
         if (ClientLocationInputOperations.TryParseCoordinate("50,8466", out var invalidCoordinate) || invalidCoordinate is not null ||
             ClientLocationInputOperations.TryParseCoordinate("north", out invalidCoordinate) || invalidCoordinate is not null)
             throw new InvalidOperationException("Une coordonnée invalide ne doit pas être acceptée ni partiellement convertie.");
+
+        if (!ClientLocationInputOperations.TryParseLatitude("-90", out var minimumLatitude) || minimumLatitude != -90d ||
+            !ClientLocationInputOperations.TryParseLatitude("90", out var maximumLatitude) || maximumLatitude != 90d ||
+            !ClientLocationInputOperations.TryParseLongitude("-180", out var minimumLongitude) || minimumLongitude != -180d ||
+            !ClientLocationInputOperations.TryParseLongitude("180", out var maximumLongitude) || maximumLongitude != 180d)
+            throw new InvalidOperationException("Les limites géographiques valides doivent être acceptées.");
+
+        foreach (var invalidLatitude in new[] { "-90.0001", "90.0001", "NaN", "Infinity", "-Infinity" })
+        {
+            if (ClientLocationInputOperations.TryParseLatitude(invalidLatitude, out var parsed) || parsed is not null)
+                throw new InvalidOperationException("Une latitude non finie ou hors plage doit être rejetée.");
+        }
+
+        foreach (var invalidLongitude in new[] { "-180.0001", "180.0001", "NaN", "Infinity", "-Infinity" })
+        {
+            if (ClientLocationInputOperations.TryParseLongitude(invalidLongitude, out var parsed) || parsed is not null)
+                throw new InvalidOperationException("Une longitude non finie ou hors plage doit être rejetée.");
+        }
     }
 
     private static void AssertPageLayoutOperations()

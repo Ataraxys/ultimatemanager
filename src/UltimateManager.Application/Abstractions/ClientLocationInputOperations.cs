@@ -10,6 +10,35 @@ public static class ClientLocationInputOperations
                 ['\r', '\n'],
                 StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
+    /// <summary>Parses a latitude and rejects non-finite or out-of-range values.</summary>
+    public static bool TryParseLatitude(string? value, out double? coordinate) =>
+        TryParseBoundedCoordinate(value, -90d, 90d, out coordinate);
+
+    /// <summary>Parses a longitude and rejects non-finite or out-of-range values.</summary>
+    public static bool TryParseLongitude(string? value, out double? coordinate) =>
+        TryParseBoundedCoordinate(value, -180d, 180d, out coordinate);
+
+    private static bool TryParseBoundedCoordinate(
+        string? value,
+        double minimum,
+        double maximum,
+        out double? coordinate)
+    {
+        if (!TryParseCoordinate(value, out coordinate))
+            return false;
+
+        if (!coordinate.HasValue)
+            return true;
+
+        if (double.IsFinite(coordinate.Value) &&
+            coordinate.Value >= minimum &&
+            coordinate.Value <= maximum)
+            return true;
+
+        coordinate = null;
+        return false;
+    }
+
     /// <summary>
     /// Parses the invariant decimal representation used by the editor.
     /// Empty input is a valid absent coordinate; malformed input is rejected.

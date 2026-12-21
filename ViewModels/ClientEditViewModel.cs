@@ -330,8 +330,8 @@ public partial class ClientEditViewModel(
                 if (!ReferenceEquals(_coreAutoSaveCts, cts))
                     return;
                 if (string.IsNullOrWhiteSpace(Identity) ||
-                    !ClientLocationInputOperations.TryParseCoordinate(Latitude, out var latitude) ||
-                    !ClientLocationInputOperations.TryParseCoordinate(Longitude, out var longitude))
+                    !ClientLocationInputOperations.TryParseLatitude(Latitude, out var latitude) ||
+                    !ClientLocationInputOperations.TryParseLongitude(Longitude, out var longitude))
                     throw new InvalidOperationException("Vérifiez l’identité et les coordonnées GPS.");
 
                 await _clientService.UpdateAsync(CreateClient(latitude, longitude));
@@ -525,8 +525,8 @@ public partial class ClientEditViewModel(
     public async Task<bool> SaveNewClientAsync(CancellationToken cancellationToken = default)
     {
         if (_isExistingClient || !ValidateForSave() || IsBusy ||
-            !ClientLocationInputOperations.TryParseCoordinate(Latitude, out var latitudeValue) ||
-            !ClientLocationInputOperations.TryParseCoordinate(Longitude, out var longitudeValue))
+            !ClientLocationInputOperations.TryParseLatitude(Latitude, out var latitudeValue) ||
+            !ClientLocationInputOperations.TryParseLongitude(Longitude, out var longitudeValue))
         {
             return false;
         }
@@ -762,8 +762,8 @@ public partial class ClientEditViewModel(
         if (_coreAutoSavePending)
         {
             if (string.IsNullOrWhiteSpace(Identity) ||
-                !ClientLocationInputOperations.TryParseCoordinate(Latitude, out var latitude) ||
-                !ClientLocationInputOperations.TryParseCoordinate(Longitude, out var longitude))
+                !ClientLocationInputOperations.TryParseLatitude(Latitude, out var latitude) ||
+                !ClientLocationInputOperations.TryParseLongitude(Longitude, out var longitude))
                 throw new InvalidOperationException("Vérifiez l’identité et les coordonnées avant de quitter.");
 
             await _coreSaveGate.WaitAsync(cancellationToken);
@@ -1151,8 +1151,8 @@ public partial class ClientEditViewModel(
         ValidationError = _dynamicRecordViewModel.ValidateFieldValues();
         return !HasErrors &&
                string.IsNullOrWhiteSpace(ValidationError) &&
-               ClientLocationInputOperations.TryParseCoordinate(Latitude, out _) &&
-               ClientLocationInputOperations.TryParseCoordinate(Longitude, out _);
+               ClientLocationInputOperations.TryParseLatitude(Latitude, out _) &&
+               ClientLocationInputOperations.TryParseLongitude(Longitude, out _);
     }
 
     [RelayCommand]
@@ -1163,8 +1163,8 @@ public partial class ClientEditViewModel(
             return;
         }
 
-        var latitude = ClientLocationInputOperations.TryParseCoordinate(Latitude, out var currentLatitude) ? currentLatitude : null;
-        var longitude = ClientLocationInputOperations.TryParseCoordinate(Longitude, out var currentLongitude) ? currentLongitude : null;
+        var latitude = ClientLocationInputOperations.TryParseLatitude(Latitude, out var currentLatitude) ? currentLatitude : null;
+        var longitude = ClientLocationInputOperations.TryParseLongitude(Longitude, out var currentLongitude) ? currentLongitude : null;
         var initialLocation = latitude.HasValue && longitude.HasValue
             ? new LocationResult(latitude.Value, longitude.Value, Address)
             : null;
@@ -1188,8 +1188,8 @@ public partial class ClientEditViewModel(
     public async Task<bool> SaveAsync()
     {
         if (!ValidateForSave() || IsBusy ||
-            !ClientLocationInputOperations.TryParseCoordinate(Latitude, out var latitudeValue) ||
-            !ClientLocationInputOperations.TryParseCoordinate(Longitude, out var longitudeValue))
+            !ClientLocationInputOperations.TryParseLatitude(Latitude, out var latitudeValue) ||
+            !ClientLocationInputOperations.TryParseLongitude(Longitude, out var longitudeValue))
         {
             return false;
         }

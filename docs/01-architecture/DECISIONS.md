@@ -133,3 +133,10 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - Les blocs et champs sont ordonnés selon leurs `DisplayOrder`. Les valeurs absentes restent nulles ; les valeurs présentes sont associées par identifiant de définition.
 - Le ViewModel conserve la création des objets observables `DynamicRecordBlockItem` et `DynamicRecordFieldItem`, leur configuration Meetings, les notifications et le rafraîchissement asynchrone.
 - Le harness vérifie l'ordre, les valeurs, les champs autonomes, les verrous et le repli de page. Les règles de construction et de restauration des objets MAUI restent à couvrir par des tests d'intégration.
+
+
+## Décision — bornes des coordonnées GPS
+
+- Les champs de latitude et longitude sont analysés avec le format invariant déjà utilisé par l'éditeur, puis contrôlés selon leurs domaines géographiques respectifs : latitude [-90, 90], longitude [-180, 180].
+- Les valeurs non finies (NaN et infinis) sont rejetées. Une chaîne vide reste une coordonnée absente, conformément au comportement existant.
+- Les contrôles sont partagés par les parcours de validation, d'enregistrement et de sélection de position ; le modèle de localisation UI n'est pas déplacé dans Application.
