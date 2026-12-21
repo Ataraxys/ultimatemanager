@@ -72,6 +72,19 @@
             </VerticalStackLayout>
 
             <Label Text="Pages de la fiche" Style="{StaticResource SectionTitle}" />
+            <HorizontalStackLayout Spacing="6" HorizontalOptions="End"
+                                    IsVisible="{Binding IsStructureEditing}">
+                <Button Text="↶" Clicked="OnUndoStructureClicked"
+                        IsEnabled="{Binding CanUndoStructure}"
+                        ToolTipProperties.Text="Annuler la dernière modification"
+                        Padding="9,4" FontSize="20" BackgroundColor="Transparent"
+                        TextColor="{StaticResource Primary}" />
+                <Button Text="↷" Clicked="OnRedoStructureClicked"
+                        IsEnabled="{Binding CanRedoStructure}"
+                        ToolTipProperties.Text="Rétablir la modification"
+                        Padding="9,4" FontSize="20" BackgroundColor="Transparent"
+                        TextColor="{StaticResource Primary}" />
+            </HorizontalStackLayout>
             <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
                 <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never" HorizontalOptions="Fill">
                     <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Pages}" Spacing="8">
