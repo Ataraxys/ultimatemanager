@@ -38,8 +38,17 @@ public sealed class ClientDynamicRecordViewModel(
     private readonly Stack<StructureSnapshot> _redoHistory = [];
     private const int MaximumHistoryEntries = 50;
 
+    public event EventHandler? StructureHistoryChanged;
+
     public bool CanUndoStructure => _isDraft && _undoHistory.Count > 0;
     public bool CanRedoStructure => _isDraft && _redoHistory.Count > 0;
+
+    private void NotifyStructureHistoryChanged()
+    {
+        OnPropertyChanged(nameof(CanUndoStructure));
+        OnPropertyChanged(nameof(CanRedoStructure));
+        StructureHistoryChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     private StructureSnapshot CreateStructureSnapshot() =>
         new(CaptureDraftTemplate(TemplateName), CaptureDraftValues(), SelectedPageId);
@@ -55,8 +64,7 @@ public sealed class ClientDynamicRecordViewModel(
             foreach (var snapshot in retained) _undoHistory.Push(snapshot);
         }
         _redoHistory.Clear();
-        OnPropertyChanged(nameof(CanUndoStructure));
-        OnPropertyChanged(nameof(CanRedoStructure));
+        NotifyStructureHistoryChanged();
     }
 
     public bool UndoStructure()
@@ -64,6 +72,7 @@ public sealed class ClientDynamicRecordViewModel(
         if (!CanUndoStructure) return false;
         _redoHistory.Push(CreateStructureSnapshot());
         RestoreStructureSnapshot(_undoHistory.Pop());
+        NotifyStructureHistoryChanged();
         return true;
     }
 
@@ -72,6 +81,7 @@ public sealed class ClientDynamicRecordViewModel(
         if (!CanRedoStructure) return false;
         _undoHistory.Push(CreateStructureSnapshot());
         RestoreStructureSnapshot(_redoHistory.Pop());
+        NotifyStructureHistoryChanged();
         return true;
     }
 
@@ -115,8 +125,6 @@ public sealed class ClientDynamicRecordViewModel(
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(SelectedPageId));
         OnPropertyChanged(nameof(DisplayBlocks));
-        OnPropertyChanged(nameof(CanUndoStructure));
-        OnPropertyChanged(nameof(CanRedoStructure));
         _ = RefreshMeetingsAsync();
     }
 
@@ -407,8 +415,7 @@ public sealed class ClientDynamicRecordViewModel(
         _isDraft = true;
         _undoHistory.Clear();
         _redoHistory.Clear();
-        OnPropertyChanged(nameof(CanUndoStructure));
-        OnPropertyChanged(nameof(CanRedoStructure));
+        NotifyStructureHistoryChanged();
         foreach (var field in AllFields)
             field.IsEditing = false;
         OnPropertyChanged(nameof(IsDraft));
@@ -424,8 +431,7 @@ public sealed class ClientDynamicRecordViewModel(
         {
             _undoHistory.Clear();
             _redoHistory.Clear();
-            OnPropertyChanged(nameof(CanUndoStructure));
-            OnPropertyChanged(nameof(CanRedoStructure));
+            NotifyStructureHistoryChanged();
             if (_isDraft)
             {
                 var currentFields = AllFields.ToList();
@@ -1156,8 +1162,7 @@ public sealed class ClientDynamicRecordViewModel(
         await LoadAsync(record, cancellationToken);
         _undoHistory.Clear();
         _redoHistory.Clear();
-        OnPropertyChanged(nameof(CanUndoStructure));
-        OnPropertyChanged(nameof(CanRedoStructure));
+        NotifyStructureHistoryChanged();
         OnPropertyChanged(nameof(IsDraft));
     }
 
