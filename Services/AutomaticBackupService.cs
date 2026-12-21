@@ -2,7 +2,6 @@ namespace UltimateManager.Services;
 
 public sealed class AutomaticBackupService(ICompleteBackupService completeBackupService) : IAutomaticBackupService
 {
-    private const string FirstSharePreferenceKey = "complete-backup-first-share-offered";
     private readonly ICompleteBackupService _completeBackupService = completeBackupService;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -11,18 +10,9 @@ public sealed class AutomaticBackupService(ICompleteBackupService completeBackup
         await _gate.WaitAsync(cancellationToken);
         try
         {
+            // Automatic backups remain in the app's private storage. Sharing is an
+            // explicit user action and must never be triggered by an ordinary edit.
             await _completeBackupService.CreateAsync(cancellationToken);
-            if (Preferences.Default.Get(FirstSharePreferenceKey, false))
-            {
-                return;
-            }
-
-            Preferences.Default.Set(FirstSharePreferenceKey, true);
-            await Share.Default.RequestAsync(new ShareFileRequest
-            {
-                Title = "Choisir l’emplacement de la sauvegarde UltimateManager",
-                File = new ShareFile(_completeBackupService.BackupFilePath)
-            });
         }
         finally
         {
