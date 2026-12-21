@@ -203,17 +203,29 @@ public partial class ContactImportPage : ContentPage
 
     private static Client? FindDuplicate(IEnumerable<Client> clients, Client importedClient)
     {
-        if (string.IsNullOrWhiteSpace(importedClient.PhoneNumber))
+        var normalizedPhone = NormalizePhone(importedClient.PhoneNumber);
+        if (normalizedPhone.Length > 0)
         {
-            return clients.FirstOrDefault(client =>
-                !string.IsNullOrWhiteSpace(importedClient.Email) &&
-                string.Equals(client.Email, importedClient.Email, StringComparison.OrdinalIgnoreCase));
+            var duplicateByPhone = clients.FirstOrDefault(client =>
+            {
+                var existingPhone = NormalizePhone(client.PhoneNumber);
+                return existingPhone.Length > 0 &&
+                       string.Equals(existingPhone, normalizedPhone, StringComparison.Ordinal);
+            });
+
+            if (duplicateByPhone is not null)
+                return duplicateByPhone;
         }
 
-        var normalizedPhone = NormalizePhone(importedClient.PhoneNumber);
-        return clients.FirstOrDefault(client => NormalizePhone(client.PhoneNumber) == normalizedPhone);
+        var normalizedEmail = importedClient.Email?.Trim();
+        if (string.IsNullOrWhiteSpace(normalizedEmail))
+            return null;
+
+        return clients.FirstOrDefault(client =>
+            !string.IsNullOrWhiteSpace(client.Email) &&
+            string.Equals(client.Email.Trim(), normalizedEmail, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static string NormalizePhone(string phoneNumber) =>
-        new(phoneNumber.Where(char.IsDigit).ToArray());
+    private static string NormalizePhone(string? phoneNumber) =>
+        new((phoneNumber ?? string.Empty).Where(char.IsDigit).ToArray());
 }
