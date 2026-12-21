@@ -143,3 +143,11 @@ La publication est autorisée uniquement lorsque tous les bloquants sont résolu
 - `Info.plist` contient `NSContactsUsageDescription` pour expliquer l'accès aux contacts sur iOS.
 - HEAD contrôlé : `23ce9315867932c9de39a490e16c4142c114d423` (`feature/pre-playstore-hardening`). Le run GitHub Actions `50767697890` a terminé avec succès : build Android Release et harness SQLite / formulaires dynamiques.
 - Cette validation CI ne remplace pas le test sur appareil du refus et de la révocation de permission, ni la vérification tactile du parcours complet d'import.
+
+### Garde-fous de navigation et cycle de support MAUI (21 décembre 2026)
+
+- Le harness d'architecture vérifie désormais que chaque route déclarée par `Routing.RegisterRoute` dans `AppShell` correspond à une page enregistrée dans le conteneur DI (`AddTransient` ou `AddSingleton`). Ce contrôle statique réduit le risque d'ajouter une route Shell qui ne peut pas être activée par injection constructeur ; il ne remplace pas un test de navigation runtime.
+- Le harness vérifie également l'absence de référence à `App.Services` dans les sources C# de production. Le service locator ne doit pas être réintroduit.
+- La factory `MeetingEditorPageFactory` conserve une résolution DI au point de composition UI pour obtenir un ViewModel neuf par éditeur ; ce service locator localisé est intentionnel et distinct de l'ancien accès statique global.
+- La politique Microsoft consultée le 21 décembre 2026 indique que .NET MAUI 10 est encore supporté jusqu'au 11 mai 2027, tandis que .NET MAUI 11 est supporté jusqu'au 9 mai 2028. MAUI 10 doit rester sur son dernier niveau de maintenance pour bénéficier du support. Une montée vers MAUI 11 ne doit pas être automatique : cette version exige Android API 24 au minimum, contre le minimum 23 actuellement déclaré dans le projet. Évaluer et tester ce changement séparément avant de modifier le framework cible.
+- Références officielles : [cycle de support .NET MAUI](https://dotnet.microsoft.com/fr-fr/platform/support/policy/maui) (mise à jour du 7 décembre 2026) et [cycle de support .NET](https://dotnet.microsoft.com/fr-fr/platform/support/policy) (mise à jour du 8 décembre 2026).
