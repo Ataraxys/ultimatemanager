@@ -35,7 +35,7 @@ Ce document suit les conditions de publication de la première version Android. 
 
 ## Risques connus à traiter
 
-- `App.Services` reste utilisé par `TemplatesPage`, `ClientDetailsPage` et `ClientEditPage`. `AgendaPage` a été migrée vers une `MeetingEditorPageFactory` injectée ; cette factory concentre la création du ViewModel transitoire et l'initialisation du rendez-vous, mais utilise encore le fournisseur DI au point de composition UI. Le retrait complet de `App.Services` exige encore de revoir les routes Shell et les pages créées avec paramètres ou callbacks.
+- `App.Services` reste exposé statiquement dans `App.xaml.cs`, mais les pages `AgendaPage`, `ClientDetailsPage`, `ClientEditPage` et `TemplatesPage` n'en dépendent plus. Les pages modales de rendez-vous et de sélection de clients sont construites par des factories injectées. Le retrait de la propriété statique exige encore un inventaire de tous les usages hors de ces pages et une migration des routes Shell.
 - Les classes `ClientEditPage.xaml.cs`, `ClientDynamicRecordViewModel` et `ClientEditViewModel` restent volumineuses. Le découpage doit être progressif et protégé par des tests de non-régression.
 - `GooglePlaceSearchProvider` transforme les réponses HTTP non réussies en résultats vides/null. Cela masque les différences entre absence de résultat, clé invalide, quota et panne réseau ; le contrat d'erreur UX doit être amélioré sans rendre l'écran instable.
 - Les migrations sont centralisées dans `SqliteMigrationCatalog` et `SqliteMigrationRunner`; la couverture du catalogue ne remplace pas un essai sur des bases utilisateur réelles.
@@ -46,7 +46,7 @@ Ce document suit les conditions de publication de la première version Android. 
 ### Constats confirmés
 
 - Le point de composition est centralisé dans `MauiProgram.CreateMauiApp`, ce qui est une bonne base. Les repositories SQLite et le coordinateur sont enregistrés en singleton ; les pages et ViewModels principaux sont enregistrés en transient.
-- `App.xaml.cs` conserve encore le conteneur dans `App.Services` statique. `AgendaPage`, `ClientDetailsPage` et `ClientEditPage` ont été migrées vers l'injection constructeur pour leurs dépendances de page ; `TemplatesPage` utilise encore le service locator pour construire sa page modale de sélection. Le retrait global de `App.Services` reste donc incomplet.
+- `App.xaml.cs` conserve encore le conteneur dans `App.Services` statique, mais `AgendaPage`, `ClientDetailsPage`, `ClientEditPage` et `TemplatesPage` reçoivent désormais leurs dépendances par constructeur. Les pages modales avec paramètres utilisent des factories typées. Le retrait global de la propriété statique reste à faire après inventaire de tous ses usages et validation des routes.
 - `SqliteLocalWorkspaceContext` lance `InitializeAsync` dans son constructeur et mémorise la Task. Les appels à `EnsureInitializedAsync` attendent bien cette tâche, mais le démarrage asynchrone implicite rend le moment de l'initialisation moins explicite et impose de vérifier que tous les consommateurs attendent l'initialisation avant d'utiliser `WorkspaceId`.
 - `SQLiteDatabaseCoordinator` centralise une connexion, un verrou asynchrone et l'initialisation lazy. Cette responsabilité est cohérente et ne justifie pas une réécriture sans preuve de défaut.
 - `GooglePlaceSearchProvider` convertit les réponses HTTP non réussies en résultats vides ou `null`. Cela masque les erreurs de configuration, quota et réseau. L'évolution doit préserver les contrats existants et permettre à l'interface d'afficher un état d'erreur compréhensible.
@@ -66,9 +66,11 @@ Ce document suit les conditions de publication de la première version Android. 
 - Le comportement de création depuis le jour sélectionné et de modification d'un rendez-vous est conservé dans le code ; la validation runtime reste à faire.
 - La factory est enregistrée dans `MauiProgram`. `ClientDetailsPage` et `ClientEditPage` reçoivent maintenant leurs dépendances par constructeur ; leurs résolutions directes via `App.Services` ont été retirées.
 - `ClientDetailsPage` réutilise la factory pour ouvrir l'éditeur de rendez-vous avec l'ID du client et le callback de rafraîchissement de ses rendez-vous.
-- `ClientEditPage` reçoit également le service client, les services d'affectation de modèles et de sauvegarde automatique, ainsi que la factory de rendez-vous. La création de la page modale de sélection de clients et l'enregistrement de sauvegarde passent par ces dépendances injectées.
-- Les routes Shell restent déclarées par type (`Routing.RegisterRoute`). L'activation de ces constructeurs par le mécanisme de création de pages MAUI doit être confirmée par compilation et test de navigation sur appareil ; aucune validation runtime n'est revendiquée à ce stade.
-- `TemplatesPage` conserve encore trois résolutions via `App.Services` pour créer `TemplateClientSelectionPage`. La propriété statique ne peut donc pas encore être supprimée.
+- `ClientEditPage` reçoit le service client, le service de sauvegarde automatique et les factories de rendez-vous et de sélection de clients. Le client exclu lors de la propagation depuis une fiche est transmis explicitement à la factory ; la page modale continue de recevoir les mêmes services applicatifs.
+- `TemplatesPage` utilise désormais `TemplateClientSelectionPageFactory` au lieu de résoudre trois services avec `App.Services` et de construire directement la page modale.
+- `TemplateClientSelectionPageFactory` centralise la construction de la page modale, son modèle réutilisable et l'éventuel client à exclure. Elle est enregistrée en singleton dans `MauiProgram` ; les services injectés sont eux-mêmes enregistrés dans le conteneur.
+- Les routes Shell restent déclarées par type (`Routing.RegisterRoute`). L'activation des constructeurs injectés doit être confirmée par compilation et test de navigation sur appareil ; aucune validation runtime n'est revendiquée à ce stade.
+- Les quatre pages migrées ne contiennent plus de référence à `App.Services`. La propriété statique ne peut toutefois pas encore être supprimée sans rechercher et migrer les autres usages dans l'ensemble du projet.
 
 ## Résultats de l'audit persistance / sécurité (21 décembre 2026)
 
