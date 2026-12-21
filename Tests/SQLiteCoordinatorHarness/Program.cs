@@ -1961,11 +1961,9 @@ static async Task TestStructureUndoRedoRestoresBlocksFieldsAndValuesAsync()
 
     // Deleting and restoring a block must preserve its identity, field order,
     // serialized values and lock state across both Undo and Redo.
-    var secondField = await viewModel.AddFieldAsync(
-        viewModel.Blocks.Single(block => block.BlockDefinitionId == addedBlock.BlockDefinitionId),
-        FieldType.ShortText,
-        "Deuxième champ");
     var blockBeforeDelete = viewModel.Blocks.Single(block => block.BlockDefinitionId == addedBlock.BlockDefinitionId);
+    await viewModel.AddFieldAsync(blockBeforeDelete, FieldType.ShortText, "Deuxième champ");
+    var secondField = blockBeforeDelete.Fields.Single(field => field.Label == "Deuxième champ");
     blockBeforeDelete.IsUnlocked = true;
     blockBeforeDelete.Fields.Single(field => field.Id == secondField.Id).Value = "Deuxième valeur";
     var expectedFieldIds = blockBeforeDelete.Fields.Select(field => field.Id).ToArray();
