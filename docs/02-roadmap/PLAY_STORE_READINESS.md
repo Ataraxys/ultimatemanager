@@ -333,3 +333,9 @@ La grille est figée pour les prochains rapports. Un point n'est acquis que lors
 - Elles restent dans le même namespace et conservent leurs contrats publics et notifications observables ; aucune modification de comportement ni de format de données n'est recherchée dans ce déplacement.
 - Le harness référence explicitement le nouveau fichier afin que le build de test compile exactement les classes utilisées par l'application.
 - Cette extraction réduit la responsabilité et la taille du fichier `ClientDynamicRecordViewModel` ; elle constitue une étape de découpage, pas la validation complète du critère A4.
+
+### Cible Android explicite
+
+- Le premier contrôle du Target SDK a révélé que `AndroidTargetSdkVersion` n'était pas défini dans le projet et que MSBuild le résolvait donc comme vide, même si le build Android pouvait compiler.
+- La cible Android est maintenant fixée explicitement à API 36 dans le projet MAUI. Le workflow vérifie la propriété résolue avant de lancer le build ; le garde-fou de release applique la même borne.
+- Le passage à API 36 reste une cible de compilation/configuration : la compatibilité runtime et les parcours sur appareils doivent encore être vérifiés.
