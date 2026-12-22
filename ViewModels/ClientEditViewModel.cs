@@ -858,7 +858,7 @@ public partial class ClientEditViewModel(
                 if (sourceBlock is null || sourceBlock.IsStandaloneGroup)
                     continue;
 
-                var copiedBlock = await _dynamicRecordViewModel.AddBlockAsync($"\u007bsourceBlock.Name\u007d (copie)", cancellationToken);
+                var copiedBlock = await _dynamicRecordViewModel.AddBlockAsync($"{sourceBlock.Name} (copie)", cancellationToken);
                 foreach (var sourceField in sourceBlock.Fields)
                 {
                     await _dynamicRecordViewModel.AddFieldAsync(copiedBlock, sourceField.FieldType, sourceField.Label, cancellationToken);
