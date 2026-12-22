@@ -8,7 +8,6 @@ public sealed class DebouncedAsyncOperation
 {
     private readonly object _sync = new();
     private CancellationTokenSource? _current;
-    private bool _isCancelled;
 
     public Task ScheduleAsync(
         Func<CancellationToken, Task> operation,
@@ -24,10 +23,9 @@ public sealed class DebouncedAsyncOperation
         {
             previous = _current;
             _current = next;
-            _isCancelled = false;
         }
 
-        previous?.Cancel();
+        CancelSafely(previous);
         return ExecuteAsync(next, operation, delay);
     }
 
@@ -38,10 +36,24 @@ public sealed class DebouncedAsyncOperation
         {
             current = _current;
             _current = null;
-            _isCancelled = true;
         }
 
-        current?.Cancel();
+        CancelSafely(current);
+    }
+
+    private static void CancelSafely(CancellationTokenSource? source)
+    {
+        if (source is null)
+            return;
+
+        try
+        {
+            source.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // The previous operation may have completed between replacement and cancellation.
+        }
     }
 
     private async Task ExecuteAsync(
@@ -55,10 +67,11 @@ public sealed class DebouncedAsyncOperation
             await Task.Delay(delay, token);
             lock (_sync)
             {
-                if (_isCancelled || !ReferenceEquals(_current, source))
+                if (!ReferenceEquals(_current, source))
                     return;
             }
 
+            token.ThrowIfCancellationRequested();
             await operation(token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)

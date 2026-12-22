@@ -250,7 +250,7 @@ La grille est figée pour les prochains rapports. Un point n'est acquis que lors
 ### Extraction du déclenchement différé de l'autosauvegarde — 22 décembre 2026
 
 - Le mécanisme de temporisation/remplacement des sauvegardes des champs principaux de `ClientEditViewModel` est extrait dans `DebouncedAsyncOperation`.
-- Chaque exécution possède désormais son propre `CancellationTokenSource`, annulé lorsqu'une nouvelle modification arrive et libéré par l'exécution qui le possède ; le ViewModel ne détruit plus directement le token source d'une tâche encore en cours.
+- Chaque exécution possède désormais son propre `CancellationTokenSource`, annulé lorsqu'une nouvelle modification arrive et libéré par l'exécution qui le possède ; le ViewModel ne détruit plus directement le token source d'une tâche encore en cours. Le remplacement tolère également la fin concurrente de l'ancienne tâche, qui peut avoir libéré son token avant l'appel à l'annulation.
 - Le verrou de sérialisation des mises à jour client et la validation des coordonnées restent dans le ViewModel : la primitive ne connaît ni SQLite, ni l'UI, ni les modèles métier.
 - Le test 106 vérifie que seule la dernière opération planifiée s'exécute et qu'une annulation explicite empêche l'exécution.
 - Ce lot ne modifie pas le mécanisme d'autosauvegarde des champs dynamiques. La compilation et le test doivent être confirmés par la CI déclenchée par le push ; aucune validation locale n'est revendiquée.

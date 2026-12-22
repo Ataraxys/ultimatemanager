@@ -5489,4 +5489,10 @@ static async Task TestDebouncedOperationRunsOnlyLatestAsync()
     await cancelled;
     Assert(calls.SequenceEqual(["second"]),
         "Une opération annulée explicitement ne doit pas être exécutée.");
+
+    var concurrentSchedules = Enumerable.Range(0, 64)
+        .Select(_ => Task.Run(async () =>
+            await scheduler.ScheduleAsync(_ => Task.CompletedTask, TimeSpan.Zero)))
+        .ToArray();
+    await Task.WhenAll(concurrentSchedules);
 }
