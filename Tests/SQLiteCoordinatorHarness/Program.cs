@@ -1937,8 +1937,19 @@ static async Task TestDraftTemplateSwitchAndCancelNoWritesAsync()
     Assert(service.PersistenceWrites == 0 && service.PersistedTemplates.Count == 0 && service.PersistedRecords.Count == 0,
         "La sélection/changement de template ne doit pas écrire en base.");
 
+    using (viewModel.BeginStructureChange())
+    {
+        // Register a pending structural edit so ResetDraft must clear Undo/Redo state too.
+    }
+    Assert(viewModel.CanUndoStructure, "Une modification structurelle de brouillon doit créer une entrée Undo.");
+
     viewModel.ResetDraft();
-    Assert(viewModel.Blocks.Count == 0, "L'annulation doit vider le brouillon en mémoire.");
+    Assert(viewModel.Blocks.Count == 0 && viewModel.DisplayBlocks.Count == 0,
+        "L'annulation doit vider les blocs et les éléments d'affichage du brouillon.");
+    Assert(viewModel.TemplateName.Length == 0 && viewModel.SelectedPageId == Guid.Empty,
+        "L'annulation doit réinitialiser le nom du template et la page sélectionnée.");
+    Assert(!viewModel.IsDraft && !viewModel.CanUndoStructure && !viewModel.CanRedoStructure,
+        "L'annulation doit sortir du mode brouillon et vider l'historique Undo/Redo.");
     Assert(service.PersistenceWrites == 0 && service.PersistedTemplates.Count == 0 && service.PersistedRecords.Count == 0,
         "L'annulation d'un brouillon doit laisser les données persistantes intactes.");
 }
