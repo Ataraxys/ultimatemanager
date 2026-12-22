@@ -858,8 +858,7 @@ public partial class ClientEditViewModel(
                 if (sourceBlock is null || sourceBlock.IsStandaloneGroup)
                     continue;
 
-                var copiedBlock = await _dynamicRecordViewModel.AddBlockAsync($"{sourceBlock.Name} (copie)", cancellationToken);
-
+                var copiedBlock = await _dynamicRecordViewModel.AddBlockAsync($"\u007bsourceBlock.Name\u007d (copie)", cancellationToken);
                 foreach (var sourceField in sourceBlock.Fields)
                 {
                     await _dynamicRecordViewModel.AddFieldAsync(copiedBlock, sourceField.FieldType, sourceField.Label, cancellationToken);
@@ -888,40 +887,16 @@ public partial class ClientEditViewModel(
             }
         }
 
-        // AddBlockAsync temporarily appends new definitions to the selected page.
-        // Rebuild from the pre-copy layout so those items exist only on the duplicate.
-        var pages = originalPages.Select(page => page with { DisplayOrder = page.DisplayOrder }).ToList();
-        var copiedPage = new DynamicFormTemplatePage(
-            Guid.NewGuid(),
-            $"{sourcePage.Title} (copie)",
-            pages.Count,
-            copiedItems);
-        pages.Add(copiedPage);
+        // Rebuild the layout from the pre-copy snapshot: creation APIs may append definitions
+        // to the selected page, but those additions must belong only to the duplicate.
+        var copiedPage = DynamicFormPageLayoutOperations.CreateDuplicatedPage(
+            sourcePage, Guid.NewGuid(), copiedItems);
+        var pages = originalPages.Append(copiedPage).ToList();
         _dynamicRecordViewModel.SetPages(pages, copiedPage.Id, recordHistory: false);
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(SelectedPageId));
         OnPropertyChanged(nameof(EditableDynamicBlocks));
         ObserveDynamicFields();
-    }
-
-    private async Task CopyFieldContentAsync(
-        DynamicRecordFieldItem source,
-        DynamicRecordFieldItem target,
-        CancellationToken cancellationToken)
-    {
-        if (source.IsDropdown && !string.IsNullOrWhiteSpace(source.Definition.OptionsJson))
-        {
-            try
-            {
-                var options = System.Text.Json.JsonSerializer.Deserialize<List<string>>(source.Definition.OptionsJson) ?? [];
-                if (options.Count >= 2)
-                    await _dynamicRecordViewModel.UpdateFieldOptionsAsync(target, string.Join("; ", options), cancellationToken);
-            }
-            catch (System.Text.Json.JsonException) { }
-        }
-
-        if (source.FieldType != FieldType.Meetings)
-            target.RestoreSerializedValue(source.SerializeValue());
     }
 
     public async Task RenamePageAsync(Guid pageId, string title, CancellationToken cancellationToken = default)
