@@ -62,5 +62,6 @@
 	<Compile Include="..\..\ViewModels\ClientDynamicRecordViewModel.cs" Link="Production\ClientDynamicRecordViewModel.cs" />
 	<Compile Include="..\..\ViewModels\ClientDetailsViewModel.cs" Link="Production\ClientDetailsViewModel.cs" />
 	<Compile Include="..\..\ViewModels\ClientEditViewModel.cs" Link="Production\ClientEditViewModel.cs" />
+	<Compile Include="..\..\Services\ClientEditTemplateOperations.cs" Link="Production\ClientEditTemplateOperations.cs" />
   </ItemGroup>
 </Project>

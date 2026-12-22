@@ -470,7 +470,7 @@ public partial class ClientEditViewModel(
     private async Task PrepareWorkingTemplateAsync(EntityTemplate template, CancellationToken cancellationToken)
     {
         var source = template.Id == Guid.Empty
-            ? CreateStarterTemplate()
+            ? ClientEditTemplateOperations.CreateStarterTemplate()
             : await _dynamicFormService.GetTemplateAsync(template.Id, cancellationToken)
                 ?? throw new InvalidOperationException("Le template sélectionné n’existe plus.");
         _sourceTemplateId = template.Id;
@@ -479,48 +479,7 @@ public partial class ClientEditViewModel(
         OnPropertyChanged(nameof(SelectedTemplateId));
     }
 
-    private static TemplateDefinition CreateStarterTemplate()
-    {
-        var addressBlockId = Guid.NewGuid();
-        var meetingsBlockId = Guid.NewGuid();
-        return new TemplateDefinition
-        {
-            Template = new EntityTemplate { Id = Guid.Empty, Name = "Fiche de départ", EntityType = "Client" },
-            Blocks =
-            [
-                new BlockDefinitionModel
-                {
-                    Block = new BlockDefinition { Id = addressBlockId, Name = "Adresse", DisplayOrder = 0 },
-                    Fields =
-                    [
-                        new FieldDefinition
-                        {
-                            Id = Guid.NewGuid(),
-                            BlockDefinitionId = addressBlockId,
-                            Label = "Adresse",
-                            FieldType = FieldType.Address,
-                            DisplayOrder = 0
-                        }
-                    ]
-                },
-                new BlockDefinitionModel
-                {
-                    Block = new BlockDefinition { Id = meetingsBlockId, Name = "Rendez-vous", DisplayOrder = 1 },
-                    Fields =
-                    [
-                        new FieldDefinition
-                        {
-                            Id = Guid.NewGuid(),
-                            BlockDefinitionId = meetingsBlockId,
-                            Label = "Agenda",
-                            FieldType = FieldType.Meetings,
-                            DisplayOrder = 0
-                        }
-                    ]
-                }
-            ]
-        };
-    }
+
 
     public async Task<bool> SaveNewClientAsync(CancellationToken cancellationToken = default)
     {
