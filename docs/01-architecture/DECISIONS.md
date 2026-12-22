@@ -18,7 +18,7 @@
 - Les sauvegardes automatiques restent dans le stockage privé de l'application. Leur partage est une action explicite de l'utilisateur.
 - La sauvegarde complète est actuellement exportable mais sa restauration n'est pas implémentée. Ne pas présenter l'export ZIP comme une stratégie de restauration disponible.
 - Le manifeste Android désactive désormais `allowBackup` pour éviter l'inclusion automatique des données privées dans les sauvegardes système Android. L'export applicatif explicite reste distinct de cette politique.
-- Le manifeste Android désactive explicitement le trafic HTTP en clair avec `usesCleartextTraffic="false"`. Les intégrations réseau doivent utiliser HTTPS ; une exception HTTP ne peut être introduite qu'après analyse de sécurité et justification documentée.
+- Le manifeste Android désactive explicitement le trafic HTTP en clair avec `usesCleartextTraffic="false"`. Les intégrations réseau doivent utiliser HTTPS ; toute exception HTTP nécessite une analyse de sécurité et une justification documentée.
 
 ## Décision — opérations pures de saisie de localisation
 
@@ -92,7 +92,6 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - Si aucune page n'existe, l'appelant fournit l'identifiant de la page de repli, ce qui garde la transformation déterministe et testable.
 - Le ViewModel reste responsable de fournir les identifiants des définitions et d'intégrer le résultat à son état observable.
 
-
 ## Décision — historique Undo/Redo borné des structures dynamiques
 
 - La mécanique générique des piles Undo/Redo est isolée dans `BoundedUndoRedoHistory<T>` (Application), avec une capacité explicite, une éviction des états les plus anciens et l'invalidation de Redo lors d'une nouvelle modification.
@@ -143,20 +142,17 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - Les valeurs non finies (NaN et infinis) sont rejetées. Une chaîne vide reste une coordonnée absente, conformément au comportement existant.
 - Les contrôles sont partagés par les parcours de validation, d'enregistrement et de sélection de position ; le modèle de localisation UI n'est pas déplacé dans Application.
 
-
 ## Décision — coordonnées des rendez-vous
 
 - L'éditeur de rendez-vous réutilise les règles de parsing GPS de l'éditeur de contact : format invariant, bornes géographiques et rejet des valeurs non finies.
 - Une paire GPS doit être complète ; deux champs vides restent autorisés et conservent le comportement historique de repli sur le point déjà associé à l'adresse.
 - Les coordonnées renvoyées par le sélecteur cartographique sont validées avant de modifier l'adresse du rendez-vous. Une réponse invalide ne doit pas écraser le point existant.
 
-
 ## Décision — validation des coordonnées des champs Adresse
 
 - Les coordonnées des champs dynamiques Adresse passent par le même parseur de paire GPS que les contacts et les rendez-vous.
 - Cela empêche la sérialisation d'une adresse avec une latitude ou longitude hors plage, non finie ou incomplète ; le champ GeoPoint conserve également ses contrôles spécifiques.
 - Les coordonnées absentes restent absentes et ne sont pas transformées en point GPS (les sorties numériques du helper sont ignorées lorsque la méthode retourne false).
-
 
 ## Décision — parsing des tags de contact
 
