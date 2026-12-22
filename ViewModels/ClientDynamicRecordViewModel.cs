@@ -1002,30 +1002,15 @@ public sealed class ClientDynamicRecordViewModel(
             PushStructureUndo();
             var source = await _formService.GetBlockTemplateAsync(blockTemplateId, cancellationToken)
                 ?? throw new InvalidOperationException("Le modèle de bloc sélectionné est introuvable.");
-            var block = new BlockDefinition
-            {
-                Id = Guid.NewGuid(),
-                TemplateId = _templateId,
-                Name = source.Template.BlockName,
-                DisplayOrder = Blocks.Count
-            };
-            var fields = source.Fields.OrderBy(field => field.DisplayOrder).Select(field =>
-            {
-                var definition = new FieldDefinition
-                {
-                    Id = Guid.NewGuid(),
-                    BlockDefinitionId = block.Id,
-                    Label = field.Label,
-                    FieldType = field.FieldType,
-                    DisplayOrder = field.DisplayOrder,
-                    OptionsJson = field.OptionsJson
-                };
-                return new DynamicRecordFieldItem(definition, null, _serializer)
+            var clonedBlock = DynamicRecordBlockTemplateOperations.CreateDraftBlock(
+                source, _templateId, Blocks.Count);
+            var fields = clonedBlock.Fields.Select(definition =>
+                new DynamicRecordFieldItem(definition, null, _serializer)
                 {
                     MeetingsContactId = _externalEntityId
-                };
-            }).ToList();
-            var draftItem = new DynamicRecordBlockItem(block.Id, block.Name, fields);
+                }).ToList();
+            var draftItem = new DynamicRecordBlockItem(
+                clonedBlock.Block.Id, clonedBlock.Block.Name, fields);
             Blocks.Add(draftItem);
             return draftItem;
         }

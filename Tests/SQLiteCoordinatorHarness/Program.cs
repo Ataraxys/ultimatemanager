@@ -119,7 +119,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("104_CONTACT_BACKUP_MAPPING_PRESERVES_ALL_SNAPSHOT_FIELDS", TestContactBackupMappingPreservesAllSnapshotFields),
     ("105_CLIENT_EDIT_MAPPING_NORMALIZES_CORE_INPUTS", TestClientEditMappingNormalizesCoreInputs),
     ("106_DEBOUNCED_OPERATION_RUNS_ONLY_LATEST", TestDebouncedOperationRunsOnlyLatestAsync),
-    ("107_DEBOUNCED_OPERATION_CANCEL_AWAITS_IN_FLIGHT_OPERATION", TestDebouncedOperationCancelAwaitsInFlightOperationAsync)
+    ("107_DEBOUNCED_OPERATION_CANCEL_AWAITS_IN_FLIGHT_OPERATION", TestDebouncedOperationCancelAwaitsInFlightOperationAsync),
+    ("108_BLOCK_TEMPLATE_DRAFT_CLONE_REGENERATES_IDENTITIES_AND_PRESERVES_ORDER", TestBlockTemplateDraftCloneRegeneratesIdentitiesAndPreservesOrder)
 };
 
 var failed = 0;
@@ -5266,6 +5267,63 @@ static async Task TestDebouncedOperationRunsOnlyLatestAsync()
             await scheduler.ScheduleAsync(_ => Task.CompletedTask, TimeSpan.Zero)))
         .ToArray();
     await Task.WhenAll(concurrentSchedules);
+}
+
+static Task TestBlockTemplateDraftCloneRegeneratesIdentitiesAndPreservesOrder()
+{
+    var firstFieldId = Guid.NewGuid();
+    var secondFieldId = Guid.NewGuid();
+    var source = new BlockTemplateDefinition
+    {
+        Template = new BlockTemplate { Id = Guid.NewGuid(), BlockName = "Coordonnées" },
+        Fields =
+        [
+            new BlockTemplateField
+            {
+                Id = secondFieldId,
+                BlockTemplateId = Guid.NewGuid(),
+                Label = "Téléphone",
+                FieldType = FieldType.Phone,
+                DisplayOrder = 20,
+                OptionsJson = "[\\"mobile\\"]"
+            },
+            new BlockTemplateField
+            {
+                Id = firstFieldId,
+                BlockTemplateId = Guid.NewGuid(),
+                Label = "Nom",
+                FieldType = FieldType.Text,
+                DisplayOrder = 10,
+                OptionsJson = "[]"
+            }
+        ]
+    };
+    var generatedIds = new Queue<Guid>(
+        [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()]);
+    var targetTemplateId = Guid.NewGuid();
+
+    var clone = DynamicRecordBlockTemplateOperations.CreateDraftBlock(
+        source, targetTemplateId, 3, () => generatedIds.Dequeue());
+
+    Assert(clone.Block.Id != source.Template.Id && clone.Block.TemplateId == targetTemplateId,
+        "La copie doit recevoir une nouvelle identité et appartenir au template cible.");
+    Assert(clone.Block.Name == "Coordonnées" && clone.Block.DisplayOrder == 3,
+        "Le nom du bloc source et l'ordre cible doivent être conservés.");
+    Assert(clone.Fields.Select(field => field.Label).SequenceEqual(["Nom", "Téléphone"]),
+        "Les champs doivent être copiés dans leur ordre d'affichage.");
+    Assert(clone.Fields.All(field => field.BlockDefinitionId == clone.Block.Id) &&
+           clone.Fields.Select(field => field.Id).Distinct().Count() == 2 &&
+           !clone.Fields.Any(field => field.Id == firstFieldId || field.Id == secondFieldId),
+        "Les champs copiés doivent avoir des identifiants neufs rattachés au nouveau bloc.");
+    Assert(clone.Fields[0].FieldType == FieldType.Text &&
+           clone.Fields[1].FieldType == FieldType.Phone &&
+           clone.Fields[1].OptionsJson == "[\\"mobile\\"]",
+        "Le type et les options des champs doivent être conservés.");
+    Assert(source.Fields.Select(field => field.Id).SequenceEqual([secondFieldId, firstFieldId]) &&
+           source.Fields[0].DisplayOrder == 20,
+        "La source réutilisable ne doit pas être modifiée par la copie.");
+
+    return Task.CompletedTask;
 }
 
 static async Task TestDebouncedOperationCancelAwaitsInFlightOperationAsync()
