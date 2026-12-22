@@ -5334,6 +5334,7 @@ static Task TestDraftTemplateMappingPreservesCapturedStructure()
     var blockId = Guid.NewGuid();
     var fieldId = Guid.NewGuid();
     var standaloneId = Guid.NewGuid();
+    var optionsJson = JsonSerializer.Serialize(new[] { "mobile" });
     var plan = new DynamicRecordSnapshotCapturePlan(
         [
             new DynamicRecordSnapshotCaptureBlock(blockId, "Coordonnées", 2,
