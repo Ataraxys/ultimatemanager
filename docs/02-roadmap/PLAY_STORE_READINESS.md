@@ -225,10 +225,10 @@ La grille est figée pour les prochains rapports. Un point n'est acquis que lors
 - Architecture : A1 = 6/6 ; A2 = 3/6 (plusieurs cas d’usage/ports existent et sont utilisés, extraction encore partielle) ; A3, A4, A5 = 0. **9/30**.
 - Qualité/tests : Q1 = 5/5 ; Q2 = 3/5 (déplacement et Undo/Redo sont couverts, mais les duplications de structure ne disposent pas encore d’une couverture exhaustive) ; Q3 = 5/5 (contrôle ZIP et références de pièces jointes validés par le run #2234) ; Q4 et Q5 = 0 (tests métier séparés et tests runtime Android absents). **13/25**.
 - Navigation/DI : N1 = 4/4 sur les garde-fous statiques documentés ; N2 et N3 = 0 faute de preuve d'activation runtime. **4/10**.
-- Sécurité/configuration/Play Store : S1 à S7 = 0. **0/25**.
+- Sécurité/configuration/Play Store : S1 = 0/3 ; S2 = 4/4 (Target SDK 36 explicite, propriété résolue et build Android Release vert en CI) ; S3 à S7 = 0. **4/25**.
 - Documentation/maintenabilité : D1 = 3/3 ; D2 = 1/2 (workflow CI présent, procédure locale reproductible incomplète) ; D3 et D4 = 0. **4/10**.
 
-**Score global de référence : 30/100**, calculé par somme des points acquis sur 100, et non par moyenne d'impressions. Ce score ne signifie pas « prêt à publier ». Il sera modifié uniquement lorsqu'une preuve nouvelle satisfait un critère, ou lorsqu'un changement explicite de périmètre justifie une version suivante de la grille.
+**Score global de référence : 34/100**, calculé par somme des points acquis sur 100, et non par moyenne d'impressions. Ce score ne signifie pas « prêt à publier ». Il sera modifié uniquement lorsqu'une preuve nouvelle satisfait un critère, ou lorsqu'un changement explicite de périmètre justifie une version suivante de la grille.
 
 ### Journal d'implémentation — 22 décembre 2026, lot sauvegarde
 
@@ -285,7 +285,7 @@ La grille est figée pour les prochains rapports. Un point n'est acquis que lors
 ### Règle de mesure
 
 - Les anciens pourcentages 52,8 % et 53,6 % sont retirés : ils reposaient sur une méthode différente et ne sont pas comparables à la grille version 1 ci-dessus.
-- Le score de référence reste **30/100** (A 9/30, Q 13/25, N 4/10, S 0/25, D 4/10). Il ne bouge que lorsqu'un critère pondéré est entièrement démontré selon la grille ; une extraction isolée ou un build vert ne valide pas à lui seul un axe.
+- Le score de référence est maintenant **34/100** (A 9/30, Q 13/25, N 4/10, S 4/25, D 4/10). Le critère S2 est acquis grâce à la cible API 36 explicite et au run CI #51125659126 vert sur le build Android Release ; les autres critères Play Store restent ouverts. Il ne bouge que lorsqu'un critère pondéré est entièrement démontré selon la grille ; une extraction isolée ou un build vert ne valide pas à lui seul un axe.
 - Les validations de code sont rapportées séparément des critères de préparation Play Store. Une CI verte ne signifie pas que l'application est publiable.
 - Chaque contrôle indique le SHA exact, le run CI et les limites de la preuve. Pas de score calculé à partir d'une impression ou du nombre de commits.
 
@@ -301,7 +301,7 @@ La grille est figée pour les prochains rapports. Un point n'est acquis que lors
 | Sauvegarde ZIP | Export contrôlé | Validation du manifeste, sections et références de pièces jointes | La restauration complète n'existe toujours pas |
 | Restauration | Bloquant | Aucun parcours complet validé | Implémenter staging, validation, backup préalable, bascule atomique, rollback et isolation Workspace |
 | Chiffrement | Bloquant | Risque documenté : SQLite et ZIP non chiffrés | Décider et implémenter stratégie de clés, récupération et migration des bases existantes |
-| Configuration Google Play | Bloquant | Cible MAUI/Android compilée en Release | Identifiant définitif, versions, Target API 36+, signature et secrets CI |
+| Configuration Google Play | Partiellement acquise | Target SDK 36 explicite, contrôle de propriété résolue et build Android Release CI vert | Identifiant définitif, signature et secrets CI ; vérifier ensuite le manifeste du package final et les restrictions de clé Maps |
 | Confidentialité / permissions | Bloquant | Inventaire initial des permissions et SDK dans l'audit | Justification permission par permission, tests refus/révocation, politique et Data safety |
 | Validation Android réelle | À faire | Compilation Android Release en CI | Installation propre, mise à jour, migrations, navigation, gestes, import, agenda, cartes, offline et sauvegarde/restauration |
 | Release / rollback | À faire | Workflow de compilation existant | Procédure de signature, publication progressive, surveillance et retour arrière |
@@ -365,3 +365,8 @@ La grille est figée pour les prochains rapports. Un point n'est acquis que lors
 
 - Le workflow utilise maintenant un groupe de concurrence par workflow et référence Git. Lorsqu'un nouveau commit arrive sur la même branche, les runs plus anciens sont annulés au lieu de multiplier inutilement les installations du workload Android et les compilations Release.
 - Les validations du dernier HEAD restent prioritaires ; aucun artefact de distribution n'est généré.
+
+### Mise à jour de la grille — cible Android API 36
+
+- Le critère S2 (4 points) est acquis : `AndroidTargetSdkVersion=36` est explicite dans `UltimateManager.csproj`, la CI vérifie la propriété résolue et le build Android Release du run #51125659126 a réussi.
+- Le score stable passe donc de 30/100 à **34/100**. Aucun point n'est attribué pour l'identifiant permanent, la signature effective, la restauration, le chiffrement, les déclarations Play Console ou les essais sur appareil.
