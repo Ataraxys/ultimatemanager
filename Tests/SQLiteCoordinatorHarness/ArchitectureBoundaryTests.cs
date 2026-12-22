@@ -615,6 +615,36 @@ internal static class ArchitectureBoundaryTests
             snapshotA.Values[firstFieldId] != """{"value":"A"}""" ||
             snapshotB.Values[firstFieldId] != """{"value":"B"}""")
             throw new InvalidOperationException("Les dictionnaires de snapshots doivent rester non modifiables indépendamment.");
+
+        DynamicRecordSnapshotRestorePlan Restore(DynamicRecordStructureSnapshotData captured) =>
+            DynamicRecordStructureSnapshotOperations.CreateRestorePlan(
+                captured.Structure.Blocks.Select(block => new DynamicRecordSnapshotBlockDefinition(
+                    block.Id,
+                    block.Name,
+                    block.DisplayOrder,
+                    block.Fields.Select(field => new DynamicRecordSnapshotFieldDefinition(field.Id, field.DisplayOrder)).ToArray())),
+                captured.Structure.StandaloneFields.Select(field =>
+                    new DynamicRecordSnapshotFieldDefinition(field.Id, field.DisplayOrder)),
+                captured.Values,
+                captured.UnlockedBlockIds,
+                [firstPageId],
+                captured.SelectedPageId);
+
+        var restoredA = Restore(snapshotA);
+        var restoredB = Restore(snapshotB);
+        var restoredAAgain = Restore(snapshotA);
+
+        if (restoredA.Blocks[0].Fields.Single(field => field.Id == firstFieldId).SerializedValue != """{"value":"A"}""" ||
+            restoredA.StandaloneFields.Single(field => field.Id == standaloneId).SerializedValue != "gps-A" ||
+            restoredA.StandaloneFields.Single(field => field.Id == secondFieldId).SerializedValue is not null ||
+            !restoredA.Blocks[0].IsUnlocked ||
+            restoredB.Blocks[0].Fields.Single(field => field.Id == firstFieldId).SerializedValue != """{"value":"B"}""" ||
+            restoredB.StandaloneFields.Single(field => field.Id == standaloneId).SerializedValue != "gps-B" ||
+            restoredB.StandaloneFields.Single(field => field.Id == secondFieldId).SerializedValue != "added-in-B" ||
+            restoredB.Blocks[0].IsUnlocked ||
+            restoredAAgain.Blocks[0].Fields.Single(field => field.Id == firstFieldId).SerializedValue != """{"value":"A"}""" ||
+            restoredAAgain.StandaloneFields.Single(field => field.Id == standaloneId).SerializedValue != "gps-A")
+            throw new InvalidOperationException("Les restaurations alternées A/B doivent restituer chaque valeur, les champs absents et les verrous sans altérer les snapshots.");
     }
 
     private static void AssertStructureSnapshotPageSelection()
