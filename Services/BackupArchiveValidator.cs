@@ -10,6 +10,10 @@ namespace UltimateManager.Services;
 internal static class BackupArchiveValidator
 {
     private const int SupportedFormatVersion = 2;
+    private const int MaximumEntryCount = 20_000;
+    private const long MaximumExpandedEntryBytes = 512L * 1024 * 1024;
+    private const long MaximumExpandedArchiveBytes = 1024L * 1024 * 1024;
+    private const long MaximumCompressionRatio = 1_000;
     private static readonly string[] RequiredEntries =
     [
         "manifest.json", "workspace.json", "meetings.json", "clients.json",
@@ -24,10 +28,27 @@ internal static class BackupArchiveValidator
         if (expectedWorkspaceId == Guid.Empty)
             throw new ArgumentException("L’identifiant de l’espace de travail est obligatoire.", nameof(expectedWorkspaceId));
 
+        if (archive.Entries.Count > MaximumEntryCount)
+            throw new InvalidDataException("L’archive contient trop d’entrées.");
+
+        long expandedBytes = 0;
         var entries = new Dictionary<string, ZipArchiveEntry>(StringComparer.Ordinal);
         foreach (var entry in archive.Entries)
         {
             ValidateEntryName(entry.FullName);
+            if (entry.Length > MaximumExpandedEntryBytes)
+                throw new InvalidDataException($"L’entrée {entry.FullName} dépasse la taille maximale autorisée.");
+            expandedBytes = checked(expandedBytes + entry.Length);
+            if (expandedBytes > MaximumExpandedArchiveBytes)
+                throw new InvalidDataException("La taille décompressée de l’archive dépasse la limite autorisée.");
+            if (entry.Length > 1024 * 1024 && entry.CompressedLength > 0 &&
+                entry.Length / Math.Max(1, entry.CompressedLength) > MaximumCompressionRatio)
+                throw new InvalidDataException($"Le taux de compression de l’entrée {entry.FullName} est suspect.");
+            if (entry.FullName is not ("manifest.json" or "workspace.json" or "meetings.json" or "clients.json" or
+                "templates.json" or "blocks.json" or "block-templates.json" or "block-template-fields.json" or
+                "fields.json" or "records.json" or "record-blocks.json" or "values.json") &&
+                !entry.FullName.StartsWith("attachments/", StringComparison.Ordinal))
+                throw new InvalidDataException($"L’archive contient une entrée non reconnue : {entry.FullName}.");
             if (!entries.TryAdd(entry.FullName, entry))
                 throw new InvalidDataException($"L’archive contient une entrée dupliquée : {entry.FullName}.");
         }

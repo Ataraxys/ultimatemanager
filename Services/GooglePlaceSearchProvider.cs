@@ -38,7 +38,7 @@ public sealed class GooglePlaceSearchProvider : IPlaceSearchProvider
         request.Headers.Add("X-Goog-FieldMask", "suggestions.placePrediction.placeId,suggestions.placePrediction.text.text");
 
         using var response = await _httpClient.SendAsync(request, cancellationToken);
-        EnsureSuccess(response, "Places autocomplete");
+        await EnsureSuccessAsync(response, "Places autocomplete", cancellationToken);
 
         using var document = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(cancellationToken));
         if (!document.RootElement.TryGetProperty("suggestions", out var suggestions))
@@ -73,7 +73,7 @@ public sealed class GooglePlaceSearchProvider : IPlaceSearchProvider
         request.Headers.Add("X-Goog-FieldMask", "id,formattedAddress,location");
 
         using var response = await _httpClient.SendAsync(request, cancellationToken);
-        EnsureSuccess(response, "Place details");
+        await EnsureSuccessAsync(response, "Place details", cancellationToken);
 
         using var document = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(cancellationToken));
         var root = document.RootElement;
@@ -100,7 +100,7 @@ public sealed class GooglePlaceSearchProvider : IPlaceSearchProvider
 
         var url = $"https://maps.googleapis.com/maps/api/geocode/json?latlng={latitude.ToString(System.Globalization.CultureInfo.InvariantCulture)},{longitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}&key={Uri.EscapeDataString(_apiKey)}";
         using var response = await _httpClient.GetAsync(url, cancellationToken);
-        EnsureSuccess(response, "Reverse geocoding");
+        await EnsureSuccessAsync(response, "Reverse geocoding", cancellationToken);
 
         using var document = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(cancellationToken));
         var root = document.RootElement;
@@ -128,12 +128,31 @@ public sealed class GooglePlaceSearchProvider : IPlaceSearchProvider
         }
     }
 
-    private static void EnsureSuccess(HttpResponseMessage response, string operation)
+    private static async Task EnsureSuccessAsync(
+        HttpResponseMessage response,
+        string operation,
+        CancellationToken cancellationToken)
     {
-        if (!response.IsSuccessStatusCode)
+        if (response.IsSuccessStatusCode)
+            return;
+
+        string? serviceStatus = null;
+        try
         {
-            throw new GooglePlacesApiException(operation, response.StatusCode);
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            using var error = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+            if (error.RootElement.TryGetProperty("error", out var errorElement) &&
+                errorElement.ValueKind == JsonValueKind.Object &&
+                errorElement.TryGetProperty("status", out var statusElement) &&
+                statusElement.ValueKind == JsonValueKind.String)
+                serviceStatus = statusElement.GetString();
         }
+        catch (JsonException)
+        {
+            // HTTP status remains authoritative when an upstream proxy returns non-JSON.
+        }
+
+        throw new GooglePlacesApiException(operation, response.StatusCode, serviceStatus);
     }
 
     private static string NormalizeAddress(string? address)

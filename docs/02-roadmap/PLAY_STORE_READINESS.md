@@ -23,6 +23,7 @@ Ce document suit les conditions de publication de la première version Android. 
 ## Vérifications techniques à obtenir
 
 - [x] Build Android Release du HEAD contrôlé par GitHub Actions (compilation uniquement, sans génération ni publication d'artefact de distribution).
+- [x] Validation des archives ZIP bornée (nombre d’entrées, taille décompressée cumulée/individuelle, taux de compression et chemins/sections autorisés) pour limiter les archives malveillantes ou accidentellement démesurées.
 - [x] Harness SQLite complet sur le même commit : 98 scénarios déclarés, `RESULT failed=0` (96 PASS et 2 NOT_TESTED pour des points d'injection de panne non exposés).
 - [ ] Test d'installation propre sur appareil Android réel.
 - [ ] Test de mise à jour depuis la version précédente, avec conservation des données.
