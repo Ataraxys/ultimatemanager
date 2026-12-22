@@ -160,6 +160,16 @@ internal static class BackupArchiveValidator
                 !templates.TryGetValue(template, out var ownerWorkspace) ||
                 ownerWorkspace != workspace)
                 throw new InvalidDataException("Une fiche référence un modèle absent ou un autre espace de travail.");
+            var entityType = item.TryGetProperty("entityType", out var entityTypeElement) &&
+                entityTypeElement.ValueKind == JsonValueKind.String
+                    ? entityTypeElement.GetString()
+                    : null;
+            if (string.Equals(entityType, "Client", StringComparison.OrdinalIgnoreCase) &&
+                (!item.TryGetProperty("externalEntityId", out var externalEntityElement) ||
+                 externalEntityElement.ValueKind != JsonValueKind.String ||
+                 !externalEntityElement.TryGetGuid(out var externalEntityId) ||
+                 !clients.ContainsKey(externalEntityId)))
+                throw new InvalidDataException("Une fiche Client référence un contact absent ou invalide.");
             return (id, template);
         });
 
@@ -168,28 +178,34 @@ internal static class BackupArchiveValidator
             var id = RequiredGuid(item, "id", "meetings.json");
             if (RequiredGuid(item, "workspaceId", "meetings.json") != expectedWorkspaceId)
                 throw new InvalidDataException("Un rendez-vous appartient à un autre espace de travail.");
-            if (item.TryGetProperty("contactId", out var contact) &&
-                contact.ValueKind == JsonValueKind.String && contact.TryGetGuid(out var contactId) &&
-                !clients.ContainsKey(contactId))
-                throw new InvalidDataException("Un rendez-vous référence un contact absent.");
+            if (item.TryGetProperty("contactId", out var contact) && contact.ValueKind != JsonValueKind.Null)
+            {
+                if (contact.ValueKind != JsonValueKind.String || !contact.TryGetGuid(out var contactId) ||
+                    !clients.ContainsKey(contactId))
+                    throw new InvalidDataException("Un rendez-vous référence un contact absent ou invalide.");
+            }
             return (id, true);
         });
-        foreach (var item in ReadArray(recordBlocksDoc.RootElement, "record-blocks.json"))
+        _ = ReadMap(recordBlocksDoc.RootElement, "record-blocks.json", item =>
         {
+            var id = RequiredGuid(item, "id", "record-blocks.json");
             var recordId = RequiredGuid(item, "entityRecordId", "record-blocks.json");
             var blockId = RequiredGuid(item, "blockDefinitionId", "record-blocks.json");
             if (!records.TryGetValue(recordId, out var recordTemplate) ||
                 !blocks.TryGetValue(blockId, out var blockTemplate) || recordTemplate != blockTemplate)
                 throw new InvalidDataException("Une instance de bloc référence une fiche ou un bloc absent/incompatible.");
-        }
-        foreach (var item in ReadArray(valuesDoc.RootElement, "values.json"))
+            return (id, true);
+        });
+        _ = ReadMap(valuesDoc.RootElement, "values.json", item =>
         {
+            var id = RequiredGuid(item, "id", "values.json");
             var recordId = RequiredGuid(item, "entityRecordId", "values.json");
             var fieldId = RequiredGuid(item, "fieldDefinitionId", "values.json");
             if (!records.TryGetValue(recordId, out var recordTemplate) ||
                 !fields.TryGetValue(fieldId, out var fieldTemplate) || recordTemplate != fieldTemplate)
                 throw new InvalidDataException("Une valeur référence une fiche ou un champ absent/incompatible.");
-        }
+            return (id, true);
+        });
         var blockTemplates = ReadMap(blockTemplatesDoc.RootElement, "block-templates.json", item =>
         {
             var id = RequiredGuid(item, "id", "block-templates.json");

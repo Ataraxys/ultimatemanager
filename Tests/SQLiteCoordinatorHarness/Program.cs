@@ -3818,10 +3818,11 @@ static async Task TestBackupArchiveRejectsUnreferencedAttachmentsAsync()
         var templateId = Guid.NewGuid();
         var recordId = Guid.NewGuid();
         var fieldId = Guid.NewGuid();
+        var clientId = Guid.NewGuid();
         WriteArchiveJson(archive, "manifest.json", new { formatVersion = 2, workspaceId });
         WriteArchiveJson(archive, "workspace.json", new { id = workspaceId, defaultTemplateId = templateId });
         WriteArchiveJson(archive, "meetings.json", Array.Empty<object>());
-        WriteArchiveJson(archive, "clients.json", Array.Empty<object>());
+        WriteArchiveJson(archive, "clients.json", new object[] { new { id = clientId, workspaceId } });
         WriteArchiveJson(archive, "templates.json", new object[] { new { id = templateId, workspaceId } });
         WriteArchiveJson(archive, "blocks.json", Array.Empty<object>());
         WriteArchiveJson(archive, "block-templates.json", Array.Empty<object>());
@@ -3848,7 +3849,7 @@ static async Task TestBackupArchiveRejectsUnreferencedAttachmentsAsync()
 
 static async Task TestCompleteBackupArchiveValidationAsync()
 {
-    static void AddPayload(ZipArchive archive, Guid workspaceId, bool mismatchedManifest = false, string? serializedValue = null, bool includeAttachment = false, bool orphanRecord = false, bool malformedValue = false, bool orphanDefaultTemplate = false, bool duplicateMeetingIds = false)
+    static void AddPayload(ZipArchive archive, Guid workspaceId, bool mismatchedManifest = false, string? serializedValue = null, bool includeAttachment = false, bool orphanRecord = false, bool malformedValue = false, bool orphanDefaultTemplate = false, bool duplicateMeetingIds = false, bool orphanClientReference = false)
     {
         var templateId = Guid.NewGuid();
         var recordId = Guid.NewGuid();
@@ -3867,12 +3868,13 @@ static async Task TestCompleteBackupArchiveValidationAsync()
         WriteArchiveJson(archive, "fields.json", new object[] { new { id = fieldId, templateId, blockDefinitionId = (Guid?)null } });
         WriteArchiveJson(archive, "records.json", new object[]
         {
-            new { id = recordId, workspaceId, templateId = orphanRecord ? Guid.NewGuid() : templateId }
+            new { id = recordId, workspaceId, templateId = orphanRecord ? Guid.NewGuid() : templateId,
+                entityType = "Client", externalEntityId = orphanClientReference ? Guid.NewGuid() : clientId }
         });
         WriteArchiveJson(archive, "record-blocks.json", Array.Empty<object>());
         object[] exportedValues = malformedValue
-            ? [new { entityRecordId = recordId, fieldDefinitionId = fieldId, unexpected = "missing valueJson" }]
-            : [new { entityRecordId = recordId, fieldDefinitionId = fieldId, valueJson = serializedValue ?? (includeAttachment ? "{\"filePath\":\"attachments/paper.pdf\"}" : "\"ok\"") }];
+            ? [new { id = Guid.NewGuid(), entityRecordId = recordId, fieldDefinitionId = fieldId, unexpected = "missing valueJson" }]
+            : [new { id = Guid.NewGuid(), entityRecordId = recordId, fieldDefinitionId = fieldId, valueJson = serializedValue ?? (includeAttachment ? "{\"filePath\":\"attachments/paper.pdf\"}" : "\"ok\"") }];
         WriteArchiveJson(archive, "values.json", exportedValues);
         if (includeAttachment)
         {
@@ -4004,6 +4006,16 @@ static async Task TestCompleteBackupArchiveValidationAsync()
     {
         var failure = await CaptureExceptionAsync(() => { BackupArchiveValidator.Validate(archive, workspaceId); return Task.CompletedTask; });
         Assert(failure is InvalidDataException, "Une archive ne doit contenir que les sections connues et les pièces jointes.");
+    }
+
+    using var orphanClientReferenceStream = new MemoryStream();
+    using (var archive = new ZipArchive(orphanClientReferenceStream, ZipArchiveMode.Create, true))
+        AddPayload(archive, workspaceId, orphanClientReference: true);
+    orphanClientReferenceStream.Position = 0;
+    using (var archive = new ZipArchive(orphanClientReferenceStream, ZipArchiveMode.Read, true))
+    {
+        var failure = await CaptureExceptionAsync(() => { BackupArchiveValidator.Validate(archive, workspaceId); return Task.CompletedTask; });
+        Assert(failure is InvalidDataException, "Une fiche Client ne peut pas référencer un contact absent.");
     }
 
     using var mismatchedStream = new MemoryStream();

@@ -353,3 +353,10 @@ La grille est figée pour les prochains rapports. Un point n'est acquis que lors
 - Les statuts Google `INVALID_ARGUMENT` et `DEADLINE_EXCEEDED` sont classés respectivement comme erreur de configuration/requête et indisponibilité du service.
 - Le harness vérifie qu'une clé Google absente est rejetée avant le moindre appel réseau.
 - La CI teste maintenant trois refus distincts du préflight de publication : identifiant package placeholder, Target API inférieur à 36 et matériel de signature absent. Ces tests vérifient les messages d'échec attendus, pas seulement un code de sortie non nul.
+
+### Renforcement des relations du backup
+
+- Les fiches de type Client doivent maintenant référencer un contact présent dans le même export.
+- Les rendez-vous qui portent un contactId non nul doivent référencer un GUID valide et un contact présent ; les identifiants invalides ne sont plus ignorés silencieusement.
+- Les sections des instances de blocs et des valeurs sont désormais lues par identifiant unique, ce qui rejette les doublons et les identifiants manquants avant tout remplacement de sauvegarde.
+- Le harness couvre une fiche Client orpheline et fournit des identifiants explicites pour les valeurs.
