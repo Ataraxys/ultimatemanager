@@ -31,17 +31,26 @@ public static class DynamicRecordStructureSnapshotCaptureOperations
         ArgumentNullException.ThrowIfNull(standaloneFields);
 
         var orderedBlocks = blocks
-            .OrderBy(block => block.DisplayOrder)
-            .Select(block => block with
+            .Select(block =>
             {
-                Fields = block.Fields.OrderBy(field => field.DisplayOrder).ToArray()
+                ArgumentNullException.ThrowIfNull(block);
+                ArgumentNullException.ThrowIfNull(block.Fields);
+                var fields = block.Fields
+                    .OrderBy(field => field.DisplayOrder)
+                    .Select(field => field ?? throw new ArgumentException("Snapshot fields cannot contain null entries.", nameof(blocks)))
+                    .ToArray();
+                return block with { Fields = Array.AsReadOnly(fields) };
             })
+            .OrderBy(block => block.DisplayOrder)
             .ToArray();
         var orderedStandaloneFields = standaloneFields
+            .Select(field => field ?? throw new ArgumentException("Standalone snapshot fields cannot contain null entries.", nameof(standaloneFields)))
             .OrderBy(field => field.DisplayOrder)
             .ToArray();
 
-        return new DynamicRecordSnapshotCapturePlan(orderedBlocks, orderedStandaloneFields);
+        return new DynamicRecordSnapshotCapturePlan(
+            Array.AsReadOnly(orderedBlocks),
+            Array.AsReadOnly(orderedStandaloneFields));
     }
 
     /// <summary>Combines structure and draft metadata into a detached snapshot payload.</summary>
