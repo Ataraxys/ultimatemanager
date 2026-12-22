@@ -5901,13 +5901,13 @@ sealed class LegacyTemplateMigrationResult
 sealed class MigrationValidationDatabaseStub : ISqliteDatabase
 {
     public Task InitializeAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-    public Task<T> ReadAsync<T>(Func<SQLiteAsyncConnection, Task<T>> operation, CancellationToken cancellationToken = default) =>
+    public Task<T> ReadAsync<T>(Func<SQLite.SQLiteAsyncConnection, Task<T>> operation, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
-    public Task ExecuteWriteAsync(Func<SQLiteAsyncConnection, Task> operation, CancellationToken cancellationToken = default) =>
+    public Task ExecuteWriteAsync(Func<SQLite.SQLiteAsyncConnection, Task> operation, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
-    public Task<T> ExecuteWriteAsync<T>(Func<SQLiteAsyncConnection, Task<T>> operation, CancellationToken cancellationToken = default) =>
+    public Task<T> ExecuteWriteAsync<T>(Func<SQLite.SQLiteAsyncConnection, Task<T>> operation, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
-    public Task ExecuteTransactionAsync(Action<SQLiteConnection> operation, CancellationToken cancellationToken = default) =>
+    public Task ExecuteTransactionAsync(Action<SQLite.SQLiteConnection> operation, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
 }
 
