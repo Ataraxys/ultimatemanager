@@ -174,7 +174,7 @@ public sealed class ClientDynamicRecordViewModel(
         get
         {
             var blocksById = Blocks.ToDictionary(block => block.BlockDefinitionId);
-            var fieldsById = StandaloneFields.ToDictionary(field => field.Id);
+            var fieldsById = StandaloneFields.ToDictionary(standaloneFieldItem => standaloneFieldItem.Id);
             var visibleItems = DynamicFormPageDisplayOperations.Resolve(
                 _pages,
                 SelectedPageId,
@@ -190,9 +190,9 @@ public sealed class ClientDynamicRecordViewModel(
                     result.Add(block);
                 }
                 else if (string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) &&
-                         fieldsById.TryGetValue(item.DefinitionId, out var field))
+                         fieldsById.TryGetValue(item.DefinitionId, out var standaloneFieldItem))
                 {
-                    result.Add(GetStandaloneDisplayItem(field));
+                    result.Add(GetStandaloneDisplayItem(standaloneFieldItem));
                 }
             }
 
