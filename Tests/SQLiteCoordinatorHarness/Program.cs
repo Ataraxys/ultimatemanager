@@ -115,7 +115,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("100_GOOGLE_PLACES_HTTP_FAILURES_ARE_EXPLICIT", TestGooglePlacesHttpFailuresAreExplicitAsync),
     ("101_GOOGLE_GEOCODING_SERVICE_FAILURES_ARE_EXPLICIT", TestGoogleGeocodingServiceFailuresAreExplicitAsync),
     ("102_GOOGLE_PLACES_FAILURE_CLASSIFICATION", TestGooglePlacesFailureClassification),
-    ("103_COMPLETE_BACKUP_ARCHIVE_VALIDATION_REJECTS_INCOMPLETE_OR_MISMATCHED_ARCHIVES", TestCompleteBackupArchiveValidationAsync),
+    ("103_GOOGLE_PLACES_HTTP_ERROR_BODY_PRESERVES_SERVICE_STATUS", TestGooglePlacesHttpErrorBodyPreservesServiceStatusAsync),
+    ("104_COMPLETE_BACKUP_ARCHIVE_VALIDATION_REJECTS_INCOMPLETE_OR_MISMATCHED_ARCHIVES", TestCompleteBackupArchiveValidationAsync),
     ("105_CONTACT_BACKUP_MAPPING_PRESERVES_ALL_SNAPSHOT_FIELDS", TestContactBackupMappingPreservesAllSnapshotFields),
     ("106_CLIENT_EDIT_MAPPING_NORMALIZES_CORE_INPUTS", TestClientEditMappingNormalizesCoreInputs),
     ("107_DEBOUNCED_OPERATION_RUNS_ONLY_LATEST", TestDebouncedOperationRunsOnlyLatestAsync),
@@ -5205,6 +5206,21 @@ static async Task TestGooglePlacesHttpFailuresAreExplicitAsync()
            apiException.StatusCode == System.Net.HttpStatusCode.Forbidden &&
            apiException.Operation == "Places autocomplete",
         "Un refus HTTP Places doit être exposé avec son statut et son opération, pas transformé en liste vide.");
+}
+
+static async Task TestGooglePlacesHttpErrorBodyPreservesServiceStatusAsync()
+{
+    using var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(System.Net.HttpStatusCode.Forbidden)
+    {
+        Content = new StringContent("{\"error\":{\"status\":\"PERMISSION_DENIED\"}}")
+    });
+    using var client = new HttpClient(handler);
+    var provider = new GooglePlaceSearchProvider(client, "test-key-not-a-real-secret");
+    var exception = await CaptureExceptionAsync(() => provider.SearchAsync("Bruxelles"));
+    Assert(exception is GooglePlacesApiException apiException &&
+           apiException.ServiceStatus == "PERMISSION_DENIED" &&
+           GooglePlacesFailureClassifier.Classify(apiException) == GooglePlacesFailureKind.AccessDenied,
+        "Le statut métier Google doit être conservé pour distinguer une clé refusée d’une panne HTTP générique.");
 }
 
 static async Task TestGoogleGeocodingServiceFailuresAreExplicitAsync()
