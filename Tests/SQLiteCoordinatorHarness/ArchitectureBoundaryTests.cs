@@ -521,6 +521,11 @@ internal static class ArchitectureBoundaryTests
             plan.StandaloneFields[0].Label != "Note" ||
             plan.StandaloneFields[1].Id != standaloneId)
             throw new InvalidOperationException("La capture de structure doit ordonner les blocs et champs sans perdre les types, options ou identifiants.");
+        if (plan.Blocks is not System.Collections.ObjectModel.ReadOnlyCollection<DynamicRecordSnapshotCaptureBlock> ||
+            plan.StandaloneFields is not System.Collections.ObjectModel.ReadOnlyCollection<DynamicRecordSnapshotCaptureField> ||
+            plan.Blocks[0].Fields is not System.Collections.ObjectModel.ReadOnlyCollection<DynamicRecordSnapshotCaptureField>)
+            throw new InvalidOperationException("La structure capturée doit exposer des collections non modifiables.");
+
         var firstPageId = Guid.NewGuid();
         var sourceValues = new Dictionary<Guid, string> { [firstFieldId] = "serialized-value" };
         var unlockedIds = new[] { blockId };
