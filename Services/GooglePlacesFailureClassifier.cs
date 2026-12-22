@@ -25,14 +25,19 @@ public static class GooglePlacesFailureClassifier
 
         if (exception is GooglePlacesApiException googleException)
         {
-            if (googleException.ServiceStatus is "REQUEST_DENIED" or "PERMISSION_DENIED")
+            if (googleException.ServiceStatus is "REQUEST_DENIED" or "PERMISSION_DENIED" or "UNAUTHENTICATED")
             {
                 return GooglePlacesFailureKind.AccessDenied;
             }
 
-            if (googleException.ServiceStatus is "OVER_QUERY_LIMIT" or "OVER_DAILY_LIMIT")
+            if (googleException.ServiceStatus is "OVER_QUERY_LIMIT" or "OVER_DAILY_LIMIT" or "RESOURCE_EXHAUSTED")
             {
                 return GooglePlacesFailureKind.QuotaExceeded;
+            }
+
+            if (googleException.ServiceStatus is "UNAVAILABLE" or "INTERNAL")
+            {
+                return GooglePlacesFailureKind.ServiceUnavailable;
             }
 
             if (googleException.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)

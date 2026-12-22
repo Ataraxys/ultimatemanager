@@ -318,3 +318,11 @@ La grille est figée pour les prochains rapports. Un point n'est acquis que lors
 
 - Le premier essai du nouveau test 109 a échoué car il utilisait un initialiseur inexistant pour `DynamicFormTemplatePage`. Le contrat réel est le constructeur `(Guid, string, int, IReadOnlyList<DynamicFormTemplatePageItem>)`.
 - Le test a été corrigé pour utiliser ce constructeur. Le run #2253 sur le commit `27b8eb8adf6561c38f57174f2c521128fa65fceb` est en attente de confirmation ; aucune validation n'est revendiquée avant son résultat.
+
+### Renforcement transversal — validation des archives, Google API et préflight Android
+
+- Le validateur de sauvegarde rejette désormais les pièces jointes ZIP non référencées par une valeur. Une archive ne peut donc plus embarquer silencieusement des fichiers supplémentaires qui seraient ignorés par le modèle de données.
+- La classification des erreurs Google Places/Geocoding reconnaît les statuts v1 `RESOURCE_EXHAUSTED`, `UNAUTHENTICATED`, `UNAVAILABLE` et `INTERNAL`, en plus des anciens statuts. Les erreurs de quota, d'accès et d'indisponibilité sont séparées explicitement.
+- La garde de release Android exige maintenant API 36 minimum, un code de version valide et une clé Google Maps fournie par configuration protégée. Le workflow contrôle aussi le Target SDK résolu avant compilation.
+- Un scénario supplémentaire couvre les pièces jointes orphelines ; les tests de classification couvrent les nouveaux statuts Google.
+- Ces garde-fous ne remplacent ni le choix du package ID permanent, ni la configuration des secrets et du keystore, ni la validation de la clé Google avec restrictions de certificat/package. Aucun essai de publication ni test sur appareil n'est revendiqué.

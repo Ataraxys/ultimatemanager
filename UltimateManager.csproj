@@ -97,6 +97,12 @@
 			   Text="PlayStoreRelease=true is supported only for net10.0-android." />
 		<Error Condition="'$(ApplicationId)' == '' or '$(ApplicationId)' == 'com.companyname.ultimatemanager'"
 			   Text="Set the permanent Android ApplicationId before a Play Store release." />
+		<Error Condition="'$(AndroidTargetSdkVersion)' == '' or $([MSBuild]::VersionLessThan('$(AndroidTargetSdkVersion)', '36.0'))"
+			   Text="The Play Store release must target Android API 36 or newer." />
+		<Error Condition="'$(ApplicationVersion)' == '' or $([MSBuild]::VersionGreaterThanOrEquals('$(ApplicationVersion)', '2147483647'))"
+			   Text="ApplicationVersion must be a positive, incrementable Android version code." />
+		<Error Condition="'$(GoogleMapsApiKey)' == ''"
+			   Text="GoogleMapsApiKey must be supplied through a protected release configuration." />
 		<Error Condition="'$(AndroidKeyStore)' != 'true'"
 			   Text="A Play Store release must be signed with AndroidKeyStore=true." />
 		<Error Condition="'$(AndroidSigningKeyStore)' == '' or !Exists('$(AndroidSigningKeyStore)')"

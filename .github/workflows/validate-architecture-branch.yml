@@ -46,6 +46,17 @@ jobs:
       - name: Inspect resolved Android release properties
         run: dotnet msbuild UltimateManager.csproj --property:TargetFramework=net10.0-android -getProperty:ApplicationId,ApplicationDisplayVersion,ApplicationVersion,AndroidTargetSdkVersion,SupportedOSPlatformVersion
 
+      - name: Enforce Android API 36 minimum
+        shell: bash
+        run: |
+          target_sdk=$(dotnet msbuild UltimateManager.csproj --property:TargetFramework=net10.0-android -getProperty:AndroidTargetSdkVersion | tail -n 1)
+          target_sdk_major="${target_sdk%%.*}"
+          echo "Resolved AndroidTargetSdkVersion=$target_sdk"
+          if ! [[ "$target_sdk_major" =~ ^[0-9]+$ ]] || (( target_sdk_major < 36 )); then
+            echo "::error::Android release target must be API 36 or newer."
+            exit 1
+          fi
+
       - name: Verify Play Store release gate rejects placeholder configuration
         shell: bash
         run: |

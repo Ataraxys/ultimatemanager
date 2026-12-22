@@ -261,6 +261,7 @@ internal static class BackupArchiveValidator
         if (values.RootElement.ValueKind != JsonValueKind.Array)
             throw new InvalidDataException("La section values.json doit être un tableau.");
 
+        var referencedAttachments = new HashSet<string>(StringComparer.Ordinal);
         foreach (var value in values.RootElement.EnumerateArray())
         {
             if (value.ValueKind != JsonValueKind.Object ||
@@ -296,7 +297,14 @@ internal static class BackupArchiveValidator
             ValidateEntryName(path);
             if (!entries.ContainsKey(path))
                 throw new InvalidDataException($"La pièce jointe référencée est absente de l’archive : {path}.");
+            referencedAttachments.Add(path);
         }
+
+        var orphanedAttachment = entries.Keys.FirstOrDefault(name =>
+            name.StartsWith("attachments/", StringComparison.Ordinal) &&
+            !referencedAttachments.Contains(name));
+        if (orphanedAttachment is not null)
+            throw new InvalidDataException($"L’archive contient une pièce jointe non référencée : {orphanedAttachment}.");
     }
 
     private static void ValidateEntryName(string name)

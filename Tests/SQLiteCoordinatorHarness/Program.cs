@@ -126,7 +126,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("111_STRUCTURE_RESTORE_MAPPING_DETACHES_DEFINITIONS_AND_PRESERVES_VALUES", TestStructureRestoreMappingDetachesDefinitionsAndPreservesValues),
     ("112_DRAFT_LAYOUT_INITIALIZATION_IS_DETERMINISTIC", TestDraftLayoutInitializationIsDeterministic),
     ("113_PAGE_DISPLAY_RESOLUTION_IS_SCOPED_AND_DETERMINISTIC", TestPageDisplayResolutionIsScopedAndDeterministic),
-    ("114_PAGE_SELECTION_NORMALIZATION_IS_DETERMINISTIC", TestPageSelectionNormalizationIsDeterministic)
+    ("114_PAGE_SELECTION_NORMALIZATION_IS_DETERMINISTIC", TestPageSelectionNormalizationIsDeterministic),
+    ("115_BACKUP_ARCHIVE_REJECTS_UNREFERENCED_ATTACHMENTS", TestBackupArchiveRejectsUnreferencedAttachmentsAsync)
 };
 
 var failed = 0;
@@ -3736,6 +3737,43 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
 }
 
 
+static async Task TestBackupArchiveRejectsUnreferencedAttachmentsAsync()
+{
+    var workspaceId = Guid.NewGuid();
+    using var stream = new MemoryStream();
+    using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, true))
+    {
+        var templateId = Guid.NewGuid();
+        var recordId = Guid.NewGuid();
+        var fieldId = Guid.NewGuid();
+        WriteArchiveJson(archive, "manifest.json", new { formatVersion = 2, workspaceId });
+        WriteArchiveJson(archive, "workspace.json", new { id = workspaceId, defaultTemplateId = templateId });
+        WriteArchiveJson(archive, "meetings.json", Array.Empty<object>());
+        WriteArchiveJson(archive, "clients.json", Array.Empty<object>());
+        WriteArchiveJson(archive, "templates.json", new object[] { new { id = templateId, workspaceId } });
+        WriteArchiveJson(archive, "blocks.json", Array.Empty<object>());
+        WriteArchiveJson(archive, "block-templates.json", Array.Empty<object>());
+        WriteArchiveJson(archive, "block-template-fields.json", Array.Empty<object>());
+        WriteArchiveJson(archive, "fields.json", new object[] { new { id = fieldId, templateId, blockDefinitionId = (Guid?)null } });
+        WriteArchiveJson(archive, "records.json", new object[] { new { id = recordId, workspaceId, templateId } });
+        WriteArchiveJson(archive, "record-blocks.json", Array.Empty<object>());
+        WriteArchiveJson(archive, "values.json", new object[] { new { entityRecordId = recordId, fieldDefinitionId = fieldId, valueJson = "\\"ordinary text\\"" } });
+        var orphan = archive.CreateEntry("attachments/orphan.pdf");
+        await using var target = orphan.Open();
+        await target.WriteAsync(new byte[] { 0x25, 0x50, 0x44, 0x46 });
+    }
+
+    stream.Position = 0;
+    using var readArchive = new ZipArchive(stream, ZipArchiveMode.Read, true);
+    var failure = await CaptureExceptionAsync(() =>
+    {
+        BackupArchiveValidator.Validate(readArchive, workspaceId);
+        return Task.CompletedTask;
+    });
+    Assert(failure is InvalidDataException,
+        "Une archive ne doit pas transporter de pièces jointes qui ne sont référencées par aucune valeur.");
+}
+
 static async Task TestCompleteBackupArchiveValidationAsync()
 {
     static void AddPayload(ZipArchive archive, Guid workspaceId, bool mismatchedManifest = false, string? serializedValue = null, bool includeAttachment = false, bool orphanRecord = false, bool malformedValue = false, bool orphanDefaultTemplate = false, bool duplicateMeetingIds = false)
@@ -5219,6 +5257,14 @@ static Task TestGooglePlacesFailureClassification()
         "PERMISSION_DENIED doit être classé comme un refus d'accès.");
     Assert(GooglePlacesFailureClassifier.Classify(new GooglePlacesApiException("Places", System.Net.HttpStatusCode.OK, "OVER_QUERY_LIMIT")) == GooglePlacesFailureKind.QuotaExceeded,
         "OVER_QUERY_LIMIT doit être classé comme un dépassement de quota.");
+    Assert(GooglePlacesFailureClassifier.Classify(new GooglePlacesApiException("Places", System.Net.HttpStatusCode.TooManyRequests, "RESOURCE_EXHAUSTED")) == GooglePlacesFailureKind.QuotaExceeded,
+        "RESOURCE_EXHAUSTED doit être classé comme un dépassement de quota.");
+    Assert(GooglePlacesFailureClassifier.Classify(new GooglePlacesApiException("Places", System.Net.HttpStatusCode.Unauthorized, "UNAUTHENTICATED")) == GooglePlacesFailureKind.AccessDenied,
+        "UNAUTHENTICATED doit être classé comme un refus d'accès.");
+    Assert(GooglePlacesFailureClassifier.Classify(new GooglePlacesApiException("Places", System.Net.HttpStatusCode.ServiceUnavailable, "UNAVAILABLE")) == GooglePlacesFailureKind.ServiceUnavailable,
+        "UNAVAILABLE doit être classé comme une indisponibilité du service.");
+    Assert(GooglePlacesFailureClassifier.Classify(new GooglePlacesApiException("Places", System.Net.HttpStatusCode.InternalServerError, "INTERNAL")) == GooglePlacesFailureKind.ServiceUnavailable,
+        "INTERNAL doit être classé comme une indisponibilité du service.");
     Assert(GooglePlacesFailureClassifier.Classify(new HttpRequestException("rate limited", null, System.Net.HttpStatusCode.TooManyRequests)) == GooglePlacesFailureKind.QuotaExceeded,
         "HTTP 429 doit être classé comme un dépassement de quota.");
     Assert(GooglePlacesFailureClassifier.Classify(new HttpRequestException("forbidden", null, System.Net.HttpStatusCode.Forbidden)) == GooglePlacesFailureKind.AccessDenied,
