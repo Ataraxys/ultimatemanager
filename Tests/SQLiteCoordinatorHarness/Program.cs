@@ -5225,6 +5225,48 @@ static async Task TestGoogleGeocodingServiceFailuresAreExplicitAsync()
         "Un refus métier du service Geocoding doit être distingué d'une recherche sans résultat.");
 }
 
+static async Task TestDebouncedOperationRunsOnlyLatestAsync()
+{
+    var scheduler = new DebouncedAsyncOperation();
+    var calls = new List<string>();
+    var first = scheduler.ScheduleAsync(
+        _ =>
+        {
+            calls.Add("first");
+            return Task.CompletedTask;
+        },
+        TimeSpan.FromMilliseconds(150));
+    var second = scheduler.ScheduleAsync(
+        _ =>
+        {
+            calls.Add("second");
+            return Task.CompletedTask;
+        },
+        TimeSpan.FromMilliseconds(10));
+
+    await Task.WhenAll(first, second);
+    Assert(calls.SequenceEqual(["second"]),
+        "Une nouvelle modification doit annuler l'opération en attente précédente.");
+
+    var cancelled = scheduler.ScheduleAsync(
+        _ =>
+        {
+            calls.Add("cancelled");
+            return Task.CompletedTask;
+        },
+        TimeSpan.FromMilliseconds(100));
+    scheduler.Cancel();
+    await cancelled;
+    Assert(calls.SequenceEqual(["second"]),
+        "Une opération annulée explicitement ne doit pas être exécutée.");
+
+    var concurrentSchedules = Enumerable.Range(0, 64)
+        .Select(_ => Task.Run(async () =>
+            await scheduler.ScheduleAsync(_ => Task.CompletedTask, TimeSpan.Zero)))
+        .ToArray();
+    await Task.WhenAll(concurrentSchedules);
+}
+
 sealed class StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -5448,51 +5490,4 @@ static class TestCoordinatorRegistry
 
         Coordinators.Clear();
     }
-}
-
-
-
-
-
-
-static async Task TestDebouncedOperationRunsOnlyLatestAsync()
-{
-    var scheduler = new DebouncedAsyncOperation();
-    var calls = new List<string>();
-    var first = scheduler.ScheduleAsync(
-        _ =>
-        {
-            calls.Add("first");
-            return Task.CompletedTask;
-        },
-        TimeSpan.FromMilliseconds(150));
-    var second = scheduler.ScheduleAsync(
-        _ =>
-        {
-            calls.Add("second");
-            return Task.CompletedTask;
-        },
-        TimeSpan.FromMilliseconds(10));
-
-    await Task.WhenAll(first, second);
-    Assert(calls.SequenceEqual(["second"]),
-        "Une nouvelle modification doit annuler l'opération en attente précédente.");
-
-    var cancelled = scheduler.ScheduleAsync(
-        _ =>
-        {
-            calls.Add("cancelled");
-            return Task.CompletedTask;
-        },
-        TimeSpan.FromMilliseconds(100));
-    scheduler.Cancel();
-    await cancelled;
-    Assert(calls.SequenceEqual(["second"]),
-        "Une opération annulée explicitement ne doit pas être exécutée.");
-
-    var concurrentSchedules = Enumerable.Range(0, 64)
-        .Select(_ => Task.Run(async () =>
-            await scheduler.ScheduleAsync(_ => Task.CompletedTask, TimeSpan.Zero)))
-        .ToArray();
-    await Task.WhenAll(concurrentSchedules);
 }
