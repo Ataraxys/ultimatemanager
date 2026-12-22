@@ -173,54 +173,30 @@ public sealed class ClientDynamicRecordViewModel(
     {
         get
         {
-            var page = _pages.FirstOrDefault(item => item.Id == SelectedPageId);
-            if (page is null)
-                return Blocks.Concat(StandaloneFields.Select(GetStandaloneDisplayItem)).ToList();
-
             var blocksById = Blocks.ToDictionary(block => block.BlockDefinitionId);
-            var fieldsById = StandaloneFields.ToDictionary(standaloneField => standaloneField.Id);
-            var orderedItems = new List<DynamicRecordBlockItem>();
+            var fieldsById = StandaloneFields.ToDictionary(field => field.Id);
+            var visibleItems = DynamicFormPageDisplayOperations.Resolve(
+                _pages,
+                SelectedPageId,
+                blocksById.Keys,
+                fieldsById.Keys);
 
-            foreach (var item in page.Items.OrderBy(item => item.DisplayOrder))
+            var result = new List<DynamicRecordBlockItem>(visibleItems.Count);
+            foreach (var item in visibleItems)
             {
                 if (string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) &&
-                    item.BlockId is Guid blockId &&
-                    blocksById.TryGetValue(blockId, out var block))
+                    blocksById.TryGetValue(item.DefinitionId, out var block))
                 {
-                    orderedItems.Add(block);
+                    result.Add(block);
                 }
                 else if (string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) &&
-                         item.FieldId is Guid fieldId &&
-                         fieldsById.TryGetValue(fieldId, out var standaloneField))
+                         fieldsById.TryGetValue(item.DefinitionId, out var field))
                 {
-                    orderedItems.Add(GetStandaloneDisplayItem(standaloneField));
+                    result.Add(GetStandaloneDisplayItem(field));
                 }
             }
 
-            // Only show definitions that are not assigned to any page as a fallback.
-            // Items assigned to another page must not leak into the selected page.
-            var placedBlockIds = _pages.SelectMany(item => item.Items)
-                .Where(item => string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) && item.BlockId.HasValue)
-                .Select(item => item.BlockId!.Value)
-                .ToHashSet();
-            foreach (var block in Blocks.Where(item => !placedBlockIds.Contains(item.BlockDefinitionId)))
-            {
-                if (!orderedItems.Contains(block))
-                    orderedItems.Add(block);
-            }
-
-            var placedStandaloneFieldIds = _pages.SelectMany(item => item.Items)
-                .Where(item => string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) && item.FieldId.HasValue)
-                .Select(item => item.FieldId!.Value)
-                .ToHashSet();
-            foreach (var standaloneField in StandaloneFields.Where(item => !placedStandaloneFieldIds.Contains(item.Id)))
-            {
-                var displayItem = GetStandaloneDisplayItem(standaloneField);
-                if (!orderedItems.Contains(displayItem))
-                    orderedItems.Add(displayItem);
-            }
-
-            return orderedItems;
+            return result;
         }
     }
 

@@ -123,7 +123,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("108_BLOCK_TEMPLATE_DRAFT_CLONE_REGENERATES_IDENTITIES_AND_PRESERVES_ORDER", TestBlockTemplateDraftCloneRegeneratesIdentitiesAndPreservesOrder),
     ("109_DRAFT_TEMPLATE_MAPPING_PRESERVES_CAPTURED_STRUCTURE", TestDraftTemplateMappingPreservesCapturedStructure),
     ("110_STRUCTURE_RESTORE_MAPPING_DETACHES_DEFINITIONS_AND_PRESERVES_VALUES", TestStructureRestoreMappingDetachesDefinitionsAndPreservesValues),
-    ("111_DRAFT_LAYOUT_INITIALIZATION_IS_DETERMINISTIC", TestDraftLayoutInitializationIsDeterministic)
+    ("111_DRAFT_LAYOUT_INITIALIZATION_IS_DETERMINISTIC", TestDraftLayoutInitializationIsDeterministic),
+    ("112_PAGE_DISPLAY_RESOLUTION_IS_SCOPED_AND_DETERMINISTIC", TestPageDisplayResolutionIsScopedAndDeterministic)
 };
 
 var failed = 0;
@@ -5402,6 +5403,60 @@ static Task TestDraftLayoutInitializationIsDeterministic()
            initialized[0].Items[0].BlockId == blockId &&
            initialized[0].Items[1].FieldId == standaloneId,
         "Une disposition existante mais entièrement vide doit être initialisée avec toutes les définitions.");
+
+    return Task.CompletedTask;
+}
+
+static Task TestPageDisplayResolutionIsScopedAndDeterministic()
+{
+    var pageOneId = Guid.NewGuid();
+    var pageTwoId = Guid.NewGuid();
+    var firstBlockId = Guid.NewGuid();
+    var secondBlockId = Guid.NewGuid();
+    var unplacedBlockId = Guid.NewGuid();
+    var firstFieldId = Guid.NewGuid();
+    var secondFieldId = Guid.NewGuid();
+    var unplacedFieldId = Guid.NewGuid();
+
+    var pages = new[]
+    {
+        new DynamicFormTemplatePage(pageOneId, "Principale", 0,
+        [
+            new DynamicFormTemplatePageItem("Field", null, firstFieldId, 2),
+            new DynamicFormTemplatePageItem("Block", secondBlockId, null, 1),
+            new DynamicFormTemplatePageItem("Block", firstBlockId, null, 0),
+            // Duplicate and stale references must not produce duplicate or phantom UI items.
+            new DynamicFormTemplatePageItem("Block", firstBlockId, null, 3),
+            new DynamicFormTemplatePageItem("Block", Guid.NewGuid(), null, 4)
+        ]),
+        new DynamicFormTemplatePage(pageTwoId, "Secondaire", 1,
+        [
+            new DynamicFormTemplatePageItem("Field", null, secondFieldId, 0)
+        ])
+    };
+
+    var visible = DynamicFormPageDisplayOperations.Resolve(
+        pages, pageOneId,
+        [firstBlockId, secondBlockId, unplacedBlockId],
+        [firstFieldId, secondFieldId, unplacedFieldId]);
+
+    Assert(visible.Select(item => $"{item.Type}:{item.DefinitionId}").SequenceEqual(
+        [
+            $"Block:{firstBlockId}",
+            $"Block:{secondBlockId}",
+            $"Field:{firstFieldId}",
+            $"Block:{unplacedBlockId}",
+            $"Field:{unplacedFieldId}"
+        ]),
+        "La page doit respecter son ordre, ignorer les doublons/références obsolètes et ajouter uniquement les définitions non affectées.");
+    Assert(!visible.Any(item => item.DefinitionId == secondFieldId),
+        "Un champ affecté à une autre page ne doit pas apparaître dans la page sélectionnée.");
+
+    var withoutSelection = DynamicFormPageDisplayOperations.Resolve(
+        pages, Guid.Empty, [firstBlockId, secondBlockId], [firstFieldId, secondFieldId]);
+    Assert(withoutSelection.Select(item => item.DefinitionId).SequenceEqual(
+        [firstBlockId, secondBlockId, firstFieldId, secondFieldId]),
+        "Sans page sélectionnée, tous les blocs puis les champs autonomes doivent rester visibles.");
 
     return Task.CompletedTask;
 }
