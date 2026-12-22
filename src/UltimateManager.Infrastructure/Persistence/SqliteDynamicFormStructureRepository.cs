@@ -273,6 +273,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
 
             foreach (var removedFieldId in removedFieldIds)
             {
+                EnsureNoForeignWorkspaceReferencesToField(transaction, removedFieldId, workspaceId);
                 var valueCount = transaction.ExecuteScalar<int>(
                     "SELECT COUNT(*) FROM FieldValues fv INNER JOIN EntityRecords er ON er.Id = fv.EntityRecordId " +
                     "WHERE fv.FieldDefinitionId = ? AND er.TemplateId = ? AND er.WorkspaceId = ?",
@@ -284,6 +285,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
 
             foreach (var removedBlockId in removedBlockIds)
             {
+                EnsureNoForeignWorkspaceReferencesToBlock(transaction, removedBlockId, workspaceId);
                 var instanceCount = transaction.ExecuteScalar<int>(
                     "SELECT COUNT(*) FROM BlockInstances bi INNER JOIN EntityRecords er ON er.Id = bi.EntityRecordId " +
                     "WHERE bi.BlockDefinitionId = ? AND er.TemplateId = ? AND er.WorkspaceId = ?",
