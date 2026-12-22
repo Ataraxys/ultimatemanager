@@ -3757,7 +3757,7 @@ static async Task TestBackupArchiveRejectsUnreferencedAttachmentsAsync()
         WriteArchiveJson(archive, "fields.json", new object[] { new { id = fieldId, templateId, blockDefinitionId = (Guid?)null } });
         WriteArchiveJson(archive, "records.json", new object[] { new { id = recordId, workspaceId, templateId } });
         WriteArchiveJson(archive, "record-blocks.json", Array.Empty<object>());
-        WriteArchiveJson(archive, "values.json", new object[] { new { entityRecordId = recordId, fieldDefinitionId = fieldId, valueJson = "\\"ordinary text\\"" } });
+        WriteArchiveJson(archive, "values.json", new object[] { new { entityRecordId = recordId, fieldDefinitionId = fieldId, valueJson = "\"ordinary text\"" } });
         var orphan = archive.CreateEntry("attachments/orphan.pdf");
         await using var target = orphan.Open();
         await target.WriteAsync(new byte[] { 0x25, 0x50, 0x44, 0x46 });
