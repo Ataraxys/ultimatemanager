@@ -25,13 +25,13 @@ Ce document suit les conditions de publication de la première version Android. 
 
 - [x] Build Android Release du HEAD contrôlé par GitHub Actions (compilation uniquement, sans génération ni publication d'artefact de distribution).
 - [x] Validation des archives ZIP bornée (nombre d’entrées, taille décompressée cumulée/individuelle, taux de compression et chemins/sections autorisés) pour limiter les archives malveillantes ou accidentellement démesurées.
-- [x] Harness SQLite complet sur le même commit : 98 scénarios déclarés, `RESULT failed=0` (96 PASS et 2 NOT_TESTED pour des points d'injection de panne non exposés).
+- [x] Harness SQLite / formulaires dynamiques sur le HEAD contrôlé : 117 scénarios déclarés, `RESULT failed=0` (117 PASS).
 - [ ] Test d'installation propre sur appareil Android réel.
 - [ ] Test de mise à jour depuis la version précédente, avec conservation des données.
 - [ ] Test des migrations depuis une base issue d'une version antérieure représentative.
 - [ ] Test tactile des parcours principaux : création/modification de contact, formulaire dynamique, drag-and-drop, agenda, sélection d'adresse, import contacts.
 - [ ] Test export, partage explicite et restauration de sauvegarde (ce dernier reste bloqué tant que le parcours n'est pas implémenté).
-- [ ] Vérification du comportement hors ligne et des erreurs réseau / API Google.
+- [x] Classification automatisée des erreurs Google Places/Geocoding, rejet local d'une clé absente et délai HTTP partagé de 20 secondes.\n- [ ] Vérification sur appareil du comportement hors ligne, des quotas, des restrictions de clé et des messages UX.
 - [ ] Vérification des notifications, de leur permission et du comportement après redémarrage.
 - [ ] Vérification de l'absence de secrets dans l'APK/AAB, les logs CI et le dépôt.
 
@@ -39,7 +39,7 @@ Ce document suit les conditions de publication de la première version Android. 
 
 - La propriété statique `App.Services` a été supprimée de `App.xaml.cs` après vérification des consommateurs applicatifs sur la branche. Les pages et factories contrôlées utilisent l'injection constructeur ; le test runtime des routes Shell reste à effectuer sur appareil.
 - Les classes `ClientEditPage.xaml.cs`, `ClientDynamicRecordViewModel` et `ClientEditViewModel` restent volumineuses. Le découpage doit être progressif et protégé par des tests de non-régression.
-- `GooglePlaceSearchProvider` transforme les réponses HTTP non réussies en résultats vides/null. Cela masque les différences entre absence de résultat, clé invalide, quota et panne réseau ; le contrat d'erreur UX doit être amélioré sans rendre l'écran instable.
+- `GooglePlaceSearchProvider` distingue maintenant les erreurs HTTP Google, les refus d'accès, les quotas, les indisponibilités et l'absence de résultats. La clé absente est rejetée avant l'appel réseau et le client HTTP partagé est borné à 20 secondes. Restent à valider sur appareil les messages UX, les restrictions de clé par package/certificat et les scénarios hors ligne.
 - Les migrations sont centralisées dans `SqliteMigrationCatalog` et `SqliteMigrationRunner`; la couverture du catalogue ne remplace pas un essai sur des bases utilisateur réelles.
 - Le run GitHub Actions `50748451330` associé au HEAD `c9a4637f96a62df25c12566cb0ce024faab41633` a terminé avec succès pour les deux jobs (Android Release et harness SQLite). Les étapes et conclusions des jobs ont été consultées ; le build comportait alors trois avertissements CS8622 sur les handlers Shell, corrigés dans une tranche ultérieure.
 
@@ -92,15 +92,14 @@ Ce document suit les conditions de publication de la première version Android. 
 - Ne pas chiffrer SQLite ou les archives en place sans définir la gestion des clés, la récupération après réinstallation, l'export utilisateur et la migration des données existantes.
 - Ne pas implémenter une restauration ZIP directement dans la base active. Le futur parcours doit valider intégralement le manifeste, les versions, les chemins d'attachements, les tailles et les relations avant bascule atomique, avec sauvegarde préalable et rollback.
 
-### État CI au contrôle du 21 décembre 2026
+### État CI au contrôle du 22 décembre 2026
 
-- HEAD de référence antérieur : `c9a4637f96a62df25c12566cb0ce024faab41633` (`feature/pre-playstore-hardening`), run `50748451330` réussi.
-- HEAD actuel après durcissement Shell et mise à jour documentaire : `7199ef1300db0ec50ee6e1d9b6e10b2c235878a4`.
-- Run GitHub Actions du HEAD actuel : `50751027316` (run 2132), conclusion globale `success`.
-- Job Android Release : `success`, compilation terminée.
-- Job SQLite / formulaires dynamiques : `success`, harness terminé sans échec.
-- Le run `50750991159` (run 2131), déclenché par le commit Shell précédent, a également validé le harness SQLite ; son job Android était encore en cours lors du contrôle final. Le run 2132 sur le HEAD actuel est la référence de validation.
-- Un ancien run `49944582733` sur le commit `ee8ce7da8230234988ef40237b2fd05a8862c195` avait échoué sur `SYSTEM_TEMPLATE_AND_BULK_PROPAGATION` (appel à `Single()` sur une séquence vide). Ce run concernait le ref `refactor/architecture-foundation-clean`, pas le HEAD actuel de `feature/pre-playstore-hardening`; il ne doit pas être présenté comme un échec du HEAD actuel.
+- HEAD validé : `dc767ab6f45bc45a6e4e9571b5a012a63e5d54ed` sur `feature/pre-playstore-hardening`.
+- Run GitHub Actions de référence : `51126609625`, conclusion globale `success`.
+- Job Android Release : `success`. La propriété résolue `AndroidTargetSdkVersion` vaut `36` et la compilation MAUI Android Release a réussi.
+- Job SQLite / formulaires dynamiques : `success`, `RESULT failed=0`, avec 117 scénarios PASS.
+- Le workflow vérifie aussi que le préflight Play Store refuse le package placeholder, un Target SDK 35 et une configuration de signature incomplète.
+- Cette CI ne constitue pas une publication Play Store : elle n'utilise pas le package définitif, la vraie clé Google Maps ni le keystore de release, et ne valide pas les parcours sur appareil.
 
 ## Règle de décision
 
@@ -370,3 +369,11 @@ La grille est figée pour les prochains rapports. Un point n'est acquis que lors
 
 - Le critère S2 (4 points) est acquis : `AndroidTargetSdkVersion=36` est explicite dans `UltimateManager.csproj`, la CI vérifie la propriété résolue et le build Android Release du run #51125659126 a réussi.
 - Le score stable passe donc de 30/100 à **34/100**. Aucun point n'est attribué pour l'identifiant permanent, la signature effective, la restauration, le chiffrement, les déclarations Play Console ou les essais sur appareil.
+
+### Résultat de la tranche de durcissement du 22 décembre 2026
+
+- La validation d'archives de sauvegarde contrôle désormais les relations entre espaces, contacts, modèles, blocs, fiches, valeurs et pièces jointes. Les pièces jointes orphelines sont rejetées.
+- Les règles de préparation des sessions d'édition dynamiques ont été extraites du ViewModel et sont couvertes par un scénario déterministe ; les modèles observables de blocs/champs ont également été isolés dans leur propre fichier.
+- Le fournisseur Google Places/Geocoding distingue les erreurs de service et la configuration manquante. Les appels HTTP partagés ont un délai maximal de 20 secondes.
+- Le projet MAUI fixe explicitement Android API 36 et la CI valide les prérequis négatifs du gate de release.
+- La restauration complète reste non implémentée ; aucun parcours de restauration ne doit être considéré comme prêt.
