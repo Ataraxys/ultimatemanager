@@ -328,3 +328,19 @@ Le premier retour utilisateur a identifié quatre défauts bloquants : filtres C
 ## Préparation de la publication Android
 
 Le suivi des critères de sortie, des blocages Play Store et des vérifications requises est centralisé dans [`PLAY_STORE_READINESS.md`](PLAY_STORE_READINESS.md). L'export de sauvegarde existe mais la restauration complète reste bloquée ; ne pas publier avant décision explicite et parcours de reprise fiable.
+
+
+## Validation continue — HEAD de la branche pre-playstore-hardening
+
+La photographie historique ci-dessus conserve les résultats et SHA de leur période d'exécution. Pour éviter de les présenter comme des validations du HEAD courant, les résultats récents sont consignés séparément :
+
+- HEAD vérifié : `16fa27b73d09447a29f6baf2dfe3f81a28d5c024` sur `feature/pre-playstore-hardening`.
+- Workflow GitHub Actions #51134405308 : **PASS**.
+- Harness SQLite / Dynamic Forms : **PASS**.
+- Build MAUI Android Release : **PASS**.
+- Contrôle de la cible Android API 36 : **PASS**.
+- Contrôles négatifs du gate de publication (package placeholder, API obsolète, signature absente) : **PASS**.
+- Le harness déclare 117 scénarios dans son catalogue à ce HEAD. Le nombre de scénarios déclarés ne doit pas être confondu avec le détail des assertions exécutées ; le statut du workflow confirme l'exécution réussie du harness.
+- Aucune validation sur appareil Android réel n'est déduite du build CI.
+- Aucun APK de distribution n'a été préparé ni livré dans le cadre de ce lot.
+- La restauration complète reste non implémentée et doit rester un critère bloquant avant toute promesse de restauration utilisateur.
