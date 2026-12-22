@@ -275,3 +275,44 @@ La grille est figée pour les prochains rapports. Un point n'est acquis que lors
 - CI #2248, sur le HEAD `ab54a8ab65107c6db18c10b37968d75210d819ad`, terminée avec succès : harness SQLite / formulaires dynamiques et build Android Release.
 - Cette extraction ne suffit pas à valider A4 : le ViewModel conserve encore le chargement, l'historique Undo/Redo, la sauvegarde et la coordination de nombreuses opérations de structure.
 - Aucun test runtime Android, APK/AAB ou essai de publication n'est revendiqué.
+
+
+
+## Tableau de bord opérationnel — 22 décembre 2026
+
+### Règle de mesure
+
+- Les anciens pourcentages 52,8 % et 53,6 % sont retirés : ils reposaient sur une méthode différente et ne sont pas comparables à la grille version 1 ci-dessus.
+- Le score de référence reste **30/100** (A 9/30, Q 13/25, N 4/10, S 0/25, D 4/10). Il ne bouge que lorsqu'un critère pondéré est entièrement démontré selon la grille ; une extraction isolée ou un build vert ne valide pas à lui seul un axe.
+- Les validations de code sont rapportées séparément des critères de préparation Play Store. Une CI verte ne signifie pas que l'application est publiable.
+- Chaque contrôle indique le SHA exact, le run CI et les limites de la preuve. Pas de score calculé à partir d'une impression ou du nombre de commits.
+
+### État concret des chantiers
+
+| Chantier | État au 22/12 | Ce qui est acquis | Ce qui reste |
+|---|---|---|---|
+| Architecture Domain/Application | Partiellement acquis | A1 validé par les tests de frontières ; cas d'usage et ports déjà utilisés | Finir de déplacer les responsabilités métier qui restent dans le projet MAUI |
+| ClientEditViewModel | En cours | Mapping Client extrait ; primitive d'autosauvegarde partagée | Extraire les opérations de formulaire/template restantes et réduire le ViewModel à l'orchestration |
+| ClientDynamicRecordViewModel | En cours | Primitive d'autosauvegarde partagée ; clonage de bloc et mapping de template de brouillon extraits | Extraire chargement, capture/restauration de structure, opérations CRUD/déplacement et coordination Undo/Redo ; ajouter des tests ciblés |
+| ClientEditPage.xaml.cs | À faire | Dépendances et factories ont été migrées progressivement | Réduire le code-behind à la présentation et aux interactions de page |
+| Harness / CI | Validé sur commits précédents ; nouveau lot en contrôle | CI #2248 verte sur `ab54a8a` ; build Android Release et harness verts | CI #2253 à confirmer sur le lot de mapping de template et le test 109 corrigé |
+| Sauvegarde ZIP | Export contrôlé | Validation du manifeste, sections et références de pièces jointes | La restauration complète n'existe toujours pas |
+| Restauration | Bloquant | Aucun parcours complet validé | Implémenter staging, validation, backup préalable, bascule atomique, rollback et isolation Workspace |
+| Chiffrement | Bloquant | Risque documenté : SQLite et ZIP non chiffrés | Décider et implémenter stratégie de clés, récupération et migration des bases existantes |
+| Configuration Google Play | Bloquant | Cible MAUI/Android compilée en Release | Identifiant définitif, versions, Target API 36+, signature et secrets CI |
+| Confidentialité / permissions | Bloquant | Inventaire initial des permissions et SDK dans l'audit | Justification permission par permission, tests refus/révocation, politique et Data safety |
+| Validation Android réelle | À faire | Compilation Android Release en CI | Installation propre, mise à jour, migrations, navigation, gestes, import, agenda, cartes, offline et sauvegarde/restauration |
+| Release / rollback | À faire | Workflow de compilation existant | Procédure de signature, publication progressive, surveillance et retour arrière |
+
+### Prochaine séquence de travail
+
+1. Obtenir une CI verte sur le HEAD contenant le mapper de template et le scénario 109 ; corriger toute régression avant nouveau refactoring.
+2. Continuer le découpage de `ClientDynamicRecordViewModel` par opérations autonomes avec tests, sans déplacer à l'aveugle l'état observable ou l'historique Undo/Redo.
+3. Auditer puis implémenter la restauration transactionnelle complète : c'est un bloqueur produit majeur, pas un simple sujet documentaire.
+4. Définir la stratégie de protection des données avant de toucher au format SQLite ou aux archives.
+5. Terminer configuration de release, permissions, confidentialité et tests sur appareil.
+
+### Contrôle CI du mapper de brouillon
+
+- Le premier essai du nouveau test 109 a échoué car il utilisait un initialiseur inexistant pour `DynamicFormTemplatePage`. Le contrat réel est le constructeur `(Guid, string, int, IReadOnlyList<DynamicFormTemplatePageItem>)`.
+- Le test a été corrigé pour utiliser ce constructeur. Le run #2253 sur le commit `27b8eb8adf6561c38f57174f2c521128fa65fceb` est en attente de confirmation ; aucune validation n'est revendiquée avant son résultat.
