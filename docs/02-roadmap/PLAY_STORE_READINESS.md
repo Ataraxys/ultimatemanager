@@ -161,3 +161,46 @@ La publication est autorisée uniquement lorsque tous les bloquants sont résolu
 - Le log du harness confirme 98 scénarios déclarés : 96 `PASS`, 2 `NOT_TESTED` (injection d'échec de fermeture et de libération, faute de seam de test), et `RESULT failed=0`. Ne pas assimiler les deux scénarios `NOT_TESTED` à des tests exécutés.
 - Le contrôle statique couvre les routes Shell enregistrées par `Routing.RegisterRoute` et leurs pages DI, ainsi que l'absence de `App.Services` dans les sources de production. Il ne valide pas l'activation réelle d'une route ni le cycle de vie sur Android.
 - Le run 2149 ne génère ni APK/AAB ni artefact de publication. Les essais d'installation, de navigation, de changement de thème et de gestes restent à effectuer sur l'émulateur ou un appareil réel.
+
+
+## Audit global de sortie — 22 décembre 2026
+
+Cet audit remplace toute estimation globale non rattachée à des critères vérifiables. Une compilation verte ne vaut ni validation fonctionnelle ni autorisation de publication.
+
+### Architecture — état réel
+
+- Les projets Domain, Application et Infrastructure existent et leurs références suivent la direction attendue : Domain indépendant, Application dépendant de Domain, Infrastructure implémentant les abstractions.
+- L'extraction est partielle : le projet MAUI contient encore une part importante des modèles de compatibilité, services, ViewModels et code-behind.
+- Fichiers à traiter progressivement, sans réécriture globale : `ClientDynamicRecordViewModel.cs` (1 868 lignes), `ClientEditViewModel.cs` (1 190 lignes), `ClientEditPage.xaml.cs` (2 176 lignes).
+- Les ViewModels restent dans le harness de régression via des inclusions directes et des doublures MAUI. À terme, les tests des opérations métier extraites doivent être portés par des projets de tests dédiés, sans recopier la composition UI.
+- Le harness vérifie statiquement des frontières et des scénarios ; il ne valide pas l'activation réelle de toutes les pages, les interactions tactiles ou les cycles de vie Android.
+- La cible produit documentée préfère OpenStreetMap, alors que la composition DI actuelle enregistre Google Maps et Google Places. Une décision produit et économique explicite est requise avant la version publiée.
+
+### Bloquants Play Store — aucun ne doit être coché sur simple compilation
+
+1. **Identité et version** : choisir l'identifiant Android définitif ; remplacer le placeholder actuel `com.companyname.ultimatemanager`. Définir la version commerciale et une règle d'incrémentation du code de version.
+2. **Target SDK** : inspecter la valeur réellement produite dans le manifeste Release et fixer explicitement la cible minimale Google Play applicable. Pour les nouvelles applications et mises à jour mobiles classiques au 22 décembre 2026, Google Play exige Android 16 / API 36 ou supérieur depuis le 31 août 2026. La version minimale Android prise en charge reste une décision distincte.
+3. **Signature** : configurer la signature release sans secret dans Git ; protéger le keystore et ses mots de passe ; vérifier l'empreinte et une mise à jour signée d'une installation précédente.
+4. **Restauration** : le parcours `PickAndRestoreAsync` n'est pas implémenté. Concevoir une restauration transactionnelle avec staging, validation du format et des chemins, contrôle des relations et pièces jointes, sauvegarde préalable, bascule atomique et rollback.
+5. **Protection des données** : SQLite et l'archive ZIP de sauvegarde ne sont pas chiffrés. Définir la gestion des clés, la récupération après réinstallation, l'export utilisateur et une migration des bases existantes avant d'introduire un chiffrement.
+6. **Confidentialité et Data safety** : inventorier les données personnelles et professionnelles, les traitements locaux, les partages, les SDK et les éventuelles transmissions réseau ; publier une politique cohérente et remplir les déclarations Play Console.
+7. **Permissions** : justifier chaque permission Android et tester demande, refus, révocation, fonctionnement sans permission et notifications après redémarrage.
+8. **Validation sur appareils** : installation propre, mise à jour avec conservation des données, migrations représentatives, parcours métier, mode hors ligne, erreurs réseau, cartes, import de contacts, agenda, sauvegarde et restauration.
+
+Référence Target API : [Google Play — exigences de niveau d'API cible](https://support.google.com/googleplay/android-developer/answer/11926878).
+
+### Ordre d'exécution retenu
+
+- **Lot 1 — fiabiliser le cycle de vie des fiches et brouillons** : ResetDraft, annulation de structure, Undo/Redo, valeurs et état UI ; tests de non-régression.
+- **Lot 2 — sauvegarde et restauration** : contrat de restauration, validation, staging, rollback et isolation Workspace. C'est un bloqueur de confiance pour des données professionnelles.
+- **Lot 3 — protection des données** : stratégie de chiffrement et de récupération, puis migration testée. Pas de changement de format improvisé.
+- **Lot 4 — architecture** : extraire les opérations métier des ViewModels et du code-behind en conservant les parcours et contrats existants ; tests ciblés au fur et à mesure.
+- **Lot 5 — configuration de livraison** : identifiant choisi, versions, Target SDK 36+, signature et contrôles de secrets.
+- **Lot 6 — validation release** : CI sur le HEAD final, essais de mise à jour et de migration sur appareil, contrôle des permissions, confidentialité, fiche Play Store et déploiement progressif.
+
+### État de validation du 22 décembre 2026
+
+- Le HEAD de référence avant les derniers changements de cycle de vie était `d0a9f40cadc73b4620b44fb12086aa9faa30d453`. Son run GitHub Actions #2229 a réussi pour le harness et le build Android Release.
+- Les commits suivants `8e1cc151b9e28de4c89a86deacd72fb9b3d74e91` et `8e466dab33992e7f5265b9a99be26c9a27c50474` ajoutent respectivement le nettoyage du brouillon et les assertions de régression correspondantes. Au moment de cette mise à jour, aucun run Actions n'est encore retourné pour ces nouveaux SHA.
+- Aucun test local ni essai sur appareil n'est revendiqué pour ces derniers changements.
+- La publication Play Store n'est pas autorisée à ce stade : plusieurs bloqueurs ci-dessus sont ouverts.
