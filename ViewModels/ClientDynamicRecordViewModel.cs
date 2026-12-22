@@ -247,19 +247,12 @@ public sealed class ClientDynamicRecordViewModel(
 
     public bool IsBusy { get; private set; }
 
-    public IReadOnlyDictionary<Guid, string> CaptureFieldValues() => AllFields
-        .Where(field => !field.IsMeetings)
-        .ToDictionary(field => field.Id, field => field.SerializeValue());
+    public IReadOnlyDictionary<Guid, string> CaptureFieldValues() =>
+        DynamicRecordDraftValueOperations.Capture(AllFields.Select(field =>
+            new DynamicRecordDraftFieldValue(field.Id, field.IsMeetings,
+                field.IsMeetings ? string.Empty : field.SerializeValue())));
 
-    public void BeginEditing()
-    {
-        _initialFieldValues.Clear();
-        foreach (var field in AllFields)
-        {
-            field.IsEditing = true;
-            _initialFieldValues[field.Id] = field.SerializeValue();
-        }
-    }
+    public void BeginEditing() => ApplyEditingSession(null);
 
     public void BeginEditing(DynamicRecordFieldItem selectedField)
     {
@@ -267,12 +260,20 @@ public sealed class ClientDynamicRecordViewModel(
         if (!AllFields.Contains(selectedField))
             throw new InvalidOperationException("Ce champ n'appartient pas à la fiche actuellement ouverte.");
 
+        ApplyEditingSession(selectedField.Id);
+    }
+
+    private void ApplyEditingSession(Guid? selectedFieldId)
+    {
+        var session = DynamicRecordEditingSessionOperations.Create(
+            AllFields.Select(field => new DynamicRecordEditingField(
+                field.Id, field.IsMeetings, field.SerializeValue())),
+            selectedFieldId);
         _initialFieldValues.Clear();
+        foreach (var pair in session.InitialValues)
+            _initialFieldValues.Add(pair.Key, pair.Value);
         foreach (var field in AllFields)
-        {
-            field.IsEditing = ReferenceEquals(field, selectedField);
-            _initialFieldValues[field.Id] = field.SerializeValue();
-        }
+            field.IsEditing = session.EditableFieldIds.Contains(field.Id);
     }
 
     public void EndEditing()

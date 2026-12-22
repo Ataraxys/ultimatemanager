@@ -339,3 +339,10 @@ La grille est figée pour les prochains rapports. Un point n'est acquis que lors
 - Le premier contrôle du Target SDK a révélé que `AndroidTargetSdkVersion` n'était pas défini dans le projet et que MSBuild le résolvait donc comme vide, même si le build Android pouvait compiler.
 - La cible Android est maintenant fixée explicitement à API 36 dans le projet MAUI. Le workflow vérifie la propriété résolue avant de lancer le build ; le garde-fou de release applique la même borne.
 - Le passage à API 36 reste une cible de compilation/configuration : la compatibilité runtime et les parcours sur appareils doivent encore être vérifiés.
+
+### Extraction de la préparation des sessions d'édition dynamiques
+
+- Le ViewModel ne construit plus lui-même le snapshot initial et la liste des champs éditables : `DynamicRecordEditingSessionOperations` produit une session immuable à partir des identifiants et valeurs sérialisées.
+- L'édition complète et l'édition d'un seul champ conservent le même comportement observable. La session conserve également les champs Agenda dans le snapshot initial, tandis que la capture des valeurs persistables continue de les exclure.
+- Les identifiants vides ou dupliqués et une sélection qui ne fait pas partie de la fiche sont maintenant rejetés explicitement.
+- Le scénario 116 couvre édition complète, édition ciblée, snapshot complet, sélection étrangère et doublons. Cette extraction fait sortir une règle de coordination pure du ViewModel, sans déplacer l'état observable.

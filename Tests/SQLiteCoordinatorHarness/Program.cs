@@ -127,7 +127,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("112_DRAFT_LAYOUT_INITIALIZATION_IS_DETERMINISTIC", TestDraftLayoutInitializationIsDeterministic),
     ("113_PAGE_DISPLAY_RESOLUTION_IS_SCOPED_AND_DETERMINISTIC", TestPageDisplayResolutionIsScopedAndDeterministic),
     ("114_PAGE_SELECTION_NORMALIZATION_IS_DETERMINISTIC", TestPageSelectionNormalizationIsDeterministic),
-    ("115_BACKUP_ARCHIVE_REJECTS_UNREFERENCED_ATTACHMENTS", TestBackupArchiveRejectsUnreferencedAttachmentsAsync)
+    ("115_BACKUP_ARCHIVE_REJECTS_UNREFERENCED_ATTACHMENTS", TestBackupArchiveRejectsUnreferencedAttachmentsAsync),
+    ("116_DYNAMIC_RECORD_EDITING_SESSION_SNAPSHOT_IS_DETERMINISTIC", TestDynamicRecordEditingSessionSnapshotIsDeterministic)
 };
 
 var failed = 0;
@@ -3736,6 +3737,52 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
     }
 }
 
+
+static Task TestDynamicRecordEditingSessionSnapshotIsDeterministic()
+{
+    var firstId = Guid.NewGuid();
+    var secondId = Guid.NewGuid();
+    var fields = new[]
+    {
+        new DynamicRecordEditingField(firstId, false, "value-1"),
+        new DynamicRecordEditingField(secondId, true, string.Empty)
+    };
+
+    var fullSession = DynamicRecordEditingSessionOperations.Create(fields);
+    Assert(fullSession.InitialValues.Count == 2 &&
+           fullSession.InitialValues[firstId] == "value-1" &&
+           fullSession.EditableFieldIds.SetEquals([firstId, secondId]),
+        "Une édition complète doit capturer toutes les valeurs et rendre tous les champs éditables.");
+
+    var singleSession = DynamicRecordEditingSessionOperations.Create(fields, secondId);
+    Assert(singleSession.InitialValues.Count == 2 &&
+           singleSession.EditableFieldIds.SetEquals([secondId]),
+        "Une édition ciblée doit conserver le snapshot complet tout en n'ouvrant que le champ sélectionné.");
+
+    var rejectedMissingSelection = false;
+    try
+    {
+        DynamicRecordEditingSessionOperations.Create(fields, Guid.NewGuid());
+    }
+    catch (InvalidOperationException)
+    {
+        rejectedMissingSelection = true;
+    }
+    Assert(rejectedMissingSelection, "Une sélection hors session doit être rejetée.");
+
+    var rejectedDuplicateIds = false;
+    try
+    {
+        DynamicRecordEditingSessionOperations.Create([fields[0], fields[0]]);
+    }
+    catch (ArgumentException)
+    {
+        rejectedDuplicateIds = true;
+    }
+    Assert(rejectedDuplicateIds, "Un snapshot ne doit jamais masquer des identifiants de champ dupliqués.");
+
+    return Task.CompletedTask;
+}
 
 static async Task TestBackupArchiveRejectsUnreferencedAttachmentsAsync()
 {
