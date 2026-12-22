@@ -263,3 +263,15 @@ La grille est figée pour les prochains rapports. Un point n'est acquis que lors
 - Le ViewModel ne possède plus ni ne détruit directement le CancellationTokenSource du chemin dynamique. La logique de sauvegarde, les trois tentatives et les messages d'état restent dans le ViewModel pour préserver les contrats UI existants.
 - Le scénario 107 vérifie qu'une annulation asynchrone attend une opération déjà démarrée même après son remplacement, ainsi que l'opération différée plus récente.
 - La CI doit confirmer compilation et tests sur le commit publié ; aucun test local ni test runtime Android n'est revendiqué.
+
+
+
+### Extraction du clonage de blocs réutilisables — 22 décembre 2026
+
+- La construction d'un bloc de brouillon depuis un modèle réutilisable est extraite de `ClientDynamicRecordViewModel` vers `DynamicRecordBlockTemplateOperations`.
+- L'opération crée une identité neuve pour le bloc et chacun de ses champs, rattache les champs au nouveau bloc et au template cible, conserve libellés, types et options, puis normalise l'ordre des champs.
+- Le ViewModel conserve l'orchestration de l'ajout et la création des objets de présentation ; la copie des définitions est désormais une opération isolée.
+- Le scénario 108 vérifie les identités régénérées, le rattachement, l'ordre, les types, les options et l'absence de mutation du modèle source.
+- CI #2248, sur le HEAD `ab54a8ab65107c6db18c10b37968d75210d819ad`, terminée avec succès : harness SQLite / formulaires dynamiques et build Android Release.
+- Cette extraction ne suffit pas à valider A4 : le ViewModel conserve encore le chargement, l'historique Undo/Redo, la sauvegarde et la coordination de nombreuses opérations de structure.
+- Aucun test runtime Android, APK/AAB ou essai de publication n'est revendiqué.
