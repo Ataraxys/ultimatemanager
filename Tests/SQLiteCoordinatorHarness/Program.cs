@@ -5292,7 +5292,7 @@ static Task TestBlockTemplateDraftCloneRegeneratesIdentitiesAndPreservesOrder()
                 Id = firstFieldId,
                 BlockTemplateId = Guid.NewGuid(),
                 Label = "Nom",
-                FieldType = FieldType.Text,
+                FieldType = FieldType.ShortText,
                 DisplayOrder = 10,
                 OptionsJson = "[]"
             }
@@ -5315,7 +5315,7 @@ static Task TestBlockTemplateDraftCloneRegeneratesIdentitiesAndPreservesOrder()
            clone.Fields.Select(field => field.Id).Distinct().Count() == 2 &&
            !clone.Fields.Any(field => field.Id == firstFieldId || field.Id == secondFieldId),
         "Les champs copiés doivent avoir des identifiants neufs rattachés au nouveau bloc.");
-    Assert(clone.Fields[0].FieldType == FieldType.Text &&
+    Assert(clone.Fields[0].FieldType == FieldType.ShortText &&
            clone.Fields[1].FieldType == FieldType.Phone &&
            clone.Fields[1].OptionsJson == JsonSerializer.Serialize(new[] { "mobile" }),
         "Le type et les options des champs doivent être conservés.");
