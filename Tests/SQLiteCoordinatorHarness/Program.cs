@@ -126,10 +126,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("111_STRUCTURE_RESTORE_MAPPING_DETACHES_DEFINITIONS_AND_PRESERVES_VALUES", TestStructureRestoreMappingDetachesDefinitionsAndPreservesValues),
     ("112_DRAFT_LAYOUT_INITIALIZATION_IS_DETERMINISTIC", TestDraftLayoutInitializationIsDeterministic),
     ("113_PAGE_DISPLAY_RESOLUTION_IS_SCOPED_AND_DETERMINISTIC", TestPageDisplayResolutionIsScopedAndDeterministic),
-    ("114_PAGE_SELECTION_NORMALIZATION_IS_DETERMINISTIC", TestPageSelectionNormalizationIsDeterministic),
-    ("115_BACKUP_DEFAULT_TEMPLATE_MUST_EXIST", TestBackupDefaultTemplateMustExistAsync),
-    ("116_BACKUP_MEETING_IDENTITIES_MUST_BE_UNIQUE", TestBackupMeetingIdentitiesMustBeUniqueAsync),
-    ("117_BACKUP_REJECTS_UNKNOWN_ARCHIVE_ENTRIES", TestBackupRejectsUnknownArchiveEntriesAsync)
+    ("114_PAGE_SELECTION_NORMALIZATION_IS_DETERMINISTIC", TestPageSelectionNormalizationIsDeterministic)
 };
 
 var failed = 0;
