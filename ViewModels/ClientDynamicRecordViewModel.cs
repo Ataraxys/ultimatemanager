@@ -628,12 +628,23 @@ public sealed class ClientDynamicRecordViewModel(
         _recordId = Guid.Empty;
         _externalEntityId = Guid.Empty;
         _templateId = Guid.Empty;
+        TemplateName = string.Empty;
         SelectedPageId = Guid.Empty;
         _pages.Clear();
         Blocks.Clear();
         StandaloneFields.Clear();
+        _standaloneDisplayItems.Clear();
         _initialFieldValues.Clear();
         _draftValuesByField.Clear();
+        _structureHistory.Clear();
+        _structureChangeDepth = 0;
+
+        OnPropertyChanged(nameof(IsDraft));
+        OnPropertyChanged(nameof(TemplateName));
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(SelectedPageId));
+        OnPropertyChanged(nameof(DisplayBlocks));
+        NotifyStructureHistoryChanged();
     }
 
     public Task RefreshMeetingsAsync(CancellationToken cancellationToken = default) =>
