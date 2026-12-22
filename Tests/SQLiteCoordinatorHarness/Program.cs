@@ -5441,6 +5441,28 @@ static Task TestStructureRestoreMappingDetachesDefinitionsAndPreservesValues()
     Assert(plan.SelectedPageId == pageId,
         "Une page sélectionnée absente doit être remplacée par la première page disponible.");
 
+    var lockedPlan = DynamicRecordStructureRestoreMapper.Create(template,
+        new DynamicRecordStructureSnapshotData(
+            new DynamicRecordSnapshotCapturePlan(
+                [
+                    new DynamicRecordSnapshotCaptureBlock(blockId, "Coordonnées", 0,
+                        [new DynamicRecordSnapshotCaptureField(fieldId, blockId, "Téléphone", nameof(FieldType.Phone), 0, sourceField.OptionsJson)])
+                ],
+                [
+                    new DynamicRecordSnapshotCaptureField(standaloneId, Guid.Empty, "Note", nameof(FieldType.Comment), 0, "[]")
+                ]),
+            new Dictionary<Guid, string>(),
+            new HashSet<Guid>(),
+            Guid.Empty));
+
+    Assert(!lockedPlan.Blocks.Single().IsUnlocked,
+        "Un bloc absent de l'ensemble des blocs déverrouillés doit être restauré verrouillé.");
+    Assert(lockedPlan.Blocks.Single().Fields.Single().SerializedValue is null &&
+           lockedPlan.StandaloneFields.Single().SerializedValue is null,
+        "Une valeur absente du snapshot doit rester nulle, sans réutiliser une valeur de la fiche courante.");
+    Assert(lockedPlan.SelectedPageId == pageId,
+        "Un identifiant de page vide doit retomber sur la première page disponible.");
+
     return Task.CompletedTask;
 }
 
