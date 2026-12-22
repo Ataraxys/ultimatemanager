@@ -636,11 +636,11 @@ internal static class ArchitectureBoundaryTests
 
         if (restoredA.Blocks[0].Fields.Single(field => field.Id == firstFieldId).SerializedValue != """{"value":"A"}""" ||
             restoredA.StandaloneFields.Single(field => field.Id == standaloneId).SerializedValue != "gps-A" ||
-            restoredA.Blocks.SelectMany(block => block.Fields).Single(field => field.Id == secondFieldId).SerializedValue is not null ||
+            restoredA.Blocks.Single(block => block.Id == blockId).Fields.Single(field => field.Id == secondFieldId).SerializedValue is not null ||
             !restoredA.Blocks[0].IsUnlocked ||
             restoredB.Blocks[0].Fields.Single(field => field.Id == firstFieldId).SerializedValue != """{"value":"B"}""" ||
             restoredB.StandaloneFields.Single(field => field.Id == standaloneId).SerializedValue != "gps-B" ||
-            restoredB.Blocks.SelectMany(block => block.Fields).Single(field => field.Id == secondFieldId).SerializedValue != "added-in-B" ||
+            restoredB.Blocks.Single(block => block.Id == blockId).Fields.Single(field => field.Id == secondFieldId).SerializedValue != "added-in-B" ||
             restoredB.Blocks[0].IsUnlocked ||
             restoredAAgain.Blocks[0].Fields.Single(field => field.Id == firstFieldId).SerializedValue != """{"value":"A"}""" ||
             restoredAAgain.StandaloneFields.Single(field => field.Id == standaloneId).SerializedValue != "gps-A")
