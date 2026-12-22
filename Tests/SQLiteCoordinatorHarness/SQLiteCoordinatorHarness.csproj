@@ -29,6 +29,7 @@
 	<Compile Include="..\..\Services\SqliteClientBackupOrchestrator.cs" Link="Production\SqliteClientBackupOrchestrator.cs" />
 	<Compile Include="..\..\Services\ContactBackupClientMapper.cs" Link="Production\ContactBackupClientMapper.cs" />
 	<Compile Include="..\..\Services\ClientEditClientMapper.cs" Link="Production\ClientEditClientMapper.cs" />
+	<Compile Include="..\..\Services\DebouncedAsyncOperation.cs" Link="Production\DebouncedAsyncOperation.cs" />
 	<Compile Include="..\..\Services\IClientDetailsPersistenceService.cs" Link="Production\IClientDetailsPersistenceService.cs" />
 	<Compile Include="..\..\Services\SqliteClientDetailsPersistenceService.cs" Link="Production\SqliteClientDetailsPersistenceService.cs" />
 	<Compile Include="..\..\Models\Client.cs" Link="Production\Client.cs" />

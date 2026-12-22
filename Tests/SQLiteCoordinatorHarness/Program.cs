@@ -117,7 +117,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("102_GOOGLE_PLACES_FAILURE_CLASSIFICATION", TestGooglePlacesFailureClassification),
     ("103_COMPLETE_BACKUP_ARCHIVE_VALIDATION_REJECTS_INCOMPLETE_OR_MISMATCHED_ARCHIVES", TestCompleteBackupArchiveValidationAsync),
     ("104_CONTACT_BACKUP_MAPPING_PRESERVES_ALL_SNAPSHOT_FIELDS", TestContactBackupMappingPreservesAllSnapshotFields),
-    ("105_CLIENT_EDIT_MAPPING_NORMALIZES_CORE_INPUTS", TestClientEditMappingNormalizesCoreInputs)
+    ("105_CLIENT_EDIT_MAPPING_NORMALIZES_CORE_INPUTS", TestClientEditMappingNormalizesCoreInputs),
+    ("106_DEBOUNCED_OPERATION_RUNS_ONLY_LATEST", TestDebouncedOperationRunsOnlyLatestAsync)
 };
 
 var failed = 0;
@@ -5452,3 +5453,40 @@ static class TestCoordinatorRegistry
 
 
 
+
+
+static async Task TestDebouncedOperationRunsOnlyLatestAsync()
+{
+    var scheduler = new DebouncedAsyncOperation();
+    var calls = new List<string>();
+    var first = scheduler.ScheduleAsync(
+        _ =>
+        {
+            calls.Add("first");
+            return Task.CompletedTask;
+        },
+        TimeSpan.FromMilliseconds(150));
+    var second = scheduler.ScheduleAsync(
+        _ =>
+        {
+            calls.Add("second");
+            return Task.CompletedTask;
+        },
+        TimeSpan.FromMilliseconds(10));
+
+    await Task.WhenAll(first, second);
+    Assert(calls.SequenceEqual(["second"]),
+        "Une nouvelle modification doit annuler l'opération en attente précédente.");
+
+    var cancelled = scheduler.ScheduleAsync(
+        _ =>
+        {
+            calls.Add("cancelled");
+            return Task.CompletedTask;
+        },
+        TimeSpan.FromMilliseconds(100));
+    scheduler.Cancel();
+    await cancelled;
+    Assert(calls.SequenceEqual(["second"]),
+        "Une opération annulée explicitement ne doit pas être exécutée.");
+}

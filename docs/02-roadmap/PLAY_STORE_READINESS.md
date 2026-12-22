@@ -245,3 +245,12 @@ La grille est figée pour les prochains rapports. Un point n'est acquis que lors
 - Le scénario 105 vérifie les valeurs normalisées et la conservation des données.
 - Commit `72a69e321c3ff9902302e9c2fc6af8956b4d0de2` poussé sur `feature/pre-playstore-hardening`. La CI n'a pas encore publié de run correspondant au moment de ce relevé ; aucune validation de compilation n'est revendiquée pour ce lot.
 - Cette extraction améliore la séparation des responsabilités, mais ne suffit pas à valider A3 : le ViewModel reste volumineux et conserve la coordination de l'autosave, des templates et des opérations de structure.
+
+
+### Extraction du déclenchement différé de l'autosauvegarde — 22 décembre 2026
+
+- Le mécanisme de temporisation/remplacement des sauvegardes des champs principaux de `ClientEditViewModel` est extrait dans `DebouncedAsyncOperation`.
+- Chaque exécution possède désormais son propre `CancellationTokenSource`, annulé lorsqu'une nouvelle modification arrive et libéré par l'exécution qui le possède ; le ViewModel ne détruit plus directement le token source d'une tâche encore en cours.
+- Le verrou de sérialisation des mises à jour client et la validation des coordonnées restent dans le ViewModel : la primitive ne connaît ni SQLite, ni l'UI, ni les modèles métier.
+- Le test 106 vérifie que seule la dernière opération planifiée s'exécute et qu'une annulation explicite empêche l'exécution.
+- Ce lot ne modifie pas le mécanisme d'autosauvegarde des champs dynamiques. La compilation et le test doivent être confirmés par la CI déclenchée par le push ; aucune validation locale n'est revendiquée.

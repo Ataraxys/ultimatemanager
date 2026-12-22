@@ -47,7 +47,7 @@ public partial class ClientEditViewModel(
         OnPropertyChanged(nameof(EditableDynamicBlocks));
     }
     private CancellationTokenSource? _autoSaveCts;
-    private CancellationTokenSource? _coreAutoSaveCts;
+    private readonly DebouncedAsyncOperation _coreAutoSave = new();
     private bool _isLoadingClient;
     private bool _coreAutoSavePending;
     private readonly SemaphoreSlim _coreSaveGate = new(1, 1);
@@ -308,34 +308,30 @@ public partial class ClientEditViewModel(
         if (!_isExistingClient || _isLoadingClient)
             return;
 
-        _coreAutoSaveCts?.Cancel();
-        _coreAutoSaveCts?.Dispose();
-        var cts = new CancellationTokenSource();
-        _coreAutoSaveCts = cts;
         _coreAutoSavePending = true;
         AutoSaveStatus = "Modifications en cours…";
         OnPropertyChanged(nameof(AutoSaveStatus));
-            OnPropertyChanged(nameof(HasAutoSaveError));
-        _ = SaveCoreFieldsAfterPauseAsync(cts);
+        OnPropertyChanged(nameof(HasAutoSaveError));
+        _ = _coreAutoSave.ScheduleAsync(
+            SaveCoreFieldsAsync,
+            TimeSpan.FromMilliseconds(750));
     }
 
-    private async Task SaveCoreFieldsAfterPauseAsync(CancellationTokenSource cts)
+    private async Task SaveCoreFieldsAsync(CancellationToken cancellationToken)
     {
         try
         {
-            await Task.Delay(750, cts.Token);
-            await _coreSaveGate.WaitAsync(cts.Token);
+            await _coreSaveGate.WaitAsync(cancellationToken);
             try
             {
-                if (!ReferenceEquals(_coreAutoSaveCts, cts))
-                    return;
+                cancellationToken.ThrowIfCancellationRequested();
                 if (string.IsNullOrWhiteSpace(Identity) ||
                     !ClientLocationInputOperations.TryParseLatitude(Latitude, out var latitude) ||
                     !ClientLocationInputOperations.TryParseLongitude(Longitude, out var longitude))
                     throw new InvalidOperationException("Vérifiez l’identité et les coordonnées GPS.");
 
                 await _clientService.UpdateAsync(CreateClient(latitude, longitude));
-                if (ReferenceEquals(_coreAutoSaveCts, cts))
+                if (!cancellationToken.IsCancellationRequested)
                 {
                     _coreAutoSavePending = false;
                     AutoSaveStatus = "Enregistré automatiquement";
@@ -346,18 +342,16 @@ public partial class ClientEditViewModel(
                 _coreSaveGate.Release();
             }
         }
-        catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch
         {
-            AutoSaveStatus = "Échec de sauvegarde — vérifiez les données";
+            if (!cancellationToken.IsCancellationRequested)
+                AutoSaveStatus = "Échec de sauvegarde — vérifiez les données";
         }
         finally
         {
             OnPropertyChanged(nameof(AutoSaveStatus));
             OnPropertyChanged(nameof(HasAutoSaveError));
-            if (ReferenceEquals(_coreAutoSaveCts, cts))
-                _coreAutoSaveCts = null;
-            cts.Dispose();
         }
     }
 
@@ -715,7 +709,7 @@ public partial class ClientEditViewModel(
             return;
 
         _autoSaveCts?.Cancel();
-        _coreAutoSaveCts?.Cancel();
+        _coreAutoSave.Cancel();
         await SavePendingFieldValuesAsync(cancellationToken);
 
         if (_coreAutoSavePending)
