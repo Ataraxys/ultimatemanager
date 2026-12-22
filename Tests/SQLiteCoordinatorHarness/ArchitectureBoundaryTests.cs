@@ -34,6 +34,7 @@ internal static class ArchitectureBoundaryTests
         AssertShellRoutesAreRegisteredInDependencyInjection(root);
         AssertStaticServiceLocatorIsAbsent(root);
         AssertPageLayoutOperations();
+        AssertDuplicatedPageLayoutOperations();
         AssertClientLocationInputOperations();
         AssertClientTagInputOperations();
         AssertClientEditStarterTemplateOperations();
@@ -72,6 +73,53 @@ internal static class ArchitectureBoundaryTests
         return Task.CompletedTask;
     }
 
+
+
+    private static void AssertDuplicatedPageLayoutOperations()
+    {
+        var sourcePageId = Guid.NewGuid();
+        var sourceBlockId = Guid.NewGuid();
+        var sourceFieldId = Guid.NewGuid();
+        var copiedBlockId = Guid.NewGuid();
+        var copiedFieldId = Guid.NewGuid();
+        var source = new DynamicFormTemplatePage(
+            sourcePageId, "Contacts", 2,
+            [
+                new("Block", sourceBlockId, null, 0),
+                new("Field", null, sourceFieldId, 1)
+            ]);
+
+        var copyId = Guid.NewGuid();
+        var copy = DynamicFormPageLayoutOperations.CreateDuplicatedPage(
+            source, copyId,
+            [
+                new("Field", null, copiedFieldId, 1),
+                new("Block", copiedBlockId, null, 0)
+            ]);
+
+        if (copy.Id != copyId || copy.Id == source.Id ||
+            copy.Title != "Contacts (copie)" || copy.DisplayOrder != 3 ||
+            copy.Items.Count != 2 ||
+            copy.Items[0].BlockId != copiedBlockId || copy.Items[0].DisplayOrder != 0 ||
+            copy.Items[1].FieldId != copiedFieldId || copy.Items[1].DisplayOrder != 1 ||
+            copy.Items.Any(item => item.BlockId == sourceBlockId || item.FieldId == sourceFieldId))
+            throw new InvalidOperationException("La duplication de page doit conserver l'ordre tout en ne référençant que les définitions copiées.");
+
+        try
+        {
+            DynamicFormPageLayoutOperations.CreateDuplicatedPage(source, sourcePageId, []);
+            throw new InvalidOperationException("La duplication doit refuser de réutiliser l'identifiant de la page source.");
+        }
+        catch (ArgumentException) { }
+
+        try
+        {
+            DynamicFormPageLayoutOperations.CreateDuplicatedPage(source, Guid.NewGuid(),
+                [new("Block", copiedBlockId, null, 0), new("Block", copiedBlockId, null, 1)]);
+            throw new InvalidOperationException("La duplication doit refuser les références de définition répétées.");
+        }
+        catch (ArgumentException) { }
+    }
 
     private static void AssertClientEditStarterTemplateOperations()
     {
