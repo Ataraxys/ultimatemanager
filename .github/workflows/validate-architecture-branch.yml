@@ -46,5 +46,18 @@ jobs:
       - name: Inspect resolved Android release properties
         run: dotnet msbuild UltimateManager.csproj --property:TargetFramework=net10.0-android -getProperty:ApplicationId,ApplicationDisplayVersion,ApplicationVersion,AndroidTargetSdkVersion,SupportedOSPlatformVersion
 
+      - name: Verify Play Store release gate rejects placeholder configuration
+        shell: bash
+        run: |
+          output=$(dotnet msbuild UltimateManager.csproj --property:TargetFramework=net10.0-android --property:PlayStoreRelease=true --target:ValidatePlayStoreReleaseConfiguration 2>&1) && {
+            echo "::error::The Play Store release gate unexpectedly accepted the placeholder configuration."
+            exit 1
+          }
+          echo "$output"
+          grep -q "Set the permanent Android ApplicationId" <<< "$output" || {
+            echo "::error::The release gate failed for an unexpected reason."
+            exit 1
+          }
+
       - name: Build Android Release
         run: dotnet build UltimateManager.csproj --configuration Release --framework net10.0-android
