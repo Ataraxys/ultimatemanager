@@ -74,6 +74,8 @@ public partial class LocationPickerPage : ContentPage
         _searchCancellation = new CancellationTokenSource();
         var cancellationToken = _searchCancellation.Token;
 
+        SearchErrorLabel.IsVisible = false;
+
         try
         {
             if (string.IsNullOrWhiteSpace(e.NewTextValue) || e.NewTextValue.Trim().Length < 3)
@@ -96,10 +98,12 @@ public partial class LocationPickerPage : ContentPage
         catch (OperationCanceledException)
         {
         }
-        catch (Exception)
+        catch (Exception exception)
         {
             _suggestions.Clear();
             Suggestions.IsVisible = false;
+            ShowProviderError(exception,
+                "La recherche d’adresse a échoué. Vous pouvez choisir un point directement sur la carte.");
         }
     }
 
@@ -127,9 +131,10 @@ public partial class LocationPickerPage : ContentPage
                 SetSelectedLocation(location, moveMap: true);
             }
         }
-        catch (Exception)
+        catch (Exception exception)
         {
-            await DisplayAlertAsync("Recherche", "L’adresse n’a pas pu être récupérée.", "OK");
+            ShowProviderError(exception,
+                "L’adresse détaillée n’a pas pu être récupérée. Vous pouvez tout de même conserver les coordonnées.");
         }
     }
 
@@ -144,10 +149,35 @@ public partial class LocationPickerPage : ContentPage
                 address ?? string.Empty),
                 moveMap: false);
         }
-        catch (Exception)
+        catch (Exception exception)
         {
             SetSelectedLocation(new LocationResult(e.Location.Latitude, e.Location.Longitude, string.Empty), moveMap: false);
+            ShowProviderError(exception,
+                "Les coordonnées sont conservées, mais l’adresse correspondante n’a pas pu être déterminée.");
         }
+    }
+
+    private void ShowProviderError(Exception exception, string fallbackMessage)
+    {
+        SearchErrorLabel.Text = exception switch
+        {
+            InvalidOperationException =>
+                "La recherche d’adresse n’est pas configurée. Vérifiez la configuration Google Maps de cette installation.",
+            GooglePlacesApiException apiException when apiException.ServiceStatus is "REQUEST_DENIED" or "PERMISSION_DENIED" =>
+                "Google refuse la requête. Vérifiez les API activées et les restrictions de la clé Google Maps.",
+            GooglePlacesApiException apiException when apiException.ServiceStatus is "OVER_QUERY_LIMIT" or "OVER_DAILY_LIMIT" =>
+                "Le quota Google Maps est atteint. Réessayez plus tard.",
+            GooglePlacesApiException apiException when apiException.StatusCode == System.Net.HttpStatusCode.Forbidden =>
+                "Accès Google Maps refusé. Vérifiez les restrictions de la clé et les API autorisées.",
+            GooglePlacesApiException apiException when apiException.StatusCode == System.Net.HttpStatusCode.TooManyRequests =>
+                "Le quota Google Maps est temporairement atteint.",
+            HttpRequestException httpException when httpException.StatusCode is null =>
+                "Connexion impossible au service d’adresses. Vérifiez votre connexion internet.",
+            HttpRequestException httpException when httpException.StatusCode is { } statusCode && (int)statusCode >= 500 =>
+                "Le service d’adresses est momentanément indisponible.",
+            _ => fallbackMessage
+        };
+        SearchErrorLabel.IsVisible = true;
     }
 
     private void SetSelectedLocation(LocationResult location, bool moveMap)

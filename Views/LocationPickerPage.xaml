@@ -2,15 +2,22 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="UltimateManager.Views.LocationPickerPage"
              Title="Choisir la localisation">
-    <Grid RowDefinitions="Auto,Auto,*,Auto">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
         <SearchBar x:Name="SearchBar"
                    Placeholder="Rechercher une adresse"
                    TextChanged="OnSearchTextChanged"
                    SearchButtonPressed="OnSearchButtonPressed"
                    Margin="12,8" />
 
+        <Label x:Name="SearchErrorLabel"
+               Grid.Row="1"
+               IsVisible="False"
+               FontSize="12"
+               TextColor="OrangeRed"
+               Margin="16,0,16,8" />
+
         <CollectionView x:Name="Suggestions"
-                        Grid.Row="1"
+                        Grid.Row="2"
                         SelectionMode="Single"
                         SelectionChanged="OnSuggestionSelected"
                         IsVisible="False"
@@ -26,11 +33,11 @@
         </CollectionView>
 
         <ContentView x:Name="MapHost"
-                     Grid.Row="2"
+                     Grid.Row="3"
                      HorizontalOptions="Fill"
                      VerticalOptions="Fill" />
 
-        <Border Grid.Row="3"
+        <Border Grid.Row="4"
                 BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray900}}"
                 Padding="16"
                 StrokeThickness="0">
