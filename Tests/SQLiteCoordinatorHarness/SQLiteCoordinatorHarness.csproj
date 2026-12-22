@@ -32,6 +32,7 @@
 	<Compile Include="..\..\Services\DebouncedAsyncOperation.cs" Link="Production\DebouncedAsyncOperation.cs" />
 	<Compile Include="..\..\Services\DynamicRecordBlockTemplateOperations.cs" Link="Production\DynamicRecordBlockTemplateOperations.cs" />
 	<Compile Include="..\..\Services\DynamicRecordDraftTemplateMapper.cs" Link="Production\DynamicRecordDraftTemplateMapper.cs" />
+	<Compile Include="..\\..\\Services\\DynamicRecordDraftLayoutOperations.cs" Link="Production\\DynamicRecordDraftLayoutOperations.cs" />
 	<Compile Include="..\..\Services\DynamicRecordStructureRestoreMapper.cs" Link="Production\DynamicRecordStructureRestoreMapper.cs" />
 	<Compile Include="..\..\Services\IClientDetailsPersistenceService.cs" Link="Production\IClientDetailsPersistenceService.cs" />
 	<Compile Include="..\..\Services\SqliteClientDetailsPersistenceService.cs" Link="Production\SqliteClientDetailsPersistenceService.cs" />

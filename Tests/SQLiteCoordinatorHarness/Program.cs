@@ -122,7 +122,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("107_DEBOUNCED_OPERATION_CANCEL_AWAITS_IN_FLIGHT_OPERATION", TestDebouncedOperationCancelAwaitsInFlightOperationAsync),
     ("108_BLOCK_TEMPLATE_DRAFT_CLONE_REGENERATES_IDENTITIES_AND_PRESERVES_ORDER", TestBlockTemplateDraftCloneRegeneratesIdentitiesAndPreservesOrder),
     ("109_DRAFT_TEMPLATE_MAPPING_PRESERVES_CAPTURED_STRUCTURE", TestDraftTemplateMappingPreservesCapturedStructure),
-    ("110_STRUCTURE_RESTORE_MAPPING_DETACHES_DEFINITIONS_AND_PRESERVES_VALUES", TestStructureRestoreMappingDetachesDefinitionsAndPreservesValues)
+    ("110_STRUCTURE_RESTORE_MAPPING_DETACHES_DEFINITIONS_AND_PRESERVES_VALUES", TestStructureRestoreMappingDetachesDefinitionsAndPreservesValues),
+    ("111_DRAFT_LAYOUT_INITIALIZATION_IS_DETERMINISTIC", TestDraftLayoutInitializationIsDeterministic)
 };
 
 var failed = 0;
@@ -5366,6 +5367,41 @@ static Task TestDraftTemplateMappingPreservesCapturedStructure()
            mapped.StandaloneFields.Single().BlockDefinitionId == Guid.Empty &&
            mapped.StandaloneFields.Single().FieldType == FieldType.Comment,
         "Les champs autonomes doivent rester sans bloc et conserver leur type.");
+
+    return Task.CompletedTask;
+}
+
+static Task TestDraftLayoutInitializationIsDeterministic()
+{
+    var blockId = Guid.NewGuid();
+    var standaloneId = Guid.NewGuid();
+    var pageId = Guid.NewGuid();
+    var generatedPageId = Guid.NewGuid();
+
+    var empty = DynamicRecordDraftLayoutOperations.CreateInitialPages(
+        [], [blockId], [standaloneId], () => generatedPageId);
+    Assert(empty.Count == 1 && empty[0].Id == generatedPageId && empty[0].Title == "Général",
+        "Un brouillon sans page doit recevoir une page générale avec une identité déterministe.");
+    Assert(empty[0].Items.Select(item => item.Type).SequenceEqual(["Block", "Field"]) &&
+           empty[0].Items[0].BlockId == blockId && empty[0].Items[1].FieldId == standaloneId &&
+           empty[0].Items.Select(item => item.DisplayOrder).SequenceEqual([0, 1]),
+        "Les définitions doivent être placées une seule fois dans l'ordre bloc puis champ autonome.");
+
+    var configured = new DynamicFormTemplatePage(pageId, "Personnalisée", 0,
+        [new DynamicFormTemplatePageItem("Field", null, standaloneId, 0)]);
+    var preserved = DynamicRecordDraftLayoutOperations.CreateInitialPages(
+        [configured], [blockId], [standaloneId], () => generatedPageId);
+    Assert(preserved.Count == 1 && preserved[0].Id == pageId &&
+           preserved[0].Title == "Personnalisée" && preserved[0].Items.SequenceEqual(configured.Items),
+        "Une disposition déjà configurée ne doit pas être reconstruite ni recevoir de définitions implicites.");
+
+    var blank = new DynamicFormTemplatePage(pageId, "Vide", 0, []);
+    var initialized = DynamicRecordDraftLayoutOperations.CreateInitialPages(
+        [blank], [blockId], [standaloneId], () => generatedPageId);
+    Assert(initialized[0].Items.Count == 2 &&
+           initialized[0].Items[0].BlockId == blockId &&
+           initialized[0].Items[1].FieldId == standaloneId,
+        "Une disposition existante mais entièrement vide doit être initialisée avec toutes les définitions.");
 
     return Task.CompletedTask;
 }

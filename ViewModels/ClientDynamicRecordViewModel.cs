@@ -459,18 +459,10 @@ public sealed class ClientDynamicRecordViewModel(
             _externalEntityId = Guid.Empty;
             _isDraft = true;
             _templateId = template.Template.Id;
-            _pages = template.Pages.OrderBy(page => page.DisplayOrder).ToList();
-            if (_pages.Count == 0)
-                _pages.Add(new DynamicFormTemplatePage(Guid.NewGuid(), "Général", 0, []));
-            if (!_pages.Any(page => page.Items.Count > 0))
-            {
-                var initialItems = template.Blocks.Select((block, index) =>
-                    new DynamicFormTemplatePageItem("Block", block.Block.Id, null, index))
-                    .Concat(template.StandaloneFields.Select((field, index) =>
-                        new DynamicFormTemplatePageItem("Field", null, field.Id, template.Blocks.Count + index)))
-                    .ToArray();
-                _pages[0] = _pages[0] with { Items = initialItems };
-            }
+            _pages = DynamicRecordDraftLayoutOperations.CreateInitialPages(
+                template.Pages,
+                template.Blocks.Select(block => block.Block.Id),
+                template.StandaloneFields.Select(field => field.Id)).ToList();
             SelectedPageId = _pages[0].Id;
             OnPropertyChanged(nameof(Pages));
             OnPropertyChanged(nameof(SelectedPageId));
