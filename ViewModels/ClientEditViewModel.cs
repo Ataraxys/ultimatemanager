@@ -890,7 +890,7 @@ public partial class ClientEditViewModel(
         // Rebuild the layout from the pre-copy snapshot: creation APIs may append definitions
         // to the selected page, but those additions must belong only to the duplicate.
         var copiedPage = DynamicFormPageLayoutOperations.CreateDuplicatedPage(
-            sourcePage, Guid.NewGuid(), copiedItems);
+            sourcePage, Guid.NewGuid(), copiedItems, originalPages.Count);
         var pages = originalPages.Append(copiedPage).ToList();
         _dynamicRecordViewModel.SetPages(pages, copiedPage.Id, recordHistory: false);
         OnPropertyChanged(nameof(Pages));
