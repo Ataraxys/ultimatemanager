@@ -28,6 +28,7 @@ internal static class DynamicRecordBlockTemplateOperations
         var blockId = createId();
         if (blockId == Guid.Empty)
             throw new InvalidOperationException("The block identifier generator returned an empty identifier.");
+        var generatedIds = new HashSet<Guid> { blockId };
 
         var fields = source.Fields
             .OrderBy(field => field.DisplayOrder)
@@ -35,8 +36,8 @@ internal static class DynamicRecordBlockTemplateOperations
             {
                 ArgumentNullException.ThrowIfNull(field);
                 var fieldId = createId();
-                if (fieldId == Guid.Empty || fieldId == blockId)
-                    throw new InvalidOperationException("The field identifier generator returned an invalid identifier.");
+                if (fieldId == Guid.Empty || !generatedIds.Add(fieldId))
+                    throw new InvalidOperationException("The field identifier generator returned a duplicate or empty identifier.");
 
                 return new FieldDefinition
                 {

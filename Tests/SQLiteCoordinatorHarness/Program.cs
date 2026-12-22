@@ -4466,13 +4466,13 @@ static Task TestBlockTemplateRoundTripAndCloneAsync() => WithDynamicServiceAsync
     var source = await service.CreateTemplateAsync("Source");
     var block = await service.AddBlockAsync(source.Template.Id, "Coordonnées");
     var field = await service.AddFieldAsync(block.Id, "Téléphone", FieldType.Phone);
-    field.OptionsJson = "[\"mobile\"]";
+                OptionsJson = JsonSerializer.Serialize(new[] { "mobile" })
 
     var saved = await service.SaveBlockTemplateAsync("Bloc coordonnées", block.Name, [field]);
     var reopened = await service.GetBlockTemplateAsync(saved.Template.Id)
         ?? throw new InvalidOperationException("Le modèle de bloc sauvegardé est introuvable.");
     Assert(reopened.Fields.Count == 1 && reopened.Fields[0].FieldType == FieldType.Phone &&
-           reopened.Fields[0].OptionsJson == "[\"mobile\"]",
+                OptionsJson = JsonSerializer.Serialize(new[] { "mobile" })
         "Le modèle de bloc n’a pas conservé la configuration de ses champs.");
 
     var target = await service.CreateTemplateAsync("Target");
@@ -5285,7 +5285,7 @@ static Task TestBlockTemplateDraftCloneRegeneratesIdentitiesAndPreservesOrder()
                 Label = "Téléphone",
                 FieldType = FieldType.Phone,
                 DisplayOrder = 20,
-                OptionsJson = "[\\"mobile\\"]"
+                OptionsJson = JsonSerializer.Serialize(new[] { "mobile" })
             },
             new BlockTemplateField
             {
@@ -5317,7 +5317,7 @@ static Task TestBlockTemplateDraftCloneRegeneratesIdentitiesAndPreservesOrder()
         "Les champs copiés doivent avoir des identifiants neufs rattachés au nouveau bloc.");
     Assert(clone.Fields[0].FieldType == FieldType.Text &&
            clone.Fields[1].FieldType == FieldType.Phone &&
-           clone.Fields[1].OptionsJson == "[\\"mobile\\"]",
+                OptionsJson = JsonSerializer.Serialize(new[] { "mobile" })
         "Le type et les options des champs doivent être conservés.");
     Assert(source.Fields.Select(field => field.Id).SequenceEqual([secondFieldId, firstFieldId]) &&
            source.Fields[0].DisplayOrder == 20,
