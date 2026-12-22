@@ -35,7 +35,12 @@ public static class GooglePlacesFailureClassifier
                 return GooglePlacesFailureKind.QuotaExceeded;
             }
 
-            if (googleException.ServiceStatus is "UNAVAILABLE" or "INTERNAL")
+            if (googleException.ServiceStatus == "INVALID_ARGUMENT")
+            {
+                return GooglePlacesFailureKind.Configuration;
+            }
+
+            if (googleException.ServiceStatus is "UNAVAILABLE" or "INTERNAL" or "DEADLINE_EXCEEDED")
             {
                 return GooglePlacesFailureKind.ServiceUnavailable;
             }

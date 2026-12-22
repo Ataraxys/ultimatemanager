@@ -70,5 +70,31 @@ jobs:
             exit 1
           }
 
+      - name: Verify release gate rejects obsolete Android API
+        shell: bash
+        run: |
+          output=$(dotnet msbuild UltimateManager.csproj --property:TargetFramework=net10.0-android --property:PlayStoreRelease=true --property:ApplicationId=com.ataraxys.ultimatemanager --property:AndroidTargetSdkVersion=35 --property:GoogleMapsApiKey=ci-test-key --target:ValidatePlayStoreReleaseConfiguration 2>&1) && {
+            echo "::error::The Play Store release gate unexpectedly accepted Android API 35."
+            exit 1
+          }
+          grep -q "must target Android API 36 or newer" <<< "$output" || {
+            echo "$output"
+            echo "::error::The release gate failed for an unexpected reason."
+            exit 1
+          }
+
+      - name: Verify release gate rejects missing signing material
+        shell: bash
+        run: |
+          output=$(dotnet msbuild UltimateManager.csproj --property:TargetFramework=net10.0-android --property:PlayStoreRelease=true --property:ApplicationId=com.ataraxys.ultimatemanager --property:AndroidTargetSdkVersion=36 --property:GoogleMapsApiKey=ci-test-key --property:AndroidKeyStore=true --target:ValidatePlayStoreReleaseConfiguration 2>&1) && {
+            echo "::error::The Play Store release gate unexpectedly accepted missing signing material."
+            exit 1
+          }
+          grep -q "AndroidSigningKeyStore must point to the release keystore" <<< "$output" || {
+            echo "$output"
+            echo "::error::The release gate failed for an unexpected reason."
+            exit 1
+          }
+
       - name: Build Android Release
         run: dotnet build UltimateManager.csproj --configuration Release --framework net10.0-android

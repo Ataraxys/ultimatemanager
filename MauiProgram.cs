@@ -93,7 +93,10 @@ namespace UltimateManager
             builder.Services.AddSingleton<IMeetingReminderService, MeetingReminderService>();
             builder.Services.AddSingleton<DynamicFieldValueSerializer>();
             builder.Services.AddSingleton<ThemeService>();
-            builder.Services.AddSingleton<HttpClient>();
+            builder.Services.AddSingleton(_ => new HttpClient
+            {
+                Timeout = TimeSpan.FromSeconds(20)
+            });
             builder.Services.AddSingleton<IMapProvider, GoogleMapProvider>();
             builder.Services.AddSingleton<IPlaceSearchProvider, GooglePlaceSearchProvider>();
             builder.Services.AddSingleton<IContactImporter, ContactImporter>();

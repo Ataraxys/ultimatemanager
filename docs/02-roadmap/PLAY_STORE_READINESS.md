@@ -346,3 +346,10 @@ La grille est figée pour les prochains rapports. Un point n'est acquis que lors
 - L'édition complète et l'édition d'un seul champ conservent le même comportement observable. La session conserve également les champs Agenda dans le snapshot initial, tandis que la capture des valeurs persistables continue de les exclure.
 - Les identifiants vides ou dupliqués et une sélection qui ne fait pas partie de la fiche sont maintenant rejetés explicitement.
 - Le scénario 116 couvre édition complète, édition ciblée, snapshot complet, sélection étrangère et doublons. Cette extraction fait sortir une règle de coordination pure du ViewModel, sans déplacer l'état observable.
+
+### Fiabilité réseau et tests négatifs du préflight release
+
+- Le client HTTP partagé de l'application a maintenant un délai maximal de 20 secondes ; les requêtes Places/Geocoding n'attendent plus le délai HttpClient par défaut de 100 secondes en cas de réseau bloqué.
+- Les statuts Google `INVALID_ARGUMENT` et `DEADLINE_EXCEEDED` sont classés respectivement comme erreur de configuration/requête et indisponibilité du service.
+- Le harness vérifie qu'une clé Google absente est rejetée avant le moindre appel réseau.
+- La CI teste maintenant trois refus distincts du préflight de publication : identifiant package placeholder, Target API inférieur à 36 et matériel de signature absent. Ces tests vérifient les messages d'échec attendus, pas seulement un code de sortie non nul.

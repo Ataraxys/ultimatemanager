@@ -128,7 +128,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("113_PAGE_DISPLAY_RESOLUTION_IS_SCOPED_AND_DETERMINISTIC", TestPageDisplayResolutionIsScopedAndDeterministic),
     ("114_PAGE_SELECTION_NORMALIZATION_IS_DETERMINISTIC", TestPageSelectionNormalizationIsDeterministic),
     ("115_BACKUP_ARCHIVE_REJECTS_UNREFERENCED_ATTACHMENTS", TestBackupArchiveRejectsUnreferencedAttachmentsAsync),
-    ("116_DYNAMIC_RECORD_EDITING_SESSION_SNAPSHOT_IS_DETERMINISTIC", TestDynamicRecordEditingSessionSnapshotIsDeterministic)
+    ("116_DYNAMIC_RECORD_EDITING_SESSION_SNAPSHOT_IS_DETERMINISTIC", TestDynamicRecordEditingSessionSnapshotIsDeterministic),
+    ("117_GOOGLE_PLACES_REQUIRES_API_KEY_BEFORE_NETWORK_ACCESS", TestGooglePlacesRequiresApiKeyBeforeNetworkAccessAsync)
 };
 
 var failed = 0;
@@ -5336,6 +5337,10 @@ static Task TestGooglePlacesFailureClassification()
         "UNAVAILABLE doit être classé comme une indisponibilité du service.");
     Assert(GooglePlacesFailureClassifier.Classify(new GooglePlacesApiException("Places", System.Net.HttpStatusCode.InternalServerError, "INTERNAL")) == GooglePlacesFailureKind.ServiceUnavailable,
         "INTERNAL doit être classé comme une indisponibilité du service.");
+    Assert(GooglePlacesFailureClassifier.Classify(new GooglePlacesApiException("Places", System.Net.HttpStatusCode.BadRequest, "INVALID_ARGUMENT")) == GooglePlacesFailureKind.Configuration,
+        "INVALID_ARGUMENT doit être classé comme un problème de configuration ou de requête.");
+    Assert(GooglePlacesFailureClassifier.Classify(new GooglePlacesApiException("Places", System.Net.HttpStatusCode.GatewayTimeout, "DEADLINE_EXCEEDED")) == GooglePlacesFailureKind.ServiceUnavailable,
+        "DEADLINE_EXCEEDED doit être classé comme une indisponibilité du service.");
     Assert(GooglePlacesFailureClassifier.Classify(new HttpRequestException("rate limited", null, System.Net.HttpStatusCode.TooManyRequests)) == GooglePlacesFailureKind.QuotaExceeded,
         "HTTP 429 doit être classé comme un dépassement de quota.");
     Assert(GooglePlacesFailureClassifier.Classify(new HttpRequestException("forbidden", null, System.Net.HttpStatusCode.Forbidden)) == GooglePlacesFailureKind.AccessDenied,
@@ -5349,6 +5354,20 @@ static Task TestGooglePlacesFailureClassification()
     Assert(GooglePlacesFailureClassifier.Classify(new HttpRequestException("not found", null, System.Net.HttpStatusCode.NotFound)) == GooglePlacesFailureKind.Unknown,
         "Une erreur HTTP non classée doit conserver le message de repli.");
     return Task.CompletedTask;
+}
+
+static async Task TestGooglePlacesRequiresApiKeyBeforeNetworkAccessAsync()
+{
+    using var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+    {
+        Content = new StringContent("{\\"suggestions\\":[]}")
+    });
+    using var client = new HttpClient(handler);
+    var provider = new GooglePlaceSearchProvider(client, string.Empty);
+    var failure = await CaptureExceptionAsync(() => provider.SearchAsync("Bruxelles"));
+    Assert(failure is InvalidOperationException &&
+           GooglePlacesFailureClassifier.Classify(failure) == GooglePlacesFailureKind.Configuration,
+        "Une clé Google absente doit produire une erreur de configuration explicite avant tout appel réseau.");
 }
 
 static async Task TestGooglePlacesHttpFailuresAreExplicitAsync()
@@ -5901,13 +5920,13 @@ sealed class LegacyTemplateMigrationResult
 sealed class MigrationValidationDatabaseStub : ISqliteDatabase
 {
     public Task InitializeAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-    public Task<T> ReadAsync<T>(Func<SQLite.SQLiteAsyncConnection, Task<T>> operation, CancellationToken cancellationToken = default) =>
+    public Task<T> ReadAsync<T>(Func<SQLiteAsyncConnection, Task<T>> operation, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
-    public Task ExecuteWriteAsync(Func<SQLite.SQLiteAsyncConnection, Task> operation, CancellationToken cancellationToken = default) =>
+    public Task ExecuteWriteAsync(Func<SQLiteAsyncConnection, Task> operation, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
-    public Task<T> ExecuteWriteAsync<T>(Func<SQLite.SQLiteAsyncConnection, Task<T>> operation, CancellationToken cancellationToken = default) =>
+    public Task<T> ExecuteWriteAsync<T>(Func<SQLiteAsyncConnection, Task<T>> operation, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
-    public Task ExecuteTransactionAsync(Action<SQLite.SQLiteConnection> operation, CancellationToken cancellationToken = default) =>
+    public Task ExecuteTransactionAsync(Action<SQLiteConnection> operation, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
 }
 
