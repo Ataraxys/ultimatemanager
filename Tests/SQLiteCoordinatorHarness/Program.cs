@@ -121,7 +121,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("106_DEBOUNCED_OPERATION_RUNS_ONLY_LATEST", TestDebouncedOperationRunsOnlyLatestAsync),
     ("107_DEBOUNCED_OPERATION_CANCEL_AWAITS_IN_FLIGHT_OPERATION", TestDebouncedOperationCancelAwaitsInFlightOperationAsync),
     ("108_BLOCK_TEMPLATE_DRAFT_CLONE_REGENERATES_IDENTITIES_AND_PRESERVES_ORDER", TestBlockTemplateDraftCloneRegeneratesIdentitiesAndPreservesOrder),
-    ("109_DRAFT_TEMPLATE_MAPPING_PRESERVES_CAPTURED_STRUCTURE", TestDraftTemplateMappingPreservesCapturedStructure)
+    ("109_DRAFT_TEMPLATE_MAPPING_PRESERVES_CAPTURED_STRUCTURE", TestDraftTemplateMappingPreservesCapturedStructure),
+    ("110_STRUCTURE_RESTORE_MAPPING_DETACHES_DEFINITIONS_AND_PRESERVES_VALUES", TestStructureRestoreMappingDetachesDefinitionsAndPreservesValues)
 };
 
 var failed = 0;
@@ -5365,6 +5366,80 @@ static Task TestDraftTemplateMappingPreservesCapturedStructure()
            mapped.StandaloneFields.Single().BlockDefinitionId == Guid.Empty &&
            mapped.StandaloneFields.Single().FieldType == FieldType.Comment,
         "Les champs autonomes doivent rester sans bloc et conserver leur type.");
+
+    return Task.CompletedTask;
+}
+
+static Task TestStructureRestoreMappingDetachesDefinitionsAndPreservesValues()
+{
+    var pageId = Guid.NewGuid();
+    var blockId = Guid.NewGuid();
+    var fieldId = Guid.NewGuid();
+    var standaloneId = Guid.NewGuid();
+    var sourceField = new FieldDefinition
+    {
+        Id = fieldId,
+        BlockDefinitionId = blockId,
+        Label = "Téléphone",
+        FieldType = FieldType.Phone,
+        DisplayOrder = 0,
+        OptionsJson = JsonSerializer.Serialize(new[] { "mobile" })
+    };
+    var sourceStandalone = new FieldDefinition
+    {
+        Id = standaloneId,
+        BlockDefinitionId = Guid.Empty,
+        Label = "Note",
+        FieldType = FieldType.Comment,
+        DisplayOrder = 0,
+        OptionsJson = "[]"
+    };
+    var template = new TemplateDefinition
+    {
+        Template = new EntityTemplate { Id = Guid.NewGuid(), Name = "Fiche", EntityType = "Client" },
+        Pages = [new DynamicFormTemplatePage(pageId, "Principal", 0, [])],
+        Blocks =
+        [
+            new BlockDefinitionModel
+            {
+                Block = new BlockDefinition { Id = blockId, Name = "Coordonnées", DisplayOrder = 0 },
+                Fields = [sourceField]
+            }
+        ],
+        StandaloneFields = [sourceStandalone]
+    };
+    var data = new DynamicRecordStructureSnapshotData(
+        new DynamicRecordSnapshotCapturePlan(
+            [
+                new DynamicRecordSnapshotCaptureBlock(blockId, "Coordonnées", 0,
+                    [new DynamicRecordSnapshotCaptureField(fieldId, blockId, "Téléphone", nameof(FieldType.Phone), 0, sourceField.OptionsJson)])
+            ],
+            [
+                new DynamicRecordSnapshotCaptureField(standaloneId, Guid.Empty, "Note", nameof(FieldType.Comment), 0, "[]")
+            ]),
+        new Dictionary<Guid, string>
+        {
+            [fieldId] = JsonSerializer.Serialize("0123456789"),
+            [standaloneId] = JsonSerializer.Serialize("À rappeler")
+        },
+        new HashSet<Guid> { blockId },
+        Guid.NewGuid());
+
+    var plan = DynamicRecordStructureRestoreMapper.Create(template, data);
+
+    Assert(plan.Blocks.Count == 1 && plan.Blocks[0].IsUnlocked,
+        "Le mapping doit conserver l'état déverrouillé du bloc.");
+    Assert(plan.Blocks[0].Fields.Single().Definition.Id == fieldId &&
+           plan.Blocks[0].Fields.Single().SerializedValue == JsonSerializer.Serialize("0123456789"),
+        "Le champ de bloc doit retrouver sa définition et sa valeur sérialisée.");
+    Assert(!ReferenceEquals(plan.Blocks[0].Fields.Single().Definition, sourceField),
+        "La définition restaurée doit être détachée de la définition source de l'historique.");
+    Assert(plan.StandaloneFields.Single().Definition.Id == standaloneId &&
+           plan.StandaloneFields.Single().SerializedValue == JsonSerializer.Serialize("À rappeler") &&
+           !ReferenceEquals(plan.StandaloneFields.Single().Definition, sourceStandalone),
+        "Le champ autonome doit conserver sa valeur et recevoir une définition détachée.");
+    Assert(plan.SelectedPageId == pageId,
+        "Une page sélectionnée absente doit être remplacée par la première page disponible.");
 
     return Task.CompletedTask;
 }

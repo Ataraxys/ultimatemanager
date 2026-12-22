@@ -116,48 +116,22 @@ public sealed class ClientDynamicRecordViewModel(
         return true;
     }
 
-    // A restored field must never share its mutable definition with an undo/redo snapshot.
-    // DynamicRecordFieldItem edits Label and OptionsJson through the definition instance.
-    internal static FieldDefinition CloneFieldDefinitionForRestore(FieldDefinition source)
-    {
-        ArgumentNullException.ThrowIfNull(source);
-        return new FieldDefinition
-        {
-            Id = source.Id,
-            BlockDefinitionId = source.BlockDefinitionId,
-            Label = source.Label,
-            FieldType = source.FieldType,
-            DisplayOrder = source.DisplayOrder,
-            OptionsJson = source.OptionsJson
-        };
-    }
-
     private void RestoreStructureSnapshot(StructureSnapshot snapshot)
     {
-        var template = snapshot.Template;
-        var plan = DynamicRecordStructureSnapshotOperations.CreateRestorePlan(
-            snapshot.Data.Structure.Blocks.Select(block => new DynamicRecordSnapshotBlockDefinition(
-                block.Id, block.Name, block.DisplayOrder,
-                block.Fields.Select(field => new DynamicRecordSnapshotFieldDefinition(field.Id, field.DisplayOrder)).ToArray())),
-            snapshot.Data.Structure.StandaloneFields.Select(field =>
-                new DynamicRecordSnapshotFieldDefinition(field.Id, field.DisplayOrder)),
-            snapshot.Data.Values, snapshot.Data.UnlockedBlockIds,
-            template.Pages.OrderBy(page => page.DisplayOrder).Select(page => page.Id), snapshot.Data.SelectedPageId);
+        var plan = DynamicRecordStructureRestoreMapper.Create(snapshot.Template, snapshot.Data);
 
-        TemplateName = template.Template.Name;
-        _templateId = template.Template.Id;
-        _pages = template.Pages.OrderBy(page => page.DisplayOrder).ToList();
+        TemplateName = snapshot.Template.Template.Name;
+        _templateId = snapshot.Template.Template.Id;
+        _pages = snapshot.Template.Pages.OrderBy(page => page.DisplayOrder).ToList();
         Blocks.Clear();
         StandaloneFields.Clear();
         _standaloneDisplayItems.Clear();
 
         foreach (var block in plan.Blocks)
         {
-            var blockDefinition = template.Blocks.First(item => item.Block.Id == block.Id);
             var fields = block.Fields.Select(fieldPlan =>
             {
-                var definition = CloneFieldDefinitionForRestore(blockDefinition.Fields.First(field => field.Id == fieldPlan.Id));
-                var item = new DynamicRecordFieldItem(definition, null, _serializer)
+                var item = new DynamicRecordFieldItem(fieldPlan.Definition, null, _serializer)
                 {
                     MeetingsContactId = _externalEntityId
                 };
@@ -173,8 +147,7 @@ public sealed class ClientDynamicRecordViewModel(
 
         foreach (var fieldPlan in plan.StandaloneFields)
         {
-            var definition = CloneFieldDefinitionForRestore(template.StandaloneFields.First(field => field.Id == fieldPlan.Id));
-            var item = new DynamicRecordFieldItem(definition, null, _serializer)
+            var item = new DynamicRecordFieldItem(fieldPlan.Definition, null, _serializer)
             {
                 MeetingsContactId = _externalEntityId
             };
