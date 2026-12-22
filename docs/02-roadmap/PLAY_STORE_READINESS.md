@@ -6,8 +6,8 @@ Ce document suit les conditions de publication de la première version Android. 
 
 - [ ] **Identifiant Android définitif** : remplacer `com.companyname.ultimatemanager` dans `UltimateManager.csproj` par l'identifiant de package choisi définitivement. Il ne doit plus changer après la première publication.
 - [x] **Garde-fou de livraison** : le build reste libre en développement, mais `-p:PlayStoreRelease=true` refuse une livraison si l’identifiant est encore celui du modèle ou si le keystore, l’alias et les mots de passe de signature ne sont pas fournis. Le workflow affiche aussi les propriétés Android résolues sans produire d’artefact.
-- [ ] **Version de publication** : définir `ApplicationDisplayVersion` et incrémenter `ApplicationVersion` pour chaque livraison Google Play.
-- [ ] **Target SDK** : fixer et vérifier la cible Android effective dans le build Release. `SupportedOSPlatformVersion` définit le minimum pris en charge, pas le Target SDK.
+- [ ] **Version de publication** : choisir la version destinée à la première livraison puis incrémenter `ApplicationVersion` pour chaque livraison. Le garde-fou refuse désormais les codes non positifs et une version commerciale vide.
+- [x] **Target SDK** : `AndroidTargetSdkVersion=36` est fixé explicitement dans `UltimateManager.csproj`, vérifié comme propriété MSBuild résolue par la CI et utilisé lors du build Android Release. `SupportedOSPlatformVersion` définit le minimum pris en charge, pas le Target SDK.
 - [ ] **Signature** : configurer le keystore de publication dans les secrets CI, vérifier l'empreinte et tester une mise à jour signée d'une installation précédente. Ne jamais committer le keystore ni ses mots de passe.
 - [ ] **Clé Google Maps** : restreindre la clé par application Android, certificat de signature, API et quotas. Vérifier les clés de debug et release séparément. Une clé intégrée à l'application est extractible. Voir [la procédure de configuration et de contrôle](GOOGLE_MAPS_API_KEY_SETUP.md) ; une compilation sans clé ne valide pas les cartes.
 - [ ] **Sauvegarde / restauration** : l'export ZIP complet existe, mais `PickAndRestoreAsync` n'est pas implémenté. Ne pas annoncer une restauration disponible. Implémenter et tester une restauration transactionnelle avec staging, validation de toutes les sections et pièces jointes, sauvegarde pré-restauration, rollback et isolation Workspace.
@@ -383,3 +383,12 @@ La grille est figée pour les prochains rapports. Un point n'est acquis que lors
 - La validation des pièces jointes n'interprète plus n'importe quel objet JSON contenant une propriété `filePath` comme un document.
 - Elle construit maintenant l'ensemble des champs réellement typés `Document`, puis contrôle uniquement leurs valeurs : JSON valide, chemin relatif dans `attachments/`, entrée présente et absence de pièces jointes orphelines.
 - Une valeur de document non JSON est rejetée explicitement ; une valeur nulle reste autorisée pour un champ document vide. Cela évite les faux positifs sur les autres types de champs et ferme le cas des documents mal formés.
+
+
+## Mise à jour du contrôle de publication — 22 décembre 2026
+
+- Le contrôle MSBuild refuse désormais un code de version Android nul ou négatif, ainsi qu'une version commerciale vide.
+- Les clés Google Maps manifestement factices (`YOUR_API_KEY`, `your_google_maps_api_key`, `ci-test-key`, `REPLACE_ME`) sont refusées par le gate de publication.
+- La CI contient des tests négatifs explicites pour les configurations non valides. Une clé de test non factice n'est utilisée que pour atteindre les autres contrôles ; aucune clé réelle n'est nécessaire dans la CI de validation.
+- Ces contrôles ne remplacent pas la configuration du package ID permanent, des secrets de signature, ni la restriction de la vraie clé Google Maps.
+- Le dernier harness détaillé consulté (run #51134405308, HEAD `16fa27b`) a exécuté 117 scénarios : 117 PASS, 0 échec. Le build Android Release de ce run a terminé avec 0 avertissement et 0 erreur. Cela ne constitue pas un test sur appareil ni une validation de publication.
