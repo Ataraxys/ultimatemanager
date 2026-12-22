@@ -646,6 +646,26 @@ internal static class ArchitectureBoundaryTests
             restoredAAgain.Blocks[0].Fields.Single(field => field.Id == firstFieldId).SerializedValue != """{"value":"A"}""" ||
             restoredAAgain.StandaloneFields.Single(field => field.Id == standaloneId).SerializedValue != "gps-A")
             throw new InvalidOperationException("Les restaurations alternées A/B doivent restituer chaque valeur, les champs absents et les verrous sans altérer les snapshots.");
+        var snapshotDefinition = new UltimateManager.Models.DynamicForms.FieldDefinition
+        {
+            Id = firstFieldId,
+            BlockDefinitionId = blockId,
+            Label = "Avant restauration",
+            FieldType = UltimateManager.Models.DynamicForms.FieldType.Dropdown,
+            DisplayOrder = 0,
+            OptionsJson = """["Entreprise", "Personnel"]"""
+        };
+        var restoredDefinition = UltimateManager.ViewModels.ClientDynamicRecordViewModel
+            .CloneFieldDefinitionForRestore(snapshotDefinition);
+        restoredDefinition.Label = "Modifié après restauration";
+        restoredDefinition.OptionsJson = """["Interne", "Externe"]""";
+        if (snapshotDefinition.Label != "Avant restauration" ||
+            snapshotDefinition.OptionsJson != """["Entreprise", "Personnel"]""" ||
+            restoredDefinition.Id != snapshotDefinition.Id ||
+            restoredDefinition.BlockDefinitionId != snapshotDefinition.BlockDefinitionId ||
+            restoredDefinition.FieldType != snapshotDefinition.FieldType ||
+            restoredDefinition.DisplayOrder != snapshotDefinition.DisplayOrder)
+            throw new InvalidOperationException("La restauration doit cloner les définitions mutables pour qu'une édition ultérieure ne corrompe pas l'historique Undo/Redo.");
     }
 
     private static void AssertDynamicFieldOptionsCopyOperations()
