@@ -141,9 +141,16 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         }
         finally
         {
-            if (File.Exists(temporaryPath))
-                File.Delete(temporaryPath);
-            _backupLock.Release();
+            try
+            {
+                if (File.Exists(temporaryPath))
+                    File.Delete(temporaryPath);
+            }
+            finally
+            {
+                // Cleanup failures must never strand the backup semaphore.
+                _backupLock.Release();
+            }
         }
     }
 
