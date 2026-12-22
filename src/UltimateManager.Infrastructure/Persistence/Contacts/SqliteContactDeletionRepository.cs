@@ -82,7 +82,10 @@ public sealed class SqliteContactDeletionRepository : IContactDeletionRepository
         // fields whose BlockDefinitionId is null. Record values were removed by record ID
         // before this method is called, and templates still referenced by another record
         // are retained by the caller.
-        connection.Execute("DELETE FROM FieldDefinitions WHERE TemplateId = ?", templateId);
+        connection.Execute(
+            "DELETE FROM FieldDefinitions WHERE TemplateId = ? OR BlockDefinitionId IN " +
+            "(SELECT Id FROM BlockDefinitions WHERE TemplateId = ?)",
+            templateId, templateId);
 
         foreach (var block in blocks)
         {
