@@ -534,7 +534,8 @@ internal static class ArchitectureBoundaryTests
         sourceValues[firstFieldId] = "mutated-after-capture";
         unlockedIds[0] = laterBlockId;
 
-        if (snapshot.Values[firstFieldId] != "serialized-value" ||
+        if (snapshot.UnlockedBlockIds is HashSet<Guid> ||
+            snapshot.Values[firstFieldId] != "serialized-value" ||
             !snapshot.UnlockedBlockIds.Contains(blockId) ||
             snapshot.UnlockedBlockIds.Contains(laterBlockId) ||
             snapshot.SelectedPageId != firstPageId ||
