@@ -4947,6 +4947,39 @@ static Task TestDynamicAddressGpsCoordinatesEnforcePairAndBounds()
         return document.RootElement.GetProperty("location").ValueKind == JsonValueKind.Null;
     }
 }
+static async Task TestGooglePlacesHttpFailuresAreExplicitAsync()
+{
+    using var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(System.Net.HttpStatusCode.Forbidden));
+    using var client = new HttpClient(handler);
+    var provider = new GooglePlaceSearchProvider(client, "test-key-not-a-real-secret");
+    var exception = await CaptureExceptionAsync(() => provider.SearchAsync("Bruxelles"));
+    Assert(exception is GooglePlacesApiException apiException &&
+           apiException.StatusCode == System.Net.HttpStatusCode.Forbidden &&
+           apiException.Operation == "Places autocomplete",
+        "Un refus HTTP Places doit être exposé avec son statut et son opération, pas transformé en liste vide.");
+}
+
+static async Task TestGoogleGeocodingServiceFailuresAreExplicitAsync()
+{
+    using var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+    {
+        Content = new StringContent("{\"status\":\"REQUEST_DENIED\",\"results\":[]}")
+    });
+    using var client = new HttpClient(handler);
+    var provider = new GooglePlaceSearchProvider(client, "test-key-not-a-real-secret");
+    var exception = await CaptureExceptionAsync(() => provider.ResolveAddressAsync(50.8466, 4.3517));
+    Assert(exception is GooglePlacesApiException apiException &&
+           apiException.StatusCode == System.Net.HttpStatusCode.OK &&
+           apiException.ServiceStatus == "REQUEST_DENIED",
+        "Un refus métier du service Geocoding doit être distingué d'une recherche sans résultat.");
+}
+
+sealed class StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        => Task.FromResult(respond(request));
+}
+
 [SQLite.Table("Meetings")]
 sealed class LegacyMeetingSeedRow
 {
@@ -5168,36 +5201,3 @@ static class TestCoordinatorRegistry
 
 
 
-
-static async Task TestGooglePlacesHttpFailuresAreExplicitAsync()
-{
-    using var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(System.Net.HttpStatusCode.Forbidden));
-    using var client = new HttpClient(handler);
-    var provider = new GooglePlaceSearchProvider(client, "test-key-not-a-real-secret");
-    var exception = await CaptureExceptionAsync(() => provider.SearchAsync("Bruxelles"));
-    Assert(exception is GooglePlacesApiException apiException &&
-           apiException.StatusCode == System.Net.HttpStatusCode.Forbidden &&
-           apiException.Operation == "Places autocomplete",
-        "Un refus HTTP Places doit être exposé avec son statut et son opération, pas transformé en liste vide.");
-}
-
-static async Task TestGoogleGeocodingServiceFailuresAreExplicitAsync()
-{
-    using var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(System.Net.HttpStatusCode.OK)
-    {
-        Content = new StringContent("{\"status\":\"REQUEST_DENIED\",\"results\":[]}")
-    });
-    using var client = new HttpClient(handler);
-    var provider = new GooglePlaceSearchProvider(client, "test-key-not-a-real-secret");
-    var exception = await CaptureExceptionAsync(() => provider.ResolveAddressAsync(50.8466, 4.3517));
-    Assert(exception is GooglePlacesApiException apiException &&
-           apiException.StatusCode == System.Net.HttpStatusCode.OK &&
-           apiException.ServiceStatus == "REQUEST_DENIED",
-        "Un refus métier du service Geocoding doit être distingué d'une recherche sans résultat.");
-}
-
-sealed class StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
-{
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        => Task.FromResult(respond(request));
-}
