@@ -126,7 +126,10 @@ var tests = new (string Name, Func<Task> Test)[]
     ("111_STRUCTURE_RESTORE_MAPPING_DETACHES_DEFINITIONS_AND_PRESERVES_VALUES", TestStructureRestoreMappingDetachesDefinitionsAndPreservesValues),
     ("112_DRAFT_LAYOUT_INITIALIZATION_IS_DETERMINISTIC", TestDraftLayoutInitializationIsDeterministic),
     ("113_PAGE_DISPLAY_RESOLUTION_IS_SCOPED_AND_DETERMINISTIC", TestPageDisplayResolutionIsScopedAndDeterministic),
-    ("114_PAGE_SELECTION_NORMALIZATION_IS_DETERMINISTIC", TestPageSelectionNormalizationIsDeterministic)
+    ("114_PAGE_SELECTION_NORMALIZATION_IS_DETERMINISTIC", TestPageSelectionNormalizationIsDeterministic),
+    ("115_BACKUP_DEFAULT_TEMPLATE_MUST_EXIST", TestBackupDefaultTemplateMustExistAsync),
+    ("116_BACKUP_MEETING_IDENTITIES_MUST_BE_UNIQUE", TestBackupMeetingIdentitiesMustBeUniqueAsync),
+    ("117_BACKUP_REJECTS_UNKNOWN_ARCHIVE_ENTRIES", TestBackupRejectsUnknownArchiveEntriesAsync)
 };
 
 var failed = 0;
@@ -3738,14 +3741,17 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
 
 static async Task TestCompleteBackupArchiveValidationAsync()
 {
-    static void AddPayload(ZipArchive archive, Guid workspaceId, bool mismatchedManifest = false, string? serializedValue = null, bool includeAttachment = false, bool orphanRecord = false, bool malformedValue = false)
+    static void AddPayload(ZipArchive archive, Guid workspaceId, bool mismatchedManifest = false, string? serializedValue = null, bool includeAttachment = false, bool orphanRecord = false, bool malformedValue = false, bool orphanDefaultTemplate = false, bool duplicateMeetingIds = false)
     {
         var templateId = Guid.NewGuid();
         var recordId = Guid.NewGuid();
         var fieldId = Guid.NewGuid();
         WriteArchiveJson(archive, "manifest.json", new { formatVersion = 2, workspaceId = mismatchedManifest ? Guid.NewGuid() : workspaceId });
-        WriteArchiveJson(archive, "workspace.json", new { id = workspaceId });
-        WriteArchiveJson(archive, "meetings.json", Array.Empty<object>());
+        WriteArchiveJson(archive, "workspace.json", new { id = workspaceId, defaultTemplateId = orphanDefaultTemplate ? Guid.NewGuid() : templateId });
+        var meetingId = Guid.NewGuid();
+        WriteArchiveJson(archive, "meetings.json", duplicateMeetingIds
+            ? new object[] { new { id = meetingId, workspaceId }, new { id = meetingId, workspaceId } }
+            : Array.Empty<object>());
         WriteArchiveJson(archive, "clients.json", Array.Empty<object>());
         WriteArchiveJson(archive, "templates.json", new object[] { new { id = templateId, workspaceId } });
         WriteArchiveJson(archive, "blocks.json", Array.Empty<object>());
@@ -3856,6 +3862,41 @@ static async Task TestCompleteBackupArchiveValidationAsync()
     {
         var failure = await CaptureExceptionAsync(() => { BackupArchiveValidator.Validate(archive, workspaceId); return Task.CompletedTask; });
         Assert(failure is InvalidDataException, "Une fiche qui référence un modèle absent doit être rejetée avant toute restauration.");
+    }
+
+    using var orphanDefaultTemplateStream = new MemoryStream();
+    using (var archive = new ZipArchive(orphanDefaultTemplateStream, ZipArchiveMode.Create, true))
+        AddPayload(archive, workspaceId, orphanDefaultTemplate: true);
+    orphanDefaultTemplateStream.Position = 0;
+    using (var archive = new ZipArchive(orphanDefaultTemplateStream, ZipArchiveMode.Read, true))
+    {
+        var failure = await CaptureExceptionAsync(() => { BackupArchiveValidator.Validate(archive, workspaceId); return Task.CompletedTask; });
+        Assert(failure is InvalidDataException, "Un workspace ne peut pas référencer un modèle par défaut absent de l’archive.");
+    }
+
+    using var duplicateMeetingsStream = new MemoryStream();
+    using (var archive = new ZipArchive(duplicateMeetingsStream, ZipArchiveMode.Create, true))
+        AddPayload(archive, workspaceId, duplicateMeetingIds: true);
+    duplicateMeetingsStream.Position = 0;
+    using (var archive = new ZipArchive(duplicateMeetingsStream, ZipArchiveMode.Read, true))
+    {
+        var failure = await CaptureExceptionAsync(() => { BackupArchiveValidator.Validate(archive, workspaceId); return Task.CompletedTask; });
+        Assert(failure is InvalidDataException, "Deux rendez-vous ne peuvent pas partager le même identifiant.");
+    }
+
+    using var unknownEntryStream = new MemoryStream();
+    using (var archive = new ZipArchive(unknownEntryStream, ZipArchiveMode.Create, true))
+    {
+        AddPayload(archive, workspaceId);
+        var unknown = archive.CreateEntry("unexpected/payload.json");
+        using var content = unknown.Open();
+        content.WriteByte((byte)'{');
+    }
+    unknownEntryStream.Position = 0;
+    using (var archive = new ZipArchive(unknownEntryStream, ZipArchiveMode.Read, true))
+    {
+        var failure = await CaptureExceptionAsync(() => { BackupArchiveValidator.Validate(archive, workspaceId); return Task.CompletedTask; });
+        Assert(failure is InvalidDataException, "Une archive ne doit contenir que les sections connues et les pièces jointes.");
     }
 
     using var mismatchedStream = new MemoryStream();
