@@ -55,7 +55,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("41_COMPLETE_BACKUP_RESTORE_FAILS_CLOSED", TestCompleteBackupRestoreFailsClosedAsync),
     ("42_CLIENT_DRAFT_CREATION_ATOMIC_AND_REMAPS_VALUES", TestClientDraftCreationAtomicAndRemapsValuesAsync),
     ("43_DRAFT_TEMPLATE_SWITCH_AND_CANCEL_NO_WRITES", TestDraftTemplateSwitchAndCancelNoWritesAsync),
-    ("44_WORKSPACE_ISOLATION_AND_CLIENT_CASCADE", TestWorkspaceIsolationAndClientCascadeAsync),
+    ("44_WORKSPACE_ISOLATION_AND_CLIENT_CASCADE_INCLUDING_STANDALONE_FIELDS", TestWorkspaceIsolationAndClientCascadeAsync),
     ("45_LEGACY_CLIENT_SCHEMA_MIGRATION_IDEMPOTENT", TestLegacyClientSchemaMigrationIdempotentAsync),
     ("46_COMPLETE_BACKUP_WORKSPACE_SCOPE_AND_TEMP_CLEANUP", TestCompleteBackupWorkspaceScopeAndTempCleanupAsync),
     ("47_CLIENT_EDIT_SAVE_CREATES_DRAFT_ONCE_AND_LOADS_PERSISTED_TEMPLATE", TestClientEditSaveCreatesDraftOnceAsync),
@@ -3522,6 +3522,9 @@ static async Task TestWorkspaceIsolationAndClientCascadeAsync()
             ?? throw new InvalidOperationException("Record B manquant.");
         var fieldA = privateA.Blocks.SelectMany(block => block.Fields).Single().Id;
         var fieldB = privateB.Blocks.SelectMany(block => block.Fields).Single().Id;
+        var standaloneField = await dynamicA.AddStandaloneFieldAsync(
+            privateA.Template.Id, privateA.Pages.Single().Id, "Note autonome", FieldType.ShortText);
+        await dynamicA.SaveFieldValueAsync(recordA.Record.Id, standaloneField.Id, "\"Valeur autonome\"");
         await dynamicA.SaveFieldValueAsync(recordA.Record.Id, fieldA, "\"A\"");
         await dynamicA.SaveFieldValueAsync(recordB.Record.Id, fieldB, "\"B\"");
 
@@ -3538,6 +3541,13 @@ static async Task TestWorkspaceIsolationAndClientCascadeAsync()
         Assert(await clientsA.GetByIdAsync(clientA.Id) is null, "Le client supprimé reste présent.");
         Assert(await dynamicA.GetRecordAsync(recordA.Record.Id) is null, "Le record du client supprimé reste présent.");
         Assert(await dynamicA.GetRecordAsync(recordB.Record.Id) is not null, "Le record de l'autre client a été supprimé.");
+        using (var raw = new SQLite.SQLiteConnection(Path.Combine(root, "ultimate-manager.db3")))
+        {
+            var orphanedStandaloneFields = raw.ExecuteScalar<int>(
+                "SELECT COUNT(*) FROM FieldDefinitions WHERE TemplateId = ?", privateA.Template.Id);
+            Assert(orphanedStandaloneFields == 0,
+                "La suppression du contact a laissé des champs autonomes orphelins dans son template privé.");
+        }
         Assert(await dynamicA.GetTemplateAsync(source.Template.Id) is not null, "Le template source partagé a été supprimé.");
         Assert(await dynamicA.GetTemplateAsync(privateB.Template.Id) is not null, "Le template privé du second client a été supprimé.");
         var retained = await dynamicA.GetRecordAsync(recordB.Record.Id)

@@ -78,12 +78,14 @@ public sealed class SqliteContactDeletionRepository : IContactDeletionRepository
             .Where(block => block.TemplateId == templateId)
             .ToList();
 
+        // Delete every definition owned by this private template, including standalone
+        // fields whose BlockDefinitionId is null. Record values were removed by record ID
+        // before this method is called, and templates still referenced by another record
+        // are retained by the caller.
+        connection.Execute("DELETE FROM FieldDefinitions WHERE TemplateId = ?", templateId);
+
         foreach (var block in blocks)
         {
-            // FieldValues are owned by EntityRecords, not by field definitions alone.
-            // Values belonging to the contact's own records were deleted above by EntityRecordId.
-            // Deleting by FieldDefinitionId here could erase malformed legacy data from another Workspace.
-            connection.Execute("DELETE FROM FieldDefinitions WHERE BlockDefinitionId = ?", block.Id);
             connection.Delete(block);
         }
     }
