@@ -5317,7 +5317,7 @@ static Task TestBlockTemplateDraftCloneRegeneratesIdentitiesAndPreservesOrder()
         "Les champs copiés doivent avoir des identifiants neufs rattachés au nouveau bloc.");
     Assert(clone.Fields[0].FieldType == FieldType.Text &&
            clone.Fields[1].FieldType == FieldType.Phone &&
-                OptionsJson = JsonSerializer.Serialize(new[] { "mobile" })
+           clone.Fields[1].OptionsJson == JsonSerializer.Serialize(new[] { "mobile" }),
         "Le type et les options des champs doivent être conservés.");
     Assert(source.Fields.Select(field => field.Id).SequenceEqual([secondFieldId, firstFieldId]) &&
            source.Fields[0].DisplayOrder == 20,
