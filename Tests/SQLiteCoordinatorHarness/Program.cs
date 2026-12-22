@@ -651,7 +651,7 @@ static async Task TestSqliteMigrationsAreVersionedIdempotentAndAtomicAsync()
     await AssertThrowsAsync<ArgumentException>(() => Task.Run(() =>
         _ = new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
             new MigrationValidationDatabaseStub(),
-            new ISqliteMigration[]
+            new UltimateManager.Infrastructure.Persistence.Migrations.ISqliteMigration[]
             {
                 new HarnessSqliteMigration(1, "Migration one", _ => { }),
                 null!
