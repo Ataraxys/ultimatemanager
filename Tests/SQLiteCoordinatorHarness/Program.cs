@@ -5282,13 +5282,16 @@ static async Task TestDebouncedOperationCancelAwaitsInFlightOperationAsync()
         TimeSpan.Zero);
 
     await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    var replacement = scheduler.ScheduleAsync(
+        _ => Task.CompletedTask,
+        TimeSpan.FromSeconds(30));
     var cancellation = scheduler.CancelAsync();
     Assert(!cancellation.IsCompleted,
-        "L'annulation asynchrone doit attendre la fin d'une sauvegarde déjà commencée.");
+        "Le flush doit attendre une sauvegarde déjà commencée, même si une nouvelle modification l'a remplacée.");
 
     release.SetResult();
     await cancellation.WaitAsync(TimeSpan.FromSeconds(5));
-    await execution;
+    await Task.WhenAll(execution, replacement);
 }
 
 sealed class StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler

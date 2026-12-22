@@ -261,5 +261,5 @@ La grille est figée pour les prochains rapports. Un point n'est acquis que lors
 - Le chemin d'autosauvegarde des champs dynamiques utilise maintenant le même composant DebouncedAsyncOperation que les champs principaux. Le délai reste de 750 ms et les nouvelles modifications remplacent toujours la sauvegarde différée précédente.
 - CancelAsync annule une opération en attente et attend la fin d'une sauvegarde déjà commencée. FlushAutoSaveAsync attend maintenant cette fin avant de lancer sa sauvegarde explicite, ce qui évite le chevauchement entre une sauvegarde différée et le flush.
 - Le ViewModel ne possède plus ni ne détruit directement le CancellationTokenSource du chemin dynamique. La logique de sauvegarde, les trois tentatives et les messages d'état restent dans le ViewModel pour préserver les contrats UI existants.
-- Le scénario 107 vérifie qu'une annulation asynchrone ne se termine pas tant qu'une opération déjà démarrée n'a pas terminé.
+- Le scénario 107 vérifie qu'une annulation asynchrone attend une opération déjà démarrée même après son remplacement, ainsi que l'opération différée plus récente.
 - La CI doit confirmer compilation et tests sur le commit publié ; aucun test local ni test runtime Android n'est revendiqué.
