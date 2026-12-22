@@ -100,8 +100,10 @@
 			   Text="Set the permanent Android ApplicationId before a Play Store release." />
 		<Error Condition="'$(AndroidTargetSdkVersion)' == '' or $([MSBuild]::VersionLessThan('$(AndroidTargetSdkVersion)', '36.0'))"
 			   Text="The Play Store release must target Android API 36 or newer." />
-		<Error Condition="'$(ApplicationVersion)' == '' or $([MSBuild]::VersionGreaterThanOrEquals('$(ApplicationVersion)', '2147483647'))"
+		<Error Condition="'$(ApplicationVersion)' == '' or $([MSBuild]::VersionLessThan('$(ApplicationVersion)', '1.0')) or $([MSBuild]::VersionGreaterThanOrEquals('$(ApplicationVersion)', '2147483647'))"
 			   Text="ApplicationVersion must be a positive, incrementable Android version code." />
+		<Error Condition="'$(ApplicationDisplayVersion)' == ''"
+			   Text="ApplicationDisplayVersion must be set before a Play Store release." />
 		<Error Condition="'$(GoogleMapsApiKey)' == ''"
 			   Text="GoogleMapsApiKey must be supplied through a protected release configuration." />
 		<Error Condition="'$(AndroidKeyStore)' != 'true'"

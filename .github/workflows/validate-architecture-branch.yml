@@ -102,5 +102,18 @@ jobs:
             exit 1
           }
 
+      - name: Verify release gate rejects non-positive version code
+        shell: bash
+        run: |
+          output=$(dotnet msbuild UltimateManager.csproj --property:TargetFramework=net10.0-android --property:PlayStoreRelease=true --property:ApplicationId=com.ataraxys.ultimatemanager --property:ApplicationVersion=0 --property:AndroidTargetSdkVersion=36 --property:GoogleMapsApiKey=ci-test-key --property:AndroidKeyStore=true --property:AndroidSigningKeyStore=/tmp/ci-test.keystore --property:AndroidSigningKeyAlias=ci-test --property:AndroidSigningKeyPass=ci-test --property:AndroidSigningStorePass=ci-test --target:ValidatePlayStoreReleaseConfiguration 2>&1) && {
+            echo "::error::The Play Store release gate unexpectedly accepted version code 0."
+            exit 1
+          }
+          grep -q "ApplicationVersion must be a positive" <<< "$output" || {
+            echo "$output"
+            echo "::error::The release gate failed for an unexpected reason."
+            exit 1
+          }
+
       - name: Build Android Release
         run: dotnet build UltimateManager.csproj --configuration Release --framework net10.0-android
