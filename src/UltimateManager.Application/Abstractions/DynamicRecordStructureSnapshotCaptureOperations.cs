@@ -69,7 +69,7 @@ public static class DynamicRecordStructureSnapshotCaptureOperations
 
         var availablePageIds = pageIds.ToArray();
         return new DynamicRecordStructureSnapshotData(
-            structure,
+            CreatePlan(structure.Blocks, structure.StandaloneFields),
             new ReadOnlyDictionary<Guid, string>(new Dictionary<Guid, string>(values)),
             unlockedBlockIds.ToFrozenSet(),
             DynamicRecordStructureSnapshotOperations.ResolveSelectedPageId(availablePageIds, selectedPageId));

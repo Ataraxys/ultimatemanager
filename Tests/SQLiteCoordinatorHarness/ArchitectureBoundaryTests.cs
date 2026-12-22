@@ -539,8 +539,29 @@ internal static class ArchitectureBoundaryTests
             !snapshot.UnlockedBlockIds.Contains(blockId) ||
             snapshot.UnlockedBlockIds.Contains(laterBlockId) ||
             snapshot.SelectedPageId != firstPageId ||
-            !ReferenceEquals(snapshot.Structure, plan))
+            ReferenceEquals(snapshot.Structure, plan))
             throw new InvalidOperationException("Le snapshot doit détacher les valeurs et verrous de leurs sources et résoudre une page sélectionnée absente.");
+
+        var mutableFields = new List<DynamicRecordSnapshotCaptureField>
+        {
+            new(firstFieldId, blockId, "Before", "Text", 0, null)
+        };
+        var mutableBlocks = new List<DynamicRecordSnapshotCaptureBlock>
+        {
+            new(blockId, "Mutable source", 0, mutableFields)
+        };
+        var mutablePlan = new DynamicRecordSnapshotCapturePlan(mutableBlocks, []);
+        var detached = DynamicRecordStructureSnapshotCaptureOperations.CreateSnapshotData(
+            mutablePlan, new Dictionary<Guid, string>(), [], [firstPageId], firstPageId);
+        mutableFields.Add(new(secondFieldId, blockId, "Added later", "Text", 1, null));
+        mutableBlocks.Clear();
+
+        if (detached.Structure.Blocks.Count != 1 ||
+            detached.Structure.Blocks[0].Fields.Count != 1 ||
+            detached.Structure.Blocks[0].Fields[0].Label != "Before" ||
+            detached.Structure.Blocks is not System.Collections.ObjectModel.ReadOnlyCollection<DynamicRecordSnapshotCaptureBlock> ||
+            detached.Structure.Blocks[0].Fields is not System.Collections.ObjectModel.ReadOnlyCollection<DynamicRecordSnapshotCaptureField>)
+            throw new InvalidOperationException("La capture d'un plan fourni par un appelant doit détacher et protéger les collections imbriquées.");
     }
 
     private static void AssertStructureSnapshotPageSelection()
