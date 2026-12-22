@@ -94,6 +94,7 @@ internal static class BackupArchiveValidator
         IReadOnlyDictionary<string, ZipArchiveEntry> entries,
         Guid expectedWorkspaceId)
     {
+        using var workspaceDoc = Parse(entries["workspace.json"]);
         using var templatesDoc = Parse(entries["templates.json"]);
         using var clientsDoc = Parse(entries["clients.json"]);
         using var blocksDoc = Parse(entries["blocks.json"]);
@@ -113,6 +114,14 @@ internal static class BackupArchiveValidator
                 throw new InvalidDataException("Un modèle appartient à un autre espace de travail.");
             return (id, workspace);
         });
+        var defaultTemplateId = workspaceDoc.RootElement.TryGetProperty("defaultTemplateId", out var defaultTemplateElement) &&
+            defaultTemplateElement.ValueKind == JsonValueKind.String &&
+            defaultTemplateElement.TryGetGuid(out var parsedDefaultTemplateId)
+                ? parsedDefaultTemplateId
+                : Guid.Empty;
+        if (defaultTemplateId != Guid.Empty && !templates.ContainsKey(defaultTemplateId))
+            throw new InvalidDataException("Le modèle par défaut de l’espace de travail est absent de l’archive.");
+
         var clients = ReadMap(clientsDoc.RootElement, "clients.json", item =>
         {
             var id = RequiredGuid(item, "id", "clients.json");
@@ -154,15 +163,17 @@ internal static class BackupArchiveValidator
             return (id, template);
         });
 
-        foreach (var item in ReadArray(meetingsDoc.RootElement, "meetings.json"))
+        _ = ReadMap(meetingsDoc.RootElement, "meetings.json", item =>
         {
+            var id = RequiredGuid(item, "id", "meetings.json");
             if (RequiredGuid(item, "workspaceId", "meetings.json") != expectedWorkspaceId)
                 throw new InvalidDataException("Un rendez-vous appartient à un autre espace de travail.");
             if (item.TryGetProperty("contactId", out var contact) &&
                 contact.ValueKind == JsonValueKind.String && contact.TryGetGuid(out var contactId) &&
                 !clients.ContainsKey(contactId))
                 throw new InvalidDataException("Un rendez-vous référence un contact absent.");
-        }
+            return (id, true);
+        });
         foreach (var item in ReadArray(recordBlocksDoc.RootElement, "record-blocks.json"))
         {
             var recordId = RequiredGuid(item, "entityRecordId", "record-blocks.json");
@@ -187,12 +198,14 @@ internal static class BackupArchiveValidator
                 throw new InvalidDataException("Un modèle de bloc appartient à un autre espace de travail.");
             return (id, workspace);
         });
-        foreach (var item in ReadArray(blockTemplateFieldsDoc.RootElement, "block-template-fields.json"))
+        _ = ReadMap(blockTemplateFieldsDoc.RootElement, "block-template-fields.json", item =>
         {
+            var id = RequiredGuid(item, "id", "block-template-fields.json");
             var parentId = RequiredGuid(item, "blockTemplateId", "block-template-fields.json");
             if (!blockTemplates.ContainsKey(parentId))
                 throw new InvalidDataException("Un champ de modèle de bloc référence un modèle absent.");
-        }
+            return (id, parentId);
+        });
     }
 
     private static Dictionary<Guid, TValue> ReadMap<TValue>(
