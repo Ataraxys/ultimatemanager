@@ -4961,6 +4961,10 @@ static Task TestGooglePlacesFailureClassification()
         "OVER_QUERY_LIMIT doit être classé comme un dépassement de quota.");
     Assert(GooglePlacesFailureClassifier.Classify(new HttpRequestException("rate limited", null, System.Net.HttpStatusCode.TooManyRequests)) == GooglePlacesFailureKind.QuotaExceeded,
         "HTTP 429 doit être classé comme un dépassement de quota.");
+    Assert(GooglePlacesFailureClassifier.Classify(new HttpRequestException("forbidden", null, System.Net.HttpStatusCode.Forbidden)) == GooglePlacesFailureKind.AccessDenied,
+        "HTTP 403 doit être classé comme un refus d'accès.");
+    Assert(GooglePlacesFailureClassifier.Classify(new HttpRequestException("unauthorized", null, System.Net.HttpStatusCode.Unauthorized)) == GooglePlacesFailureKind.AccessDenied,
+        "HTTP 401 doit être classé comme un refus d'accès.");
     Assert(GooglePlacesFailureClassifier.Classify(new HttpRequestException("network unavailable")) == GooglePlacesFailureKind.NetworkUnavailable,
         "Une erreur réseau sans statut HTTP doit être classée comme indisponibilité réseau.");
     Assert(GooglePlacesFailureClassifier.Classify(new HttpRequestException("upstream unavailable", null, System.Net.HttpStatusCode.BadGateway)) == GooglePlacesFailureKind.ServiceUnavailable,
