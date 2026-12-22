@@ -899,6 +899,26 @@ public partial class ClientEditViewModel(
         ObserveDynamicFields();
     }
 
+    private async Task CopyFieldContentAsync(
+        DynamicRecordFieldItem source,
+        DynamicRecordFieldItem target,
+        CancellationToken cancellationToken)
+    {
+        if (source.IsDropdown && !string.IsNullOrWhiteSpace(source.Definition.OptionsJson))
+        {
+            try
+            {
+                var options = System.Text.Json.JsonSerializer.Deserialize<List<string>>(source.Definition.OptionsJson) ?? [];
+                if (options.Count >= 2)
+                    await _dynamicRecordViewModel.UpdateFieldOptionsAsync(target, string.Join("; ", options), cancellationToken);
+            }
+            catch (System.Text.Json.JsonException) { }
+        }
+
+        if (source.FieldType != FieldType.Meetings)
+            target.RestoreSerializedValue(source.SerializeValue());
+    }
+
     public async Task RenamePageAsync(Guid pageId, string title, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(title))

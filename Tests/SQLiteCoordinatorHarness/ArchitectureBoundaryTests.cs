@@ -107,7 +107,7 @@ internal static class ArchitectureBoundaryTests
 
         try
         {
-            DynamicFormPageLayoutOperations.CreateDuplicatedPage(source, sourcePageId, []);
+            DynamicFormPageLayoutOperations.CreateDuplicatedPage(source, sourcePageId, [], displayOrder: 3);
             throw new InvalidOperationException("La duplication doit refuser de réutiliser l'identifiant de la page source.");
         }
         catch (ArgumentException) { }
@@ -115,7 +115,7 @@ internal static class ArchitectureBoundaryTests
         try
         {
             DynamicFormPageLayoutOperations.CreateDuplicatedPage(source, Guid.NewGuid(),
-                [new("Block", copiedBlockId, null, 0), new("Block", copiedBlockId, null, 1)]);
+                [new("Block", copiedBlockId, null, 0), new("Block", copiedBlockId, null, 1)], displayOrder: 3);
             throw new InvalidOperationException("La duplication doit refuser les références de définition répétées.");
         }
         catch (ArgumentException) { }
