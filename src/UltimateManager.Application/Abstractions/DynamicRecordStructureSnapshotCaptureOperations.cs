@@ -37,8 +37,8 @@ public static class DynamicRecordStructureSnapshotCaptureOperations
                 ArgumentNullException.ThrowIfNull(block);
                 ArgumentNullException.ThrowIfNull(block.Fields);
                 var fields = block.Fields
-                    .OrderBy(field => field.DisplayOrder)
                     .Select(field => field ?? throw new ArgumentException("Snapshot fields cannot contain null entries.", nameof(blocks)))
+                    .OrderBy(field => field.DisplayOrder)
                     .ToArray();
                 return block with { Fields = Array.AsReadOnly(fields) };
             })

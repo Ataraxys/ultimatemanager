@@ -526,6 +526,21 @@ internal static class ArchitectureBoundaryTests
             plan.Blocks[0].Fields is not System.Collections.ObjectModel.ReadOnlyCollection<DynamicRecordSnapshotCaptureField>)
             throw new InvalidOperationException("La structure capturée doit exposer des collections non modifiables.");
 
+        var nullFieldRejected = false;
+        try
+        {
+            DynamicRecordStructureSnapshotCaptureOperations.CreatePlan(
+                [new(blockId, "Invalid", 0, new DynamicRecordSnapshotCaptureField[] { null! })],
+                []);
+        }
+        catch (ArgumentException)
+        {
+            nullFieldRejected = true;
+        }
+
+        if (!nullFieldRejected)
+            throw new InvalidOperationException("La capture doit rejeter explicitement les champs nuls avant le tri.");
+
         var firstPageId = Guid.NewGuid();
         var sourceValues = new Dictionary<Guid, string> { [firstFieldId] = "serialized-value" };
         var unlockedIds = new[] { blockId };
