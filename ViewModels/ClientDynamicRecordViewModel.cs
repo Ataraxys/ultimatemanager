@@ -116,22 +116,6 @@ public sealed class ClientDynamicRecordViewModel(
         return true;
     }
 
-    // A restored field must never share its mutable definition with an undo/redo snapshot.
-    // DynamicRecordFieldItem edits Label and OptionsJson through the definition instance.
-    internal static FieldDefinition CloneFieldDefinitionForRestore(FieldDefinition source)
-    {
-        ArgumentNullException.ThrowIfNull(source);
-        return new FieldDefinition
-        {
-            Id = source.Id,
-            BlockDefinitionId = source.BlockDefinitionId,
-            Label = source.Label,
-            FieldType = source.FieldType,
-            DisplayOrder = source.DisplayOrder,
-            OptionsJson = source.OptionsJson
-        };
-    }
-
     private void RestoreStructureSnapshot(StructureSnapshot snapshot)
     {
         var template = snapshot.Template;
@@ -156,7 +140,7 @@ public sealed class ClientDynamicRecordViewModel(
             var blockDefinition = template.Blocks.First(item => item.Block.Id == block.Id);
             var fields = block.Fields.Select(fieldPlan =>
             {
-                var definition = CloneFieldDefinitionForRestore(blockDefinition.Fields.First(field => field.Id == fieldPlan.Id));
+                var definition = blockDefinition.Fields.First(field => field.Id == fieldPlan.Id);
                 var item = new DynamicRecordFieldItem(definition, null, _serializer)
                 {
                     MeetingsContactId = _externalEntityId
@@ -173,7 +157,7 @@ public sealed class ClientDynamicRecordViewModel(
 
         foreach (var fieldPlan in plan.StandaloneFields)
         {
-            var definition = CloneFieldDefinitionForRestore(template.StandaloneFields.First(field => field.Id == fieldPlan.Id));
+            var definition = template.StandaloneFields.First(field => field.Id == fieldPlan.Id);
             var item = new DynamicRecordFieldItem(definition, null, _serializer)
             {
                 MeetingsContactId = _externalEntityId

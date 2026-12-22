@@ -651,7 +651,7 @@ internal static class ArchitectureBoundaryTests
             Id = firstFieldId,
             BlockDefinitionId = blockId,
             Label = "Avant restauration",
-            FieldType = UltimateManager.Models.DynamicForms.FieldType.Dropdown,
+            FieldType = UltimateManager.Domain.Enums.FieldType.Dropdown,
             DisplayOrder = 0,
             OptionsJson = """["Entreprise", "Personnel"]"""
         };
