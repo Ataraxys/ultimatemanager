@@ -5345,7 +5345,7 @@ static Task TestDraftTemplateMappingPreservesCapturedStructure()
         ]);
     var pages = new List<DynamicFormTemplatePage>
     {
-        new() { Id = pageId, Name = "Principal", DisplayOrder = 0 }
+        new(pageId, "Principal", 0, [])
     };
 
     var mapped = DynamicRecordDraftTemplateMapper.Create(templateId, "Brouillon", "Client", pages, plan);
