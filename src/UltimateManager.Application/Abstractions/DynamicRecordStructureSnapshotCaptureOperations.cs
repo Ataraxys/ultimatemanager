@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Collections.ObjectModel;
 
 namespace UltimateManager.Application.Abstractions;
@@ -70,7 +71,7 @@ public static class DynamicRecordStructureSnapshotCaptureOperations
         return new DynamicRecordStructureSnapshotData(
             structure,
             new ReadOnlyDictionary<Guid, string>(new Dictionary<Guid, string>(values)),
-            new HashSet<Guid>(unlockedBlockIds),
+            unlockedBlockIds.ToFrozenSet(),
             DynamicRecordStructureSnapshotOperations.ResolveSelectedPageId(availablePageIds, selectedPageId));
     }
 }
