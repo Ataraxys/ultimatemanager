@@ -3827,7 +3827,7 @@ static async Task TestBackupArchiveRejectsUnreferencedAttachmentsAsync()
         WriteArchiveJson(archive, "blocks.json", Array.Empty<object>());
         WriteArchiveJson(archive, "block-templates.json", Array.Empty<object>());
         WriteArchiveJson(archive, "block-template-fields.json", Array.Empty<object>());
-        WriteArchiveJson(archive, "fields.json", new object[] { new { id = fieldId, templateId, blockDefinitionId = (Guid?)null, fieldType = includeAttachment || malformedValue ? 12 : fieldType } });
+        WriteArchiveJson(archive, "fields.json", new object[] { new { id = fieldId, templateId, blockDefinitionId = (Guid?)null, fieldType = 0 } });
         WriteArchiveJson(archive, "records.json", new object[] { new { id = recordId, workspaceId, templateId } });
         WriteArchiveJson(archive, "record-blocks.json", Array.Empty<object>());
         WriteArchiveJson(archive, "values.json", new object[] { new { id = Guid.NewGuid(), entityRecordId = recordId, fieldDefinitionId = fieldId, valueJson = "\"ordinary text\"" } });
@@ -3866,7 +3866,7 @@ static async Task TestCompleteBackupArchiveValidationAsync()
         WriteArchiveJson(archive, "blocks.json", Array.Empty<object>());
         WriteArchiveJson(archive, "block-templates.json", Array.Empty<object>());
         WriteArchiveJson(archive, "block-template-fields.json", Array.Empty<object>());
-        WriteArchiveJson(archive, "fields.json", new object[] { new { id = fieldId, templateId, blockDefinitionId = (Guid?)null } });
+        WriteArchiveJson(archive, "fields.json", new object[] { new { id = fieldId, templateId, blockDefinitionId = (Guid?)null, fieldType = includeAttachment || malformedValue ? 12 : fieldType } });
         WriteArchiveJson(archive, "records.json", new object[]
         {
             new { id = recordId, workspaceId, templateId = orphanRecord ? Guid.NewGuid() : templateId,
