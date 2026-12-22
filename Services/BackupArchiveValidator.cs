@@ -86,7 +86,7 @@ internal static class BackupArchiveValidator
             using var document = Parse(entries[name]);
         }
 
-        ValidateDocumentAttachments(entries["values.json"], entries);
+        ValidateDocumentAttachments(entries["fields.json"], entries["values.json"], entries);
         ValidateRelationalIntegrity(entries, expectedWorkspaceId);
     }
 
@@ -270,9 +270,25 @@ internal static class BackupArchiveValidator
     }
 
     private static void ValidateDocumentAttachments(
+        ZipArchiveEntry fieldsEntry,
         ZipArchiveEntry valuesEntry,
         IReadOnlyDictionary<string, ZipArchiveEntry> entries)
     {
+        using var fields = Parse(fieldsEntry);
+        if (fields.RootElement.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("La section fields.json doit être un tableau.");
+
+        var documentFieldIds = new HashSet<Guid>();
+        foreach (var field in fields.RootElement.EnumerateArray())
+        {
+            var id = RequiredGuid(field, "id", "fields.json");
+            if (!field.TryGetProperty("fieldType", out var typeElement) ||
+                !typeElement.TryGetInt32(out var fieldType))
+                throw new InvalidDataException("Un type de champ est absent ou invalide dans fields.json.");
+            if (fieldType == (int)UltimateManager.Domain.Enums.FieldType.Document)
+                documentFieldIds.Add(id);
+        }
+
         using var values = Parse(valuesEntry);
         if (values.RootElement.ValueKind != JsonValueKind.Array)
             throw new InvalidDataException("La section values.json doit être un tableau.");
@@ -280,10 +296,13 @@ internal static class BackupArchiveValidator
         var referencedAttachments = new HashSet<string>(StringComparer.Ordinal);
         foreach (var value in values.RootElement.EnumerateArray())
         {
-            if (value.ValueKind != JsonValueKind.Object ||
-                !value.TryGetProperty("valueJson", out var valueJson) ||
+            var fieldId = RequiredGuid(value, "fieldDefinitionId", "values.json");
+            if (!documentFieldIds.Contains(fieldId))
+                continue;
+
+            if (!value.TryGetProperty("valueJson", out var valueJson) ||
                 valueJson.ValueKind != JsonValueKind.String)
-                throw new InvalidDataException("Une valeur de champ de l’archive est mal formée.");
+                throw new InvalidDataException("Une valeur de document est mal formée.");
 
             var serializedValue = valueJson.GetString();
             if (string.IsNullOrWhiteSpace(serializedValue))
@@ -294,18 +313,18 @@ internal static class BackupArchiveValidator
             {
                 payloadDocument = JsonDocument.Parse(serializedValue);
             }
-            catch (JsonException)
+            catch (JsonException exception)
             {
-                // Older non-document field values may contain legacy, non-JSON text.
-                // Document fields are validated by CompleteBackupService while exporting.
-                continue;
+                throw new InvalidDataException("Une valeur de document contient un JSON invalide.", exception);
             }
 
             using var payload = payloadDocument;
+            if (payload.RootElement.ValueKind == JsonValueKind.Null)
+                continue;
             if (payload.RootElement.ValueKind != JsonValueKind.Object ||
                 !payload.RootElement.TryGetProperty("filePath", out var filePath) ||
                 filePath.ValueKind != JsonValueKind.String)
-                continue;
+                throw new InvalidDataException("Une valeur de document ne contient pas de chemin de pièce jointe valide.");
 
             var path = filePath.GetString();
             if (string.IsNullOrWhiteSpace(path) || !path.StartsWith("attachments/", StringComparison.Ordinal))

@@ -3827,7 +3827,7 @@ static async Task TestBackupArchiveRejectsUnreferencedAttachmentsAsync()
         WriteArchiveJson(archive, "blocks.json", Array.Empty<object>());
         WriteArchiveJson(archive, "block-templates.json", Array.Empty<object>());
         WriteArchiveJson(archive, "block-template-fields.json", Array.Empty<object>());
-        WriteArchiveJson(archive, "fields.json", new object[] { new { id = fieldId, templateId, blockDefinitionId = (Guid?)null } });
+        WriteArchiveJson(archive, "fields.json", new object[] { new { id = fieldId, templateId, blockDefinitionId = (Guid?)null, fieldType = includeAttachment ? 12 : fieldType } });
         WriteArchiveJson(archive, "records.json", new object[] { new { id = recordId, workspaceId, templateId } });
         WriteArchiveJson(archive, "record-blocks.json", Array.Empty<object>());
         WriteArchiveJson(archive, "values.json", new object[] { new { id = Guid.NewGuid(), entityRecordId = recordId, fieldDefinitionId = fieldId, valueJson = "\"ordinary text\"" } });
@@ -3849,7 +3849,7 @@ static async Task TestBackupArchiveRejectsUnreferencedAttachmentsAsync()
 
 static async Task TestCompleteBackupArchiveValidationAsync()
 {
-    static void AddPayload(ZipArchive archive, Guid workspaceId, bool mismatchedManifest = false, string? serializedValue = null, bool includeAttachment = false, bool orphanRecord = false, bool malformedValue = false, bool orphanDefaultTemplate = false, bool duplicateMeetingIds = false, bool orphanClientReference = false)
+    static void AddPayload(ZipArchive archive, Guid workspaceId, bool mismatchedManifest = false, string? serializedValue = null, bool includeAttachment = false, bool orphanRecord = false, bool malformedValue = false, bool orphanDefaultTemplate = false, bool duplicateMeetingIds = false, bool orphanClientReference = false, int fieldType = 0)
     {
         var templateId = Guid.NewGuid();
         var recordId = Guid.NewGuid();
@@ -3908,7 +3908,7 @@ static async Task TestCompleteBackupArchiveValidationAsync()
 
     using var missingAttachmentStream = new MemoryStream();
     using (var archive = new ZipArchive(missingAttachmentStream, ZipArchiveMode.Create, true))
-        AddPayload(archive, workspaceId, serializedValue: "{\"filePath\":\"attachments/missing.pdf\"}");
+        AddPayload(archive, workspaceId, serializedValue: "{\"filePath\":\"attachments/missing.pdf\"}", fieldType: 12);
     missingAttachmentStream.Position = 0;
     using (var archive = new ZipArchive(missingAttachmentStream, ZipArchiveMode.Read, true))
     {
@@ -3918,12 +3918,22 @@ static async Task TestCompleteBackupArchiveValidationAsync()
 
     using var traversalStream = new MemoryStream();
     using (var archive = new ZipArchive(traversalStream, ZipArchiveMode.Create, true))
-        AddPayload(archive, workspaceId, serializedValue: "{\"filePath\":\"attachments/../escape.pdf\"}");
+        AddPayload(archive, workspaceId, serializedValue: "{\"filePath\":\"attachments/../escape.pdf\"}", fieldType: 12);
     traversalStream.Position = 0;
     using (var archive = new ZipArchive(traversalStream, ZipArchiveMode.Read, true))
     {
         var failure = await CaptureExceptionAsync(() => { BackupArchiveValidator.Validate(archive, workspaceId); return Task.CompletedTask; });
         Assert(failure is InvalidDataException, "Un chemin de pièce jointe avec traversal doit être rejeté.");
+    }
+
+    using var malformedDocumentStream = new MemoryStream();
+    using (var archive = new ZipArchive(malformedDocumentStream, ZipArchiveMode.Create, true))
+        AddPayload(archive, workspaceId, serializedValue: "not-json", fieldType: 12);
+    malformedDocumentStream.Position = 0;
+    using (var archive = new ZipArchive(malformedDocumentStream, ZipArchiveMode.Read, true))
+    {
+        var failure = await CaptureExceptionAsync(() => { BackupArchiveValidator.Validate(archive, workspaceId); return Task.CompletedTask; });
+        Assert(failure is InvalidDataException, "Une valeur de document non JSON doit être rejetée.");
     }
 
     using var malformedValueStream = new MemoryStream();

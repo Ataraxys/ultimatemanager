@@ -377,3 +377,9 @@ La grille est figée pour les prochains rapports. Un point n'est acquis que lors
 - Le fournisseur Google Places/Geocoding distingue les erreurs de service et la configuration manquante. Les appels HTTP partagés ont un délai maximal de 20 secondes.
 - Le projet MAUI fixe explicitement Android API 36 et la CI valide les prérequis négatifs du gate de release.
 - La restauration complète reste non implémentée ; aucun parcours de restauration ne doit être considéré comme prêt.
+
+### Validation des pièces jointes selon le type métier
+
+- La validation des pièces jointes n'interprète plus n'importe quel objet JSON contenant une propriété `filePath` comme un document.
+- Elle construit maintenant l'ensemble des champs réellement typés `Document`, puis contrôle uniquement leurs valeurs : JSON valide, chemin relatif dans `attachments/`, entrée présente et absence de pièces jointes orphelines.
+- Une valeur de document non JSON est rejetée explicitement ; une valeur nulle reste autorisée pour un champ document vide. Cela évite les faux positifs sur les autres types de champs et ferme le cas des documents mal formés.
