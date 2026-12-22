@@ -66,6 +66,144 @@ internal static class BackupArchiveValidator
         }
 
         ValidateDocumentAttachments(entries["values.json"], entries);
+        ValidateRelationalIntegrity(entries, expectedWorkspaceId);
+    }
+
+    private static void ValidateRelationalIntegrity(
+        IReadOnlyDictionary<string, ZipArchiveEntry> entries,
+        Guid expectedWorkspaceId)
+    {
+        using var templatesDoc = Parse(entries["templates.json"]);
+        using var clientsDoc = Parse(entries["clients.json"]);
+        using var blocksDoc = Parse(entries["blocks.json"]);
+        using var fieldsDoc = Parse(entries["fields.json"]);
+        using var recordsDoc = Parse(entries["records.json"]);
+        using var recordBlocksDoc = Parse(entries["record-blocks.json"]);
+        using var valuesDoc = Parse(entries["values.json"]);
+        using var meetingsDoc = Parse(entries["meetings.json"]);
+        using var blockTemplatesDoc = Parse(entries["block-templates.json"]);
+        using var blockTemplateFieldsDoc = Parse(entries["block-template-fields.json"]);
+
+        var templates = ReadMap(templatesDoc.RootElement, "templates.json", item =>
+        {
+            var id = RequiredGuid(item, "id", "templates.json");
+            var workspace = RequiredGuid(item, "workspaceId", "templates.json");
+            if (workspace != expectedWorkspaceId)
+                throw new InvalidDataException("Un modèle appartient à un autre espace de travail.");
+            return (id, workspace);
+        });
+        var clients = ReadMap(clientsDoc.RootElement, "clients.json", item =>
+        {
+            var id = RequiredGuid(item, "id", "clients.json");
+            var workspace = RequiredGuid(item, "workspaceId", "clients.json");
+            if (workspace != expectedWorkspaceId)
+                throw new InvalidDataException("Un contact appartient à un autre espace de travail.");
+            return (id, workspace);
+        });
+        var blocks = ReadMap(blocksDoc.RootElement, "blocks.json", item =>
+        {
+            var id = RequiredGuid(item, "id", "blocks.json");
+            var template = RequiredGuid(item, "templateId", "blocks.json");
+            if (!templates.ContainsKey(template))
+                throw new InvalidDataException("Un bloc référence un modèle absent.");
+            return (id, template);
+        });
+        var fields = ReadMap(fieldsDoc.RootElement, "fields.json", item =>
+        {
+            var id = RequiredGuid(item, "id", "fields.json");
+            var template = RequiredGuid(item, "templateId", "fields.json");
+            if (!templates.ContainsKey(template))
+                throw new InvalidDataException("Un champ référence un modèle absent.");
+            if (item.TryGetProperty("blockDefinitionId", out var blockElement) &&
+                blockElement.ValueKind == JsonValueKind.String &&
+                blockElement.TryGetGuid(out var blockId) &&
+                (!blocks.TryGetValue(blockId, out var ownerTemplate) || ownerTemplate != template))
+                throw new InvalidDataException("Un champ référence un bloc absent ou d’un autre modèle.");
+            return (id, template);
+        });
+        var records = ReadMap(recordsDoc.RootElement, "records.json", item =>
+        {
+            var id = RequiredGuid(item, "id", "records.json");
+            var workspace = RequiredGuid(item, "workspaceId", "records.json");
+            var template = RequiredGuid(item, "templateId", "records.json");
+            if (workspace != expectedWorkspaceId ||
+                !templates.TryGetValue(template, out var ownerWorkspace) ||
+                ownerWorkspace != workspace)
+                throw new InvalidDataException("Une fiche référence un modèle absent ou un autre espace de travail.");
+            return (id, template);
+        });
+
+        foreach (var item in ReadArray(meetingsDoc.RootElement, "meetings.json"))
+        {
+            if (RequiredGuid(item, "workspaceId", "meetings.json") != expectedWorkspaceId)
+                throw new InvalidDataException("Un rendez-vous appartient à un autre espace de travail.");
+            if (item.TryGetProperty("contactId", out var contact) &&
+                contact.ValueKind == JsonValueKind.String && contact.TryGetGuid(out var contactId) &&
+                !clients.ContainsKey(contactId))
+                throw new InvalidDataException("Un rendez-vous référence un contact absent.");
+        }
+        foreach (var item in ReadArray(recordBlocksDoc.RootElement, "record-blocks.json"))
+        {
+            var recordId = RequiredGuid(item, "entityRecordId", "record-blocks.json");
+            var blockId = RequiredGuid(item, "blockDefinitionId", "record-blocks.json");
+            if (!records.TryGetValue(recordId, out var recordTemplate) ||
+                !blocks.TryGetValue(blockId, out var blockTemplate) || recordTemplate != blockTemplate)
+                throw new InvalidDataException("Une instance de bloc référence une fiche ou un bloc absent/incompatible.");
+        }
+        foreach (var item in ReadArray(valuesDoc.RootElement, "values.json"))
+        {
+            var recordId = RequiredGuid(item, "entityRecordId", "values.json");
+            var fieldId = RequiredGuid(item, "fieldDefinitionId", "values.json");
+            if (!records.TryGetValue(recordId, out var recordTemplate) ||
+                !fields.TryGetValue(fieldId, out var fieldTemplate) || recordTemplate != fieldTemplate)
+                throw new InvalidDataException("Une valeur référence une fiche ou un champ absent/incompatible.");
+        }
+        var blockTemplates = ReadMap(blockTemplatesDoc.RootElement, "block-templates.json", item =>
+        {
+            var id = RequiredGuid(item, "id", "block-templates.json");
+            var workspace = RequiredGuid(item, "workspaceId", "block-templates.json");
+            if (workspace != expectedWorkspaceId)
+                throw new InvalidDataException("Un modèle de bloc appartient à un autre espace de travail.");
+            return (id, workspace);
+        });
+        foreach (var item in ReadArray(blockTemplateFieldsDoc.RootElement, "block-template-fields.json"))
+        {
+            var parentId = RequiredGuid(item, "blockTemplateId", "block-template-fields.json");
+            if (!blockTemplates.ContainsKey(parentId))
+                throw new InvalidDataException("Un champ de modèle de bloc référence un modèle absent.");
+        }
+    }
+
+    private static Dictionary<Guid, TValue> ReadMap<TValue>(
+        JsonElement root,
+        string section,
+        Func<JsonElement, (Guid Id, TValue Value)> selector)
+    {
+        var result = new Dictionary<Guid, TValue>();
+        foreach (var item in ReadArray(root, section))
+        {
+            var (id, value) = selector(item);
+            if (!result.TryAdd(id, value))
+                throw new InvalidDataException($"La section {section} contient un identifiant dupliqué.");
+        }
+        return result;
+    }
+
+    private static JsonElement[] ReadArray(JsonElement root, string section)
+    {
+        if (root.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException($"La section {section} doit être un tableau.");
+        return root.EnumerateArray().ToArray();
+    }
+
+    private static Guid RequiredGuid(JsonElement item, string property, string section)
+    {
+        if (item.ValueKind != JsonValueKind.Object ||
+            !item.TryGetProperty(property, out var value) ||
+            value.ValueKind != JsonValueKind.String ||
+            !value.TryGetGuid(out var id) || id == Guid.Empty)
+            throw new InvalidDataException($"Identifiant {property} absent ou invalide dans {section}.");
+        return id;
     }
 
     private static JsonDocument Parse(ZipArchiveEntry entry)

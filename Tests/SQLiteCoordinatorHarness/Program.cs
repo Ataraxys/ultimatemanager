@@ -3737,7 +3737,7 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
 
 static async Task TestCompleteBackupArchiveValidationAsync()
 {
-    static void AddPayload(ZipArchive archive, Guid workspaceId, bool mismatchedManifest = false, object[]? values = null, bool includeAttachment = false)
+    static void AddPayload(ZipArchive archive, Guid workspaceId, bool mismatchedManifest = false, object[]? values = null, bool includeAttachment = false, bool orphanRecord = false)
     {
         WriteArchiveJson(archive, "manifest.json", new { formatVersion = 2, workspaceId = mismatchedManifest ? Guid.NewGuid() : workspaceId });
         WriteArchiveJson(archive, "workspace.json", new { id = workspaceId });
@@ -3745,9 +3745,12 @@ static async Task TestCompleteBackupArchiveValidationAsync()
         {
             "meetings.json", "clients.json", "templates.json", "blocks.json",
             "block-templates.json", "block-template-fields.json", "fields.json",
-            "records.json", "record-blocks.json"
+            "record-blocks.json"
         })
             WriteArchiveJson(archive, name, Array.Empty<object>());
+        WriteArchiveJson(archive, "records.json", orphanRecord
+            ? new object[] { new { id = Guid.NewGuid(), workspaceId, templateId = Guid.NewGuid() } }
+            : Array.Empty<object>());
         var exportedValues = values ?? Array.Empty<object>();
         if (includeAttachment && values is null)
             exportedValues = [new { valueJson = "{\"filePath\":\"attachments/paper.pdf\"}" }];
@@ -3861,6 +3864,21 @@ static async Task TestCompleteBackupArchiveValidationAsync()
             return Task.CompletedTask;
         });
         Assert(failure is InvalidDataException, "Une entrée ZIP hors du répertoire d’archive doit être rejetée.");
+    }
+
+    using var orphanRecordStream = new MemoryStream();
+    using (var archive = new ZipArchive(orphanRecordStream, ZipArchiveMode.Create, true))
+        AddPayload(archive, workspaceId, orphanRecord: true);
+    orphanRecordStream.Position = 0;
+    using (var archive = new ZipArchive(orphanRecordStream, ZipArchiveMode.Read, true))
+    {
+        var failure = await CaptureExceptionAsync(() =>
+        {
+            BackupArchiveValidator.Validate(archive, workspaceId);
+            return Task.CompletedTask;
+        });
+        Assert(failure is InvalidDataException,
+            "Une fiche qui référence un modèle absent doit être rejetée avant toute restauration.");
     }
 
     using var mismatchedStream = new MemoryStream();
