@@ -3737,23 +3737,28 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
 
 static async Task TestCompleteBackupArchiveValidationAsync()
 {
-    static void AddPayload(ZipArchive archive, Guid workspaceId, bool mismatchedManifest = false, object[]? values = null, bool includeAttachment = false, bool orphanRecord = false)
+    static void AddPayload(ZipArchive archive, Guid workspaceId, bool mismatchedManifest = false, string? serializedValue = null, bool includeAttachment = false, bool orphanRecord = false, bool malformedValue = false)
     {
+        var templateId = Guid.NewGuid();
+        var recordId = Guid.NewGuid();
+        var fieldId = Guid.NewGuid();
         WriteArchiveJson(archive, "manifest.json", new { formatVersion = 2, workspaceId = mismatchedManifest ? Guid.NewGuid() : workspaceId });
         WriteArchiveJson(archive, "workspace.json", new { id = workspaceId });
-        foreach (var name in new[]
+        WriteArchiveJson(archive, "meetings.json", Array.Empty<object>());
+        WriteArchiveJson(archive, "clients.json", Array.Empty<object>());
+        WriteArchiveJson(archive, "templates.json", new object[] { new { id = templateId, workspaceId } });
+        WriteArchiveJson(archive, "blocks.json", Array.Empty<object>());
+        WriteArchiveJson(archive, "block-templates.json", Array.Empty<object>());
+        WriteArchiveJson(archive, "block-template-fields.json", Array.Empty<object>());
+        WriteArchiveJson(archive, "fields.json", new object[] { new { id = fieldId, templateId, blockDefinitionId = (Guid?)null } });
+        WriteArchiveJson(archive, "records.json", new object[]
         {
-            "meetings.json", "clients.json", "templates.json", "blocks.json",
-            "block-templates.json", "block-template-fields.json", "fields.json",
-            "record-blocks.json"
-        })
-            WriteArchiveJson(archive, name, Array.Empty<object>());
-        WriteArchiveJson(archive, "records.json", orphanRecord
-            ? new object[] { new { id = Guid.NewGuid(), workspaceId, templateId = Guid.NewGuid() } }
-            : Array.Empty<object>());
-        var exportedValues = values ?? Array.Empty<object>();
-        if (includeAttachment && values is null)
-            exportedValues = [new { valueJson = "{\"filePath\":\"attachments/paper.pdf\"}" }];
+            new { id = recordId, workspaceId, templateId = orphanRecord ? Guid.NewGuid() : templateId }
+        });
+        WriteArchiveJson(archive, "record-blocks.json", Array.Empty<object>());
+        object[] exportedValues = malformedValue
+            ? [new { entityRecordId = recordId, fieldDefinitionId = fieldId, unexpected = "missing valueJson" }]
+            : [new { entityRecordId = recordId, fieldDefinitionId = fieldId, valueJson = serializedValue ?? (includeAttachment ? "{\"filePath\":\"attachments/paper.pdf\"}" : "\"ok\"") }];
         WriteArchiveJson(archive, "values.json", exportedValues);
         if (includeAttachment)
         {
@@ -3780,53 +3785,37 @@ static async Task TestCompleteBackupArchiveValidationAsync()
     incompleteStream.Position = 0;
     using (var archive = new ZipArchive(incompleteStream, ZipArchiveMode.Read, true))
     {
-        var failure = await CaptureExceptionAsync(() =>
-        {
-            BackupArchiveValidator.Validate(archive, workspaceId);
-            return Task.CompletedTask;
-        });
+        var failure = await CaptureExceptionAsync(() => { BackupArchiveValidator.Validate(archive, workspaceId); return Task.CompletedTask; });
         Assert(failure is InvalidDataException, "Une archive incomplète doit être rejetée.");
     }
 
     using var missingAttachmentStream = new MemoryStream();
     using (var archive = new ZipArchive(missingAttachmentStream, ZipArchiveMode.Create, true))
-        AddPayload(archive, workspaceId, values: [new { valueJson = "{\"filePath\":\"attachments/missing.pdf\"}" }]);
+        AddPayload(archive, workspaceId, serializedValue: "{\"filePath\":\"attachments/missing.pdf\"}");
     missingAttachmentStream.Position = 0;
     using (var archive = new ZipArchive(missingAttachmentStream, ZipArchiveMode.Read, true))
     {
-        var failure = await CaptureExceptionAsync(() =>
-        {
-            BackupArchiveValidator.Validate(archive, workspaceId);
-            return Task.CompletedTask;
-        });
+        var failure = await CaptureExceptionAsync(() => { BackupArchiveValidator.Validate(archive, workspaceId); return Task.CompletedTask; });
         Assert(failure is InvalidDataException, "Une pièce jointe référencée mais absente doit être rejetée.");
     }
 
     using var traversalStream = new MemoryStream();
     using (var archive = new ZipArchive(traversalStream, ZipArchiveMode.Create, true))
-        AddPayload(archive, workspaceId, values: [new { valueJson = "{\"filePath\":\"attachments/../escape.pdf\"}" }]);
+        AddPayload(archive, workspaceId, serializedValue: "{\"filePath\":\"attachments/../escape.pdf\"}");
     traversalStream.Position = 0;
     using (var archive = new ZipArchive(traversalStream, ZipArchiveMode.Read, true))
     {
-        var failure = await CaptureExceptionAsync(() =>
-        {
-            BackupArchiveValidator.Validate(archive, workspaceId);
-            return Task.CompletedTask;
-        });
+        var failure = await CaptureExceptionAsync(() => { BackupArchiveValidator.Validate(archive, workspaceId); return Task.CompletedTask; });
         Assert(failure is InvalidDataException, "Un chemin de pièce jointe avec traversal doit être rejeté.");
     }
 
     using var malformedValueStream = new MemoryStream();
     using (var archive = new ZipArchive(malformedValueStream, ZipArchiveMode.Create, true))
-        AddPayload(archive, workspaceId, values: [new { unexpected = "missing valueJson" }]);
+        AddPayload(archive, workspaceId, malformedValue: true);
     malformedValueStream.Position = 0;
     using (var archive = new ZipArchive(malformedValueStream, ZipArchiveMode.Read, true))
     {
-        var failure = await CaptureExceptionAsync(() =>
-        {
-            BackupArchiveValidator.Validate(archive, workspaceId);
-            return Task.CompletedTask;
-        });
+        var failure = await CaptureExceptionAsync(() => { BackupArchiveValidator.Validate(archive, workspaceId); return Task.CompletedTask; });
         Assert(failure is InvalidDataException, "Une valeur de champ mal formée doit être rejetée.");
     }
 
@@ -3839,11 +3828,7 @@ static async Task TestCompleteBackupArchiveValidationAsync()
     duplicateEntryStream.Position = 0;
     using (var archive = new ZipArchive(duplicateEntryStream, ZipArchiveMode.Read, true))
     {
-        var failure = await CaptureExceptionAsync(() =>
-        {
-            BackupArchiveValidator.Validate(archive, workspaceId);
-            return Task.CompletedTask;
-        });
+        var failure = await CaptureExceptionAsync(() => { BackupArchiveValidator.Validate(archive, workspaceId); return Task.CompletedTask; });
         Assert(failure is InvalidDataException, "Une archive contenant une entrée ZIP dupliquée doit être rejetée.");
     }
 
@@ -3858,11 +3843,7 @@ static async Task TestCompleteBackupArchiveValidationAsync()
     unsafeEntryStream.Position = 0;
     using (var archive = new ZipArchive(unsafeEntryStream, ZipArchiveMode.Read, true))
     {
-        var failure = await CaptureExceptionAsync(() =>
-        {
-            BackupArchiveValidator.Validate(archive, workspaceId);
-            return Task.CompletedTask;
-        });
+        var failure = await CaptureExceptionAsync(() => { BackupArchiveValidator.Validate(archive, workspaceId); return Task.CompletedTask; });
         Assert(failure is InvalidDataException, "Une entrée ZIP hors du répertoire d’archive doit être rejetée.");
     }
 
@@ -3872,13 +3853,8 @@ static async Task TestCompleteBackupArchiveValidationAsync()
     orphanRecordStream.Position = 0;
     using (var archive = new ZipArchive(orphanRecordStream, ZipArchiveMode.Read, true))
     {
-        var failure = await CaptureExceptionAsync(() =>
-        {
-            BackupArchiveValidator.Validate(archive, workspaceId);
-            return Task.CompletedTask;
-        });
-        Assert(failure is InvalidDataException,
-            "Une fiche qui référence un modèle absent doit être rejetée avant toute restauration.");
+        var failure = await CaptureExceptionAsync(() => { BackupArchiveValidator.Validate(archive, workspaceId); return Task.CompletedTask; });
+        Assert(failure is InvalidDataException, "Une fiche qui référence un modèle absent doit être rejetée avant toute restauration.");
     }
 
     using var mismatchedStream = new MemoryStream();
@@ -3887,11 +3863,7 @@ static async Task TestCompleteBackupArchiveValidationAsync()
     mismatchedStream.Position = 0;
     using (var archive = new ZipArchive(mismatchedStream, ZipArchiveMode.Read, true))
     {
-        var failure = await CaptureExceptionAsync(() =>
-        {
-            BackupArchiveValidator.Validate(archive, workspaceId);
-            return Task.CompletedTask;
-        });
+        var failure = await CaptureExceptionAsync(() => { BackupArchiveValidator.Validate(archive, workspaceId); return Task.CompletedTask; });
         Assert(failure is InvalidDataException, "Une archive d’un autre workspace doit être rejetée.");
     }
 }
