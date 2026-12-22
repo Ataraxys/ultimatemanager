@@ -24,10 +24,11 @@ internal static class DynamicRecordDraftLayoutOperations
 
         if (!result.Any(page => page.Items.Count > 0))
         {
-            var blockItems = blockIds.Select((id, index) =>
+            var orderedBlockIds = blockIds.ToArray();
+            var blockItems = orderedBlockIds.Select((id, index) =>
                 new DynamicFormTemplatePageItem("Block", id, null, index));
             var fieldItems = standaloneFieldIds.Select((id, index) =>
-                new DynamicFormTemplatePageItem("Field", null, id, result[0].Items.Count + index));
+                new DynamicFormTemplatePageItem("Field", null, id, orderedBlockIds.Length + index));
             result[0] = result[0] with { Items = blockItems.Concat(fieldItems).ToArray() };
         }
 
