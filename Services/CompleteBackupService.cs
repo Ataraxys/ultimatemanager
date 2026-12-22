@@ -130,6 +130,12 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
                 }
             }
 
+            await using (var validationStream = File.OpenRead(temporaryPath))
+            using (var validationArchive = new ZipArchive(validationStream, ZipArchiveMode.Read))
+            {
+                BackupArchiveValidator.Validate(validationArchive, persisted.WorkspaceId);
+            }
+
             File.Move(temporaryPath, BackupFilePath, true);
             await _legacyBackupService.RegenerateAsync(clients, cancellationToken);
         }

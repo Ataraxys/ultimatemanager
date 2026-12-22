@@ -204,3 +204,34 @@ Référence Target API : [Google Play — exigences de niveau d'API cible](https
 - Les commits suivants `8e1cc151b9e28de4c89a86deacd72fb9b3d74e91` et `8e466dab33992e7f5265b9a99be26c9a27c50474` ajoutent respectivement le nettoyage du brouillon et les assertions de régression correspondantes. Au moment de cette mise à jour, aucun run Actions n'est encore retourné pour ces nouveaux SHA.
 - Aucun test local ni essai sur appareil n'est revendiqué pour ces derniers changements.
 - La publication Play Store n'est pas autorisée à ce stade : plusieurs bloqueurs ci-dessus sont ouverts.
+
+
+## Grille de progression stable — version 1 (22 décembre 2026)
+
+La grille est figée pour les prochains rapports. Un point n'est acquis que lorsque son critère est implémenté et vérifié au niveau indiqué. Les critères non exécutés ou seulement inspectés valent zéro. Les sous-points partiels ne sont accordés que si la capacité est réellement présente et vérifiée.
+
+| Axe | Poids | Critères pondérés |
+|---|---:|---|
+| Architecture / refactoring | 30 | A1 couches Domain/Application et sens des dépendances testés (6) ; A2 cas d’usage applicatifs et ports de persistance réellement utilisés (6) ; A3 ClientEditViewModel réduit à l’orchestration (6) ; A4 ClientDynamicRecordViewModel réduit à l’orchestration (6) ; A5 code-behind limité à la présentation (6). |
+| Qualité / tests | 25 | Q1 harness de régression vert en CI (5) ; Q2 mutations de structure, déplacement et Undo/Redo couvertes (5) ; Q3 contrat ZIP et pièces jointes vérifiés avant publication du backup (5) ; Q4 tests métier séparés des doublures MAUI/ViewModels (5) ; Q5 tests runtime Android des parcours critiques (5). |
+| Navigation / DI | 10 | N1 routes Shell et pages enregistrées vérifiées statiquement (4) ; N2 graphe DI et constructeurs vérifiés par tests dédiés (3) ; N3 activation réelle des routes et navigation testées sur runtime (3). |
+| Sécurité / configuration / Play Store | 25 | S1 identifiant et version définitifs (3) ; S2 manifeste Release ciblant API 36+ (4) ; S3 signature release et gestion des secrets vérifiées (4) ; S4 restauration transactionnelle et testée (4) ; S5 chiffrement et cycle de vie des clés (3) ; S6 permissions, confidentialité et Data safety validées (3) ; S7 installation/mise à jour/migrations validées sur appareil et dossier Play complet (4). |
+| Documentation / maintenabilité | 10 | D1 architecture, risques et lots de sortie documentés (3) ; D2 procédure reproductible de validation développeur/CI (2) ; D3 procédure de release et rollback (3) ; D4 décisions structurantes externes (cartographie, coûts SDK, données) documentées (2). |
+
+### Baseline vérifiée
+
+- Architecture : A1 = 6/6 ; A2 = 3/6 (plusieurs cas d’usage/ports existent et sont utilisés, extraction encore partielle) ; A3, A4, A5 = 0. **9/30**.
+- Qualité/tests : Q1 = 5/5 ; Q2 = 3/5 (déplacement et Undo/Redo sont couverts, mais les duplications de structure ne disposent pas encore d’une couverture exhaustive) ; Q3, Q4, Q5 = 0 tant que le nouveau contrôle d’archive n'a pas passé la CI et que les tests séparés/runtime n'existent pas. **8/25**.
+- Navigation/DI : N1 = 4/4 sur les garde-fous statiques documentés ; N2 et N3 = 0 faute de preuve d'activation runtime. **4/10**.
+- Sécurité/configuration/Play Store : S1 à S7 = 0. **0/25**.
+- Documentation/maintenabilité : D1 = 3/3 ; D2 = 1/2 (workflow CI présent, procédure locale reproductible incomplète) ; D3 et D4 = 0. **4/10**.
+
+**Score global de référence : 25/100**, calculé par somme des points acquis sur 100, et non par moyenne d'impressions. Ce score ne signifie pas « prêt à publier ». Il sera modifié uniquement lorsqu'une preuve nouvelle satisfait un critère, ou lorsqu'un changement explicite de périmètre justifie une version suivante de la grille.
+
+### Journal d'implémentation — 22 décembre 2026, lot sauvegarde
+
+- Ajout d'une validation d'intégrité de l'archive ZIP générée avant le remplacement atomique de la dernière sauvegarde valide : manifeste version 2, cohérence du Workspace, présence et parsing JSON des sections requises, noms d'entrées non traversants, références de pièces jointes présentes.
+- Les valeurs historiques non JSON restent tolérées si elles ne représentent pas un objet de pièce jointe. Les valeurs de type document continuent d'être validées pendant l'export.
+- Tests ciblés ajoutés pour archive valide, section absente, Workspace incohérent, pièce jointe absente et chemin de pièce jointe avec traversal.
+- Cette validation ne réalise pas la restauration et ne prouve pas la sûreté d'une archive importée arbitraire. Q3 reste à zéro tant que la CI du commit n'a pas confirmé les tests.
+- Run GitHub Actions #2232 sur le HEAD précédent : harness et build Android Release terminés avec succès. Aucun APK/AAB n'a été généré.

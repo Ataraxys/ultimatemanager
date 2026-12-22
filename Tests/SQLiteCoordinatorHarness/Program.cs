@@ -114,7 +114,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("99_DYNAMIC_ADDRESS_GPS_COORDINATES_ENFORCE_PAIR_AND_BOUNDS", TestDynamicAddressGpsCoordinatesEnforcePairAndBounds),
     ("100_GOOGLE_PLACES_HTTP_FAILURES_ARE_EXPLICIT", TestGooglePlacesHttpFailuresAreExplicitAsync),
     ("101_GOOGLE_GEOCODING_SERVICE_FAILURES_ARE_EXPLICIT", TestGoogleGeocodingServiceFailuresAreExplicitAsync),
-    ("102_GOOGLE_PLACES_FAILURE_CLASSIFICATION", TestGooglePlacesFailureClassification)
+    ("102_GOOGLE_PLACES_FAILURE_CLASSIFICATION", TestGooglePlacesFailureClassification),
+    ("103_COMPLETE_BACKUP_ARCHIVE_VALIDATION_REJECTS_INCOMPLETE_OR_MISMATCHED_ARCHIVES", TestCompleteBackupArchiveValidationAsync)
 };
 
 var failed = 0;
@@ -3663,6 +3664,107 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
         FileSystem.AppDataDirectory = previous;
         DeleteTemporaryDirectory(root);
     }
+}
+
+
+static async Task TestCompleteBackupArchiveValidationAsync()
+{
+    static void AddPayload(ZipArchive archive, Guid workspaceId, bool mismatchedManifest = false, object[]? values = null, bool includeAttachment = false)
+    {
+        WriteArchiveJson(archive, "manifest.json", new { formatVersion = 2, workspaceId = mismatchedManifest ? Guid.NewGuid() : workspaceId });
+        WriteArchiveJson(archive, "workspace.json", new { id = workspaceId });
+        foreach (var name in new[]
+        {
+            "meetings.json", "clients.json", "templates.json", "blocks.json",
+            "block-templates.json", "block-template-fields.json", "fields.json",
+            "records.json", "record-blocks.json"
+        })
+            WriteArchiveJson(archive, name, Array.Empty<object>());
+        var exportedValues = values ?? Array.Empty<object>();
+        if (includeAttachment && values is null)
+            exportedValues = [new { valueJson = "{\"filePath\":\"attachments/paper.pdf\"}" }];
+        WriteArchiveJson(archive, "values.json", exportedValues);
+        if (includeAttachment)
+        {
+            var attachment = archive.CreateEntry("attachments/paper.pdf");
+            using var attachmentStream = attachment.Open();
+            attachmentStream.WriteByte(0x25);
+            attachmentStream.WriteByte(0x50);
+            attachmentStream.WriteByte(0x44);
+            attachmentStream.WriteByte(0x46);
+        }
+    }
+
+    var workspaceId = Guid.NewGuid();
+    using var validStream = new MemoryStream();
+    using (var archive = new ZipArchive(validStream, ZipArchiveMode.Create, true))
+        AddPayload(archive, workspaceId, includeAttachment: true);
+    validStream.Position = 0;
+    using (var archive = new ZipArchive(validStream, ZipArchiveMode.Read, true))
+        BackupArchiveValidator.Validate(archive, workspaceId);
+
+    using var incompleteStream = new MemoryStream();
+    using (var archive = new ZipArchive(incompleteStream, ZipArchiveMode.Create, true))
+        WriteArchiveJson(archive, "manifest.json", new { formatVersion = 2, workspaceId });
+    incompleteStream.Position = 0;
+    using (var archive = new ZipArchive(incompleteStream, ZipArchiveMode.Read, true))
+    {
+        var failure = await CaptureExceptionAsync(() =>
+        {
+            BackupArchiveValidator.Validate(archive, workspaceId);
+            return Task.CompletedTask;
+        });
+        Assert(failure is InvalidDataException, "Une archive incomplète doit être rejetée.");
+    }
+
+    using var missingAttachmentStream = new MemoryStream();
+    using (var archive = new ZipArchive(missingAttachmentStream, ZipArchiveMode.Create, true))
+        AddPayload(archive, workspaceId, values: [new { valueJson = "{\"filePath\":\"attachments/missing.pdf\"}" }]);
+    missingAttachmentStream.Position = 0;
+    using (var archive = new ZipArchive(missingAttachmentStream, ZipArchiveMode.Read, true))
+    {
+        var failure = await CaptureExceptionAsync(() =>
+        {
+            BackupArchiveValidator.Validate(archive, workspaceId);
+            return Task.CompletedTask;
+        });
+        Assert(failure is InvalidDataException, "Une pièce jointe référencée mais absente doit être rejetée.");
+    }
+
+    using var traversalStream = new MemoryStream();
+    using (var archive = new ZipArchive(traversalStream, ZipArchiveMode.Create, true))
+        AddPayload(archive, workspaceId, values: [new { valueJson = "{\"filePath\":\"attachments/../escape.pdf\"}" }]);
+    traversalStream.Position = 0;
+    using (var archive = new ZipArchive(traversalStream, ZipArchiveMode.Read, true))
+    {
+        var failure = await CaptureExceptionAsync(() =>
+        {
+            BackupArchiveValidator.Validate(archive, workspaceId);
+            return Task.CompletedTask;
+        });
+        Assert(failure is InvalidDataException, "Un chemin de pièce jointe avec traversal doit être rejeté.");
+    }
+
+    using var mismatchedStream = new MemoryStream();
+    using (var archive = new ZipArchive(mismatchedStream, ZipArchiveMode.Create, true))
+        AddPayload(archive, workspaceId, mismatchedManifest: true);
+    mismatchedStream.Position = 0;
+    using (var archive = new ZipArchive(mismatchedStream, ZipArchiveMode.Read, true))
+    {
+        var failure = await CaptureExceptionAsync(() =>
+        {
+            BackupArchiveValidator.Validate(archive, workspaceId);
+            return Task.CompletedTask;
+        });
+        Assert(failure is InvalidDataException, "Une archive d’un autre workspace doit être rejetée.");
+    }
+}
+
+static void WriteArchiveJson<T>(ZipArchive archive, string name, T value)
+{
+    var entry = archive.CreateEntry(name);
+    using var stream = entry.Open();
+    JsonSerializer.Serialize(stream, value, new JsonSerializerOptions(JsonSerializerDefaults.Web));
 }
 
 static void InsertBackupWorkspaceData(SQLite.SQLiteConnection connection, Guid workspaceId, string name)
