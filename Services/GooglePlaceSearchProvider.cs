@@ -10,19 +10,25 @@ public sealed class GooglePlaceSearchProvider : IPlaceSearchProvider
     private readonly string _apiKey;
 
     public GooglePlaceSearchProvider(HttpClient httpClient)
+        : this(httpClient, GoogleApiConfiguration.ApiKey)
     {
-        _httpClient = httpClient;
-        _apiKey = GoogleApiConfiguration.ApiKey;
+    }
+
+    public GooglePlaceSearchProvider(HttpClient httpClient, string apiKey)
+    {
+        _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
+        _apiKey = apiKey ?? string.Empty;
     }
 
     public async Task<IReadOnlyList<PlaceSuggestion>> SearchAsync(
         string query,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(query) || string.IsNullOrWhiteSpace(_apiKey))
+        if (string.IsNullOrWhiteSpace(query))
         {
             return [];
         }
+        EnsureApiKeyConfigured();
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "https://places.googleapis.com/v1/places:autocomplete")
         {
@@ -32,10 +38,7 @@ public sealed class GooglePlaceSearchProvider : IPlaceSearchProvider
         request.Headers.Add("X-Goog-FieldMask", "suggestions.placePrediction.placeId,suggestions.placePrediction.text.text");
 
         using var response = await _httpClient.SendAsync(request, cancellationToken);
-        if (!response.IsSuccessStatusCode)
-        {
-            return [];
-        }
+        EnsureSuccess(response, "Places autocomplete");
 
         using var document = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(cancellationToken));
         if (!document.RootElement.TryGetProperty("suggestions", out var suggestions))
@@ -59,20 +62,18 @@ public sealed class GooglePlaceSearchProvider : IPlaceSearchProvider
         string placeId,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(placeId) || string.IsNullOrWhiteSpace(_apiKey))
+        if (string.IsNullOrWhiteSpace(placeId))
         {
             return null;
         }
+        EnsureApiKeyConfigured();
 
         using var request = new HttpRequestMessage(HttpMethod.Get, $"https://places.googleapis.com/v1/places/{Uri.EscapeDataString(placeId)}");
         request.Headers.Add("X-Goog-Api-Key", _apiKey);
         request.Headers.Add("X-Goog-FieldMask", "id,formattedAddress,location");
 
         using var response = await _httpClient.SendAsync(request, cancellationToken);
-        if (!response.IsSuccessStatusCode)
-        {
-            return null;
-        }
+        EnsureSuccess(response, "Place details");
 
         using var document = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(cancellationToken));
         var root = document.RootElement;
@@ -95,23 +96,44 @@ public sealed class GooglePlaceSearchProvider : IPlaceSearchProvider
         double longitude,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(_apiKey))
-        {
-            return null;
-        }
+        EnsureApiKeyConfigured();
 
         var url = $"https://maps.googleapis.com/maps/api/geocode/json?latlng={latitude.ToString(System.Globalization.CultureInfo.InvariantCulture)},{longitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}&key={Uri.EscapeDataString(_apiKey)}";
         using var response = await _httpClient.GetAsync(url, cancellationToken);
-        if (!response.IsSuccessStatusCode)
+        EnsureSuccess(response, "Reverse geocoding");
+
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(cancellationToken));
+        var root = document.RootElement;
+        var status = root.TryGetProperty("status", out var statusElement) ? statusElement.GetString() : null;
+        if (string.Equals(status, "ZERO_RESULTS", StringComparison.Ordinal))
         {
             return null;
         }
+        if (!string.Equals(status, "OK", StringComparison.Ordinal))
+        {
+            throw new GooglePlacesApiException("Reverse geocoding", response.StatusCode, status);
+        }
 
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(cancellationToken));
-        return document.RootElement.TryGetProperty("results", out var results) && results.GetArrayLength() > 0 &&
+        return root.TryGetProperty("results", out var results) && results.GetArrayLength() > 0 &&
                results[0].TryGetProperty("formatted_address", out var address)
             ? NormalizeAddress(address.GetString())
             : null;
+    }
+
+    private void EnsureApiKeyConfigured()
+    {
+        if (string.IsNullOrWhiteSpace(_apiKey))
+        {
+            throw new InvalidOperationException("La clé Google Maps n'est pas configurée pour cette installation.");
+        }
+    }
+
+    private static void EnsureSuccess(HttpResponseMessage response, string operation)
+    {
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new GooglePlacesApiException(operation, response.StatusCode);
+        }
     }
 
     private static string NormalizeAddress(string? address)
