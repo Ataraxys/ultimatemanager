@@ -221,12 +221,12 @@ La grille est figée pour les prochains rapports. Un point n'est acquis que lors
 ### Baseline vérifiée
 
 - Architecture : A1 = 6/6 ; A2 = 3/6 (plusieurs cas d’usage/ports existent et sont utilisés, extraction encore partielle) ; A3, A4, A5 = 0. **9/30**.
-- Qualité/tests : Q1 = 5/5 ; Q2 = 3/5 (déplacement et Undo/Redo sont couverts, mais les duplications de structure ne disposent pas encore d’une couverture exhaustive) ; Q3, Q4, Q5 = 0 tant que le nouveau contrôle d’archive n'a pas passé la CI et que les tests séparés/runtime n'existent pas. **8/25**.
+- Qualité/tests : Q1 = 5/5 ; Q2 = 3/5 (déplacement et Undo/Redo sont couverts, mais les duplications de structure ne disposent pas encore d’une couverture exhaustive) ; Q3 = 5/5 (contrôle ZIP et références de pièces jointes validés par le run #2234) ; Q4 et Q5 = 0 (tests métier séparés et tests runtime Android absents). **13/25**.
 - Navigation/DI : N1 = 4/4 sur les garde-fous statiques documentés ; N2 et N3 = 0 faute de preuve d'activation runtime. **4/10**.
 - Sécurité/configuration/Play Store : S1 à S7 = 0. **0/25**.
 - Documentation/maintenabilité : D1 = 3/3 ; D2 = 1/2 (workflow CI présent, procédure locale reproductible incomplète) ; D3 et D4 = 0. **4/10**.
 
-**Score global de référence : 25/100**, calculé par somme des points acquis sur 100, et non par moyenne d'impressions. Ce score ne signifie pas « prêt à publier ». Il sera modifié uniquement lorsqu'une preuve nouvelle satisfait un critère, ou lorsqu'un changement explicite de périmètre justifie une version suivante de la grille.
+**Score global de référence : 30/100**, calculé par somme des points acquis sur 100, et non par moyenne d'impressions. Ce score ne signifie pas « prêt à publier ». Il sera modifié uniquement lorsqu'une preuve nouvelle satisfait un critère, ou lorsqu'un changement explicite de périmètre justifie une version suivante de la grille.
 
 ### Journal d'implémentation — 22 décembre 2026, lot sauvegarde
 
@@ -235,3 +235,13 @@ La grille est figée pour les prochains rapports. Un point n'est acquis que lors
 - Tests ciblés ajoutés pour archive valide, section absente, Workspace incohérent, pièce jointe absente et chemin de pièce jointe avec traversal.
 - Cette validation ne réalise pas la restauration et ne prouve pas la sûreté d'une archive importée arbitraire.
 - Le run #2234 sur le commit qui introduit le validateur a confirmé le harness et le build Android Release. Aucun APK/AAB n'a été généré.
+
+
+### Extraction du mapping de l'éditeur de contacts — 22 décembre 2026
+
+- Le mapping des champs principaux de l'éditeur vers le modèle persistant `Client` a été extrait de `ClientEditViewModel` vers `ClientEditClientMapper`.
+- Le ViewModel conserve la collecte de l'état UI et délègue désormais la normalisation et la construction du modèle persistant à un composant indépendant.
+- Les règles existantes sont conservées : identité et champs texte nettoyés, e-mail vide converti en null, tags normalisés et dédupliqués via `ClientTagInputOperations`, coordonnées et horodatages conservés.
+- Le scénario 105 vérifie les valeurs normalisées et la conservation des données.
+- Commit `72a69e321c3ff9902302e9c2fc6af8956b4d0de2` poussé sur `feature/pre-playstore-hardening`. La CI n'a pas encore publié de run correspondant au moment de ce relevé ; aucune validation de compilation n'est revendiquée pour ce lot.
+- Cette extraction améliore la séparation des responsabilités, mais ne suffit pas à valider A3 : le ViewModel reste volumineux et conserve la coordination de l'autosave, des templates et des opérations de structure.
