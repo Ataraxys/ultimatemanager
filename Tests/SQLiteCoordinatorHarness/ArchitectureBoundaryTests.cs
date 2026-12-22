@@ -650,11 +650,11 @@ internal static class ArchitectureBoundaryTests
 
     private static void AssertDynamicFieldOptionsCopyOperations()
     {
-        if (!DynamicFieldOptionsCopyOperations.TryCreateCopyText("[\\"Entreprise\\", \\"Personnel\\"]", out var copied) ||
+        if (!DynamicFieldOptionsCopyOperations.TryCreateCopyText("""["Entreprise", "Personnel"]""", out var copied) ||
             copied != "Entreprise; Personnel")
             throw new InvalidOperationException("Les options Dropdown valides doivent être converties en texte indépendant pour la copie.");
 
-        foreach (var invalid in new string?[] { null, "", "  ", "null", "[]", "[\\"Unique\\"]", "{invalid}" })
+        foreach (var invalid in new string?[] { null, "", "  ", "null", "[]", """["Unique"]""", "{invalid}" })
         {
             if (DynamicFieldOptionsCopyOperations.TryCreateCopyText(invalid, out var ignored) || ignored.Length != 0)
                 throw new InvalidOperationException("Une liste Dropdown absente, invalide ou contenant moins de deux options ne doit pas remplacer les options de destination.");
