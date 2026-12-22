@@ -10,6 +10,8 @@ namespace UltimateManager.Infrastructure.Persistence;
 public sealed class SQLiteDatabaseCoordinator : ISqliteDatabase, IAsyncDisposable
 {
     private readonly SQLiteAsyncConnection _connection;
+    private readonly Func<Func<Task>, Task> _closeConnection;
+    private readonly Action<Action> _releaseLock;
     private readonly SemaphoreSlim _databaseLock = new(1, 1);
     private readonly AsyncLocal<LockContext?> _lockContext = new();
     private readonly Lazy<Task> _initialization;
@@ -18,6 +20,14 @@ public sealed class SQLiteDatabaseCoordinator : ISqliteDatabase, IAsyncDisposabl
     private bool _disposed;
 
     public SQLiteDatabaseCoordinator(string databasePath)
+        : this(databasePath, null, null)
+    {
+    }
+
+    internal SQLiteDatabaseCoordinator(
+        string databasePath,
+        Func<Func<Task>, Task>? closeConnection,
+        Action<Action>? releaseLock)
     {
         if (string.IsNullOrWhiteSpace(databasePath))
             throw new ArgumentException("Le chemin de la base SQLite est requis.", nameof(databasePath));
@@ -28,6 +38,8 @@ public sealed class SQLiteDatabaseCoordinator : ISqliteDatabase, IAsyncDisposabl
         Directory.CreateDirectory(parentDirectory);
 
         _connection = new SQLiteAsyncConnection(DatabasePath);
+        _closeConnection = closeConnection ?? (close => close());
+        _releaseLock = releaseLock ?? (release => release());
         _initialization = new Lazy<Task>(InitializeCoreAsync, LazyThreadSafetyMode.ExecutionAndPublication);
         _disposal = new Lazy<Task>(DisposeCoreAsync, LazyThreadSafetyMode.ExecutionAndPublication);
     }
@@ -92,7 +104,7 @@ public sealed class SQLiteDatabaseCoordinator : ISqliteDatabase, IAsyncDisposabl
             async () =>
             {
                 lock (_stateGate) _disposed = true;
-                await _connection.CloseAsync();
+                await _closeConnection(() => _connection.CloseAsync());
             },
             CancellationToken.None,
             allowDisposed: true);
@@ -194,7 +206,7 @@ public sealed class SQLiteDatabaseCoordinator : ISqliteDatabase, IAsyncDisposabl
         }
         catch
         {
-            _databaseLock.Release();
+            ReleaseDatabaseLock();
             throw;
         }
     }
@@ -203,7 +215,7 @@ public sealed class SQLiteDatabaseCoordinator : ISqliteDatabase, IAsyncDisposabl
     {
         if (_lockContext.Value?.IsActive == true)
         {
-            _databaseLock.Release();
+            ReleaseDatabaseLock();
             throw new InvalidOperationException("Une acquisition imbriquée du verrou SQLite est interdite.");
         }
         _lockContext.Value = new LockContext();
@@ -217,8 +229,10 @@ public sealed class SQLiteDatabaseCoordinator : ISqliteDatabase, IAsyncDisposabl
 
         context.Deactivate();
         _lockContext.Value = null;
-        _databaseLock.Release();
+        ReleaseDatabaseLock();
     }
+
+    private void ReleaseDatabaseLock() => _releaseLock(() => _databaseLock.Release());
 
     private void ThrowIfDisposed()
     {

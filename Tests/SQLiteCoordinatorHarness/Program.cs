@@ -1322,14 +1322,57 @@ static async Task TestParentDirectoryCreationAsync()
     }
 }
 
-static Task TestCloseFailureInjectionAsync()
+static async Task TestCloseFailureInjectionAsync()
 {
-    throw new NotSupportedException("CloseAsync n'est pas injectable sans seam de test.");
+    var root = CreateTemporaryDirectory();
+    var closeWasAttempted = false;
+    var coordinator = new SQLiteDatabaseCoordinator(
+        Path.Combine(root, "close-failure.db3"),
+        async close =>
+        {
+            await close();
+            closeWasAttempted = true;
+            throw new IOException("Injected close failure.");
+        },
+        release => release());
+    try
+    {
+        await coordinator.InitializeAsync();
+        await AssertThrowsAsync<IOException>(() => coordinator.DisposeAsync().AsTask());
+        Assert(closeWasAttempted, "Le seam doit appeler la fermeture réelle avant de simuler son échec.");
+    }
+    finally
+    {
+        try { await coordinator.DisposeAsync(); } catch { }
+        DeleteTemporaryDirectory(root);
+    }
 }
 
-static Task TestReleaseFailureInjectionAsync()
+static async Task TestReleaseFailureInjectionAsync()
 {
-    throw new NotSupportedException("La libération interne n'est pas injectable sans réflexion ou seam dédié.");
+    var root = CreateTemporaryDirectory();
+    var releaseCount = 0;
+    var coordinator = new SQLiteDatabaseCoordinator(
+        Path.Combine(root, "release-failure.db3"),
+        close => close(),
+        release =>
+        {
+            if (Interlocked.Increment(ref releaseCount) == 2)
+                throw new InvalidOperationException("Injected lock release failure.");
+
+            release();
+        });
+    try
+    {
+        await coordinator.InitializeAsync();
+        await AssertThrowsAsync<InvalidOperationException>(() => coordinator.DisposeAsync().AsTask());
+        Assert(releaseCount == 2, "Le seam doit laisser passer la libération d'initialisation puis simuler celle du Dispose.");
+    }
+    finally
+    {
+        try { await coordinator.DisposeAsync(); } catch { }
+        DeleteTemporaryDirectory(root);
+    }
 }
 
 static async Task TestClientTableInitializationAsync()
