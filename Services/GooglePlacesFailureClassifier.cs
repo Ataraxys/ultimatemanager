@@ -53,6 +53,16 @@ public static class GooglePlacesFailureClassifier
                 return GooglePlacesFailureKind.NetworkUnavailable;
             }
 
+            if (httpException.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)
+            {
+                return GooglePlacesFailureKind.AccessDenied;
+            }
+
+            if (httpException.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                return GooglePlacesFailureKind.QuotaExceeded;
+            }
+
             if ((int)httpException.StatusCode.Value >= 500)
             {
                 return GooglePlacesFailureKind.ServiceUnavailable;
