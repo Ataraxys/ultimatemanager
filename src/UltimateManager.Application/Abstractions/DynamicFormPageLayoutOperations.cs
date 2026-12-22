@@ -67,18 +67,27 @@ public static class DynamicFormPageLayoutOperations
     public static DynamicFormTemplatePage CreateDuplicatedPage(
         DynamicFormTemplatePage source,
         Guid newPageId,
-        IReadOnlyList<DynamicFormTemplatePageItem> copiedItems)
+        IReadOnlyList<DynamicFormTemplatePageItem> copiedItems,
+        int displayOrder)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(copiedItems);
         if (newPageId == Guid.Empty || newPageId == source.Id)
             throw new ArgumentException("A duplicate page must have a distinct, non-empty ID.", nameof(newPageId));
 
+        if (displayOrder < 0)
+            throw new ArgumentOutOfRangeException(nameof(displayOrder));
+
         var items = copiedItems
             .OrderBy(item => item.DisplayOrder)
             .Select((item, index) => item with { DisplayOrder = index })
             .ToArray();
-        if (items.Any(item => !IsValidItem(item.Type, item.BlockId ?? item.FieldId ?? Guid.Empty)))
+        if (items.Any(item =>
+            SameType(item.Type, "Block")
+                ? !item.BlockId.HasValue || item.BlockId.Value == Guid.Empty || item.FieldId.HasValue
+                : SameType(item.Type, "Field")
+                    ? !item.FieldId.HasValue || item.FieldId.Value == Guid.Empty || item.BlockId.HasValue
+                    : true))
             throw new ArgumentException("Duplicated page items must reference valid block or field IDs.", nameof(copiedItems));
 
         var referencedIds = items.Select(item => SameType(item.Type, "Block") ? item.BlockId!.Value : item.FieldId!.Value);
@@ -88,7 +97,7 @@ public static class DynamicFormPageLayoutOperations
         return new DynamicFormTemplatePage(
             newPageId,
             $"{source.Title} (copie)",
-            source.DisplayOrder + 1,
+            displayOrder,
             items);
     }
 
