@@ -8,7 +8,7 @@ public sealed class DebouncedAsyncOperation
 {
     private readonly object _sync = new();
     private CancellationTokenSource? _current;
-    private Task? _currentExecution;
+    private readonly Dictionary<CancellationTokenSource, Task> _executions = [];
 
     public Task ScheduleAsync(
         Func<CancellationToken, Task> operation,
@@ -26,7 +26,7 @@ public sealed class DebouncedAsyncOperation
             previous = _current;
             _current = next;
             execution = ExecuteAsync(next, operation, delay);
-            _currentExecution = execution;
+            _executions.Add(next, execution);
         }
 
         CancelSafely(previous);
@@ -40,7 +40,6 @@ public sealed class DebouncedAsyncOperation
         {
             current = _current;
             _current = null;
-            _currentExecution = null;
         }
 
         CancelSafely(current);
@@ -52,26 +51,25 @@ public sealed class DebouncedAsyncOperation
     /// </summary>
     public async Task CancelAsync()
     {
-        CancellationTokenSource? current;
-        Task? execution;
+        KeyValuePair<CancellationTokenSource, Task>[] executions;
         lock (_sync)
         {
-            current = _current;
-            execution = _currentExecution;
             _current = null;
-            _currentExecution = null;
+            executions = _executions.ToArray();
         }
 
-        CancelSafely(current);
-        if (execution is not null)
+        foreach (var (source, _) in executions)
+            CancelSafely(source);
+
+        if (executions.Length > 0)
         {
             try
             {
-                await execution;
+                await Task.WhenAll(executions.Select(item => item.Value));
             }
             catch (OperationCanceledException)
             {
-                // A cancelled operation has completed; callers can now safely flush.
+                // Cancelled operations have completed; callers can now safely flush.
             }
         }
     }
@@ -119,10 +117,8 @@ public sealed class DebouncedAsyncOperation
             lock (_sync)
             {
                 if (ReferenceEquals(_current, source))
-                {
                     _current = null;
-                    _currentExecution = null;
-                }
+                _executions.Remove(source);
             }
 
             source.Dispose();
