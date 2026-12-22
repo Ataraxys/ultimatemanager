@@ -216,10 +216,9 @@ public sealed class ClientDynamicRecordViewModel(
     {
         ArgumentNullException.ThrowIfNull(pages);
         if (recordHistory && _isDraft && !_pages.SequenceEqual(pages)) PushStructureUndo();
-        _pages = pages.OrderBy(page => page.DisplayOrder).ToList();
-        SelectedPageId = _pages.Any(page => page.Id == selectedPageId)
-            ? selectedPageId
-            : _pages.FirstOrDefault()?.Id ?? Guid.Empty;
+        var pageState = DynamicFormPageSelectionOperations.Normalize(pages, selectedPageId);
+        _pages = pageState.Pages.ToList();
+        SelectedPageId = pageState.SelectedPageId;
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(SelectedPageId));
         OnPropertyChanged(nameof(DisplayBlocks));

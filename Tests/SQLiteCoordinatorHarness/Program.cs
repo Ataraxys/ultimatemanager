@@ -124,7 +124,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("109_DRAFT_TEMPLATE_MAPPING_PRESERVES_CAPTURED_STRUCTURE", TestDraftTemplateMappingPreservesCapturedStructure),
     ("110_STRUCTURE_RESTORE_MAPPING_DETACHES_DEFINITIONS_AND_PRESERVES_VALUES", TestStructureRestoreMappingDetachesDefinitionsAndPreservesValues),
     ("111_DRAFT_LAYOUT_INITIALIZATION_IS_DETERMINISTIC", TestDraftLayoutInitializationIsDeterministic),
-    ("112_PAGE_DISPLAY_RESOLUTION_IS_SCOPED_AND_DETERMINISTIC", TestPageDisplayResolutionIsScopedAndDeterministic)
+    ("112_PAGE_DISPLAY_RESOLUTION_IS_SCOPED_AND_DETERMINISTIC", TestPageDisplayResolutionIsScopedAndDeterministic),
+    ("113_PAGE_SELECTION_NORMALIZATION_IS_DETERMINISTIC", TestPageSelectionNormalizationIsDeterministic)
 };
 
 var failed = 0;
@@ -5806,4 +5807,34 @@ static class TestCoordinatorRegistry
 
         Coordinators.Clear();
     }
+}
+
+
+static Task TestPageSelectionNormalizationIsDeterministic()
+{
+    var firstId = Guid.NewGuid();
+    var secondId = Guid.NewGuid();
+    var pages = new[]
+    {
+        new DynamicFormTemplatePage(secondId, "Deuxième", 8, []),
+        new DynamicFormTemplatePage(firstId, "Première", 2, [])
+    };
+
+    var selected = DynamicFormPageSelectionOperations.Normalize(pages, secondId);
+    Assert(selected.Pages.Select(page => page.Id).SequenceEqual(new[] { firstId, secondId }),
+        "Les pages doivent être normalisées dans l'ordre d'affichage.");
+    Assert(selected.Pages.Select(page => page.DisplayOrder).SequenceEqual(new[] { 0, 1 }),
+        "Les positions des pages doivent être contiguës après normalisation.");
+    Assert(selected.SelectedPageId == secondId,
+        "Une page sélectionnée encore présente doit être conservée.");
+
+    var fallback = DynamicFormPageSelectionOperations.Normalize(pages, Guid.NewGuid());
+    Assert(fallback.SelectedPageId == firstId,
+        "Une sélection obsolète doit retomber sur la première page normalisée.");
+
+    var empty = DynamicFormPageSelectionOperations.Normalize([], Guid.NewGuid());
+    Assert(empty.Pages.Count == 0 && empty.SelectedPageId == Guid.Empty,
+        "Une liste vide doit produire une sélection vide.");
+
+    return Task.CompletedTask;
 }
