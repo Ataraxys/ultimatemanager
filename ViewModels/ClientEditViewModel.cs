@@ -978,22 +978,16 @@ public partial class ClientEditViewModel(
 
     public async Task MovePageItemToEndAsync(string itemType, Guid itemId, CancellationToken cancellationToken = default)
     {
-        if (itemId == Guid.Empty) return;
-        static bool Matches(DynamicFormTemplatePageItem item, string type, Guid id) =>
-            string.Equals(item.Type, type, StringComparison.OrdinalIgnoreCase) &&
-            (string.Equals(type, "Block", StringComparison.OrdinalIgnoreCase) ? item.BlockId == id : item.FieldId == id);
-        var pages = Pages.ToList();
-        var pageIndex = pages.FindIndex(page => page.Items.Any(item => Matches(item, itemType, itemId)));
-        if (pageIndex < 0) return;
-        var page = pages[pageIndex];
-        var items = page.Items.OrderBy(item => item.DisplayOrder).ToList();
-        var sourceIndex = items.FindIndex(item => Matches(item, itemType, itemId));
-        if (sourceIndex < 0 || sourceIndex == items.Count - 1) return;
-        var moving = items[sourceIndex];
-        items.RemoveAt(sourceIndex);
-        items.Add(moving);
-        pages[pageIndex] = page with { Items = items.Select((item, index) => item with { DisplayOrder = index }).ToArray() };
-        await SavePageLayoutAsync(pages, page.Id, cancellationToken);
+        var updatedPages = DynamicFormPageLayoutOperations.MoveItemToEnd(Pages, itemType, itemId);
+        if (updatedPages is null) return;
+
+        var affectedPageId = updatedPages
+            .First(page => page.Items.Any(item =>
+                string.Equals(item.Type, itemType, StringComparison.OrdinalIgnoreCase) &&
+                (string.Equals(itemType, "Block", StringComparison.OrdinalIgnoreCase)
+                    ? item.BlockId == itemId
+                    : item.FieldId == itemId))).Id;
+        await SavePageLayoutAsync(updatedPages, affectedPageId, cancellationToken);
     }
     public async Task MovePageItemToPageAsync(
         string itemType,
@@ -1013,22 +1007,10 @@ public partial class ClientEditViewModel(
         int offset,
         CancellationToken cancellationToken = default)
     {
-        var pages = Pages.ToList();
-        var pageIndex = pages.FindIndex(page => page.Items.Any(item => item.FieldId == field.Id));
-        if (pageIndex < 0) return;
-        var page = pages[pageIndex];
-        var items = page.Items.OrderBy(item => item.DisplayOrder).ToList();
-        var index = items.FindIndex(item => item.FieldId == field.Id);
-        var target = Math.Clamp(index + offset, 0, items.Count - 1);
-        if (index < 0 || target == index) return;
-        var item = items[index];
-        items.RemoveAt(index);
-        items.Insert(target, item);
-        pages[pageIndex] = page with
-        {
-            Items = items.Select((entry, order) => entry with { DisplayOrder = order }).ToArray()
-        };
-        await SavePageLayoutAsync(pages, SelectedPageId, cancellationToken);
+        var updatedPages = DynamicFormPageLayoutOperations.MoveStandaloneFieldByOffset(Pages, field.Id, offset);
+        if (updatedPages is null) return;
+
+        await SavePageLayoutAsync(updatedPages, SelectedPageId, cancellationToken);
     }
 
     public async Task MovePageToTargetAsync(

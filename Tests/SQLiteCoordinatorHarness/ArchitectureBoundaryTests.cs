@@ -226,6 +226,37 @@ internal static class ArchitectureBoundaryTests
             DynamicFormPageLayoutOperations.MoveItemWithinPage(movedPage, firstPageId, "Block", firstBlock, "Block", firstBlock) is not null)
             throw new InvalidOperationException("Les déplacements invalides ou sans effet doivent être ignorés.");
 
+        var movedToEnd = DynamicFormPageLayoutOperations.MoveItemToEnd(pages, "Block", firstBlock)
+            ?? throw new InvalidOperationException("Un élément non final doit pouvoir être déplacé à la fin de sa page.");
+        var movedToEndItems = movedToEnd[0].Items.OrderBy(item => item.DisplayOrder).ToArray();
+        if (movedToEndItems[^1].BlockId != firstBlock ||
+            !movedToEndItems.Select(item => item.DisplayOrder).SequenceEqual([0, 1, 2]) ||
+            movedToEnd[1].Items.Count != pages[1].Items.Count)
+            throw new InvalidOperationException("Le déplacement en fin de page doit normaliser l'ordre sans modifier les autres pages.");
+
+        if (DynamicFormPageLayoutOperations.MoveItemToEnd(pages, "Block", secondBlock) is not null ||
+            DynamicFormPageLayoutOperations.MoveItemToEnd(pages, "Field", Guid.NewGuid()) is not null ||
+            DynamicFormPageLayoutOperations.MoveItemToEnd(pages, "Unknown", firstBlock) is not null)
+            throw new InvalidOperationException("Un élément déjà final, absent ou de type invalide ne doit pas modifier la disposition.");
+
+        var movedStandalone = DynamicFormPageLayoutOperations.MoveStandaloneFieldByOffset(pages, standaloneField, 1)
+            ?? throw new InvalidOperationException("Un champ autonome doit pouvoir avancer d'une position.");
+        var movedStandaloneItems = movedStandalone[0].Items.OrderBy(item => item.DisplayOrder).ToArray();
+        if (movedStandaloneItems[0].BlockId != firstBlock ||
+            movedStandaloneItems[1].BlockId != secondBlock ||
+            movedStandaloneItems[2].FieldId != standaloneField ||
+            !movedStandaloneItems.Select(item => item.DisplayOrder).SequenceEqual([0, 1, 2]) ||
+            movedStandalone[1].Id != secondPageId)
+            throw new InvalidOperationException("Le déplacement d'un champ autonome doit conserver les blocs, les autres pages et normaliser l'ordre.");
+
+        var clampedStandalone = DynamicFormPageLayoutOperations.MoveStandaloneFieldByOffset(pages, standaloneField, 99)
+            ?? throw new InvalidOperationException("Un décalage positif important doit atteindre la dernière position.");
+        if (clampedStandalone[0].Items.OrderBy(item => item.DisplayOrder).Last().FieldId != standaloneField ||
+            DynamicFormPageLayoutOperations.MoveStandaloneFieldByOffset(clampedStandalone, standaloneField, 99) is not null ||
+            DynamicFormPageLayoutOperations.MoveStandaloneFieldByOffset(pages, Guid.NewGuid(), 1) is not null ||
+            DynamicFormPageLayoutOperations.MoveStandaloneFieldByOffset(pages, standaloneField, 0) is not null)
+            throw new InvalidOperationException("Les bornes, identifiants absents et décalages nuls doivent être gérés sans mutation superflue.");
+
         var placeAfter = DynamicFormPageLayoutOperations.MoveItemWithinPage(
             pages, firstPageId, "Block", firstBlock, "Block", secondBlock, placeAfter: true)
             ?? throw new InvalidOperationException("Le déplacement avec insertion après la cible doit produire une disposition.");

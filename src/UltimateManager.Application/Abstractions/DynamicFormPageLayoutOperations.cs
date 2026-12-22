@@ -97,6 +97,64 @@ public static class DynamicFormPageLayoutOperations
         return result;
     }
 
+    public static IReadOnlyList<DynamicFormTemplatePage>? MoveItemToEnd(
+        IReadOnlyList<DynamicFormTemplatePage> pages,
+        string itemType,
+        Guid itemId)
+    {
+        ArgumentNullException.ThrowIfNull(pages);
+        if (!IsValidItem(itemType, itemId)) return null;
+
+        var pageIndex = pages.ToList().FindIndex(page => page.Items.Any(item => Matches(item, itemType, itemId)));
+        if (pageIndex < 0) return null;
+
+        var page = pages[pageIndex];
+        var items = page.Items.OrderBy(item => item.DisplayOrder).ToList();
+        var sourceIndex = items.FindIndex(item => Matches(item, itemType, itemId));
+        if (sourceIndex < 0 || sourceIndex == items.Count - 1) return null;
+
+        var moving = items[sourceIndex];
+        items.RemoveAt(sourceIndex);
+        items.Add(moving);
+        var result = pages.ToList();
+        result[pageIndex] = page with
+        {
+            Items = items.Select((item, index) => item with { DisplayOrder = index }).ToArray()
+        };
+        return result;
+    }
+
+    public static IReadOnlyList<DynamicFormTemplatePage>? MoveStandaloneFieldByOffset(
+        IReadOnlyList<DynamicFormTemplatePage> pages,
+        Guid fieldId,
+        int offset)
+    {
+        ArgumentNullException.ThrowIfNull(pages);
+        if (fieldId == Guid.Empty || offset == 0) return null;
+
+        var pageIndex = pages.ToList().FindIndex(page =>
+            page.Items.Any(item => SameType(item.Type, "Field") && item.FieldId == fieldId));
+        if (pageIndex < 0) return null;
+
+        var page = pages[pageIndex];
+        var items = page.Items.OrderBy(item => item.DisplayOrder).ToList();
+        var sourceIndex = items.FindIndex(item => SameType(item.Type, "Field") && item.FieldId == fieldId);
+        if (sourceIndex < 0) return null;
+
+        var targetIndex = Math.Clamp(sourceIndex + offset, 0, items.Count - 1);
+        if (targetIndex == sourceIndex) return null;
+
+        var moving = items[sourceIndex];
+        items.RemoveAt(sourceIndex);
+        items.Insert(targetIndex, moving);
+        var result = pages.ToList();
+        result[pageIndex] = page with
+        {
+            Items = items.Select((item, index) => item with { DisplayOrder = index }).ToArray()
+        };
+        return result;
+    }
+
     public static IReadOnlyList<DynamicFormTemplatePage>? MoveItemToPage(
         IReadOnlyList<DynamicFormTemplatePage> pages,
         string itemType,
