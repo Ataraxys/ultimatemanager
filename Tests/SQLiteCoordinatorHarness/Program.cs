@@ -115,7 +115,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("100_GOOGLE_PLACES_HTTP_FAILURES_ARE_EXPLICIT", TestGooglePlacesHttpFailuresAreExplicitAsync),
     ("101_GOOGLE_GEOCODING_SERVICE_FAILURES_ARE_EXPLICIT", TestGoogleGeocodingServiceFailuresAreExplicitAsync),
     ("102_GOOGLE_PLACES_FAILURE_CLASSIFICATION", TestGooglePlacesFailureClassification),
-    ("103_COMPLETE_BACKUP_ARCHIVE_VALIDATION_REJECTS_INCOMPLETE_OR_MISMATCHED_ARCHIVES", TestCompleteBackupArchiveValidationAsync)
+    ("103_COMPLETE_BACKUP_ARCHIVE_VALIDATION_REJECTS_INCOMPLETE_OR_MISMATCHED_ARCHIVES", TestCompleteBackupArchiveValidationAsync),
+    ("104_CONTACT_BACKUP_MAPPING_PRESERVES_ALL_SNAPSHOT_FIELDS", TestContactBackupMappingPreservesAllSnapshotFields)
 };
 
 var failed = 0;
@@ -464,6 +465,36 @@ static Task TestSystemTemplateRejectsBlockReorderingAsync() => WithDynamicServic
         "Aucune mutation refusée ne doit modifier, supprimer ou réordonner les champs d'un template système.");
 });
  
+static Task TestContactBackupMappingPreservesAllSnapshotFields()
+{
+    var id = Guid.NewGuid();
+    var workspaceId = Guid.NewGuid();
+    var createdAt = new DateTime(2024, 3, 4, 5, 6, 7, DateTimeKind.Utc);
+    var updatedAt = new DateTime(2025, 8, 9, 10, 11, 12, DateTimeKind.Utc);
+    const string rawTagsJson = " [ \"legacy\" , \"legacy\" ] ";
+    var snapshot = new UltimateManager.Application.Abstractions.ContactBackupSnapshot(
+        id, workspaceId, "identity", "First", "Last", rawTagsJson, "+321234567",
+        "contact@example.test", "Rue Exemple 1", "1000", "Bruxelles", "Belgique",
+        50.8503, 4.3517, "memo", createdAt, updatedAt);
+
+    var client = ContactBackupClientMapper.Map(snapshot);
+
+    Assert(client.Id == id && client.WorkspaceId == workspaceId, "Les identifiants du snapshot doivent être conservés.");
+    Assert(client.Identity == "identity" && client.FirstName == "First" && client.LastName == "Last",
+        "L'identité du contact doit être conservée.");
+    Assert(client.TagsJson == rawTagsJson, "Le JSON brut des tags doit être copié sans normalisation.");
+    Assert(client.PhoneNumber == "+321234567" && client.Email == "contact@example.test",
+        "Les coordonnées téléphoniques et e-mail doivent être conservées.");
+    Assert(client.Address == "Rue Exemple 1" && client.PostalCode == "1000" &&
+           client.City == "Bruxelles" && client.Country == "Belgique",
+        "L'adresse du contact doit être conservée.");
+    Assert(client.Latitude == 50.8503 && client.Longitude == 4.3517 && client.Comment == "memo",
+        "Les coordonnées GPS et le commentaire doivent être conservés.");
+    Assert(client.CreatedAt == createdAt && client.UpdatedAt == updatedAt,
+        "Les horodatages du snapshot doivent être conservés exactement.");
+    return Task.CompletedTask;
+}
+
 static async Task TestContactBackupOrchestrationPreservesRawTagsAsync()
 {
     await WithCoordinatorAsync(async coordinator =>

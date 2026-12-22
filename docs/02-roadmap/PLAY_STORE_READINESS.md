@@ -233,5 +233,5 @@ La grille est figée pour les prochains rapports. Un point n'est acquis que lors
 - Ajout d'une validation d'intégrité de l'archive ZIP générée avant le remplacement atomique de la dernière sauvegarde valide : manifeste version 2, cohérence du Workspace, présence et parsing JSON des sections requises, noms d'entrées non traversants, références de pièces jointes présentes.
 - Les valeurs historiques non JSON restent tolérées si elles ne représentent pas un objet de pièce jointe. Les valeurs de type document continuent d'être validées pendant l'export.
 - Tests ciblés ajoutés pour archive valide, section absente, Workspace incohérent, pièce jointe absente et chemin de pièce jointe avec traversal.
-- Cette validation ne réalise pas la restauration et ne prouve pas la sûreté d'une archive importée arbitraire. Q3 reste à zéro tant que la CI du commit n'a pas confirmé les tests.
-- Run GitHub Actions #2232 sur le HEAD précédent : harness et build Android Release terminés avec succès. Aucun APK/AAB n'a été généré.
+- Cette validation ne réalise pas la restauration et ne prouve pas la sûreté d'une archive importée arbitraire.
+- Le run #2234 sur le commit qui introduit le validateur a confirmé le harness et le build Android Release. Aucun APK/AAB n'a été généré.

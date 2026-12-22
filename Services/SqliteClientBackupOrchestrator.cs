@@ -36,26 +36,7 @@ internal sealed class SqliteClientBackupOrchestrator : IClientBackupOrchestrator
         try
         {
             var snapshots = await _repository.GetWorkspaceContactsAsync(cancellationToken);
-            var clients = snapshots.Select(snapshot => new Client
-            {
-                Id = snapshot.Id,
-                WorkspaceId = snapshot.WorkspaceId,
-                Identity = snapshot.Identity,
-                FirstName = snapshot.FirstName,
-                LastName = snapshot.LastName,
-                TagsJson = snapshot.TagsJson,
-                PhoneNumber = snapshot.PhoneNumber,
-                Email = snapshot.Email,
-                Address = snapshot.Address,
-                PostalCode = snapshot.PostalCode,
-                City = snapshot.City,
-                Country = snapshot.Country,
-                Latitude = snapshot.Latitude,
-                Longitude = snapshot.Longitude,
-                Comment = snapshot.Comment,
-                CreatedAt = snapshot.CreatedAt,
-                UpdatedAt = snapshot.UpdatedAt
-            }).ToList();
+            var clients = snapshots.Select(ContactBackupClientMapper.Map).ToList();
 
             await _backupService.RegenerateAsync(clients, cancellationToken);
             if (_automaticBackupService is not null)
