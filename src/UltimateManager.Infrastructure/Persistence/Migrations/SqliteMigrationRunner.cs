@@ -14,9 +14,17 @@ public sealed class SqliteMigrationRunner
     {
         _database = database ?? throw new ArgumentNullException(nameof(database));
         ArgumentNullException.ThrowIfNull(migrations);
-        _migrations = migrations.OrderBy(item => item.Version).ToList();
-        if (_migrations.Any(item => item is null) ||
-            _migrations.Any(item => item.Version <= 0) ||
+        // Validate the materialized input before sorting: OrderBy evaluates its
+        // key selector eagerly, so sorting first would turn a null entry into an
+        // accidental NullReferenceException instead of the documented argument error.
+        var migrationList = migrations.ToList();
+        if (migrationList.Any(item => item is null))
+        {
+            throw new ArgumentException("Le catalogue de migrations ne peut pas contenir d'entrée nulle.", nameof(migrations));
+        }
+
+        _migrations = migrationList.OrderBy(item => item.Version).ToList();
+        if (_migrations.Any(item => item.Version <= 0) ||
             !_migrations.Select(item => item.Version).SequenceEqual(
                 Enumerable.Range(1, _migrations.Count)) ||
             _migrations.Any(item => string.IsNullOrWhiteSpace(item.Name)) ||
