@@ -6,7 +6,7 @@ namespace UltimateManager.Services;
 internal static class DynamicRecordDraftLayoutOperations
 {
     internal static IReadOnlyList<DynamicFormTemplatePage> CreateInitialPages(
-        IReadOnlyList<DynamicFormTemplatePage> pages,
+        IEnumerable<DynamicFormTemplatePage> pages,
         IEnumerable<Guid> blockIds,
         IEnumerable<Guid> standaloneFieldIds,
         Func<Guid>? createPageId = null)
