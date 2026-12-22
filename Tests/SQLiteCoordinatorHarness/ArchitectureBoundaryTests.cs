@@ -95,7 +95,7 @@ internal static class ArchitectureBoundaryTests
             [
                 new("Field", null, copiedFieldId, 1),
                 new("Block", copiedBlockId, null, 0)
-            ]);
+            ], displayOrder: 3);
 
         if (copy.Id != copyId || copy.Id == source.Id ||
             copy.Title != "Contacts (copie)" || copy.DisplayOrder != 3 ||
