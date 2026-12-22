@@ -59,6 +59,39 @@ public static class DynamicFormPageLayoutOperations
         return result;
     }
 
+
+    /// <summary>
+    /// Creates a new page from already-created definition references, preserving the
+    /// source page's order while ensuring the page identity and item identities are new.
+    /// </summary>
+    public static DynamicFormTemplatePage CreateDuplicatedPage(
+        DynamicFormTemplatePage source,
+        Guid newPageId,
+        IReadOnlyList<DynamicFormTemplatePageItem> copiedItems)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(copiedItems);
+        if (newPageId == Guid.Empty || newPageId == source.Id)
+            throw new ArgumentException("A duplicate page must have a distinct, non-empty ID.", nameof(newPageId));
+
+        var items = copiedItems
+            .OrderBy(item => item.DisplayOrder)
+            .Select((item, index) => item with { DisplayOrder = index })
+            .ToArray();
+        if (items.Any(item => !IsValidItem(item.Type, item.BlockId ?? item.FieldId ?? Guid.Empty)))
+            throw new ArgumentException("Duplicated page items must reference valid block or field IDs.", nameof(copiedItems));
+
+        var referencedIds = items.Select(item => SameType(item.Type, "Block") ? item.BlockId!.Value : item.FieldId!.Value);
+        if (referencedIds.Distinct().Count() != items.Length)
+            throw new ArgumentException("Duplicated page items must reference unique definitions.", nameof(copiedItems));
+
+        return new DynamicFormTemplatePage(
+            newPageId,
+            $"{source.Title} (copie)",
+            source.DisplayOrder + 1,
+            items);
+    }
+
     public static IReadOnlyList<DynamicFormTemplatePage>? MoveItemWithinPage(
         IReadOnlyList<DynamicFormTemplatePage> pages,
         Guid pageId,
