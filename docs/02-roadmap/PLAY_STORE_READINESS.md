@@ -326,3 +326,10 @@ La grille est figée pour les prochains rapports. Un point n'est acquis que lors
 - La garde de release Android exige maintenant API 36 minimum, un code de version valide et une clé Google Maps fournie par configuration protégée. Le workflow contrôle aussi le Target SDK résolu avant compilation.
 - Un scénario supplémentaire couvre les pièces jointes orphelines ; les tests de classification couvrent les nouveaux statuts Google.
 - Ces garde-fous ne remplacent ni le choix du package ID permanent, ni la configuration des secrets et du keystore, ni la validation de la clé Google avec restrictions de certificat/package. Aucun essai de publication ni test sur appareil n'est revendiqué.
+
+### Séparation des modèles de présentation des formulaires dynamiques
+
+- Les classes observables `DynamicRecordBlockItem` et `DynamicRecordFieldItem` ont été sorties du fichier du ViewModel dans `ViewModels/DynamicRecordItems.cs`.
+- Elles restent dans le même namespace et conservent leurs contrats publics et notifications observables ; aucune modification de comportement ni de format de données n'est recherchée dans ce déplacement.
+- Le harness référence explicitement le nouveau fichier afin que le build de test compile exactement les classes utilisées par l'application.
+- Cette extraction réduit la responsabilité et la taille du fichier `ClientDynamicRecordViewModel` ; elle constitue une étape de découpage, pas la validation complète du critère A4.
