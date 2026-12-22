@@ -638,6 +638,30 @@ static async Task TestSqliteMigrationsAreVersionedIdempotentAndAtomicAsync()
         Assert(schemaHistoryExists == 0 && probeExists == 0,
             "Une migration échouée doit annuler aussi bien le schéma que son historique.");
     });
+
+    await AssertThrowsAsync<ArgumentException>(() => Task.Run(() =>
+        _ = new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
+            new MigrationValidationDatabaseStub(),
+            [
+                new HarnessSqliteMigration(1, "Migration one", _ => { }),
+                new HarnessSqliteMigration(3, "Migration three", _ => { })
+            ])));
+
+    await AssertThrowsAsync<ArgumentException>(() => Task.Run(() =>
+        _ = new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
+            new MigrationValidationDatabaseStub(),
+            [
+                new HarnessSqliteMigration(1, "Duplicate name", _ => { }),
+                new HarnessSqliteMigration(2, "Duplicate name", _ => { })
+            ])));
+
+    await AssertThrowsAsync<ArgumentException>(() => Task.Run(() =>
+        _ = new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
+            new MigrationValidationDatabaseStub(),
+            [
+                new HarnessSqliteMigration(1, "Migration one", _ => { }),
+                new HarnessSqliteMigration(1, "Migration two", _ => { })
+            ])));
 }
 
 static async Task TestDynamicFormsMigrationAdoptsLegacySchemaAsync()
@@ -5872,6 +5896,19 @@ sealed class LegacyTemplateMigrationResult
     public int IsReusable { get; set; }
     public int IsSystem { get; set; }
     public string PageLayoutJson { get; set; } = string.Empty;
+}
+
+sealed class MigrationValidationDatabaseStub : ISqliteDatabase
+{
+    public Task InitializeAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task<T> ReadAsync<T>(Func<SQLiteAsyncConnection, Task<T>> operation, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+    public Task ExecuteWriteAsync(Func<SQLiteAsyncConnection, Task> operation, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+    public Task<T> ExecuteWriteAsync<T>(Func<SQLiteAsyncConnection, Task<T>> operation, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+    public Task ExecuteTransactionAsync(Action<SQLiteConnection> operation, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
 }
 
 sealed class HarnessSqliteMigration(

@@ -15,11 +15,16 @@ public sealed class SqliteMigrationRunner
         _database = database ?? throw new ArgumentNullException(nameof(database));
         ArgumentNullException.ThrowIfNull(migrations);
         _migrations = migrations.OrderBy(item => item.Version).ToList();
-        if (_migrations.Any(item => item.Version <= 0) ||
-            _migrations.Select(item => item.Version).Distinct().Count() != _migrations.Count ||
-            _migrations.Any(item => string.IsNullOrWhiteSpace(item.Name)))
+        if (_migrations.Any(item => item is null) ||
+            _migrations.Any(item => item.Version <= 0) ||
+            !_migrations.Select(item => item.Version).SequenceEqual(
+                Enumerable.Range(1, _migrations.Count)) ||
+            _migrations.Any(item => string.IsNullOrWhiteSpace(item.Name)) ||
+            _migrations.Select(item => item.Name).Distinct(StringComparer.Ordinal).Count() != _migrations.Count)
         {
-            throw new ArgumentException("Les migrations doivent avoir des versions positives, uniques et un nom.", nameof(migrations));
+            throw new ArgumentException(
+                "Les migrations doivent avoir des versions contiguës à partir de 1 et des noms non vides et uniques.",
+                nameof(migrations));
         }
 
         _initializationTask = new Lazy<Task>(ApplyMigrationsAsync, LazyThreadSafetyMode.ExecutionAndPublication);

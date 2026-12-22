@@ -27,8 +27,10 @@ Les colonnes dynamiques utilisent :
 ## Risques actuels
 
 - Initialisation SQLite répartie entre plusieurs services.
-- Migrations limitées à des `ALTER TABLE` ad hoc et exceptions ignorées.
-- Pas de version de schéma centralisée.
+- Les migrations de schéma sont centralisées dans `SqliteMigrationCatalog` et exécutées par `SqliteMigrationRunner`.
+- Chaque migration est journalisée dans `SchemaMigrations` dans la même transaction que ses changements de schéma ; un échec annule donc aussi le journal.
+- Les versions doivent être contiguës à partir de 1, uniques et associées à des noms stables et uniques. Les historiques incomplets, incompatibles ou issus d'une version future sont refusés.
+- Les tests couvrent l'idempotence, le rollback atomique et le rejet des catalogues invalides.
 - Pas de transaction pour les opérations multi-écritures.
 - Pas de contrainte d’unicité sur une valeur par record et champ.
 - `Client` n’est pas isolé par Workspace.
