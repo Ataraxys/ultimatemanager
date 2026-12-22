@@ -904,15 +904,10 @@ public partial class ClientEditViewModel(
         DynamicRecordFieldItem target,
         CancellationToken cancellationToken)
     {
-        if (source.IsDropdown && !string.IsNullOrWhiteSpace(source.Definition.OptionsJson))
+        if (source.IsDropdown &&
+            DynamicFieldOptionsCopyOperations.TryCreateCopyText(source.Definition.OptionsJson, out var optionsText))
         {
-            try
-            {
-                var options = System.Text.Json.JsonSerializer.Deserialize<List<string>>(source.Definition.OptionsJson) ?? [];
-                if (options.Count >= 2)
-                    await _dynamicRecordViewModel.UpdateFieldOptionsAsync(target, string.Join("; ", options), cancellationToken);
-            }
-            catch (System.Text.Json.JsonException) { }
+            await _dynamicRecordViewModel.UpdateFieldOptionsAsync(target, optionsText, cancellationToken);
         }
 
         if (source.FieldType != FieldType.Meetings)

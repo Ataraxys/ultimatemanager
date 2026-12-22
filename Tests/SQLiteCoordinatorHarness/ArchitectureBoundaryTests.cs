@@ -39,6 +39,7 @@ internal static class ArchitectureBoundaryTests
         AssertClientTagInputOperations();
         AssertClientEditStarterTemplateOperations();
         AssertDynamicRecordStructureSnapshotCaptureOperations();
+        AssertDynamicFieldOptionsCopyOperations();
 
         var viewModelFiles = EnumerateSourceFiles(Path.Combine(root, "ViewModels"));
         var viewModelViolations = FindSourceViolations(root, viewModelFiles,
@@ -645,6 +646,19 @@ internal static class ArchitectureBoundaryTests
             restoredAAgain.Blocks[0].Fields.Single(field => field.Id == firstFieldId).SerializedValue != """{"value":"A"}""" ||
             restoredAAgain.StandaloneFields.Single(field => field.Id == standaloneId).SerializedValue != "gps-A")
             throw new InvalidOperationException("Les restaurations alternées A/B doivent restituer chaque valeur, les champs absents et les verrous sans altérer les snapshots.");
+    }
+
+    private static void AssertDynamicFieldOptionsCopyOperations()
+    {
+        if (!DynamicFieldOptionsCopyOperations.TryCreateCopyText("[\\"Entreprise\\", \\"Personnel\\"]", out var copied) ||
+            copied != "Entreprise; Personnel")
+            throw new InvalidOperationException("Les options Dropdown valides doivent être converties en texte indépendant pour la copie.");
+
+        foreach (var invalid in new string?[] { null, "", "  ", "null", "[]", "[\\"Unique\\"]", "{invalid}" })
+        {
+            if (DynamicFieldOptionsCopyOperations.TryCreateCopyText(invalid, out var ignored) || ignored.Length != 0)
+                throw new InvalidOperationException("Une liste Dropdown absente, invalide ou contenant moins de deux options ne doit pas remplacer les options de destination.");
+        }
     }
 
     private static void AssertStructureSnapshotPageSelection()
