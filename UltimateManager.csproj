@@ -104,8 +104,8 @@
 			   Text="ApplicationVersion must be a positive, incrementable Android version code." />
 		<Error Condition="'$(ApplicationDisplayVersion)' == ''"
 			   Text="ApplicationDisplayVersion must be set before a Play Store release." />
-		<Error Condition="'$(GoogleMapsApiKey)' == ''"
-			   Text="GoogleMapsApiKey must be supplied through a protected release configuration." />
+		<Error Condition="'$(GoogleMapsApiKey)' == '' or '$(GoogleMapsApiKey)' == 'YOUR_API_KEY' or '$(GoogleMapsApiKey)' == 'your_google_maps_api_key' or '$(GoogleMapsApiKey)' == 'ci-test-key' or '$(GoogleMapsApiKey)' == 'REPLACE_ME'"
+			   Text="GoogleMapsApiKey must be a non-placeholder value supplied through a protected release configuration." />
 		<Error Condition="'$(AndroidKeyStore)' != 'true'"
 			   Text="A Play Store release must be signed with AndroidKeyStore=true." />
 		<Error Condition="'$(AndroidSigningKeyStore)' == '' or !Exists('$(AndroidSigningKeyStore)')"

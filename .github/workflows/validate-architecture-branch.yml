@@ -92,11 +92,24 @@ jobs:
       - name: Verify release gate rejects missing signing material
         shell: bash
         run: |
-          output=$(dotnet msbuild UltimateManager.csproj --property:TargetFramework=net10.0-android --property:PlayStoreRelease=true --property:ApplicationId=com.ataraxys.ultimatemanager --property:AndroidTargetSdkVersion=36 --property:GoogleMapsApiKey=ci-test-key --property:AndroidKeyStore=true --target:ValidatePlayStoreReleaseConfiguration 2>&1) && {
+          output=$(dotnet msbuild UltimateManager.csproj --property:TargetFramework=net10.0-android --property:PlayStoreRelease=true --property:ApplicationId=com.ataraxys.ultimatemanager --property:AndroidTargetSdkVersion=36 --property:GoogleMapsApiKey=not-a-placeholder-key --property:AndroidKeyStore=true --target:ValidatePlayStoreReleaseConfiguration 2>&1) && {
             echo "::error::The Play Store release gate unexpectedly accepted missing signing material."
             exit 1
           }
           grep -q "AndroidSigningKeyStore must point to the release keystore" <<< "$output" || {
+            echo "$output"
+            echo "::error::The release gate failed for an unexpected reason."
+            exit 1
+          }
+
+      - name: Verify release gate rejects placeholder Google Maps key
+        shell: bash
+        run: |
+          output=$(dotnet msbuild UltimateManager.csproj --property:TargetFramework=net10.0-android --property:PlayStoreRelease=true --property:ApplicationId=com.ataraxys.ultimatemanager --property:AndroidTargetSdkVersion=36 --property:GoogleMapsApiKey=YOUR_API_KEY --property:AndroidKeyStore=true --property:AndroidSigningKeyStore=/tmp/ci-test.keystore --property:AndroidSigningKeyAlias=ci-test --property:AndroidSigningKeyPass=ci-test --property:AndroidSigningStorePass=ci-test --target:ValidatePlayStoreReleaseConfiguration 2>&1) && {
+            echo "::error::The Play Store release gate unexpectedly accepted a placeholder Google Maps key."
+            exit 1
+          }
+          grep -q "GoogleMapsApiKey must be a non-placeholder value" <<< "$output" || {
             echo "$output"
             echo "::error::The release gate failed for an unexpected reason."
             exit 1
