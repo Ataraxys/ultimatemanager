@@ -159,21 +159,17 @@ public partial class LocationPickerPage : ContentPage
 
     private void ShowProviderError(Exception exception, string fallbackMessage)
     {
-        SearchErrorLabel.Text = exception switch
+        SearchErrorLabel.Text = GooglePlacesFailureClassifier.Classify(exception) switch
         {
-            InvalidOperationException =>
+            GooglePlacesFailureKind.Configuration =>
                 "La recherche d’adresse n’est pas configurée. Vérifiez la configuration Google Maps de cette installation.",
-            GooglePlacesApiException apiException when apiException.ServiceStatus is "REQUEST_DENIED" or "PERMISSION_DENIED" =>
+            GooglePlacesFailureKind.AccessDenied =>
                 "Google refuse la requête. Vérifiez les API activées et les restrictions de la clé Google Maps.",
-            GooglePlacesApiException apiException when apiException.ServiceStatus is "OVER_QUERY_LIMIT" or "OVER_DAILY_LIMIT" =>
+            GooglePlacesFailureKind.QuotaExceeded =>
                 "Le quota Google Maps est atteint. Réessayez plus tard.",
-            GooglePlacesApiException apiException when apiException.StatusCode == System.Net.HttpStatusCode.Forbidden =>
-                "Accès Google Maps refusé. Vérifiez les restrictions de la clé et les API autorisées.",
-            GooglePlacesApiException apiException when apiException.StatusCode == System.Net.HttpStatusCode.TooManyRequests =>
-                "Le quota Google Maps est temporairement atteint.",
-            HttpRequestException httpException when httpException.StatusCode is null =>
+            GooglePlacesFailureKind.NetworkUnavailable =>
                 "Connexion impossible au service d’adresses. Vérifiez votre connexion internet.",
-            HttpRequestException httpException when httpException.StatusCode is { } statusCode && (int)statusCode >= 500 =>
+            GooglePlacesFailureKind.ServiceUnavailable =>
                 "Le service d’adresses est momentanément indisponible.",
             _ => fallbackMessage
         };

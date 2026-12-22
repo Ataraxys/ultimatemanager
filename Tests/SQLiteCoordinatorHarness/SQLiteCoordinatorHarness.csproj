@@ -50,6 +50,7 @@
 	<Compile Include="..\..\Services\IPlaceSearchProvider.cs" Link="Production\IPlaceSearchProvider.cs" />
 	<Compile Include="..\..\Services\PlaceSuggestion.cs" Link="Production\PlaceSuggestion.cs" />
 	<Compile Include="..\..\Services\GooglePlacesApiException.cs" Link="Production\GooglePlacesApiException.cs" />
+	<Compile Include="..\..\Services\GooglePlacesFailureClassifier.cs" Link="Production\GooglePlacesFailureClassifier.cs" />
 	<Compile Include="..\..\Services\GoogleApiConfiguration.cs" Link="Production\GoogleApiConfiguration.cs" />
 	<Compile Include="..\..\Services\GooglePlaceSearchProvider.cs" Link="Production\GooglePlaceSearchProvider.cs" />
 	<Compile Include="..\..\Services\LocationResult.cs" Link="Production\LocationResult.cs" />

@@ -1,0 +1,64 @@
+using System.Net;
+
+namespace UltimateManager.Services;
+
+public enum GooglePlacesFailureKind
+{
+    Configuration,
+    AccessDenied,
+    QuotaExceeded,
+    NetworkUnavailable,
+    ServiceUnavailable,
+    Unknown
+}
+
+public static class GooglePlacesFailureClassifier
+{
+    public static GooglePlacesFailureKind Classify(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        if (exception is InvalidOperationException)
+        {
+            return GooglePlacesFailureKind.Configuration;
+        }
+
+        if (exception is GooglePlacesApiException googleException)
+        {
+            if (googleException.ServiceStatus is "REQUEST_DENIED" or "PERMISSION_DENIED")
+            {
+                return GooglePlacesFailureKind.AccessDenied;
+            }
+
+            if (googleException.ServiceStatus is "OVER_QUERY_LIMIT" or "OVER_DAILY_LIMIT")
+            {
+                return GooglePlacesFailureKind.QuotaExceeded;
+            }
+
+            if (googleException.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)
+            {
+                return GooglePlacesFailureKind.AccessDenied;
+            }
+
+            if (googleException.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                return GooglePlacesFailureKind.QuotaExceeded;
+            }
+        }
+
+        if (exception is HttpRequestException httpException)
+        {
+            if (httpException.StatusCode is null)
+            {
+                return GooglePlacesFailureKind.NetworkUnavailable;
+            }
+
+            if ((int)httpException.StatusCode.Value >= 500)
+            {
+                return GooglePlacesFailureKind.ServiceUnavailable;
+            }
+        }
+
+        return GooglePlacesFailureKind.Unknown;
+    }
+}
