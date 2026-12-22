@@ -121,6 +121,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("106_DEBOUNCED_OPERATION_RUNS_ONLY_LATEST", TestDebouncedOperationRunsOnlyLatestAsync),
     ("107_DEBOUNCED_OPERATION_CANCEL_AWAITS_IN_FLIGHT_OPERATION", TestDebouncedOperationCancelAwaitsInFlightOperationAsync),
     ("108_BLOCK_TEMPLATE_DRAFT_CLONE_REGENERATES_IDENTITIES_AND_PRESERVES_ORDER", TestBlockTemplateDraftCloneRegeneratesIdentitiesAndPreservesOrder)
+    ,("109_DRAFT_TEMPLATE_MAPPING_PRESERVES_CAPTURED_STRUCTURE", TestDraftTemplateMappingPreservesCapturedStructure)
 };
 
 var failed = 0;
@@ -5322,6 +5323,47 @@ static Task TestBlockTemplateDraftCloneRegeneratesIdentitiesAndPreservesOrder()
     Assert(source.Fields.Select(field => field.Id).SequenceEqual([secondFieldId, firstFieldId]) &&
            source.Fields[0].DisplayOrder == 20,
         "La source réutilisable ne doit pas être modifiée par la copie.");
+
+    return Task.CompletedTask;
+}
+
+static Task TestDraftTemplateMappingPreservesCapturedStructure()
+{
+    var templateId = Guid.NewGuid();
+    var pageId = Guid.NewGuid();
+    var blockId = Guid.NewGuid();
+    var fieldId = Guid.NewGuid();
+    var standaloneId = Guid.NewGuid();
+    var plan = new DynamicRecordSnapshotCapturePlan(
+        [
+            new DynamicRecordSnapshotCaptureBlock(blockId, "Coordonnées", 2,
+                [new DynamicRecordSnapshotCaptureField(fieldId, blockId, "Téléphone", nameof(FieldType.Phone), 1, "{\\"kind\\":\\"mobile\\"}")])
+        ],
+        [
+            new DynamicRecordSnapshotCaptureField(standaloneId, Guid.Empty, "Note", nameof(FieldType.Comment), 0, "[]")
+        ]);
+    var pages = new List<DynamicFormTemplatePage>
+    {
+        new() { Id = pageId, Name = "Principal", DisplayOrder = 0 }
+    };
+
+    var mapped = DynamicRecordDraftTemplateMapper.Create(templateId, "Brouillon", "Client", pages, plan);
+
+    Assert(mapped.Template.Id == templateId && mapped.Template.Name == "Brouillon" &&
+           mapped.Template.EntityType == "Client", "Les métadonnées du template doivent être conservées.");
+    Assert(mapped.Pages.Count == 1 && mapped.Pages[0].Id == pageId,
+        "Les pages du brouillon doivent être conservées.");
+    Assert(mapped.Blocks.Count == 1 && mapped.Blocks[0].Block.Id == blockId &&
+           mapped.Blocks[0].Block.Name == "Coordonnées" && mapped.Blocks[0].Block.DisplayOrder == 2,
+        "La définition et l'ordre du bloc doivent être conservés.");
+    Assert(mapped.Blocks[0].Fields.Single().Id == fieldId &&
+           mapped.Blocks[0].Fields.Single().FieldType == FieldType.Phone &&
+           mapped.Blocks[0].Fields.Single().OptionsJson == "{\\"kind\\":\\"mobile\\"}",
+        "Le mapping des champs de bloc doit conserver identité, type et options.");
+    Assert(mapped.StandaloneFields.Single().Id == standaloneId &&
+           mapped.StandaloneFields.Single().BlockDefinitionId == Guid.Empty &&
+           mapped.StandaloneFields.Single().FieldType == FieldType.Comment,
+        "Les champs autonomes doivent rester sans bloc et conserver leur type.");
 
     return Task.CompletedTask;
 }

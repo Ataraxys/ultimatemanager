@@ -577,38 +577,8 @@ public sealed class ClientDynamicRecordViewModel(
                 field.Id, Guid.Empty, field.Label, field.FieldType.ToString(),
                 index, field.Definition.OptionsJson)));
 
-        return new TemplateDefinition
-        {
-            Template = new EntityTemplate { Id = _templateId, Name = name, EntityType = entityType },
-            Pages = _pages.ToList(),
-            Blocks = plan.Blocks.Select(block => new BlockDefinitionModel
-            {
-                Block = new BlockDefinition
-                {
-                    Id = block.Id,
-                    Name = block.Name,
-                    DisplayOrder = block.DisplayOrder
-                },
-                Fields = block.Fields.Select(field => new FieldDefinition
-                {
-                    Id = field.Id,
-                    BlockDefinitionId = field.BlockDefinitionId,
-                    Label = field.Label,
-                    FieldType = Enum.Parse<FieldType>(field.FieldType, ignoreCase: false),
-                    DisplayOrder = field.DisplayOrder,
-                    OptionsJson = field.OptionsJson ?? string.Empty
-                }).ToList()
-            }).ToList(),
-            StandaloneFields = plan.StandaloneFields.Select(field => new FieldDefinition
-            {
-                Id = field.Id,
-                BlockDefinitionId = Guid.Empty,
-                Label = field.Label,
-                FieldType = Enum.Parse<FieldType>(field.FieldType, ignoreCase: false),
-                DisplayOrder = field.DisplayOrder,
-                OptionsJson = field.OptionsJson ?? string.Empty
-            }).ToList()
-        };
+        return DynamicRecordDraftTemplateMapper.Create(
+            _templateId, name, entityType, _pages, plan);
     }
 
     public IReadOnlyDictionary<Guid, string> CaptureDraftValues() => _isDraft

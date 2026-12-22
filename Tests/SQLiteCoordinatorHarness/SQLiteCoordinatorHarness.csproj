@@ -31,6 +31,7 @@
 	<Compile Include="..\..\Services\ClientEditClientMapper.cs" Link="Production\ClientEditClientMapper.cs" />
 	<Compile Include="..\..\Services\DebouncedAsyncOperation.cs" Link="Production\DebouncedAsyncOperation.cs" />
 	<Compile Include="..\..\Services\DynamicRecordBlockTemplateOperations.cs" Link="Production\DynamicRecordBlockTemplateOperations.cs" />
+	<Compile Include="..\..\Services\DynamicRecordDraftTemplateMapper.cs" Link="Production\DynamicRecordDraftTemplateMapper.cs" />
 	<Compile Include="..\..\Services\IClientDetailsPersistenceService.cs" Link="Production\IClientDetailsPersistenceService.cs" />
 	<Compile Include="..\..\Services\SqliteClientDetailsPersistenceService.cs" Link="Production\SqliteClientDetailsPersistenceService.cs" />
 	<Compile Include="..\..\Models\Client.cs" Link="Production\Client.cs" />
