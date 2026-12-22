@@ -3854,13 +3854,14 @@ static async Task TestCompleteBackupArchiveValidationAsync()
         var templateId = Guid.NewGuid();
         var recordId = Guid.NewGuid();
         var fieldId = Guid.NewGuid();
+        var clientId = Guid.NewGuid();
         WriteArchiveJson(archive, "manifest.json", new { formatVersion = 2, workspaceId = mismatchedManifest ? Guid.NewGuid() : workspaceId });
         WriteArchiveJson(archive, "workspace.json", new { id = workspaceId, defaultTemplateId = orphanDefaultTemplate ? Guid.NewGuid() : templateId });
         var meetingId = Guid.NewGuid();
         WriteArchiveJson(archive, "meetings.json", duplicateMeetingIds
             ? new object[] { new { id = meetingId, workspaceId }, new { id = meetingId, workspaceId } }
             : Array.Empty<object>());
-        WriteArchiveJson(archive, "clients.json", Array.Empty<object>());
+        WriteArchiveJson(archive, "clients.json", new object[] { new { id = clientId, workspaceId } });
         WriteArchiveJson(archive, "templates.json", new object[] { new { id = templateId, workspaceId } });
         WriteArchiveJson(archive, "blocks.json", Array.Empty<object>());
         WriteArchiveJson(archive, "block-templates.json", Array.Empty<object>());
