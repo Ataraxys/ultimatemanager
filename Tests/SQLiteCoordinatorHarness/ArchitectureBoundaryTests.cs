@@ -577,6 +577,44 @@ internal static class ArchitectureBoundaryTests
             detached.Structure.Blocks is not System.Collections.ObjectModel.ReadOnlyCollection<DynamicRecordSnapshotCaptureBlock> ||
             detached.Structure.Blocks[0].Fields is not System.Collections.ObjectModel.ReadOnlyCollection<DynamicRecordSnapshotCaptureField>)
             throw new InvalidOperationException("La capture d'un plan fourni par un appelant doit détacher et protéger les collections imbriquées.");
+
+        var alternatingValues = new Dictionary<Guid, string>
+        {
+            [firstFieldId] = """{"value":"A"}""",
+            [standaloneId] = "gps-A"
+        };
+        var snapshotA = DynamicRecordStructureSnapshotCaptureOperations.CreateSnapshotData(
+            plan, alternatingValues, [blockId], [firstPageId], firstPageId);
+
+        alternatingValues[firstFieldId] = """{"value":"B"}""";
+        alternatingValues[standaloneId] = "gps-B";
+        alternatingValues[secondFieldId] = "added-in-B";
+        var snapshotB = DynamicRecordStructureSnapshotCaptureOperations.CreateSnapshotData(
+            plan, alternatingValues, [laterBlockId], [firstPageId], firstPageId);
+
+        alternatingValues[firstFieldId] = "mutated-after-both-captures";
+        if (snapshotA.Values[firstFieldId] != """{"value":"A"}""" ||
+            snapshotA.Values[standaloneId] != "gps-A" ||
+            snapshotA.Values.ContainsKey(secondFieldId) ||
+            snapshotB.Values[firstFieldId] != """{"value":"B"}""" ||
+            snapshotB.Values[standaloneId] != "gps-B" ||
+            snapshotB.Values[secondFieldId] != "added-in-B")
+            throw new InvalidOperationException("Des captures successives doivent conserver des dictionnaires indépendants, y compris les valeurs absentes et les valeurs sérialisées structurées.");
+
+        var snapshotValuesAreReadOnly = false;
+        try
+        {
+            ((IDictionary<Guid, string>)snapshotA.Values)[firstFieldId] = "tampered";
+        }
+        catch (NotSupportedException)
+        {
+            snapshotValuesAreReadOnly = true;
+        }
+
+        if (!snapshotValuesAreReadOnly ||
+            snapshotA.Values[firstFieldId] != """{"value":"A"}""" ||
+            snapshotB.Values[firstFieldId] != """{"value":"B"}""")
+            throw new InvalidOperationException("Les dictionnaires de snapshots doivent rester non modifiables indépendamment.");
     }
 
     private static void AssertStructureSnapshotPageSelection()
