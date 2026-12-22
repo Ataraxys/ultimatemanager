@@ -116,7 +116,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("101_GOOGLE_GEOCODING_SERVICE_FAILURES_ARE_EXPLICIT", TestGoogleGeocodingServiceFailuresAreExplicitAsync),
     ("102_GOOGLE_PLACES_FAILURE_CLASSIFICATION", TestGooglePlacesFailureClassification),
     ("103_COMPLETE_BACKUP_ARCHIVE_VALIDATION_REJECTS_INCOMPLETE_OR_MISMATCHED_ARCHIVES", TestCompleteBackupArchiveValidationAsync),
-    ("104_CONTACT_BACKUP_MAPPING_PRESERVES_ALL_SNAPSHOT_FIELDS", TestContactBackupMappingPreservesAllSnapshotFields)
+    ("104_CONTACT_BACKUP_MAPPING_PRESERVES_ALL_SNAPSHOT_FIELDS", TestContactBackupMappingPreservesAllSnapshotFields),
+    ("105_CLIENT_EDIT_MAPPING_NORMALIZES_CORE_INPUTS", TestClientEditMappingNormalizesCoreInputs)
 };
 
 var failed = 0;
@@ -465,6 +466,34 @@ static Task TestSystemTemplateRejectsBlockReorderingAsync() => WithDynamicServic
         "Aucune mutation refusée ne doit modifier, supprimer ou réordonner les champs d'un template système.");
 });
  
+static Task TestClientEditMappingNormalizesCoreInputs()
+{
+    var id = Guid.NewGuid();
+    var createdAt = new DateTime(2024, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+    var updatedAt = new DateTime(2025, 6, 7, 8, 9, 10, DateTimeKind.Utc);
+
+    var client = ClientEditClientMapper.Map(
+        id, createdAt, "  Marie Dupont  ", "Urgent, client; URGENT",
+        "  +33123456789 ", "  marie@example.test  ", "  10 rue Exemple  ",
+        " 75001 ", " Paris ", " France ", 48.8566, 2.3522,
+        "  À rappeler  ", updatedAt);
+
+    Assert(client.Id == id && client.CreatedAt == createdAt && client.UpdatedAt == updatedAt,
+        "Les identifiants et dates du contact doivent être conservés.");
+    Assert(client.Identity == "Marie Dupont" && client.FirstName == "Marie Dupont" && client.LastName == string.Empty,
+        "L'identité doit suivre la convention de stockage actuelle.");
+    Assert(client.TagsJson == "[\"Urgent\",\"client\"]",
+        "Les tags doivent être normalisés, dédupliqués sans changer leur ordre ni leur casse initiale.");
+    Assert(client.PhoneNumber == "+33123456789" && client.Email == "marie@example.test",
+        "Le téléphone et l'e-mail doivent être nettoyés.");
+    Assert(client.Address == "10 rue Exemple" && client.PostalCode == "75001" &&
+           client.City == "Paris" && client.Country == "France",
+        "Les champs d'adresse doivent être nettoyés.");
+    Assert(client.Latitude == 48.8566 && client.Longitude == 2.3522 && client.Comment == "À rappeler",
+        "Les coordonnées GPS et le commentaire doivent être conservés et nettoyés.");
+    return Task.CompletedTask;
+}
+
 static Task TestContactBackupMappingPreservesAllSnapshotFields()
 {
     var id = Guid.NewGuid();

@@ -1144,25 +1144,22 @@ public partial class ClientEditViewModel(
         }
     }
 
-    private Client CreateClient(double? latitude, double? longitude) => new()
-    {
-        Id = _clientId,
-        Identity = Identity.Trim(),
-        FirstName = Identity.Trim(),
-        LastName = string.Empty,
-        TagsJson = System.Text.Json.JsonSerializer.Serialize(ClientTagInputOperations.ParseTags(TagsText)),
-        PhoneNumber = PhoneNumber.Trim(),
-        Email = string.IsNullOrWhiteSpace(Email) ? null : Email.Trim(),
-        Address = Address.Trim(),
-        PostalCode = PostalCode.Trim(),
-        City = City.Trim(),
-        Country = Country.Trim(),
-        Latitude = latitude,
-        Longitude = longitude,
-        Comment = Comment.Trim(),
-        CreatedAt = _createdAt,
-        UpdatedAt = DateTime.UtcNow
-    };
+    private Client CreateClient(double? latitude, double? longitude) =>
+        ClientEditClientMapper.Map(
+            _clientId,
+            _createdAt,
+            Identity,
+            TagsText,
+            PhoneNumber,
+            Email,
+            Address,
+            PostalCode,
+            City,
+            Country,
+            latitude,
+            longitude,
+            Comment,
+            DateTime.UtcNow);
 
 
 }
