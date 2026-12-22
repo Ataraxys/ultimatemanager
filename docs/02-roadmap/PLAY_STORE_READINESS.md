@@ -5,6 +5,7 @@ Ce document suit les conditions de publication de la première version Android. 
 ## Bloquants avant publication
 
 - [ ] **Identifiant Android définitif** : remplacer `com.companyname.ultimatemanager` dans `UltimateManager.csproj` par l'identifiant de package choisi définitivement. Il ne doit plus changer après la première publication.
+- [x] **Garde-fou de livraison** : le build reste libre en développement, mais `-p:PlayStoreRelease=true` refuse une livraison si l’identifiant est encore celui du modèle ou si le keystore, l’alias et les mots de passe de signature ne sont pas fournis. Le workflow affiche aussi les propriétés Android résolues sans produire d’artefact.
 - [ ] **Version de publication** : définir `ApplicationDisplayVersion` et incrémenter `ApplicationVersion` pour chaque livraison Google Play.
 - [ ] **Target SDK** : fixer et vérifier la cible Android effective dans le build Release. `SupportedOSPlatformVersion` définit le minimum pris en charge, pas le Target SDK.
 - [ ] **Signature** : configurer le keystore de publication dans les secrets CI, vérifier l'empreinte et tester une mise à jour signée d'une installation précédente. Ne jamais committer le keystore ni ses mots de passe.

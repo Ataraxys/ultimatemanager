@@ -89,4 +89,22 @@
 		</ItemGroup>
 	</Target>
 
+	<!-- Opt-in release gate: normal development/CI builds remain unaffected. -->
+	<Target Name="ValidatePlayStoreReleaseConfiguration"
+			BeforeTargets="PrepareForBuild"
+			Condition="'$(PlayStoreRelease)' == 'true'">
+		<Error Condition="'$(TargetFramework)' != 'net10.0-android'"
+			   Text="PlayStoreRelease=true is supported only for net10.0-android." />
+		<Error Condition="'$(ApplicationId)' == '' or '$(ApplicationId)' == 'com.companyname.ultimatemanager'"
+			   Text="Set the permanent Android ApplicationId before a Play Store release." />
+		<Error Condition="'$(AndroidKeyStore)' != 'true'"
+			   Text="A Play Store release must be signed with AndroidKeyStore=true." />
+		<Error Condition="'$(AndroidSigningKeyStore)' == '' or !Exists('$(AndroidSigningKeyStore)')"
+			   Text="AndroidSigningKeyStore must point to the release keystore provided by CI secrets." />
+		<Error Condition="'$(AndroidSigningKeyAlias)' == ''"
+			   Text="AndroidSigningKeyAlias is required for a Play Store release." />
+		<Error Condition="'$(AndroidSigningKeyPass)' == '' or '$(AndroidSigningStorePass)' == ''"
+			   Text="Release keystore and key passwords must be supplied through protected CI secrets." />
+	</Target>
+
 </Project>
