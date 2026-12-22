@@ -3745,6 +3745,56 @@ static async Task TestCompleteBackupArchiveValidationAsync()
         Assert(failure is InvalidDataException, "Un chemin de pièce jointe avec traversal doit être rejeté.");
     }
 
+    using var malformedValueStream = new MemoryStream();
+    using (var archive = new ZipArchive(malformedValueStream, ZipArchiveMode.Create, true))
+        AddPayload(archive, workspaceId, values: [new { unexpected = "missing valueJson" }]);
+    malformedValueStream.Position = 0;
+    using (var archive = new ZipArchive(malformedValueStream, ZipArchiveMode.Read, true))
+    {
+        var failure = await CaptureExceptionAsync(() =>
+        {
+            BackupArchiveValidator.Validate(archive, workspaceId);
+            return Task.CompletedTask;
+        });
+        Assert(failure is InvalidDataException, "Une valeur de champ mal formée doit être rejetée.");
+    }
+
+    using var duplicateEntryStream = new MemoryStream();
+    using (var archive = new ZipArchive(duplicateEntryStream, ZipArchiveMode.Create, true))
+    {
+        AddPayload(archive, workspaceId);
+        WriteArchiveJson(archive, "manifest.json", new { formatVersion = 2, workspaceId });
+    }
+    duplicateEntryStream.Position = 0;
+    using (var archive = new ZipArchive(duplicateEntryStream, ZipArchiveMode.Read, true))
+    {
+        var failure = await CaptureExceptionAsync(() =>
+        {
+            BackupArchiveValidator.Validate(archive, workspaceId);
+            return Task.CompletedTask;
+        });
+        Assert(failure is InvalidDataException, "Une archive contenant une entrée ZIP dupliquée doit être rejetée.");
+    }
+
+    using var unsafeEntryStream = new MemoryStream();
+    using (var archive = new ZipArchive(unsafeEntryStream, ZipArchiveMode.Create, true))
+    {
+        AddPayload(archive, workspaceId);
+        var unsafeEntry = archive.CreateEntry("../outside.json");
+        using var unsafeEntryContent = unsafeEntry.Open();
+        unsafeEntryContent.WriteByte((byte)'{');
+    }
+    unsafeEntryStream.Position = 0;
+    using (var archive = new ZipArchive(unsafeEntryStream, ZipArchiveMode.Read, true))
+    {
+        var failure = await CaptureExceptionAsync(() =>
+        {
+            BackupArchiveValidator.Validate(archive, workspaceId);
+            return Task.CompletedTask;
+        });
+        Assert(failure is InvalidDataException, "Une entrée ZIP hors du répertoire d’archive doit être rejetée.");
+    }
+
     using var mismatchedStream = new MemoryStream();
     using (var archive = new ZipArchive(mismatchedStream, ZipArchiveMode.Create, true))
         AddPayload(archive, workspaceId, mismatchedManifest: true);
