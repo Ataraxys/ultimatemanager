@@ -360,3 +360,8 @@ La grille est figée pour les prochains rapports. Un point n'est acquis que lors
 - Les rendez-vous qui portent un contactId non nul doivent référencer un GUID valide et un contact présent ; les identifiants invalides ne sont plus ignorés silencieusement.
 - Les sections des instances de blocs et des valeurs sont désormais lues par identifiant unique, ce qui rejette les doublons et les identifiants manquants avant tout remplacement de sauvegarde.
 - Le harness couvre une fiche Client orpheline et fournit des identifiants explicites pour les valeurs.
+
+### Efficacité des validations CI
+
+- Le workflow utilise maintenant un groupe de concurrence par workflow et référence Git. Lorsqu'un nouveau commit arrive sur la même branche, les runs plus anciens sont annulés au lieu de multiplier inutilement les installations du workload Android et les compilations Release.
+- Les validations du dernier HEAD restent prioritaires ; aucun artefact de distribution n'est généré.

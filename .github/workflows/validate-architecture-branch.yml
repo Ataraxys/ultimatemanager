@@ -12,6 +12,12 @@ on:
 permissions:
   contents: read
 
+# Keep only the newest validation for a branch; superseded commits must not
+# consume Android workload/build capacity once a newer commit is pushed.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   sqlite-harness:
     name: SQLite and dynamic forms regression harness
