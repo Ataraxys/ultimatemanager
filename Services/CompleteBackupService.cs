@@ -196,8 +196,14 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
 
     private static string SanitizeFileName(string fileName)
     {
+        // ZIP entry validation is deliberately platform-independent. Do not rely
+        // only on Path.GetInvalidFileNameChars(), which differs between Android,
+        // Windows and Unix and could leave a name rejected by our own validator.
         var invalid = Path.GetInvalidFileNameChars();
-        var sanitized = new string(fileName.Select(character => invalid.Contains(character) ? '_' : character).ToArray());
+        var sanitized = new string(fileName.Select(character =>
+            invalid.Contains(character) || character is '/' or '\\' or ':' || char.IsControl(character)
+                ? '_'
+                : character).ToArray());
         return string.IsNullOrWhiteSpace(sanitized) ? "document" : sanitized;
     }
 
