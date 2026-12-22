@@ -5337,7 +5337,7 @@ static Task TestDraftTemplateMappingPreservesCapturedStructure()
     var plan = new DynamicRecordSnapshotCapturePlan(
         [
             new DynamicRecordSnapshotCaptureBlock(blockId, "Coordonnées", 2,
-                [new DynamicRecordSnapshotCaptureField(fieldId, blockId, "Téléphone", nameof(FieldType.Phone), 1, JsonSerializer.Serialize(new[] { "mobile" }))])
+                [new DynamicRecordSnapshotCaptureField(fieldId, blockId, "Téléphone", nameof(FieldType.Phone), 1, optionsJson)])
         ],
         [
             new DynamicRecordSnapshotCaptureField(standaloneId, Guid.Empty, "Note", nameof(FieldType.Comment), 0, "[]")
@@ -5358,7 +5358,7 @@ static Task TestDraftTemplateMappingPreservesCapturedStructure()
         "La définition et l'ordre du bloc doivent être conservés.");
     Assert(mapped.Blocks[0].Fields.Single().Id == fieldId &&
            mapped.Blocks[0].Fields.Single().FieldType == FieldType.Phone &&
-           mapped.Blocks[0].Fields.Single().OptionsJson == "{\\"kind\\":\\"mobile\\"}",
+           mapped.Blocks[0].Fields.Single().OptionsJson == optionsJson,
         "Le mapping des champs de bloc doit conserver identité, type et options.");
     Assert(mapped.StandaloneFields.Single().Id == standaloneId &&
            mapped.StandaloneFields.Single().BlockDefinitionId == Guid.Empty &&
