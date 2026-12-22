@@ -4948,6 +4948,28 @@ static Task TestDynamicAddressGpsCoordinatesEnforcePairAndBounds()
         return document.RootElement.GetProperty("location").ValueKind == JsonValueKind.Null;
     }
 }
+
+static Task TestGooglePlacesFailureClassification()
+{
+    Assert(GooglePlacesFailureClassifier.Classify(new InvalidOperationException("missing key")) == GooglePlacesFailureKind.Configuration,
+        "Une configuration absente doit être identifiée explicitement.");
+    Assert(GooglePlacesFailureClassifier.Classify(new GooglePlacesApiException("Places", System.Net.HttpStatusCode.Forbidden, "REQUEST_DENIED")) == GooglePlacesFailureKind.AccessDenied,
+        "REQUEST_DENIED doit être classé comme un refus d'accès.");
+    Assert(GooglePlacesFailureClassifier.Classify(new GooglePlacesApiException("Geocoding", System.Net.HttpStatusCode.OK, "PERMISSION_DENIED")) == GooglePlacesFailureKind.AccessDenied,
+        "PERMISSION_DENIED doit être classé comme un refus d'accès.");
+    Assert(GooglePlacesFailureClassifier.Classify(new GooglePlacesApiException("Places", System.Net.HttpStatusCode.OK, "OVER_QUERY_LIMIT")) == GooglePlacesFailureKind.QuotaExceeded,
+        "OVER_QUERY_LIMIT doit être classé comme un dépassement de quota.");
+    Assert(GooglePlacesFailureClassifier.Classify(new HttpRequestException("rate limited", null, System.Net.HttpStatusCode.TooManyRequests)) == GooglePlacesFailureKind.QuotaExceeded,
+        "HTTP 429 doit être classé comme un dépassement de quota.");
+    Assert(GooglePlacesFailureClassifier.Classify(new HttpRequestException("network unavailable")) == GooglePlacesFailureKind.NetworkUnavailable,
+        "Une erreur réseau sans statut HTTP doit être classée comme indisponibilité réseau.");
+    Assert(GooglePlacesFailureClassifier.Classify(new HttpRequestException("upstream unavailable", null, System.Net.HttpStatusCode.BadGateway)) == GooglePlacesFailureKind.ServiceUnavailable,
+        "Une réponse HTTP 5xx doit être classée comme indisponibilité du service.");
+    Assert(GooglePlacesFailureClassifier.Classify(new HttpRequestException("not found", null, System.Net.HttpStatusCode.NotFound)) == GooglePlacesFailureKind.Unknown,
+        "Une erreur HTTP non classée doit conserver le message de repli.");
+    return Task.CompletedTask;
+}
+
 static async Task TestGooglePlacesHttpFailuresAreExplicitAsync()
 {
     using var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(System.Net.HttpStatusCode.Forbidden));
@@ -4981,27 +5003,6 @@ sealed class StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage
         => Task.FromResult(respond(request));
 }
 
-
-static Task TestGooglePlacesFailureClassification()
-{
-    Assert(GooglePlacesFailureClassifier.Classify(new InvalidOperationException("missing key")) == GooglePlacesFailureKind.Configuration,
-        "Une configuration absente doit être identifiée explicitement.");
-    Assert(GooglePlacesFailureClassifier.Classify(new GooglePlacesApiException("Places", System.Net.HttpStatusCode.Forbidden, "REQUEST_DENIED")) == GooglePlacesFailureKind.AccessDenied,
-        "REQUEST_DENIED doit être classé comme un refus d'accès.");
-    Assert(GooglePlacesFailureClassifier.Classify(new GooglePlacesApiException("Geocoding", System.Net.HttpStatusCode.OK, "PERMISSION_DENIED")) == GooglePlacesFailureKind.AccessDenied,
-        "PERMISSION_DENIED doit être classé comme un refus d'accès.");
-    Assert(GooglePlacesFailureClassifier.Classify(new GooglePlacesApiException("Places", System.Net.HttpStatusCode.OK, "OVER_QUERY_LIMIT")) == GooglePlacesFailureKind.QuotaExceeded,
-        "OVER_QUERY_LIMIT doit être classé comme un dépassement de quota.");
-    Assert(GooglePlacesFailureClassifier.Classify(new HttpRequestException("rate limited", null, System.Net.HttpStatusCode.TooManyRequests)) == GooglePlacesFailureKind.QuotaExceeded,
-        "HTTP 429 doit être classé comme un dépassement de quota.");
-    Assert(GooglePlacesFailureClassifier.Classify(new HttpRequestException("network unavailable")) == GooglePlacesFailureKind.NetworkUnavailable,
-        "Une erreur réseau sans statut HTTP doit être classée comme indisponibilité réseau.");
-    Assert(GooglePlacesFailureClassifier.Classify(new HttpRequestException("upstream unavailable", null, System.Net.HttpStatusCode.BadGateway)) == GooglePlacesFailureKind.ServiceUnavailable,
-        "Une réponse HTTP 5xx doit être classée comme indisponibilité du service.");
-    Assert(GooglePlacesFailureClassifier.Classify(new HttpRequestException("not found", null, System.Net.HttpStatusCode.NotFound)) == GooglePlacesFailureKind.Unknown,
-        "Une erreur HTTP non classée doit conserver le message de repli.");
-    return Task.CompletedTask;
-}
 
 [SQLite.Table("Meetings")]
 sealed class LegacyMeetingSeedRow
