@@ -113,8 +113,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("98_STANDALONE_FIELD_MIGRATION_PRESERVES_LEGACY_VALUES", TestStandaloneFieldMigrationPreservesLegacyValuesAsync),
     ("99_DYNAMIC_ADDRESS_GPS_COORDINATES_ENFORCE_PAIR_AND_BOUNDS", TestDynamicAddressGpsCoordinatesEnforcePairAndBounds),
     ("100_GOOGLE_PLACES_HTTP_FAILURES_ARE_EXPLICIT", TestGooglePlacesHttpFailuresAreExplicitAsync),
-    ("101_GOOGLE_GEOCODING_SERVICE_FAILURES_ARE_EXPLICIT", TestGoogleGeocodingServiceFailuresAreExplicitAsync)
-    ,("102_GOOGLE_PLACES_FAILURE_CLASSIFICATION", TestGooglePlacesFailureClassification)
+    ("101_GOOGLE_GEOCODING_SERVICE_FAILURES_ARE_EXPLICIT", TestGoogleGeocodingServiceFailuresAreExplicitAsync),
+    ("102_GOOGLE_PLACES_FAILURE_CLASSIFICATION", TestGooglePlacesFailureClassification)
 };
 
 var failed = 0;

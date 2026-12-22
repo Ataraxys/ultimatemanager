@@ -40,6 +40,10 @@ Le package Android est actuellement `com.companyname.ultimatemanager`. Il doit �
 - Effectuer un test fonctionnel avec la configuration release. Une compilation CI sans clé ne prouve pas que Google Maps fonctionne.
 - En cas d'exposition accidentelle, révoquer/faire tourner la clé concernée et contrôler son utilisation ; supprimer une valeur d'un commit ultérieur ne la retire pas de l'historique Git.
 
-## Limites connues de l'implémentation
+## Gestion des erreurs et limites restantes
 
-`GooglePlaceSearchProvider` retourne actuellement une liste vide ou `null` pour plusieurs réponses HTTP non réussies. Une clé absente, une restriction incorrecte, un quota dépassé et une panne réseau peuvent donc être difficiles à distinguer dans l'interface. Cette limite UX reste à traiter dans un lot de code séparé, avec tests des contrats d'erreur et sans exposer la clé dans les messages utilisateur.
+`GooglePlaceSearchProvider` distingue désormais les réponses HTTP non réussies et les statuts métier Google refusés via `GooglePlacesApiException`. Une configuration sans clé provoque une erreur explicite ; `ZERO_RESULTS` reste un résultat normal sans adresse. L'écran de sélection de localisation présente des messages adaptés aux problèmes de configuration, d'autorisation, de quota, de réseau et d'indisponibilité du service, sans afficher la clé ni le détail technique de l'exception.
+
+Le classement de ces erreurs est isolé dans `GooglePlacesFailureClassifier` et couvert par le harness de régression. Ces tests vérifient le classement des exceptions, mais ne remplacent pas un test fonctionnel sur appareil avec une vraie clé et les restrictions Google Cloud de la version release.
+
+Les cartes ne sont pas validées par une compilation CI réalisée sans clé. Avant publication, il reste indispensable de tester sur une installation signée avec le certificat cible, le package définitif et les restrictions configurées dans Google Cloud.
