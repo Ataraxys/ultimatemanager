@@ -8,6 +8,7 @@ public sealed class DebouncedAsyncOperation
 {
     private readonly object _sync = new();
     private CancellationTokenSource? _current;
+    private Task? _currentExecution;
 
     public Task ScheduleAsync(
         Func<CancellationToken, Task> operation,
@@ -19,14 +20,17 @@ public sealed class DebouncedAsyncOperation
 
         var next = new CancellationTokenSource();
         CancellationTokenSource? previous;
+        Task execution;
         lock (_sync)
         {
             previous = _current;
             _current = next;
+            execution = ExecuteAsync(next, operation, delay);
+            _currentExecution = execution;
         }
 
         CancelSafely(previous);
-        return ExecuteAsync(next, operation, delay);
+        return execution;
     }
 
     public void Cancel()
@@ -36,9 +40,40 @@ public sealed class DebouncedAsyncOperation
         {
             current = _current;
             _current = null;
+            _currentExecution = null;
         }
 
         CancelSafely(current);
+    }
+
+    /// <summary>
+    /// Cancels the scheduled operation and waits for it to finish before returning.
+    /// This is used before an explicit flush so a delayed save cannot overlap it.
+    /// </summary>
+    public async Task CancelAsync()
+    {
+        CancellationTokenSource? current;
+        Task? execution;
+        lock (_sync)
+        {
+            current = _current;
+            execution = _currentExecution;
+            _current = null;
+            _currentExecution = null;
+        }
+
+        CancelSafely(current);
+        if (execution is not null)
+        {
+            try
+            {
+                await execution;
+            }
+            catch (OperationCanceledException)
+            {
+                // A cancelled operation has completed; callers can now safely flush.
+            }
+        }
     }
 
     private static void CancelSafely(CancellationTokenSource? source)
@@ -64,6 +99,7 @@ public sealed class DebouncedAsyncOperation
         var token = source.Token;
         try
         {
+            await Task.Yield();
             await Task.Delay(delay, token);
             lock (_sync)
             {
@@ -83,7 +119,10 @@ public sealed class DebouncedAsyncOperation
             lock (_sync)
             {
                 if (ReferenceEquals(_current, source))
+                {
                     _current = null;
+                    _currentExecution = null;
+                }
             }
 
             source.Dispose();

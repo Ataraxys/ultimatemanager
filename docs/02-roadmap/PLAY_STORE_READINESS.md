@@ -254,3 +254,12 @@ La grille est figée pour les prochains rapports. Un point n'est acquis que lors
 - Le verrou de sérialisation des mises à jour client et la validation des coordonnées restent dans le ViewModel : la primitive ne connaît ni SQLite, ni l'UI, ni les modèles métier.
 - Le test 106 vérifie que seule la dernière opération planifiée s'exécute et qu'une annulation explicite empêche l'exécution.
 - Ce lot ne modifie pas le mécanisme d'autosauvegarde des champs dynamiques. La compilation et le test doivent être confirmés par la CI déclenchée par le push ; aucune validation locale n'est revendiquée.
+
+
+### Coordination de l'autosauvegarde des champs dynamiques — 22 décembre 2026
+
+- Le chemin d'autosauvegarde des champs dynamiques utilise maintenant le même composant DebouncedAsyncOperation que les champs principaux. Le délai reste de 750 ms et les nouvelles modifications remplacent toujours la sauvegarde différée précédente.
+- CancelAsync annule une opération en attente et attend la fin d'une sauvegarde déjà commencée. FlushAutoSaveAsync attend maintenant cette fin avant de lancer sa sauvegarde explicite, ce qui évite le chevauchement entre une sauvegarde différée et le flush.
+- Le ViewModel ne possède plus ni ne détruit directement le CancellationTokenSource du chemin dynamique. La logique de sauvegarde, les trois tentatives et les messages d'état restent dans le ViewModel pour préserver les contrats UI existants.
+- Le scénario 107 vérifie qu'une annulation asynchrone ne se termine pas tant qu'une opération déjà démarrée n'a pas terminé.
+- La CI doit confirmer compilation et tests sur le commit publié ; aucun test local ni test runtime Android n'est revendiqué.

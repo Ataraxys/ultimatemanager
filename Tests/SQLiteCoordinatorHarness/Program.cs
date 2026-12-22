@@ -118,7 +118,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("103_COMPLETE_BACKUP_ARCHIVE_VALIDATION_REJECTS_INCOMPLETE_OR_MISMATCHED_ARCHIVES", TestCompleteBackupArchiveValidationAsync),
     ("104_CONTACT_BACKUP_MAPPING_PRESERVES_ALL_SNAPSHOT_FIELDS", TestContactBackupMappingPreservesAllSnapshotFields),
     ("105_CLIENT_EDIT_MAPPING_NORMALIZES_CORE_INPUTS", TestClientEditMappingNormalizesCoreInputs),
-    ("106_DEBOUNCED_OPERATION_RUNS_ONLY_LATEST", TestDebouncedOperationRunsOnlyLatestAsync)
+    ("106_DEBOUNCED_OPERATION_RUNS_ONLY_LATEST", TestDebouncedOperationRunsOnlyLatestAsync),
+    ("107_DEBOUNCED_OPERATION_CANCEL_AWAITS_IN_FLIGHT_OPERATION", TestDebouncedOperationCancelAwaitsInFlightOperationAsync)
 };
 
 var failed = 0;
@@ -5265,6 +5266,29 @@ static async Task TestDebouncedOperationRunsOnlyLatestAsync()
             await scheduler.ScheduleAsync(_ => Task.CompletedTask, TimeSpan.Zero)))
         .ToArray();
     await Task.WhenAll(concurrentSchedules);
+}
+
+static async Task TestDebouncedOperationCancelAwaitsInFlightOperationAsync()
+{
+    var scheduler = new DebouncedAsyncOperation();
+    var started = NewSignal();
+    var release = NewSignal();
+    var execution = scheduler.ScheduleAsync(
+        async _ =>
+        {
+            started.SetResult();
+            await release.Task;
+        },
+        TimeSpan.Zero);
+
+    await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    var cancellation = scheduler.CancelAsync();
+    Assert(!cancellation.IsCompleted,
+        "L'annulation asynchrone doit attendre la fin d'une sauvegarde déjà commencée.");
+
+    release.SetResult();
+    await cancellation.WaitAsync(TimeSpan.FromSeconds(5));
+    await execution;
 }
 
 sealed class StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler

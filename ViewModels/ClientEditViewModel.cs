@@ -46,7 +46,7 @@ public partial class ClientEditViewModel(
         OnPropertyChanged(nameof(SelectedPageId));
         OnPropertyChanged(nameof(EditableDynamicBlocks));
     }
-    private CancellationTokenSource? _autoSaveCts;
+    private readonly DebouncedAsyncOperation _dynamicAutoSave = new();
     private readonly DebouncedAsyncOperation _coreAutoSave = new();
     private bool _isLoadingClient;
     private bool _coreAutoSavePending;
@@ -708,7 +708,7 @@ public partial class ClientEditViewModel(
         if (!_isExistingClient)
             return;
 
-        _autoSaveCts?.Cancel();
+        await _dynamicAutoSave.CancelAsync();
         _coreAutoSave.Cancel();
         await SavePendingFieldValuesAsync(cancellationToken);
 
@@ -767,14 +767,12 @@ public partial class ClientEditViewModel(
 
     private void ScheduleAutoSave()
     {
-        _autoSaveCts?.Cancel();
-        _autoSaveCts?.Dispose();
-        var cts = new CancellationTokenSource();
-        _autoSaveCts = cts;
         AutoSaveStatus = "Modifications en cours…";
         OnPropertyChanged(nameof(AutoSaveStatus));
-            OnPropertyChanged(nameof(HasAutoSaveError));
-        _ = SaveAfterPauseAsync(cts);
+        OnPropertyChanged(nameof(HasAutoSaveError));
+        _ = _dynamicAutoSave.ScheduleAsync(
+            SaveDynamicFieldsAfterPauseAsync,
+            TimeSpan.FromMilliseconds(750));
     }
 
     private async Task SavePendingFieldValuesAsync(CancellationToken cancellationToken)
@@ -790,17 +788,19 @@ public partial class ClientEditViewModel(
         throw new InvalidOperationException("La sauvegarde est occupée ou indisponible. Les modifications restent en mémoire.");
     }
 
-    private async Task SaveAfterPauseAsync(CancellationTokenSource cts)
+    private async Task SaveDynamicFieldsAfterPauseAsync(CancellationToken cancellationToken)
     {
         try
         {
-            await Task.Delay(750, cts.Token);
             IsSaving = true;
             OnPropertyChanged(nameof(IsSaving));
-            await SavePendingFieldValuesAsync(cts.Token);
+            await SavePendingFieldValuesAsync(cancellationToken);
             AutoSaveStatus = "Enregistré automatiquement";
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch
         {
             AutoSaveStatus = "Échec de sauvegarde — réessayez";
