@@ -654,11 +654,31 @@ internal static class ArchitectureBoundaryTests
             copied != "Entreprise; Personnel")
             throw new InvalidOperationException("Les options Dropdown valides doivent être converties en texte indépendant pour la copie.");
 
-        foreach (var invalid in new string?[] { null, "", "  ", "null", "[]", """["Unique"]""", "{invalid}" })
+        foreach (var invalid in new string?[]
+        {
+            null,
+            "",
+            "  ",
+            "null",
+            "[]",
+            """["Unique"]""",
+            """["Entreprise", null]""",
+            """["Entreprise", "   "]""",
+            """["Entreprise", " entreprise "]""",
+            """["Entreprise; partenaire", "Personnel"]""",
+            """["Entreprise", "Personnel\nAutre"]""",
+            "{invalid}"
+        })
         {
             if (DynamicFieldOptionsCopyOperations.TryCreateCopyText(invalid, out var ignored) || ignored.Length != 0)
-                throw new InvalidOperationException("Une liste Dropdown absente, invalide ou contenant moins de deux options ne doit pas remplacer les options de destination.");
+                throw new InvalidOperationException("Une liste Dropdown absente, invalide ou normalisée à moins de deux options ne doit pas remplacer les options de destination.");
         }
+
+        if (!DynamicFieldOptionsCopyOperations.TryCreateCopyText(
+                """[" Entreprise ", null, "Personnel", " entreprise ", "  "]""",
+                out var normalized) ||
+            normalized != "Entreprise; Personnel")
+            throw new InvalidOperationException("La copie Dropdown doit appliquer la même normalisation que la mise à jour des options sans partager les données sources.");
     }
 
     private static void AssertStructureSnapshotPageSelection()

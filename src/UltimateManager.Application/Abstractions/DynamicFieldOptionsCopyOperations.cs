@@ -18,8 +18,20 @@ public static class DynamicFieldOptionsCopyOperations
 
         try
         {
-            var options = JsonSerializer.Deserialize<List<string>>(optionsJson);
-            if (options is not { Count: >= 2 })
+            var deserializedOptions = JsonSerializer.Deserialize<List<string>>(optionsJson);
+            if (deserializedOptions is null)
+                return false;
+
+            // Match UpdateFieldOptionsAsync normalization before producing its delimited input.
+            // Otherwise null/blank or duplicate JSON entries can collapse to fewer than two
+            // options later and make an otherwise valid page duplication fail.
+            var options = deserializedOptions
+                .Where(option => !string.IsNullOrWhiteSpace(option))
+                .Select(option => option!.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            if (options.Length < 2 ||
+                options.Any(option => option.Contains(';') || option.Contains('\r') || option.Contains('\n')))
                 return false;
 
             copyText = string.Join("; ", options);
