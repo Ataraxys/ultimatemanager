@@ -56,6 +56,13 @@ public static class GooglePlacesFailureClassifier
             }
         }
 
+        // HttpClient reports its configured request timeout as TaskCanceledException.
+        // Caller-driven cancellation is filtered by the UI before it reaches this classifier.
+        if (exception is TaskCanceledException)
+        {
+            return GooglePlacesFailureKind.NetworkUnavailable;
+        }
+
         if (exception is HttpRequestException httpException)
         {
             if (httpException.StatusCode is null)

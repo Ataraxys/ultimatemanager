@@ -5909,6 +5909,8 @@ static Task TestGooglePlacesFailureClassification()
         "INVALID_ARGUMENT doit être classé comme un problème de configuration ou de requête.");
     Assert(GooglePlacesFailureClassifier.Classify(new GooglePlacesApiException("Places", System.Net.HttpStatusCode.GatewayTimeout, "DEADLINE_EXCEEDED")) == GooglePlacesFailureKind.ServiceUnavailable,
         "DEADLINE_EXCEEDED doit être classé comme une indisponibilité du service.");
+    Assert(GooglePlacesFailureClassifier.Classify(new TaskCanceledException("request timed out", new TimeoutException())) == GooglePlacesFailureKind.NetworkUnavailable,
+        "Un délai d’attente HTTP dépassé doit être présenté comme un problème de connexion.");
     Assert(GooglePlacesFailureClassifier.Classify(new HttpRequestException("rate limited", null, System.Net.HttpStatusCode.TooManyRequests)) == GooglePlacesFailureKind.QuotaExceeded,
         "HTTP 429 doit être classé comme un dépassement de quota.");
     Assert(GooglePlacesFailureClassifier.Classify(new HttpRequestException("forbidden", null, System.Net.HttpStatusCode.Forbidden)) == GooglePlacesFailureKind.AccessDenied,
