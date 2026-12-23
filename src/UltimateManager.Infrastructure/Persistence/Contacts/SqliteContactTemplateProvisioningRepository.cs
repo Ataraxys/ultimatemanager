@@ -49,8 +49,10 @@ public sealed class SqliteContactTemplateProvisioningRepository : IContactTempla
             {
                 sourceTemplate = connection.Find<EntityTemplateRow>(sourceTemplateId);
                 if (sourceTemplate is null || sourceTemplate.WorkspaceId != workspaceId ||
+                    !sourceTemplate.IsReusable || sourceTemplate.OwnerEntityId is not null ||
                     !string.Equals(sourceTemplate.EntityType, "Client", StringComparison.Ordinal))
-                    throw new InvalidOperationException("Le template source de contact est introuvable dans cet espace de travail.");
+                    throw new InvalidOperationException(
+                        "Le template source doit être un modèle réutilisable de contact appartenant à cet espace de travail.");
 
                 var sourceBlockIds = connection.Table<BlockDefinitionRow>()
                     .Where(block => block.TemplateId == sourceTemplateId)

@@ -381,6 +381,23 @@ static Task TestReusableContactTemplateRejectsInvalidStructureAsync() =>
         await AssertThrowsAsync<InvalidOperationException>(async () =>
             await provisioningRepository.EnsurePrivateAsync(
                 workspaceId, Guid.NewGuid(), Guid.Empty, unboundSource));
+
+        var privateSource = await service.CreateTemplateAsync("Source privée");
+        await database.ExecuteTransactionAsync(connection =>
+        {
+            var stored = connection.Find<EntityTemplate>(privateSource.Template.Id)
+                ?? throw new InvalidOperationException("Le template de test est introuvable.");
+            stored.WorkspaceId = workspaceId;
+            stored.EntityType = "Client";
+            stored.IsReusable = false;
+            stored.OwnerEntityId = Guid.NewGuid();
+            connection.Update(stored);
+        });
+        var validShape = new UltimateManager.Application.Abstractions.ReusableContactTemplateDefinition(
+            "Client", Array.Empty<UltimateManager.Application.Abstractions.ReusableContactTemplateBlock>());
+        await AssertThrowsAsync<InvalidOperationException>(async () =>
+            await provisioningRepository.EnsurePrivateAsync(
+                workspaceId, Guid.NewGuid(), privateSource.Template.Id, validShape));
     });
 
 static Task TestStructureDeleteRejectsSameWorkspaceForeignRecordReferencesAsync() =>
