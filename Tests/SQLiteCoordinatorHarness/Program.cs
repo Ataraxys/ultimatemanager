@@ -141,6 +141,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("126_GOOGLE_PLACES_REJECTS_INVALID_COORDINATES", TestGooglePlacesRejectsInvalidCoordinatesAsync),
     ("127_STANDALONE_FIELD_MIGRATION_REJECTS_CROSS_TEMPLATE_OWNERSHIP", TestStandaloneFieldMigrationRejectsCrossTemplateOwnershipAsync),
     ("128_DOCUMENT_STORAGE_PATH_REJECTS_TRAVERSAL", TestDocumentStoragePathRejectsTraversal),
+    ("129_DOCUMENT_STORAGE_ENFORCES_PRIVATE_PATH_AND_SIZE_LIMIT", TestDocumentStorageEnforcesPrivatePathAndSizeLimitAsync),
 };
 
 var failed = 0;
@@ -1402,6 +1403,43 @@ static Task TestDocumentStoragePathRejectsTraversal()
     Assert(Path.GetFileName(normalName).EndsWith("_Contrat final.pdf", StringComparison.Ordinal),
         "Le nom lisible du document doit être conservé après sécurisation.");
     return Task.CompletedTask;
+}
+
+static async Task TestDocumentStorageEnforcesPrivatePathAndSizeLimitAsync()
+{
+    var root = Path.Combine(Path.GetTempPath(), "UltimateManager", Guid.NewGuid().ToString("N"));
+    var documentsDirectory = Path.Combine(root, "documents");
+    var outsidePath = Path.Combine(root, "outside.pdf");
+    Directory.CreateDirectory(documentsDirectory);
+    try
+    {
+        var insidePath = Path.Combine(documentsDirectory, "document.pdf");
+        Assert(DocumentStoragePath.IsStoredDocumentPath(documentsDirectory, insidePath),
+            "Un document dans le dossier privé doit être accepté.");
+        Assert(!DocumentStoragePath.IsStoredDocumentPath(documentsDirectory, outsidePath),
+            "Un document situé hors du dossier privé doit être refusé.");
+        Assert(!DocumentStoragePath.IsStoredDocumentPath(documentsDirectory, Path.Combine(documentsDirectory, "..", "outside.pdf")),
+            "Un chemin relatif traversant ne doit pas être accepté.");
+
+        await DocumentStoragePath.CopyToFileAsync(
+            new MemoryStream([1, 2, 3, 4]), insidePath, maximumBytes: 4);
+        Assert(File.ReadAllBytes(insidePath).SequenceEqual(new byte[] { 1, 2, 3, 4 }),
+            "La copie atomique doit préserver le contenu du document.");
+
+        var oversizedPath = Path.Combine(documentsDirectory, "oversized.pdf");
+        await AssertThrowsAsync<InvalidDataException>(() =>
+            DocumentStoragePath.CopyToFileAsync(
+                new MemoryStream([1, 2, 3, 4, 5]), oversizedPath, maximumBytes: 4));
+        Assert(!File.Exists(oversizedPath),
+            "Un document trop volumineux ne doit jamais laisser de fichier final partiel.");
+        Assert(!Directory.EnumerateFiles(documentsDirectory, "*.tmp").Any(),
+            "Les fichiers temporaires doivent être supprimés après un refus.");
+    }
+    finally
+    {
+        if (Directory.Exists(root))
+            Directory.Delete(root, recursive: true);
+    }
 }
 
 static async Task TestLegacyContactTemplateOwnershipMigrationAsync()
