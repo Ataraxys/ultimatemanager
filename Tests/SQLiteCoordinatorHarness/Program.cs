@@ -138,7 +138,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("123_STRUCTURE_DELETE_REJECTS_SAME_WORKSPACE_FOREIGN_RECORD_REFERENCES", TestStructureDeleteRejectsSameWorkspaceForeignRecordReferencesAsync),
     ("124_BACKUP_ATTACHMENT_SIZE_LIMITS", TestBackupAttachmentSizeLimits),
     ("125_RECORD_FIELD_BLOCK_OWNERSHIP_IS_TEMPLATE_SCOPED", TestRecordFieldBlockOwnershipIsTemplateScopedAsync),
-    ("126_GOOGLE_PLACES_REJECTS_INVALID_COORDINATES", TestGooglePlacesRejectsInvalidCoordinatesAsync)
+    ("126_GOOGLE_PLACES_REJECTS_INVALID_COORDINATES", TestGooglePlacesRejectsInvalidCoordinatesAsync),
+    ("127_STANDALONE_FIELD_MIGRATION_REJECTS_CROSS_TEMPLATE_OWNERSHIP", TestStandaloneFieldMigrationRejectsCrossTemplateOwnershipAsync)
 };
 
 var failed = 0;
@@ -1314,6 +1315,61 @@ static async Task TestStandaloneFieldMigrationPreservesLegacyValuesAsync()
             "La migration de structure ne doit pas perdre les valeurs associées aux champs historiques.");
         Assert(migrated.BlockCount == 1,
             "La migration doit conserver le bloc parent historique.");
+    });
+}
+
+static async Task TestStandaloneFieldMigrationRejectsCrossTemplateOwnershipAsync()
+{
+    await WithCoordinatorAsync(async coordinator =>
+    {
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        var parentTemplateId = Guid.NewGuid();
+        var incorrectTemplateId = Guid.NewGuid();
+        var blockId = Guid.NewGuid();
+        var fieldId = Guid.NewGuid();
+        var now = DateTime.UtcNow;
+        var migrations = UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationCatalog.Create(workspace);
+
+        var legacyRunner = new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
+            coordinator,
+            migrations.Where(migration => migration.Version <= 6));
+        await legacyRunner.EnsureAppliedAsync();
+
+        await coordinator.ExecuteTransactionAsync(connection =>
+        {
+            connection.Execute(
+                "INSERT INTO EntityTemplates (Id, WorkspaceId, Name, EntityType, CreatedAt, UpdatedAt) VALUES (?, ?, ?, ?, ?, ?)",
+                parentTemplateId, workspace.WorkspaceId, "Modèle parent", "Client", now, now);
+            connection.Execute(
+                "INSERT INTO EntityTemplates (Id, WorkspaceId, Name, EntityType, CreatedAt, UpdatedAt) VALUES (?, ?, ?, ?, ?, ?)",
+                incorrectTemplateId, workspace.WorkspaceId, "Mauvais modèle", "Client", now, now);
+            connection.Execute(
+                "INSERT INTO BlockDefinitions (Id, TemplateId, Name, DisplayOrder) VALUES (?, ?, ?, ?)",
+                blockId, parentTemplateId, "Coordonnées", 0);
+            connection.Execute(
+                "INSERT INTO FieldDefinitions (Id, BlockDefinitionId, TemplateId, Label, FieldType, DisplayOrder, OptionsJson) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                fieldId, blockId, incorrectTemplateId, "Téléphone", (int)FieldType.Phone, 0, "[]");
+        });
+
+        var currentRunner = new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
+            coordinator,
+            migrations);
+        await AssertThrowsAsync<InvalidOperationException>(() => currentRunner.EnsureAppliedAsync());
+
+        var persisted = await coordinator.ReadAsync(async connection => new
+        {
+            TemplateId = await connection.ExecuteScalarAsync<string>(
+                "SELECT TemplateId FROM FieldDefinitions WHERE Id = ?", fieldId),
+            AppliedVersion = await connection.ExecuteScalarAsync<int>(
+                "SELECT MAX(Version) FROM SchemaMigrations")
+        });
+
+        Assert(Guid.TryParse(persisted.TemplateId, out var actualTemplateId) &&
+               actualTemplateId == incorrectTemplateId,
+            "Une migration interrompue doit laisser la référence historique intacte plutôt que la réécrire silencieusement.");
+        Assert(persisted.AppliedVersion == 6,
+            "La migration incohérente doit être annulée sans journaliser les versions suivantes.");
     });
 }
 
