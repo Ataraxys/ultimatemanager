@@ -10,5 +10,7 @@ public interface IWhatsAppGroupRepository
     Task<WhatsAppGroup?> GetByIdAsync(Guid groupId, CancellationToken cancellationToken = default);
     Task<WhatsAppGroup> SaveAsync(WhatsAppGroup group, CancellationToken cancellationToken = default);
     Task SetContactsAsync(Guid groupId, IReadOnlyCollection<Guid> contactIds, CancellationToken cancellationToken = default);
+    Task AddContactAsync(Guid groupId, Guid contactId, CancellationToken cancellationToken = default);
+    Task RemoveContactAsync(Guid groupId, Guid contactId, CancellationToken cancellationToken = default);
     Task DeleteAsync(Guid groupId, CancellationToken cancellationToken = default);
 }
