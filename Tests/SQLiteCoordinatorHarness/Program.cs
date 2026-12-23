@@ -1476,6 +1476,18 @@ static async Task TestDocumentStorageEnforcesPrivatePathAndSizeLimitAsync()
         var insidePath = Path.Combine(documentsDirectory, "document.pdf");
         Assert(DocumentStoragePath.IsStoredDocumentPath(documentsDirectory, insidePath),
             "Un document dans le dossier privé doit être accepté.");
+
+        var hostilePickerPath = DocumentStoragePath.CreateDestinationPath(
+            documentsDirectory, @"..\\..\\outside/evil?:name.pdf");
+        Assert(DocumentStoragePath.IsStoredDocumentPath(documentsDirectory, hostilePickerPath),
+            "Un nom de fichier fourni par le sélecteur ne doit jamais sortir du dossier privé.");
+        Assert(Path.GetFileName(hostilePickerPath).Contains("name.pdf", StringComparison.Ordinal) &&
+               !Path.GetFileName(hostilePickerPath).Contains('\\\\'),
+            "Le nom du document doit être réduit à un nom de fichier sûr sans segments de chemin.");
+        var longPickerName = DocumentStoragePath.CreateDestinationPath(
+            documentsDirectory, new string('a', 500) + ".pdf");
+        Assert(Path.GetFileName(longPickerName).Length <= 120 + 33,
+            "Le nom final doit rester borné pour éviter les noms de fichier excessifs.");
         Assert(!DocumentStoragePath.IsStoredDocumentPath(documentsDirectory, outsidePath),
             "Un document situé hors du dossier privé doit être refusé.");
         Assert(!DocumentStoragePath.IsStoredDocumentPath(documentsDirectory, Path.Combine(documentsDirectory, "..", "outside.pdf")),
