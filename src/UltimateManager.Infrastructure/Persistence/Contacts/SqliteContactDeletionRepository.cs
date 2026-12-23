@@ -82,7 +82,10 @@ public sealed class SqliteContactDeletionRepository : IContactDeletionRepository
             .ToHashSet();
         // TemplateId is the canonical owner, while BlockDefinitionId keeps the
         // reference check safe for older rows whose template ownership was not populated.
+        // Materialize first: sqlite-net cannot reliably translate HashSet.Contains
+        // inside its expression tree, especially for nullable legacy foreign keys.
         var fieldIds = connection.Table<ContactFieldDefinitionRow>()
+            .ToList()
             .Where(field => field.TemplateId == templateId ||
                             (field.BlockDefinitionId.HasValue && blockIds.Contains(field.BlockDefinitionId.Value)))
             .Select(field => field.Id)
