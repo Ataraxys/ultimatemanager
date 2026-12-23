@@ -99,6 +99,46 @@ public sealed class SqliteWhatsAppGroupRepository : IWhatsAppGroupRepository
         }, cancellationToken);
     }
 
+    public async Task AddContactAsync(Guid groupId, Guid contactId, CancellationToken cancellationToken = default)
+    {
+        await EnsureAsync(cancellationToken);
+        await _database.ExecuteTransactionAsync(c =>
+        {
+            var group = c.Find<WhatsAppGroupRow>(groupId);
+            if (group is null || group.WorkspaceId != _workspace.WorkspaceId)
+                throw new InvalidOperationException("Le groupe n’existe pas dans l’espace de travail actif.");
+
+            var contact = c.Find<ContactRow>(contactId);
+            if (contact is null || contact.WorkspaceId != _workspace.WorkspaceId)
+                throw new InvalidOperationException("Le contact n’existe pas dans l’espace de travail actif.");
+
+            var existing = c.Table<ContactWhatsAppGroupRow>().ToList().FirstOrDefault(x =>
+                x.WorkspaceId == _workspace.WorkspaceId && x.GroupId == groupId && x.ContactId == contactId);
+            if (existing is null)
+                c.Insert(new ContactWhatsAppGroupRow
+                {
+                    Id = Guid.NewGuid(), WorkspaceId = _workspace.WorkspaceId,
+                    GroupId = groupId, ContactId = contactId, CreatedAt = DateTime.UtcNow
+                });
+        }, cancellationToken);
+    }
+
+    public async Task RemoveContactAsync(Guid groupId, Guid contactId, CancellationToken cancellationToken = default)
+    {
+        await EnsureAsync(cancellationToken);
+        await _database.ExecuteTransactionAsync(c =>
+        {
+            var group = c.Find<WhatsAppGroupRow>(groupId);
+            if (group is null || group.WorkspaceId != _workspace.WorkspaceId)
+                throw new InvalidOperationException("Le groupe n’existe pas dans l’espace de travail actif.");
+
+            var links = c.Table<ContactWhatsAppGroupRow>().ToList().Where(x =>
+                x.WorkspaceId == _workspace.WorkspaceId && x.GroupId == groupId && x.ContactId == contactId).ToList();
+            foreach (var link in links)
+                c.Delete<ContactWhatsAppGroupRow>(link.Id);
+        }, cancellationToken);
+    }
+
     public async Task DeleteAsync(Guid groupId, CancellationToken cancellationToken = default)
     {
         await EnsureAsync(cancellationToken);
