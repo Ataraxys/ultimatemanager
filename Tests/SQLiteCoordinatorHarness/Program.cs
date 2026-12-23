@@ -119,6 +119,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("104_COMPLETE_BACKUP_ARCHIVE_VALIDATION_REJECTS_INCOMPLETE_OR_MISMATCHED_ARCHIVES", TestCompleteBackupArchiveValidationAsync),
     ("130_BACKUP_ATTACHMENT_STREAMING_ENFORCES_SIZE_LIMITS", TestBackupAttachmentStreamingEnforcesSizeLimitsAsync),
     ("131_CLIENT_BACKUP_JSON_IMPORT_ENFORCES_BYTE_LIMIT", TestClientBackupJsonImportEnforcesByteLimitAsync),
+    ("132_BOUNDED_WRITE_STREAM_REJECTS_OVERSIZED_BACKUP_EXPORTS", TestBoundedWriteStreamRejectsOversizedBackupExportsAsync),
     ("105_CONTACT_BACKUP_MAPPING_PRESERVES_ALL_SNAPSHOT_FIELDS", TestContactBackupMappingPreservesAllSnapshotFields),
     ("106_CLIENT_EDIT_MAPPING_NORMALIZES_CORE_INPUTS", TestClientEditMappingNormalizesCoreInputs),
     ("107_DEBOUNCED_OPERATION_RUNS_ONLY_LATEST", TestDebouncedOperationRunsOnlyLatestAsync),
@@ -5639,6 +5640,24 @@ static Task TestConcurrentClientTemplateCreationSingleRecordAsync() => WithDynam
     Assert(raw.Table<EntityTemplate>().Count(item => item.OwnerEntityId == clientId) == 1,
         "Les appels concurrents ont créé plusieurs templates privés pour le même client.");
 });
+
+static async Task TestBoundedWriteStreamRejectsOversizedBackupExportsAsync()
+{
+    using var destination = new MemoryStream();
+    await using (var bounded = new BoundedWriteStream(destination, maximumBytes: 4, leaveOpen: true))
+    {
+        await bounded.WriteAsync(new byte[] { 1, 2, 3, 4 });
+        var failure = await CaptureExceptionAsync(async () =>
+            await bounded.WriteAsync(new byte[] { 5 }));
+        Assert(failure is InvalidDataException,
+            "Une sauvegarde JSON qui dépasse le quota doit être interrompue pendant l'écriture.");
+        Assert(destination.ToArray().SequenceEqual(new byte[] { 1, 2, 3, 4 }),
+            "Le flux ne doit jamais écrire les octets qui dépassent le quota.");
+    }
+
+    Assert(destination.CanWrite,
+        "Le flux de destination doit rester ouvert lorsque leaveOpen est activé.");
+}
 
 static async Task TestClientBackupJsonImportEnforcesByteLimitAsync()
 {

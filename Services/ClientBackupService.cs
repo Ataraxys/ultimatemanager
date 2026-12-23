@@ -36,8 +36,12 @@ public sealed class ClientBackupService : IClientBackupService
             // fully consumed before the backup is published.
             var snapshot = clients.ToList();
             await using (var stream = File.Create(temporaryPath))
+            await using (var boundedStream = new BoundedWriteStream(
+                stream, MaximumBackupBytes, leaveOpen: true))
             {
-                await JsonSerializer.SerializeAsync(stream, snapshot, SerializerOptions, cancellationToken);
+                await JsonSerializer.SerializeAsync(
+                    boundedStream, snapshot, SerializerOptions, cancellationToken);
+                await boundedStream.FlushAsync(cancellationToken);
                 await stream.FlushAsync(cancellationToken);
             }
 
