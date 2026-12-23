@@ -4943,7 +4943,8 @@ static Task TestTemplatePropagationHandlesAmbiguousAndOrphanedValuesAsync() =>
     Assert(!reloaded.Blocks.SelectMany(item => item.Values).Any(),
         "Des valeurs historiques ambiguës ne doivent pas être choisies arbitrairement.");
     var migratedStandalonePhone = reloaded.StandaloneFields.SingleOrDefault(item =>
-        item.Definition.Id != Guid.Empty && item.Value?.ValueJson.Contains(client.PhoneNumber, StringComparison.Ordinal) == true);
+        item.Definition.Label == sourceStandalonePhone.Label &&
+        item.Value?.ValueJson.Contains(client.PhoneNumber, StringComparison.Ordinal) == true);
     Assert(migratedStandalonePhone is not null,
         "La propagation doit aussi reprendre le téléphone historique du contact vers un champ autonome.");
 
