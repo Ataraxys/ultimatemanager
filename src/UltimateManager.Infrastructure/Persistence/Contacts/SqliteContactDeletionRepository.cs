@@ -1,6 +1,7 @@
 using SQLite;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Infrastructure.Persistence.DynamicForms.Rows;
+using UltimateManager.Infrastructure.Persistence.DynamicForms.Rows;
 
 namespace UltimateManager.Infrastructure.Persistence.Contacts;
 
@@ -62,7 +63,8 @@ public sealed class SqliteContactDeletionRepository : IContactDeletionRepository
                          (template.OwnerEntityId == contact.Id && template.OwnerEntityType == "Client") ||
                          templateIds.Contains(template.Id)))
             {
-                if (connection.Table<ContactEntityRecordRow>().Any(record => record.TemplateId == template.Id))
+                if (connection.Table<ContactEntityRecordRow>().Any(record => record.TemplateId == template.Id) ||
+                    HasRemainingDefinitionReferences(connection, template.Id))
                     continue;
 
                 DeleteTemplateDefinitions(connection, template.Id);
@@ -71,6 +73,25 @@ public sealed class SqliteContactDeletionRepository : IContactDeletionRepository
 
             connection.Delete(contact);
         }, cancellationToken);
+    }
+
+    private static bool HasRemainingDefinitionReferences(SQLiteConnection connection, Guid templateId)
+    {
+        var blockIds = connection.Table<ContactBlockDefinitionRow>()
+            .Where(block => block.TemplateId == templateId)
+            .Select(block => block.Id)
+            .ToHashSet();
+        var fieldIds = connection.Table<ContactFieldDefinitionRow>()
+            .Where(field => field.TemplateId == templateId)
+            .Select(field => field.Id)
+            .ToHashSet();
+
+        var blockInstances = connection.Table<BlockInstanceRow>().ToList();
+        if (blockInstances.Any(instance => blockIds.Contains(instance.BlockDefinitionId)))
+            return true;
+
+        var fieldValues = connection.Table<FieldValueRow>().ToList();
+        return fieldValues.Any(value => fieldIds.Contains(value.FieldDefinitionId));
     }
 
     private static void DeleteTemplateDefinitions(SQLiteConnection connection, Guid templateId)

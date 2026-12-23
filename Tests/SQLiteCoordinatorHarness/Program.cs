@@ -1943,9 +1943,12 @@ static async Task TestClientDeleteAsync()
         Assert(check.Find<EntityRecord>(record.Id) is null, "Le record dynamique du contact doit être supprimé.");
         Assert(check.Find<FieldValue>(value.Id) is null, "Les valeurs du record doivent être supprimées.");
         Assert(check.Find<BlockInstance>(instance.Id) is null, "Les instances de blocs doivent être supprimées.");
-        Assert(check.Find<EntityTemplate>(template.Id) is null, "Le template privé vide doit être supprimé.");
-        Assert(check.Find<BlockDefinition>(block.Id) is null, "Les définitions de blocs du template privé doivent être supprimées.");
-        Assert(check.Find<FieldDefinition>(field.Id) is null, "Les définitions de champs du template privé doivent être supprimées.");
+        Assert(check.Find<EntityTemplate>(template.Id) is not null,
+            "Le template privé doit être conservé tant qu'une valeur d'un autre record référence ses champs.");
+        Assert(check.Find<BlockDefinition>(block.Id) is not null,
+            "Les définitions de blocs doivent être conservées tant qu'une instance externe les référence.");
+        Assert(check.Find<FieldDefinition>(field.Id) is not null,
+            "Les définitions de champs doivent être conservées tant qu'une valeur externe les référence.");
         Assert(check.Find<FieldValue>(foreignValue.Id) is not null,
             "Une valeur appartenant à un record d'un autre Workspace ne doit pas être supprimée.");
         Assert(check.Find<EntityRecord>(supplierRecord.Id) is not null,
