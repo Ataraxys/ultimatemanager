@@ -1,7 +1,6 @@
 using SQLite;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Infrastructure.Persistence.DynamicForms.Rows;
-using UltimateManager.Infrastructure.Persistence.DynamicForms.Rows;
 
 namespace UltimateManager.Infrastructure.Persistence.Contacts;
 
@@ -81,8 +80,10 @@ public sealed class SqliteContactDeletionRepository : IContactDeletionRepository
             .Where(block => block.TemplateId == templateId)
             .Select(block => block.Id)
             .ToHashSet();
+        // TemplateId is the canonical owner, while BlockDefinitionId keeps the
+        // reference check safe for older rows whose template ownership was not populated.
         var fieldIds = connection.Table<ContactFieldDefinitionRow>()
-            .Where(field => field.TemplateId == templateId)
+            .Where(field => field.TemplateId == templateId || blockIds.Contains(field.BlockDefinitionId))
             .Select(field => field.Id)
             .ToHashSet();
 
