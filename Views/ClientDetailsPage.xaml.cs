@@ -143,7 +143,11 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         }
         else if (_loadedClientId != Guid.Empty)
         {
-            try { await _viewModel.RefreshMeetingsAsync(); }
+            try
+            {
+                await _viewModel.RefreshMeetingsAsync();
+                await _viewModel.RefreshWhatsAppGroupsAsync();
+            }
             catch (Exception exception) { await DisplayAlertAsync("Actualisation impossible", exception.Message, "OK"); }
         }
     }
