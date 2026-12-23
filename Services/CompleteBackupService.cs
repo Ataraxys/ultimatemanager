@@ -127,13 +127,20 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
                 }
 
                 await WriteJsonAsync(archive, "values.json", exportedValues, cancellationToken);
+                long copiedAttachmentBytes = 0;
                 foreach (var attachment in attachments)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    var remainingArchiveBytes = BackupArchiveValidator.MaximumExpandedArchiveBytes - copiedAttachmentBytes;
+                    var maximumAttachmentBytes = Math.Min(
+                        BackupArchiveValidator.MaximumExpandedEntryBytes,
+                        remainingArchiveBytes);
                     var entry = archive.CreateEntry(attachment.EntryName, CompressionLevel.Fastest);
                     await using var target = entry.Open();
                     await using var source = File.OpenRead(attachment.FilePath);
-                    await source.CopyToAsync(target, cancellationToken);
+                    var copiedLength = await CopyAttachmentPayloadAsync(
+                        source, target, maximumAttachmentBytes, cancellationToken);
+                    BackupArchiveValidator.ValidateAttachmentSize(copiedLength, ref copiedAttachmentBytes);
                 }
             }
 
@@ -193,6 +200,47 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
         CreatedAt = meeting.CreatedAt,
         UpdatedAt = meeting.UpdatedAt
     };
+
+    internal static async Task<long> CopyAttachmentPayloadAsync(
+        Stream source,
+        Stream destination,
+        long maximumBytes,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(destination);
+        if (!source.CanRead)
+            throw new ArgumentException("Le flux source doit être lisible.", nameof(source));
+        if (!destination.CanWrite)
+            throw new ArgumentException("Le flux de destination doit être accessible en écriture.", nameof(destination));
+        if (maximumBytes < 0)
+            throw new ArgumentOutOfRangeException(nameof(maximumBytes));
+
+        var buffer = new byte[81920];
+        long totalBytes = 0;
+        while (true)
+        {
+            var read = await source.ReadAsync(buffer.AsMemory(0, buffer.Length), cancellationToken);
+            if (read == 0)
+                return totalBytes;
+
+            long nextTotal;
+            try
+            {
+                nextTotal = checked(totalBytes + read);
+            }
+            catch (OverflowException exception)
+            {
+                throw new InvalidDataException("La pièce jointe dépasse la taille maximale autorisée.", exception);
+            }
+
+            if (nextTotal > maximumBytes)
+                throw new InvalidDataException("La pièce jointe dépasse la taille maximale autorisée.");
+
+            await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+            totalBytes = nextTotal;
+        }
+    }
 
     private static async Task WriteJsonAsync<T>(ZipArchive archive, string name, T value, CancellationToken cancellationToken)
     {

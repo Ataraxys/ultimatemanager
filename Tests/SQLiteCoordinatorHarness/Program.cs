@@ -117,6 +117,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("102_GOOGLE_PLACES_FAILURE_CLASSIFICATION", TestGooglePlacesFailureClassification),
     ("103_GOOGLE_PLACES_HTTP_ERROR_BODY_PRESERVES_SERVICE_STATUS", TestGooglePlacesHttpErrorBodyPreservesServiceStatusAsync),
     ("104_COMPLETE_BACKUP_ARCHIVE_VALIDATION_REJECTS_INCOMPLETE_OR_MISMATCHED_ARCHIVES", TestCompleteBackupArchiveValidationAsync),
+    ("130_BACKUP_ATTACHMENT_STREAMING_ENFORCES_SIZE_LIMITS", TestBackupAttachmentStreamingEnforcesSizeLimitsAsync),
     ("105_CONTACT_BACKUP_MAPPING_PRESERVES_ALL_SNAPSHOT_FIELDS", TestContactBackupMappingPreservesAllSnapshotFields),
     ("106_CLIENT_EDIT_MAPPING_NORMALIZES_CORE_INPUTS", TestClientEditMappingNormalizesCoreInputs),
     ("107_DEBOUNCED_OPERATION_RUNS_ONLY_LATEST", TestDebouncedOperationRunsOnlyLatestAsync),
@@ -5602,6 +5603,56 @@ static Task TestConcurrentClientTemplateCreationSingleRecordAsync() => WithDynam
     Assert(raw.Table<EntityTemplate>().Count(item => item.OwnerEntityId == clientId) == 1,
         "Les appels concurrents ont créé plusieurs templates privés pour le même client.");
 });
+
+static async Task TestBackupAttachmentStreamingEnforcesSizeLimitsAsync()
+{
+    using var source = new MemoryStream(new byte[] { 1, 2, 3, 4, 5 });
+    using var destination = new MemoryStream();
+    var copied = await CompleteBackupService.CopyAttachmentPayloadAsync(source, destination, maximumBytes: 5);
+    Assert(copied == 5 && destination.ToArray().SequenceEqual(new byte[] { 1, 2, 3, 4, 5 }),
+        "La copie bornée doit conserver exactement les octets autorisés.");
+
+    using var oversizedSource = new MemoryStream(new byte[] { 1, 2, 3, 4, 5, 6 });
+    using var rejectedDestination = new MemoryStream();
+    var failure = await CaptureExceptionAsync(async () =>
+        await CompleteBackupService.CopyAttachmentPayloadAsync(
+            oversizedSource, rejectedDestination, maximumBytes: 5));
+    Assert(failure is InvalidDataException,
+        "Un flux qui dépasse sa limite doit être rejeté pendant la copie, avant de remplir l’archive.");
+    Assert(rejectedDestination.Length <= 5,
+        "La copie doit s’arrêter à la limite au lieu d’écrire le bloc qui la dépasse.");
+
+    using var emptySource = new MemoryStream(Array.Empty<byte>());
+    using var emptyDestination = new MemoryStream();
+    Assert(await CompleteBackupService.CopyAttachmentPayloadAsync(
+            emptySource, emptyDestination, maximumBytes: 0) == 0,
+        "Une pièce jointe vide doit rester valide même lorsque le quota restant est nul.");
+
+    long cumulativeBytes = 0;
+    BackupArchiveValidator.ValidateAttachmentSize(
+        BackupArchiveValidator.MaximumExpandedEntryBytes, ref cumulativeBytes);
+    BackupArchiveValidator.ValidateAttachmentSize(
+        BackupArchiveValidator.MaximumExpandedEntryBytes, ref cumulativeBytes);
+    Assert(cumulativeBytes == BackupArchiveValidator.MaximumExpandedArchiveBytes,
+        "Le cumul doit accepter exactement la limite globale de l’archive.");
+
+    var cumulativeFailure = await CaptureExceptionAsync(() =>
+    {
+        BackupArchiveValidator.ValidateAttachmentSize(1, ref cumulativeBytes);
+        return Task.CompletedTask;
+    });
+    Assert(cumulativeFailure is InvalidDataException,
+        "Le cumul des pièces jointes ne doit jamais dépasser la limite globale.");
+
+    long overflowBytes = long.MaxValue;
+    var overflowFailure = await CaptureExceptionAsync(() =>
+    {
+        BackupArchiveValidator.ValidateAttachmentSize(1, ref overflowBytes);
+        return Task.CompletedTask;
+    });
+    Assert(overflowFailure is InvalidDataException,
+        "Un dépassement arithmétique du cumul doit être rejeté explicitement.");
+}
 
 static async Task TestCompleteBackupRestoreFailsClosedAsync()
 {
