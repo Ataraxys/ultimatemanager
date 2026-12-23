@@ -32,20 +32,6 @@ internal sealed class StandaloneFieldsMigration : ISqliteMigration
             }
         }
 
-        if (hasTemplateId)
-        {
-            var mismatchedFieldOwners = connection.ExecuteScalar<int>(
-                "SELECT COUNT(*) FROM FieldDefinitions f " +
-                "INNER JOIN BlockDefinitions b ON b.Id = f.BlockDefinitionId " +
-                "WHERE f.TemplateId IS NOT NULL AND f.TemplateId <> '' AND f.TemplateId <> b.TemplateId");
-            if (mismatchedFieldOwners != 0)
-            {
-                throw new InvalidOperationException(
-                    "La migration des champs autonomes est interrompue : certains champs déclarent un modèle différent de celui de leur bloc parent.");
-            }
-        }
-
-        var blockColumn = columns.FirstOrDefault(column => column.Name == "BlockDefinitionId");
         var blockColumnIsNotNull = connection.ExecuteScalar<int>(
             "SELECT COUNT(*) FROM pragma_table_info('FieldDefinitions') " +
             "WHERE name = 'BlockDefinitionId' AND \"notnull\" = 1") > 0;

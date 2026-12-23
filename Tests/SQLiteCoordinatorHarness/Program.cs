@@ -1172,7 +1172,64 @@ static async Task TestSqliteMigrationsAreVersionedIdempotentAndAtomicAsync()
             [
                 new HarnessSqliteMigration(1, "Migration one", _ => { }),
                 new HarnessSqliteMigration(1, "Migration two", _ => { })
-            ])));
+            ])));    await WithCoordinatorAsync(async coordinator =>
+    {
+        await coordinator.ExecuteTransactionAsync(connection =>
+        {
+            connection.Execute(
+                "CREATE TABLE SchemaMigrations (Version INTEGER NOT NULL PRIMARY KEY, Name TEXT NOT NULL, AppliedAtUtc TEXT NOT NULL)");
+            connection.Execute(
+                "INSERT INTO SchemaMigrations (Version, Name, AppliedAtUtc) VALUES (9, 'Unknown future migration', ?)",
+                DateTime.UtcNow);
+        });
+
+        var runner = new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
+            coordinator,
+            [new HarnessSqliteMigration(1, "Migration one", _ =>
+                throw new InvalidOperationException("Une migration future ne doit pas être ignorée."))]);
+        await AssertThrowsAsync<InvalidOperationException>(() => runner.EnsureAppliedAsync());
+        var probeExists = await coordinator.ReadAsync(connection =>
+            connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'MigrationProbe'"));
+        Assert(probeExists == 0, "Une version de schéma future doit être refusée avant toute migration applicative.");
+    });
+
+    await WithCoordinatorAsync(async coordinator =>
+    {
+        await coordinator.ExecuteTransactionAsync(connection =>
+        {
+            connection.Execute(
+                "CREATE TABLE SchemaMigrations (Version INTEGER NOT NULL PRIMARY KEY, Name TEXT NOT NULL, AppliedAtUtc TEXT NOT NULL)");
+            connection.Execute(
+                "INSERT INTO SchemaMigrations (Version, Name, AppliedAtUtc) VALUES (2, 'Migration two', ?)",
+                DateTime.UtcNow);
+        });
+
+        var runner = new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
+            coordinator,
+            [
+                new HarnessSqliteMigration(1, "Migration one", _ =>
+                    throw new InvalidOperationException("Une histoire incomplète ne doit pas être réparée automatiquement.")),
+                new HarnessSqliteMigration(2, "Migration two", _ => { })
+            ]);
+        await AssertThrowsAsync<InvalidOperationException>(() => runner.EnsureAppliedAsync());
+    });
+
+    await WithCoordinatorAsync(async coordinator =>
+    {
+        await coordinator.ExecuteTransactionAsync(connection =>
+        {
+            connection.Execute(
+                "CREATE TABLE SchemaMigrations (Version INTEGER NOT NULL PRIMARY KEY, Name TEXT NOT NULL, AppliedAtUtc TEXT NOT NULL)");
+            connection.Execute(
+                "INSERT INTO SchemaMigrations (Version, Name, AppliedAtUtc) VALUES (1, 'Different migration name', ?)",
+                DateTime.UtcNow);
+        });
+
+        var runner = new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
+            coordinator,
+            [new HarnessSqliteMigration(1, "Expected migration name", _ => { })]);
+        await AssertThrowsAsync<InvalidOperationException>(() => runner.EnsureAppliedAsync());
+    });
 }
 
 static async Task TestDynamicFormsMigrationAdoptsLegacySchemaAsync()
