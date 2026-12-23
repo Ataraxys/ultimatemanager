@@ -137,7 +137,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("122_CONTACT_PROPAGATION_REJECTS_CROSS_BLOCK_FIELD_OWNERSHIP", TestContactPropagationRejectsCrossBlockFieldOwnershipAsync),
     ("123_STRUCTURE_DELETE_REJECTS_SAME_WORKSPACE_FOREIGN_RECORD_REFERENCES", TestStructureDeleteRejectsSameWorkspaceForeignRecordReferencesAsync),
     ("124_BACKUP_ATTACHMENT_SIZE_LIMITS", TestBackupAttachmentSizeLimits),
-    ("125_RECORD_FIELD_BLOCK_OWNERSHIP_IS_TEMPLATE_SCOPED", TestRecordFieldBlockOwnershipIsTemplateScopedAsync)
+    ("125_RECORD_FIELD_BLOCK_OWNERSHIP_IS_TEMPLATE_SCOPED", TestRecordFieldBlockOwnershipIsTemplateScopedAsync),
+    ("126_GOOGLE_PLACES_REJECTS_INVALID_COORDINATES", TestGooglePlacesRejectsInvalidCoordinatesAsync)
 };
 
 var failed = 0;
@@ -5935,6 +5936,43 @@ static async Task TestGooglePlacesRequiresApiKeyBeforeNetworkAccessAsync()
     Assert(failure is InvalidOperationException &&
            GooglePlacesFailureClassifier.Classify(failure) == GooglePlacesFailureKind.Configuration,
         "Une clé Google absente doit produire une erreur de configuration explicite avant tout appel réseau.");
+}
+
+static async Task TestGooglePlacesRejectsInvalidCoordinatesAsync()
+{
+    var requestCount = 0;
+    using (var handler = new StubHttpMessageHandler(_ =>
+    {
+        requestCount++;
+        return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        {
+            Content = new StringContent("{\"id\":\"place-1\",\"location\":{\"latitude\":91,\"longitude\":4}}")
+        };
+    }))
+    using (var client = new HttpClient(handler))
+    {
+        var provider = new GooglePlaceSearchProvider(client, "test-key-not-a-real-secret");
+        var invalidResponse = await CaptureExceptionAsync(() => provider.GetLocationAsync("place-1"));
+        Assert(invalidResponse is InvalidDataException,
+            "Une réponse Places contenant une latitude hors limites doit être rejetée.");
+    }
+
+    using (var handler = new StubHttpMessageHandler(_ =>
+    {
+        requestCount++;
+        return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        {
+            Content = new StringContent("{\"status\":\"ZERO_RESULTS\",\"results\":[]}")
+        };
+    }))
+    using (var client = new HttpClient(handler))
+    {
+        var provider = new GooglePlaceSearchProvider(client, "test-key-not-a-real-secret");
+        var invalidInput = await CaptureExceptionAsync(() => provider.ResolveAddressAsync(double.NaN, 4.0));
+        Assert(invalidInput is ArgumentOutOfRangeException,
+            "Une coordonnée NaN doit être rejetée avant l’appel réseau.");
+        Assert(requestCount == 1, "Une coordonnée invalide ne doit déclencher aucune requête réseau.");
+    }
 }
 
 static async Task TestGooglePlacesHttpFailuresAreExplicitAsync()

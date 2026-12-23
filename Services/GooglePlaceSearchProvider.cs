@@ -84,9 +84,14 @@ public sealed class GooglePlaceSearchProvider : IPlaceSearchProvider
             return null;
         }
 
+        var latitudeValue = latitude.GetDouble();
+        var longitudeValue = longitude.GetDouble();
+        if (!IsValidCoordinates(latitudeValue, longitudeValue))
+            throw new InvalidDataException("Google Places a renvoyé des coordonnées géographiques invalides.");
+
         return new LocationResult(
-            latitude.GetDouble(),
-            longitude.GetDouble(),
+            latitudeValue,
+            longitudeValue,
             root.TryGetProperty("formattedAddress", out var address) ? NormalizeAddress(address.GetString()) : string.Empty,
             root.TryGetProperty("id", out var id) ? id.GetString() : placeId);
     }
@@ -96,6 +101,9 @@ public sealed class GooglePlaceSearchProvider : IPlaceSearchProvider
         double longitude,
         CancellationToken cancellationToken = default)
     {
+        if (!IsValidCoordinates(latitude, longitude))
+            throw new ArgumentOutOfRangeException(nameof(latitude), "Les coordonnées doivent être finies et comprises dans les limites géographiques.");
+
         EnsureApiKeyConfigured();
 
         var url = $"https://maps.googleapis.com/maps/api/geocode/json?latlng={latitude.ToString(System.Globalization.CultureInfo.InvariantCulture)},{longitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}&key={Uri.EscapeDataString(_apiKey)}";
@@ -119,6 +127,10 @@ public sealed class GooglePlaceSearchProvider : IPlaceSearchProvider
             ? NormalizeAddress(address.GetString())
             : null;
     }
+
+    private static bool IsValidCoordinates(double latitude, double longitude) =>
+        double.IsFinite(latitude) && double.IsFinite(longitude) &&
+        latitude is >= -90 and <= 90 && longitude is >= -180 and <= 180;
 
     private void EnsureApiKeyConfigured()
     {
