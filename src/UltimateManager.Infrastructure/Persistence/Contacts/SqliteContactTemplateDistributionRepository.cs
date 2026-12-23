@@ -307,8 +307,23 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                     oldTemplate.OwnerEntityType == "Client" &&
                     !connection.Table<EntityRecordRow>().Any(item => item.TemplateId == oldTemplate.Id))
                 {
-                    DeleteTemplateDefinitions(connection, oldTemplate.Id);
-                    connection.Delete(oldTemplate);
+                    // A malformed/legacy record may still reference one of these definitions
+                    // without referencing the template itself. Never cascade-delete its values.
+                    var danglingBlockReferences = connection.ExecuteScalar<int>(
+                        "SELECT COUNT(*) FROM BlockInstances bi " +
+                        "INNER JOIN BlockDefinitions bd ON bd.Id = bi.BlockDefinitionId " +
+                        "WHERE bd.TemplateId = ?",
+                        oldTemplate.Id);
+                    var danglingFieldReferences = connection.ExecuteScalar<int>(
+                        "SELECT COUNT(*) FROM FieldValues fv " +
+                        "INNER JOIN FieldDefinitions fd ON fd.Id = fv.FieldDefinitionId " +
+                        "WHERE fd.TemplateId = ?",
+                        oldTemplate.Id);
+                    if (danglingBlockReferences == 0 && danglingFieldReferences == 0)
+                    {
+                        DeleteTemplateDefinitions(connection, oldTemplate.Id);
+                        connection.Delete(oldTemplate);
+                    }
                 }
 
                 updatedCount++;
