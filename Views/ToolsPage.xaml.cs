@@ -85,35 +85,45 @@ public partial class ToolsPage : ContentPage
             return;
         }
 
-        var existingClients = await _clientService.GetAllAsync();
         var importedCount = 0;
-        foreach (var importedClient in importedClients)
+        try
         {
-            var duplicate = FindDuplicate(existingClients, importedClient);
-            if (duplicate is null)
+            var existingClients = await _clientService.GetAllAsync();
+            foreach (var importedClient in importedClients)
             {
-                importedClient.Id = importedClient.Id == Guid.Empty ? Guid.NewGuid() : importedClient.Id;
-                await _clientService.CreateAsync(importedClient);
-                existingClients = existingClients.Append(importedClient).ToList();
+                var duplicate = FindDuplicate(existingClients, importedClient);
+                if (duplicate is null)
+                {
+                    importedClient.Id = importedClient.Id == Guid.Empty ? Guid.NewGuid() : importedClient.Id;
+                    await _clientService.CreateAsync(importedClient);
+                    existingClients = existingClients.Append(importedClient).ToList();
+                    importedCount++;
+                    continue;
+                }
+
+                if (!await DisplayAlertAsync("Contact déjà présent",
+                        $"{importedClient.FullName} existe déjà. Remplacer ses informations ?",
+                        "Remplacer", "Ignorer"))
+                    continue;
+
+                importedClient.Id = duplicate.Id;
+                importedClient.UpdatedAt = DateTime.UtcNow;
+                await _clientService.UpdateAsync(importedClient);
                 importedCount++;
-                continue;
             }
 
-            if (!await DisplayAlertAsync("Contact déjà présent",
-                    $"{importedClient.FullName} existe déjà. Remplacer ses informations ?",
-                    "Remplacer", "Ignorer"))
-                continue;
+            if (importedCount > 0)
+                await _automaticBackupService.SaveAfterChangeAsync();
 
-            importedClient.Id = duplicate.Id;
-            importedClient.UpdatedAt = DateTime.UtcNow;
-            await _clientService.UpdateAsync(importedClient);
-            importedCount++;
+            await DisplayAlertAsync("Importation terminée", $"{importedCount} contact(s) traité(s).", "OK");
         }
-
-        if (importedCount > 0)
-            await _automaticBackupService.SaveAfterChangeAsync();
-
-        await DisplayAlertAsync("Importation terminée", $"{importedCount} contact(s) traité(s).", "OK");
+        catch (Exception exception)
+        {
+            var detail = importedCount == 0
+                ? "Aucun contact n’a été importé."
+                : $"{importedCount} contact(s) ont été traités avant l’erreur. Vérifiez le répertoire avant de relancer l’import.";
+            await DisplayAlertAsync("Importation interrompue", $"{detail}\n\n{exception.Message}", "OK");
+        }
     }
 
     private static Client? FindDuplicate(IEnumerable<Client> clients, Client importedClient)
