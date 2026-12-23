@@ -133,7 +133,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("118_TEMPLATE_DELETE_REJECTS_DANGLING_REFERENCES", TestTemplateDeleteRejectsDanglingReferencesAsync),
     ("119_STRUCTURE_REPLACEMENT_REJECTS_FOREIGN_REFERENCES", TestStructureReplacementRejectsForeignReferencesAsync),
     ("120_TEMPLATE_PROPAGATION_PRESERVES_DANGLING_REFERENCES", TestTemplatePropagationPreservesDanglingReferencesAsync),
-    ("121_REUSABLE_CONTACT_TEMPLATE_REJECTS_INVALID_STRUCTURE", TestReusableContactTemplateRejectsInvalidStructureAsync)
+    ("121_REUSABLE_CONTACT_TEMPLATE_REJECTS_INVALID_STRUCTURE", TestReusableContactTemplateRejectsInvalidStructureAsync),
+    ("122_CONTACT_PROPAGATION_REJECTS_CROSS_BLOCK_FIELD_OWNERSHIP", TestContactPropagationRejectsCrossBlockFieldOwnershipAsync)
 };
 
 var failed = 0;
@@ -349,6 +350,38 @@ static Task TestReusableContactTemplateRejectsInvalidStructureAsync() =>
         await AssertThrowsAsync<InvalidOperationException>(async () =>
             await provisioningRepository.EnsurePrivateAsync(
                 workspaceId, Guid.NewGuid(), Guid.Empty, unboundSource));
+    });
+
+static Task TestContactPropagationRejectsCrossBlockFieldOwnershipAsync() =>
+    WithDynamicServiceAndDatabaseAsync(async (service, database) =>
+    {
+        var source = await service.CreateTemplateAsync("Modèle source");
+        var firstBlock = await service.AddBlockAsync(source.Template.Id, "Bloc A");
+        var secondBlock = await service.AddBlockAsync(source.Template.Id, "Bloc B");
+        var field = await service.AddFieldAsync(firstBlock.Id, "Champ du bloc A", FieldType.ShortText);
+
+        var invalidDefinition = new UltimateManager.Application.Abstractions.ReusableContactTemplateDefinition(
+            "Client",
+            new[]
+            {
+                new UltimateManager.Application.Abstractions.ReusableContactTemplateBlock(
+                    secondBlock.Id,
+                    secondBlock.Name,
+                    0,
+                    new[]
+                    {
+                        new UltimateManager.Application.Abstractions.ReusableContactTemplateField(
+                            field.Id, field.Label, field.FieldType, field.DisplayOrder, field.OptionsJson)
+                    })
+            });
+
+        var repository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactTemplateDistributionRepository(database);
+        await AssertThrowsAsync<InvalidOperationException>(() =>
+            repository.ApplyReusableAsync(
+                source.Template.WorkspaceId,
+                source.Template.Id,
+                invalidDefinition,
+                null));
     });
 
 static Task TestTemplateDeleteRejectsDanglingReferencesAsync() =>
