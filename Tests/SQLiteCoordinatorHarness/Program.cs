@@ -948,6 +948,19 @@ static Task TestWhatsAppGroupsAreWorkspaceScopedAsync() => WithCoordinatorAsync(
     await firstGroups.SetContactsAsync(group.Id, [firstContact.Id]);
     await secondGroups.SetContactsAsync(secondGroup.Id, [secondContact.Id]);
 
+    var thirdContact = await firstContactRepository.CreateAsync(new UltimateManager.Domain.Entities.Contact
+        { Id = Guid.NewGuid(), FirstName = "Claire", CreatedAt = DateTime.UtcNow });
+    await firstGroups.AddContactAsync(group.Id, thirdContact.Id);
+    await firstGroups.AddContactAsync(group.Id, thirdContact.Id); // Idempotent association.
+    var thirdResults = await firstGroups.GetForContactAsync(thirdContact.Id);
+    Assert(thirdResults.Count == 1 && thirdResults[0].Id == group.Id,
+        "L’ajout individuel doit associer un contact sans créer de doublon.");
+    await firstGroups.RemoveContactAsync(group.Id, thirdContact.Id);
+    Assert((await firstGroups.GetForContactAsync(thirdContact.Id)).Count == 0 &&
+           (await firstGroups.GetForContactAsync(firstContact.Id)).Count == 1,
+        "Le retrait individuel doit préserver les associations des autres contacts.");
+    await AssertThrowsAsync<InvalidOperationException>(() => firstGroups.AddContactAsync(group.Id, secondContact.Id));
+
     var firstResults = await firstGroups.GetForContactAsync(firstContact.Id);
     var secondResults = await secondGroups.GetForContactAsync(secondContact.Id);
     Assert(firstResults.Count == 1 && firstResults[0].Id == group.Id,
