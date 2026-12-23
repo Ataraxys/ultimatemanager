@@ -62,6 +62,7 @@
 	<Compile Include="..\..\Services\GoogleApiConfiguration.cs" Link="Production\GoogleApiConfiguration.cs" />
 	<Compile Include="..\..\Services\GooglePlaceSearchProvider.cs" Link="Production\GooglePlaceSearchProvider.cs" />
 	<Compile Include="..\..\Services\LocationResult.cs" Link="Production\LocationResult.cs" />
+	<Compile Include="..\..\Services\DocumentStoragePath.cs" Link="Production\DocumentStoragePath.cs" />
 	<Compile Include="..\..\Services\DynamicFieldValueSerializer.cs" Link="Production\DynamicFieldValueSerializer.cs" />
 	<Compile Include="..\..\Services\SqliteDynamicFormInitializer.cs" Link="Production\SqliteDynamicFormInitializer.cs" />
 	<Compile Include="..\..\Services\SqliteDynamicFormStructureService.cs" Link="Production\SqliteDynamicFormStructureService.cs" />

@@ -139,6 +139,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("124_BACKUP_ATTACHMENT_SIZE_LIMITS", TestBackupAttachmentSizeLimits),
     ("125_RECORD_FIELD_BLOCK_OWNERSHIP_IS_TEMPLATE_SCOPED", TestRecordFieldBlockOwnershipIsTemplateScopedAsync),
     ("126_GOOGLE_PLACES_REJECTS_INVALID_COORDINATES", TestGooglePlacesRejectsInvalidCoordinatesAsync),
+    ("127_STANDALONE_FIELD_MIGRATION_REJECTS_CROSS_TEMPLATE_OWNERSHIP", TestStandaloneFieldMigrationRejectsCrossTemplateOwnershipAsync),
+    ("128_DOCUMENT_STORAGE_PATH_REJECTS_TRAVERSAL", TestDocumentStoragePathRejectsTraversal),
     ("127_STANDALONE_FIELD_MIGRATION_REJECTS_CROSS_TEMPLATE_OWNERSHIP", TestStandaloneFieldMigrationRejectsCrossTemplateOwnershipAsync)
 };
 
@@ -1371,6 +1373,91 @@ static async Task TestStandaloneFieldMigrationRejectsCrossTemplateOwnershipAsync
         Assert(persisted.AppliedVersion == 6,
             "La migration incohérente doit être annulée sans journaliser les versions suivantes.");
     });
+}
+
+static async Task TestStandaloneFieldMigrationRejectsCrossTemplateOwnershipAsync()
+{
+    await WithCoordinatorAsync(async coordinator =>
+    {
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        var parentTemplateId = Guid.NewGuid();
+        var incorrectTemplateId = Guid.NewGuid();
+        var blockId = Guid.NewGuid();
+        var fieldId = Guid.NewGuid();
+        var now = DateTime.UtcNow;
+        var migrations = UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationCatalog.Create(workspace);
+
+        var legacyRunner = new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
+            coordinator,
+            migrations.Where(migration => migration.Version <= 6));
+        await legacyRunner.EnsureAppliedAsync();
+
+        await coordinator.ExecuteTransactionAsync(connection =>
+        {
+            connection.Execute(
+                "INSERT INTO EntityTemplates (Id, WorkspaceId, Name, EntityType, CreatedAt, UpdatedAt) VALUES (?, ?, ?, ?, ?, ?)",
+                parentTemplateId, workspace.WorkspaceId, "Modèle parent", "Client", now, now);
+            connection.Execute(
+                "INSERT INTO EntityTemplates (Id, WorkspaceId, Name, EntityType, CreatedAt, UpdatedAt) VALUES (?, ?, ?, ?, ?, ?)",
+                incorrectTemplateId, workspace.WorkspaceId, "Mauvais modèle", "Client", now, now);
+            connection.Execute(
+                "INSERT INTO BlockDefinitions (Id, TemplateId, Name, DisplayOrder) VALUES (?, ?, ?, ?)",
+                blockId, parentTemplateId, "Coordonnées", 0);
+            connection.Execute(
+                "INSERT INTO FieldDefinitions (Id, BlockDefinitionId, TemplateId, Label, FieldType, DisplayOrder, OptionsJson) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                fieldId, blockId, incorrectTemplateId, "Téléphone", (int)FieldType.Phone, 0, "[]");
+        });
+
+        var currentRunner = new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
+            coordinator,
+            migrations);
+        await AssertThrowsAsync<InvalidOperationException>(() => currentRunner.EnsureAppliedAsync());
+
+        var persisted = await coordinator.ReadAsync(async connection => new
+        {
+            TemplateId = await connection.ExecuteScalarAsync<string>(
+                "SELECT TemplateId FROM FieldDefinitions WHERE Id = ?", fieldId),
+            AppliedVersion = await connection.ExecuteScalarAsync<int>(
+                "SELECT MAX(Version) FROM SchemaMigrations")
+        });
+
+        Assert(Guid.TryParse(persisted.TemplateId, out var actualTemplateId) &&
+               actualTemplateId == incorrectTemplateId,
+            "Une migration interrompue doit laisser la référence historique intacte plutôt que la réécrire silencieusement.");
+        Assert(persisted.AppliedVersion == 6,
+            "La migration incohérente doit être annulée sans journaliser les versions suivantes.");
+    });
+}
+
+static Task TestDocumentStoragePathRejectsTraversal()
+{
+    var documentsDirectory = Path.Combine(Path.GetTempPath(), "UltimateManager", "documents");
+    var maliciousNames = new[]
+    {
+        @"..\..\outside.txt",
+        "../../outside.txt",
+        @"C:\Users\Public\..\outside.txt",
+        "/../../outside.txt"
+    };
+
+    foreach (var name in maliciousNames)
+    {
+        var destination = DocumentStoragePath.CreateDestinationPath(documentsDirectory, name);
+        Assert(string.Equals(
+                Path.GetFullPath(Path.GetDirectoryName(destination)!),
+                Path.GetFullPath(documentsDirectory),
+                StringComparison.OrdinalIgnoreCase),
+            "Un nom fourni par le sélecteur ne doit jamais sortir du dossier privé des documents.");
+        Assert(!Path.GetFileName(destination).Contains(Path.DirectorySeparatorChar) &&
+               !Path.GetFileName(destination).Contains(Path.AltDirectorySeparatorChar),
+            "Le nom final du document ne doit contenir aucun séparateur de chemin.");
+    }
+
+    var normalName = DocumentStoragePath.CreateDestinationPath(documentsDirectory, "Contrat final.pdf");
+    Assert(Path.GetFileName(normalName).EndsWith("_Contrat final.pdf", StringComparison.Ordinal),
+        "Le nom lisible du document doit être conservé après sécurisation.");
+    return Task.CompletedTask;
 }
 
 static async Task TestLegacyContactTemplateOwnershipMigrationAsync()

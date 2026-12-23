@@ -2017,7 +2017,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         var documentsDirectory = System.IO.Path.Combine(FileSystem.AppDataDirectory, "documents");
         Directory.CreateDirectory(documentsDirectory);
-        var destination = System.IO.Path.Combine(documentsDirectory, $"{Guid.NewGuid()}_{file.FileName}");
+        var destination = UltimateManager.Services.DocumentStoragePath.CreateDestinationPath(documentsDirectory, file.FileName);
         await using var source = await file.OpenReadAsync();
         await using var target = File.Create(destination);
         await source.CopyToAsync(target);
