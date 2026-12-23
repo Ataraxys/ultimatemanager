@@ -395,6 +395,33 @@ static Task TestReusableContactTemplateRejectsInvalidStructureAsync() =>
                 invalidDraft,
                 new Dictionary<Guid, string>()));
 
+        var duplicatedDraftBlockId = Guid.NewGuid();
+        var duplicatedDraft = new UltimateManager.Application.Abstractions.ContactDraftDefinition(
+            "Client",
+            new[]
+            {
+                new UltimateManager.Application.Abstractions.ContactDraftBlock(
+                    duplicatedDraftBlockId, "Coordonnées", 0,
+                    Array.Empty<UltimateManager.Application.Abstractions.ContactDraftField>())
+            },
+            Pages: new[]
+            {
+                new UltimateManager.Application.Abstractions.DynamicFormTemplatePage(
+                    Guid.NewGuid(), "Général", 0,
+                    new[]
+                    {
+                        new UltimateManager.Application.Abstractions.DynamicFormTemplatePageItem(
+                            "Block", duplicatedDraftBlockId, null, 0),
+                        new UltimateManager.Application.Abstractions.DynamicFormTemplatePageItem(
+                            "Block", duplicatedDraftBlockId, null, 1)
+                    })
+            });
+        await AssertThrowsAsync<InvalidOperationException>(async () =>
+            await draftRepository.CreateAsync(
+                new UltimateManager.Domain.Entities.Contact { Id = Guid.NewGuid() },
+                duplicatedDraft,
+                new Dictionary<Guid, string>()));
+
         var provisioningRepository =
             new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactTemplateProvisioningRepository(database);
         var unboundSource = new UltimateManager.Application.Abstractions.ReusableContactTemplateDefinition(
