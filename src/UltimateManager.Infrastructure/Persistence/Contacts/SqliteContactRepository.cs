@@ -74,7 +74,7 @@ public sealed class SqliteContactRepository : IContactRepository
             .Replace("_", "\\_", StringComparison.Ordinal);
         var pattern = $"%{escapedSearchText}%";
         var rows = await _database.ReadAsync(connection => connection.QueryAsync<ContactRow>(
-            "SELECT * FROM Clients WHERE WorkspaceId = ? AND (Identity LIKE ? ESCAPE '\\\\' OR FirstName LIKE ? ESCAPE '\\\\' OR LastName LIKE ? ESCAPE '\\\\' OR TagsJson LIKE ? ESCAPE '\\\\' OR City LIKE ? ESCAPE '\\\\' OR PhoneNumber LIKE ? ESCAPE '\\\\') ORDER BY Identity, LastName, FirstName",
+            "SELECT * FROM Clients WHERE WorkspaceId = ? AND (Identity LIKE ? ESCAPE '\\' OR FirstName LIKE ? ESCAPE '\\' OR LastName LIKE ? ESCAPE '\\' OR TagsJson LIKE ? ESCAPE '\\' OR City LIKE ? ESCAPE '\\' OR PhoneNumber LIKE ? ESCAPE '\\') ORDER BY Identity, LastName, FirstName",
             _workspaceContext.WorkspaceId, pattern, pattern, pattern, pattern, pattern, pattern), cancellationToken);
         return rows.Select(Map).ToList();
     }
