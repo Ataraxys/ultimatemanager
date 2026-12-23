@@ -4895,6 +4895,13 @@ static Task TestTemplatePropagationHandlesAmbiguousAndOrphanedValuesAsync() =>
     await service.CreateClientWithDraftAsync(client, previousDefinition,
         new Dictionary<Guid, string> { [previousField.Id] = "\"première valeur\"" });
 
+    var storedClient = await database.ReadAsync(connection => connection.FindAsync<Client>(client.Id));
+    Assert(storedClient?.PhoneNumber == client.PhoneNumber,
+        "Le téléphone historique doit être présent dans la ligne Client avant la propagation.");
+    var sourceReloaded = await service.GetTemplateAsync(source.Template.Id)
+        ?? throw new InvalidOperationException("Le modèle réutilisable est introuvable après création du champ autonome.");
+    Assert(sourceReloaded.StandaloneFields.Any(item => item.Id == sourceStandalonePhone.Id),
+        "Le modèle réutilisable doit exposer son champ autonome avant propagation.");
     var record = await service.GetRecordForExternalEntityAsync(client.Id)
         ?? throw new InvalidOperationException("La fiche du contact est introuvable.");
     var privateTemplate = await service.GetTemplateAsync(record.Record.TemplateId)
