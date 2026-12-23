@@ -12,6 +12,62 @@ public sealed class SqliteContactTemplateRepository : IContactTemplateRepository
     public SqliteContactTemplateRepository(ISqliteDatabase database) =>
         _database = database ?? throw new ArgumentNullException(nameof(database));
 
+    private static void ValidateDefinition(ReusableContactTemplateDefinition definition)
+    {
+        if (!string.Equals(definition.EntityType?.Trim(), "Client", StringComparison.Ordinal))
+            throw new InvalidOperationException("Un modèle réutilisable de contact doit être de type Client.");
+
+        var blocks = definition.Blocks;
+        if (blocks.Any(block => block is null ||
+                block.SourceId == Guid.Empty ||
+                string.IsNullOrWhiteSpace(block.Name) ||
+                block.Fields is null))
+            throw new InvalidOperationException("La structure du modèle contient un bloc invalide.");
+
+        var blockIds = blocks.Select(block => block.SourceId).ToHashSet();
+        if (blockIds.Count != blocks.Count)
+            throw new InvalidOperationException("La structure du modèle contient des identifiants de blocs dupliqués.");
+
+        var blockFields = blocks.SelectMany(block => block.Fields).ToList();
+        if (blockFields.Any(field => field is null || field.SourceId == Guid.Empty))
+            throw new InvalidOperationException("La structure du modèle contient un champ invalide.");
+
+        var standaloneFields = definition.StandaloneFields ?? [];
+        if (standaloneFields.Any(field => field is null || field.SourceId == Guid.Empty))
+            throw new InvalidOperationException("La structure du modèle contient un champ autonome invalide.");
+
+        var allFieldIds = blockFields.Concat(standaloneFields).Select(field => field.SourceId).ToList();
+        if (allFieldIds.Distinct().Count() != allFieldIds.Count)
+            throw new InvalidOperationException("La structure du modèle contient des identifiants de champs dupliqués.");
+
+        if (definition.Pages is null)
+            return;
+
+        var pageIds = new HashSet<Guid>();
+        foreach (var page in definition.Pages)
+        {
+            if (page is null || page.Id == Guid.Empty || !pageIds.Add(page.Id) ||
+                string.IsNullOrWhiteSpace(page.Title) || page.Items is null)
+                throw new InvalidOperationException("La structure des pages du modèle est invalide.");
+
+            foreach (var item in page.Items)
+            {
+                if (item is null)
+                    throw new InvalidOperationException("Une page contient un élément invalide.");
+
+                var validBlock = item.BlockId is Guid blockId && blockIds.Contains(blockId);
+                var validField = item.FieldId is Guid fieldId && allFieldIds.Contains(fieldId);
+                var isBlockItem = string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase);
+                var isFieldItem = string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase);
+
+                if ((isBlockItem && (!validBlock || item.FieldId is not null)) ||
+                    (isFieldItem && (!validField || item.BlockId is not null)) ||
+                    (!isBlockItem && !isFieldItem))
+                    throw new InvalidOperationException("Une page référence un bloc ou un champ absent du modèle.");
+            }
+        }
+    }
+
     public async Task<Guid> SaveReusableAsync(
         Guid workspaceId,
         string name,
@@ -24,6 +80,7 @@ public sealed class SqliteContactTemplateRepository : IContactTemplateRepository
             throw new ArgumentException("Le nom du modèle est requis.", nameof(name));
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(definition.Blocks);
+        ValidateDefinition(definition);
 
         var templateId = Guid.NewGuid();
         var now = DateTime.UtcNow;

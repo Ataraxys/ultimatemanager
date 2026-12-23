@@ -20,6 +20,41 @@ public sealed class SqliteContactDraftRepository : IContactDraftRepository
         _workspaceContext = workspaceContext ?? throw new ArgumentNullException(nameof(workspaceContext));
     }
 
+    private static void ValidatePageLayout(
+        ContactDraftDefinition draft,
+        IReadOnlyCollection<ContactDraftField> fields)
+    {
+        if (draft.Pages is null)
+            return;
+
+        var blockIds = draft.Blocks.Select(block => block.SourceId).ToHashSet();
+        var fieldIds = fields.Select(field => field.SourceId).ToHashSet();
+        var pageIds = new HashSet<Guid>();
+
+        foreach (var page in draft.Pages)
+        {
+            if (page is null || page.Id == Guid.Empty || !pageIds.Add(page.Id) ||
+                string.IsNullOrWhiteSpace(page.Title) || page.Items is null)
+                throw new InvalidOperationException("La structure des pages de la fiche est invalide.");
+
+            foreach (var item in page.Items)
+            {
+                if (item is null)
+                    throw new InvalidOperationException("Une page contient un élément invalide.");
+
+                var validBlock = item.BlockId is Guid blockId && blockIds.Contains(blockId);
+                var validField = item.FieldId is Guid fieldId && fieldIds.Contains(fieldId);
+                var isBlockItem = string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase);
+                var isFieldItem = string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase);
+
+                if ((isBlockItem && (!validBlock || item.FieldId is not null)) ||
+                    (isFieldItem && (!validField || item.BlockId is not null)) ||
+                    (!isBlockItem && !isFieldItem))
+                    throw new InvalidOperationException("Une page référence un bloc ou un champ absent de la fiche.");
+            }
+        }
+    }
+
     public async Task<Guid> CreateAsync(
         Contact contact,
         ContactDraftDefinition draft,
@@ -37,10 +72,12 @@ public sealed class SqliteContactDraftRepository : IContactDraftRepository
 
         var standaloneFields = draft.StandaloneFields ?? [];
         var fields = draft.Blocks.SelectMany(block => block.Fields).Concat(standaloneFields).ToList();
-        if (fields.Any(field => field.SourceId == Guid.Empty) ||
+        if (fields.Any(field => field is null || field.SourceId == Guid.Empty) ||
             fields.Select(field => field.SourceId).Distinct().Count() != fields.Count ||
             fieldValues.Keys.Any(id => fields.All(field => field.SourceId != id)))
             throw new InvalidOperationException("La structure de la fiche contient des champs invalides ou dupliqués.");
+
+        ValidatePageLayout(draft, fields);
 
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
         var now = DateTime.UtcNow;

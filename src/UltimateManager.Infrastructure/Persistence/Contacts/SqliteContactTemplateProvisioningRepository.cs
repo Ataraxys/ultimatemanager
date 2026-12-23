@@ -79,10 +79,14 @@ public sealed class SqliteContactTemplateProvisioningRepository : IContactTempla
                 var sourceFieldIdsInPages = source.Blocks.SelectMany(block => block.Fields)
                     .Select(field => field.SourceId).Concat(standaloneFields.Select(field => field.SourceId)).ToHashSet();
                 if (source.Pages is not null && source.Pages.Any(page => page is null ||
-                    page.Items is null || page.Items.Any(item => item is null ||
-                        (item.Type == "Block" && (item.BlockId is not Guid blockId || !sourceBlockIdsInPages.Contains(blockId) || item.FieldId is not null)) ||
-                        (item.Type == "Field" && (item.FieldId is not Guid fieldId || !sourceFieldIdsInPages.Contains(fieldId) || item.BlockId is not null)) ||
-                        (item.Type != "Block" && item.Type != "Field"))))
+                    page.Id == Guid.Empty || string.IsNullOrWhiteSpace(page.Title) || page.Items is null ||
+                    page.Items.Any(item => item is null ||
+                        (string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) &&
+                         (item.BlockId is not Guid blockId || !sourceBlockIdsInPages.Contains(blockId) || item.FieldId is not null)) ||
+                        (string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) &&
+                         (item.FieldId is not Guid fieldId || !sourceFieldIdsInPages.Contains(fieldId) || item.BlockId is not null)) ||
+                        (!string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) &&
+                         !string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase)))))
                     throw new InvalidOperationException("La disposition des pages du template source est invalide.");
 
                 static Guid? blockIdForField(
