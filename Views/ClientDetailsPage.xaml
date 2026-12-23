@@ -252,7 +252,6 @@
                                                                      WidthRequest="40" HeightRequest="40"
                                                                      Padding="10"
                                                                      BackgroundColor="Transparent"
-                                                                     TintColor="{DynamicResource Accent}"
                                                                      Clicked="OnCallDynamicFieldClicked"
                                                                      IsVisible="{Binding HasPhoneValue}"
                                                                      SemanticProperties.Description="Appeler ce numéro normalement" />
@@ -261,7 +260,6 @@
                                                                      WidthRequest="40" HeightRequest="40"
                                                                      Padding="10"
                                                                      BackgroundColor="Transparent"
-                                                                     TintColor="{DynamicResource Accent}"
                                                                      Clicked="OnOpenWhatsAppClicked"
                                                                      IsVisible="{Binding HasPhoneValue}"
                                                                      SemanticProperties.Description="Ouvrir la conversation WhatsApp de ce numéro" />
@@ -270,7 +268,6 @@
                                                                      WidthRequest="40" HeightRequest="40"
                                                                      Padding="10"
                                                                      BackgroundColor="Transparent"
-                                                                     TintColor="{DynamicResource Accent}"
                                                                      Clicked="OnSendSmsClicked"
                                                                      IsVisible="{Binding HasPhoneValue}"
                                                                      SemanticProperties.Description="Envoyer un SMS à ce numéro" />
