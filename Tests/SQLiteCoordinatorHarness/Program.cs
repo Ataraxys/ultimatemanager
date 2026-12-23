@@ -129,7 +129,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("114_PAGE_SELECTION_NORMALIZATION_IS_DETERMINISTIC", TestPageSelectionNormalizationIsDeterministic),
     ("115_BACKUP_ARCHIVE_REJECTS_UNREFERENCED_ATTACHMENTS", TestBackupArchiveRejectsUnreferencedAttachmentsAsync),
     ("116_DYNAMIC_RECORD_EDITING_SESSION_SNAPSHOT_IS_DETERMINISTIC", TestDynamicRecordEditingSessionSnapshotIsDeterministic),
-    ("117_GOOGLE_PLACES_REQUIRES_API_KEY_BEFORE_NETWORK_ACCESS", TestGooglePlacesRequiresApiKeyBeforeNetworkAccessAsync)
+    ("117_GOOGLE_PLACES_REQUIRES_API_KEY_BEFORE_NETWORK_ACCESS", TestGooglePlacesRequiresApiKeyBeforeNetworkAccessAsync),
+    ("118_TEMPLATE_DELETE_REJECTS_DANGLING_REFERENCES", TestTemplateDeleteRejectsDanglingReferencesAsync)
 };
 
 var failed = 0;
@@ -158,6 +159,49 @@ foreach (var (name, test) in tests)
 
 Console.WriteLine($"RESULT failed={failed}");
 return failed == 0 ? 0 : 1;
+
+static Task TestTemplateDeleteRejectsDanglingReferencesAsync() =>
+    WithDynamicServiceAndDatabaseAsync(async (service, database) =>
+{
+    var source = await service.CreateTemplateAsync("Modèle avec références orphelines");
+    var sourceBlock = await service.AddBlockAsync(source.Template.Id, "Bloc source");
+    var sourceField = await service.AddFieldAsync(sourceBlock.Id, "Champ source", FieldType.ShortText);
+    var otherTemplate = await service.CreateTemplateAsync("Autre modèle");
+    var otherRecord = await service.CreateRecordAsync(otherTemplate.Template.Id);
+    var foreignInstance = new BlockInstance
+    {
+        Id = Guid.NewGuid(),
+        EntityRecordId = otherRecord.Record.Id,
+        BlockDefinitionId = sourceBlock.Id,
+        Name = sourceBlock.Name,
+        DisplayOrder = 0
+    };
+    var foreignValue = new FieldValue
+    {
+        Id = Guid.NewGuid(),
+        EntityRecordId = otherRecord.Record.Id,
+        FieldDefinitionId = sourceField.Id,
+        ValueJson = "\\"valeur à préserver\\"",
+        UpdatedAt = DateTime.UtcNow
+    };
+    await database.ExecuteTransactionAsync(connection =>
+    {
+        connection.Insert(foreignInstance);
+        connection.Insert(foreignValue);
+    });
+
+    await AssertThrowsAsync<InvalidOperationException>(() => service.DeleteTemplateAsync(source.Template.Id));
+
+    var preserved = await database.ReadAsync(async connection => (
+        Template: await connection.FindAsync<EntityTemplate>(source.Template.Id),
+        Block: await connection.FindAsync<BlockDefinition>(sourceBlock.Id),
+        Field: await connection.FindAsync<FieldDefinition>(sourceField.Id),
+        Instance: await connection.FindAsync<BlockInstance>(foreignInstance.Id),
+        Value: await connection.FindAsync<FieldValue>(foreignValue.Id)));
+    Assert(preserved.Template is not null && preserved.Block is not null && preserved.Field is not null &&
+           preserved.Instance is not null && preserved.Value?.ValueJson == foreignValue.ValueJson,
+        "La suppression d’un modèle doit préserver les définitions et valeurs encore référencées par une autre fiche.");
+});
 
 static async Task TestDynamicRecordsAreScopedByEntityTypeAsync()
 {
