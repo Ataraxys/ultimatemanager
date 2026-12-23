@@ -1172,7 +1172,9 @@ static async Task TestSqliteMigrationsAreVersionedIdempotentAndAtomicAsync()
             [
                 new HarnessSqliteMigration(1, "Migration one", _ => { }),
                 new HarnessSqliteMigration(1, "Migration two", _ => { })
-            ])));    await WithCoordinatorAsync(async coordinator =>
+            ])));
+
+    await WithCoordinatorAsync(async coordinator =>
     {
         await coordinator.ExecuteTransactionAsync(connection =>
         {
