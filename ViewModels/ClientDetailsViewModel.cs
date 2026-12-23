@@ -25,6 +25,7 @@ public partial class ClientDetailsViewModel(
     private readonly IClientDetailsPersistenceService _detailsPersistenceService = detailsPersistenceService;
     private readonly WhatsAppGroupDirectory _whatsAppGroupDirectory = whatsAppGroupDirectory;
     public ObservableCollection<WhatsAppGroup> WhatsAppGroups { get; } = [];
+    public bool HasWhatsAppGroups => WhatsAppGroups.Count > 0;
     private readonly SemaphoreSlim _autoSaveGate = new(1, 1);
     private CancellationTokenSource? _autoSaveCts;
     private Client? _editingClientSnapshot;
@@ -156,6 +157,7 @@ public partial class ClientDetailsViewModel(
         var groups = await _whatsAppGroupDirectory.GetForContactAsync(CurrentClient.Id, cancellationToken);
         WhatsAppGroups.Clear();
         foreach (var group in groups) WhatsAppGroups.Add(group);
+        OnPropertyChanged(nameof(HasWhatsAppGroups));
     }
 
     public async Task<WhatsAppGroup> CreateWhatsAppGroupAsync(string name, string description, string inviteUrl,
