@@ -505,6 +505,38 @@ public partial class ClientDetailsViewModel(
         return Launcher.Default.OpenAsync($"tel:{number}");
     }
 
+    public Task OpenWhatsAppChatAsync(DynamicRecordFieldItem field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        if (!field.IsPhone || string.IsNullOrWhiteSpace(field.PhoneNumber))
+            return Task.CompletedTask;
+
+        var countryCode = field.CountryCode?.Trim() ?? string.Empty;
+        var phoneNumber = field.PhoneNumber.Trim();
+        var hasInternationalPrefix =
+            countryCode.StartsWith("+", StringComparison.Ordinal) ||
+            countryCode.StartsWith("00", StringComparison.Ordinal) ||
+            phoneNumber.StartsWith("+", StringComparison.Ordinal) ||
+            phoneNumber.StartsWith("00", StringComparison.Ordinal);
+
+        if (!hasInternationalPrefix)
+            throw new InvalidOperationException(
+                "Renseignez l’indicatif international (par exemple +33) pour ouvrir WhatsApp.");
+
+        var number = new string($"{countryCode}{phoneNumber}"
+            .Where(char.IsDigit)
+            .ToArray());
+
+        if (number.StartsWith("00", StringComparison.Ordinal))
+            number = number[2..];
+
+        if (number.Length < 7 || number.Length > 15 || number[0] == '0')
+            throw new InvalidOperationException(
+                "Le numéro international semble incomplet ou invalide. Vérifiez l’indicatif et le numéro.");
+
+        return Launcher.Default.OpenAsync($"https://wa.me/{number}");
+    }
+
     public Task OpenExternalFieldAsync(DynamicRecordFieldItem field) =>
         _dynamicRecordViewModel.OpenExternalFieldAsync(field);
 

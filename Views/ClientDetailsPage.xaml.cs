@@ -214,6 +214,21 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         }
     }
 
+    private async void OnOpenWhatsAppClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
+            return;
+
+        try
+        {
+            await _viewModel.OpenWhatsAppChatAsync(field);
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("WhatsApp indisponible", exception.Message, "OK");
+        }
+    }
+
     private async void OnOpenDynamicFieldClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: DynamicRecordFieldItem field })
