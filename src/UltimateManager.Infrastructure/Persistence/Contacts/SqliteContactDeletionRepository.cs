@@ -86,8 +86,7 @@ public sealed class SqliteContactDeletionRepository : IContactDeletionRepository
         // inside its expression tree, especially for nullable legacy foreign keys.
         var fieldIds = connection.Table<ContactFieldDefinitionRow>()
             .ToList()
-            .Where(field => field.TemplateId == templateId ||
-                            (field.BlockDefinitionId.HasValue && blockIds.Contains(field.BlockDefinitionId.Value)))
+            .Where(field => field.TemplateId == templateId || blockIds.Contains(field.BlockDefinitionId))
             .Select(field => field.Id)
             .ToHashSet();
 

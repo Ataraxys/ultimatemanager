@@ -49,6 +49,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                 throw new InvalidOperationException("Le modèle réutilisable est introuvable dans cet espace de travail.");
 
             ValidateDefinition(connection, templateId, definition);
+            var standaloneSourceFields = definition.StandaloneFields ?? [];
 
             var contacts = connection.Table<ContactRow>()
                 .Where(contact => contact.WorkspaceId == workspaceId)
