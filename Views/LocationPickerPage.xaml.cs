@@ -309,7 +309,8 @@ public partial class LocationPickerPage : ContentPage
 
     private void Cancel()
     {
+        // The map provider owns modal navigation and will close this page after
+        // observing the canceled result. Popping here as well races that cleanup.
         _result.TrySetCanceled();
-        _ = Navigation.PopModalAsync();
     }
 }
