@@ -26,6 +26,7 @@ public partial class MeetingEditorViewModel(
     private readonly IDynamicFormQueryService _dynamicFormQueryService = dynamicFormQueryService;
     private readonly IMapProvider _mapProvider = mapProvider;
     private bool _isLoading;
+    private CancellationTokenSource? _addressLoadCancellation;
     private Guid _meetingId;
     private DateTime _createdAt;
 
@@ -98,10 +99,7 @@ public partial class MeetingEditorViewModel(
     {
         OnPropertyChanged(nameof(HasSelectedContact));
         if (!_isLoading)
-            _ = LoadContactAddressesAsync(
-                value,
-                prefillLocation: value is not null,
-                preserveCurrentLocation: value is null && !string.IsNullOrWhiteSpace(Location));
+            _ = LoadContactAddressesForSelectionAsync(value);
     }
     [ObservableProperty] private string statusLabel = "Prévu";
 
@@ -190,11 +188,38 @@ public partial class MeetingEditorViewModel(
             preserveCurrentLocation: IsExistingMeeting && !string.IsNullOrWhiteSpace(Location));
     }
 
+    private async Task LoadContactAddressesForSelectionAsync(Client? contact)
+    {
+        _addressLoadCancellation?.Cancel();
+        var request = new CancellationTokenSource();
+        _addressLoadCancellation = request;
+        try
+        {
+            await LoadContactAddressesAsync(
+                contact,
+                prefillLocation: contact is not null,
+                preserveCurrentLocation: contact is null && !string.IsNullOrWhiteSpace(Location),
+                request.Token);
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+            // A newer contact selection superseded this address lookup.
+        }
+        finally
+        {
+            if (ReferenceEquals(_addressLoadCancellation, request))
+                _addressLoadCancellation = null;
+            request.Dispose();
+        }
+    }
+
     private async Task LoadContactAddressesAsync(
         Client? contact,
         bool prefillLocation,
-        bool preserveCurrentLocation = false)
+        bool preserveCurrentLocation = false,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var currentLocation = Location;
         var currentAddress = MeetingAddress;
         AddressOptions.Clear();
@@ -202,10 +227,10 @@ public partial class MeetingEditorViewModel(
         {
             try
             {
-                var record = await _dynamicFormQueryService.GetRecordForExternalEntityAsync(contact.Id);
+                var record = await _dynamicFormQueryService.GetRecordForExternalEntityAsync(contact.Id, cancellationToken);
                 if (record is not null)
                 {
-                    var template = await _dynamicFormQueryService.GetTemplateAsync(record.Record.TemplateId);
+                    var template = await _dynamicFormQueryService.GetTemplateAsync(record.Record.TemplateId, cancellationToken);
                     if (template is not null)
                     {
                         var definitions = template.Blocks.SelectMany(block => block.Fields)
@@ -215,8 +240,10 @@ public partial class MeetingEditorViewModel(
 
                         var values = record.Blocks.SelectMany(block => block.Values)
                             .Concat(record.StandaloneFields.Where(field => field.Value is not null).Select(field => field.Value!));
+                        cancellationToken.ThrowIfCancellationRequested();
                         foreach (var value in values)
                         {
+                            cancellationToken.ThrowIfCancellationRequested();
                             if (!definitions.TryGetValue(value.FieldDefinitionId, out var definition))
                                 continue;
                             var address = ReadAddress(value.ValueJson);
@@ -225,6 +252,10 @@ public partial class MeetingEditorViewModel(
                         }
                     }
                 }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch
             {
@@ -243,6 +274,7 @@ public partial class MeetingEditorViewModel(
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         AddressOptions.Add(new MeetingAddressOption("Saisir une autre adresse…", new AddressValue(), true));
         OnPropertyChanged(nameof(HasContactAddresses));
         var existing = preserveCurrentLocation
