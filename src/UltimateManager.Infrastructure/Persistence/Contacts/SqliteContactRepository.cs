@@ -68,9 +68,13 @@ public sealed class SqliteContactRepository : IContactRepository
     public async Task<IReadOnlyList<Contact>> SearchAsync(string searchText, CancellationToken cancellationToken = default)
     {
         await EnsureWorkspaceAsync(cancellationToken);
-        var pattern = $"%{(searchText ?? string.Empty).Trim()}%";
+        var escapedSearchText = (searchText ?? string.Empty).Trim()
+            .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("%", "\\%", StringComparison.Ordinal)
+            .Replace("_", "\\_", StringComparison.Ordinal);
+        var pattern = $"%{escapedSearchText}%";
         var rows = await _database.ReadAsync(connection => connection.QueryAsync<ContactRow>(
-            "SELECT * FROM Clients WHERE WorkspaceId = ? AND (Identity LIKE ? OR FirstName LIKE ? OR LastName LIKE ? OR TagsJson LIKE ? OR City LIKE ? OR PhoneNumber LIKE ?) ORDER BY Identity, LastName, FirstName",
+            "SELECT * FROM Clients WHERE WorkspaceId = ? AND (Identity LIKE ? ESCAPE '\\\\' OR FirstName LIKE ? ESCAPE '\\\\' OR LastName LIKE ? ESCAPE '\\\\' OR TagsJson LIKE ? ESCAPE '\\\\' OR City LIKE ? ESCAPE '\\\\' OR PhoneNumber LIKE ? ESCAPE '\\\\') ORDER BY Identity, LastName, FirstName",
             _workspaceContext.WorkspaceId, pattern, pattern, pattern, pattern, pattern, pattern), cancellationToken);
         return rows.Select(Map).ToList();
     }

@@ -285,12 +285,19 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
             return;
         }
 
-        var documentsDirectory = Path.Combine(FileSystem.AppDataDirectory, "documents");
-        Directory.CreateDirectory(documentsDirectory);
-        var destination = DocumentStoragePath.CreateDestinationPath(documentsDirectory, file.FileName);
-        await using var source = await file.OpenReadAsync();
-        await DocumentStoragePath.CopyToFileAsync(source, destination);
-        field.DocumentPath = destination;
+        try
+        {
+            var documentsDirectory = Path.Combine(FileSystem.AppDataDirectory, "documents");
+            Directory.CreateDirectory(documentsDirectory);
+            var destination = DocumentStoragePath.CreateDestinationPath(documentsDirectory, file.FileName);
+            await using var source = await file.OpenReadAsync();
+            await DocumentStoragePath.CopyToFileAsync(source, destination);
+            field.DocumentPath = destination;
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Import impossible", exception.Message, "OK");
+        }
     }
 
     private async void OnAddMeetingClicked(object? sender, EventArgs e) =>

@@ -2357,6 +2357,15 @@ static async Task TestClientSearchAsync()
         await service.CreateAsync(CreateClient("Niels", "Bohr", "Copenhagen"));
         var results = await service.SearchAsync("paris");
         Assert(results.Count == 1 && results[0].LastName == "Curie", "La recherche ne respecte pas le filtre attendu.");
+
+        await service.CreateAsync(CreateClient("Pourcentage", "Litteral", "100% Pure"));
+        await service.CreateAsync(CreateClient("Underscore", "Litteral", "A_B"));
+        var percentResults = await service.SearchAsync("%");
+        var underscoreResults = await service.SearchAsync("_");
+        Assert(percentResults.Count == 1 && percentResults[0].City == "100% Pure",
+            "Le caractère % doit être recherché littéralement et non interprété comme un joker SQL.");
+        Assert(underscoreResults.Count == 1 && underscoreResults[0].City == "A_B",
+            "Le caractère _ doit être recherché littéralement et non interprété comme un joker SQL.");
     });
 }
 
