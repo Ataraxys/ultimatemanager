@@ -341,6 +341,14 @@ static Task TestReusableContactTemplateRejectsInvalidStructureAsync() =>
                 new UltimateManager.Domain.Entities.Contact { Id = Guid.NewGuid() },
                 invalidDraft,
                 new Dictionary<Guid, string>()));
+
+        var provisioningRepository =
+            new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactTemplateProvisioningRepository(database);
+        var unboundSource = new UltimateManager.Application.Abstractions.ReusableContactTemplateDefinition(
+            "Client", Array.Empty<UltimateManager.Application.Abstractions.ReusableContactTemplateBlock>());
+        await AssertThrowsAsync<InvalidOperationException>(async () =>
+            await provisioningRepository.EnsurePrivateAsync(
+                workspaceId, Guid.NewGuid(), Guid.Empty, unboundSource));
     });
 
 static Task TestTemplateDeleteRejectsDanglingReferencesAsync() =>

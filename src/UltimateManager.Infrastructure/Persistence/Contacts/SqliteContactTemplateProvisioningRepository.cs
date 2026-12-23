@@ -26,6 +26,8 @@ public sealed class SqliteContactTemplateProvisioningRepository : IContactTempla
             throw new ArgumentException("Le contact est requis.", nameof(contactId));
         if (source is not null && !string.Equals(source.EntityType, "Client", StringComparison.Ordinal))
             throw new InvalidOperationException("Seuls les modèles de contact peuvent être provisionnés.");
+        if (sourceTemplateId == Guid.Empty && source is not null)
+            throw new InvalidOperationException("Une définition source doit être associée à un identifiant de modèle existant.");
 
         ContactTemplateProvisioningResult? result = null;
         await _database.ExecuteTransactionAsync(connection =>
