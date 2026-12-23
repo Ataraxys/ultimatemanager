@@ -1374,6 +1374,36 @@ static async Task TestStandaloneFieldMigrationRejectsCrossTemplateOwnershipAsync
     });
 }
 
+static Task TestDocumentStoragePathRejectsTraversal()
+{
+    var documentsDirectory = Path.Combine(Path.GetTempPath(), "UltimateManager", "documents");
+    var maliciousNames = new[]
+    {
+        @"..\..\outside.txt",
+        "../../outside.txt",
+        @"C:\Users\Public\..\outside.txt",
+        "/../../outside.txt"
+    };
+
+    foreach (var name in maliciousNames)
+    {
+        var destination = DocumentStoragePath.CreateDestinationPath(documentsDirectory, name);
+        Assert(string.Equals(
+                Path.GetFullPath(Path.GetDirectoryName(destination)!),
+                Path.GetFullPath(documentsDirectory),
+                StringComparison.OrdinalIgnoreCase),
+            "Un nom fourni par le sélecteur ne doit jamais sortir du dossier privé des documents.");
+        Assert(!Path.GetFileName(destination).Contains(Path.DirectorySeparatorChar) &&
+               !Path.GetFileName(destination).Contains(Path.AltDirectorySeparatorChar),
+            "Le nom final du document ne doit contenir aucun séparateur de chemin.");
+    }
+
+    var normalName = DocumentStoragePath.CreateDestinationPath(documentsDirectory, "Contrat final.pdf");
+    Assert(Path.GetFileName(normalName).EndsWith("_Contrat final.pdf", StringComparison.Ordinal),
+        "Le nom lisible du document doit être conservé après sécurisation.");
+    return Task.CompletedTask;
+}
+
 static async Task TestLegacyContactTemplateOwnershipMigrationAsync()
 {
     await WithCoordinatorAsync(async coordinator =>
