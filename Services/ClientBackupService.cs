@@ -5,6 +5,8 @@ namespace UltimateManager.Services;
 
 public sealed class ClientBackupService : IClientBackupService
 {
+    internal const long MaximumBackupBytes = 64L * 1024 * 1024;
+
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = true
@@ -91,6 +93,7 @@ public sealed class ClientBackupService : IClientBackupService
         }
 
         await using var stream = await file.OpenReadAsync();
-        return await JsonSerializer.DeserializeAsync<List<Client>>(stream, SerializerOptions, cancellationToken) ?? [];
+        return await BoundedJsonStreamReader.DeserializeAsync<List<Client>>(
+            stream, SerializerOptions, MaximumBackupBytes, cancellationToken) ?? [];
     }
 }

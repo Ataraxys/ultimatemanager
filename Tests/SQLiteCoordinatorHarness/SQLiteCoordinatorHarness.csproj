@@ -21,6 +21,7 @@
 	<ProjectReference Include="..\..\src\UltimateManager.Infrastructure\UltimateManager.Infrastructure.csproj" />
 	<Compile Include="..\..\Services\IClientService.cs" Link="Production\IClientService.cs" />
 	<Compile Include="..\..\Services\IClientBackupService.cs" Link="Production\IClientBackupService.cs" />
+	<Compile Include="..\..\Services\BoundedJsonStreamReader.cs" Link="Production\BoundedJsonStreamReader.cs" />
 	<Compile Include="..\..\Services\CompleteBackupService.cs" Link="Production\CompleteBackupService.cs" />
 	<Compile Include="..\..\Services\BackupArchiveValidator.cs" Link="Production\BackupArchiveValidator.cs" />
 	<Compile Include="..\..\Services\ICompleteBackupService.cs" Link="Production\ICompleteBackupService.cs" />

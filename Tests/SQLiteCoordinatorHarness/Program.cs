@@ -118,6 +118,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("103_GOOGLE_PLACES_HTTP_ERROR_BODY_PRESERVES_SERVICE_STATUS", TestGooglePlacesHttpErrorBodyPreservesServiceStatusAsync),
     ("104_COMPLETE_BACKUP_ARCHIVE_VALIDATION_REJECTS_INCOMPLETE_OR_MISMATCHED_ARCHIVES", TestCompleteBackupArchiveValidationAsync),
     ("130_BACKUP_ATTACHMENT_STREAMING_ENFORCES_SIZE_LIMITS", TestBackupAttachmentStreamingEnforcesSizeLimitsAsync),
+    ("131_CLIENT_BACKUP_JSON_IMPORT_ENFORCES_BYTE_LIMIT", TestClientBackupJsonImportEnforcesByteLimitAsync),
     ("105_CONTACT_BACKUP_MAPPING_PRESERVES_ALL_SNAPSHOT_FIELDS", TestContactBackupMappingPreservesAllSnapshotFields),
     ("106_CLIENT_EDIT_MAPPING_NORMALIZES_CORE_INPUTS", TestClientEditMappingNormalizesCoreInputs),
     ("107_DEBOUNCED_OPERATION_RUNS_ONLY_LATEST", TestDebouncedOperationRunsOnlyLatestAsync),
@@ -5638,6 +5639,38 @@ static Task TestConcurrentClientTemplateCreationSingleRecordAsync() => WithDynam
     Assert(raw.Table<EntityTemplate>().Count(item => item.OwnerEntityId == clientId) == 1,
         "Les appels concurrents ont créé plusieurs templates privés pour le même client.");
 });
+
+static async Task TestClientBackupJsonImportEnforcesByteLimitAsync()
+{
+    var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+    using var validSource = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("[\"one\",\"two\"]"));
+    var values = await BoundedJsonStreamReader.DeserializeAsync<List<string>>(
+        validSource, options, maximumBytes: 32);
+    Assert(values is { Count: 2 } && values[0] == "one" && values[1] == "two",
+        "Une sauvegarde JSON dans la limite doit être désérialisée correctement.");
+
+    using var oversizedSource = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("[\"one\",\"two\"]"));
+    var oversizedFailure = await CaptureExceptionAsync(async () =>
+        await BoundedJsonStreamReader.DeserializeAsync<List<string>>(
+            oversizedSource, options, maximumBytes: 8));
+    Assert(oversizedFailure is InvalidDataException,
+        "Un fichier JSON dépassant le quota doit être rejeté avant sa désérialisation.");
+
+    using var cancelledSource = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("[]"));
+    using var cancellation = new CancellationTokenSource();
+    cancellation.Cancel();
+    var cancelledFailure = await CaptureExceptionAsync(async () =>
+        await BoundedJsonStreamReader.DeserializeAsync<List<string>>(
+            cancelledSource, options, maximumBytes: 8, cancellationToken: cancellation.Token));
+    Assert(cancelledFailure is OperationCanceledException,
+        "La lecture d'une sauvegarde doit respecter l'annulation.");
+
+    using var emptySource = new MemoryStream(Array.Empty<byte>());
+    var empty = await BoundedJsonStreamReader.DeserializeAsync<List<string>>(
+        emptySource, options, maximumBytes: 8);
+    Assert(empty is null,
+        "Un fichier vide doit être retourné comme contenu JSON absent pour le traitement existant.");
+}
 
 static async Task TestBackupAttachmentStreamingEnforcesSizeLimitsAsync()
 {
