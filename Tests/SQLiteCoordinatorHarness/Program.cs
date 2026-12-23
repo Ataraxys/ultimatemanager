@@ -5670,6 +5670,17 @@ static async Task TestClientBackupJsonImportEnforcesByteLimitAsync()
         emptySource, options, maximumBytes: 8);
     Assert(empty is null,
         "Un document JSON null doit être retourné comme contenu absent pour le traitement existant.");
+
+    var validItems = BoundedJsonStreamReader.RejectNullItems(new List<string?> { "contact A", "contact B" });
+    Assert(validItems.Count == 2,
+        "Une liste de contacts sans entrée nulle doit être acceptée.");
+    var nullItemFailure = await CaptureExceptionAsync(() =>
+    {
+        BoundedJsonStreamReader.RejectNullItems(new List<string?> { "contact A", null });
+        return Task.CompletedTask;
+    });
+    Assert(nullItemFailure is InvalidDataException,
+        "Une entrée nulle dans une sauvegarde doit être rejetée avant le traitement des contacts.");
 }
 
 static async Task TestBackupAttachmentStreamingEnforcesSizeLimitsAsync()

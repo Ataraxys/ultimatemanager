@@ -93,7 +93,8 @@ public sealed class ClientBackupService : IClientBackupService
         }
 
         await using var stream = await file.OpenReadAsync();
-        return await BoundedJsonStreamReader.DeserializeAsync<List<Client>>(
-            stream, SerializerOptions, MaximumBackupBytes, cancellationToken) ?? [];
+        var importedClients = await BoundedJsonStreamReader.DeserializeAsync<List<Client?>>(
+            stream, SerializerOptions, MaximumBackupBytes, cancellationToken);
+        return BoundedJsonStreamReader.RejectNullItems(importedClients);
     }
 }

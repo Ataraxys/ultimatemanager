@@ -39,4 +39,16 @@ internal static class BoundedJsonStreamReader
         return await System.Text.Json.JsonSerializer.DeserializeAsync<T>(
             buffer, options, cancellationToken);
     }
+
+    public static IReadOnlyList<T> RejectNullItems<T>(IReadOnlyList<T?>? items)
+        where T : class
+    {
+        if (items is null)
+            return [];
+
+        if (items.Any(item => item is null))
+            throw new InvalidDataException("La sauvegarde contient une entrée de contact nulle ou invalide.");
+
+        return items.Select(item => item!).ToArray();
+    }
 }
