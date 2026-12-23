@@ -5665,11 +5665,11 @@ static async Task TestClientBackupJsonImportEnforcesByteLimitAsync()
     Assert(cancelledFailure is OperationCanceledException,
         "La lecture d'une sauvegarde doit respecter l'annulation.");
 
-    using var emptySource = new MemoryStream(Array.Empty<byte>());
+    using var emptySource = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("null"));
     var empty = await BoundedJsonStreamReader.DeserializeAsync<List<string>>(
         emptySource, options, maximumBytes: 8);
     Assert(empty is null,
-        "Un fichier vide doit être retourné comme contenu JSON absent pour le traitement existant.");
+        "Un document JSON null doit être retourné comme contenu absent pour le traitement existant.");
 }
 
 static async Task TestBackupAttachmentStreamingEnforcesSizeLimitsAsync()
