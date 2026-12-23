@@ -59,6 +59,22 @@ public sealed class WhatsAppGroupDirectory
         await _groups.SetContactsAsync(groupId, contactIds, cancellationToken);
     }
 
+    public async Task AddContactAsync(Guid groupId, Guid contactId, CancellationToken cancellationToken = default)
+    {
+        if (groupId == Guid.Empty || contactId == Guid.Empty)
+            throw new ArgumentException("Les identifiants du groupe et du contact sont obligatoires.");
+        await _workspace.EnsureInitializedAsync(cancellationToken);
+        await _groups.AddContactAsync(groupId, contactId, cancellationToken);
+    }
+
+    public async Task RemoveContactAsync(Guid groupId, Guid contactId, CancellationToken cancellationToken = default)
+    {
+        if (groupId == Guid.Empty || contactId == Guid.Empty)
+            throw new ArgumentException("Les identifiants du groupe et du contact sont obligatoires.");
+        await _workspace.EnsureInitializedAsync(cancellationToken);
+        await _groups.RemoveContactAsync(groupId, contactId, cancellationToken);
+    }
+
     public async Task DeleteAsync(Guid groupId, CancellationToken cancellationToken = default)
     {
         if (groupId == Guid.Empty) throw new ArgumentException("Un identifiant de groupe est obligatoire.", nameof(groupId));
