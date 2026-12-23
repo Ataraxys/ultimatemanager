@@ -513,17 +513,41 @@ public partial class ClientDetailsViewModel(
         if (!field.IsPhone || string.IsNullOrWhiteSpace(field.PhoneNumber))
             return Task.CompletedTask;
 
-        // wa.me requires the full international number, digits only (no +, spaces or punctuation).
-        var number = new string($"{field.CountryCode}{field.PhoneNumber}"
-            .Where(char.IsDigit)
-            .ToArray());
+        var countryCode = field.CountryCode?.Trim() ?? string.Empty;
+        var phoneNumber = field.PhoneNumber.Trim();
+        string number;
 
-        if (number.StartsWith("00", StringComparison.Ordinal))
-            number = number[2..];
+        // A phone number already entered in international form takes precedence.
+        if (phoneNumber.StartsWith("+", StringComparison.Ordinal) ||
+            phoneNumber.StartsWith("00", StringComparison.Ordinal))
+        {
+            number = new string(phoneNumber.Where(char.IsDigit).ToArray());
+            if (number.StartsWith("00", StringComparison.Ordinal))
+                number = number[2..];
+        }
+        else
+        {
+            if (!countryCode.StartsWith("+", StringComparison.Ordinal) &&
+                !countryCode.StartsWith("00", StringComparison.Ordinal))
+                throw new InvalidOperationException(
+                    "Renseignez l’indicatif international (par exemple +33) pour ouvrir WhatsApp.");
 
-        if (number.Length < 7)
+            var countryDigits = new string(countryCode.Where(char.IsDigit).ToArray());
+            if (countryDigits.StartsWith("00", StringComparison.Ordinal))
+                countryDigits = countryDigits[2..];
+
+            var nationalDigits = new string(phoneNumber.Where(char.IsDigit).ToArray());
+            // Remove the domestic trunk prefix when combining an international country code
+            // with a nationally formatted number (e.g. +33 and 06... -> 336...).
+            if (nationalDigits.StartsWith("0", StringComparison.Ordinal))
+                nationalDigits = nationalDigits[1..];
+
+            number = countryDigits + nationalDigits;
+        }
+
+        if (number.Length < 7 || number.Length > 15 || number[0] == '0')
             throw new InvalidOperationException(
-                "Renseignez un numéro complet avec son indicatif international (par exemple +33) pour ouvrir WhatsApp.");
+                "Le numéro international semble incomplet ou invalide. Vérifiez l’indicatif et le numéro.");
 
         return Launcher.Default.OpenAsync($"https://wa.me/{number}");
     }
