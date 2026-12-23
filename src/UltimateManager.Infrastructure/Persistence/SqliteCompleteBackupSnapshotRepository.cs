@@ -86,15 +86,18 @@ public sealed class SqliteCompleteBackupSnapshotRepository : ICompleteBackupSnap
             var blockIds = blocks.Select(item => item.Id).ToHashSet();
             var fields = (await connection.Table<FieldDefinitionRow>().ToListAsync())
                 .Where(item => templateIds.Contains(item.TemplateId)).ToList();
-            var fieldIds = fields.Select(item => item.Id).ToHashSet();
 
             var records = await connection.Table<EntityRecordRow>()
                 .Where(item => item.WorkspaceId == workspaceId).ToListAsync();
             var recordIds = records.Select(item => item.Id).ToHashSet();
             var recordBlocks = (await connection.Table<BlockInstanceRow>().ToListAsync())
                 .Where(item => recordIds.Contains(item.EntityRecordId)).ToList();
+            // Capture every value owned by a workspace record. Filtering by known field IDs
+            // would silently omit legacy/orphaned values and publish a backup that appears
+            // complete while losing persisted data. The archive validator then fails closed
+            // if any captured value cannot be related to a definition.
             var values = (await connection.Table<FieldValueRow>().ToListAsync())
-                .Where(item => recordIds.Contains(item.EntityRecordId) && fieldIds.Contains(item.FieldDefinitionId))
+                .Where(item => recordIds.Contains(item.EntityRecordId))
                 .ToList();
 
             return new CompleteBackupSnapshot(
