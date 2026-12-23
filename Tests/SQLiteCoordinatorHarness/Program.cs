@@ -131,7 +131,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("116_DYNAMIC_RECORD_EDITING_SESSION_SNAPSHOT_IS_DETERMINISTIC", TestDynamicRecordEditingSessionSnapshotIsDeterministic),
     ("117_GOOGLE_PLACES_REQUIRES_API_KEY_BEFORE_NETWORK_ACCESS", TestGooglePlacesRequiresApiKeyBeforeNetworkAccessAsync),
     ("118_TEMPLATE_DELETE_REJECTS_DANGLING_REFERENCES", TestTemplateDeleteRejectsDanglingReferencesAsync),
-    ("119_STRUCTURE_REPLACEMENT_REJECTS_FOREIGN_REFERENCES", TestStructureReplacementRejectsForeignReferencesAsync)
+    ("119_STRUCTURE_REPLACEMENT_REJECTS_FOREIGN_REFERENCES", TestStructureReplacementRejectsForeignReferencesAsync),
+    ("120_TEMPLATE_PROPAGATION_PRESERVES_DANGLING_REFERENCES", TestTemplatePropagationPreservesDanglingReferencesAsync)
 };
 
 var failed = 0;
@@ -160,6 +161,65 @@ foreach (var (name, test) in tests)
 
 Console.WriteLine($"RESULT failed={failed}");
 return failed == 0 ? 0 : 1;
+
+static Task TestTemplatePropagationPreservesDanglingReferencesAsync() =>
+    WithDynamicServiceAndDatabaseAsync(async (service, database) =>
+{
+    var source = await service.CreateTemplateAsync("Nouveau modèle réutilisable");
+    var sourceBlock = await service.AddBlockAsync(source.Template.Id, "Nouvelles informations");
+    await service.AddFieldAsync(sourceBlock.Id, "Note", FieldType.ShortText);
+
+    var previous = await service.CreateTemplateAsync("Ancien modèle privé");
+    var previousBlock = await service.AddBlockAsync(previous.Template.Id, "Anciennes informations");
+    var previousField = await service.AddFieldAsync(previousBlock.Id, "Ancienne note", FieldType.ShortText);
+    var previousDefinition = await service.GetTemplateAsync(previous.Template.Id)
+        ?? throw new InvalidOperationException("L’ancien modèle est introuvable.");
+    var client = CreateClient("Contact", "Références");
+    await service.CreateClientWithDraftAsync(client, previousDefinition, new Dictionary<Guid, string>());
+    var clientRecord = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche du contact est introuvable.");
+    var privateTemplateId = clientRecord.Record.TemplateId;
+    var privateTemplate = await service.GetTemplateAsync(privateTemplateId)
+        ?? throw new InvalidOperationException("Le modèle privé du contact est introuvable.");
+    var privateBlockId = privateTemplate.Blocks.Single().Block.Id;
+    var privateFieldId = privateTemplate.Blocks.Single().Fields.Single().Id;
+
+    var unrelatedTemplate = await service.CreateTemplateAsync("Fiche indépendante");
+    var unrelatedRecord = await service.CreateRecordAsync(unrelatedTemplate.Template.Id);
+    var danglingInstance = new BlockInstance
+    {
+        Id = Guid.NewGuid(),
+        EntityRecordId = unrelatedRecord.Record.Id,
+        BlockDefinitionId = privateBlockId,
+        Name = "Référence conservée",
+        DisplayOrder = 0
+    };
+    var danglingValue = new FieldValue
+    {
+        Id = Guid.NewGuid(),
+        EntityRecordId = unrelatedRecord.Record.Id,
+        FieldDefinitionId = privateFieldId,
+        ValueJson = "\"valeur à conserver\"",
+        UpdatedAt = DateTime.UtcNow
+    };
+    await database.ExecuteTransactionAsync(connection =>
+    {
+        connection.Insert(danglingInstance);
+        connection.Insert(danglingValue);
+    });
+
+    await service.ApplyTemplateToAllClientsAsync(source.Template.Id);
+
+    var preserved = await database.ReadAsync(async connection => (
+        Template: await connection.FindAsync<EntityTemplate>(privateTemplateId),
+        Block: await connection.FindAsync<BlockDefinition>(privateBlockId),
+        Field: await connection.FindAsync<FieldDefinition>(privateFieldId),
+        Instance: await connection.FindAsync<BlockInstance>(danglingInstance.Id),
+        Value: await connection.FindAsync<FieldValue>(danglingValue.Id)));
+    Assert(preserved.Template is not null && preserved.Block is not null && preserved.Field is not null &&
+           preserved.Instance is not null && preserved.Value?.ValueJson == danglingValue.ValueJson,
+        "La propagation ne doit pas supprimer les références orphelines encore utilisées par une autre fiche.");
+});
 
 static Task TestStructureReplacementRejectsForeignReferencesAsync() =>
     WithDynamicServiceAndDatabaseAsync(async (service, database) =>
