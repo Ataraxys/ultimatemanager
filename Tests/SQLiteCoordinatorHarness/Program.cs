@@ -141,7 +141,6 @@ var tests = new (string Name, Func<Task> Test)[]
     ("126_GOOGLE_PLACES_REJECTS_INVALID_COORDINATES", TestGooglePlacesRejectsInvalidCoordinatesAsync),
     ("127_STANDALONE_FIELD_MIGRATION_REJECTS_CROSS_TEMPLATE_OWNERSHIP", TestStandaloneFieldMigrationRejectsCrossTemplateOwnershipAsync),
     ("128_DOCUMENT_STORAGE_PATH_REJECTS_TRAVERSAL", TestDocumentStoragePathRejectsTraversal),
-    ("127_STANDALONE_FIELD_MIGRATION_REJECTS_CROSS_TEMPLATE_OWNERSHIP", TestStandaloneFieldMigrationRejectsCrossTemplateOwnershipAsync)
 };
 
 var failed = 0;
