@@ -5047,7 +5047,7 @@ static Task TestTemplatePropagationHandlesAmbiguousAndOrphanedValuesAsync() =>
     var source = await service.CreateTemplateAsync("Nouveau modèle");
     var sourceBlock = await service.AddBlockAsync(source.Template.Id, "Informations");
     await service.AddFieldAsync(sourceBlock.Id, "Note", FieldType.ShortText);
-    var sourceStandalonePhone = await service.AddStandaloneFieldAsync(
+    await service.AddStandaloneFieldAsync(
         source.Template.Id, source.Pages.Single().Id, "Téléphone", FieldType.Phone);
 
     var previous = await service.CreateTemplateAsync("Ancien modèle");
@@ -5061,83 +5061,49 @@ static Task TestTemplatePropagationHandlesAmbiguousAndOrphanedValuesAsync() =>
     await service.CreateClientWithDraftAsync(client, previousDefinition,
         new Dictionary<Guid, string> { [previousField.Id] = "\"première valeur\"" });
 
-    var storedClient = await database.ReadAsync(connection => connection.FindAsync<Client>(client.Id));
-    Assert(storedClient?.PhoneNumber == client.PhoneNumber,
-        "Le téléphone historique doit être présent dans la ligne Client avant la propagation.");
-    var sourceReloaded = await service.GetTemplateAsync(source.Template.Id)
-        ?? throw new InvalidOperationException("Le modèle réutilisable est introuvable après création du champ autonome.");
-    Assert(sourceReloaded.StandaloneFields.Any(item => item.Id == sourceStandalonePhone.Id),
-        "Le modèle réutilisable doit exposer son champ autonome avant propagation.");
     var record = await service.GetRecordForExternalEntityAsync(client.Id)
         ?? throw new InvalidOperationException("La fiche du contact est introuvable.");
-    var privateTemplate = await service.GetTemplateAsync(record.Record.TemplateId)
+    var privateTemplateId = record.Record.TemplateId;
+    var privateTemplate = await service.GetTemplateAsync(privateTemplateId)
         ?? throw new InvalidOperationException("Le modèle privé du contact est introuvable.");
     var privateField = privateTemplate.Blocks.SelectMany(item => item.Fields).Single();
-
     var orphanFieldId = Guid.NewGuid();
-    var foreignContactId = Guid.NewGuid();
     var now = DateTime.UtcNow;
-    var orphanRecord = new EntityRecord
+    var duplicateValue = new FieldValue
     {
-        Id = Guid.NewGuid(),
-        WorkspaceId = record.Record.WorkspaceId,
-        TemplateId = privateTemplate.Template.Id,
-        ExternalEntityId = foreignContactId,
-        EntityType = "Client",
-        CreatedAt = now,
+        Id = Guid.NewGuid(), EntityRecordId = record.Record.Id,
+        FieldDefinitionId = privateField.Id, ValueJson = "\"deuxième valeur historique\"",
+        UpdatedAt = now
+    };
+    var orphanValue = new FieldValue
+    {
+        Id = Guid.NewGuid(), EntityRecordId = record.Record.Id,
+        FieldDefinitionId = orphanFieldId, ValueJson = "\"valeur orpheline\"",
         UpdatedAt = now
     };
 
     await database.ExecuteTransactionAsync(connection =>
     {
-        connection.Insert(new FieldValue
-        {
-            Id = Guid.NewGuid(),
-            EntityRecordId = record.Record.Id,
-            FieldDefinitionId = privateField.Id,
-            ValueJson = "\"deuxième valeur historique\"",
-            UpdatedAt = now
-        });
-        connection.Insert(new FieldValue
-        {
-            Id = Guid.NewGuid(),
-            EntityRecordId = record.Record.Id,
-            FieldDefinitionId = orphanFieldId,
-            ValueJson = "\"valeur orpheline\"",
-            UpdatedAt = now
-        });
-        // This malformed record belongs to the active Workspace but points to a contact
-        // that is not present in it. It must not be included in propagation.
-        connection.Insert(orphanRecord);
+        connection.Insert(duplicateValue);
+        connection.Insert(orphanValue);
     });
 
-    var updated = await service.ApplyTemplateToAllClientsAsync(source.Template.Id);
-    Assert(updated == 1, $"Seul le contact réellement présent dans le Workspace devait être migré, obtenu {updated}.");
+    var failure = await CaptureExceptionAsync(() => service.ApplyTemplateToAllClientsAsync(source.Template.Id));
+    Assert(failure is InvalidOperationException,
+        "La propagation doit refuser les valeurs ambiguës ou orphelines au lieu de les supprimer.");
 
-    var reloaded = await service.GetRecordForExternalEntityAsync(client.Id)
-        ?? throw new InvalidOperationException("La fiche du contact a disparu après propagation.");
-    Assert(reloaded.Record.Id == record.Record.Id, "La propagation doit conserver l'identifiant de la fiche.");
-    Assert(!reloaded.Blocks.SelectMany(item => item.Values).Any(),
-        "Des valeurs historiques ambiguës ne doivent pas être choisies arbitrairement.");
-    var migratedStandalonePhone = reloaded.StandaloneFields.SingleOrDefault(item =>
-        item.Definition.Label == sourceStandalonePhone.Label);
-    var migratedPhoneValue = migratedStandalonePhone?.Value is null
-        ? null
-        : JsonSerializer.Deserialize<UltimateManager.Domain.ValueObjects.PhoneNumberValue>(
-            migratedStandalonePhone.Value.ValueJson,
-            new JsonSerializerOptions(JsonSerializerDefaults.Web));
-    Assert(migratedPhoneValue?.Number == client.PhoneNumber,
-        "La propagation doit reprendre le téléphone historique vers un champ autonome.");
-
-    var remainingValues = await database.ReadAsync(connection =>
-        connection.Table<FieldValue>().Where(value => value.EntityRecordId == record.Record.Id).ToListAsync());
-    Assert(remainingValues.Count == 1 && remainingValues[0].FieldDefinitionId == migratedStandalonePhone!.Definition.Id,
-        "Seule la valeur autonome issue de la colonne historique doit être conservée.");
-    var orphanStillExists = await database.ReadAsync(connection => connection.FindAsync<EntityRecord>(orphanRecord.Id));
-    Assert(orphanStillExists is not null && orphanStillExists.TemplateId == privateTemplate.Template.Id,
-        "Un record sans contact dans le Workspace ne doit pas être migré.");
+    var unchanged = await database.ReadAsync(async connection => (
+        Record: await connection.FindAsync<EntityRecord>(record.Record.Id),
+        Values: await connection.Table<FieldValue>()
+            .Where(value => value.EntityRecordId == record.Record.Id).ToListAsync(),
+        Template: await connection.FindAsync<EntityTemplate>(privateTemplateId)));
+    Assert(unchanged.Record?.TemplateId == privateTemplateId && unchanged.Template is not null,
+        "Une propagation refusée doit conserver le template et la fiche d’origine.");
+    Assert(unchanged.Values.Count == 3 &&
+           unchanged.Values.Any(value => value.Id == duplicateValue.Id) &&
+           unchanged.Values.Any(value => value.Id == orphanValue.Id),
+        "Toutes les valeurs historiques doivent rester intactes lorsque la migration est ambiguë.");
 });
-
 static Task TestClientIdentityAndTags()
 {
     var client = new Client

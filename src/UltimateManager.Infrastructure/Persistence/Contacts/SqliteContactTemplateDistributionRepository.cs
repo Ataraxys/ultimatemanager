@@ -124,23 +124,43 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                 var oldValues = connection.Table<FieldValueRow>()
                     .Where(value => value.EntityRecordId == record.Id).ToList();
 
-                var oldValueByKey = oldFields
-                    .GroupBy(field => (FieldType: field.FieldType, Label: Normalize(field.Label)))
-                    .Where(group => group.Count() == 1)
-                    .Select(group => group.Single())
-                    .Join(oldValues, field => field.Id, value => value.FieldDefinitionId,
-                        (field, value) => new
-                        {
-                            Key = (FieldType: field.FieldType, Label: Normalize(field.Label)),
-                            value.ValueJson
-                        })
-                    .GroupBy(item => item.Key)
-                    // Duplicate historical values are ambiguous: skip them instead of choosing arbitrarily or aborting propagation.
-                    .Where(group => group.Count() == 1)
-                    .ToDictionary(group => group.Key, group => group.Single().ValueJson);
+                var oldFieldsById = oldFields.ToDictionary(field => field.Id);
+                var valuesByField = oldValues.GroupBy(value => value.FieldDefinitionId).ToList();
+                if (oldValues.Any(value => !oldFieldsById.ContainsKey(value.FieldDefinitionId)))
+                    throw new InvalidOperationException(
+                        "La propagation est refusée : une valeur historique référence un champ absent. Aucune donnée n’a été modifiée.");
+                if (valuesByField.Any(group => group.Count() != 1))
+                    throw new InvalidOperationException(
+                        "La propagation est refusée : plusieurs valeurs historiques sont associées au même champ. Aucune donnée n’a été modifiée.");
 
-                // Remove the previous snapshot before inserting migrated values below.
-                // Keeping this deletion after the copy would also erase the newly inserted rows.
+                var valuedFieldKeys = oldValues
+                    .Select(value => oldFieldsById[value.FieldDefinitionId])
+                    .GroupBy(field => (FieldType: field.FieldType, Label: Normalize(field.Label)))
+                    .ToList();
+                if (valuedFieldKeys.Any(group => group.Count() > 1))
+                    throw new InvalidOperationException(
+                        "La propagation est refusée : des valeurs historiques correspondent à des champs ambigus. Aucune donnée n’a été modifiée.");
+
+                var sourceKeyCounts = definition.Blocks.SelectMany(block => block.Fields)
+                    .Concat(standaloneSourceFields)
+                    .GroupBy(field => (FieldType: (int)field.FieldType, Label: Normalize(field.Label)))
+                    .ToDictionary(group => group.Key, group => group.Count());
+                if (valuedFieldKeys.Any(group =>
+                        sourceKeyCounts.TryGetValue(
+                            (group.Key.FieldType, group.Key.Label), out var count) && count > 1))
+                    throw new InvalidOperationException(
+                        "La propagation est refusée : un champ cible est ambigu pour une valeur historique. Aucune donnée n’a été modifiée.");
+
+                var oldValueByKey = oldValues.ToDictionary(
+                    value =>
+                    {
+                        var field = oldFieldsById[value.FieldDefinitionId];
+                        return (FieldType: field.FieldType, Label: Normalize(field.Label));
+                    },
+                    value => value.ValueJson);
+
+                // Only discard values whose valid source field was deliberately removed from the
+                // reusable definition. Ambiguous and orphaned values fail the transaction above.
                 connection.Execute("DELETE FROM FieldValues WHERE EntityRecordId = ?", record.Id);
 
                 var now = DateTime.UtcNow;
