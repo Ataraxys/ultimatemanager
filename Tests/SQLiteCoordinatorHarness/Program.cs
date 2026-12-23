@@ -285,7 +285,7 @@ static Task TestStructureReplacementRejectsForeignReferencesAsync() =>
 });
 
 static Task TestReusableContactTemplateRejectsInvalidStructureAsync() =>
-    WithDynamicServiceAndDatabaseAsync(async (_, database) =>
+    WithDynamicServiceAndDatabaseAsync(async (service, database) =>
     {
         var repository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactTemplateRepository(database);
         var workspaceId = Guid.NewGuid();
