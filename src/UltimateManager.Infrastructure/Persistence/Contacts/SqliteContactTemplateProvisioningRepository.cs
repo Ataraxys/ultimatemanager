@@ -67,10 +67,15 @@ public sealed class SqliteContactTemplateProvisioningRepository : IContactTempla
                         block.Fields is null) ||
                     source.Blocks.Select(block => block.SourceId).Distinct().Count() != source.Blocks.Count ||
                     standaloneFields.Any(field => field is null || field.SourceId == Guid.Empty ||
+                        string.IsNullOrWhiteSpace(field.Label) ||
+                        !Enum.IsDefined(typeof(FieldType), field.FieldType) ||
                         !sourceFields.ContainsKey(field.SourceId) ||
                         sourceFields[field.SourceId].BlockDefinitionId is not null) ||
                     source.Blocks.SelectMany(block => block.Fields).Any(field =>
-                        field is null || field.SourceId == Guid.Empty || !sourceFields.ContainsKey(field.SourceId) ||
+                        field is null || field.SourceId == Guid.Empty ||
+                        string.IsNullOrWhiteSpace(field.Label) ||
+                        !Enum.IsDefined(typeof(FieldType), field.FieldType) ||
+                        !sourceFields.ContainsKey(field.SourceId) ||
                         sourceFields[field.SourceId].BlockDefinitionId != blockIdForField(source.Blocks, field.SourceId)) ||
                     source.Blocks.SelectMany(block => block.Fields).Select(field => field.SourceId)
                         .Concat(standaloneFields.Select(field => field.SourceId)).Distinct().Count() !=

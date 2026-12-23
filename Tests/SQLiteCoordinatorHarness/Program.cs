@@ -322,6 +322,36 @@ static Task TestReusableContactTemplateRejectsInvalidStructureAsync() =>
         await AssertThrowsAsync<InvalidOperationException>(async () =>
             await repository.SaveReusableAsync(workspaceId, "Type invalide", wrongEntityType));
 
+        var invalidFieldType = new UltimateManager.Application.Abstractions.ReusableContactTemplateDefinition(
+            "Client",
+            new[]
+            {
+                new UltimateManager.Application.Abstractions.ReusableContactTemplateBlock(
+                    Guid.NewGuid(), "Coordonnées", 0,
+                    new[]
+                    {
+                        new UltimateManager.Application.Abstractions.ReusableContactTemplateField(
+                            Guid.NewGuid(), "Champ invalide", (FieldType)999, 0, "[]")
+                    })
+            });
+        await AssertThrowsAsync<InvalidOperationException>(async () =>
+            await repository.SaveReusableAsync(workspaceId, "Type de champ invalide", invalidFieldType));
+
+        var blankFieldLabel = new UltimateManager.Application.Abstractions.ReusableContactTemplateDefinition(
+            "Client",
+            new[]
+            {
+                new UltimateManager.Application.Abstractions.ReusableContactTemplateBlock(
+                    Guid.NewGuid(), "Coordonnées", 0,
+                    new[]
+                    {
+                        new UltimateManager.Application.Abstractions.ReusableContactTemplateField(
+                            Guid.NewGuid(), " ", FieldType.ShortText, 0, "[]")
+                    })
+            });
+        await AssertThrowsAsync<InvalidOperationException>(async () =>
+            await repository.SaveReusableAsync(workspaceId, "Libellé vide", blankFieldLabel));
+
         var draftRepository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactDraftRepository(
             database, new WorkspaceContextStub(workspaceId));
         var invalidDraft = new UltimateManager.Application.Abstractions.ContactDraftDefinition(
