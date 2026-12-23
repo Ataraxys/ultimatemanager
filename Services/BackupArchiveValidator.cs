@@ -144,11 +144,23 @@ internal static class BackupArchiveValidator
             var template = RequiredGuid(item, "templateId", "fields.json");
             if (!templates.ContainsKey(template))
                 throw new InvalidDataException("Un champ référence un modèle absent.");
-            if (item.TryGetProperty("blockDefinitionId", out var blockElement) &&
-                blockElement.ValueKind == JsonValueKind.String &&
-                blockElement.TryGetGuid(out var blockId) &&
-                (!blocks.TryGetValue(blockId, out var ownerTemplate) || ownerTemplate != template))
-                throw new InvalidDataException("Un champ référence un bloc absent ou d’un autre modèle.");
+            if (!item.TryGetProperty("fieldType", out var fieldTypeElement) ||
+                !fieldTypeElement.TryGetInt32(out var fieldType) ||
+                !Enum.IsDefined(typeof(UltimateManager.Domain.Enums.FieldType), fieldType))
+                throw new InvalidDataException("Un type de champ est absent ou non pris en charge dans fields.json.");
+
+            if (!item.TryGetProperty("blockDefinitionId", out var blockElement))
+                throw new InvalidDataException("La propriété blockDefinitionId est absente dans fields.json.");
+            if (blockElement.ValueKind == JsonValueKind.String)
+            {
+                if (!blockElement.TryGetGuid(out var blockId) || blockId == Guid.Empty ||
+                    !blocks.TryGetValue(blockId, out var ownerTemplate) || ownerTemplate != template)
+                    throw new InvalidDataException("Un champ référence un bloc absent ou d’un autre modèle.");
+            }
+            else if (blockElement.ValueKind != JsonValueKind.Null)
+            {
+                throw new InvalidDataException("La propriété blockDefinitionId est mal formée dans fields.json.");
+            }
             return (id, template);
         });
         var records = ReadMap(recordsDoc.RootElement, "records.json", item =>
@@ -220,6 +232,10 @@ internal static class BackupArchiveValidator
             var parentId = RequiredGuid(item, "blockTemplateId", "block-template-fields.json");
             if (!blockTemplates.ContainsKey(parentId))
                 throw new InvalidDataException("Un champ de modèle de bloc référence un modèle absent.");
+            if (!item.TryGetProperty("fieldType", out var fieldTypeElement) ||
+                !fieldTypeElement.TryGetInt32(out var fieldType) ||
+                !Enum.IsDefined(typeof(UltimateManager.Domain.Enums.FieldType), fieldType))
+                throw new InvalidDataException("Un type de champ est absent ou non pris en charge dans block-template-fields.json.");
             return (id, parentId);
         });
     }

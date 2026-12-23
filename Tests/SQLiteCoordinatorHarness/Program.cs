@@ -4139,7 +4139,7 @@ static async Task TestBackupArchiveRejectsUnreferencedAttachmentsAsync()
 
 static async Task TestCompleteBackupArchiveValidationAsync()
 {
-    static void AddPayload(ZipArchive archive, Guid workspaceId, bool mismatchedManifest = false, string? serializedValue = null, bool includeAttachment = false, bool orphanRecord = false, bool malformedValue = false, bool orphanDefaultTemplate = false, bool duplicateMeetingIds = false, bool orphanClientReference = false, int fieldType = 0)
+    static void AddPayload(ZipArchive archive, Guid workspaceId, bool mismatchedManifest = false, string? serializedValue = null, bool includeAttachment = false, bool orphanRecord = false, bool malformedValue = false, bool orphanDefaultTemplate = false, bool duplicateMeetingIds = false, bool orphanClientReference = false, int fieldType = 0, bool malformedBlockReference = false)
     {
         var templateId = Guid.NewGuid();
         var recordId = Guid.NewGuid();
@@ -4156,7 +4156,7 @@ static async Task TestCompleteBackupArchiveValidationAsync()
         WriteArchiveJson(archive, "blocks.json", Array.Empty<object>());
         WriteArchiveJson(archive, "block-templates.json", Array.Empty<object>());
         WriteArchiveJson(archive, "block-template-fields.json", Array.Empty<object>());
-        WriteArchiveJson(archive, "fields.json", new object[] { new { id = fieldId, templateId, blockDefinitionId = (Guid?)null, fieldType = includeAttachment || malformedValue ? 12 : fieldType } });
+        WriteArchiveJson(archive, "fields.json", new object[] { new { id = fieldId, templateId, blockDefinitionId = malformedBlockReference ? (object)"not-a-guid" : (Guid?)null, fieldType = includeAttachment || malformedValue ? 12 : fieldType } });
         WriteArchiveJson(archive, "records.json", new object[]
         {
             new { id = recordId, workspaceId, templateId = orphanRecord ? Guid.NewGuid() : templateId,
@@ -4234,6 +4234,26 @@ static async Task TestCompleteBackupArchiveValidationAsync()
     {
         var failure = await CaptureExceptionAsync(() => { BackupArchiveValidator.Validate(archive, workspaceId); return Task.CompletedTask; });
         Assert(failure is InvalidDataException, "Une valeur de champ mal formée doit être rejetée.");
+    }
+
+    using var malformedBlockReferenceStream = new MemoryStream();
+    using (var archive = new ZipArchive(malformedBlockReferenceStream, ZipArchiveMode.Create, true))
+        AddPayload(archive, workspaceId, malformedBlockReference: true);
+    malformedBlockReferenceStream.Position = 0;
+    using (var archive = new ZipArchive(malformedBlockReferenceStream, ZipArchiveMode.Read, true))
+    {
+        var failure = await CaptureExceptionAsync(() => { BackupArchiveValidator.Validate(archive, workspaceId); return Task.CompletedTask; });
+        Assert(failure is InvalidDataException, "Une référence de bloc non GUID doit être rejetée au lieu d'être traitée comme un champ autonome.");
+    }
+
+    using var unsupportedFieldTypeStream = new MemoryStream();
+    using (var archive = new ZipArchive(unsupportedFieldTypeStream, ZipArchiveMode.Create, true))
+        AddPayload(archive, workspaceId, fieldType: 999);
+    unsupportedFieldTypeStream.Position = 0;
+    using (var archive = new ZipArchive(unsupportedFieldTypeStream, ZipArchiveMode.Read, true))
+    {
+        var failure = await CaptureExceptionAsync(() => { BackupArchiveValidator.Validate(archive, workspaceId); return Task.CompletedTask; });
+        Assert(failure is InvalidDataException, "Un type de champ inconnu doit être rejeté avant toute utilisation de l'archive.");
     }
 
     using var duplicateEntryStream = new MemoryStream();
