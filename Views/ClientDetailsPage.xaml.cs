@@ -225,6 +225,21 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         }
     }
 
+    private async void OnSendSmsClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
+            return;
+
+        try
+        {
+            await _viewModel.SendSmsAsync(field);
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("SMS indisponible", exception.Message, "OK");
+        }
+    }
+
     private async void OnOpenWhatsAppClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
