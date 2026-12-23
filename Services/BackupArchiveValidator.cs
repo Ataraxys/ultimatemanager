@@ -29,7 +29,19 @@ internal static class BackupArchiveValidator
         if (attachmentLength > MaximumExpandedEntryBytes)
             throw new InvalidDataException("Une pièce jointe dépasse la taille maximale autorisée.");
 
-        var nextTotal = checked(cumulativeBytes + attachmentLength);
+        if (cumulativeBytes < 0)
+            throw new InvalidDataException("Le cumul des pièces jointes est invalide.");
+
+        long nextTotal;
+        try
+        {
+            nextTotal = checked(cumulativeBytes + attachmentLength);
+        }
+        catch (OverflowException exception)
+        {
+            throw new InvalidDataException("Le cumul des pièces jointes dépasse la capacité autorisée.", exception);
+        }
+
         if (nextTotal > MaximumExpandedArchiveBytes)
             throw new InvalidDataException("Le volume des pièces jointes dépasse la taille maximale de sauvegarde.");
 

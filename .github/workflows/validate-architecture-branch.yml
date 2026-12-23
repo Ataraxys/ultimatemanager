@@ -63,6 +63,19 @@ jobs:
             exit 1
           fi
 
+      - name: Enforce Android manifest backup and cleartext protections
+        shell: bash
+        run: |
+          manifest="Platforms/Android/AndroidManifest.xml"
+          grep -q 'android:allowBackup="false"' "$manifest" || {
+            echo "::error::Android cloud/device backup must remain disabled until app data backup policy is explicitly designed."
+            exit 1
+          }
+          grep -q 'android:usesCleartextTraffic="false"' "$manifest" || {
+            echo "::error::Android cleartext network traffic must remain disabled."
+            exit 1
+          }
+
       - name: Verify Play Store release gate rejects placeholder configuration
         shell: bash
         run: |

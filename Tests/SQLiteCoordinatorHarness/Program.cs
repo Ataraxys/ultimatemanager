@@ -219,6 +219,17 @@ static async Task TestBackupAttachmentSizeLimits()
     Assert(negativeFailure is InvalidDataException,
         "Une taille de pièce jointe négative doit être rejetée.");
 
+    total = -1;
+    var invalidTotalFailure = await CaptureExceptionAsync(() => Task.Run(() =>
+        BackupArchiveValidator.ValidateAttachmentSize(1, ref total)));
+    Assert(invalidTotalFailure is InvalidDataException,
+        "Un cumul initial négatif doit être rejeté.");
+
+    total = long.MaxValue;
+    var overflowFailure = await CaptureExceptionAsync(() => Task.Run(() =>
+        BackupArchiveValidator.ValidateAttachmentSize(1, ref total)));
+    Assert(overflowFailure is InvalidDataException,
+        "Un dépassement arithmétique doit être converti en erreur de données invalide.");
 }
 
 static Task TestTemplatePropagationPreservesDanglingReferencesAsync() =>
