@@ -4140,9 +4140,13 @@ static async Task TestCompleteBackupFailureCleansTempAsync()
             new UltimateManager.Infrastructure.Persistence.SqliteCompleteBackupSnapshotRepository(coordinator, new WorkspaceContextStub(workspaceId)),
             new ClientBackupStub(),
             new DynamicFieldValueSerializer());
+        var previousBackup = new byte[] { 0x55, 0x4D, 0x2D, 0x4F, 0x4B };
+        File.WriteAllBytes(service.BackupFilePath, previousBackup);
         await AssertThrowsAsync<FileNotFoundException>(() => service.CreateAsync());
         Assert(!File.Exists(service.BackupFilePath + ".tmp"), "Un échec de backup a laissé un ZIP temporaire.");
-        Assert(!File.Exists(service.BackupFilePath), "Un backup final ne doit pas être publié après échec.");
+        Assert(File.Exists(service.BackupFilePath) &&
+               File.ReadAllBytes(service.BackupFilePath).SequenceEqual(previousBackup),
+            "Un backup incomplet ne doit jamais remplacer le dernier fichier de sauvegarde publié.");
     }
     finally
     {
