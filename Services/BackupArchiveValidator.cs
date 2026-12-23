@@ -42,7 +42,7 @@ internal static class BackupArchiveValidator
             if (expandedBytes > MaximumExpandedArchiveBytes)
                 throw new InvalidDataException("La taille décompressée de l’archive dépasse la limite autorisée.");
             if (entry.Length > 1024 * 1024 && entry.CompressedLength > 0 &&
-                entry.Length / Math.Max(1, entry.CompressedLength) > MaximumCompressionRatio)
+                entry.Length > (double)entry.CompressedLength * MaximumCompressionRatio)
                 throw new InvalidDataException($"Le taux de compression de l’entrée {entry.FullName} est suspect.");
             if (entry.FullName is not ("manifest.json" or "workspace.json" or "meetings.json" or "clients.json" or
                 "templates.json" or "blocks.json" or "block-templates.json" or "block-template-fields.json" or
@@ -114,11 +114,10 @@ internal static class BackupArchiveValidator
                 throw new InvalidDataException("Un modèle appartient à un autre espace de travail.");
             return (id, workspace);
         });
-        var defaultTemplateId = workspaceDoc.RootElement.TryGetProperty("defaultTemplateId", out var defaultTemplateElement) &&
-            defaultTemplateElement.ValueKind == JsonValueKind.String &&
-            defaultTemplateElement.TryGetGuid(out var parsedDefaultTemplateId)
-                ? parsedDefaultTemplateId
-                : Guid.Empty;
+        if (!workspaceDoc.RootElement.TryGetProperty("defaultTemplateId", out var defaultTemplateElement) ||
+            defaultTemplateElement.ValueKind != JsonValueKind.String ||
+            !defaultTemplateElement.TryGetGuid(out var defaultTemplateId))
+            throw new InvalidDataException("L’identifiant du modèle par défaut est absent ou invalide dans workspace.json.");
         if (defaultTemplateId != Guid.Empty && !templates.ContainsKey(defaultTemplateId))
             throw new InvalidDataException("Le modèle par défaut de l’espace de travail est absent de l’archive.");
 

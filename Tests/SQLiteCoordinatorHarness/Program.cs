@@ -4139,14 +4139,14 @@ static async Task TestBackupArchiveRejectsUnreferencedAttachmentsAsync()
 
 static async Task TestCompleteBackupArchiveValidationAsync()
 {
-    static void AddPayload(ZipArchive archive, Guid workspaceId, bool mismatchedManifest = false, string? serializedValue = null, bool includeAttachment = false, bool orphanRecord = false, bool malformedValue = false, bool orphanDefaultTemplate = false, bool duplicateMeetingIds = false, bool orphanClientReference = false, int fieldType = 0, bool malformedBlockReference = false)
+    static void AddPayload(ZipArchive archive, Guid workspaceId, bool mismatchedManifest = false, string? serializedValue = null, bool includeAttachment = false, bool orphanRecord = false, bool malformedValue = false, bool orphanDefaultTemplate = false, bool duplicateMeetingIds = false, bool orphanClientReference = false, int fieldType = 0, bool malformedBlockReference = false, bool malformedDefaultTemplate = false)
     {
         var templateId = Guid.NewGuid();
         var recordId = Guid.NewGuid();
         var fieldId = Guid.NewGuid();
         var clientId = Guid.NewGuid();
         WriteArchiveJson(archive, "manifest.json", new { formatVersion = 2, workspaceId = mismatchedManifest ? Guid.NewGuid() : workspaceId });
-        WriteArchiveJson(archive, "workspace.json", new { id = workspaceId, defaultTemplateId = orphanDefaultTemplate ? Guid.NewGuid() : templateId });
+        WriteArchiveJson(archive, "workspace.json", new { id = workspaceId, defaultTemplateId = malformedDefaultTemplate ? (object)"not-a-guid" : orphanDefaultTemplate ? Guid.NewGuid() : templateId });
         var meetingId = Guid.NewGuid();
         WriteArchiveJson(archive, "meetings.json", duplicateMeetingIds
             ? new object[] { new { id = meetingId, workspaceId }, new { id = meetingId, workspaceId } }
@@ -4254,6 +4254,16 @@ static async Task TestCompleteBackupArchiveValidationAsync()
     {
         var failure = await CaptureExceptionAsync(() => { BackupArchiveValidator.Validate(archive, workspaceId); return Task.CompletedTask; });
         Assert(failure is InvalidDataException, "Un type de champ inconnu doit être rejeté avant toute utilisation de l'archive.");
+    }
+
+    using var malformedDefaultTemplateStream = new MemoryStream();
+    using (var archive = new ZipArchive(malformedDefaultTemplateStream, ZipArchiveMode.Create, true))
+        AddPayload(archive, workspaceId, malformedDefaultTemplate: true);
+    malformedDefaultTemplateStream.Position = 0;
+    using (var archive = new ZipArchive(malformedDefaultTemplateStream, ZipArchiveMode.Read, true))
+    {
+        var failure = await CaptureExceptionAsync(() => { BackupArchiveValidator.Validate(archive, workspaceId); return Task.CompletedTask; });
+        Assert(failure is InvalidDataException, "Un identifiant de modèle par défaut mal formé doit être rejeté.");
     }
 
     using var duplicateEntryStream = new MemoryStream();
