@@ -145,7 +145,11 @@ public partial class ContactImportPage : ContentPage
                 {
                     var draft = selectedTemplate;
                     var values = new Dictionary<Guid, string>();
-                    var fields = draft.Blocks.SelectMany(block => block.Fields).ToList();
+                    // Imported values must resolve against the complete template structure,
+                    // including standalone fields that are not owned by a block.
+                    var fields = draft.Blocks.SelectMany(block => block.Fields)
+                        .Concat(draft.StandaloneFields)
+                        .ToList();
                     var addressField = fields.FirstOrDefault(field => field.FieldType == FieldType.Address);
                     if (addressField is not null)
                         values[addressField.Id] = _serializer.Serialize(new AddressValue { Address = BuildAddress(importedClient) });
