@@ -54,17 +54,41 @@ public sealed class SqliteContactTemplateProvisioningRepository : IContactTempla
                     .Where(block => block.TemplateId == sourceTemplateId)
                     .Select(block => block.Id)
                     .ToHashSet();
-                var sourceFieldIds = connection.Table<FieldDefinitionRow>()
+                var sourceFields = connection.Table<FieldDefinitionRow>()
                     .Where(field => field.TemplateId == sourceTemplateId)
-                    .Select(field => field.Id)
-                    .ToHashSet();
+                    .ToDictionary(field => field.Id);
                 var standaloneFields = source?.StandaloneFields ?? [];
                 if (source is null ||
-                    source.Blocks.Any(block => block.SourceId == Guid.Empty || !sourceBlockIds.Contains(block.SourceId)) ||
+                    source.Blocks is null ||
+                    source.Blocks.Any(block => block is null || block.SourceId == Guid.Empty ||
+                        !sourceBlockIds.Contains(block.SourceId) || string.IsNullOrWhiteSpace(block.Name) ||
+                        block.Fields is null) ||
                     source.Blocks.Select(block => block.SourceId).Distinct().Count() != source.Blocks.Count ||
-                    standaloneFields.Any(field => field.SourceId == Guid.Empty || !sourceFieldIds.Contains(field.SourceId)) ||
-                    standaloneFields.Select(field => field.SourceId).Distinct().Count() != standaloneFields.Count)
+                    standaloneFields.Any(field => field is null || field.SourceId == Guid.Empty ||
+                        !sourceFields.ContainsKey(field.SourceId) ||
+                        sourceFields[field.SourceId].BlockDefinitionId is not null) ||
+                    source.Blocks.SelectMany(block => block.Fields).Any(field =>
+                        field is null || field.SourceId == Guid.Empty || !sourceFields.ContainsKey(field.SourceId) ||
+                        sourceFields[field.SourceId].BlockDefinitionId != blockIdForField(source.Blocks, field.SourceId)) ||
+                    source.Blocks.SelectMany(block => block.Fields).Select(field => field.SourceId)
+                        .Concat(standaloneFields.Select(field => field.SourceId)).Distinct().Count() !=
+                        source.Blocks.Sum(block => block.Fields.Count) + standaloneFields.Count)
                     throw new InvalidOperationException("La définition du template source est invalide.");
+
+                var sourceBlockIdsInPages = source.Blocks.Select(block => block.SourceId).ToHashSet();
+                var sourceFieldIdsInPages = source.Blocks.SelectMany(block => block.Fields)
+                    .Select(field => field.SourceId).Concat(standaloneFields.Select(field => field.SourceId)).ToHashSet();
+                if (source.Pages is not null && source.Pages.Any(page => page is null ||
+                    page.Items is null || page.Items.Any(item => item is null ||
+                        (item.Type == "Block" && (item.BlockId is not Guid blockId || !sourceBlockIdsInPages.Contains(blockId) || item.FieldId is not null)) ||
+                        (item.Type == "Field" && (item.FieldId is not Guid fieldId || !sourceFieldIdsInPages.Contains(fieldId) || item.BlockId is not null)) ||
+                        (item.Type != "Block" && item.Type != "Field"))))
+                    throw new InvalidOperationException("La disposition des pages du template source est invalide.");
+
+                static Guid? blockIdForField(
+                    IReadOnlyList<ReusableContactTemplateBlock> blocks, Guid fieldId) =>
+                    blocks.Where(block => block.Fields.Any(field => field.SourceId == fieldId))
+                        .Select(block => (Guid?)block.SourceId).SingleOrDefault();
             }
 
             var now = DateTime.UtcNow;

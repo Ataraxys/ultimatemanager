@@ -132,7 +132,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("117_GOOGLE_PLACES_REQUIRES_API_KEY_BEFORE_NETWORK_ACCESS", TestGooglePlacesRequiresApiKeyBeforeNetworkAccessAsync),
     ("118_TEMPLATE_DELETE_REJECTS_DANGLING_REFERENCES", TestTemplateDeleteRejectsDanglingReferencesAsync),
     ("119_STRUCTURE_REPLACEMENT_REJECTS_FOREIGN_REFERENCES", TestStructureReplacementRejectsForeignReferencesAsync),
-    ("120_TEMPLATE_PROPAGATION_PRESERVES_DANGLING_REFERENCES", TestTemplatePropagationPreservesDanglingReferencesAsync)
+    ("120_TEMPLATE_PROPAGATION_PRESERVES_DANGLING_REFERENCES", TestTemplatePropagationPreservesDanglingReferencesAsync),
+    ("121_REUSABLE_CONTACT_TEMPLATE_REJECTS_INVALID_STRUCTURE", TestReusableContactTemplateRejectsInvalidStructureAsync)
 };
 
 var failed = 0;
@@ -280,6 +281,67 @@ static Task TestStructureReplacementRejectsForeignReferencesAsync() =>
            preserved.Value?.ValueJson == foreignValue.ValueJson,
         "Le remplacement de structure doit préserver les données d’un autre Workspace.");
 });
+
+static Task TestReusableContactTemplateRejectsInvalidStructureAsync() =>
+    WithDynamicServiceAndDatabaseAsync(async (_, database) =>
+    {
+        var repository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactTemplateRepository(database);
+        var workspaceId = Guid.NewGuid();
+        var duplicateBlockId = Guid.NewGuid();
+        var validBlock = new UltimateManager.Application.Abstractions.ReusableContactTemplateBlock(
+            duplicateBlockId, "Coordonnées", 0, Array.Empty<UltimateManager.Application.Abstractions.ReusableContactTemplateField>());
+        var duplicateBlocks = new UltimateManager.Application.Abstractions.ReusableContactTemplateDefinition(
+            "Client", new[] { validBlock, validBlock });
+        await AssertThrowsAsync<InvalidOperationException>(async () =>
+            await repository.SaveReusableAsync(workspaceId, "Doublons", duplicateBlocks));
+
+        var validBlockId = Guid.NewGuid();
+        var missingFieldId = Guid.NewGuid();
+        var invalidPage = new UltimateManager.Application.Abstractions.DynamicFormTemplatePage(
+            Guid.NewGuid(), "Général", 0,
+            new[]
+            {
+                new UltimateManager.Application.Abstractions.DynamicFormTemplatePageItem(
+                    "Field", null, missingFieldId, 0)
+            });
+        var invalidLayout = new UltimateManager.Application.Abstractions.ReusableContactTemplateDefinition(
+            "Client",
+            new[]
+            {
+                new UltimateManager.Application.Abstractions.ReusableContactTemplateBlock(
+                    validBlockId, "Coordonnées", 0,
+                    Array.Empty<UltimateManager.Application.Abstractions.ReusableContactTemplateField>())
+            },
+            Pages: new[] { invalidPage });
+        await AssertThrowsAsync<InvalidOperationException>(async () =>
+            await repository.SaveReusableAsync(workspaceId, "Page invalide", invalidLayout));
+
+        var wrongEntityType = new UltimateManager.Application.Abstractions.ReusableContactTemplateDefinition(
+            "Supplier", Array.Empty<UltimateManager.Application.Abstractions.ReusableContactTemplateBlock>());
+        await AssertThrowsAsync<InvalidOperationException>(async () =>
+            await repository.SaveReusableAsync(workspaceId, "Type invalide", wrongEntityType));
+
+        var draftRepository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactDraftRepository(
+            database, new WorkspaceContextStub(workspaceId));
+        var invalidDraft = new UltimateManager.Application.Abstractions.ContactDraftDefinition(
+            "Client",
+            Array.Empty<UltimateManager.Application.Abstractions.ContactDraftBlock>(),
+            Pages: new[]
+            {
+                new UltimateManager.Application.Abstractions.DynamicFormTemplatePage(
+                    Guid.NewGuid(), "Général", 0,
+                    new[]
+                    {
+                        new UltimateManager.Application.Abstractions.DynamicFormTemplatePageItem(
+                            "Block", Guid.NewGuid(), null, 0)
+                    })
+            });
+        await AssertThrowsAsync<InvalidOperationException>(async () =>
+            await draftRepository.CreateAsync(
+                new UltimateManager.Domain.Entities.Contact { Id = Guid.NewGuid() },
+                invalidDraft,
+                new Dictionary<Guid, string>()));
+    });
 
 static Task TestTemplateDeleteRejectsDanglingReferencesAsync() =>
     WithDynamicServiceAndDatabaseAsync(async (service, database) =>
