@@ -339,6 +339,29 @@ static Task TestReusableContactTemplateRejectsInvalidStructureAsync() =>
         await AssertThrowsAsync<InvalidOperationException>(async () =>
             await repository.SaveReusableAsync(workspaceId, "Bloc répété dans les pages", duplicatedPageLayout));
 
+        var duplicatedPageFieldId = Guid.NewGuid();
+        var duplicatedPageField = new UltimateManager.Application.Abstractions.ReusableContactTemplateField(
+            duplicatedPageFieldId, "Email", FieldType.Email, 0, "[]");
+        var duplicatedFieldPage = new UltimateManager.Application.Abstractions.DynamicFormTemplatePage(
+            Guid.NewGuid(), "Général", 0,
+            new[]
+            {
+                new UltimateManager.Application.Abstractions.DynamicFormTemplatePageItem(
+                    "Field", null, duplicatedPageFieldId, 0),
+                new UltimateManager.Application.Abstractions.DynamicFormTemplatePageItem(
+                    "Field", null, duplicatedPageFieldId, 1)
+            });
+        var duplicatedFieldLayout = new UltimateManager.Application.Abstractions.ReusableContactTemplateDefinition(
+            "Client",
+            new[]
+            {
+                new UltimateManager.Application.Abstractions.ReusableContactTemplateBlock(
+                    Guid.NewGuid(), "Coordonnées", 0, new[] { duplicatedPageField })
+            },
+            Pages: new[] { duplicatedFieldPage });
+        await AssertThrowsAsync<InvalidOperationException>(async () =>
+            await repository.SaveReusableAsync(workspaceId, "Champ répété dans les pages", duplicatedFieldLayout));
+
         var wrongEntityType = new UltimateManager.Application.Abstractions.ReusableContactTemplateDefinition(
             "Supplier", Array.Empty<UltimateManager.Application.Abstractions.ReusableContactTemplateBlock>());
         await AssertThrowsAsync<InvalidOperationException>(async () =>
