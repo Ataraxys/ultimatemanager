@@ -4956,8 +4956,13 @@ static Task TestTemplatePropagationHandlesAmbiguousAndOrphanedValuesAsync() =>
     var migratedStandalonePhone = reloaded.StandaloneFields.SingleOrDefault(item =>
         item.Definition.Label == sourceStandalonePhone.Label &&
         item.Value?.ValueJson.Contains(client.PhoneNumber, StringComparison.Ordinal) == true);
+    var migratedFieldValues = await database.ReadAsync(connection =>
+        connection.Table<FieldValue>().Where(value => value.EntityRecordId == record.Record.Id).ToListAsync());
     Assert(migratedStandalonePhone is not null,
-        "La propagation doit aussi reprendre le téléphone historique du contact vers un champ autonome.");
+        $"La propagation doit reprendre le téléphone historique vers un champ autonome. " +
+        $"SourceType={sourceStandalonePhone.FieldType}; SourceId={sourceStandalonePhone.Id}; " +
+        $"StandaloneCount={reloaded.StandaloneFields.Count}; Phone={client.PhoneNumber}; " +
+        $"Values={string.Join(" | ", migratedFieldValues.Select(value => value.FieldDefinitionId + ":" + value.ValueJson))}.");
 
     var remainingValues = await database.ReadAsync(connection =>
         connection.Table<FieldValue>().Where(value => value.EntityRecordId == record.Record.Id).ToListAsync());
