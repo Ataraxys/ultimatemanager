@@ -5671,16 +5671,33 @@ static async Task TestClientBackupJsonImportEnforcesByteLimitAsync()
     Assert(empty is null,
         "Un document JSON null doit être retourné comme contenu absent pour le traitement existant.");
 
-    var validItems = BoundedJsonStreamReader.RejectNullItems(new List<string?> { "contact A", "contact B" });
+    var firstId = Guid.NewGuid();
+    var secondId = Guid.NewGuid();
+    var validItems = BoundedJsonStreamReader.ValidateRecords(
+        new List<(Guid Id, string Name)?> { (firstId, "contact A"), (secondId, "contact B") },
+        item => item.Id);
     Assert(validItems.Count == 2,
-        "Une liste de contacts sans entrée nulle doit être acceptée.");
+        "Une liste de contacts sans entrée nulle ni identifiant dupliqué doit être acceptée.");
+
     var nullItemFailure = await CaptureExceptionAsync(() =>
     {
-        BoundedJsonStreamReader.RejectNullItems(new List<string?> { "contact A", null });
+        BoundedJsonStreamReader.ValidateRecords(
+            new List<(Guid Id, string Name)?> { (firstId, "contact A"), null },
+            item => item.Id);
         return Task.CompletedTask;
     });
     Assert(nullItemFailure is InvalidDataException,
         "Une entrée nulle dans une sauvegarde doit être rejetée avant le traitement des contacts.");
+
+    var duplicateIdFailure = await CaptureExceptionAsync(() =>
+    {
+        BoundedJsonStreamReader.ValidateRecords(
+            new List<(Guid Id, string Name)?> { (firstId, "contact A"), (firstId, "contact B") },
+            item => item.Id);
+        return Task.CompletedTask;
+    });
+    Assert(duplicateIdFailure is InvalidDataException,
+        "Des contacts partageant le même identifiant doivent être rejetés avant toute écriture.");
 }
 
 static async Task TestBackupAttachmentStreamingEnforcesSizeLimitsAsync()

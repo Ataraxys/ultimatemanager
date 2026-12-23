@@ -40,15 +40,29 @@ internal static class BoundedJsonStreamReader
             buffer, options, cancellationToken);
     }
 
-    public static IReadOnlyList<T> RejectNullItems<T>(IReadOnlyList<T?>? items)
+    public static IReadOnlyList<T> ValidateRecords<T>(
+        IReadOnlyList<T?>? items,
+        Func<T, Guid> idSelector)
         where T : class
     {
+        ArgumentNullException.ThrowIfNull(idSelector);
         if (items is null)
             return [];
 
-        if (items.Any(item => item is null))
-            throw new InvalidDataException("La sauvegarde contient une entrée de contact nulle ou invalide.");
+        var records = new List<T>(items.Count);
+        var ids = new HashSet<Guid>();
+        foreach (var item in items)
+        {
+            if (item is null)
+                throw new InvalidDataException("La sauvegarde contient une entrée de contact nulle ou invalide.");
 
-        return items.Select(item => item!).ToArray();
+            var id = idSelector(item);
+            if (id != Guid.Empty && !ids.Add(id))
+                throw new InvalidDataException("La sauvegarde contient plusieurs contacts avec le même identifiant.");
+
+            records.Add(item);
+        }
+
+        return records;
     }
 }
