@@ -568,6 +568,21 @@ public partial class ClientDetailsViewModel(
     public Task OpenWhatsAppChatAsync(DynamicRecordFieldItem field) =>
         OpenWhatsAppConversationAsync(field);
 
+    public Task SendSmsAsync(DynamicRecordFieldItem field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        if (!field.IsPhone || string.IsNullOrWhiteSpace(field.PhoneNumber))
+            return Task.CompletedTask;
+
+        var rawNumber = $"{field.CountryCode}{field.PhoneNumber}";
+        var number = new string(rawNumber.Where(character => char.IsDigit(character) || character == '+').ToArray());
+        if (number.Count(character => character == '+') > 1 ||
+            (number.Contains('+') && !number.StartsWith("+", StringComparison.Ordinal)))
+            throw new InvalidOperationException("Le numéro de téléphone est invalide.");
+
+        return Launcher.Default.OpenAsync($"sms:{number}");
+    }
+
     private static Task OpenWhatsAppConversationAsync(DynamicRecordFieldItem field)
     {
         ArgumentNullException.ThrowIfNull(field);
