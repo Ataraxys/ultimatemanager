@@ -136,7 +136,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("121_REUSABLE_CONTACT_TEMPLATE_REJECTS_INVALID_STRUCTURE", TestReusableContactTemplateRejectsInvalidStructureAsync),
     ("122_CONTACT_PROPAGATION_REJECTS_CROSS_BLOCK_FIELD_OWNERSHIP", TestContactPropagationRejectsCrossBlockFieldOwnershipAsync),
     ("123_STRUCTURE_DELETE_REJECTS_SAME_WORKSPACE_FOREIGN_RECORD_REFERENCES", TestStructureDeleteRejectsSameWorkspaceForeignRecordReferencesAsync),
-    ("124_BACKUP_ATTACHMENT_SIZE_LIMITS", TestBackupAttachmentSizeLimits)
+    ("124_BACKUP_ATTACHMENT_SIZE_LIMITS", TestBackupAttachmentSizeLimits),
+    ("125_RECORD_FIELD_BLOCK_OWNERSHIP_IS_TEMPLATE_SCOPED", TestRecordFieldBlockOwnershipIsTemplateScopedAsync)
 };
 
 var failed = 0;
@@ -165,6 +166,34 @@ foreach (var (name, test) in tests)
 
 Console.WriteLine($"RESULT failed={failed}");
 return failed == 0 ? 0 : 1;
+
+static Task TestRecordFieldBlockOwnershipIsTemplateScopedAsync() =>
+    WithDynamicServiceAndDatabaseAsync(async (service, database) =>
+{
+    var template = await service.CreateTemplateAsync("Modèle principal");
+    var block = await service.AddBlockAsync(template.Template.Id, "Bloc principal");
+    var field = await service.AddFieldAsync(block.Id, "Champ principal", FieldType.ShortText);
+    var foreignTemplate = await service.CreateTemplateAsync("Modèle étranger");
+    var record = await service.GetOrCreateRecordAsync(Guid.NewGuid(), template.Template.Id);
+    var foreignFieldId = Guid.NewGuid();
+
+    using (var raw = new SQLite.SQLiteConnection(database.DatabasePath))
+    {
+        raw.Execute(
+            "INSERT INTO FieldDefinitions (Id, BlockDefinitionId, TemplateId, Label, FieldType, DisplayOrder, OptionsJson) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            foreignFieldId, block.Id, foreignTemplate.Template.Id, "Champ étranger", (int)FieldType.ShortText, 0, "[]");
+        raw.Execute(
+            "INSERT INTO FieldValues (Id, EntityRecordId, FieldDefinitionId, ValueJson, UpdatedAt) VALUES (?, ?, ?, ?, ?)",
+            Guid.NewGuid(), record.Record.Id, foreignFieldId, "\"valeur étrangère\"", DateTime.UtcNow);
+    }
+
+    var loaded = await service.GetRecordAsync(record.Record.Id);
+    Assert(loaded is not null, "La fiche valide n'a pas été relue.");
+    Assert(loaded!.Blocks.SelectMany(item => item.Values).All(value => value.FieldDefinitionId != foreignFieldId),
+        "Une valeur d'un champ rattaché à un autre modèle a été exposée dans la fiche.");
+    await AssertThrowsAsync<InvalidOperationException>(() =>
+        service.SaveFieldValueAsync(record.Record.Id, foreignFieldId, "\"modification interdite\""));
+});
 
 static async Task TestBackupAttachmentSizeLimits()
 {

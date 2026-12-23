@@ -81,6 +81,12 @@ public sealed class SqliteDynamicFormRecordRepository : IDynamicFormRecordReposi
                 var template = field is null ? null : connection.Find<EntityTemplateRow>(field.TemplateId);
                 if (template is null || template.WorkspaceId != workspaceId || template.Id != record.TemplateId)
                     throw new InvalidOperationException("La fiche ou le champ demandé n’existe pas dans cet espace de travail.");
+                if (field!.BlockDefinitionId is Guid blockDefinitionId)
+                {
+                    var block = connection.Find<BlockDefinitionRow>(blockDefinitionId);
+                    if (block is null || block.TemplateId != record.TemplateId)
+                        throw new InvalidOperationException("Le champ référence un bloc absent ou appartenant à un autre modèle.");
+                }
                 if (!string.Equals(template.EntityType, record.EntityType, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException("Le type d’entité de la fiche ne correspond pas au type du modèle associé.");
 
@@ -260,7 +266,8 @@ public sealed class SqliteDynamicFormRecordRepository : IDynamicFormRecordReposi
             foreach (var block in blocks)
             {
                 var fields = await connection.Table<FieldDefinitionRow>()
-                    .Where(field => field.BlockDefinitionId == block.BlockDefinitionId)
+                    .Where(field => field.TemplateId == currentRecord.TemplateId &&
+                        field.BlockDefinitionId == block.BlockDefinitionId)
                     .ToListAsync();
                 var fieldIds = fields.Select(field => field.Id).ToHashSet();
                 resultBlocks.Add(new DynamicFormRecordBlock(
