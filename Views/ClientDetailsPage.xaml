@@ -255,7 +255,7 @@
                                                                      Clicked="OnCallDynamicFieldClicked"
                                                                      IsVisible="{Binding HasPhoneValue}"
                                                                      SemanticProperties.Description="Appeler ce numéro normalement" />
-                                                        <ImageButton Grid.Column="3"
+                                                        <ImageButton Grid.Column="4"
                                                                      Source="whatsapp.svg"
                                                                      WidthRequest="40" HeightRequest="40"
                                                                      Padding="10"
@@ -263,7 +263,7 @@
                                                                      Clicked="OnOpenWhatsAppClicked"
                                                                      IsVisible="{Binding HasPhoneValue}"
                                                                      SemanticProperties.Description="Ouvrir la conversation WhatsApp de ce numéro" />
-                                                        <ImageButton Grid.Column="4"
+                                                        <ImageButton Grid.Column="3"
                                                                      Source="message_square.svg"
                                                                      WidthRequest="40" HeightRequest="40"
                                                                      Padding="10"
