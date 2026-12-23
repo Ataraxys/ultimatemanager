@@ -171,6 +171,13 @@ public partial class ClientDetailsViewModel(
         return group;
     }
 
+    public async Task<IReadOnlyList<WhatsAppGroup>> GetAvailableWhatsAppGroupsAsync(CancellationToken cancellationToken = default)
+    {
+        var all = await _whatsAppGroupDirectory.GetAllAsync(cancellationToken);
+        var assigned = WhatsAppGroups.Select(group => group.Id).ToHashSet();
+        return all.Where(group => !assigned.Contains(group.Id)).ToList();
+    }
+
     public async Task AddWhatsAppGroupAsync(Guid groupId, CancellationToken cancellationToken = default)
     {
         if (CurrentClient is null) throw new InvalidOperationException("Aucun contact n’est chargé.");
