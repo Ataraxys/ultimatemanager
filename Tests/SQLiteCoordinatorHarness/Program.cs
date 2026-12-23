@@ -130,7 +130,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("115_BACKUP_ARCHIVE_REJECTS_UNREFERENCED_ATTACHMENTS", TestBackupArchiveRejectsUnreferencedAttachmentsAsync),
     ("116_DYNAMIC_RECORD_EDITING_SESSION_SNAPSHOT_IS_DETERMINISTIC", TestDynamicRecordEditingSessionSnapshotIsDeterministic),
     ("117_GOOGLE_PLACES_REQUIRES_API_KEY_BEFORE_NETWORK_ACCESS", TestGooglePlacesRequiresApiKeyBeforeNetworkAccessAsync),
-    ("118_TEMPLATE_DELETE_REJECTS_DANGLING_REFERENCES", TestTemplateDeleteRejectsDanglingReferencesAsync)
+    ("118_TEMPLATE_DELETE_REJECTS_DANGLING_REFERENCES", TestTemplateDeleteRejectsDanglingReferencesAsync),
+    ("119_STRUCTURE_REPLACEMENT_REJECTS_FOREIGN_REFERENCES", TestStructureReplacementRejectsForeignReferencesAsync)
 };
 
 var failed = 0;
@@ -159,6 +160,62 @@ foreach (var (name, test) in tests)
 
 Console.WriteLine($"RESULT failed={failed}");
 return failed == 0 ? 0 : 1;
+
+static Task TestStructureReplacementRejectsForeignReferencesAsync() =>
+    WithDynamicServiceAndDatabaseAsync(async (service, database) =>
+{
+    var template = await service.CreateTemplateAsync("Modèle protégé");
+    var block = await service.AddBlockAsync(template.Template.Id, "Bloc protégé");
+    var field = await service.AddFieldAsync(block.Id, "Champ protégé", FieldType.ShortText);
+    var foreignRecord = new EntityRecord
+    {
+        Id = Guid.NewGuid(),
+        WorkspaceId = Guid.NewGuid(),
+        TemplateId = template.Template.Id,
+        ExternalEntityId = Guid.NewGuid(),
+        EntityType = "Client",
+        CreatedAt = DateTime.UtcNow,
+        UpdatedAt = DateTime.UtcNow
+    };
+    var foreignInstance = new BlockInstance
+    {
+        Id = Guid.NewGuid(),
+        EntityRecordId = foreignRecord.Id,
+        BlockDefinitionId = block.Id,
+        Name = block.Name,
+        DisplayOrder = 0
+    };
+    var foreignValue = new FieldValue
+    {
+        Id = Guid.NewGuid(),
+        EntityRecordId = foreignRecord.Id,
+        FieldDefinitionId = field.Id,
+        ValueJson = "\"valeur étrangère\"",
+        UpdatedAt = DateTime.UtcNow
+    };
+    await database.ExecuteTransactionAsync(connection =>
+    {
+        connection.Insert(foreignRecord);
+        connection.Insert(foreignInstance);
+        connection.Insert(foreignValue);
+    });
+
+    var repository = new UltimateManager.Infrastructure.Persistence.SqliteDynamicFormStructureRepository(
+        database, new WorkspaceContextStub(template.Template.WorkspaceId));
+    await AssertThrowsAsync<InvalidOperationException>(() =>
+        repository.ReplaceStructureAsync(template.Template.Id, [], [], template.Pages));
+
+    var preserved = await database.ReadAsync(async connection => (
+        Block: await connection.FindAsync<BlockDefinition>(block.Id),
+        Field: await connection.FindAsync<FieldDefinition>(field.Id),
+        Record: await connection.FindAsync<EntityRecord>(foreignRecord.Id),
+        Instance: await connection.FindAsync<BlockInstance>(foreignInstance.Id),
+        Value: await connection.FindAsync<FieldValue>(foreignValue.Id)));
+    Assert(preserved.Block is not null && preserved.Field is not null &&
+           preserved.Record is not null && preserved.Instance is not null &&
+           preserved.Value?.ValueJson == foreignValue.ValueJson,
+        "Le remplacement de structure doit préserver les données d’un autre Workspace.");
+});
 
 static Task TestTemplateDeleteRejectsDanglingReferencesAsync() =>
     WithDynamicServiceAndDatabaseAsync(async (service, database) =>
