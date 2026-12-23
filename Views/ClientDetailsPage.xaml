@@ -4,6 +4,7 @@
              xmlns:viewModels="clr-namespace:UltimateManager.ViewModels"
              xmlns:application="clr-namespace:UltimateManager.Application.Abstractions;assembly=UltimateManager.Application"
              xmlns:models="clr-namespace:UltimateManager.Models"
+             xmlns:domain="clr-namespace:UltimateManager.Domain.Entities;assembly=UltimateManager.Domain"
              x:Class="UltimateManager.Views.ClientDetailsPage"
              x:Name="DetailsPage"
              x:DataType="viewModels:ClientDetailsViewModel"
@@ -64,10 +65,10 @@
                     </Grid>
                     <Label Text="Aucun groupe associé à ce contact." FontSize="12"
                            TextColor="{StaticResource Gray500}"
-                           IsVisible="{Binding WhatsAppGroups.Count, Converter={StaticResource ZeroToBoolConverter}}" />
+                           IsVisible="{Binding HasWhatsAppGroups, Converter={StaticResource InverseBooleanConverter}}" />
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding WhatsAppGroups}" Spacing="6">
                         <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="models:WhatsAppGroup">
+                            <DataTemplate x:DataType="domain:WhatsAppGroup">
                                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                                     <VerticalStackLayout Spacing="1" VerticalOptions="Center">
                                         <Label Text="{Binding Name}" FontAttributes="Bold" />
