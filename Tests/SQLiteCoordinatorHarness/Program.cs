@@ -171,7 +171,7 @@ static Task TestTemplatePropagationPreservesDanglingReferencesAsync() =>
 
     var previous = await service.CreateTemplateAsync("Ancien modèle privé");
     var previousBlock = await service.AddBlockAsync(previous.Template.Id, "Anciennes informations");
-    var previousField = await service.AddFieldAsync(previousBlock.Id, "Ancienne note", FieldType.ShortText);
+    await service.AddFieldAsync(previousBlock.Id, "Ancienne note", FieldType.ShortText);
     var previousDefinition = await service.GetTemplateAsync(previous.Template.Id)
         ?? throw new InvalidOperationException("L’ancien modèle est introuvable.");
     var client = CreateClient("Contact", "Références");
