@@ -507,9 +507,6 @@ public partial class ClientDetailsViewModel(
     public Task OpenWhatsAppChatAsync(DynamicRecordFieldItem field) =>
         OpenWhatsAppConversationAsync(field);
 
-    public Task OpenWhatsAppForCallAsync(DynamicRecordFieldItem field) =>
-        OpenWhatsAppConversationAsync(field);
-
     private static Task OpenWhatsAppConversationAsync(DynamicRecordFieldItem field)
     {
         ArgumentNullException.ThrowIfNull(field);
