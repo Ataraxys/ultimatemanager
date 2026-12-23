@@ -5674,16 +5674,16 @@ static async Task TestClientBackupJsonImportEnforcesByteLimitAsync()
     var firstId = Guid.NewGuid();
     var secondId = Guid.NewGuid();
     var validItems = BoundedJsonStreamReader.ValidateRecords(
-        new List<(Guid Id, string Name)?> { (firstId, "contact A"), (secondId, "contact B") },
-        item => item.Id);
+        new List<string?> { firstId.ToString(), secondId.ToString() },
+        item => Guid.Parse(item));
     Assert(validItems.Count == 2,
         "Une liste de contacts sans entrée nulle ni identifiant dupliqué doit être acceptée.");
 
     var nullItemFailure = await CaptureExceptionAsync(() =>
     {
         BoundedJsonStreamReader.ValidateRecords(
-            new List<(Guid Id, string Name)?> { (firstId, "contact A"), null },
-            item => item.Id);
+            new List<string?> { firstId.ToString(), null },
+            item => Guid.Parse(item));
         return Task.CompletedTask;
     });
     Assert(nullItemFailure is InvalidDataException,
@@ -5692,8 +5692,8 @@ static async Task TestClientBackupJsonImportEnforcesByteLimitAsync()
     var duplicateIdFailure = await CaptureExceptionAsync(() =>
     {
         BoundedJsonStreamReader.ValidateRecords(
-            new List<(Guid Id, string Name)?> { (firstId, "contact A"), (firstId, "contact B") },
-            item => item.Id);
+            new List<string?> { firstId.ToString(), firstId.ToString() },
+            item => Guid.Parse(item));
         return Task.CompletedTask;
     });
     Assert(duplicateIdFailure is InvalidDataException,
