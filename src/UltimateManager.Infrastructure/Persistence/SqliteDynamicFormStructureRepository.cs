@@ -448,7 +448,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
         {
             var block = GetEditableBlock(transaction, blockId, workspaceId);
             EnsureTemplateHasAtMostOneRecord(transaction, block.TemplateId, workspaceId);
-            EnsureNoForeignWorkspaceReferencesToBlock(transaction, block.Id, workspaceId);
+            EnsureNoExternalRecordReferencesToBlock(transaction, block.Id, block.TemplateId, workspaceId);
             transaction.Execute(
                 "DELETE FROM FieldValues WHERE EntityRecordId IN " +
                 "(SELECT Id FROM EntityRecords WHERE TemplateId = ? AND WorkspaceId = ?) " +
@@ -477,7 +477,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
             var template = transaction.Find<EntityTemplateRow>(field.TemplateId);
             EnsureEditableTemplate(template, workspaceId);
             EnsureTemplateHasAtMostOneRecord(transaction, field.TemplateId, workspaceId);
-            EnsureNoForeignWorkspaceReferencesToField(transaction, field.Id, workspaceId);
+            EnsureNoExternalRecordReferencesToField(transaction, field.Id, field.TemplateId, workspaceId);
             transaction.Execute(
                 "DELETE FROM FieldValues WHERE FieldDefinitionId = ? " +
                 "AND EntityRecordId IN (SELECT Id FROM EntityRecords WHERE TemplateId = ? AND WorkspaceId = ?)",
@@ -605,40 +605,42 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
                 "La structure est utilisée par plusieurs fiches. Clonez le template avant de supprimer des blocs ou champs.");
     }
 
-    private static void EnsureNoForeignWorkspaceReferencesToBlock(
+    private static void EnsureNoExternalRecordReferencesToBlock(
         SQLiteConnection transaction,
         Guid blockId,
+        Guid templateId,
         Guid workspaceId)
     {
-        var foreignInstances = transaction.ExecuteScalar<int>(
+        var externalInstances = transaction.ExecuteScalar<int>(
             "SELECT COUNT(*) FROM BlockInstances bi " +
             "INNER JOIN EntityRecords er ON er.Id = bi.EntityRecordId " +
-            "WHERE bi.BlockDefinitionId = ? AND er.WorkspaceId <> ?",
-            blockId, workspaceId);
-        var foreignValues = transaction.ExecuteScalar<int>(
+            "WHERE bi.BlockDefinitionId = ? AND (er.WorkspaceId <> ? OR er.TemplateId <> ?)",
+            blockId, workspaceId, templateId);
+        var externalValues = transaction.ExecuteScalar<int>(
             "SELECT COUNT(*) FROM FieldValues fv " +
             "INNER JOIN EntityRecords er ON er.Id = fv.EntityRecordId " +
             "INNER JOIN FieldDefinitions fd ON fd.Id = fv.FieldDefinitionId " +
-            "WHERE fd.BlockDefinitionId = ? AND er.WorkspaceId <> ?",
-            blockId, workspaceId);
-        if (foreignInstances > 0 || foreignValues > 0)
+            "WHERE fd.BlockDefinitionId = ? AND (er.WorkspaceId <> ? OR er.TemplateId <> ?)",
+            blockId, workspaceId, templateId);
+        if (externalInstances > 0 || externalValues > 0)
             throw new InvalidOperationException(
-                "Le bloc est référencé par des données d’un autre espace de travail. La suppression est refusée.");
+                "Le bloc est référencé par une fiche extérieure à son modèle. La suppression est refusée.");
     }
 
-    private static void EnsureNoForeignWorkspaceReferencesToField(
+    private static void EnsureNoExternalRecordReferencesToField(
         SQLiteConnection transaction,
         Guid fieldId,
+        Guid templateId,
         Guid workspaceId)
     {
-        var foreignValues = transaction.ExecuteScalar<int>(
+        var externalValues = transaction.ExecuteScalar<int>(
             "SELECT COUNT(*) FROM FieldValues fv " +
             "INNER JOIN EntityRecords er ON er.Id = fv.EntityRecordId " +
-            "WHERE fv.FieldDefinitionId = ? AND er.WorkspaceId <> ?",
-            fieldId, workspaceId);
-        if (foreignValues > 0)
+            "WHERE fv.FieldDefinitionId = ? AND (er.WorkspaceId <> ? OR er.TemplateId <> ?)",
+            fieldId, workspaceId, templateId);
+        if (externalValues > 0)
             throw new InvalidOperationException(
-                "Le champ est référencé par des données d’un autre espace de travail. La suppression est refusée.");
+                "Le champ est référencé par une fiche extérieure à son modèle. La suppression est refusée.");
     }
 
     private static void NormalizeBlockOrder(SQLiteConnection transaction, Guid templateId)

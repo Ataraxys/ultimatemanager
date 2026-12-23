@@ -134,7 +134,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("119_STRUCTURE_REPLACEMENT_REJECTS_FOREIGN_REFERENCES", TestStructureReplacementRejectsForeignReferencesAsync),
     ("120_TEMPLATE_PROPAGATION_PRESERVES_DANGLING_REFERENCES", TestTemplatePropagationPreservesDanglingReferencesAsync),
     ("121_REUSABLE_CONTACT_TEMPLATE_REJECTS_INVALID_STRUCTURE", TestReusableContactTemplateRejectsInvalidStructureAsync),
-    ("122_CONTACT_PROPAGATION_REJECTS_CROSS_BLOCK_FIELD_OWNERSHIP", TestContactPropagationRejectsCrossBlockFieldOwnershipAsync)
+    ("122_CONTACT_PROPAGATION_REJECTS_CROSS_BLOCK_FIELD_OWNERSHIP", TestContactPropagationRejectsCrossBlockFieldOwnershipAsync),
+    ("123_STRUCTURE_DELETE_REJECTS_SAME_WORKSPACE_FOREIGN_RECORD_REFERENCES", TestStructureDeleteRejectsSameWorkspaceForeignRecordReferencesAsync)
 };
 
 var failed = 0;
@@ -381,6 +382,50 @@ static Task TestReusableContactTemplateRejectsInvalidStructureAsync() =>
             await provisioningRepository.EnsurePrivateAsync(
                 workspaceId, Guid.NewGuid(), Guid.Empty, unboundSource));
     });
+
+static Task TestStructureDeleteRejectsSameWorkspaceForeignRecordReferencesAsync() =>
+    WithDynamicServiceAndDatabaseAsync(async (service, database) =>
+{
+    var workspaceId = Guid.NewGuid();
+    var template = await service.CreateTemplateAsync("Modèle protégé", workspaceId: workspaceId);
+    var block = await service.AddBlockAsync(template.Template.Id, "Bloc protégé");
+    var field = await service.AddFieldAsync(block.Id, "Champ protégé", FieldType.ShortText);
+    var unrelatedTemplate = await service.CreateTemplateAsync("Modèle indépendant");
+    var unrelatedRecord = await service.CreateRecordAsync(unrelatedTemplate.Template.Id);
+    var foreignInstance = new BlockInstance
+    {
+        Id = Guid.NewGuid(),
+        EntityRecordId = unrelatedRecord.Record.Id,
+        BlockDefinitionId = block.Id,
+        Name = block.Name,
+        DisplayOrder = 0
+    };
+    var foreignValue = new FieldValue
+    {
+        Id = Guid.NewGuid(),
+        EntityRecordId = unrelatedRecord.Record.Id,
+        FieldDefinitionId = field.Id,
+        ValueJson = "\"valeur à préserver\"",
+        UpdatedAt = DateTime.UtcNow
+    };
+    await database.ExecuteTransactionAsync(connection =>
+    {
+        connection.Insert(foreignInstance);
+        connection.Insert(foreignValue);
+    });
+
+    await AssertThrowsAsync<InvalidOperationException>(() => service.DeleteBlockAsync(block.Id));
+    await AssertThrowsAsync<InvalidOperationException>(() => service.DeleteFieldAsync(field.Id));
+
+    var preserved = await database.ReadAsync(async connection => (
+        Block: await connection.FindAsync<BlockDefinition>(block.Id),
+        Field: await connection.FindAsync<FieldDefinition>(field.Id),
+        Instance: await connection.FindAsync<BlockInstance>(foreignInstance.Id),
+        Value: await connection.FindAsync<FieldValue>(foreignValue.Id)));
+    Assert(preserved.Block is not null && preserved.Field is not null &&
+           preserved.Instance is not null && preserved.Value?.ValueJson == foreignValue.ValueJson,
+        "La suppression doit aussi préserver les références issues d’une autre fiche du même Workspace.");
+});
 
 static Task TestContactPropagationRejectsCrossBlockFieldOwnershipAsync() =>
     WithDynamicServiceAndDatabaseAsync(async (service, database) =>
