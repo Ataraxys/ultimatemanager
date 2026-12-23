@@ -5678,6 +5678,11 @@ static async Task TestClientBackupJsonImportEnforcesByteLimitAsync()
         item => Guid.Parse(item));
     Assert(validItems.Count == 2,
         "Une liste de contacts sans entrée nulle ni identifiant dupliqué doit être acceptée.");
+    var legacyItems = BoundedJsonStreamReader.ValidateRecords(
+        new List<string?> { Guid.Empty.ToString(), Guid.Empty.ToString() },
+        item => Guid.Parse(item));
+    Assert(legacyItems.Count == 2,
+        "Les anciens contacts sans identifiant doivent rester importables et recevoir un nouvel identifiant à l'import.");
 
     var nullItemFailure = await CaptureExceptionAsync(() =>
     {
