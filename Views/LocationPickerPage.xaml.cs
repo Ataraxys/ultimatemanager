@@ -14,6 +14,8 @@ public partial class LocationPickerPage : ContentPage
     private readonly ObservableCollection<PlaceSuggestion> _suggestions = [];
     private readonly MauiMap _locationMap;
     private CancellationTokenSource? _searchCancellation;
+    private CancellationTokenSource? _locationRequestCancellation;
+    private bool _isApplyingSuggestion;
     private Pin? _selectedPin;
     private LocationResult? _selectedLocation;
     private bool _hasDisplayedInitialRegion;
@@ -69,6 +71,9 @@ public partial class LocationPickerPage : ContentPage
 
     private async void OnSearchTextChanged(object? sender, TextChangedEventArgs e)
     {
+        if (_isApplyingSuggestion)
+            return;
+
         _searchCancellation?.Cancel();
         _searchCancellation?.Dispose();
         _searchCancellation = new CancellationTokenSource();
@@ -121,40 +126,97 @@ public partial class LocationPickerPage : ContentPage
 
         Suggestions.SelectedItem = null;
         Suggestions.IsVisible = false;
+        _searchCancellation?.Cancel();
+        _isApplyingSuggestion = true;
         SearchBar.Text = suggestion.Description;
+        _isApplyingSuggestion = false;
 
+        var request = BeginLocationRequest();
         try
         {
-            var location = await _placeSearchProvider.GetLocationAsync(suggestion.PlaceId);
+            var location = await _placeSearchProvider.GetLocationAsync(suggestion.PlaceId, request.Token);
+            if (!IsCurrentLocationRequest(request))
+                return;
+
             if (location is not null)
             {
                 SetSelectedLocation(location, moveMap: true);
             }
+            else
+            {
+                ShowProviderError(
+                    new InvalidDataException("Google Places n’a renvoyé aucune coordonnée pour ce lieu."),
+                    "Les coordonnées de cette adresse ne sont pas disponibles.");
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+            // A newer map tap or address selection superseded this request.
         }
         catch (Exception exception)
         {
-            ShowProviderError(exception,
-                "L’adresse détaillée n’a pas pu être récupérée. Vous pouvez tout de même conserver les coordonnées.");
+            if (IsCurrentLocationRequest(request))
+                ShowProviderError(exception,
+                    "L’adresse détaillée n’a pas pu être récupérée. Vous pouvez tout de même choisir un point sur la carte.");
+        }
+        finally
+        {
+            EndLocationRequest(request);
         }
     }
 
     private async void OnMapClicked(object? sender, MapClickedEventArgs e)
     {
+        var coordinates = new LocationResult(
+            e.Location.Latitude,
+            e.Location.Longitude,
+            string.Empty);
+        // Keep the map interaction immediate. Reverse geocoding enriches the
+        // selected point asynchronously and must never replace a newer selection.
+        SetSelectedLocation(coordinates, moveMap: false);
+
+        var request = BeginLocationRequest();
         try
         {
-            var address = await _placeSearchProvider.ResolveAddressAsync(e.Location.Latitude, e.Location.Longitude);
-            SetSelectedLocation(new LocationResult(
-                e.Location.Latitude,
-                e.Location.Longitude,
-                address ?? string.Empty),
-                moveMap: false);
+            var address = await _placeSearchProvider.ResolveAddressAsync(
+                coordinates.Latitude,
+                coordinates.Longitude,
+                request.Token);
+            if (IsCurrentLocationRequest(request))
+                SetSelectedLocation(coordinates with { Address = address ?? string.Empty }, moveMap: false);
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+            // A newer map tap or address selection superseded this request.
         }
         catch (Exception exception)
         {
-            SetSelectedLocation(new LocationResult(e.Location.Latitude, e.Location.Longitude, string.Empty), moveMap: false);
-            ShowProviderError(exception,
-                "Les coordonnées sont conservées, mais l’adresse correspondante n’a pas pu être déterminée.");
+            if (IsCurrentLocationRequest(request))
+                ShowProviderError(exception,
+                    "Les coordonnées sont conservées, mais l’adresse correspondante n’a pas pu être déterminée.");
         }
+        finally
+        {
+            EndLocationRequest(request);
+        }
+    }
+
+    private CancellationTokenSource BeginLocationRequest()
+    {
+        _locationRequestCancellation?.Cancel();
+        var request = new CancellationTokenSource();
+        _locationRequestCancellation = request;
+        return request;
+    }
+
+    private bool IsCurrentLocationRequest(CancellationTokenSource request) =>
+        ReferenceEquals(_locationRequestCancellation, request) && !request.IsCancellationRequested;
+
+    private void EndLocationRequest(CancellationTokenSource request)
+    {
+        if (ReferenceEquals(_locationRequestCancellation, request))
+            _locationRequestCancellation = null;
+        request.Dispose();
     }
 
     private void ShowProviderError(Exception exception, string fallbackMessage)
@@ -239,6 +301,9 @@ public partial class LocationPickerPage : ContentPage
 
         _searchCancellation?.Cancel();
         _searchCancellation?.Dispose();
+        _searchCancellation = null;
+        _locationRequestCancellation?.Cancel();
+        _locationRequestCancellation = null;
         _cancellationRegistration.Dispose();
     }
 
