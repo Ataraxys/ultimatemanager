@@ -92,6 +92,7 @@ public partial class LocationPickerPage : ContentPage
 
             await Task.Delay(250, cancellationToken);
             var results = await _placeSearchProvider.SearchAsync(e.NewTextValue, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             _suggestions.Clear();
             foreach (var suggestion in results)
             {
