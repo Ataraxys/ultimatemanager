@@ -181,7 +181,7 @@ static Task TestTemplateDeleteRejectsDanglingReferencesAsync() =>
         Id = Guid.NewGuid(),
         EntityRecordId = otherRecord.Record.Id,
         FieldDefinitionId = sourceField.Id,
-        ValueJson = "\\"valeur à préserver\\"",
+        ValueJson = "\"valeur à préserver\"",
         UpdatedAt = DateTime.UtcNow
     };
     await database.ExecuteTransactionAsync(connection =>
