@@ -247,7 +247,13 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                     string? valueJson = null;
                     if (sourceKeys.Contains(key))
                         oldValueByKey.TryGetValue(key, out valueJson);
-                    if (valueJson is not null)
+                    if (valueJson is null)
+                    {
+                        var legacyContact = connection.Find<ContactRow>(record.ExternalEntityId);
+                        if (legacyContact?.WorkspaceId == workspaceId)
+                            valueJson = LegacyValue(legacyContact, sourceField.FieldType, jsonOptions);
+                    }
+                    if (!string.IsNullOrWhiteSpace(valueJson))
                     {
                         connection.Insert(new FieldValueRow
                         {
