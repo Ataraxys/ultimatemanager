@@ -4613,7 +4613,7 @@ static void InsertBackupWorkspaceData(SQLite.SQLiteConnection connection, Guid w
     var client = CreateClient(name, "Client");
     client.WorkspaceId = workspaceId;
     client.TagsJson = name == "A" ? "{legacy malformed" : "[\"B\"]";
-    var template = new EntityTemplate { Id = Guid.NewGuid(), WorkspaceId = workspaceId, Name = name, CreatedAt = now, UpdatedAt = now };
+    var template = new EntityTemplate { Id = Guid.NewGuid(), WorkspaceId = workspaceId, Name = name, EntityType = "Client", CreatedAt = now, UpdatedAt = now };
     var block = new BlockDefinition { Id = Guid.NewGuid(), TemplateId = template.Id, Name = "Données", DisplayOrder = 0 };
     var field = new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = block.Id, Label = "Valeur", FieldType = FieldType.ShortText };
     var record = new EntityRecord { Id = Guid.NewGuid(), WorkspaceId = workspaceId, TemplateId = template.Id, ExternalEntityId = client.Id, CreatedAt = now, UpdatedAt = now };
