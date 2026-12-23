@@ -11,8 +11,8 @@ internal static class BackupArchiveValidator
 {
     private const int SupportedFormatVersion = 2;
     private const int MaximumEntryCount = 20_000;
-    private const long MaximumExpandedEntryBytes = 512L * 1024 * 1024;
-    private const long MaximumExpandedArchiveBytes = 1024L * 1024 * 1024;
+    internal const long MaximumExpandedEntryBytes = 512L * 1024 * 1024;
+    internal const long MaximumExpandedArchiveBytes = 1024L * 1024 * 1024;
     private const long MaximumCompressionRatio = 1_000;
     private static readonly string[] RequiredEntries =
     [

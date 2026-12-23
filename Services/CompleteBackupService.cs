@@ -81,6 +81,7 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
 
                 var exportedValues = new List<BackupArchiveFieldValue>(values.Count);
                 var attachments = new List<(string EntryName, string FilePath)>();
+                long attachmentBytes = 0;
                 var fieldTypes = persisted.FieldTypes;
                 foreach (var value in values)
                 {
@@ -106,6 +107,17 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
                                 $"Le document référencé « {document.FileName} » est absent; la sauvegarde complète est annulée.",
                                 document.FilePath);
                         }
+
+                        // Reject oversized source files before copying them into the temporary
+                        // archive. The post-write validator remains the authoritative check,
+                        // because a file can change while it is being copied.
+                        var documentLength = new FileInfo(document.FilePath).Length;
+                        if (documentLength > BackupArchiveValidator.MaximumExpandedEntryBytes)
+                            throw new InvalidDataException($"Le document « {document.FileName} » dépasse la taille maximale autorisée.");
+
+                        attachmentBytes = checked(attachmentBytes + documentLength);
+                        if (attachmentBytes > BackupArchiveValidator.MaximumExpandedArchiveBytes)
+                            throw new InvalidDataException("Le volume des pièces jointes dépasse la taille maximale de sauvegarde.");
 
                         var entryName = $"attachments/{Guid.NewGuid():N}_{SanitizeFileName(document.FileName)}";
                         exportedValue.ValueJson = _valueSerializer.Serialize(new DocumentValue
