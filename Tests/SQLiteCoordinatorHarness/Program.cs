@@ -4954,15 +4954,14 @@ static Task TestTemplatePropagationHandlesAmbiguousAndOrphanedValuesAsync() =>
     Assert(!reloaded.Blocks.SelectMany(item => item.Values).Any(),
         "Des valeurs historiques ambiguës ne doivent pas être choisies arbitrairement.");
     var migratedStandalonePhone = reloaded.StandaloneFields.SingleOrDefault(item =>
-        item.Definition.Label == sourceStandalonePhone.Label &&
-        item.Value?.ValueJson.Contains(client.PhoneNumber, StringComparison.Ordinal) == true);
-    var migratedFieldValues = await database.ReadAsync(connection =>
-        connection.Table<FieldValue>().Where(value => value.EntityRecordId == record.Record.Id).ToListAsync());
-    Assert(migratedStandalonePhone is not null,
-        $"La propagation doit reprendre le téléphone historique vers un champ autonome. " +
-        $"SourceType={sourceStandalonePhone.FieldType}; SourceId={sourceStandalonePhone.Id}; " +
-        $"StandaloneCount={reloaded.StandaloneFields.Count}; Phone={client.PhoneNumber}; " +
-        $"Values={string.Join(" | ", migratedFieldValues.Select(value => value.FieldDefinitionId + ":" + value.ValueJson))}.");
+        item.Definition.Label == sourceStandalonePhone.Label);
+    var migratedPhoneValue = migratedStandalonePhone?.Value is null
+        ? null
+        : JsonSerializer.Deserialize<UltimateManager.Domain.ValueObjects.PhoneNumberValue>(
+            migratedStandalonePhone.Value.ValueJson,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web));
+    Assert(migratedPhoneValue?.Number == client.PhoneNumber,
+        "La propagation doit reprendre le téléphone historique vers un champ autonome.");
 
     var remainingValues = await database.ReadAsync(connection =>
         connection.Table<FieldValue>().Where(value => value.EntityRecordId == record.Record.Id).ToListAsync());
