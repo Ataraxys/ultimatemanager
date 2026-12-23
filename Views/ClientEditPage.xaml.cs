@@ -1993,7 +1993,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (sender is not Button { BindingContext: DynamicRecordFieldItem field } ||
             string.IsNullOrWhiteSpace(field.DocumentPath)) return;
         var documentsDirectory = Path.Combine(FileSystem.AppDataDirectory, "documents");
-        if (!DocumentStoragePath.IsStoredDocumentPath(documentsDirectory, field.DocumentPath) ||
+        if (!UltimateManager.Services.DocumentStoragePath.IsStoredDocumentPath(documentsDirectory, field.DocumentPath) ||
             !File.Exists(field.DocumentPath))
         {
             await DisplayAlertAsync("Document indisponible", "Le chemin du document n’est pas valide ou le fichier est absent.", "OK");
@@ -2027,7 +2027,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         Directory.CreateDirectory(documentsDirectory);
         var destination = UltimateManager.Services.DocumentStoragePath.CreateDestinationPath(documentsDirectory, file.FileName);
         await using var source = await file.OpenReadAsync();
-        await DocumentStoragePath.CopyToFileAsync(source, destination);
+        await UltimateManager.Services.DocumentStoragePath.CopyToFileAsync(source, destination);
         field.DocumentPath = destination;
     }
 
