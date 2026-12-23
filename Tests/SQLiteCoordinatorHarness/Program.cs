@@ -263,7 +263,7 @@ static Task TestStructureReplacementRejectsForeignReferencesAsync() =>
     var repository = new UltimateManager.Infrastructure.Persistence.SqliteDynamicFormStructureRepository(
         database, new WorkspaceContextStub(template.Template.WorkspaceId));
     await AssertThrowsAsync<InvalidOperationException>(() =>
-        repository.ReplaceStructureAsync(template.Template.Id, [], [], template.Pages));
+        repository.ReplaceStructureAsync(template.Template.Id, [], [], template.Pages.ToArray()));
 
     var preserved = await database.ReadAsync(async connection => (
         Block: await connection.FindAsync<BlockDefinition>(block.Id),
