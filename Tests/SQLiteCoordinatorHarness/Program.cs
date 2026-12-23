@@ -4343,12 +4343,12 @@ static async Task TestBackupArchiveRejectsUnreferencedAttachmentsAsync()
         WriteArchiveJson(archive, "workspace.json", new { id = workspaceId, defaultTemplateId = templateId });
         WriteArchiveJson(archive, "meetings.json", Array.Empty<object>());
         WriteArchiveJson(archive, "clients.json", new object[] { new { id = clientId, workspaceId } });
-        WriteArchiveJson(archive, "templates.json", new object[] { new { id = templateId, workspaceId, entityType = templateEntityType } });
+        WriteArchiveJson(archive, "templates.json", new object[] { new { id = templateId, workspaceId, entityType = "Client" } });
         WriteArchiveJson(archive, "blocks.json", Array.Empty<object>());
         WriteArchiveJson(archive, "block-templates.json", Array.Empty<object>());
         WriteArchiveJson(archive, "block-template-fields.json", Array.Empty<object>());
         WriteArchiveJson(archive, "fields.json", new object[] { new { id = fieldId, templateId, blockDefinitionId = (Guid?)null, fieldType = 0 } });
-        WriteArchiveJson(archive, "records.json", new object[] { new { id = recordId, workspaceId, templateId } });
+        WriteArchiveJson(archive, "records.json", new object[] { new { id = recordId, workspaceId, templateId, entityType = "Client", externalEntityId = clientId } });
         WriteArchiveJson(archive, "record-blocks.json", Array.Empty<object>());
         WriteArchiveJson(archive, "values.json", new object[] { new { id = Guid.NewGuid(), entityRecordId = recordId, fieldDefinitionId = fieldId, valueJson = "\"ordinary text\"" } });
         var orphan = archive.CreateEntry("attachments/orphan.pdf");
@@ -4382,7 +4382,7 @@ static async Task TestCompleteBackupArchiveValidationAsync()
             ? new object[] { new { id = meetingId, workspaceId }, new { id = meetingId, workspaceId } }
             : Array.Empty<object>());
         WriteArchiveJson(archive, "clients.json", new object[] { new { id = clientId, workspaceId } });
-        WriteArchiveJson(archive, "templates.json", new object[] { new { id = templateId, workspaceId } });
+        WriteArchiveJson(archive, "templates.json", new object[] { new { id = templateId, workspaceId, entityType = templateEntityType } });
         WriteArchiveJson(archive, "blocks.json", Array.Empty<object>());
         WriteArchiveJson(archive, "block-templates.json", Array.Empty<object>());
         WriteArchiveJson(archive, "block-template-fields.json", Array.Empty<object>());
