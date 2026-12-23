@@ -143,5 +143,24 @@ jobs:
             exit 1
           }
 
+      - name: Verify release gate accepts valid configuration
+        shell: bash
+        run: |
+          touch /tmp/ci-valid-test.keystore
+          dotnet msbuild UltimateManager.csproj \
+            --property:TargetFramework=net10.0-android \
+            --property:PlayStoreRelease=true \
+            --property:ApplicationId=com.ataraxys.ultimatemanager \
+            --property:ApplicationDisplayVersion=1.0 \
+            --property:ApplicationVersion=1 \
+            --property:AndroidTargetSdkVersion=36 \
+            --property:GoogleMapsApiKey=ci-validation-key-not-for-release \
+            --property:AndroidKeyStore=true \
+            --property:AndroidSigningKeyStore=/tmp/ci-valid-test.keystore \
+            --property:AndroidSigningKeyAlias=ci-validation \
+            --property:AndroidSigningKeyPass=ci-validation \
+            --property:AndroidSigningStorePass=ci-validation \
+            --target:ValidatePlayStoreReleaseConfiguration
+
       - name: Build Android Release
         run: dotnet build UltimateManager.csproj --configuration Release --framework net10.0-android
