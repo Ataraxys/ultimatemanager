@@ -346,7 +346,9 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
         var blockFields = definition.Blocks.SelectMany(block => block.Fields).ToList();
         var standaloneFields = definition.StandaloneFields ?? [];
         var allFields = blockFields.Concat(standaloneFields).ToList();
-        if (allFields.Any(field => field is null || field.SourceId == Guid.Empty))
+        if (allFields.Any(field => field is null || field.SourceId == Guid.Empty ||
+                string.IsNullOrWhiteSpace(field.Label) ||
+                !Enum.IsDefined(typeof(FieldType), field.FieldType)))
             throw new InvalidOperationException("La définition contient un champ invalide.");
 
         var fieldIds = allFields.Select(field => field.SourceId).ToList();
