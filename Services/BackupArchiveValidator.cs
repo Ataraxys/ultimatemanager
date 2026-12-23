@@ -51,6 +51,13 @@ internal static class BackupArchiveValidator
                 throw new InvalidDataException($"L’archive contient une entrée non reconnue : {entry.FullName}.");
             if (!entries.TryAdd(entry.FullName, entry))
                 throw new InvalidDataException($"L’archive contient une entrée dupliquée : {entry.FullName}.");
+
+            // JSON sections are fully consumed by Parse below. Attachments are opaque
+            // binary payloads, so explicitly drain them here as well: checking only the
+            // ZIP directory metadata would allow a truncated/corrupt compressed stream
+            // to be published as the latest complete backup.
+            if (entry.FullName.StartsWith("attachments/", StringComparison.Ordinal))
+                ValidateAttachmentPayload(entry);
         }
 
         foreach (var required in RequiredEntries)
@@ -355,6 +362,26 @@ internal static class BackupArchiveValidator
             !referencedAttachments.Contains(name));
         if (orphanedAttachment is not null)
             throw new InvalidDataException($"L’archive contient une pièce jointe non référencée : {orphanedAttachment}.");
+    }
+
+    private static void ValidateAttachmentPayload(ZipArchiveEntry entry)
+    {
+        long bytesRead = 0;
+        var buffer = new byte[81920];
+        using var stream = entry.Open();
+        while (true)
+        {
+            var read = stream.Read(buffer, 0, buffer.Length);
+            if (read == 0)
+                break;
+
+            bytesRead = checked(bytesRead + read);
+            if (bytesRead > MaximumExpandedEntryBytes)
+                throw new InvalidDataException($"La pièce jointe {entry.FullName} dépasse la taille maximale autorisée.");
+        }
+
+        if (bytesRead != entry.Length)
+            throw new InvalidDataException($"La pièce jointe {entry.FullName} est tronquée ou incohérente.");
     }
 
     private static void ValidateEntryName(string name)
