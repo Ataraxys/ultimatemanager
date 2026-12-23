@@ -127,6 +127,7 @@ public partial class ContactImportPage : ContentPage
             return;
         }
 
+        var importedCount = 0;
         try
         {
             IsImporting = true;
@@ -136,7 +137,6 @@ public partial class ContactImportPage : ContentPage
                 ? throw new InvalidOperationException("Sélectionnez un modèle de fiche avant l’importation.")
                 : await _dynamicFormQueryService.GetTemplateAsync(SelectedTemplate.Id)
                     ?? throw new InvalidOperationException("Le modèle sélectionné n’est plus disponible.");
-            var importedCount = 0;
 
             foreach (var importedClient in selectedContacts)
             {
@@ -194,6 +194,9 @@ public partial class ContactImportPage : ContentPage
 
                 duplicate.UpdatedAt = DateTime.UtcNow;
                 await _clientService.UpdateAsync(duplicate);
+                existingClients = existingClients
+                    .Select(client => client.Id == duplicate.Id ? duplicate : client)
+                    .ToList();
                 importedCount++;
             }
 
@@ -207,7 +210,10 @@ public partial class ContactImportPage : ContentPage
         }
         catch (Exception exception)
         {
-            await DisplayAlertAsync("Importation interrompue", exception.Message, "OK");
+            var progress = importedCount == 0
+                ? "Aucun contact n’a été importé."
+                : $"{importedCount} contact(s) ont été traités avant l’erreur. Vérifiez le répertoire avant de relancer l’import.";
+            await DisplayAlertAsync("Importation interrompue", $"{progress}\n\n{exception.Message}", "OK");
         }
         finally
         {
