@@ -344,3 +344,20 @@ La photographie historique ci-dessus conserve les résultats et SHA de leur pér
 - Aucune validation sur appareil Android réel n'est déduite du build CI.
 - Aucun APK de distribution n'a été préparé ni livré dans le cadre de ce lot.
 - La restauration complète reste non implémentée et doit rester un critère bloquant avant toute promesse de restauration utilisateur.
+
+## Suivi du durcissement Play Store — branche dédiée
+
+Photographie vérifiée le 23 décembre 2026 sur la branche `feature/pre-playstore-hardening`, commit `75dbb3ec44909a3f62a02756ed4f46889bc4eb71`. Cette section complète les résultats historiques ci-dessus sans les réinterpréter comme des validations du HEAD.
+
+| Contrôle | État vérifié |
+|---|---|
+| Harness SQLite et formulaires dynamiques | PASS — 124 scénarios, 0 échec, workflow #51358486000 |
+| Build MAUI Android Release (.NET 10) | PASS — workflow #51358486000 |
+| Garde API Android | PASS — API 36 minimum contrôlée |
+| Garde-fous de configuration Play Store | PASS — tests négatifs pour identifiant provisoire, API obsolète, signature absente, clé Maps factice et version invalide |
+| Contrôle d’intégrité des archives de sauvegarde | Présent — structure ZIP/JSON, références relationnelles, pièces jointes référencées et flux de pièces jointes vérifiés avant publication |
+| Limites des pièces jointes | Présentes — 512 Mio par entrée et 1 Gio cumulés |
+| Restauration complète | Toujours indisponible; l’API refuse explicitement la restauration |
+| Validation sur émulateur/appareil | À réaliser dans Visual Studio; non prouvée par la CI |
+
+La CI confirme la compilation et les régressions automatisées, pas le comportement sur appareil ni l’acceptation d’une version par Play Console. L’identifiant Android définitif, la configuration de signature, la clé Google Maps restreinte et la configuration de la piste de tests internes restent des prérequis de mise en service. Aucune restauration complète n’est annoncée comme disponible.
