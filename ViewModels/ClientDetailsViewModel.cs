@@ -15,17 +15,13 @@ public partial class ClientDetailsViewModel(
     IClientDynamicFormQueryService dynamicFormService,
     ClientDynamicRecordViewModel dynamicRecordViewModel,
     IMapProvider mapProvider,
-    IClientDetailsPersistenceService detailsPersistenceService,
-    WhatsAppGroupDirectory whatsAppGroupDirectory) : ObservableObject
+    IClientDetailsPersistenceService detailsPersistenceService) : ObservableObject
 {
     private readonly IClientService _clientService = clientService;
     private readonly IClientDynamicFormQueryService _dynamicFormService = dynamicFormService;
     private readonly ClientDynamicRecordViewModel _dynamicRecordViewModel = dynamicRecordViewModel;
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IClientDetailsPersistenceService _detailsPersistenceService = detailsPersistenceService;
-    private readonly WhatsAppGroupDirectory _whatsAppGroupDirectory = whatsAppGroupDirectory;
-    public ObservableCollection<WhatsAppGroup> WhatsAppGroups { get; } = [];
-    public bool HasWhatsAppGroups => WhatsAppGroups.Count > 0;
     private readonly SemaphoreSlim _autoSaveGate = new(1, 1);
     private CancellationTokenSource? _autoSaveCts;
     private Client? _editingClientSnapshot;
@@ -151,60 +147,6 @@ public partial class ClientDetailsViewModel(
     public Task RefreshMeetingsAsync(CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.RefreshMeetingsAsync(cancellationToken);
 
-    public async Task RefreshWhatsAppGroupsAsync(CancellationToken cancellationToken = default)
-    {
-        if (CurrentClient is null) return;
-        var groups = await _whatsAppGroupDirectory.GetForContactAsync(CurrentClient.Id, cancellationToken);
-        WhatsAppGroups.Clear();
-        foreach (var group in groups) WhatsAppGroups.Add(group);
-        OnPropertyChanged(nameof(HasWhatsAppGroups));
-    }
-
-    public async Task<WhatsAppGroup> CreateWhatsAppGroupAsync(string name, string description, string inviteUrl,
-        CancellationToken cancellationToken = default)
-    {
-        if (CurrentClient is null) throw new InvalidOperationException("Aucun contact n’est chargé.");
-        var group = await _whatsAppGroupDirectory.SaveAsync(new WhatsAppGroup
-        {
-            Name = name, Description = description, InviteUrl = inviteUrl
-        }, cancellationToken);
-        await _whatsAppGroupDirectory.AddContactAsync(group.Id, CurrentClient.Id, cancellationToken);
-        await RefreshWhatsAppGroupsAsync(cancellationToken);
-        return group;
-    }
-
-    public async Task<IReadOnlyList<WhatsAppGroup>> GetAvailableWhatsAppGroupsAsync(CancellationToken cancellationToken = default)
-    {
-        var all = await _whatsAppGroupDirectory.GetAllAsync(cancellationToken);
-        var assigned = WhatsAppGroups.Select(group => group.Id).ToHashSet();
-        return all.Where(group => !assigned.Contains(group.Id)).ToList();
-    }
-
-    public async Task AddWhatsAppGroupAsync(Guid groupId, CancellationToken cancellationToken = default)
-    {
-        if (CurrentClient is null) throw new InvalidOperationException("Aucun contact n’est chargé.");
-        await _whatsAppGroupDirectory.AddContactAsync(groupId, CurrentClient.Id, cancellationToken);
-        await RefreshWhatsAppGroupsAsync(cancellationToken);
-    }
-
-    public async Task RemoveWhatsAppGroupAsync(WhatsAppGroup group, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(group);
-        if (CurrentClient is null) return;
-        await _whatsAppGroupDirectory.RemoveContactAsync(group.Id, CurrentClient.Id, cancellationToken);
-        await RefreshWhatsAppGroupsAsync(cancellationToken);
-    }
-
-    public Task OpenWhatsAppGroupAsync(WhatsAppGroup group)
-    {
-        ArgumentNullException.ThrowIfNull(group);
-        if (!Uri.TryCreate(group.InviteUrl, UriKind.Absolute, out var uri) ||
-            uri.Scheme != Uri.UriSchemeHttps ||
-            !string.Equals(uri.Host, "chat.whatsapp.com", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Le lien d’invitation de ce groupe n’est pas valide.");
-        return Launcher.Default.OpenAsync(uri);
-    }
-
     public async Task LoadAsync(Guid id)
     {
         try
@@ -213,7 +155,6 @@ public partial class ClientDetailsViewModel(
             CurrentClient = await _clientService.GetByIdAsync(id);
             LoadEditableClientFields();
             await EnsureDynamicRecordLoadedAsync();
-            await RefreshWhatsAppGroupsAsync();
             ObserveDynamicFields();
             OnPropertyChanged(nameof(EditableDynamicBlocks));
             OnPropertyChanged(nameof(Pages));
