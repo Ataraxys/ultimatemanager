@@ -28,4 +28,6 @@ public sealed record CompleteBackupSnapshot(
     string ValuesJson,
     string BlockTemplatesJson,
     string BlockTemplateFieldsJson,
-    IReadOnlyDictionary<Guid, int> FieldTypes);
+    IReadOnlyDictionary<Guid, int> FieldTypes,
+    string WhatsAppGroupsJson,
+    string ContactWhatsAppGroupsJson);

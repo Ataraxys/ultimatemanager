@@ -11,7 +11,7 @@ namespace UltimateManager.Services;
 
 public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDisposable
 {
-    private const int CurrentFormatVersion = 2;
+    private const int CurrentFormatVersion = 3;
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = true
@@ -54,6 +54,8 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
             var values = Deserialize<List<BackupArchiveFieldValue>>(persisted.ValuesJson);
             var blockTemplates = Deserialize<List<BackupArchiveBlockTemplate>>(persisted.BlockTemplatesJson);
             var blockTemplateFields = Deserialize<List<BackupArchiveBlockTemplateField>>(persisted.BlockTemplateFieldsJson);
+            var whatsAppGroups = Deserialize<List<BackupArchiveWhatsAppGroup>>(persisted.WhatsAppGroupsJson);
+            var contactWhatsAppGroups = Deserialize<List<BackupArchiveContactWhatsAppGroup>>(persisted.ContactWhatsAppGroupsJson);
 
             Directory.CreateDirectory(Path.GetDirectoryName(BackupFilePath)!);
             if (File.Exists(temporaryPath))
@@ -70,6 +72,8 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
                 }, cancellationToken);
                 await WriteJsonAsync(archive, "workspace.json", workspace, cancellationToken);
                 await WriteJsonAsync(archive, "meetings.json", meetings, cancellationToken);
+                await WriteJsonAsync(archive, "whatsapp-groups.json", whatsAppGroups, cancellationToken);
+                await WriteJsonAsync(archive, "contact-whatsapp-groups.json", contactWhatsAppGroups, cancellationToken);
                 await WriteJsonAsync(archive, "clients.json", clients, cancellationToken);
                 await WriteJsonAsync(archive, "templates.json", templates, cancellationToken);
                 await WriteJsonAsync(archive, "blocks.json", blocks, cancellationToken);

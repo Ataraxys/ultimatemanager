@@ -9,7 +9,7 @@ namespace UltimateManager.Services;
 /// </summary>
 internal static class BackupArchiveValidator
 {
-    private const int SupportedFormatVersion = 2;
+    private const int SupportedFormatVersion = 3;
     private const int MaximumEntryCount = 20_000;
     internal const long MaximumExpandedEntryBytes = 512L * 1024 * 1024;
     internal const long MaximumExpandedArchiveBytes = 1024L * 1024 * 1024;
@@ -19,7 +19,7 @@ internal static class BackupArchiveValidator
         "manifest.json", "workspace.json", "meetings.json", "clients.json",
         "templates.json", "blocks.json", "block-templates.json",
         "block-template-fields.json", "fields.json", "records.json",
-        "record-blocks.json", "values.json"
+        "record-blocks.json", "values.json", "whatsapp-groups.json", "contact-whatsapp-groups.json"
     ];
 
     internal static void ValidateAttachmentSize(long attachmentLength, ref long cumulativeBytes)
@@ -72,7 +72,8 @@ internal static class BackupArchiveValidator
                 throw new InvalidDataException($"Le taux de compression de l’entrée {entry.FullName} est suspect.");
             if (entry.FullName is not ("manifest.json" or "workspace.json" or "meetings.json" or "clients.json" or
                 "templates.json" or "blocks.json" or "block-templates.json" or "block-template-fields.json" or
-                "fields.json" or "records.json" or "record-blocks.json" or "values.json") &&
+                "fields.json" or "records.json" or "record-blocks.json" or "values.json" or
+                "whatsapp-groups.json" or "contact-whatsapp-groups.json") &&
                 !entry.FullName.StartsWith("attachments/", StringComparison.Ordinal))
                 throw new InvalidDataException($"L’archive contient une entrée non reconnue : {entry.FullName}.");
             if (!entries.TryAdd(entry.FullName, entry))
@@ -138,6 +139,40 @@ internal static class BackupArchiveValidator
         using var meetingsDoc = Parse(entries["meetings.json"]);
         using var blockTemplatesDoc = Parse(entries["block-templates.json"]);
         using var blockTemplateFieldsDoc = Parse(entries["block-template-fields.json"]);
+        using var whatsAppGroupsDoc = Parse(entries["whatsapp-groups.json"]);
+        using var contactWhatsAppGroupsDoc = Parse(entries["contact-whatsapp-groups.json"]);
+
+        var contactIds = ReadMap(clientsDoc.RootElement, "clients.json", item =>
+        {
+            var id = RequiredGuid(item, "id", "clients.json");
+            var workspace = RequiredGuid(item, "workspaceId", "clients.json");
+            if (workspace != expectedWorkspaceId) throw new InvalidDataException("Un contact appartient à un autre espace de travail.");
+            return (id, true);
+        });
+        var groups = ReadMap(whatsAppGroupsDoc.RootElement, "whatsapp-groups.json", item =>
+        {
+            var id = RequiredGuid(item, "id", "whatsapp-groups.json");
+            var workspace = RequiredGuid(item, "workspaceId", "whatsapp-groups.json");
+            if (workspace != expectedWorkspaceId) throw new InvalidDataException("Un groupe WhatsApp appartient à un autre espace de travail.");
+            if (!item.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(name.GetString()))
+                throw new InvalidDataException("Un groupe WhatsApp ne contient pas de nom valide.");
+            if (!item.TryGetProperty("inviteUrl", out var invite) || invite.ValueKind != JsonValueKind.String ||
+                !Uri.TryCreate(invite.GetString(), UriKind.Absolute, out var inviteUri) || inviteUri.Scheme != Uri.UriSchemeHttps ||
+                !string.Equals(inviteUri.Host, "chat.whatsapp.com", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Un groupe WhatsApp ne contient pas de lien d’invitation valide.");
+            return (id, true);
+        });
+        var associationIds = new HashSet<(Guid GroupId, Guid ContactId)>();
+        if (contactWhatsAppGroupsDoc.RootElement.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("Les associations WhatsApp doivent être une liste.");
+        foreach (var association in contactWhatsAppGroupsDoc.RootElement.EnumerateArray())
+        {
+            var groupId = RequiredGuid(association, "groupId", "contact-whatsapp-groups.json");
+            var contactId = RequiredGuid(association, "contactId", "contact-whatsapp-groups.json");
+            var workspaceId = RequiredGuid(association, "workspaceId", "contact-whatsapp-groups.json");
+            if (workspaceId != expectedWorkspaceId || !groups.ContainsKey(groupId) || !contactIds.ContainsKey(contactId) || !associationIds.Add((groupId, contactId)))
+                throw new InvalidDataException("Une association WhatsApp est invalide ou inter-espace.");
+        }
 
         var templates = ReadMap(templatesDoc.RootElement, "templates.json", item =>
         {

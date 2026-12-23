@@ -93,3 +93,25 @@ public sealed class BackupArchiveBlockTemplateField
     public int DisplayOrder { get; set; }
     public string OptionsJson { get; set; } = "[]";
 }
+
+/// <summary>Version-3 backup representation of a WhatsApp group.</summary>
+public sealed class BackupArchiveWhatsAppGroup
+{
+    public Guid Id { get; set; }
+    public Guid WorkspaceId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string InviteUrl { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}
+
+/// <summary>Version-3 backup representation of a contact/group association.</summary>
+public sealed class BackupArchiveContactWhatsAppGroup
+{
+    public Guid Id { get; set; }
+    public Guid WorkspaceId { get; set; }
+    public Guid GroupId { get; set; }
+    public Guid ContactId { get; set; }
+    public DateTime CreatedAt { get; set; }
+}

@@ -7,6 +7,7 @@ using UltimateManager.Application.UseCases;
 using UltimateManager.Infrastructure.Persistence;
 using UltimateManager.Infrastructure.Persistence.Contacts;
 using UltimateManager.Infrastructure.Persistence.Meetings;
+using UltimateManager.Infrastructure.Persistence.WhatsApp;
 using UltimateManager.ViewModels;
 using UltimateManager.Views;
 
@@ -89,6 +90,8 @@ namespace UltimateManager
             builder.Services.AddSingleton<IDynamicFormTemplateEditorService>(services => services.GetRequiredService<SqliteClientDynamicFormService>());
             builder.Services.AddSingleton<IDynamicFormRecordService>(services => services.GetRequiredService<SqliteDynamicFormService>());
             builder.Services.AddSingleton<IMeetingRepository, SqliteMeetingRepository>();
+            builder.Services.AddSingleton<IWhatsAppGroupRepository, SqliteWhatsAppGroupRepository>();
+            builder.Services.AddSingleton<WhatsAppGroupDirectory>();
             builder.Services.AddSingleton<IMeetingService, SqliteMeetingService>();
             builder.Services.AddSingleton<IMeetingReminderService, MeetingReminderService>();
             builder.Services.AddSingleton<DynamicFieldValueSerializer>();

@@ -99,6 +99,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("84_SYSTEM_TEMPLATE_REJECTS_ALL_STRUCTURE_MUTATIONS", TestSystemTemplateRejectsBlockReorderingAsync),
     ("85_STRUCTURE_REPOSITORY_ENFORCES_WORKSPACE_BOUNDARY", TestStructureRepositoryEnforcesWorkspaceBoundaryAsync),
     ("86_COMPLETE_BACKUP_SNAPSHOT_INCLUDES_CONTACTS_MEETINGS_AND_IS_WORKSPACE_SCOPED", TestCompleteBackupSnapshotIsWorkspaceScopedAsync),
+    ("87_WHATSAPP_GROUPS_ARE_WORKSPACE_SCOPED_AND_MANY_TO_MANY", TestWhatsAppGroupsAreWorkspaceScopedAsync),
     ("87_APPLICATION_CONTACT_DIRECTORY_DELEGATES_OPERATIONS", ContactDirectoryTests.DelegatesContactOperationsAfterSchemaInitializationAsync),
     ("88_APPLICATION_CONTACT_DIRECTORY_REJECTS_INVALID_IDS", ContactDirectoryTests.RejectsInvalidIdentifiersBeforePersistenceAsync),
     ("89_CLIENT_BACKUP_SNAPSHOT_PIPELINE_IS_SERIALIZED", TestClientBackupSnapshotPipelineIsSerializedAsync),
@@ -913,6 +914,51 @@ static Task TestCompleteBackupSnapshotIsWorkspaceScopedAsync() => WithCoordinato
         "Le snapshot doit inclure les contacts du workspace courant uniquement.");
     Assert(snapshot.Meetings.Count == 1 && snapshot.Meetings[0].Title == "Rendez-vous du premier espace",
         "Le snapshot doit inclure les rendez-vous du workspace courant uniquement.");
+});
+
+
+static Task TestWhatsAppGroupsAreWorkspaceScopedAsync() => WithCoordinatorAsync(async coordinator =>
+{
+    var firstWorkspaceId = Guid.NewGuid();
+    var secondWorkspaceId = Guid.NewGuid();
+    var firstWorkspace = new WorkspaceContextStub(firstWorkspaceId);
+    var secondWorkspace = new WorkspaceContextStub(secondWorkspaceId);
+    await new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactSchemaInitializer(coordinator, firstWorkspace).EnsureInitializedAsync();
+    await new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactSchemaInitializer(coordinator, secondWorkspace).EnsureInitializedAsync();
+
+    var firstContactRepository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactRepository(coordinator, firstWorkspace);
+    var secondContactRepository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactRepository(coordinator, secondWorkspace);
+    var firstContact = await firstContactRepository.CreateAsync(new UltimateManager.Domain.Entities.Contact
+        { Id = Guid.NewGuid(), FirstName = "Alice", CreatedAt = DateTime.UtcNow });
+    var secondContact = await secondContactRepository.CreateAsync(new UltimateManager.Domain.Entities.Contact
+        { Id = Guid.NewGuid(), FirstName = "Bob", CreatedAt = DateTime.UtcNow });
+
+    var firstGroups = new UltimateManager.Infrastructure.Persistence.WhatsApp.SqliteWhatsAppGroupRepository(coordinator, firstWorkspace);
+    var secondGroups = new UltimateManager.Infrastructure.Persistence.WhatsApp.SqliteWhatsAppGroupRepository(coordinator, secondWorkspace);
+    var group = await firstGroups.SaveAsync(new UltimateManager.Domain.Entities.WhatsAppGroup
+        { Name = "Chantier", InviteUrl = "https://chat.whatsapp.com/AbCdEf", Description = "Équipe" });
+    var secondGroup = await secondGroups.SaveAsync(new UltimateManager.Domain.Entities.WhatsAppGroup
+        { Name = "Chantier", InviteUrl = "https://chat.whatsapp.com/ZyXwVu" });
+
+    await firstGroups.SetContactsAsync(group.Id, [firstContact.Id]);
+    await secondGroups.SetContactsAsync(secondGroup.Id, [secondContact.Id]);
+
+    var firstResults = await firstGroups.GetForContactAsync(firstContact.Id);
+    var secondResults = await secondGroups.GetForContactAsync(secondContact.Id);
+    Assert(firstResults.Count == 1 && firstResults[0].Id == group.Id,
+        "Le groupe doit être associé au contact du premier workspace.");
+    Assert(secondResults.Count == 1 && secondResults[0].Id == secondGroup.Id,
+        "Un autre workspace doit pouvoir utiliser le même nom de groupe sans collision.");
+    await AssertThrowsAsync<InvalidOperationException>(() => firstGroups.SetContactsAsync(group.Id, [secondContact.Id]));
+    await AssertThrowsAsync<InvalidOperationException>(() => secondGroups.SetContactsAsync(group.Id, [secondContact.Id]));
+
+    var snapshot = await new UltimateManager.Infrastructure.Persistence.SqliteCompleteBackupSnapshotRepository(coordinator, firstWorkspace).GetAsync();
+    Assert(snapshot.WhatsAppGroupsJson.Contains(group.Id.ToString(), StringComparison.OrdinalIgnoreCase),
+        "Le snapshot doit contenir les groupes du workspace actif.");
+    Assert(snapshot.ContactWhatsAppGroupsJson.Contains(firstContact.Id.ToString(), StringComparison.OrdinalIgnoreCase),
+        "Le snapshot doit contenir les associations du workspace actif.");
+    Assert(!snapshot.ContactWhatsAppGroupsJson.Contains(secondContact.Id.ToString(), StringComparison.OrdinalIgnoreCase),
+        "Le snapshot ne doit jamais inclure les associations d’un autre workspace.");
 });
 
 static Task TestStructureRepositoryEnforcesWorkspaceBoundaryAsync() => WithDynamicServiceAndDatabaseAsync(async (service, coordinator) =>
@@ -4571,9 +4617,11 @@ static async Task TestBackupArchiveRejectsUnreferencedAttachmentsAsync()
         var recordId = Guid.NewGuid();
         var fieldId = Guid.NewGuid();
         var clientId = Guid.NewGuid();
-        WriteArchiveJson(archive, "manifest.json", new { formatVersion = 2, workspaceId });
+        WriteArchiveJson(archive, "manifest.json", new { formatVersion = 3, workspaceId });
         WriteArchiveJson(archive, "workspace.json", new { id = workspaceId, defaultTemplateId = templateId });
         WriteArchiveJson(archive, "meetings.json", Array.Empty<object>());
+        WriteArchiveJson(archive, "whatsapp-groups.json", Array.Empty<object>());
+        WriteArchiveJson(archive, "contact-whatsapp-groups.json", Array.Empty<object>());
         WriteArchiveJson(archive, "clients.json", new object[] { new { id = clientId, workspaceId } });
         WriteArchiveJson(archive, "templates.json", new object[] { new { id = templateId, workspaceId, entityType = "Client" } });
         WriteArchiveJson(archive, "blocks.json", Array.Empty<object>());
@@ -4607,12 +4655,14 @@ static async Task TestCompleteBackupArchiveValidationAsync()
         var recordId = Guid.NewGuid();
         var fieldId = Guid.NewGuid();
         var clientId = Guid.NewGuid();
-        WriteArchiveJson(archive, "manifest.json", new { formatVersion = 2, workspaceId = mismatchedManifest ? Guid.NewGuid() : workspaceId });
+        WriteArchiveJson(archive, "manifest.json", new { formatVersion = 3, workspaceId = mismatchedManifest ? Guid.NewGuid() : workspaceId });
         WriteArchiveJson(archive, "workspace.json", new { id = workspaceId, defaultTemplateId = malformedDefaultTemplate ? (object)"not-a-guid" : orphanDefaultTemplate ? Guid.NewGuid() : templateId });
         var meetingId = Guid.NewGuid();
         WriteArchiveJson(archive, "meetings.json", duplicateMeetingIds
             ? new object[] { new { id = meetingId, workspaceId }, new { id = meetingId, workspaceId } }
             : Array.Empty<object>());
+        WriteArchiveJson(archive, "whatsapp-groups.json", Array.Empty<object>());
+        WriteArchiveJson(archive, "contact-whatsapp-groups.json", Array.Empty<object>());
         WriteArchiveJson(archive, "clients.json", new object[] { new { id = clientId, workspaceId } });
         WriteArchiveJson(archive, "templates.json", new object[] { new { id = templateId, workspaceId, entityType = templateEntityType } });
         WriteArchiveJson(archive, "blocks.json", Array.Empty<object>());
@@ -4650,7 +4700,7 @@ static async Task TestCompleteBackupArchiveValidationAsync()
 
     using var incompleteStream = new MemoryStream();
     using (var archive = new ZipArchive(incompleteStream, ZipArchiveMode.Create, true))
-        WriteArchiveJson(archive, "manifest.json", new { formatVersion = 2, workspaceId });
+        WriteArchiveJson(archive, "manifest.json", new { formatVersion = 3, workspaceId });
     incompleteStream.Position = 0;
     using (var archive = new ZipArchive(incompleteStream, ZipArchiveMode.Read, true))
     {
@@ -4732,7 +4782,7 @@ static async Task TestCompleteBackupArchiveValidationAsync()
     using (var archive = new ZipArchive(duplicateEntryStream, ZipArchiveMode.Create, true))
     {
         AddPayload(archive, workspaceId);
-        WriteArchiveJson(archive, "manifest.json", new { formatVersion = 2, workspaceId });
+        WriteArchiveJson(archive, "manifest.json", new { formatVersion = 3, workspaceId });
     }
     duplicateEntryStream.Position = 0;
     using (var archive = new ZipArchive(duplicateEntryStream, ZipArchiveMode.Read, true))

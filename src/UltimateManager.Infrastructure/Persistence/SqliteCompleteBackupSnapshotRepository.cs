@@ -6,6 +6,7 @@ using UltimateManager.Infrastructure.Persistence.DynamicForms.Rows;
 using UltimateManager.Infrastructure.Persistence.Meetings;
 using UltimateManager.Infrastructure.Persistence.Models;
 using UltimateManager.Infrastructure.Persistence.Migrations;
+using UltimateManager.Infrastructure.Persistence.WhatsApp;
 
 namespace UltimateManager.Infrastructure.Persistence;
 
@@ -70,6 +71,13 @@ public sealed class SqliteCompleteBackupSnapshotRepository : ICompleteBackupSnap
             var meetingRows = await connection.Table<MeetingRow>()
                 .Where(item => item.WorkspaceId == workspaceId).OrderBy(item => item.StartAt).ToListAsync();
             var meetings = meetingRows.Select(MapMeeting).ToList();
+            var whatsAppGroups = await connection.Table<WhatsAppGroupRow>()
+                .Where(item => item.WorkspaceId == workspaceId).ToListAsync();
+            var whatsAppGroupIds = whatsAppGroups.Select(item => item.Id).ToHashSet();
+            var contactIds = contactRows.Select(item => item.Id).ToHashSet();
+            var contactWhatsAppGroups = (await connection.Table<ContactWhatsAppGroupRow>()
+                .Where(item => item.WorkspaceId == workspaceId).ToListAsync())
+                .Where(item => whatsAppGroupIds.Contains(item.GroupId) && contactIds.Contains(item.ContactId)).ToList();
 
             var templates = await connection.Table<EntityTemplateRow>()
                 .Where(item => item.WorkspaceId == workspaceId).ToListAsync();
@@ -113,7 +121,9 @@ public sealed class SqliteCompleteBackupSnapshotRepository : ICompleteBackupSnap
                 JsonSerializer.Serialize(values, SerializerOptions),
                 JsonSerializer.Serialize(blockTemplates, SerializerOptions),
                 JsonSerializer.Serialize(blockTemplateFields, SerializerOptions),
-                fields.ToDictionary(field => field.Id, field => field.FieldType));
+                fields.ToDictionary(field => field.Id, field => field.FieldType),
+                JsonSerializer.Serialize(whatsAppGroups, SerializerOptions),
+                JsonSerializer.Serialize(contactWhatsAppGroups, SerializerOptions));
         }, cancellationToken);
     }
 

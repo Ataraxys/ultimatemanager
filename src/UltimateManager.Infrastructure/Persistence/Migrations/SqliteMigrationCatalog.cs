@@ -23,7 +23,8 @@ public static class SqliteMigrationCatalog
             new MeetingSchemaMigration(),
             new DynamicFormPagesMigration(),
             new StandaloneFieldsMigration(),
-            new MeetingReminderMigration()
+            new MeetingReminderMigration(),
+            new WhatsAppGroupsMigration()
         ];
     }
 }
