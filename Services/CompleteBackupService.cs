@@ -112,12 +112,7 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
                         // archive. The post-write validator remains the authoritative check,
                         // because a file can change while it is being copied.
                         var documentLength = new FileInfo(document.FilePath).Length;
-                        if (documentLength > BackupArchiveValidator.MaximumExpandedEntryBytes)
-                            throw new InvalidDataException($"Le document « {document.FileName} » dépasse la taille maximale autorisée.");
-
-                        attachmentBytes = checked(attachmentBytes + documentLength);
-                        if (attachmentBytes > BackupArchiveValidator.MaximumExpandedArchiveBytes)
-                            throw new InvalidDataException("Le volume des pièces jointes dépasse la taille maximale de sauvegarde.");
+                        BackupArchiveValidator.ValidateAttachmentSize(documentLength, ref attachmentBytes);
 
                         var entryName = $"attachments/{Guid.NewGuid():N}_{SanitizeFileName(document.FileName)}";
                         exportedValue.ValueJson = _valueSerializer.Serialize(new DocumentValue

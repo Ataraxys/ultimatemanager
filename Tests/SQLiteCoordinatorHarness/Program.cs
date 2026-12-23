@@ -135,7 +135,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("120_TEMPLATE_PROPAGATION_PRESERVES_DANGLING_REFERENCES", TestTemplatePropagationPreservesDanglingReferencesAsync),
     ("121_REUSABLE_CONTACT_TEMPLATE_REJECTS_INVALID_STRUCTURE", TestReusableContactTemplateRejectsInvalidStructureAsync),
     ("122_CONTACT_PROPAGATION_REJECTS_CROSS_BLOCK_FIELD_OWNERSHIP", TestContactPropagationRejectsCrossBlockFieldOwnershipAsync),
-    ("123_STRUCTURE_DELETE_REJECTS_SAME_WORKSPACE_FOREIGN_RECORD_REFERENCES", TestStructureDeleteRejectsSameWorkspaceForeignRecordReferencesAsync)
+    ("123_STRUCTURE_DELETE_REJECTS_SAME_WORKSPACE_FOREIGN_RECORD_REFERENCES", TestStructureDeleteRejectsSameWorkspaceForeignRecordReferencesAsync),
+    ("124_BACKUP_ATTACHMENT_SIZE_LIMITS", TestBackupAttachmentSizeLimits)
 };
 
 var failed = 0;
@@ -164,6 +165,32 @@ foreach (var (name, test) in tests)
 
 Console.WriteLine($"RESULT failed={failed}");
 return failed == 0 ? 0 : 1;
+
+static async Task TestBackupAttachmentSizeLimits()
+{
+    long total = 0;
+    BackupArchiveValidator.ValidateAttachmentSize(BackupArchiveValidator.MaximumExpandedEntryBytes, ref total);
+    Assert(total == BackupArchiveValidator.MaximumExpandedEntryBytes,
+        "Une pièce jointe à la limite individuelle doit être acceptée.");
+
+    var individualFailure = await CaptureExceptionAsync(() => Task.Run(() =>
+        BackupArchiveValidator.ValidateAttachmentSize(BackupArchiveValidator.MaximumExpandedEntryBytes + 1, ref total)));
+    Assert(individualFailure is InvalidDataException,
+        "Une pièce jointe dépassant la limite individuelle doit être rejetée.");
+
+    total = BackupArchiveValidator.MaximumExpandedArchiveBytes - 10;
+    var aggregateFailure = await CaptureExceptionAsync(() => Task.Run(() =>
+        BackupArchiveValidator.ValidateAttachmentSize(11, ref total)));
+    Assert(aggregateFailure is InvalidDataException && total == BackupArchiveValidator.MaximumExpandedArchiveBytes - 10,
+        "Le dépassement du budget global doit être rejeté sans modifier le cumul.");
+
+    total = 0;
+    var negativeFailure = await CaptureExceptionAsync(() => Task.Run(() =>
+        BackupArchiveValidator.ValidateAttachmentSize(-1, ref total)));
+    Assert(negativeFailure is InvalidDataException,
+        "Une taille de pièce jointe négative doit être rejetée.");
+
+}
 
 static Task TestTemplatePropagationPreservesDanglingReferencesAsync() =>
     WithDynamicServiceAndDatabaseAsync(async (service, database) =>

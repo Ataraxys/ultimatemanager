@@ -22,6 +22,20 @@ internal static class BackupArchiveValidator
         "record-blocks.json", "values.json"
     ];
 
+    internal static void ValidateAttachmentSize(long attachmentLength, ref long cumulativeBytes)
+    {
+        if (attachmentLength < 0)
+            throw new InvalidDataException("La taille d’une pièce jointe est invalide.");
+        if (attachmentLength > MaximumExpandedEntryBytes)
+            throw new InvalidDataException("Une pièce jointe dépasse la taille maximale autorisée.");
+
+        var nextTotal = checked(cumulativeBytes + attachmentLength);
+        if (nextTotal > MaximumExpandedArchiveBytes)
+            throw new InvalidDataException("Le volume des pièces jointes dépasse la taille maximale de sauvegarde.");
+
+        cumulativeBytes = nextTotal;
+    }
+
     public static void Validate(ZipArchive archive, Guid expectedWorkspaceId)
     {
         ArgumentNullException.ThrowIfNull(archive);
