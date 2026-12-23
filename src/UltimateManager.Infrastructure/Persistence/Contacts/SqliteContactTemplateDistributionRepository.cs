@@ -207,7 +207,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                         if (sourceKeys.Contains(key))
                             oldValueByKey.TryGetValue(key, out valueJson);
 
-                        if (valueJson is null)
+                        if (string.IsNullOrWhiteSpace(valueJson))
                         {
                             var legacyContact = connection.Find<ContactRow>(record.ExternalEntityId);
                             if (legacyContact?.WorkspaceId == workspaceId)
@@ -247,7 +247,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                     string? valueJson = null;
                     if (sourceKeys.Contains(key))
                         oldValueByKey.TryGetValue(key, out valueJson);
-                    if (valueJson is null)
+                    if (string.IsNullOrWhiteSpace(valueJson))
                     {
                         var legacyContact = connection.Find<ContactRow>(record.ExternalEntityId);
                         if (legacyContact?.WorkspaceId == workspaceId)
