@@ -221,6 +221,40 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         }
     }
 
+    private async void OnOpenWhatsAppClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
+            return;
+
+        try
+        {
+            await _viewModel.OpenWhatsAppChatAsync(field);
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("WhatsApp indisponible", exception.Message, "OK");
+        }
+    }
+
+    private async void OnWhatsAppCallClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
+            return;
+
+        try
+        {
+            await _viewModel.OpenWhatsAppForCallAsync(field);
+            await DisplayAlertAsync(
+                "Appel WhatsApp",
+                "La conversation WhatsApp est ouverte. Appuyez sur l’icône d’appel dans WhatsApp pour démarrer l’appel.",
+                "OK");
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("WhatsApp indisponible", exception.Message, "OK");
+        }
+    }
+
     private async void OnOpenDynamicFieldClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: DynamicRecordFieldItem field })

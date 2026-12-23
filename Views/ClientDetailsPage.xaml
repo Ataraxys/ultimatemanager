@@ -235,24 +235,37 @@
                                                         <Label Text="{Binding Value}" VerticalOptions="Center" LineBreakMode="WordWrap" />
                                                         <Button Grid.Column="1" Text="Ouvrir" Clicked="OnOpenDynamicFieldClicked" Padding="8,3" IsVisible="{Binding HasUrlValue}" />
                                                     </Grid>
-                                                    <Grid IsVisible="{Binding IsPhone}" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                                    <Grid IsVisible="{Binding IsPhone}" ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="5">
                                                         <Entry Text="{Binding CountryCode, Mode=TwoWay}"
                                                                Keyboard="Telephone"
                                                                Placeholder="+33"
                                                                WidthRequest="80"
                                                                IsVisible="{Binding IsEditing}"
-                                                                IsReadOnly="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
+                                                               IsReadOnly="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
                                                         <Entry Grid.Column="1"
                                                                Text="{Binding PhoneNumber, Mode=TwoWay}"
                                                                Keyboard="Telephone"
                                                                Placeholder="Téléphone"
                                                                IsVisible="{Binding IsEditing}"
-                                                                IsReadOnly="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
+                                                               IsReadOnly="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
                                                         <Button Grid.Column="2"
                                                                 Text="Appeler"
                                                                 Clicked="OnCallDynamicFieldClicked"
-                                                                Padding="8,3"
-                                                                IsVisible="{Binding HasPhoneValue}" />
+                                                                Padding="7,3"
+                                                                IsVisible="{Binding HasPhoneValue}"
+                                                                SemanticProperties.Description="Appeler ce numéro normalement" />
+                                                        <Button Grid.Column="3"
+                                                                Text="WhatsApp"
+                                                                Clicked="OnOpenWhatsAppClicked"
+                                                                Padding="7,3"
+                                                                IsVisible="{Binding HasPhoneValue}"
+                                                                SemanticProperties.Description="Ouvrir la conversation WhatsApp de ce numéro" />
+                                                        <Button Grid.Column="4"
+                                                                Text="Appel WA"
+                                                                Clicked="OnWhatsAppCallClicked"
+                                                                Padding="7,3"
+                                                                IsVisible="{Binding HasPhoneValue}"
+                                                                SemanticProperties.Description="Ouvrir WhatsApp pour démarrer un appel avec ce contact" />
                                                     </Grid>
                                                     <Label Text="Téléphone principal" FontSize="12" TextColor="{StaticResource Primary}"
                                                            IsVisible="{Binding IsPrimaryPhone}" />

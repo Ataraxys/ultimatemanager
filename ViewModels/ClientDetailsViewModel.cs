@@ -496,13 +496,39 @@ public partial class ClientDetailsViewModel(
 
     public Task CallDynamicFieldAsync(DynamicRecordFieldItem field)
     {
+        ArgumentNullException.ThrowIfNull(field);
         if (!field.IsPhone || string.IsNullOrWhiteSpace(field.PhoneNumber))
-        {
             return Task.CompletedTask;
-        }
 
         var number = $"{field.CountryCode}{field.PhoneNumber}".Replace(" ", string.Empty);
         return Launcher.Default.OpenAsync($"tel:{number}");
+    }
+
+    public Task OpenWhatsAppChatAsync(DynamicRecordFieldItem field) =>
+        OpenWhatsAppConversationAsync(field);
+
+    public Task OpenWhatsAppForCallAsync(DynamicRecordFieldItem field) =>
+        OpenWhatsAppConversationAsync(field);
+
+    private static Task OpenWhatsAppConversationAsync(DynamicRecordFieldItem field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        if (!field.IsPhone || string.IsNullOrWhiteSpace(field.PhoneNumber))
+            return Task.CompletedTask;
+
+        // wa.me requires the full international number, digits only (no +, spaces or punctuation).
+        var number = new string($"{field.CountryCode}{field.PhoneNumber}"
+            .Where(char.IsDigit)
+            .ToArray());
+
+        if (number.StartsWith("00", StringComparison.Ordinal))
+            number = number[2..];
+
+        if (number.Length < 7)
+            throw new InvalidOperationException(
+                "Renseignez un numéro complet avec son indicatif international (par exemple +33) pour ouvrir WhatsApp.");
+
+        return Launcher.Default.OpenAsync($"https://wa.me/{number}");
     }
 
     public Task OpenExternalFieldAsync(DynamicRecordFieldItem field) =>
