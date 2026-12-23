@@ -87,16 +87,34 @@ public sealed class SqliteContactTemplateProvisioningRepository : IContactTempla
                 var sourceBlockIdsInPages = source.Blocks.Select(block => block.SourceId).ToHashSet();
                 var sourceFieldIdsInPages = source.Blocks.SelectMany(block => block.Fields)
                     .Select(field => field.SourceId).Concat(standaloneFields.Select(field => field.SourceId)).ToHashSet();
-                if (source.Pages is not null && source.Pages.Any(page => page is null ||
-                    page.Id == Guid.Empty || string.IsNullOrWhiteSpace(page.Title) || page.Items is null ||
-                    page.Items.Any(item => item is null ||
-                        (string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) &&
-                         (item.BlockId is not Guid blockId || !sourceBlockIdsInPages.Contains(blockId) || item.FieldId is not null)) ||
-                        (string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) &&
-                         (item.FieldId is not Guid fieldId || !sourceFieldIdsInPages.Contains(fieldId) || item.BlockId is not null)) ||
-                        (!string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) &&
-                         !string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase)))))
-                    throw new InvalidOperationException("La disposition des pages du template source est invalide.");
+                if (source.Pages is not null)
+                {
+                    var pageIds = new HashSet<Guid>();
+                    var placedBlockIds = new HashSet<Guid>();
+                    var placedFieldIds = new HashSet<Guid>();
+                    foreach (var page in source.Pages)
+                    {
+                        if (page is null || page.Id == Guid.Empty || !pageIds.Add(page.Id) ||
+                            string.IsNullOrWhiteSpace(page.Title) || page.Items is null)
+                            throw new InvalidOperationException("La disposition des pages du template source est invalide.");
+
+                        foreach (var item in page.Items)
+                        {
+                            if (item is null)
+                                throw new InvalidOperationException("La disposition des pages du template source est invalide.");
+                            var isBlock = string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase);
+                            var isField = string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase);
+                            var validBlock = item.BlockId is Guid blockId && sourceBlockIdsInPages.Contains(blockId);
+                            var validField = item.FieldId is Guid fieldId && sourceFieldIdsInPages.Contains(fieldId);
+                            if ((isBlock && (!validBlock || item.FieldId is not null)) ||
+                                (isField && (!validField || item.BlockId is not null)) ||
+                                (!isBlock && !isField) ||
+                                (isBlock && !placedBlockIds.Add(item.BlockId!.Value)) ||
+                                (isField && !placedFieldIds.Add(item.FieldId!.Value)))
+                                throw new InvalidOperationException("La disposition des pages du template source est invalide : référence absente ou dupliquée.");
+                        }
+                    }
+                }
 
                 static Guid? blockIdForField(
                     IReadOnlyList<ReusableContactTemplateBlock> blocks, Guid fieldId) =>
