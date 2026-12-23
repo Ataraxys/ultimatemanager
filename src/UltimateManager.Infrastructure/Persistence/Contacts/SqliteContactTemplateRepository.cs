@@ -48,6 +48,8 @@ public sealed class SqliteContactTemplateRepository : IContactTemplateRepository
             return;
 
         var pageIds = new HashSet<Guid>();
+        var placedBlockIds = new HashSet<Guid>();
+        var placedFieldIds = new HashSet<Guid>();
         foreach (var page in definition.Pages)
         {
             if (page is null || page.Id == Guid.Empty || !pageIds.Add(page.Id) ||
@@ -68,6 +70,10 @@ public sealed class SqliteContactTemplateRepository : IContactTemplateRepository
                     (isFieldItem && (!validField || item.BlockId is not null)) ||
                     (!isBlockItem && !isFieldItem))
                     throw new InvalidOperationException("Une page référence un bloc ou un champ absent du modèle.");
+
+                if ((isBlockItem && !placedBlockIds.Add(item.BlockId!.Value)) ||
+                    (isFieldItem && !placedFieldIds.Add(item.FieldId!.Value)))
+                    throw new InvalidOperationException("Un bloc ou un champ ne peut apparaître qu’une seule fois dans la disposition des pages.");
             }
         }
     }
