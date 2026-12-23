@@ -145,7 +145,11 @@ internal static class BackupArchiveValidator
             var workspace = RequiredGuid(item, "workspaceId", "templates.json");
             if (workspace != expectedWorkspaceId)
                 throw new InvalidDataException("Un modèle appartient à un autre espace de travail.");
-            return (id, workspace);
+            if (!item.TryGetProperty("entityType", out var entityTypeElement) ||
+                entityTypeElement.ValueKind != JsonValueKind.String ||
+                string.IsNullOrWhiteSpace(entityTypeElement.GetString()))
+                throw new InvalidDataException("Un modèle ne contient pas de type d’entité valide.");
+            return (id, (WorkspaceId: workspace, EntityType: entityTypeElement.GetString()!));
         });
         if (!workspaceDoc.RootElement.TryGetProperty("defaultTemplateId", out var defaultTemplateElement) ||
             defaultTemplateElement.ValueKind != JsonValueKind.String ||
@@ -201,13 +205,16 @@ internal static class BackupArchiveValidator
             var workspace = RequiredGuid(item, "workspaceId", "records.json");
             var template = RequiredGuid(item, "templateId", "records.json");
             if (workspace != expectedWorkspaceId ||
-                !templates.TryGetValue(template, out var ownerWorkspace) ||
-                ownerWorkspace != workspace)
+                !templates.TryGetValue(template, out var templateDefinition) ||
+                templateDefinition.WorkspaceId != workspace)
                 throw new InvalidDataException("Une fiche référence un modèle absent ou un autre espace de travail.");
             var entityType = item.TryGetProperty("entityType", out var entityTypeElement) &&
                 entityTypeElement.ValueKind == JsonValueKind.String
                     ? entityTypeElement.GetString()
                     : null;
+            if (string.IsNullOrWhiteSpace(entityType) ||
+                !string.Equals(entityType, templateDefinition.EntityType, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Le type d’entité d’une fiche ne correspond pas au modèle associé.");
             if (string.Equals(entityType, "Client", StringComparison.OrdinalIgnoreCase) &&
                 (!item.TryGetProperty("externalEntityId", out var externalEntityElement) ||
                  externalEntityElement.ValueKind != JsonValueKind.String ||

@@ -4342,7 +4342,7 @@ static async Task TestBackupArchiveRejectsUnreferencedAttachmentsAsync()
         WriteArchiveJson(archive, "workspace.json", new { id = workspaceId, defaultTemplateId = templateId });
         WriteArchiveJson(archive, "meetings.json", Array.Empty<object>());
         WriteArchiveJson(archive, "clients.json", new object[] { new { id = clientId, workspaceId } });
-        WriteArchiveJson(archive, "templates.json", new object[] { new { id = templateId, workspaceId } });
+        WriteArchiveJson(archive, "templates.json", new object[] { new { id = templateId, workspaceId, entityType = templateEntityType } });
         WriteArchiveJson(archive, "blocks.json", Array.Empty<object>());
         WriteArchiveJson(archive, "block-templates.json", Array.Empty<object>());
         WriteArchiveJson(archive, "block-template-fields.json", Array.Empty<object>());
@@ -4368,7 +4368,7 @@ static async Task TestBackupArchiveRejectsUnreferencedAttachmentsAsync()
 
 static async Task TestCompleteBackupArchiveValidationAsync()
 {
-    static void AddPayload(ZipArchive archive, Guid workspaceId, bool mismatchedManifest = false, string? serializedValue = null, bool includeAttachment = false, bool orphanRecord = false, bool malformedValue = false, bool orphanDefaultTemplate = false, bool duplicateMeetingIds = false, bool orphanClientReference = false, int fieldType = 0, bool malformedBlockReference = false, bool malformedDefaultTemplate = false)
+    static void AddPayload(ZipArchive archive, Guid workspaceId, bool mismatchedManifest = false, string? serializedValue = null, bool includeAttachment = false, bool orphanRecord = false, bool malformedValue = false, bool orphanDefaultTemplate = false, bool duplicateMeetingIds = false, bool orphanClientReference = false, int fieldType = 0, bool malformedBlockReference = false, bool malformedDefaultTemplate = false, string templateEntityType = "Client", string recordEntityType = "Client")
     {
         var templateId = Guid.NewGuid();
         var recordId = Guid.NewGuid();
@@ -4389,7 +4389,7 @@ static async Task TestCompleteBackupArchiveValidationAsync()
         WriteArchiveJson(archive, "records.json", new object[]
         {
             new { id = recordId, workspaceId, templateId = orphanRecord ? Guid.NewGuid() : templateId,
-                entityType = "Client", externalEntityId = orphanClientReference ? Guid.NewGuid() : clientId }
+                entityType = recordEntityType, externalEntityId = orphanClientReference ? Guid.NewGuid() : clientId }
         });
         WriteArchiveJson(archive, "record-blocks.json", Array.Empty<object>());
         object[] exportedValues = malformedValue
@@ -4531,6 +4531,16 @@ static async Task TestCompleteBackupArchiveValidationAsync()
     {
         var failure = await CaptureExceptionAsync(() => { BackupArchiveValidator.Validate(archive, workspaceId); return Task.CompletedTask; });
         Assert(failure is InvalidDataException, "Une fiche qui référence un modèle absent doit être rejetée avant toute restauration.");
+    }
+
+    using var mismatchedEntityTypeStream = new MemoryStream();
+    using (var archive = new ZipArchive(mismatchedEntityTypeStream, ZipArchiveMode.Create, true))
+        AddPayload(archive, workspaceId, templateEntityType: "Supplier", recordEntityType: "Client");
+    mismatchedEntityTypeStream.Position = 0;
+    using (var archive = new ZipArchive(mismatchedEntityTypeStream, ZipArchiveMode.Read, true))
+    {
+        var failure = await CaptureExceptionAsync(() => { BackupArchiveValidator.Validate(archive, workspaceId); return Task.CompletedTask; });
+        Assert(failure is InvalidDataException, "Une fiche dont le type d’entité ne correspond pas à son modèle doit être rejetée.");
     }
 
     using var orphanDefaultTemplateStream = new MemoryStream();
