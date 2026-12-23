@@ -44,7 +44,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
         {
             var sourceTemplate = connection.Find<EntityTemplateRow>(templateId);
             if (sourceTemplate is null || sourceTemplate.WorkspaceId != workspaceId ||
-                sourceTemplate.OwnerEntityId is not null ||
+                !sourceTemplate.IsReusable || sourceTemplate.OwnerEntityId is not null ||
                 !string.Equals(sourceTemplate.EntityType, "Client", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Le modèle réutilisable est introuvable dans cet espace de travail.");
 
