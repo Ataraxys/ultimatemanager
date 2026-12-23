@@ -55,6 +55,34 @@
                        TextColor="{StaticResource Gray500}" />
             </VerticalStackLayout>
 
+            <Border Padding="14" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 14">
+                <VerticalStackLayout Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                        <Label Text="Groupes WhatsApp" Style="{StaticResource SectionTitle}" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Text="＋ Associer" Padding="10,5" Clicked="OnAssociateWhatsAppGroupClicked" />
+                        <Button Grid.Column="2" Text="＋ Créer" Padding="10,5" Clicked="OnCreateWhatsAppGroupClicked" />
+                    </Grid>
+                    <Label Text="Aucun groupe associé à ce contact." FontSize="12"
+                           TextColor="{StaticResource Gray500}"
+                           IsVisible="{Binding WhatsAppGroups.Count, Converter={StaticResource ZeroToBoolConverter}}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding WhatsAppGroups}" Spacing="6">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="models:WhatsAppGroup">
+                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                    <VerticalStackLayout Spacing="1" VerticalOptions="Center">
+                                        <Label Text="{Binding Name}" FontAttributes="Bold" />
+                                        <Label Text="{Binding Description}" FontSize="12" TextColor="{StaticResource Gray500}"
+                                               IsVisible="{Binding Description, Converter={StaticResource StringNotEmptyConverter}}" />
+                                    </VerticalStackLayout>
+                                    <Button Grid.Column="1" Text="Ouvrir" Padding="9,4" Clicked="OnOpenWhatsAppGroupClicked" />
+                                    <Button Grid.Column="2" Text="Retirer" Padding="9,4" Clicked="OnRemoveWhatsAppGroupClicked" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
             <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never"
                         IsVisible="{Binding HasDynamicBlocks}">
                 <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Pages}" Spacing="8">
