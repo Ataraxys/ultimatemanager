@@ -925,6 +925,11 @@ static Task TestWhatsAppGroupsAreWorkspaceScopedAsync() => WithCoordinatorAsync(
     var secondWorkspace = new WorkspaceContextStub(secondWorkspaceId);
     await new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactSchemaInitializer(coordinator, firstWorkspace).EnsureInitializedAsync();
     await new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactSchemaInitializer(coordinator, secondWorkspace).EnsureInitializedAsync();
+    await coordinator.ExecuteTransactionAsync(connection =>
+    {
+        connection.Insert(new UltimateManager.Infrastructure.Persistence.Models.WorkspaceRow { Id = firstWorkspaceId, Name = "Premier", CreatedAt = DateTime.UtcNow });
+        connection.Insert(new UltimateManager.Infrastructure.Persistence.Models.WorkspaceRow { Id = secondWorkspaceId, Name = "Second", CreatedAt = DateTime.UtcNow });
+    });
 
     var firstContactRepository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactRepository(coordinator, firstWorkspace);
     var secondContactRepository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactRepository(coordinator, secondWorkspace);
@@ -1332,7 +1337,7 @@ static async Task TestDynamicFormsMigrationAdoptsLegacySchemaAsync()
             "La migration doit conserver et convertir le propriétaire legacy du template.");
         Assert(recordColumns.Any(column => column.Name == "ExternalEntityId"),
             "La migration doit ajouter ExternalEntityId aux anciens EntityRecords.");
-        Assert(migrationCount == 8, "Les huit migrations globales doivent être journalisées une seule fois.");
+        Assert(migrationCount == 9, "Les neuf migrations globales doivent être journalisées une seule fois.");
         Assert(template[0].PageLayoutJson.Contains("Général", StringComparison.Ordinal),
             "La migration doit créer une page par défaut pour chaque template historique.");
     });
@@ -1884,7 +1889,7 @@ static async Task TestWorkspaceContextReusesExistingSchemaAsync()
         var columns = await coordinator.ReadAsync(connection => connection.GetTableInfoAsync("Workspaces"));
         var migrationVersion = await coordinator.ReadAsync(connection =>
             connection.ExecuteScalarAsync<int>("SELECT MAX(Version) FROM SchemaMigrations"));
-        Assert(columns.Any(column => column.Name == "DefaultTemplateId") && migrationVersion == 8,
+        Assert(columns.Any(column => column.Name == "DefaultTemplateId") && migrationVersion == 9,
             "La colonne DefaultTemplateId doit être ajoutée par la migration Workspace versionnée.");
     }
     finally
@@ -2268,8 +2273,8 @@ static async Task TestClientInitializationIdempotentAsync()
         var systemFields = raw.ExecuteScalar<int>(
             "SELECT COUNT(*) FROM FieldDefinitions WHERE BlockDefinitionId IN " +
             "(SELECT Id FROM BlockDefinitions WHERE TemplateId IN (SELECT Id FROM EntityTemplates WHERE IsSystem = 1))");
-        Assert(version == 8 && name == "Initial contact schema compatibility",
-            "Les huit migrations globales doivent être enregistrées une seule fois.");
+        Assert(version == 9 && name == "Initial contact schema compatibility",
+            "Les neuf migrations globales doivent être enregistrées une seule fois.");
         Assert(systemTemplates == 1 && systemBlocks == 3 && systemFields == 5,
             "Le bootstrapper doit créer une seule fiche système avec ses blocs et champs initiaux.");
     });
