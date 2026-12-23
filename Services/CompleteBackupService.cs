@@ -101,6 +101,13 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
                         if (document is null)
                             throw new InvalidDataException("Une valeur de document est invalide et ne peut pas être sauvegardée.");
 
+                        var documentsDirectory = Path.Combine(FileSystem.AppDataDirectory, "documents");
+                        if (!DocumentStoragePath.IsStoredDocumentPath(documentsDirectory, document.FilePath))
+                        {
+                            throw new InvalidDataException(
+                                $"Le document référencé « {document.FileName} » ne se trouve pas dans le stockage privé de l’application.");
+                        }
+
                         if (!File.Exists(document.FilePath))
                         {
                             throw new FileNotFoundException(

@@ -4163,7 +4163,7 @@ static async Task TestCompleteBackupFailureCleansTempAsync()
             seed.Insert(new FieldValue
             {
                 Id = Guid.NewGuid(), EntityRecordId = record.Id, FieldDefinitionId = field.Id,
-                ValueJson = new DynamicFieldValueSerializer().Serialize(new DocumentValue { FileName = "missing.pdf", FilePath = Path.Combine(root, "missing.pdf") }),
+                ValueJson = new DynamicFieldValueSerializer().Serialize(new DocumentValue { FileName = "outside.pdf", FilePath = Path.Combine(root, "outside.pdf") }),
                 UpdatedAt = now
             });
         }
@@ -4175,7 +4175,8 @@ static async Task TestCompleteBackupFailureCleansTempAsync()
             new DynamicFieldValueSerializer());
         var previousBackup = new byte[] { 0x55, 0x4D, 0x2D, 0x4F, 0x4B };
         File.WriteAllBytes(service.BackupFilePath, previousBackup);
-        await AssertThrowsAsync<FileNotFoundException>(() => service.CreateAsync());
+        File.WriteAllBytes(Path.Combine(root, "outside.pdf"), new byte[] { 0x25, 0x50, 0x44, 0x46 });
+        await AssertThrowsAsync<InvalidDataException>(() => service.CreateAsync());
         Assert(!File.Exists(service.BackupFilePath + ".tmp"), "Un échec de backup a laissé un ZIP temporaire.");
         Assert(File.Exists(service.BackupFilePath) &&
                File.ReadAllBytes(service.BackupFilePath).SequenceEqual(previousBackup),
