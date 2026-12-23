@@ -146,7 +146,6 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
             try
             {
                 await _viewModel.RefreshMeetingsAsync();
-                await _viewModel.RefreshWhatsAppGroupsAsync();
             }
             catch (Exception exception) { await DisplayAlertAsync("Actualisation impossible", exception.Message, "OK"); }
         }
@@ -358,62 +357,6 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         {
             await DisplayAlertAsync("Rendez-vous indisponible", exception.Message, "OK");
         }
-    }
-
-    private async void OnCreateWhatsAppGroupClicked(object? sender, EventArgs e)
-    {
-        var name = await DisplayPromptAsync("Nouveau groupe WhatsApp", "Nom du groupe", "Continuer", "Annuler", maxLength: 120);
-        if (string.IsNullOrWhiteSpace(name)) return;
-        var description = await DisplayPromptAsync("Description", "Description facultative", "Continuer", "Ignorer", maxLength: 1000);
-        var inviteUrl = await DisplayPromptAsync("Lien d’invitation", "Collez le lien https://chat.whatsapp.com/…", "Créer", "Annuler");
-        if (string.IsNullOrWhiteSpace(inviteUrl)) return;
-
-        try
-        {
-            await _viewModel.CreateWhatsAppGroupAsync(name, description ?? string.Empty, inviteUrl);
-        }
-        catch (Exception exception)
-        {
-            await DisplayAlertAsync("Création impossible", exception.Message, "OK");
-        }
-    }
-
-    private async void OnAssociateWhatsAppGroupClicked(object? sender, EventArgs e)
-    {
-        try
-        {
-            var groups = await _viewModel.GetAvailableWhatsAppGroupsAsync();
-            if (groups.Count == 0)
-            {
-                await DisplayAlertAsync("Aucun groupe disponible", "Créez d’abord un groupe WhatsApp ou associez ce contact depuis une autre fiche.", "OK");
-                return;
-            }
-
-            var selected = await DisplayActionSheet("Associer un groupe", "Annuler", null,
-                groups.Select(group => group.Name).ToArray());
-            var group = groups.FirstOrDefault(item => item.Name == selected);
-            if (group is not null) await _viewModel.AddWhatsAppGroupAsync(group.Id);
-        }
-        catch (Exception exception)
-        {
-            await DisplayAlertAsync("Association impossible", exception.Message, "OK");
-        }
-    }
-
-    private async void OnOpenWhatsAppGroupClicked(object? sender, EventArgs e)
-    {
-        if (sender is not Button { BindingContext: UltimateManager.Domain.Entities.WhatsAppGroup group }) return;
-        try { await _viewModel.OpenWhatsAppGroupAsync(group); }
-        catch (Exception exception) { await DisplayAlertAsync("Ouverture impossible", exception.Message, "OK"); }
-    }
-
-    private async void OnRemoveWhatsAppGroupClicked(object? sender, EventArgs e)
-    {
-        if (sender is not Button { BindingContext: UltimateManager.Domain.Entities.WhatsAppGroup group }) return;
-        if (!await DisplayAlertAsync("Retirer le groupe", $"Retirer « {group.Name} » de ce contact ? Le groupe et ses autres associations seront conservés.", "Retirer", "Annuler"))
-            return;
-        try { await _viewModel.RemoveWhatsAppGroupAsync(group); }
-        catch (Exception exception) { await DisplayAlertAsync("Retrait impossible", exception.Message, "OK"); }
     }
 
     private async void OnDeleteClicked(object? sender, EventArgs e)
