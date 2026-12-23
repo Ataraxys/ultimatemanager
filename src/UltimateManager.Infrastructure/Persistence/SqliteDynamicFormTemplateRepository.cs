@@ -165,6 +165,21 @@ public sealed class SqliteDynamicFormTemplateRepository : IDynamicFormTemplateRe
             if (connection.Table<EntityRecordRow>().Any(record => record.TemplateId == templateId))
                 throw new InvalidOperationException("Ce modèle est utilisé par une fiche et ne peut pas être supprimé.");
 
+            var blockReferenceCount = connection.ExecuteScalar<int>(
+                "SELECT COUNT(*) FROM BlockInstances bi " +
+                "INNER JOIN BlockDefinitions bd ON bd.Id = bi.BlockDefinitionId " +
+                "WHERE bd.TemplateId = ?",
+                templateId);
+            var fieldReferenceCount = connection.ExecuteScalar<int>(
+                "SELECT COUNT(*) FROM FieldValues fv " +
+                "INNER JOIN FieldDefinitions fd ON fd.Id = fv.FieldDefinitionId " +
+                "WHERE fd.TemplateId = ?",
+                templateId);
+            if (blockReferenceCount > 0 || fieldReferenceCount > 0)
+                throw new InvalidOperationException(
+                    "Ce modèle possède encore des références de fiche ou des valeurs. " +
+                    "La suppression est refusée pour protéger les données associées.");
+
             var blocks = connection.Table<BlockDefinitionRow>()
                 .Where(block => block.TemplateId == templateId)
                 .ToList();
