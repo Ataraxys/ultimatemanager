@@ -248,7 +248,7 @@
                                                                IsVisible="{Binding IsEditing}"
                                                                IsReadOnly="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
                                                         <ImageButton Grid.Column="2"
-                                                                     Source="phone-call.svg"
+                                                                     Source="phone_call.svg"
                                                                      WidthRequest="40" HeightRequest="40"
                                                                      Padding="10"
                                                                      BackgroundColor="Transparent"
@@ -266,7 +266,7 @@
                                                                      IsVisible="{Binding HasPhoneValue}"
                                                                      SemanticProperties.Description="Ouvrir la conversation WhatsApp de ce numéro" />
                                                         <ImageButton Grid.Column="4"
-                                                                     Source="message-square.svg"
+                                                                     Source="message_square.svg"
                                                                      WidthRequest="40" HeightRequest="40"
                                                                      Padding="10"
                                                                      BackgroundColor="Transparent"
