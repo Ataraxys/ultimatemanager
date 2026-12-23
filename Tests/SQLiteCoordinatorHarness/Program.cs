@@ -1492,8 +1492,27 @@ static async Task TestDocumentStorageEnforcesPrivatePathAndSizeLimitAsync()
                 new MemoryStream([1, 2, 3, 4, 5]), oversizedPath, maximumBytes: 4));
         Assert(!File.Exists(oversizedPath),
             "Un document trop volumineux ne doit jamais laisser de fichier final partiel.");
+
+        var protectedPath = Path.Combine(documentsDirectory, "existing.pdf");
+        var previousContent = new byte[] { 9, 8, 7 };
+        File.WriteAllBytes(protectedPath, previousContent);
+        await AssertThrowsAsync<InvalidDataException>(() =>
+            DocumentStoragePath.CopyToFileAsync(
+                new MemoryStream([1, 2, 3, 4, 5]), protectedPath, maximumBytes: 4));
+        Assert(File.ReadAllBytes(protectedPath).SequenceEqual(previousContent),
+            "Un import refusé ne doit jamais tronquer ni remplacer un document déjà enregistré.");
+
+        var cancelledPath = Path.Combine(documentsDirectory, "cancelled.pdf");
+        File.WriteAllBytes(cancelledPath, previousContent);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        await AssertThrowsAsync<OperationCanceledException>(() =>
+            DocumentStoragePath.CopyToFileAsync(
+                new MemoryStream([1, 2, 3]), cancelledPath, cancellationToken: cancellation.Token));
+        Assert(File.ReadAllBytes(cancelledPath).SequenceEqual(previousContent),
+            "Une annulation d’import ne doit pas modifier le document déjà enregistré.");
         Assert(!Directory.EnumerateFiles(documentsDirectory, "*.tmp").Any(),
-            "Les fichiers temporaires doivent être supprimés après un refus.");
+            "Les fichiers temporaires doivent être supprimés après un refus ou une annulation.");
     }
     finally
     {
