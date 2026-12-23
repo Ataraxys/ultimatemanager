@@ -4716,6 +4716,8 @@ static Task TestTemplatePropagationHandlesAmbiguousAndOrphanedValuesAsync() =>
     var source = await service.CreateTemplateAsync("Nouveau modèle");
     var sourceBlock = await service.AddBlockAsync(source.Template.Id, "Informations");
     await service.AddFieldAsync(sourceBlock.Id, "Note", FieldType.ShortText);
+    var sourceStandalonePhone = await service.AddStandaloneFieldAsync(
+        source.Template.Id, source.Pages.Single().Id, "Téléphone", FieldType.Phone);
 
     var previous = await service.CreateTemplateAsync("Ancien modèle");
     var previousBlock = await service.AddBlockAsync(previous.Template.Id, "Anciennes données");
@@ -4724,6 +4726,7 @@ static Task TestTemplatePropagationHandlesAmbiguousAndOrphanedValuesAsync() =>
         ?? throw new InvalidOperationException("L’ancien modèle est introuvable.");
 
     var client = CreateClient("Contact", "Ambigu");
+    client.PhoneNumber = "+33123456789";
     await service.CreateClientWithDraftAsync(client, previousDefinition,
         new Dictionary<Guid, string> { [previousField.Id] = "\"première valeur\"" });
 
@@ -4778,11 +4781,15 @@ static Task TestTemplatePropagationHandlesAmbiguousAndOrphanedValuesAsync() =>
     Assert(reloaded.Record.Id == record.Record.Id, "La propagation doit conserver l'identifiant de la fiche.");
     Assert(!reloaded.Blocks.SelectMany(item => item.Values).Any(),
         "Des valeurs historiques ambiguës ne doivent pas être choisies arbitrairement.");
+    var migratedStandalonePhone = reloaded.StandaloneFields.SingleOrDefault(item =>
+        item.Definition.Id != Guid.Empty && item.Value?.ValueJson.Contains(client.PhoneNumber, StringComparison.Ordinal) == true);
+    Assert(migratedStandalonePhone is not null,
+        "La propagation doit aussi reprendre le téléphone historique du contact vers un champ autonome.");
 
     var remainingValues = await database.ReadAsync(connection =>
         connection.Table<FieldValue>().Where(value => value.EntityRecordId == record.Record.Id).ToListAsync());
-    Assert(remainingValues.Count == 0,
-        "Les valeurs ambiguës et orphelines de l'ancienne structure doivent être nettoyées.");
+    Assert(remainingValues.Count == 1 && remainingValues[0].FieldDefinitionId == migratedStandalonePhone!.Definition.Id,
+        "Seule la valeur autonome issue de la colonne historique doit être conservée.");
     var orphanStillExists = await database.ReadAsync(connection => connection.FindAsync<EntityRecord>(orphanRecord.Id));
     Assert(orphanStillExists is not null && orphanStillExists.TemplateId == privateTemplate.Template.Id,
         "Un record sans contact dans le Workspace ne doit pas être migré.");
