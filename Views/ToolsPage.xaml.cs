@@ -109,6 +109,9 @@ public partial class ToolsPage : ContentPage
                 importedClient.Id = duplicate.Id;
                 importedClient.UpdatedAt = DateTime.UtcNow;
                 await _clientService.UpdateAsync(importedClient);
+                existingClients = existingClients
+                    .Select(client => client.Id == duplicate.Id ? importedClient : client)
+                    .ToList();
                 importedCount++;
             }
 
