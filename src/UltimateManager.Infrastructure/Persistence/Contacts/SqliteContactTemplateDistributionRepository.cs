@@ -48,21 +48,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                 !string.Equals(sourceTemplate.EntityType, "Client", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Le modèle réutilisable est introuvable dans cet espace de travail.");
 
-            // Legacy contacts may not yet have opened their dynamic record.
-            var sourceBlockIds = connection.Table<BlockDefinitionRow>()
-                .Where(block => block.TemplateId == templateId)
-                .Select(block => block.Id)
-                .ToHashSet();
-            var sourceFieldIds = connection.Table<FieldDefinitionRow>()
-                .Where(field => field.TemplateId == templateId)
-                .Select(field => field.Id)
-                .ToHashSet();
-            var standaloneSourceFields = definition.StandaloneFields ?? [];
-            if (definition.Blocks.Any(block => block.SourceId == Guid.Empty || !sourceBlockIds.Contains(block.SourceId)) ||
-                definition.Blocks.Select(block => block.SourceId).Distinct().Count() != definition.Blocks.Count ||
-                standaloneSourceFields.Any(field => field.SourceId == Guid.Empty || !sourceFieldIds.Contains(field.SourceId)) ||
-                standaloneSourceFields.Select(field => field.SourceId).Distinct().Count() != standaloneSourceFields.Count)
-                throw new InvalidOperationException("La définition du modèle contient des blocs ou champs invalides.");
+            ValidateDefinition(connection, templateId, definition);
 
             var contacts = connection.Table<ContactRow>()
                 .Where(contact => contact.WorkspaceId == workspaceId)
@@ -331,6 +317,79 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
         }, cancellationToken);
 
         return updatedCount;
+    }
+
+    private static void ValidateDefinition(
+        SQLite.SQLiteConnection connection,
+        Guid templateId,
+        ReusableContactTemplateDefinition definition)
+    {
+        if (definition.Blocks.Any(block => block is null ||
+                block.SourceId == Guid.Empty ||
+                string.IsNullOrWhiteSpace(block.Name) ||
+                block.Fields is null))
+            throw new InvalidOperationException("La définition contient un bloc invalide.");
+
+        var sourceBlocks = connection.Table<BlockDefinitionRow>()
+            .Where(block => block.TemplateId == templateId)
+            .ToDictionary(block => block.Id);
+        var sourceFields = connection.Table<FieldDefinitionRow>()
+            .Where(field => field.TemplateId == templateId)
+            .ToDictionary(field => field.Id);
+
+        var blockIds = definition.Blocks.Select(block => block.SourceId).ToHashSet();
+        if (blockIds.Count != definition.Blocks.Count ||
+            blockIds.Any(id => !sourceBlocks.ContainsKey(id)))
+            throw new InvalidOperationException("La définition contient des blocs absents ou dupliqués.");
+
+        var blockFields = definition.Blocks.SelectMany(block => block.Fields).ToList();
+        var standaloneFields = definition.StandaloneFields ?? [];
+        var allFields = blockFields.Concat(standaloneFields).ToList();
+        var fieldIds = allFields.Select(field => field.SourceId).ToList();
+        if (allFields.Any(field => field is null || field.SourceId == Guid.Empty) ||
+            fieldIds.Distinct().Count() != fieldIds.Count ||
+            fieldIds.Any(id => !sourceFields.ContainsKey(id)))
+            throw new InvalidOperationException("La définition contient des champs absents ou dupliqués.");
+
+        foreach (var block in definition.Blocks)
+        {
+            foreach (var field in block.Fields)
+            {
+                if (sourceFields[field.SourceId].BlockDefinitionId != block.SourceId)
+                    throw new InvalidOperationException("Un champ est associé à un bloc source incorrect.");
+            }
+        }
+
+        foreach (var field in standaloneFields)
+        {
+            if (sourceFields[field.SourceId].BlockDefinitionId is not null)
+                throw new InvalidOperationException("Un champ autonome référence un bloc source.");
+        }
+
+        if (definition.Pages is null)
+            return;
+
+        var pageIds = new HashSet<Guid>();
+        foreach (var page in definition.Pages)
+        {
+            if (page is null || page.Id == Guid.Empty || !pageIds.Add(page.Id) ||
+                string.IsNullOrWhiteSpace(page.Title) || page.Items is null)
+                throw new InvalidOperationException("La définition contient une page invalide.");
+
+            foreach (var item in page.Items)
+            {
+                if (item is null)
+                    throw new InvalidOperationException("Une page contient un élément invalide.");
+                var isBlock = string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase);
+                var isField = string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase);
+                var validBlock = item.BlockId is Guid blockId && blockIds.Contains(blockId);
+                var validField = item.FieldId is Guid fieldId && fieldIds.Contains(fieldId);
+                if ((isBlock && (!validBlock || item.FieldId is not null)) ||
+                    (isField && (!validField || item.BlockId is not null)) ||
+                    (!isBlock && !isField))
+                    throw new InvalidOperationException("Une page référence un bloc ou un champ absent de sa définition.");
+            }
+        }
     }
 
     private static string Normalize(string? label) => (label ?? string.Empty).Trim().ToUpperInvariant();
