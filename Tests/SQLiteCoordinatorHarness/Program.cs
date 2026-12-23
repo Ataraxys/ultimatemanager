@@ -1482,7 +1482,7 @@ static async Task TestDocumentStorageEnforcesPrivatePathAndSizeLimitAsync()
         Assert(DocumentStoragePath.IsStoredDocumentPath(documentsDirectory, hostilePickerPath),
             "Un nom de fichier fourni par le sélecteur ne doit jamais sortir du dossier privé.");
         Assert(Path.GetFileName(hostilePickerPath).Contains("name.pdf", StringComparison.Ordinal) &&
-               !Path.GetFileName(hostilePickerPath).Contains('\\\\'),
+               !Path.GetFileName(hostilePickerPath).Contains('\\'),
             "Le nom du document doit être réduit à un nom de fichier sûr sans segments de chemin.");
         var longPickerName = DocumentStoragePath.CreateDestinationPath(
             documentsDirectory, new string('a', 500) + ".pdf");
