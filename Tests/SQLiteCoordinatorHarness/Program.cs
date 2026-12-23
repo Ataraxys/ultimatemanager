@@ -386,8 +386,7 @@ static Task TestReusableContactTemplateRejectsInvalidStructureAsync() =>
 static Task TestStructureDeleteRejectsSameWorkspaceForeignRecordReferencesAsync() =>
     WithDynamicServiceAndDatabaseAsync(async (service, database) =>
 {
-    var workspaceId = Guid.NewGuid();
-    var template = await service.CreateTemplateAsync("Modèle protégé", workspaceId: workspaceId);
+    var template = await service.CreateTemplateAsync("Modèle protégé");
     var block = await service.AddBlockAsync(template.Template.Id, "Bloc protégé");
     var field = await service.AddFieldAsync(block.Id, "Champ protégé", FieldType.ShortText);
     var unrelatedTemplate = await service.CreateTemplateAsync("Modèle indépendant");
