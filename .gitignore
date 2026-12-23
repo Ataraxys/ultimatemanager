@@ -11,6 +11,14 @@
 *.sln.docstates
 /GoogleMaps.Local.props
 
+# Android release credentials and generated packages must never enter source control.
+*.keystore
+*.jks
+keystore.properties
+android-signing.properties
+*.apk
+*.aab
+
 # User-specific files (MonoDevelop/Xamarin Studio)
 *.userprefs
 
