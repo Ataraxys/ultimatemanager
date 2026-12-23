@@ -116,8 +116,6 @@
                                                FontAttributes="Bold"
                                                IsReadOnly="True"
                                                IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}" />
-                                        <Label Text="Champs indépendants" FontAttributes="Bold"
-                                               IsVisible="{Binding IsStandaloneGroup}" VerticalOptions="Center" />
                                         <Border Grid.Column="1" WidthRequest="36" HeightRequest="36"
                                                 Stroke="{StaticResource Gray200}" StrokeThickness="1"
                                                 StrokeShape="RoundRectangle 12"
@@ -264,7 +262,7 @@
                                                         <Label Text="{Binding Value}" VerticalOptions="Center" LineBreakMode="WordWrap" />
                                                         <Button Grid.Column="1" Text="Ouvrir" Clicked="OnOpenDynamicFieldClicked" Padding="8,3" IsVisible="{Binding HasUrlValue}" />
                                                     </Grid>
-                                                    <Grid IsVisible="{Binding IsPhone}" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="5">
+                                                    <Grid IsVisible="{Binding IsPhone}" ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="5">
                                                         <Entry Text="{Binding CountryCode, Mode=TwoWay}"
                                                                Keyboard="Telephone"
                                                                Placeholder="+33"
@@ -278,17 +276,35 @@
                                                                IsVisible="{Binding IsEditing}"
                                                                IsReadOnly="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
                                                         <Button Grid.Column="2"
-                                                                Text="Appeler"
+                                                                Text="☎"
+                                                                FontSize="19"
+                                                                WidthRequest="38" HeightRequest="36"
+                                                                Padding="0"
+                                                                BackgroundColor="Transparent"
+                                                                TextColor="{StaticResource Primary}"
                                                                 Clicked="OnCallDynamicFieldClicked"
-                                                                Padding="7,3"
                                                                 IsVisible="{Binding HasPhoneValue}"
                                                                 SemanticProperties.Description="Appeler ce numéro normalement" />
                                                         <Button Grid.Column="3"
-                                                                Text="WhatsApp"
+                                                                Text="◉"
+                                                                FontSize="19"
+                                                                WidthRequest="38" HeightRequest="36"
+                                                                Padding="0"
+                                                                BackgroundColor="Transparent"
+                                                                TextColor="{StaticResource Primary}"
                                                                 Clicked="OnOpenWhatsAppClicked"
-                                                                Padding="7,3"
                                                                 IsVisible="{Binding HasPhoneValue}"
                                                                 SemanticProperties.Description="Ouvrir la conversation WhatsApp de ce numéro" />
+                                                        <Button Grid.Column="4"
+                                                                Text="✉"
+                                                                FontSize="19"
+                                                                WidthRequest="38" HeightRequest="36"
+                                                                Padding="0"
+                                                                BackgroundColor="Transparent"
+                                                                TextColor="{StaticResource Primary}"
+                                                                Clicked="OnSendSmsClicked"
+                                                                IsVisible="{Binding HasPhoneValue}"
+                                                                SemanticProperties.Description="Envoyer un SMS à ce numéro" />
                                                     </Grid>
                                                     <Label Text="Téléphone principal" FontSize="12" TextColor="{StaticResource Primary}"
                                                            IsVisible="{Binding IsPrimaryPhone}" />
