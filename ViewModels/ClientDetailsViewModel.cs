@@ -14,7 +14,8 @@ public partial class ClientDetailsViewModel(
     IClientDynamicFormQueryService dynamicFormService,
     ClientDynamicRecordViewModel dynamicRecordViewModel,
     IMapProvider mapProvider,
-    IClientDetailsPersistenceService detailsPersistenceService) : ObservableObject
+    IClientDetailsPersistenceService detailsPersistenceService,
+    IAgendaHistoryPreviewService? agendaHistoryPreviewService = null) : ObservableObject
 {
     private readonly IClientService _clientService = clientService;
     private readonly IClientDynamicFormQueryService _dynamicFormService = dynamicFormService;
