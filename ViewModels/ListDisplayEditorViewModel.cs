@@ -188,7 +188,8 @@ public partial class ListDisplayEditorViewModel : ObservableObject
                 updated,
                 SaveAsTemplate,
                 string.IsNullOrWhiteSpace(TemplateName) ? null : TemplateName.Trim(),
-                cancellationToken);
+                cancellationToken,
+                createNewTemplate: SaveAsNewTemplate);
             await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
             StatusMessage = SaveAsTemplate
                 ? "Affichage enregistré et modèle réutilisable sauvegardé."
