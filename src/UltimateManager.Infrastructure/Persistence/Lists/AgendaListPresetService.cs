@@ -64,26 +64,38 @@ public sealed class AgendaListPresetService : IListPresetService
                 string.Equals(template.EntityType, "ListItem", StringComparison.OrdinalIgnoreCase));
 
         if (recordTemplate is null)
-        {
             recordTemplate = await _templateRepository.CreateAsync("Fiche rendez-vous", "ListItem", cancellationToken);
-            var pageId = recordTemplate.Pages?.OrderBy(page => page.DisplayOrder).FirstOrDefault()?.Id
-                ?? throw new InvalidOperationException("Le modèle de fiche ne contient aucune page.");
 
-            var client = await AddFieldAsync(recordTemplate.Id, pageId, "Client", FieldType.ShortText, cancellationToken);
-            var date = await AddFieldAsync(recordTemplate.Id, pageId, "Date rendez-vous", FieldType.Date, cancellationToken);
-            var time = await AddFieldAsync(recordTemplate.Id, pageId, "Heure", FieldType.ShortText, cancellationToken);
-            var subject = await AddFieldAsync(recordTemplate.Id, pageId, "Objet", FieldType.ShortText, cancellationToken);
-            var status = await AddFieldAsync(recordTemplate.Id, pageId, "Statut", FieldType.ShortText, cancellationToken);
-            var location = await AddFieldAsync(recordTemplate.Id, pageId, "Lieu", FieldType.ShortText, cancellationToken);
+        var pageId = recordTemplate.Pages?.OrderBy(page => page.DisplayOrder).FirstOrDefault()?.Id
+            ?? throw new InvalidOperationException("Le modèle de fiche ne contient aucune page.");
+        var existingFieldLabels = recordTemplate.Blocks.SelectMany(block => block.Fields)
+            .Concat(recordTemplate.StandaloneFields ?? [])
+            .Select(field => field.Label)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-            // These fields belong to the list item itself and are never overwritten by Agenda sync.
-            await AddFieldAsync(recordTemplate.Id, pageId, "Compte rendu", FieldType.LongText, cancellationToken);
-            await AddFieldAsync(recordTemplate.Id, pageId, "Commentaires", FieldType.LongText, cancellationToken);
-            await AddFieldAsync(recordTemplate.Id, pageId, "Documents", FieldType.Document, cancellationToken);
-            await AddFieldAsync(recordTemplate.Id, pageId, "URL", FieldType.Url, cancellationToken);
-            recordTemplate = await _templateCatalog.GetByIdAsync(recordTemplate.Id, cancellationToken)
-                ?? throw new InvalidOperationException("Le modèle de fiche créé est introuvable.");
+        var defaultFields = new (string Label, FieldType Type)[]
+        {
+            ("Client", FieldType.ShortText),
+            ("Date rendez-vous", FieldType.Date),
+            ("Heure", FieldType.ShortText),
+            ("Objet", FieldType.ShortText),
+            ("Statut", FieldType.ShortText),
+            ("Lieu", FieldType.ShortText),
+            ("Compte rendu", FieldType.LongText),
+            ("Commentaires", FieldType.LongText),
+            ("Documents", FieldType.Document),
+            ("URL", FieldType.Url)
+        };
+
+        foreach (var defaultField in defaultFields)
+        {
+            if (existingFieldLabels.Contains(defaultField.Label))
+                continue;
+            await AddFieldAsync(recordTemplate.Id, pageId, defaultField.Label, defaultField.Type, cancellationToken);
         }
+
+        recordTemplate = await _templateCatalog.GetByIdAsync(recordTemplate.Id, cancellationToken)
+            ?? throw new InvalidOperationException("Le modèle de fiche créé est introuvable.");
 
         var fields = recordTemplate.Blocks.SelectMany(block => block.Fields)
             .Concat(recordTemplate.StandaloneFields ?? [])
