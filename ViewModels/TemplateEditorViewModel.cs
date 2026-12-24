@@ -856,6 +856,13 @@ public sealed class TemplatePageEditorItem
     public bool IsStandaloneField => Field is not null;
     public bool IsList => !string.IsNullOrWhiteSpace(ListKey);
     public string Title => Block?.Name ?? Field?.Label ?? (ListKey == "agenda-widget" ? "Agenda" : ListKey == "agenda" ? "Historique agenda" : "Liste");
+    public string Description => ListKey switch
+    {
+        "agenda-widget" => "Consulter les rendez-vous et en ajouter directement depuis la fiche.",
+        "agenda" => "Retrouver les rendez-vous et ouvrir leur compte rendu.",
+        _ => "Liste d’éléments réutilisable."
+    };
+    public string Icon => ListKey == "agenda-widget" ? "calendar_days.svg" : "agenda" == ListKey ? "history.svg" : "layers.svg";
 
     public static TemplatePageEditorItem ForBlock(TemplateBlockEditorItem block) => new(block, null, null);
     public static TemplatePageEditorItem ForField(TemplateFieldEditorItem field) => new(null, field, null);
