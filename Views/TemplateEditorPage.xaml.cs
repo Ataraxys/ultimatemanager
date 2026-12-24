@@ -24,7 +24,8 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         ["Liste déroulante"] = FieldType.Dropdown,
         ["Commentaire"] = FieldType.Comment,
         ["Document"] = FieldType.Document,
-        ["Agenda / rendez-vous"] = FieldType.Meetings
+        ["Agenda / rendez-vous"] = FieldType.Meetings,
+        ["Historique agenda"] = FieldType.AgendaHistory
     };
 
     public TemplateEditorPage(TemplateEditorViewModel viewModel)
