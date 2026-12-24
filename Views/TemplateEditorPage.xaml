@@ -26,7 +26,7 @@
                                 <BindableLayout.ItemTemplate>
                                     <DataTemplate x:DataType="viewModels:TemplateFieldEditorItem">
                                         <Border Padding="10,8" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 12"
-                                                IsVisible="{Binding IsLegacyAgendaHistory, Converter={StaticResource InverseBooleanConverter}}">
+                                                IsVisible="True">
                                             
                                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                                                 <VerticalStackLayout Spacing="2" VerticalOptions="Center">
@@ -174,8 +174,13 @@
                         <Button Grid.Row="2" Text="Téléphone" CommandParameter="Phone" Clicked="OnAddFieldTypeClicked" /><Button Grid.Row="2" Grid.Column="1" Text="Adresse" CommandParameter="Address" Clicked="OnAddFieldTypeClicked" />
                         <Button Grid.Row="3" Text="Coordonnées GPS" CommandParameter="GeoPoint" Clicked="OnAddFieldTypeClicked" /><Button Grid.Row="3" Grid.Column="1" Text="E-mail" CommandParameter="Email" Clicked="OnAddFieldTypeClicked" />
                         <Button Grid.Row="4" Text="Lien web" CommandParameter="Url" Clicked="OnAddFieldTypeClicked" /><Button Grid.Row="4" Grid.Column="1" Text="Case à cocher" CommandParameter="Checkbox" Clicked="OnAddFieldTypeClicked" />
-                        <Button Grid.Row="5" Text="Liste déroulante" CommandParameter="Dropdown" Clicked="OnAddFieldTypeClicked" /><Button Grid.Row="5" Grid.Column="1" Text="Commentaire" CommandParameter="Comment" Clicked="OnAddFieldTypeClicked" />
-                        <Button Grid.Row="6" Text="Document" CommandParameter="Document" Clicked="OnAddFieldTypeClicked" /><Button Grid.Row="6" Grid.Column="1" Text="Rendez-vous" CommandParameter="Meetings" Clicked="OnAddFieldTypeClicked" />
+                        <Button Grid.Row="5" Text="Commentaire" CommandParameter="Comment" Clicked="OnAddFieldTypeClicked" /><Button Grid.Row="5" Grid.Column="1" Text="Document" CommandParameter="Document" Clicked="OnAddFieldTypeClicked" />
+                        <Button Grid.Row="6" Text="Rendez-vous" CommandParameter="Meetings" Clicked="OnAddFieldTypeClicked" />
+                    </Grid>
+                    <Label Text="Listes" FontSize="13" FontFamily="OpenSansSemibold" TextColor="{StaticResource Gray500}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8" RowSpacing="8">
+                        <Button Text="Liste déroulante" CommandParameter="Dropdown" Clicked="OnAddFieldTypeClicked" />
+                        <Button Grid.Column="1" Text="Historique agenda" CommandParameter="AgendaHistory" Clicked="OnAddFieldTypeClicked" />
                     </Grid>
                     <Button x:Name="StandaloneFieldModeButton" Text="Champ indépendant" Clicked="OnAddStandaloneFromSheetClicked" BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}" />
                     <Button Text="Fermer" Clicked="OnCloseAddSheetClicked" BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" />
