@@ -14,8 +14,6 @@ internal static class ClientEditTemplateOperations
         createId ??= Guid.NewGuid;
         var addressBlockId = createId();
         var addressFieldId = createId();
-        var meetingsBlockId = createId();
-        var meetingsFieldId = createId();
 
         return new TemplateDefinition
         {
@@ -38,21 +36,6 @@ internal static class ClientEditTemplateOperations
                             BlockDefinitionId = addressBlockId,
                             Label = "Adresse",
                             FieldType = FieldType.Address,
-                            DisplayOrder = 0
-                        }
-                    ]
-                },
-                new BlockDefinitionModel
-                {
-                    Block = new BlockDefinition { Id = meetingsBlockId, Name = "Rendez-vous", DisplayOrder = 1 },
-                    Fields =
-                    [
-                        new FieldDefinition
-                        {
-                            Id = meetingsFieldId,
-                            BlockDefinitionId = meetingsBlockId,
-                            Label = "Agenda",
-                            FieldType = FieldType.Meetings,
                             DisplayOrder = 0
                         }
                     ]
