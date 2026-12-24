@@ -76,6 +76,7 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
             var informationBlock = EnsureBlock("Informations", 0);
             var contactBlock = EnsureBlock("Coordonnées", 1);
             var addressBlock = EnsureBlock("Adresse", 2);
+            var commentsBlock = EnsureBlock("Commentaires", 3);
 
             var fields = connection.Table<FieldDefinitionRow>()
                 .Where(field => field.TemplateId == systemTemplate.Id)
@@ -123,7 +124,7 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
             EnsureField("Téléphone", FieldType.Phone, contactBlock.Id, 0);
             EnsureField("E-mail", FieldType.Email, contactBlock.Id, 1, "Email");
             EnsureField("Adresse", FieldType.Address, addressBlock.Id, 0);
-            var commentField = EnsureField("Commentaire", FieldType.Comment, null, 0);
+            var commentField = EnsureField("Commentaire", FieldType.Comment, commentsBlock.Id, 0);
 
             // Remove legacy agenda fields from the system template; agenda is represented only by Lists.
             foreach (var legacyAgendaField in fields.Where(field =>
@@ -139,7 +140,8 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
             foreach (var legacyBlock in blocks.Where(block =>
                          block.Id != informationBlock.Id &&
                          block.Id != contactBlock.Id &&
-                         block.Id != addressBlock.Id).ToList())
+                         block.Id != addressBlock.Id &&
+                          block.Id != commentsBlock.Id).ToList())
             {
                 var stillHasFields = fields.Any(field => field.BlockDefinitionId == legacyBlock.Id);
                 if (!stillHasFields)
@@ -154,7 +156,7 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
                     new DynamicFormTemplatePageItem("Block", informationBlock.Id, null, 0),
                     new DynamicFormTemplatePageItem("Block", contactBlock.Id, null, 1),
                     new DynamicFormTemplatePageItem("Block", addressBlock.Id, null, 2),
-                    new DynamicFormTemplatePageItem("Field", null, commentField.Id, 3),
+                    new DynamicFormTemplatePageItem("Block", commentsBlock.Id, null, 3),
                     new DynamicFormTemplatePageItem("List", null, null, 4, null, "agenda-widget")
                 ]);
             var historyPage = new DynamicFormTemplatePage(
