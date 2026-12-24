@@ -99,6 +99,20 @@ public partial class ClientDetailsViewModel(
             _agendaHistoryPreviewRecords.Clear();
             foreach (var item in preview)
                 _agendaHistoryPreviewRecords.Add(item);
+
+            var historyFields = _dynamicRecordViewModel.DisplayBlocks
+                .SelectMany(block => block.Fields)
+                .Concat(_dynamicRecordViewModel.StandaloneFields)
+                .Where(field => field.IsAgendaHistory)
+                .ToArray();
+            foreach (var field in historyFields)
+            {
+                field.AgendaHistoryRecords.Clear();
+                foreach (var item in preview)
+                    field.AgendaHistoryRecords.Add(item);
+                field.OnAgendaHistoryChanged();
+            }
+
             OnPropertyChanged(nameof(AgendaHistoryPreviewRecords));
             OnPropertyChanged(nameof(HasAgendaHistoryRecords));
         }
