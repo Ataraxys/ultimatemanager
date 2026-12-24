@@ -229,7 +229,7 @@ public sealed class AgendaListPresetService : IListPresetService
         blocks.AddRange(preservedBlocks.OrderBy(block => block.DisplayOrder)
             .Select(block => block with { DisplayOrder = blocks.Count }));
 
-        var pages = template.Pages.OrderBy(page => page.DisplayOrder).ToArray();
+        var pages = (template.Pages ?? []).OrderBy(page => page.DisplayOrder).ToArray();
         var targetBlockIds = new HashSet<Guid> { appointmentBlockId, notesBlockId };
         var normalizedPages = pages.Select((page, index) =>
         {
