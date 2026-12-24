@@ -1,4 +1,5 @@
 using SQLite;
+using UltimateManager.Infrastructure.Persistence.Migrations;
 
 namespace UltimateManager.Infrastructure.Persistence.Lists.Migrations;
 
