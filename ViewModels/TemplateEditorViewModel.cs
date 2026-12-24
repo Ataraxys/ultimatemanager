@@ -241,6 +241,11 @@ public sealed class TemplateEditorViewModel(
                 var field = StandaloneFields.FirstOrDefault(candidate => candidate.Id == fieldId);
                 if (field is not null) PageItems.Add(TemplatePageEditorItem.ForField(field));
             }
+            else if (string.Equals(item.Type, "List", StringComparison.OrdinalIgnoreCase) &&
+                     !string.IsNullOrWhiteSpace(item.ObjectKey))
+            {
+                PageItems.Add(TemplatePageEditorItem.ForList(item.ObjectKey));
+            }
         }
 
         RefreshPreviewItems();
@@ -262,6 +267,10 @@ public sealed class TemplateEditorViewModel(
             {
                 var preview = TemplatePreviewItem.ForStandaloneField(field);
                 PreviewItems.Add(preview);
+            }
+            else if (item.IsList)
+            {
+                PreviewItems.Add(TemplatePreviewItem.ForList(item.Title));
             }
         }
     }
@@ -319,19 +328,19 @@ public sealed class TemplateEditorViewModel(
     public async Task MovePageItemToPageAsync(TemplatePageEditorItem item, Guid targetPageId, int targetIndex, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(item);
-        var itemType = item.IsBlock ? "Block" : "Field";
-        var itemId = item.IsBlock ? item.Block!.Id : item.Field!.Id;
+        var movingReference = item.ToPageItem(0);
+        bool Matches(DynamicFormTemplatePageItem entry) =>
+            string.Equals(entry.Type, movingReference.Type, StringComparison.OrdinalIgnoreCase) &&
+            (item.IsBlock ? entry.BlockId == movingReference.BlockId :
+             item.IsStandaloneField ? entry.FieldId == movingReference.FieldId :
+             string.Equals(entry.ObjectKey, movingReference.ObjectKey, StringComparison.OrdinalIgnoreCase));
         var pages = Pages.OrderBy(page => page.DisplayOrder).ToList();
-        var sourcePageIndex = pages.FindIndex(page => page.Items.Any(entry =>
-            string.Equals(entry.Type, itemType, StringComparison.OrdinalIgnoreCase) &&
-            (itemType == "Block" ? entry.BlockId == itemId : entry.FieldId == itemId)));
+        var sourcePageIndex = pages.FindIndex(page => page.Items.Any(Matches));
         var targetPageIndex = pages.FindIndex(page => page.Id == targetPageId);
         if (sourcePageIndex < 0 || targetPageIndex < 0) return;
         var sourcePage = pages[sourcePageIndex];
         var sourceItems = sourcePage.Items.OrderBy(entry => entry.DisplayOrder).ToList();
-        var sourceItemIndex = sourceItems.FindIndex(entry =>
-            string.Equals(entry.Type, itemType, StringComparison.OrdinalIgnoreCase) &&
-            (itemType == "Block" ? entry.BlockId == itemId : entry.FieldId == itemId));
+        var sourceItemIndex = sourceItems.FindIndex(Matches);
         if (sourceItemIndex < 0) return;
         var moving = sourceItems[sourceItemIndex];
         sourceItems.RemoveAt(sourceItemIndex);
@@ -379,6 +388,49 @@ public sealed class TemplateEditorViewModel(
         Pages.Clear();
         foreach (var page in pages) Pages.Add(page);
         RefreshPageItems();
+    }
+
+    public async Task AddListObjectAsync(string objectKey, CancellationToken cancellationToken = default)
+    {
+        if (SelectedPageId == Guid.Empty)
+            throw new InvalidOperationException("Le modèle ne contient aucune page.");
+        if (!string.Equals(objectKey, "agenda", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Ce type de liste n’est pas pris en charge.", nameof(objectKey));
+
+        var pages = Pages.Select(page =>
+        {
+            if (page.Id != SelectedPageId ||
+                page.Items.Any(item => string.Equals(item.Type, "List", StringComparison.OrdinalIgnoreCase) &&
+                                       string.Equals(item.ObjectKey, objectKey, StringComparison.OrdinalIgnoreCase)))
+                return page;
+            var items = page.Items.OrderBy(item => item.DisplayOrder).ToList();
+            items.Add(new DynamicFormTemplatePageItem("List", null, null, items.Count, null, objectKey));
+            return page with { Items = items.ToArray() };
+        }).ToArray();
+
+        await _formService.UpdatePageLayoutAsync(TemplateId, pages, cancellationToken);
+        Pages.Clear();
+        foreach (var page in pages) Pages.Add(page);
+        RefreshPageItems();
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
+
+    public async Task DeleteListObjectAsync(TemplatePageEditorItem item, CancellationToken cancellationToken = default)
+    {
+        if (!item.IsList)
+            return;
+        var pages = Pages.Select(page => page with
+        {
+            Items = page.Items
+                .Where(entry => !(string.Equals(entry.Type, "List", StringComparison.OrdinalIgnoreCase) &&
+                                  string.Equals(entry.ObjectKey, item.ListKey, StringComparison.OrdinalIgnoreCase)))
+                .Select((entry, index) => entry with { DisplayOrder = index }).ToArray()
+        }).ToArray();
+        await _formService.UpdatePageLayoutAsync(TemplateId, pages, cancellationToken);
+        Pages.Clear();
+        foreach (var page in pages) Pages.Add(page);
+        RefreshPageItems();
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
     public async Task AddBlockAsync(string name, CancellationToken cancellationToken = default)
@@ -769,24 +821,30 @@ public sealed class TemplateFieldEditorItem : ObservableObject
 
 public sealed class TemplatePageEditorItem
 {
-    private TemplatePageEditorItem(TemplateBlockEditorItem? block, TemplateFieldEditorItem? field)
+    private TemplatePageEditorItem(TemplateBlockEditorItem? block, TemplateFieldEditorItem? field, string? listKey)
     {
         Block = block;
         Field = field;
+        ListKey = listKey;
     }
 
     public TemplateBlockEditorItem? Block { get; }
     public TemplateFieldEditorItem? Field { get; }
+    public string? ListKey { get; }
     public bool IsBlock => Block is not null;
     public bool IsStandaloneField => Field is not null;
-    public string Title => Block?.Name ?? Field?.Label ?? string.Empty;
+    public bool IsList => !string.IsNullOrWhiteSpace(ListKey);
+    public string Title => Block?.Name ?? Field?.Label ?? (ListKey == "agenda" ? "Agenda" : "Liste");
 
-    public static TemplatePageEditorItem ForBlock(TemplateBlockEditorItem block) => new(block, null);
-    public static TemplatePageEditorItem ForField(TemplateFieldEditorItem field) => new(null, field);
+    public static TemplatePageEditorItem ForBlock(TemplateBlockEditorItem block) => new(block, null, null);
+    public static TemplatePageEditorItem ForField(TemplateFieldEditorItem field) => new(null, field, null);
+    public static TemplatePageEditorItem ForList(string listKey) => new(null, null, listKey);
 
     public DynamicFormTemplatePageItem ToPageItem(int displayOrder) => IsBlock
         ? new DynamicFormTemplatePageItem("Block", Block!.Id, null, displayOrder)
-        : new DynamicFormTemplatePageItem("Field", null, Field!.Id, displayOrder);
+        : IsStandaloneField
+            ? new DynamicFormTemplatePageItem("Field", null, Field!.Id, displayOrder)
+            : new DynamicFormTemplatePageItem("List", null, null, displayOrder, null, ListKey);
 }
 
 
@@ -805,6 +863,8 @@ public sealed class TemplatePreviewItem
         item.Fields.Add(TemplatePreviewField.From(field));
         return item;
     }
+
+    public static TemplatePreviewItem ForList(string title) => new($"Liste : {title}");
 }
 
 public sealed class TemplatePreviewField
@@ -847,9 +907,12 @@ public sealed class TemplatePageItemTemplateSelector : DataTemplateSelector
 {
     public DataTemplate? BlockTemplate { get; set; }
     public DataTemplate? StandaloneFieldTemplate { get; set; }
+    public DataTemplate? ListTemplate { get; set; }
 
     protected override DataTemplate OnSelectTemplate(object item, BindableObject container) =>
         item is TemplatePageEditorItem { IsBlock: true }
             ? BlockTemplate ?? throw new InvalidOperationException("Le modèle d'affichage des blocs n'est pas configuré.")
-            : StandaloneFieldTemplate ?? throw new InvalidOperationException("Le modèle d'affichage des champs n'est pas configuré.");
+            : item is TemplatePageEditorItem { IsList: true }
+                ? ListTemplate ?? throw new InvalidOperationException("Le modèle d'affichage des listes n'est pas configuré.")
+                : StandaloneFieldTemplate ?? throw new InvalidOperationException("Le modèle d'affichage des champs n'est pas configuré.");
 }
