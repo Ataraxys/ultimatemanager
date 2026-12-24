@@ -38,7 +38,8 @@ public sealed record ListDefinition(
     Guid? SavedTemplateId,
     bool IsEnabled,
     DateTime CreatedAt,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt,
+    string FieldMappingsJson = "[]");
 
 /// <summary>
 /// Optional reusable configuration. Saving this is independent from saving a list
@@ -54,7 +55,13 @@ public sealed record ListTemplate(
     Guid RecordTemplateId,
     string DisplayDefinitionJson,
     DateTime CreatedAt,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt,
+    string FieldMappingsJson = "[]");
+
+/// <summary>
+/// Maps a dynamic record field to a stable key exposed by a data-source provider.
+/// </summary>
+public sealed record ListFieldSourceMapping(Guid FieldDefinitionId, string SourceFieldKey, bool Required);
 
 /// <summary>
 /// Idempotent association between a source occurrence and its enriched dynamic-form
