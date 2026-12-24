@@ -36,8 +36,8 @@
                                                     <Label Text="{Binding Label}" FontFamily="OpenSansSemibold" FontSize="14" />
                                                     <Label Text="{Binding FieldTypeLabel}" FontSize="11" TextColor="{StaticResource Gray500}" />
                                                 </VerticalStackLayout>
-                                                <Button Grid.Column="2" Text="Déplacer" FontSize="11" Padding="8,3" Clicked="OnMoveFieldInBlockClicked" />
-                                                <Button Grid.Column="3" Text="✎" FontSize="18" Padding="10,3" Clicked="OnEditFieldClicked" />
+                                                <Button Grid.Column="2" Text="Déplacer" ImageSource="move.svg" FontSize="11" Padding="8,3" Clicked="OnMoveFieldInBlockClicked" />
+                                                <Button Grid.Column="3" Text=" " ImageSource="edit.svg" FontSize="18" Padding="10,3" Clicked="OnEditFieldClicked" />
                                             </Grid>
                                         </Border>
                                     </DataTemplate>
@@ -68,7 +68,7 @@
                                 <Button Grid.Column="3" BindingContext="{Binding Field}" Text=" " ImageSource="trash.svg" Clicked="OnDeleteStandaloneFieldClicked" Padding="8,2" TextColor="#C62828" />
                             </Grid>
                             <Button Text="Déplacer cet élément" Clicked="OnMovePageItemClicked" Padding="10,5" BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" HorizontalOptions="Start" />
-                            <Button Text="＋ Ajouter ici" Clicked="OnInsertAfterItemClicked" Padding="10,5"
+                            <Button Text="Ajouter ici" ImageSource="plus.svg" Clicked="OnInsertAfterItemClicked" Padding="10,5"
                                     BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}" />
                         </VerticalStackLayout>
                     </Border>
