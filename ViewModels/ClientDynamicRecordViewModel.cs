@@ -255,7 +255,6 @@ public sealed class ClientDynamicRecordViewModel(
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(SelectedPageId));
         OnPropertyChanged(nameof(DisplayBlocks));
-        _ = RefreshMeetingsAsync();
     }
 
     public void SelectPage(Guid pageId)
