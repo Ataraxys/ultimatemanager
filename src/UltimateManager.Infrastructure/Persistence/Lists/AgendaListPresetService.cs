@@ -60,7 +60,24 @@ public sealed class AgendaListPresetService : IListPresetService
             });
         if (existing is not null)
         {
-            await EnsureAgendaRecordTemplateStructureAsync(existing.RecordTemplateId, cancellationToken);
+            var existingTemplate = await EnsureAgendaRecordTemplateStructureAsync(existing.RecordTemplateId, cancellationToken);
+            var existingFields = existingTemplate.Blocks.SelectMany(block => block.Fields)
+                .Concat(existingTemplate.StandaloneFields ?? [])
+                .GroupBy(field => field.Label, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+            if (existingFields.TryGetValue("Heure fin", out var endTimeField))
+            {
+                var mappings = DeserializeFieldMappings(existing.FieldMappingsJson);
+                if (!mappings.Any(mapping => mapping.FieldDefinitionId == endTimeField.Id))
+                {
+                    mappings.Add(new ListFieldSourceMapping(endTimeField.Id, "agenda.endTime", true));
+                    existing = await _listRepository.SaveAsync(existing with
+                    {
+                        FieldMappingsJson = JsonSerializer.Serialize(mappings, JsonOptions),
+                        UpdatedAt = DateTime.UtcNow
+                    }, cancellationToken);
+                }
+            }
             return new ListPresetResult(existing, false);
         }
 
@@ -138,6 +155,14 @@ public sealed class AgendaListPresetService : IListPresetService
         }
     }
 
+    private static List<ListFieldSourceMapping> DeserializeFieldMappings(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return [];
+        try { return JsonSerializer.Deserialize<List<ListFieldSourceMapping>>(json, JsonOptions) ?? []; }
+        catch (JsonException) { return []; }
+    }
+
     private async Task<DynamicFormTemplate> EnsureAgendaRecordTemplateStructureAsync(
         Guid templateId,
         CancellationToken cancellationToken)
@@ -167,7 +192,9 @@ public sealed class AgendaListPresetService : IListPresetService
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var defaultField in defaultFields)
         {
-            if (existingLabels.Contains(defaultField.Label))
+            var hasLegacyStartTime = string.Equals(defaultField.Label, "Heure début", StringComparison.OrdinalIgnoreCase) &&
+                                     existingLabels.Contains("Heure");
+            if (existingLabels.Contains(defaultField.Label) || hasLegacyStartTime)
                 continue;
             await AddFieldAsync(template.Id, pageId, defaultField.Label, defaultField.Type, cancellationToken);
         }
@@ -194,10 +221,13 @@ public sealed class AgendaListPresetService : IListPresetService
             {
                 foreach (var field in block.Fields)
                 {
-                    if (sourceLabels.Contains(field.Label))
-                        appointmentFields.Add(field);
+                    var normalizedField = string.Equals(field.Label, "Heure", StringComparison.OrdinalIgnoreCase)
+                        ? field with { Label = "Heure début" }
+                        : field;
+                    if (sourceLabels.Contains(normalizedField.Label))
+                        appointmentFields.Add(normalizedField);
                     else
-                        notesFields.Add(field);
+                        notesFields.Add(normalizedField);
                 }
                 continue;
             }
@@ -205,20 +235,26 @@ public sealed class AgendaListPresetService : IListPresetService
             var retainedFields = new List<DynamicFormTemplateField>();
             foreach (var field in block.Fields)
             {
-                if (sourceLabels.Contains(field.Label))
-                    appointmentFields.Add(field);
+                var normalizedField = string.Equals(field.Label, "Heure", StringComparison.OrdinalIgnoreCase)
+                    ? field with { Label = "Heure début" }
+                    : field;
+                if (sourceLabels.Contains(normalizedField.Label))
+                    appointmentFields.Add(normalizedField);
                 else
-                    retainedFields.Add(field);
+                    retainedFields.Add(normalizedField);
             }
             preservedBlocks.Add(block with { Fields = retainedFields });
         }
 
         foreach (var field in template.StandaloneFields ?? [])
         {
-            if (sourceLabels.Contains(field.Label))
-                appointmentFields.Add(field);
+            var normalizedField = string.Equals(field.Label, "Heure", StringComparison.OrdinalIgnoreCase)
+                ? field with { Label = "Heure début" }
+                : field;
+            if (sourceLabels.Contains(normalizedField.Label))
+                appointmentFields.Add(normalizedField);
             else
-                notesFields.Add(field);
+                notesFields.Add(normalizedField);
         }
 
         var orderedAppointmentFields = appointmentFields
