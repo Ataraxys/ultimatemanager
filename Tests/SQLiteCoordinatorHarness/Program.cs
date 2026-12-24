@@ -2300,8 +2300,8 @@ static async Task TestClientInitializationIdempotentAsync()
             "(SELECT Id FROM BlockDefinitions WHERE TemplateId IN (SELECT Id FROM EntityTemplates WHERE IsSystem = 1))");
         Assert(version == 11 && name == "Initial contact schema compatibility",
             "Les onze migrations globales doivent être enregistrées une seule fois.");
-        Assert(systemTemplates == 1 && systemBlocks == 3 && systemFields == 5,
-            "Le bootstrapper doit créer une seule fiche système avec ses blocs et champs initiaux.");
+        Assert(systemTemplates == 1 && systemBlocks == 4 && systemFields == 6,
+            "Le bootstrapper doit créer une seule fiche système avec ses blocs initiaux, dont l’historique agenda.");
     });
 }
 
@@ -4176,9 +4176,11 @@ static Task TestClientStarterTemplateAddressAndDeleteAsync() => WithDynamicServi
     var addressBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Coordonnées");
     var addressField = addressBlock.Fields.Single(field => field.FieldType == FieldType.Address);
     var meetingsBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Rendez-vous");
+    var historyBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Historique agenda");
     Assert(addressField.Label == "Adresse" && addressField.FieldType == FieldType.Address &&
-           meetingsBlock.Fields.Single().FieldType == FieldType.Meetings,
-        "La structure initiale doit contenir l’adresse et l’objet agenda.");
+           meetingsBlock.Fields.Single().FieldType == FieldType.Meetings &&
+           historyBlock.Fields.Single().FieldType == FieldType.AgendaHistory,
+        "La structure initiale doit contenir l’adresse, l’objet agenda et son historique.");
     var catalogAfterStarter = await service.GetTemplatesAsync();
     Assert(catalogAfterStarter.Count == 1 && catalogAfterStarter[0].Template.IsSystem,
         "Seul le modèle système doit apparaître avant publication explicite d’un modèle privé.");
@@ -4195,11 +4197,12 @@ static Task TestClientStarterTemplateAddressAndDeleteAsync() => WithDynamicServi
         ?? throw new InvalidOperationException("Le template privé a disparu après suppression de son bloc.");
     Assert(afterDelete.Record.Id == record.Record.Id &&
            afterDelete.Record.TemplateId == starterTemplate.Template.Id &&
-           afterDelete.Blocks.Count == 2 && privateTemplateAfterDelete.Blocks.Count == 2 &&
+           afterDelete.Blocks.Count == 3 && privateTemplateAfterDelete.Blocks.Count == 3 &&
            afterDelete.Blocks.Any(item => item.Block.Name == "Rendez-vous") &&
-           afterDelete.Blocks.Any(item => item.Block.Name == "Notes"),
+           afterDelete.Blocks.Any(item => item.Block.Name == "Notes") &&
+           afterDelete.Blocks.Any(item => item.Block.Name == "Historique agenda"),
         "La suppression du bloc Adresse doit mettre à jour le template privé sans changer le record.");
-    Assert((await service.GetTemplateAsync(savedTemplate.Template.Id))?.Blocks.Count == 3,
+    Assert((await service.GetTemplateAsync(savedTemplate.Template.Id))?.Blocks.Count == 4,
         "La suppression du bloc du contact ne doit pas affecter la copie publiée.");
 });
 
