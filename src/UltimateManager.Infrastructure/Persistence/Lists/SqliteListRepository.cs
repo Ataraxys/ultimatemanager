@@ -48,7 +48,7 @@ public sealed class SqliteListRepository : IListRepository
     {
         ArgumentNullException.ThrowIfNull(definition);
         var workspaceId = await GetWorkspaceIdAsync(cancellationToken);
-        ValidateDocuments(definition.CriteriaJson, definition.DisplayDefinitionJson);
+        ValidateDocuments(definition.CriteriaJson, definition.DisplayDefinitionJson, definition.FieldMappingsJson);
         await EnsureRecordTemplateAsync(definition.RecordTemplateId, workspaceId, cancellationToken);
 
         if (definition.SavedTemplateId is Guid savedTemplateId)
@@ -75,6 +75,7 @@ public sealed class SqliteListRepository : IListRepository
             CriteriaJson = definition.CriteriaJson,
             RecordTemplateId = definition.RecordTemplateId,
             DisplayDefinitionJson = definition.DisplayDefinitionJson,
+            FieldMappingsJson = definition.FieldMappingsJson,
             SavedTemplateId = definition.SavedTemplateId,
             IsEnabled = definition.IsEnabled,
             CreatedAt = existing?.CreatedAt ?? (definition.CreatedAt == default ? now : definition.CreatedAt),
@@ -105,7 +106,8 @@ public sealed class SqliteListRepository : IListRepository
             saved.RecordTemplateId,
             saved.DisplayDefinitionJson,
             DateTime.UtcNow,
-            DateTime.UtcNow), cancellationToken);
+            DateTime.UtcNow,
+            saved.FieldMappingsJson), cancellationToken);
 
         return await SaveAsync(saved with { SavedTemplateId = template.Id }, cancellationToken);
     }
@@ -148,7 +150,7 @@ public sealed class SqliteListRepository : IListRepository
     {
         ArgumentNullException.ThrowIfNull(template);
         var workspaceId = await GetWorkspaceIdAsync(cancellationToken);
-        ValidateDocuments(template.CriteriaJson, template.DisplayDefinitionJson);
+        ValidateDocuments(template.CriteriaJson, template.DisplayDefinitionJson, template.FieldMappingsJson);
         await EnsureRecordTemplateAsync(template.RecordTemplateId, workspaceId, cancellationToken);
 
         var existingRow = template.Id == Guid.Empty ? null :
@@ -167,6 +169,7 @@ public sealed class SqliteListRepository : IListRepository
             CriteriaJson = template.CriteriaJson,
             RecordTemplateId = template.RecordTemplateId,
             DisplayDefinitionJson = template.DisplayDefinitionJson,
+            FieldMappingsJson = template.FieldMappingsJson,
             CreatedAt = existing?.CreatedAt ?? (template.CreatedAt == default ? now : template.CreatedAt),
             UpdatedAt = now
         };
@@ -273,12 +276,13 @@ public sealed class SqliteListRepository : IListRepository
             throw new InvalidOperationException("Le modèle de fiche n’existe pas dans cet espace de travail.");
     }
 
-    private static void ValidateDocuments(string criteriaJson, string displayJson)
+    private static void ValidateDocuments(string criteriaJson, string displayJson, string fieldMappingsJson)
     {
         try
         {
             using var criteria = JsonDocument.Parse(string.IsNullOrWhiteSpace(criteriaJson) ? "{}" : criteriaJson);
             using var display = JsonDocument.Parse(string.IsNullOrWhiteSpace(displayJson) ? "{\"Version\":1,\"Columns\":[]}" : displayJson);
+            using var mappings = JsonDocument.Parse(string.IsNullOrWhiteSpace(fieldMappingsJson) ? "[]" : fieldMappingsJson);
         }
         catch (JsonException exception)
         {
@@ -294,11 +298,11 @@ public sealed class SqliteListRepository : IListRepository
     private static ListDefinition Map(ListDefinitionRow row) => new(
         row.Id, row.WorkspaceId, row.Name, row.Description, row.DataSourceKey, row.CriteriaJson,
         row.RecordTemplateId, row.DisplayDefinitionJson, row.SavedTemplateId, row.IsEnabled,
-        row.CreatedAt, row.UpdatedAt);
+        row.CreatedAt, row.UpdatedAt, row.FieldMappingsJson);
 
     private static ListTemplate Map(ListTemplateRow row) => new(
         row.Id, row.WorkspaceId, row.Name, row.Description, row.DataSourceKey, row.CriteriaJson,
-        row.RecordTemplateId, row.DisplayDefinitionJson, row.CreatedAt, row.UpdatedAt);
+        row.RecordTemplateId, row.DisplayDefinitionJson, row.CreatedAt, row.UpdatedAt, row.FieldMappingsJson);
 
     private static ListRecordSourceLink Map(ListRecordSourceLinkRow row) => new(
         row.Id, row.WorkspaceId, row.ListDefinitionId, row.DataSourceKey, row.SourceOccurrenceId,
