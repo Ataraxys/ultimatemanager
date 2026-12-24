@@ -17,8 +17,8 @@
                             <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
                                 <Image Source="layers.svg" WidthRequest="20" HeightRequest="20" VerticalOptions="Center" />
                                 <Label Grid.Column="1" Text="{Binding Block.Name}" FontFamily="OpenSansSemibold" FontSize="17" VerticalOptions="Center" />
-                                <Button Grid.Column="2" BindingContext="{Binding Block}" Text="✎" FontSize="18" Padding="8,2" Clicked="OnEditBlockClicked" />
-                                <Button Grid.Column="3" BindingContext="{Binding Block}" Text="×" FontSize="22" Padding="8,2" TextColor="#C62828" Clicked="OnDeleteBlockClicked" />
+                                <Button Grid.Column="2" BindingContext="{Binding Block}" Text=" " ImageSource="edit.svg" FontSize="18" Padding="8,2" Clicked="OnEditBlockClicked" />
+                                <Button Grid.Column="3" BindingContext="{Binding Block}" Text=" " ImageSource="trash.svg" FontSize="22" Padding="8,2" TextColor="#C62828" Clicked="OnDeleteBlockClicked" />
                             </Grid>
 
                             <VerticalStackLayout BindableLayout.ItemsSource="{Binding Block.Fields}" Spacing="7">
@@ -44,8 +44,8 @@
                                 </BindableLayout.ItemTemplate>
                             </VerticalStackLayout>
 
-                            <Button Text="Déplacer cet élément" Clicked="OnMovePageItemClicked" Padding="10,5" BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" HorizontalOptions="Start" />
-                            <Button Text="＋ Ajouter ici" Clicked="OnInsertAfterItemClicked" Padding="12,7"
+                            <Button Text="Déplacer cet élément" ImageSource="move.svg" Clicked="OnMovePageItemClicked" Padding="10,5" BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" HorizontalOptions="Start" />
+                            <Button Text="Ajouter ici" ImageSource="plus.svg" Clicked="OnInsertAfterItemClicked" Padding="12,7"
                                     BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}" />
                             <Button BindingContext="{Binding Block}" Text="Enregistrer ce bloc" Clicked="OnSaveBlockAsTemplateClicked"
                                     HorizontalOptions="Start" Padding="10,5" FontSize="12" TextColor="{StaticResource Gray500}" />
@@ -65,7 +65,7 @@
                                     <Label Text="{Binding Field.FieldTypeLabel}" FontSize="11" TextColor="{StaticResource Gray500}" />
                                 </VerticalStackLayout>
                                 <Button Grid.Column="2" BindingContext="{Binding Field}" Text="✎" Clicked="OnEditStandaloneFieldClicked" Padding="8,2" />
-                                <Button Grid.Column="3" BindingContext="{Binding Field}" Text="×" Clicked="OnDeleteStandaloneFieldClicked" Padding="8,2" TextColor="#C62828" />
+                                <Button Grid.Column="3" BindingContext="{Binding Field}" Text=" " ImageSource="trash.svg" Clicked="OnDeleteStandaloneFieldClicked" Padding="8,2" TextColor="#C62828" />
                             </Grid>
                             <Button Text="Déplacer cet élément" Clicked="OnMovePageItemClicked" Padding="10,5" BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" HorizontalOptions="Start" />
                             <Button Text="＋ Ajouter ici" Clicked="OnInsertAfterItemClicked" Padding="10,5"
@@ -88,7 +88,7 @@
                             </VerticalStackLayout>
                             <Button Grid.Column="2" Text="Déplacer" Clicked="OnMovePageItemClicked"
                                     Padding="8,3" FontSize="11" />
-                            <Button Grid.Column="3" Text="×" Clicked="OnDeleteListItemClicked"
+                            <Button Grid.Column="3" Text=" " ImageSource="trash.svg" Clicked="OnDeleteListItemClicked"
                                     Padding="8,3" TextColor="#C62828" />
                         </Grid>
                     </Border>
@@ -98,8 +98,8 @@
     </ContentPage.Resources>
 
     <ContentPage.ToolbarItems>
-        <ToolbarItem Text="Enregistrer la page" Clicked="OnSavePageAsTemplateClicked" />
-        <ToolbarItem Text="Enregistrer la fiche" Clicked="OnSaveAsTemplateClicked" IsEnabled="{Binding CanSaveAsTemplate}" />
+        <ToolbarItem Text="Enregistrer la page" IconImageSource="save.svg" Clicked="OnSavePageAsTemplateClicked" />
+        <ToolbarItem Text="Enregistrer la fiche" IconImageSource="save.svg" Clicked="OnSaveAsTemplateClicked" IsEnabled="{Binding CanSaveAsTemplate}" />
     </ContentPage.ToolbarItems>
 
     <Grid>
@@ -178,7 +178,7 @@
                 </BindableLayout.EmptyView>
             </VerticalStackLayout>
 
-            <Button Text="＋ Ajouter à la page" Clicked="OnInsertAtPageEndClicked" Padding="14,8" />
+            <Button Text="Ajouter à la page" ImageSource="plus.svg" Clicked="OnInsertAtPageEndClicked" Padding="14,8" />
             </VerticalStackLayout>
         </VerticalStackLayout>
     </ScrollView>
@@ -190,7 +190,7 @@
                 <VerticalStackLayout Spacing="14">
                     <Grid ColumnDefinitions="*,Auto">
                         <Label Text="Ajouter un élément" FontSize="19" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
-                        <Button Grid.Column="1" Text="✕" Clicked="OnCloseAddSheetClicked" Padding="8,4"
+                        <Button Grid.Column="1" Text=" " ImageSource="x.svg" Clicked="OnCloseAddSheetClicked" Padding="8,4"
                                 BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" />
                     </Grid>
                     <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
