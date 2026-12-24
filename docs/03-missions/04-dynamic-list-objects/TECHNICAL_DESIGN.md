@@ -140,3 +140,22 @@ Avant toute migration, il faudra vérifier les modèles et usages de l'objet Lis
 - Envoi automatique de messages.
 - Synchronisation bidirectionnelle des champs personnalisés.
 - Suppression automatique des fiches enrichies.
+
+
+## Implementation status (feature branch)
+
+The first Agenda-backed implementation is now present on `feature/pre-playstore-hardening`:
+
+- Workspace-scoped SQLite persistence for list definitions, saved list templates, and source-occurrence links.
+- Stable source-to-record mapping and partial synchronization: only source-mapped fields are refreshed; user-entered fields are retained.
+- Agenda provider with contact context, cancelled/past/future criteria, optional date bounds, and missing-source detection.
+- On-demand default `Historique agenda` list, with one shared `ListItem` record template and one list instance per contact.
+- Contact-detail entry point and history screen for configured columns, editable custom fields, report/comments/URL, and document attachment.
+- Display editor: add/remove columns, reorder them, mark supported fields as required, edit the record template, and save/apply reusable list templates.
+- Complete backup format version 4 includes list definitions, saved templates, and source links; version 3 validation remains supported.
+
+Not yet implemented:
+- Dropdown fields consuming list definitions as dynamic option catalogues. Existing static dropdown options remain unchanged.
+- A general-purpose visual criteria builder and source selector for providers beyond Agenda.
+- Restore/import of the new list data; the existing backup system still does not implement restore.
+- Android emulator/device validation of the new flows.
