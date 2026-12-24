@@ -4174,21 +4174,40 @@ static Task TestClientStarterTemplateAddressAndDeleteAsync() => WithDynamicServi
            !starterTemplate.Template.IsReusable &&
            record.Record.TemplateId == starterTemplate.Template.Id,
         "La structure de départ doit être privée au contact et référencée par son record.");
-    var addressBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Coordonnées");
-    var addressField = addressBlock.Fields.Single(field => field.FieldType == FieldType.Address);
-    Assert(addressField.Label == "Adresse" && addressField.FieldType == FieldType.Address &&
-           starterTemplate.Blocks.Count == 2 &&
+
+    var informationBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Informations");
+    var contactBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Coordonnées");
+    var addressBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Adresse");
+    Assert(informationBlock.Fields.Select(field => field.Label).SequenceEqual(["Nom", "Prénom", "Société"]) &&
+           contactBlock.Fields.Select(field => field.Label).SequenceEqual(["Téléphone", "E-mail"]) &&
+           addressBlock.Fields.Single(field => field.FieldType == FieldType.Address).Label == "Adresse" &&
+           starterTemplate.StandaloneFields.Single(field => field.Label == "Commentaire").FieldType == FieldType.Comment,
+        "Le template de départ doit proposer les informations, les coordonnées, l’adresse et un commentaire autonome.");
+
+    var contactPage = starterTemplate.Pages.Single(page => page.DisplayOrder == 0);
+    var historyPage = starterTemplate.Pages.Single(page => page.DisplayOrder == 1);
+    Assert(contactPage.Title == "Contact" &&
+           contactPage.Items.Any(item => item.Type == "List" && item.ObjectKey == "agenda-widget") &&
+           historyPage.Title == "Historique agenda" &&
+           historyPage.Items.Count == 1 &&
+           historyPage.Items[0].Type == "List" && historyPage.Items[0].ObjectKey == "agenda" &&
            !starterTemplate.Blocks.SelectMany(block => block.Fields)
+               .Concat(starterTemplate.StandaloneFields)
                .Any(field => field.FieldType is FieldType.Meetings or FieldType.AgendaHistory),
-        "La fiche de départ doit contenir les coordonnées et les notes, sans champ Agenda : l’historique est un objet Liste ajouté séparément.");
+        "Agenda doit être une Liste sur la page Contact et Historique agenda une Liste sur la page 2, jamais des champs.");
+
     var catalogAfterStarter = await service.GetTemplatesAsync();
     Assert(catalogAfterStarter.Count == 1 && catalogAfterStarter[0].Template.IsSystem,
         "Seul le modèle système doit apparaître avant publication explicite d’un modèle privé.");
 
-    var savedTemplate = await service.SaveClientTemplateAsync(starterTemplate.Template.Id, "Adresse réutilisable");
+    var savedTemplate = await service.SaveClientTemplateAsync(starterTemplate.Template.Id, "Contact standard réutilisable");
     Assert(savedTemplate.Template.IsReusable && savedTemplate.Template.OwnerEntityId is null &&
-           (await service.GetTemplatesAsync()).Single(item => item.Template.Id == savedTemplate.Template.Id).Template.Id == savedTemplate.Template.Id,
-        "Seule l’action explicite Sauvegarder comme modèle doit publier une copie indépendante.");
+           savedTemplate.Blocks.Count == 3 &&
+           savedTemplate.Pages.Count == 2 &&
+           savedTemplate.Pages[0].Items.Any(item => item.Type == "List" && item.ObjectKey == "agenda-widget") &&
+           savedTemplate.Pages[1].Items.Any(item => item.Type == "List" && item.ObjectKey == "agenda") &&
+           (await service.GetTemplatesAsync()).Any(item => item.Template.Id == savedTemplate.Template.Id),
+        "La publication d’un modèle doit conserver les deux listes Agenda et Historique agenda.");
 
     await service.DeleteBlockAsync(addressBlock.Block.Id);
     var afterDelete = await service.GetRecordForExternalEntityAsync(clientId)
@@ -4197,11 +4216,11 @@ static Task TestClientStarterTemplateAddressAndDeleteAsync() => WithDynamicServi
         ?? throw new InvalidOperationException("Le template privé a disparu après suppression de son bloc.");
     Assert(afterDelete.Record.Id == record.Record.Id &&
            afterDelete.Record.TemplateId == starterTemplate.Template.Id &&
-           afterDelete.Blocks.Count == 1 && privateTemplateAfterDelete.Blocks.Count == 1 &&
-           afterDelete.Blocks.Single().Block.Name == "Notes",
-        "La suppression du bloc Adresse doit mettre à jour le template privé sans ajouter d’objet Agenda artificiel.");
-    Assert((await service.GetTemplateAsync(savedTemplate.Template.Id))?.Blocks.Count == 2,
-        "La suppression du bloc du contact ne doit pas affecter la copie publiée.");
+           afterDelete.Blocks.Count == 2 && privateTemplateAfterDelete.Blocks.Count == 2 &&
+           privateTemplateAfterDelete.Blocks.All(block => block.Block.Name != "Adresse"),
+        "La suppression du bloc Adresse doit mettre à jour uniquement le template privé du contact.");
+    Assert((await service.GetTemplateAsync(savedTemplate.Template.Id))?.Blocks.Count == 3,
+        "La suppression d’un bloc du contact ne doit pas affecter la copie publiée.");
 });
 
 static async Task TestCompleteBackupFailureCleansTempAsync()
