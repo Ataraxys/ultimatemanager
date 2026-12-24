@@ -284,7 +284,8 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                                 ? mappedBlockId : null,
                             FieldId = item.FieldId is Guid sourceFieldId && replacementFieldIds.TryGetValue(sourceFieldId, out var mappedFieldId)
                                 ? mappedFieldId : null
-                        }).Where(item => item.BlockId is not null || item.FieldId is not null).ToArray())).ToArray();
+                        }).Where(item => item.BlockId is not null || item.FieldId is not null ||
+                            string.Equals(item.Type, "List", StringComparison.OrdinalIgnoreCase)).ToArray())).ToArray();
                 replacementTemplate.PageLayoutJson = JsonSerializer.Serialize(new DynamicFormTemplatePageLayout(replacementPages));
                 connection.Update(replacementTemplate);
 
@@ -409,12 +410,16 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                     throw new InvalidOperationException("Une page contient un élément invalide.");
                 var isBlock = string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase);
                 var isField = string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase);
+                var isList = string.Equals(item.Type, "List", StringComparison.OrdinalIgnoreCase);
                 var validBlock = item.BlockId is Guid blockId && blockIds.Contains(blockId);
                 var validField = item.FieldId is Guid fieldId && fieldIds.Contains(fieldId);
+                var validList = item.ObjectKey is "agenda-widget" or "agenda" &&
+                                item.BlockId is null && item.FieldId is null;
                 if ((isBlock && (!validBlock || item.FieldId is not null)) ||
                     (isField && (!validField || item.BlockId is not null)) ||
-                    (!isBlock && !isField))
-                    throw new InvalidOperationException("Une page référence un bloc ou un champ absent de sa définition.");
+                    (isList && !validList) ||
+                    (!isBlock && !isField && !isList))
+                    throw new InvalidOperationException("Une page référence un bloc, un champ ou une liste intégrée invalide.");
 
                 if ((isBlock && !placedBlockIds.Add(item.BlockId!.Value)) ||
                     (isField && !placedFieldIds.Add(item.FieldId!.Value)))
