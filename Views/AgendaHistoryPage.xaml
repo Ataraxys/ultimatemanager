@@ -63,8 +63,11 @@
                                 <BindableLayout.ItemTemplate>
                                     <DataTemplate x:DataType="viewModels:AgendaHistoryBlockItem">
                                         <VerticalStackLayout Spacing="6">
-                                            <Label Text="{Binding Name}" FontSize="13" FontAttributes="Bold"
-                                                   TextColor="{DynamicResource TextPrimary}" />
+                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                                <Image Source="{Binding Icon}" WidthRequest="16" HeightRequest="16" VerticalOptions="Center" />
+                                                <Label Grid.Column="1" Text="{Binding Name}" FontSize="13" FontAttributes="Bold"
+                                                       TextColor="{DynamicResource TextPrimary}" />
+                                            </Grid>
                                             <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
                                                 <BindableLayout.ItemTemplate>
                                                     <DataTemplate x:DataType="viewModels:AgendaHistoryDisplayCell">
