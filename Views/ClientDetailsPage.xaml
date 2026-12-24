@@ -75,7 +75,7 @@
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="viewModels:DynamicRecordBlockItem">
                             <Border Padding="14"
-                                    
+                                    IsVisible="{Binding IsLegacyAgendaHistoryOnly, Converter={StaticResource InverseBooleanConverter}}"
                                     Stroke="{StaticResource Gray200}"
                                     StrokeShape="RoundRectangle 16">
                                 <Border.Triggers>
