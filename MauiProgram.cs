@@ -116,6 +116,7 @@ namespace UltimateManager
             builder.Services.AddTransient<ToolsPage>();
             builder.Services.AddTransient<AppearancePage>();
             builder.Services.AddTransient<ClientDetailsPage>();
+            builder.Services.AddTransient<AgendaHistoryPage>();
             builder.Services.AddTransient<ClientEditPage>();
             builder.Services.AddTransient<ContactImportPage>();
             builder.Services.AddTransient<TemplatesPage>();
@@ -125,6 +126,7 @@ namespace UltimateManager
             builder.Services.AddTransient<AgendaViewModel>();
             builder.Services.AddTransient<MeetingEditorViewModel>();
             builder.Services.AddTransient<ClientDetailsViewModel>();
+            builder.Services.AddTransient<AgendaHistoryViewModel>();
             builder.Services.AddTransient<ClientEditViewModel>();
             builder.Services.AddTransient<TemplatesViewModel>();
             builder.Services.AddTransient<TemplateEditorViewModel>();
