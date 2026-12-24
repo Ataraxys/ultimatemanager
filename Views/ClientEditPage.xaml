@@ -535,8 +535,12 @@
             <Border VerticalOptions="End" Margin="10,0,10,10" Padding="18" MaximumHeightRequest="640" BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray900}}" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 24">
                 <ScrollView><VerticalStackLayout Spacing="12">
                     <Grid ColumnDefinitions="*,Auto"><Label Text="Ajouter à cet endroit" FontSize="19" FontFamily="OpenSansSemibold" VerticalOptions="Center" /><Button Grid.Column="1" Text=" " ImageSource="x.svg" Clicked="OnCloseAddSheetClicked" Padding="8,4" BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" /></Grid>
-                    <Button Text="Ajouter un champ autonome" ImageSource="plus.svg"
+                    <Button Text="Ajouter un champ autonome" ImageSource="file_text.svg"
                             Clicked="OnAddStandaloneFieldFromSheetClicked"
+                            HorizontalOptions="Fill"
+                            Padding="14,12" />
+                    <Button Text="Ajouter une liste" ImageSource="calendar_days.svg"
+                            Clicked="OnAddListFromSheetClicked"
                             HorizontalOptions="Fill"
                             Padding="14,12" />
                     <Button Text="Ajouter un bloc" ImageSource="layers.svg"
@@ -552,6 +556,59 @@
                             TextColor="{StaticResource Primary}" />
                     <Button Text="Fermer" Clicked="OnCloseAddSheetClicked" BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" />
                 </VerticalStackLayout></ScrollView>
+            </Border>
+        </Grid>
+        <Grid x:Name="StandaloneFieldSheet" IsVisible="False" ZIndex="21" BackgroundColor="#66000000">
+            <BoxView BackgroundColor="Transparent">
+                <BoxView.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnCloseObjectPickerSheetsClicked" />
+                </BoxView.GestureRecognizers>
+            </BoxView>
+            <Border VerticalOptions="End" Margin="10,0,10,10" Padding="18" MaximumHeightRequest="620"
+                    BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray900}}"
+                    Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 24">
+                <VerticalStackLayout Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Choisir un champ autonome" FontSize="18" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Text=" " ImageSource="x.svg" Clicked="OnCloseObjectPickerSheetsClicked"
+                                Padding="8,4" BackgroundColor="Transparent" />
+                    </Grid>
+                    <ScrollView MaximumHeightRequest="520">
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding FieldPaletteItems}" Spacing="6">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="viewModels:FieldPaletteItem">
+                                    <Button Text="{Binding Label}" ImageSource="{Binding Icon}"
+                                            Clicked="OnStandaloneFieldSelectedClicked"
+                                            HorizontalOptions="Fill" HorizontalContentAlignment="Start"
+                                            Padding="12,10" BackgroundColor="{StaticResource Secondary}"
+                                            TextColor="{StaticResource Primary}" />
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </ScrollView>
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+        <Grid x:Name="ListObjectSheet" IsVisible="False" ZIndex="22" BackgroundColor="#66000000">
+            <BoxView BackgroundColor="Transparent">
+                <BoxView.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnCloseObjectPickerSheetsClicked" />
+                </BoxView.GestureRecognizers>
+            </BoxView>
+            <Border VerticalOptions="End" Margin="10,0,10,10" Padding="18" MaximumHeightRequest="360"
+                    BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray900}}"
+                    Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 24">
+                <VerticalStackLayout Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Choisir une liste" FontSize="18" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Text=" " ImageSource="x.svg" Clicked="OnCloseObjectPickerSheetsClicked"
+                                Padding="8,4" BackgroundColor="Transparent" />
+                    </Grid>
+                    <Button Text="Agenda" ImageSource="calendar_days.svg" Clicked="OnAddAgendaWidgetClicked"
+                            HorizontalOptions="Fill" Padding="12,10" />
+                    <Button Text="Historique agenda" ImageSource="history.svg" Clicked="OnAddAgendaHistoryClicked"
+                            HorizontalOptions="Fill" Padding="12,10" />
+                </VerticalStackLayout>
             </Border>
         </Grid>
     </Grid>
