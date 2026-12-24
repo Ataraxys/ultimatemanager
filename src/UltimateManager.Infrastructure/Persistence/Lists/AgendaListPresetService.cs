@@ -16,6 +16,7 @@ public sealed class AgendaListPresetService : IListPresetService
     private readonly IDynamicFormTemplateCatalog _templateCatalog;
     private readonly IDynamicFormStructureRepository _structureRepository;
     private readonly IWorkspaceContext _workspaceContext;
+    private readonly SemaphoreSlim _creationGate = new(1, 1);
 
     public AgendaListPresetService(
         IListRepository listRepository,
@@ -38,6 +39,9 @@ public sealed class AgendaListPresetService : IListPresetService
         if (contactId == Guid.Empty)
             throw new ArgumentException("Le contact est obligatoire.", nameof(contactId));
 
+        await _creationGate.WaitAsync(cancellationToken);
+        try
+        {
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
         var existing = (await _listRepository.GetAllAsync(cancellationToken))
             .FirstOrDefault(list =>
@@ -149,6 +153,11 @@ public sealed class AgendaListPresetService : IListPresetService
             now,
             now,
             JsonSerializer.Serialize(mappings, JsonOptions)), cancellationToken);
+        }
+        finally
+        {
+            _creationGate.Release();
+        }
     }
 
     private Task<DynamicFormStructureField> AddFieldAsync(
