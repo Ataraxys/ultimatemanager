@@ -80,6 +80,11 @@ public partial class ListDisplayEditorPage : ContentPage, IQueryAttributable
         }
     }
 
+    private void OnToggleCriteriaClicked(object? sender, EventArgs e)
+    {
+        _viewModel.IsCriteriaExpanded = !_viewModel.IsCriteriaExpanded;
+    }
+
     private async void OnEditRecordTemplateClicked(object? sender, EventArgs e)
     {
         if (_viewModel.RecordTemplateId == Guid.Empty)
