@@ -267,7 +267,7 @@ public sealed class TemplateEditorViewModel(
         {
             if (item.Block is { } block)
             {
-                var preview = TemplatePreviewItem.ForBlock(block.Name, block.Icon);
+                var preview = TemplatePreviewItem.ForBlock(block.Name);
                 foreach (var field in block.Fields.OrderBy(field => field.DisplayOrder))
                     preview.Fields.Add(TemplatePreviewField.From(field));
                 PreviewItems.Add(preview);
@@ -279,7 +279,7 @@ public sealed class TemplateEditorViewModel(
             }
             else if (item.IsList)
             {
-                PreviewItems.Add(TemplatePreviewItem.ForList(item.Title, item.Icon));
+                PreviewItems.Add(TemplatePreviewItem.ForList(item.Title));
             }
         }
     }
@@ -718,18 +718,13 @@ public sealed class TemplateBlockEditorItem : ObservableObject
     {
         Model = model.Block;
         Fields = new ObservableCollection<TemplateFieldEditorItem>(model.Fields.Select(field => new TemplateFieldEditorItem(field)));
-        Fields.CollectionChanged += (_, _) =>
-        {
-            OnPropertyChanged(nameof(IsLegacyAgendaHistoryOnly));
-            OnPropertyChanged(nameof(Icon));
-        };
+        Fields.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsLegacyAgendaHistoryOnly));
     }
 
     public BlockDefinition Model { get; }
     public ObservableCollection<TemplateFieldEditorItem> Fields { get; }
     public Guid Id => Model.Id;
     public bool IsLegacyAgendaHistoryOnly => Fields.Count > 0 && Fields.All(templateField => templateField.IsLegacyAgendaHistory);
-    public string Icon => Fields.FirstOrDefault()?.Icon ?? "layers.svg";
 
     public string Name
     {
@@ -897,38 +892,31 @@ public sealed class TemplatePageEditorItem
 
 public sealed class TemplatePreviewItem
 {
-    private TemplatePreviewItem(string title, string icon)
-    {
-        Title = title;
-        Icon = icon;
-    }
+    private TemplatePreviewItem(string title) => Title = title;
     public string Title { get; }
-    public string Icon { get; }
     public bool HasTitle => !string.IsNullOrWhiteSpace(Title);
     public ObservableCollection<TemplatePreviewField> Fields { get; } = [];
 
-    public static TemplatePreviewItem ForBlock(string title, string icon) => new(title, icon);
+    public static TemplatePreviewItem ForBlock(string title) => new(title);
     public static TemplatePreviewItem ForStandaloneField(TemplateFieldEditorItem field)
     {
-        var item = new TemplatePreviewItem(string.Empty, field.Icon);
+        var item = new TemplatePreviewItem(string.Empty);
         item.Fields.Add(TemplatePreviewField.From(field));
         return item;
     }
 
-    public static TemplatePreviewItem ForList(string title, string icon) => new($"Liste : {title}", icon);
+    public static TemplatePreviewItem ForList(string title) => new($"Liste : {title}");
 }
 
 public sealed class TemplatePreviewField
 {
-    private TemplatePreviewField(string label, string icon, string exampleValue)
+    private TemplatePreviewField(string label, string exampleValue)
     {
         Label = label;
-        Icon = icon;
         ExampleValue = exampleValue;
     }
 
     public string Label { get; }
-    public string Icon { get; }
     public string ExampleValue { get; }
 
     public static TemplatePreviewField From(TemplateFieldEditorItem field)
@@ -952,7 +940,7 @@ public sealed class TemplatePreviewField
             FieldType.AgendaHistory => "Historique des rendez-vous",
             _ => "Valeur du champ"
         };
-        return new TemplatePreviewField(field.Label, field.Icon, example);
+        return new TemplatePreviewField(field.Label, example);
     }
 }
 
