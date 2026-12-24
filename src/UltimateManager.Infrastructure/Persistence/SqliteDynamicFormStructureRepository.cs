@@ -355,6 +355,32 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
             foreach (var blockId in removedBlockIds)
                 transaction.Delete(existingBlocks.First(item => item.Id == blockId));
 
+            // A block added to a template must also exist on records that were created
+            // before that block. This is especially important when a flat list-item
+            // template is upgraded to the reusable block-based Agenda record sheet.
+            var existingRecords = transaction.Table<EntityRecordRow>()
+                .Where(record => record.TemplateId == templateId && record.WorkspaceId == workspaceId)
+                .ToList();
+            foreach (var record in existingRecords)
+            {
+                foreach (var block in blocks)
+                {
+                    var hasInstance = transaction.Table<BlockInstanceRow>()
+                        .Any(instance => instance.EntityRecordId == record.Id &&
+                                         instance.BlockDefinitionId == block.Id);
+                    if (hasInstance)
+                        continue;
+                    transaction.Insert(new BlockInstanceRow
+                    {
+                        Id = Guid.NewGuid(),
+                        EntityRecordId = record.Id,
+                        BlockDefinitionId = block.Id,
+                        Name = block.Name.Trim(),
+                        DisplayOrder = block.DisplayOrder
+                    });
+                }
+            }
+
             var normalizedPages = new List<DynamicFormTemplatePage>(pages.Count);
             var assignedBlocks = new HashSet<Guid>();
             var assignedStandaloneFields = new HashSet<Guid>();
