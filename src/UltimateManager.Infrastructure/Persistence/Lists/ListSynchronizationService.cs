@@ -65,6 +65,12 @@ public sealed class ListSynchronizationService : IListSynchronizationService
             var occurrences = await provider.GetOccurrencesAsync(
                 new ListDataSourceQuery(list.CriteriaJson, contextEntityId, contextEntityType),
                 cancellationToken);
+            var allOccurrences = await provider.GetOccurrencesAsync(
+                new ListDataSourceQuery("{}", contextEntityId, contextEntityType, IgnoreCriteria: true),
+                cancellationToken);
+            var allSourceKeys = allOccurrences
+                .Select(occurrence => provider.Key + "|" + occurrence.SourceOccurrenceId)
+                .ToHashSet(StringComparer.Ordinal);
             var existingLinks = await _listRepository.GetSourceLinksAsync(list.Id, cancellationToken);
             var existingByOccurrence = existingLinks.ToDictionary(
                 link => link.DataSourceKey + "|" + link.SourceOccurrenceId,
@@ -145,6 +151,7 @@ public sealed class ListSynchronizationService : IListSynchronizationService
                 await _listRepository.SaveSourceLinkAsync(oldLink with
                 {
                     IsInCriteria = false,
+                    SourceMissing = !allSourceKeys.Contains(oldLink.DataSourceKey + "|" + oldLink.SourceOccurrenceId),
                     LastSynchronizedAt = DateTime.UtcNow
                 }, cancellationToken);
                 markedOutOfCriteria++;
