@@ -48,11 +48,15 @@ public sealed class SqliteContactDraftRepository : IContactDraftRepository
                 var validField = item.FieldId is Guid fieldId && fieldIds.Contains(fieldId);
                 var isBlockItem = string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase);
                 var isFieldItem = string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase);
+                var isListItem = string.Equals(item.Type, "List", StringComparison.OrdinalIgnoreCase);
+                var validList = item.ObjectKey is "agenda-widget" or "agenda" &&
+                                item.BlockId is null && item.FieldId is null;
 
                 if ((isBlockItem && (!validBlock || item.FieldId is not null)) ||
                     (isFieldItem && (!validField || item.BlockId is not null)) ||
-                    (!isBlockItem && !isFieldItem))
-                    throw new InvalidOperationException("Une page référence un bloc ou un champ absent de la fiche.");
+                    (isListItem && !validList) ||
+                    (!isBlockItem && !isFieldItem && !isListItem))
+                    throw new InvalidOperationException("Une page référence un bloc, un champ ou une liste intégrée invalide.");
 
                 if ((isBlockItem && !placedBlockIds.Add(item.BlockId!.Value)) ||
                     (isFieldItem && !placedFieldIds.Add(item.FieldId!.Value)))
@@ -220,7 +224,8 @@ public sealed class SqliteContactDraftRepository : IContactDraftRepository
                             ? mappedFieldId : (Guid?)null;
                         return item with { BlockId = blockId, FieldId = fieldId };
                     })
-                    .Where(item => item.BlockId is not null || item.FieldId is not null)
+                    .Where(item => item.BlockId is not null || item.FieldId is not null ||
+                        string.Equals(item.Type, "List", StringComparison.OrdinalIgnoreCase))
                     .ToArray())).ToArray();
             templateRow.PageLayoutJson = JsonSerializer.Serialize(new DynamicFormTemplatePageLayout(clonedPages));
             connection.Update(templateRow);
