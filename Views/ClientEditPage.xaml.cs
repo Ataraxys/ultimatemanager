@@ -801,16 +801,30 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         _insertTargetBlock = null;
     }
 
-    private async void OnAddStandaloneFieldFromSheetClicked(object? sender, EventArgs e)
+    private void OnAddStandaloneFieldFromSheetClicked(object? sender, EventArgs e)
     {
-        var choices = _viewModel.FieldPaletteItems.Select(item => item.Label).ToArray();
-        var selectedType = await DisplayActionSheetAsync(
-            "Type du champ autonome",
-            "Annuler",
-            null,
-            choices);
-        var paletteItem = _viewModel.FieldPaletteItems.FirstOrDefault(item => item.Label == selectedType);
-        if (paletteItem is null) return;
+        AddElementSheet.IsVisible = false;
+        StandaloneFieldSheet.IsVisible = true;
+    }
+
+    private void OnAddListFromSheetClicked(object? sender, EventArgs e)
+    {
+        AddElementSheet.IsVisible = false;
+        ListObjectSheet.IsVisible = true;
+    }
+
+    private void OnCloseObjectPickerSheetsClicked(object? sender, EventArgs e)
+    {
+        StandaloneFieldSheet.IsVisible = false;
+        ListObjectSheet.IsVisible = false;
+        AddElementSheet.IsVisible = false;
+        _insertTargetBlock = null;
+    }
+
+    private async void OnStandaloneFieldSelectedClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: FieldPaletteItem paletteItem })
+            return;
 
         var label = await DisplayPromptAsync(
             "Nouveau champ autonome",
@@ -818,7 +832,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             "Ajouter",
             "Annuler",
             initialValue: paletteItem.Label);
-        if (string.IsNullOrWhiteSpace(label)) return;
+        if (string.IsNullOrWhiteSpace(label))
+            return;
 
         try
         {
@@ -837,11 +852,41 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             }
 
             await _viewModel.AddStandaloneFieldAfterAsync(
-                paletteItem.Type,
-                label.Trim(),
-                anchorType,
-                anchorId);
-            OnCloseAddSheetClicked(this, EventArgs.Empty);
+                paletteItem.Type, label.Trim(), anchorType, anchorId);
+            OnCloseObjectPickerSheetsClicked(this, EventArgs.Empty);
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Ajout impossible", exception.Message, "OK");
+        }
+    }
+
+    private async void OnAddAgendaWidgetClicked(object? sender, EventArgs e) =>
+        await AddListObjectFromSheetAsync("agenda-widget");
+
+    private async void OnAddAgendaHistoryClicked(object? sender, EventArgs e) =>
+        await AddListObjectFromSheetAsync("agenda");
+
+    private async Task AddListObjectFromSheetAsync(string objectKey)
+    {
+        try
+        {
+            string? anchorType = null;
+            Guid? anchorId = null;
+            if (_insertTargetBlock is { IsStandaloneGroup: false } targetBlock)
+            {
+                anchorType = "Block";
+                anchorId = targetBlock.BlockDefinitionId;
+            }
+            else if (_insertTargetBlock is { IsStandaloneGroup: true } standaloneItem &&
+                     standaloneItem.Fields.FirstOrDefault() is { } standaloneField)
+            {
+                anchorType = "Field";
+                anchorId = standaloneField.Id;
+            }
+
+            await _viewModel.AddListObjectAfterAsync(objectKey, anchorType, anchorId);
+            OnCloseObjectPickerSheetsClicked(this, EventArgs.Empty);
         }
         catch (Exception exception)
         {
