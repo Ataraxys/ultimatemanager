@@ -65,11 +65,15 @@ public sealed class SqliteContactTemplateRepository : IContactTemplateRepository
                 var validField = item.FieldId is Guid fieldId && allFieldIds.Contains(fieldId);
                 var isBlockItem = string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase);
                 var isFieldItem = string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase);
+                var isListItem = string.Equals(item.Type, "List", StringComparison.OrdinalIgnoreCase);
+                var validList = item.ObjectKey is "agenda-widget" or "agenda" &&
+                                item.BlockId is null && item.FieldId is null;
 
                 if ((isBlockItem && (!validBlock || item.FieldId is not null)) ||
                     (isFieldItem && (!validField || item.BlockId is not null)) ||
-                    (!isBlockItem && !isFieldItem))
-                    throw new InvalidOperationException("Une page référence un bloc ou un champ absent du modèle.");
+                    (isListItem && !validList) ||
+                    (!isBlockItem && !isFieldItem && !isListItem))
+                    throw new InvalidOperationException("Une page référence un bloc, un champ ou une liste intégrée invalide.");
 
                 if ((isBlockItem && !placedBlockIds.Add(item.BlockId!.Value)) ||
                     (isFieldItem && !placedFieldIds.Add(item.FieldId!.Value)))
@@ -174,7 +178,8 @@ public sealed class SqliteContactTemplateRepository : IContactTemplateRepository
                             ? blockId : null,
                         FieldId = item.FieldId is Guid sourceFieldId && fieldIds.TryGetValue(sourceFieldId, out var fieldId)
                             ? fieldId : null
-                    }).Where(item => item.BlockId is not null || item.FieldId is not null).ToArray())).ToArray();
+                    }).Where(item => item.BlockId is not null || item.FieldId is not null ||
+                        string.Equals(item.Type, "List", StringComparison.OrdinalIgnoreCase)).ToArray())).ToArray();
             templateRow.PageLayoutJson = JsonSerializer.Serialize(new DynamicFormTemplatePageLayout(pages));
             connection.Update(templateRow);
         }, cancellationToken);
