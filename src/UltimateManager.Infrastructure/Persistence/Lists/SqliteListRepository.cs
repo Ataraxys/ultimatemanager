@@ -85,6 +85,31 @@ public sealed class SqliteListRepository : IListRepository
         return Map(row);
     }
 
+    public async Task<ListDefinition> SaveAsync(
+        ListDefinition definition,
+        bool saveAsTemplate,
+        string? templateName = null,
+        CancellationToken cancellationToken = default)
+    {
+        var saved = await SaveAsync(definition, cancellationToken);
+        if (!saveAsTemplate)
+            return saved;
+
+        var template = await SaveTemplateAsync(new ListTemplate(
+            saved.SavedTemplateId ?? Guid.Empty,
+            saved.WorkspaceId,
+            string.IsNullOrWhiteSpace(templateName) ? saved.Name : templateName.Trim(),
+            saved.Description,
+            saved.DataSourceKey,
+            saved.CriteriaJson,
+            saved.RecordTemplateId,
+            saved.DisplayDefinitionJson,
+            DateTime.UtcNow,
+            DateTime.UtcNow), cancellationToken);
+
+        return await SaveAsync(saved with { SavedTemplateId = template.Id }, cancellationToken);
+    }
+
     public async Task DeleteAsync(Guid listId, CancellationToken cancellationToken = default)
     {
         var workspaceId = await GetWorkspaceIdAsync(cancellationToken);
