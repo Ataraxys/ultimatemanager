@@ -93,14 +93,15 @@ public sealed class SqliteListRepository : IListRepository
         ListDefinition definition,
         bool saveAsTemplate,
         string? templateName = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool createNewTemplate = false)
     {
         var saved = await SaveAsync(definition, cancellationToken);
         if (!saveAsTemplate)
             return saved;
 
         var template = await SaveTemplateAsync(new ListTemplate(
-            saved.SavedTemplateId ?? Guid.Empty,
+            createNewTemplate ? Guid.NewGuid() : saved.SavedTemplateId ?? Guid.Empty,
             saved.WorkspaceId,
             string.IsNullOrWhiteSpace(templateName) ? saved.Name : templateName.Trim(),
             saved.Description,
