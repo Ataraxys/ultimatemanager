@@ -413,15 +413,20 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         var pageTitle = await DisplayActionSheetAsync("Déplacer vers quelle page ?", "Annuler", null, pageChoices.Select(page => page.Title).ToArray());
         var targetPage = pageChoices.FirstOrDefault(page => page.Title == pageTitle);
         if (targetPage is null) return;
-        var itemType = item.IsBlock ? "Block" : "Field";
-        var itemId = item.IsBlock ? item.Block!.Id : item.Field!.Id;
-        var targetItems = targetPage.Items.OrderBy(entry => entry.DisplayOrder).Where(entry =>
-            !(string.Equals(entry.Type, itemType, StringComparison.OrdinalIgnoreCase) &&
-              (itemType == "Block" ? entry.BlockId == itemId : entry.FieldId == itemId))).ToList();
+        var movingReference = item.ToPageItem(0);
+        bool IsSameItem(UltimateManager.Application.Abstractions.DynamicFormTemplatePageItem entry) =>
+            string.Equals(entry.Type, movingReference.Type, StringComparison.OrdinalIgnoreCase) &&
+            (item.IsBlock ? entry.BlockId == movingReference.BlockId :
+             item.IsStandaloneField ? entry.FieldId == movingReference.FieldId :
+             string.Equals(entry.ObjectKey, movingReference.ObjectKey, StringComparison.OrdinalIgnoreCase));
+        var targetItems = targetPage.Items.OrderBy(entry => entry.DisplayOrder).Where(entry => !IsSameItem(entry)).ToList();
         string Describe(UltimateManager.Application.Abstractions.DynamicFormTemplatePageItem entry)
         {
-            if (entry.Type == "Block") return _viewModel.Blocks.FirstOrDefault(block => block.Id == entry.BlockId)?.Name ?? "Bloc";
-            return _viewModel.StandaloneFields.FirstOrDefault(field => field.Id == entry.FieldId)?.Label ?? "Champ";
+            if (string.Equals(entry.Type, "Block", StringComparison.OrdinalIgnoreCase))
+                return _viewModel.Blocks.FirstOrDefault(block => block.Id == entry.BlockId)?.Name ?? "Bloc";
+            if (string.Equals(entry.Type, "Field", StringComparison.OrdinalIgnoreCase))
+                return _viewModel.StandaloneFields.FirstOrDefault(field => field.Id == entry.FieldId)?.Label ?? "Champ";
+            return string.Equals(entry.ObjectKey, "agenda", StringComparison.OrdinalIgnoreCase) ? "Agenda" : "Liste";
         }
         var labels = targetItems.Select(Describe).ToList();
         var choices = labels.Select((label, index) => $"Avant : {label} ({index + 1})").Append("À la fin de la page").ToArray();
