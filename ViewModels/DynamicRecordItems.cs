@@ -80,7 +80,7 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
     }
 
     public bool IsLegacyAgendaHistoryOnly =>
-        !IsStandaloneGroup && Fields.Count > 0 && Fields.All(item => item.IsAgendaHistory);
+        !IsStandaloneGroup && Fields.Count > 0 && Fields.All(item => item.IsMeetings || item.IsAgendaHistory);
 }
 
 public sealed record DropdownListOption(string Value, string Label);
