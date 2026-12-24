@@ -107,6 +107,11 @@ public sealed class TemplateEditorViewModel(
                 await _formService.UpdateFieldAsync(targetField, cancellationToken);
                 insertedItems.Add(new DynamicFormTemplatePageItem("Field", null, targetField.Id, insertedItems.Count));
             }
+            else if (string.Equals(item.Type, "List", StringComparison.OrdinalIgnoreCase) &&
+                     !string.IsNullOrWhiteSpace(item.ObjectKey))
+            {
+                insertedItems.Add(new DynamicFormTemplatePageItem("List", null, null, insertedItems.Count, null, item.ObjectKey));
+            }
         }
 
         var latest = await _formService.GetTemplateAsync(TemplateId, cancellationToken)
@@ -160,6 +165,10 @@ public sealed class TemplateEditorViewModel(
                 field.OptionsJson = sourceStandalone.Model.OptionsJson;
                 await _formService.UpdateFieldAsync(field, cancellationToken);
                 savedItems.Add(new DynamicFormTemplatePageItem("Field", null, field.Id, savedItems.Count));
+            }
+            else if (item.IsList)
+            {
+                savedItems.Add(new DynamicFormTemplatePageItem("List", null, null, savedItems.Count, null, item.ListKey));
             }
         }
 
