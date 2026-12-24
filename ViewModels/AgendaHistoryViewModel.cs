@@ -1,0 +1,221 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using UltimateManager.Application.Abstractions;
+using UltimateManager.Domain.Enums;
+using UltimateManager.Domain.ValueObjects;
+using UltimateManager.Services;
+
+namespace UltimateManager.ViewModels;
+
+public partial class AgendaHistoryViewModel : ObservableObject
+{
+    private readonly IListPresetService _presetService;
+    private readonly IListSynchronizationService _synchronizationService;
+    private readonly IListRepository _listRepository;
+    private readonly IDynamicFormRecordRepository _recordRepository;
+    private readonly IDynamicFormTemplateCatalog _templateCatalog;
+    private readonly DynamicFieldValueSerializer _serializer;
+
+    public AgendaHistoryViewModel(
+        IListPresetService presetService,
+        IListSynchronizationService synchronizationService,
+        IListRepository listRepository,
+        IDynamicFormRecordRepository recordRepository,
+        IDynamicFormTemplateCatalog templateCatalog,
+        DynamicFieldValueSerializer serializer)
+    {
+        _presetService = presetService ?? throw new ArgumentNullException(nameof(presetService));
+        _synchronizationService = synchronizationService ?? throw new ArgumentNullException(nameof(synchronizationService));
+        _listRepository = listRepository ?? throw new ArgumentNullException(nameof(listRepository));
+        _recordRepository = recordRepository ?? throw new ArgumentNullException(nameof(recordRepository));
+        _templateCatalog = templateCatalog ?? throw new ArgumentNullException(nameof(templateCatalog));
+        _serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
+    }
+
+    public ObservableCollection<AgendaHistoryRecordItem> Records { get; } = [];
+
+    [ObservableProperty]
+    private bool isLoading;
+
+    [ObservableProperty]
+    private string errorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string title = "Historique agenda";
+
+    private Guid _contactId;
+    private Guid _listId;
+
+    public async Task LoadAsync(Guid contactId, CancellationToken cancellationToken = default)
+    {
+        if (contactId == Guid.Empty)
+            throw new ArgumentException("Le contact est obligatoire.", nameof(contactId));
+
+        _contactId = contactId;
+        try
+        {
+            IsLoading = true;
+            ErrorMessage = string.Empty;
+            var list = await _presetService.GetOrCreateAgendaHistoryAsync(cancellationToken);
+            _listId = list.Id;
+            await _synchronizationService.SynchronizeAsync(list.Id, contactId, "Client", cancellationToken);
+
+            var template = await _templateCatalog.GetByIdAsync(list.RecordTemplateId, cancellationToken)
+                ?? throw new InvalidOperationException("Le modèle de fiche de l’historique est introuvable.");
+            var fields = (template.Blocks.SelectMany(block => block.Fields)
+                    .Concat(template.StandaloneFields ?? []))
+                .ToDictionary(field => field.Id);
+            var reportField = FindField(fields.Values, "Compte rendu");
+            var commentsField = FindField(fields.Values, "Commentaires");
+            var urlField = FindField(fields.Values, "URL");
+            var documentField = FindField(fields.Values, "Documents");
+
+            var links = await _listRepository.GetSourceLinksAsync(list.Id, cancellationToken);
+            var records = new List<AgendaHistoryRecordItem>();
+            foreach (var link in links.Where(link => link.IsInCriteria && !link.SourceMissing))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var record = await _recordRepository.GetRecordAsync(link.EntityRecordId, cancellationToken);
+                if (record is null || record.TemplateId != list.RecordTemplateId)
+                    continue;
+
+                var values = record.Blocks.SelectMany(block => block.Values)
+                    .Concat((record.StandaloneFields ?? []).Where(field => field.Value is not null)
+                        .Select(field => field.Value!))
+                    .ToDictionary(value => value.FieldDefinitionId, value => value.ValueJson);
+
+                string Read(string label)
+                {
+                    var field = FindField(fields.Values, label);
+                    return field is not null && values.TryGetValue(field.Id, out var json)
+                        ? _serializer.DeserializeTextValue(json)
+                        : string.Empty;
+                }
+
+                var date = Read("Date rendez-vous");
+                var time = Read("Heure");
+                var document = documentField is not null && values.TryGetValue(documentField.Id, out var documentJson)
+                    ? _serializer.Deserialize<DocumentValue>(documentJson)
+                    : null;
+
+                records.Add(new AgendaHistoryRecordItem
+                {
+                    RecordId = record.Id,
+                    DateText = date,
+                    TimeText = time,
+                    Client = Read("Client"),
+                    Subject = Read("Objet"),
+                    Status = Read("Statut"),
+                    Location = Read("Lieu"),
+                    Report = reportField is not null && values.TryGetValue(reportField.Id, out var report) ? _serializer.DeserializeTextValue(report) : string.Empty,
+                    Comments = commentsField is not null && values.TryGetValue(commentsField.Id, out var comments) ? _serializer.DeserializeTextValue(comments) : string.Empty,
+                    Url = urlField is not null && values.TryGetValue(urlField.Id, out var url) ? _serializer.DeserializeTextValue(url) : string.Empty,
+                    DocumentFileName = document?.FileName ?? string.Empty,
+                    DocumentPath = document?.FilePath ?? string.Empty,
+                    ReportFieldId = reportField?.Id ?? Guid.Empty,
+                    CommentsFieldId = commentsField?.Id ?? Guid.Empty,
+                    UrlFieldId = urlField?.Id ?? Guid.Empty,
+                    DocumentFieldId = documentField?.Id ?? Guid.Empty
+                });
+            }
+
+            var sorted = records.OrderByDescending(item => ParseDate(item.DateText)).ThenByDescending(item => item.TimeText).ToArray();
+            Records.Clear();
+            foreach (var item in sorted)
+                Records.Add(item);
+        }
+        catch (Exception exception)
+        {
+            ErrorMessage = exception.Message;
+            throw;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    public async Task SaveDetailsAsync(AgendaHistoryRecordItem item, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        var values = new Dictionary<Guid, string>();
+        if (item.ReportFieldId != Guid.Empty)
+            values[item.ReportFieldId] = _serializer.Serialize(FieldType.LongText, item.Report);
+        if (item.CommentsFieldId != Guid.Empty)
+            values[item.CommentsFieldId] = _serializer.Serialize(FieldType.LongText, item.Comments);
+        if (item.UrlFieldId != Guid.Empty)
+            values[item.UrlFieldId] = _serializer.Serialize(FieldType.Url, item.Url);
+
+        if (values.Count > 0)
+            await _recordRepository.SaveFieldValuesAsync(item.RecordId, values, cancellationToken);
+    }
+
+    public async Task AttachDocumentAsync(
+        AgendaHistoryRecordItem item,
+        string sourcePath,
+        string fileName,
+        string? contentType,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (item.DocumentFieldId == Guid.Empty)
+            throw new InvalidOperationException("Le champ Documents est absent du modèle de fiche.");
+        if (!File.Exists(sourcePath))
+            throw new FileNotFoundException("Le document sélectionné est introuvable.", sourcePath);
+
+        var documentsDirectory = Path.Combine(FileSystem.AppDataDirectory, "documents");
+        Directory.CreateDirectory(documentsDirectory);
+        var destination = DocumentStoragePath.CreateDestinationPath(documentsDirectory, fileName);
+        await using (var source = File.OpenRead(sourcePath))
+            await DocumentStoragePath.CopyToFileAsync(source, destination, cancellationToken);
+
+        var document = new DocumentValue
+        {
+            FileName = fileName,
+            FilePath = destination,
+            ContentType = contentType
+        };
+        var json = _serializer.Serialize(FieldType.Document, document);
+        await _recordRepository.SaveFieldValuesAsync(
+            item.RecordId,
+            new Dictionary<Guid, string> { [item.DocumentFieldId] = json },
+            cancellationToken);
+
+        item.DocumentFileName = fileName;
+        item.DocumentPath = destination;
+    }
+
+    private static DynamicFormTemplateField? FindField(
+        IEnumerable<DynamicFormTemplateField> fields,
+        string label) =>
+        fields.FirstOrDefault(field => string.Equals(field.Label, label, StringComparison.OrdinalIgnoreCase));
+
+    private static DateTime ParseDate(string? value) =>
+        DateTime.TryParse(value, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeLocal, out var date) ? date : DateTime.MinValue;
+}
+
+public partial class AgendaHistoryRecordItem : ObservableObject
+{
+    public Guid RecordId { get; init; }
+    public string DateText { get; init; } = string.Empty;
+    public string TimeText { get; init; } = string.Empty;
+    public string Client { get; init; } = string.Empty;
+    public string Subject { get; init; } = string.Empty;
+    public string Status { get; init; } = string.Empty;
+    public string Location { get; init; } = string.Empty;
+    public Guid ReportFieldId { get; init; }
+    public Guid CommentsFieldId { get; init; }
+    public Guid UrlFieldId { get; init; }
+    public Guid DocumentFieldId { get; init; }
+
+    [ObservableProperty] private string report = string.Empty;
+    [ObservableProperty] private string comments = string.Empty;
+    [ObservableProperty] private string url = string.Empty;
+    [ObservableProperty] private string documentFileName = string.Empty;
+    [ObservableProperty] private string documentPath = string.Empty;
+
+    public bool HasDocument => !string.IsNullOrWhiteSpace(DocumentPath) && File.Exists(DocumentPath);
+    public bool HasUrl => Uri.TryCreate(Url, UriKind.Absolute, out var uri) &&
+                          (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
+}
