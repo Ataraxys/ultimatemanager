@@ -897,7 +897,7 @@ public sealed class ClientDynamicRecordViewModel(
         StandaloneFields.Add(new DynamicRecordFieldItem(definition, null, _serializer)
         {
             MeetingsContactId = _externalEntityId,
-            IsEditing = _isDraft
+            IsEditing = _isDraft && fieldType is not (FieldType.Meetings or FieldType.AgendaHistory)
         });
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(DisplayBlocks));
@@ -954,7 +954,7 @@ public sealed class ClientDynamicRecordViewModel(
             var draftField = new DynamicRecordFieldItem(definition, null, _serializer)
             {
                 MeetingsContactId = _externalEntityId,
-                IsEditing = true
+                IsEditing = fieldType is not (FieldType.Meetings or FieldType.AgendaHistory)
             };
             block.Fields.Add(draftField);
             return;
