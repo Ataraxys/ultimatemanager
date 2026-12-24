@@ -12,6 +12,7 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
     private const string AllTagsOption = "Tous les tags";
     private readonly IClientService _clientService = clientService;
     private IReadOnlyList<Client> _sourceClients = [];
+    private readonly Dictionary<Guid, IReadOnlyList<string>> _tagsByClientId = [];
 
     public ObservableCollection<Client> Clients { get; } = [];
     public ObservableCollection<TagFilterOption> TagOptions { get; } = [new TagFilterOption(AllTagsOption)];
@@ -129,6 +130,7 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
             ErrorMessage = null;
             await _clientService.DeleteAsync(client.Id);
             _sourceClients = _sourceClients.Where(item => item.Id != client.Id).ToList();
+            _tagsByClientId.Remove(client.Id);
             RefreshTagOptions();
             ApplyDirectoryView();
         }
@@ -149,6 +151,7 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
             ErrorMessage = null;
             IsLoading = true;
             _sourceClients = await _clientService.GetAllAsync();
+            RebuildTagCache();
             RefreshTagOptions();
             ApplyDirectoryView();
         }
@@ -172,6 +175,13 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
         // et les tags, sans requête SQLite à chaque caractère.
         ApplyDirectoryView();
         return Task.CompletedTask;
+    }
+
+    private void RebuildTagCache()
+    {
+        _tagsByClientId.Clear();
+        foreach (var client in _sourceClients)
+            _tagsByClientId[client.Id] = ParseTags(client.TagsJson);
     }
 
     private void RefreshTagOptions()
@@ -235,14 +245,19 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
             option.IsSelected = string.Equals(option.Name, SelectedTag, StringComparison.CurrentCultureIgnoreCase);
     }
 
-    private static IReadOnlyList<string> GetTags(Client client)
+    private IReadOnlyList<string> GetTags(Client client) =>
+        _tagsByClientId.TryGetValue(client.Id, out var tags)
+            ? tags
+            : ParseTags(client.TagsJson);
+
+    private static IReadOnlyList<string> ParseTags(string? tagsJson)
     {
         try
         {
-            return (JsonSerializer.Deserialize<List<string>>(client.TagsJson) ?? [])
+            return (JsonSerializer.Deserialize<List<string>>(tagsJson ?? "[]") ?? [])
                 .Where(tag => !string.IsNullOrWhiteSpace(tag))
                 .Select(tag => tag.Trim())
-                .ToList();
+                .ToArray();
         }
         catch (JsonException)
         {
