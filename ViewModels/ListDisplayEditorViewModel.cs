@@ -55,7 +55,7 @@ public partial class ListDisplayEditorViewModel : ObservableObject
             IsLoading = true;
             _contactId = contactId;
             StatusMessage = string.Empty;
-            _list = await _presetService.GetOrCreateAgendaHistoryAsync(contactId, cancellationToken);
+            _list = (await _presetService.GetOrCreateAgendaHistoryAsync(contactId, cancellationToken)).Definition;
             LoadCriteria(_list.CriteriaJson);
             AvailableTemplates.Clear();
             foreach (var template in (await _listRepository.GetTemplatesAsync(cancellationToken))
