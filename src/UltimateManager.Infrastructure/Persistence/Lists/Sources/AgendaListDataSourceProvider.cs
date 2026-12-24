@@ -34,7 +34,9 @@ public sealed class AgendaListDataSourceProvider : IListDataSourceProvider
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var criteria = DeserializeCriteria(query.CriteriaJson);
+        var criteria = query.IgnoreCriteria
+            ? new AgendaListCriteria(IncludeCancelled: true)
+            : DeserializeCriteria(query.CriteriaJson);
 
         if (criteria.OnlyPast && criteria.OnlyFuture)
             throw new InvalidOperationException("Les critères Agenda ne peuvent pas demander uniquement les rendez-vous passés et futurs simultanément.");
