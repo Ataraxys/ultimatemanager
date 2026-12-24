@@ -1257,7 +1257,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void OnBlockDragStarting(object? sender, DragStartingEventArgs e)
     {
         if (!_viewModel.IsStructureEditing ||
-            sender is not BindableObject { BindingContext: DynamicRecordBlockItem block })
+            GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem block)
         {
             e.Cancel = true;
             return;
