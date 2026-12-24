@@ -265,7 +265,7 @@ public partial class ClientDetailsViewModel(
 
         await _dynamicRecordViewModel.AddFieldAsync(block, fieldType, label, cancellationToken);
         var added = block.Fields.LastOrDefault();
-        if (added is not null)
+        if (added is not null && !added.IsMeetings && !added.IsAgendaHistory)
         {
             added.IsEditing = true;
             added.IsBlockEditing = true;
