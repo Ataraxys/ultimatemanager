@@ -8,6 +8,7 @@ using UltimateManager.Domain.Enums;
 using UltimateManager.Domain.ValueObjects;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
+using UltimateManager.Application.Abstractions;
 using UltimateManager.Services;
 
 namespace UltimateManager.ViewModels;
@@ -68,6 +69,8 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
     public ObservableCollection<DynamicRecordFieldItem> Fields { get; } = new(fields);
 }
 
+public sealed record DropdownListOption(string Value, string Label);
+
 public sealed class DynamicRecordFieldItem : ObservableObject
 {
     private readonly DynamicFieldValueSerializer _serializer;
@@ -99,7 +102,14 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         Definition = definition;
         _serializer = serializer;
         label = definition.Label;
-        Options = new ObservableCollection<string>(DeserializeOptions(definition.OptionsJson));
+        var listConfiguration = DeserializeListDropdownOptions(definition.OptionsJson);
+        IsListBackedDropdown = listConfiguration is not null;
+        ListDropdownConfiguration = listConfiguration;
+        Options = new ObservableCollection<string>(listConfiguration is null
+            ? DeserializeOptions(definition.OptionsJson)
+            : []);
+        DropdownItems = new ObservableCollection<DropdownListOption>(
+            Options.Select(option => new DropdownListOption(option, option)));
         optionsText = string.Join("; ", Options);
         LoadValue(savedValue?.ValueJson);
     }
@@ -150,6 +160,9 @@ public sealed class DynamicRecordFieldItem : ObservableObject
 
     public FieldType FieldType => Definition.FieldType;
     public ObservableCollection<string> Options { get; }
+    public ObservableCollection<DropdownListOption> DropdownItems { get; } = [];
+    public bool IsListBackedDropdown { get; private set; }
+    public ListDropdownOptions? ListDropdownConfiguration { get; private set; }
     private string optionsText = string.Empty;
     public string OptionsText { get => optionsText; set => SetProperty(ref optionsText, value); }
 
@@ -158,7 +171,28 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         Options.Clear();
         foreach (var option in options) Options.Add(option);
         Definition.OptionsJson = JsonSerializer.Serialize(options);
+        IsListBackedDropdown = false;
+        ListDropdownConfiguration = null;
+        DropdownItems.Clear();
+        foreach (var option in options)
+            DropdownItems.Add(new DropdownListOption(option, option));
         OptionsText = string.Join("; ", options);
+        OnPropertyChanged(nameof(IsListBackedDropdown));
+    }
+
+    public void SetListDropdownOptions(IReadOnlyList<DropdownListOption> options)
+    {
+        if (!IsListBackedDropdown)
+            return;
+        DropdownItems.Clear();
+        foreach (var option in options)
+            DropdownItems.Add(option);
+        Options.Clear();
+        foreach (var option in options)
+            Options.Add(option.Label);
+        OnPropertyChanged(nameof(SelectedDropdownItem));
+        OnPropertyChanged(nameof(HasDisplayValue));
+        NotifyDisplayValueChanged();
     }
     public bool IsLongText => FieldType is FieldType.LongText or FieldType.Comment;
     public bool IsLongTextEditing => IsLongText && IsEditing;
@@ -206,6 +240,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         FieldType.Address => BuildAddressDisplayValue(),
         FieldType.GeoPoint => BuildGeoPointDisplayValue(),
         FieldType.Document => System.IO.Path.GetFileName(DocumentPath),
+        FieldType.Dropdown => DropdownItems.FirstOrDefault(option => option.Value == Value)?.Label ?? Value,
         FieldType.Meetings => HasMeetings ? $"{Meetings.Count} rendez-vous" : string.Empty,
         FieldType.Checkbox => hasSavedValue ? BooleanValue ? "Oui" : "Non" : string.Empty,
         FieldType.Date => hasSavedValue ? DateValue.ToString("d", CultureInfo.CurrentCulture) : string.Empty,
@@ -224,6 +259,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
             {
                 hasSavedValue = !string.IsNullOrWhiteSpace(value);
                 OnPropertyChanged(nameof(DropdownValue));
+                OnPropertyChanged(nameof(SelectedDropdownItem));
                 OnPropertyChanged(nameof(HasEmailValue));
                 OnPropertyChanged(nameof(HasUrlValue));
                 NotifyDisplayValueChanged();
@@ -237,9 +273,17 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         set
         {
             if (IsDropdown)
-            {
                 Value = value ?? string.Empty;
-            }
+        }
+    }
+
+    public DropdownListOption? SelectedDropdownItem
+    {
+        get => IsDropdown ? DropdownItems.FirstOrDefault(option => option.Value == Value) : null;
+        set
+        {
+            if (IsDropdown)
+                Value = value?.Value ?? string.Empty;
         }
     }
 
@@ -615,6 +659,21 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         latitude = parsedLatitude ?? 0d;
         longitude = parsedLongitude ?? 0d;
         return isValid && parsedLatitude.HasValue && parsedLongitude.HasValue;
+    }
+
+    private static ListDropdownOptions? DeserializeListDropdownOptions(string optionsJson)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(optionsJson);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                ? JsonSerializer.Deserialize<ListDropdownOptions>(optionsJson, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private static IReadOnlyList<string> DeserializeOptions(string optionsJson)
