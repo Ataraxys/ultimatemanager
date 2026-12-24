@@ -17,10 +17,14 @@ public sealed class AgendaListDataSourceProvider : IListDataSourceProvider
     };
 
     private readonly IMeetingRepository _meetingRepository;
+    private readonly IContactRepository _contactRepository;
 
-    public AgendaListDataSourceProvider(IMeetingRepository meetingRepository)
+    public AgendaListDataSourceProvider(
+        IMeetingRepository meetingRepository,
+        IContactRepository contactRepository)
     {
         _meetingRepository = meetingRepository ?? throw new ArgumentNullException(nameof(meetingRepository));
+        _contactRepository = contactRepository ?? throw new ArgumentNullException(nameof(contactRepository));
     }
 
     public string Key => "agenda";
@@ -44,6 +48,8 @@ public sealed class AgendaListDataSourceProvider : IListDataSourceProvider
             ? await _meetingRepository.GetForContactAsync(id, cancellationToken)
             : await _meetingRepository.GetAllAsync(cancellationToken);
 
+        var contacts = await _contactRepository.GetAllAsync(cancellationToken);
+        var contactsById = contacts.ToDictionary(contact => contact.Id);
         var now = DateTime.Now;
         return meetings
             .Where(meeting => criteria.IncludeCancelled || meeting.Status != MeetingStatus.Cancelled)
@@ -57,9 +63,15 @@ public sealed class AgendaListDataSourceProvider : IListDataSourceProvider
                 new Dictionary<string, string?>(StringComparer.Ordinal)
                 {
                     ["agenda.contactId"] = meeting.ContactId?.ToString("D"),
+                    ["agenda.client"] = meeting.ContactId is Guid meetingContactId &&
+                                        contactsById.TryGetValue(meetingContactId, out var contact)
+                        ? string.Join(" ", new[] { contact.FirstName, contact.LastName }.Where(part => !string.IsNullOrWhiteSpace(part))).Trim()
+                        : null,
                     ["agenda.date"] = meeting.StartAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                     ["agenda.startAt"] = meeting.StartAt.ToString("O", CultureInfo.InvariantCulture),
+                    ["agenda.startTime"] = meeting.StartAt.ToString("HH:mm", CultureInfo.InvariantCulture),
                     ["agenda.endAt"] = meeting.EndAt.ToString("O", CultureInfo.InvariantCulture),
+                    ["agenda.endTime"] = meeting.EndAt.ToString("HH:mm", CultureInfo.InvariantCulture),
                     ["agenda.title"] = meeting.Title,
                     ["agenda.status"] = meeting.Status.ToString(),
                     ["agenda.location"] = meeting.Location,
