@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Domain.Enums;
-using UltimateManager.Infrastructure.Persistence.Lists.Sources;
 
 namespace UltimateManager.ViewModels;
 
