@@ -192,15 +192,15 @@
                                 BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" />
                     </Grid>
                     <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
-                        <Button Text="Bloc" Clicked="OnAddBlockFromSheetClicked" />
-                        <Button Grid.Column="1" Text="Champ" Clicked="OnAddFieldFromSheetClicked" />
-                        <Button Grid.Column="2" Text="Liste" Clicked="OnAddListFromSheetClicked" />
+                        <Button Text="Bloc" ImageSource="layers.svg" Clicked="OnAddBlockFromSheetClicked" />
+                        <Button Grid.Column="1" Text="Champ" ImageSource="file_text.svg" Clicked="OnAddFieldFromSheetClicked" />
+                        <Button Grid.Column="2" Text="Liste" ImageSource="calendar_days.svg" Clicked="OnAddListFromSheetClicked" />
                     </Grid>
                     <Label Text="Réutiliser un modèle" FontSize="12" FontFamily="OpenSansSemibold"
                            TextColor="{StaticResource Gray500}" />
-                    <Button Text="Ajouter une page enregistrée" Clicked="OnAddPageFromTemplateClicked"
+                    <Button Text="Ajouter une page enregistrée" ImageSource="layers.svg" Clicked="OnAddPageFromTemplateClicked"
                             BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}" />
-                    <Button Text="Ajouter un bloc enregistré" Clicked="OnAddBlockFromTemplateSheetClicked"
+                    <Button Text="Ajouter un bloc enregistré" ImageSource="file_text.svg" Clicked="OnAddBlockFromTemplateSheetClicked"
                             BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}" />
                     <Button Text="Fermer" Clicked="OnCloseAddSheetClicked" BackgroundColor="Transparent"
                             TextColor="{StaticResource Gray500}" />
