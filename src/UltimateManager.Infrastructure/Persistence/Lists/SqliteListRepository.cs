@@ -286,6 +286,8 @@ public sealed class SqliteListRepository : IListRepository
         var template = await _templateCatalog.GetByIdAsync(templateId, cancellationToken);
         if (template is null || template.WorkspaceId != workspaceId)
             throw new InvalidOperationException("Le modèle de fiche n’existe pas dans cet espace de travail.");
+        if (!string.Equals(template.EntityType, "ListItem", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Le modèle de fiche doit être de type ListItem.");
     }
 
     private static void ValidateDocuments(string criteriaJson, string displayJson, string fieldMappingsJson)
