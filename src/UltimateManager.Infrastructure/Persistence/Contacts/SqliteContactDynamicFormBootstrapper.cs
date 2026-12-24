@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Domain.Enums;
@@ -100,11 +102,18 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
                     fields.Add(field);
                 }
 
-                field.BlockDefinitionId = blockId;
-                field.Label = label;
-                field.DisplayOrder = order;
-                field.OptionsJson = string.IsNullOrWhiteSpace(field.OptionsJson) ? "[]" : field.OptionsJson;
-                connection.Update(field);
+                var normalizedOptions = string.IsNullOrWhiteSpace(field.OptionsJson) ? "[]" : field.OptionsJson;
+                if (field.BlockDefinitionId != blockId ||
+                    !string.Equals(field.Label, label, StringComparison.Ordinal) ||
+                    field.DisplayOrder != order ||
+                    !string.Equals(field.OptionsJson, normalizedOptions, StringComparison.Ordinal))
+                {
+                    field.BlockDefinitionId = blockId;
+                    field.Label = label;
+                    field.DisplayOrder = order;
+                    field.OptionsJson = normalizedOptions;
+                    connection.Update(field);
+                }
                 return field;
             }
 
@@ -129,7 +138,7 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
             }
 
             var contactPage = new DynamicFormTemplatePage(
-                Guid.NewGuid(),
+                StablePageId(systemTemplate.Id, "contact"),
                 "Contact",
                 0,
                 [
@@ -140,16 +149,20 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
                     new DynamicFormTemplatePageItem("List", null, null, 4, null, "agenda-widget")
                 ]);
             var historyPage = new DynamicFormTemplatePage(
-                Guid.NewGuid(),
+                StablePageId(systemTemplate.Id, "agenda-history"),
                 "Historique agenda",
                 1,
                 [
                     new DynamicFormTemplatePageItem("List", null, null, 0, null, "agenda")
                 ]);
-            systemTemplate.PageLayoutJson = JsonSerializer.Serialize(
+            var pageLayoutJson = JsonSerializer.Serialize(
                 new DynamicFormTemplatePageLayout([contactPage, historyPage]));
-            systemTemplate.UpdatedAt = now;
-            connection.Update(systemTemplate);
+            if (!string.Equals(systemTemplate.PageLayoutJson, pageLayoutJson, StringComparison.Ordinal))
+            {
+                systemTemplate.PageLayoutJson = pageLayoutJson;
+                systemTemplate.UpdatedAt = now;
+                connection.Update(systemTemplate);
+            }
         }, cancellationToken);
     }
 
@@ -157,6 +170,12 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
     public async Task EnsureMeetingsObjectAsync(Guid templateId, CancellationToken cancellationToken = default)
     {
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+    }
+
+    private static Guid StablePageId(Guid templateId, string key)
+    {
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"{templateId:N}:{key}"));
+        return new Guid(hash.AsSpan(0, 16));
     }
 
     private static BlockDefinitionRow CreateBlock(Guid templateId, string name, int order) => new()
