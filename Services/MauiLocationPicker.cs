@@ -17,21 +17,13 @@ public sealed class GoogleMapProvider : IMapProvider
     {
         var page = new LocationPickerPage(initialLocation, _placeSearchProvider, cancellationToken);
         await Shell.Current.Navigation.PushModalAsync(page);
-        LocationResult? result;
         try
         {
-            result = await page.Result;
+            return await page.Result;
         }
         catch (OperationCanceledException)
         {
-            result = null;
+            return null;
         }
-
-        if (Shell.Current.Navigation.ModalStack.Contains(page))
-        {
-            await Shell.Current.Navigation.PopModalAsync();
-        }
-
-        return result;
     }
 }
