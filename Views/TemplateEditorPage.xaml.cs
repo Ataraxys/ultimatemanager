@@ -22,7 +22,6 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         ["Case à cocher"] = FieldType.Checkbox,
         ["Commentaire"] = FieldType.Comment,
         ["Document"] = FieldType.Document,
-        ["Agenda / rendez-vous"] = FieldType.Meetings
     };
 
     public TemplateEditorPage(TemplateEditorViewModel viewModel)
