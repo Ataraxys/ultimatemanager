@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:viewModels="clr-namespace:UltimateManager.ViewModels"
+             x:Class="UltimateManager.Views.ListDisplayEditorPage"
+             x:DataType="viewModels:ListDisplayEditorViewModel"
+             Title="Affichage de la liste">
+    <Grid Padding="16" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
+        <VerticalStackLayout Spacing="4">
+            <Label Text="Colonnes de l’historique" FontSize="23" FontAttributes="Bold" />
+            <Label Text="Choisissez les champs visibles et ceux qui doivent obligatoirement être renseignés."
+                   FontSize="12" TextColor="{DynamicResource TextSecondary}" />
+        </VerticalStackLayout>
+
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Button Text="Modifier les champs de la fiche" Clicked="OnEditRecordTemplateClicked"
+                    Padding="12,6" Style="{StaticResource QuietButton}" />
+            <ActivityIndicator Grid.Column="1" IsRunning="{Binding IsLoading}"
+                               IsVisible="{Binding IsLoading}" Color="{DynamicResource Accent}" />
+        </Grid>
+
+        <CollectionView Grid.Row="2" ItemsSource="{Binding Fields}" SelectionMode="None">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="viewModels:ListDisplayFieldItem">
+                    <Border Padding="10" Margin="0,0,0,7"
+                            Stroke="{DynamicResource Border}"
+                            BackgroundColor="{DynamicResource Surface}"
+                            StrokeShape="RoundRectangle 10">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                            <CheckBox IsChecked="{Binding IsVisible, Mode=TwoWay}" VerticalOptions="Center" />
+                            <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                                <Label Text="{Binding Label}" FontAttributes="Bold" />
+                                <Label Text="{Binding FieldTypeLabel}" FontSize="10"
+                                       TextColor="{DynamicResource TextSecondary}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="2" Spacing="0" VerticalOptions="Center">
+                                <Label Text="Obligatoire" FontSize="10" HorizontalTextAlignment="Center" />
+                                <CheckBox IsChecked="{Binding IsRequired, Mode=TwoWay}"
+                                          IsEnabled="{Binding IsVisible}" HorizontalOptions="Center" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <VerticalStackLayout Grid.Row="3" Spacing="8">
+            <HorizontalStackLayout Spacing="8">
+                <CheckBox IsChecked="{Binding SaveAsTemplate, Mode=TwoWay}" />
+                <Label Text="Enregistrer aussi cette configuration comme modèle réutilisable"
+                       FontSize="12" VerticalOptions="Center" />
+            </HorizontalStackLayout>
+            <Label Text="{Binding StatusMessage}" FontSize="12" TextColor="{DynamicResource Accent}" />
+            <Button Text="Enregistrer l’affichage" Clicked="OnSaveClicked"
+                    IsEnabled="{Binding IsSaving, Converter={StaticResource InverseBooleanConverter}}" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>
