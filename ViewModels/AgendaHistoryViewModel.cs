@@ -97,6 +97,8 @@ public partial class AgendaHistoryViewModel : ObservableObject
                 var document = documentField is not null && values.TryGetValue(documentField.Id, out var documentJson)
                     ? _serializer.Deserialize<DocumentValue>(documentJson)
                     : null;
+                var sourceFieldIds = JsonSerializer.Deserialize<List<ListFieldSourceMapping>>(list.FieldMappingsJson, JsonOptions)?
+                    .Select(mapping => mapping.FieldDefinitionId).ToHashSet() ?? [];
                 var displayCells = display.Columns.OrderBy(column => column.DisplayOrder)
                     .Select(column =>
                     {
@@ -104,13 +106,19 @@ public partial class AgendaHistoryViewModel : ObservableObject
                         var displayValue = values.TryGetValue(column.FieldDefinitionId, out var json)
                             ? _serializer.DeserializeTextValue(json)
                             : string.Empty;
+                        var fieldType = field?.FieldType ?? FieldType.ShortText;
+                        var isSourceBacked = sourceFieldIds.Contains(column.FieldDefinitionId);
                         return new AgendaHistoryDisplayCell
                         {
+                            FieldDefinitionId = column.FieldDefinitionId,
                             Label = field?.Label ?? column.Label,
-                            Value = string.IsNullOrWhiteSpace(displayValue)
-                                ? (column.Required ? "À renseigner" : "—")
-                                : displayValue,
-                            IsMissingRequiredValue = column.Required && string.IsNullOrWhiteSpace(displayValue)
+                            Value = displayValue,
+                            FieldType = fieldType,
+                            IsSourceBacked = isSourceBacked,
+                            IsRequired = column.Required,
+                            IsEditable = !isSourceBacked && field is not null &&
+                                fieldType is FieldType.ShortText or FieldType.LongText or FieldType.Number or
+                                    FieldType.Email or FieldType.Url or FieldType.Comment
                         };
                     }).ToArray();
 
@@ -156,11 +164,18 @@ public partial class AgendaHistoryViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(item);
         var values = new Dictionary<Guid, string>();
-        if (item.ReportFieldId != Guid.Empty)
+        foreach (var cell in item.DisplayCells.Where(cell => cell.IsEditable))
+        {
+            if (cell.IsRequired && string.IsNullOrWhiteSpace(cell.Value))
+                throw new InvalidOperationException($"Le champ « {cell.Label} » est obligatoire pour l’affichage de la liste.");
+            values[cell.FieldDefinitionId] = _serializer.Serialize(cell.FieldType, cell.Value);
+        }
+
+        if (item.ReportFieldId != Guid.Empty && !values.ContainsKey(item.ReportFieldId))
             values[item.ReportFieldId] = _serializer.Serialize(FieldType.LongText, item.Report);
-        if (item.CommentsFieldId != Guid.Empty)
+        if (item.CommentsFieldId != Guid.Empty && !values.ContainsKey(item.CommentsFieldId))
             values[item.CommentsFieldId] = _serializer.Serialize(FieldType.LongText, item.Comments);
-        if (item.UrlFieldId != Guid.Empty)
+        if (item.UrlFieldId != Guid.Empty && !values.ContainsKey(item.UrlFieldId))
             values[item.UrlFieldId] = _serializer.Serialize(FieldType.Url, item.Url);
 
         if (values.Count > 0)
@@ -209,11 +224,17 @@ public partial class AgendaHistoryViewModel : ObservableObject
             System.Globalization.DateTimeStyles.AssumeLocal, out var date) ? date : DateTime.MinValue;
 }
 
-public sealed class AgendaHistoryDisplayCell
+public partial class AgendaHistoryDisplayCell : ObservableObject
 {
+    public Guid FieldDefinitionId { get; init; }
     public string Label { get; init; } = string.Empty;
-    public string Value { get; init; } = string.Empty;
-    public bool IsMissingRequiredValue { get; init; }
+    public FieldType FieldType { get; init; }
+    public bool IsSourceBacked { get; init; }
+    public bool IsRequired { get; init; }
+    public bool IsEditable { get; init; }
+    public bool IsLongText => FieldType is FieldType.LongText or FieldType.Comment;
+
+    [ObservableProperty] private string value = string.Empty;
 }
 
 public partial class AgendaHistoryRecordItem : ObservableObject
