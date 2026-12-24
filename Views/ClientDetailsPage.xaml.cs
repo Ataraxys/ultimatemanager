@@ -357,6 +357,14 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         await Shell.Current.GoToAsync($"{nameof(AgendaHistoryPage)}?contactId={_clientId}");
     }
 
+    private async void OnConfigureAgendaListClicked(object? sender, EventArgs e)
+    {
+        if (_clientId == Guid.Empty)
+            return;
+
+        await Shell.Current.GoToAsync($"{nameof(ListDisplayEditorPage)}?contactId={_clientId}");
+    }
+
     private async void OnMeetingClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: UltimateManager.Models.Meeting meeting })
