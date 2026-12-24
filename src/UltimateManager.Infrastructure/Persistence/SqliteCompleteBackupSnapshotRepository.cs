@@ -4,6 +4,7 @@ using UltimateManager.Domain.Entities;
 using UltimateManager.Infrastructure.Persistence.Contacts;
 using UltimateManager.Infrastructure.Persistence.DynamicForms.Rows;
 using UltimateManager.Infrastructure.Persistence.Meetings;
+using UltimateManager.Infrastructure.Persistence.Lists.Rows;
 using UltimateManager.Infrastructure.Persistence.Models;
 using UltimateManager.Infrastructure.Persistence.Migrations;
 using UltimateManager.Infrastructure.Persistence.WhatsApp;
@@ -71,6 +72,16 @@ public sealed class SqliteCompleteBackupSnapshotRepository : ICompleteBackupSnap
             var meetingRows = await connection.Table<MeetingRow>()
                 .Where(item => item.WorkspaceId == workspaceId).OrderBy(item => item.StartAt).ToListAsync();
             var meetings = meetingRows.Select(MapMeeting).ToList();
+            var listDefinitions = await connection.Table<ListDefinitionRow>()
+                .Where(item => item.WorkspaceId == workspaceId).ToListAsync();
+            var listTemplates = await connection.Table<ListTemplateRow>()
+                .Where(item => item.WorkspaceId == workspaceId).ToListAsync();
+            var listDefinitionIds = listDefinitions.Select(item => item.Id).ToHashSet();
+            var listRecordSourceLinks = (await connection.Table<ListRecordSourceLinkRow>()
+                .Where(item => item.WorkspaceId == workspaceId).ToListAsync())
+                .Where(item => listDefinitionIds.Contains(item.ListDefinitionId) && recordIds.Contains(item.EntityRecordId))
+                .ToList();
+
             var whatsAppGroups = await connection.Table<WhatsAppGroupRow>()
                 .Where(item => item.WorkspaceId == workspaceId).ToListAsync();
             var whatsAppGroupIds = whatsAppGroups.Select(item => item.Id).ToHashSet();
@@ -123,7 +134,12 @@ public sealed class SqliteCompleteBackupSnapshotRepository : ICompleteBackupSnap
                 JsonSerializer.Serialize(blockTemplateFields, SerializerOptions),
                 fields.ToDictionary(field => field.Id, field => field.FieldType),
                 JsonSerializer.Serialize(whatsAppGroups, SerializerOptions),
-                JsonSerializer.Serialize(contactWhatsAppGroups, SerializerOptions));
+                JsonSerializer.Serialize(contactWhatsAppGroups, SerializerOptions))
+            {
+                ListDefinitionsJson = JsonSerializer.Serialize(listDefinitions, SerializerOptions),
+                ListTemplatesJson = JsonSerializer.Serialize(listTemplates, SerializerOptions),
+                ListRecordSourceLinksJson = JsonSerializer.Serialize(listRecordSourceLinks, SerializerOptions)
+            };
         }, cancellationToken);
     }
 
