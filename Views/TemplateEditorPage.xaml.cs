@@ -97,7 +97,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         if (sender is not Button { BindingContext: TemplateFieldEditorItem field }) return;
 
         var actions = field.IsDropdown
-            ? new[] { "Renommer", "Changer le type", "Modifier les options", "Utiliser une liste enregistrée", "Supprimer" }
+            ? new[] { "Renommer", "Changer le type", "Modifier les options", "Utiliser un modèle de liste", "Supprimer" }
             : new[] { "Renommer", "Changer le type", "Supprimer" };
         var action = await DisplayActionSheetAsync($"Modifier « {field.Label} »", "Annuler", null, actions);
         switch (action)
@@ -119,7 +119,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
                     catch (Exception exception) { await DisplayAlertAsync("Options invalides", exception.Message, "OK"); }
                 }
                 break;
-            case "Utiliser une liste enregistrée":
+            case "Utiliser un modèle de liste":
                 await ChooseListForDropdownAsync(field);
                 break;
             case "Supprimer":
@@ -153,7 +153,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
     {
         if (sender is not Button { BindingContext: TemplateFieldEditorItem field }) return;
         var actions = field.IsDropdown
-            ? new[] { "Renommer", "Changer le type", "Modifier les options", "Utiliser une liste enregistrée" }
+            ? new[] { "Renommer", "Changer le type", "Modifier les options", "Utiliser un modèle de liste" }
             : new[] { "Renommer", "Changer le type" };
         var action = await DisplayActionSheetAsync($"Modifier « {field.Label} »", "Annuler", null, actions);
         if (action == "Renommer")
@@ -174,7 +174,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
                 catch (Exception exception) { await DisplayAlertAsync("Options invalides", exception.Message, "OK"); }
             }
         }
-        else if (action == "Utiliser une liste enregistrée")
+        else if (action == "Utiliser un modèle de liste")
         {
             await ChooseListForDropdownAsync(field);
         }
