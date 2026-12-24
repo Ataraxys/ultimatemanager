@@ -30,4 +30,9 @@ public sealed record CompleteBackupSnapshot(
     string BlockTemplateFieldsJson,
     IReadOnlyDictionary<Guid, int> FieldTypes,
     string WhatsAppGroupsJson,
-    string ContactWhatsAppGroupsJson);
+    string ContactWhatsAppGroupsJson)
+{
+    public string ListDefinitionsJson { get; init; } = "[]";
+    public string ListTemplatesJson { get; init; } = "[]";
+    public string ListRecordSourceLinksJson { get; init; } = "[]";
+}
