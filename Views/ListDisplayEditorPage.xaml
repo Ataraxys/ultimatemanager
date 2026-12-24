@@ -36,7 +36,7 @@
                             Stroke="{DynamicResource Border}"
                             BackgroundColor="{DynamicResource Surface}"
                             StrokeShape="RoundRectangle 10">
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
                             <CheckBox IsChecked="{Binding IsVisible, Mode=TwoWay}" VerticalOptions="Center" />
                             <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
                                 <Label Text="{Binding Label}" FontAttributes="Bold" />
@@ -47,6 +47,12 @@
                                 <Label Text="Obligatoire" FontSize="10" HorizontalTextAlignment="Center" />
                                 <CheckBox IsChecked="{Binding IsRequired, Mode=TwoWay}"
                                           IsEnabled="{Binding IsRequiredEnabled}" HorizontalOptions="Center" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="3" Spacing="2" VerticalOptions="Center">
+                                <Button Text="↑" Clicked="OnMoveColumnUpClicked" Padding="4,0"
+                                        WidthRequest="30" HeightRequest="28" Style="{StaticResource QuietButton}" />
+                                <Button Text="↓" Clicked="OnMoveColumnDownClicked" Padding="4,0"
+                                        WidthRequest="30" HeightRequest="28" Style="{StaticResource QuietButton}" />
                             </VerticalStackLayout>
                         </Grid>
                     </Border>
