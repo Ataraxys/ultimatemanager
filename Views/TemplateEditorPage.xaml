@@ -25,7 +25,8 @@
                                 </BindableLayout.EmptyView>
                                 <BindableLayout.ItemTemplate>
                                     <DataTemplate x:DataType="viewModels:TemplateFieldEditorItem">
-                                        <Border Padding="10,8" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 12">
+                                        <Border Padding="10,8" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 12"
+                                                IsVisible="{Binding IsLegacyAgendaHistory, Converter={StaticResource InverseBooleanConverter}}">
                                             
                                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                                                 <VerticalStackLayout Spacing="2" VerticalOptions="Center">
