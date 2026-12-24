@@ -867,6 +867,7 @@ public partial class ClientEditViewModel(
             Items = items.Select((item, index) => item with { DisplayOrder = index }).ToArray()
         };
         await SavePageLayoutAsync(pages, page.Id, cancellationToken);
+        await _dynamicRecordViewModel.RefreshMeetingsAsync(cancellationToken);
     }
 
     public async Task AddPageAsync(string title, CancellationToken cancellationToken = default)
