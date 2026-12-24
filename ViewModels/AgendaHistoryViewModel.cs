@@ -148,7 +148,7 @@ public partial class AgendaHistoryViewModel : ObservableObject
 
     public async Task AttachDocumentAsync(
         AgendaHistoryRecordItem item,
-        string sourcePath,
+        Stream source,
         string fileName,
         string? contentType,
         CancellationToken cancellationToken = default)
@@ -156,14 +156,11 @@ public partial class AgendaHistoryViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(item);
         if (item.DocumentFieldId == Guid.Empty)
             throw new InvalidOperationException("Le champ Documents est absent du modèle de fiche.");
-        if (!File.Exists(sourcePath))
-            throw new FileNotFoundException("Le document sélectionné est introuvable.", sourcePath);
-
+        ArgumentNullException.ThrowIfNull(source);
         var documentsDirectory = Path.Combine(FileSystem.AppDataDirectory, "documents");
         Directory.CreateDirectory(documentsDirectory);
         var destination = DocumentStoragePath.CreateDestinationPath(documentsDirectory, fileName);
-        await using (var source = File.OpenRead(sourcePath))
-            await DocumentStoragePath.CopyToFileAsync(source, destination, cancellationToken: cancellationToken);
+        await DocumentStoragePath.CopyToFileAsync(source, destination, cancellationToken: cancellationToken);
 
         var document = new DocumentValue
         {
