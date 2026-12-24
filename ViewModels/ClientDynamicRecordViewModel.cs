@@ -322,7 +322,13 @@ public sealed class ClientDynamicRecordViewModel(
             }
 
             if (_listSynchronizationService is not null && !string.IsNullOrWhiteSpace(list.DataSourceKey))
-                await _listSynchronizationService.SynchronizeAsync(list.Id, _externalEntityId, "Client", cancellationToken);
+            {
+                var syncResult = await _listSynchronizationService.SynchronizeAsync(
+                    list.Id, _externalEntityId, "Client", cancellationToken);
+                if (syncResult.CreatedRecords > 0 || syncResult.UpdatedRecords > 0 ||
+                    syncResult.MarkedOutOfCriteria > 0)
+                    await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+            }
 
             var links = await _listRepository.GetSourceLinksAsync(list.Id, cancellationToken);
             var options = new List<DropdownListOption>();
@@ -389,7 +395,7 @@ public sealed class ClientDynamicRecordViewModel(
             return existing;
 
         var now = DateTime.UtcNow;
-        return await _listRepository.SaveAsync(new ListDefinition(
+        var created = await _listRepository.SaveAsync(new ListDefinition(
             Guid.NewGuid(),
             template.WorkspaceId,
             template.Name,
@@ -403,6 +409,8 @@ public sealed class ClientDynamicRecordViewModel(
             now,
             now,
             template.FieldMappingsJson), cancellationToken);
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+        return created;
     }
 
     private static bool HasContactContext(string criteriaJson, Guid contactId)
