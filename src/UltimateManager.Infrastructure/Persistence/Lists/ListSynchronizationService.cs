@@ -62,6 +62,7 @@ public sealed class ListSynchronizationService : IListSynchronizationService
             if (mappings.Select(mapping => mapping.FieldDefinitionId).Distinct().Count() != mappings.Count)
                 throw new InvalidOperationException("Un champ de fiche ne peut être alimenté que par une seule clé source.");
 
+            var providerKey = provider.Key.Trim().ToLowerInvariant();
             var occurrences = await provider.GetOccurrencesAsync(
                 new ListDataSourceQuery(list.CriteriaJson, contextEntityId, contextEntityType),
                 cancellationToken);
@@ -69,11 +70,11 @@ public sealed class ListSynchronizationService : IListSynchronizationService
                 new ListDataSourceQuery("{}", contextEntityId, contextEntityType, IgnoreCriteria: true),
                 cancellationToken);
             var allSourceKeys = allOccurrences
-                .Select(occurrence => provider.Key + "|" + occurrence.SourceOccurrenceId)
+                .Select(occurrence => providerKey + "|" + occurrence.SourceOccurrenceId)
                 .ToHashSet(StringComparer.Ordinal);
             var existingLinks = await _listRepository.GetSourceLinksAsync(list.Id, cancellationToken);
             var existingByOccurrence = existingLinks.ToDictionary(
-                link => link.DataSourceKey + "|" + link.SourceOccurrenceId,
+                link => link.DataSourceKey.Trim().ToLowerInvariant() + "|" + link.SourceOccurrenceId,
                 StringComparer.Ordinal);
             var currentOccurrenceKeys = new HashSet<string>(StringComparer.Ordinal);
 
@@ -85,7 +86,7 @@ public sealed class ListSynchronizationService : IListSynchronizationService
                 if (string.IsNullOrWhiteSpace(occurrence.SourceOccurrenceId))
                     throw new InvalidOperationException("Le fournisseur de données a retourné une occurrence sans identifiant stable.");
 
-                var occurrenceKey = provider.Key + "|" + occurrence.SourceOccurrenceId;
+                var occurrenceKey = providerKey + "|" + occurrence.SourceOccurrenceId;
                 if (!currentOccurrenceKeys.Add(occurrenceKey))
                     throw new InvalidOperationException("Le fournisseur de données a retourné deux fois la même occurrence.");
 
@@ -133,7 +134,7 @@ public sealed class ListSynchronizationService : IListSynchronizationService
                         Guid.Empty,
                         list.WorkspaceId,
                         list.Id,
-                        provider.Key,
+                        providerKey,
                         occurrence.SourceOccurrenceId,
                         record.Id,
                         true,
@@ -151,7 +152,7 @@ public sealed class ListSynchronizationService : IListSynchronizationService
                 await _listRepository.SaveSourceLinkAsync(oldLink with
                 {
                     IsInCriteria = false,
-                    SourceMissing = !allSourceKeys.Contains(oldLink.DataSourceKey + "|" + oldLink.SourceOccurrenceId),
+                    SourceMissing = !allSourceKeys.Contains(oldLink.DataSourceKey.Trim().ToLowerInvariant() + "|" + oldLink.SourceOccurrenceId),
                     LastSynchronizedAt = DateTime.UtcNow
                 }, cancellationToken);
                 markedOutOfCriteria++;
