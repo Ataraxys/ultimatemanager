@@ -27,6 +27,17 @@
                 <Button Grid.Column="1" Text="Appliquer" Clicked="OnApplyTemplateClicked"
                         Padding="12,6" Style="{StaticResource QuietButton}" />
             </Grid>
+            <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8" VerticalOptions="Center">
+                <Label Text="Afficher par défaut" FontSize="12" VerticalOptions="Center" />
+                <Picker Grid.Column="1"
+                        ItemsSource="{Binding VisibleOccurrenceChoices}"
+                        SelectedItem="{Binding MaxVisibleOccurrences, Mode=TwoWay}"
+                        WidthRequest="76"
+                        HeightRequest="40" />
+                <Label Grid.Column="2" Text="rendez-vous, puis développer si besoin"
+                       FontSize="11" TextColor="{DynamicResource TextSecondary}"
+                       VerticalOptions="Center" />
+            </Grid>
             <VerticalStackLayout Spacing="2">
                 <Label Text="Critères Agenda" FontAttributes="Bold" FontSize="13" />
                 <HorizontalStackLayout Spacing="6">
