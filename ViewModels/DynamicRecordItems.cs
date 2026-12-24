@@ -71,7 +71,7 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
 
 public sealed record DropdownListOption(string Value, string Label);
 
-public sealed class DynamicRecordFieldItem : ObservableObject
+public sealed partial class DynamicRecordFieldItem : ObservableObject
 {
     private readonly DynamicFieldValueSerializer _serializer;
     private string value = string.Empty;
