@@ -212,7 +212,7 @@
                                 </HorizontalStackLayout>
                                 <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="2"
                                       InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}"
-                                      IsVisible="{Binding IsListObject, Converter={StaticResource InverseBooleanConverter}}">
+                                      IsVisible="{Binding ShowBlockHeader}">
                                     <Grid.Triggers>
                                         <DataTrigger TargetType="Grid" Binding="{Binding Source={x:Reference EditPage}, Path=IsFieldDragActive}" Value="True">
                                             <Setter Property="Opacity" Value="0.32" />
