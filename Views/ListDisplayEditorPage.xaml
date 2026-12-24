@@ -4,7 +4,7 @@
              xmlns:viewModels="clr-namespace:UltimateManager.ViewModels"
              x:Class="UltimateManager.Views.ListDisplayEditorPage"
              x:DataType="viewModels:ListDisplayEditorViewModel"
-             Title="Affichage de la liste">
+             Title="Historique agenda">
     <Grid Padding="16" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
         <VerticalStackLayout Spacing="4">
             <Label Text="Colonnes de l’historique" FontSize="23" FontAttributes="Bold" />
@@ -90,18 +90,18 @@
         <VerticalStackLayout Grid.Row="3" Spacing="8">
             <HorizontalStackLayout Spacing="8">
                 <CheckBox IsChecked="{Binding SaveAsTemplate, Mode=TwoWay}" />
-                <Label Text="Enregistrer aussi cette configuration comme modèle réutilisable"
+                <Label Text="Enregistrer comme modèle réutilisable"
                        FontSize="12" VerticalOptions="Center" />
             </HorizontalStackLayout>
             <Entry Text="{Binding TemplateName, Mode=TwoWay}" Placeholder="Nom du modèle"
                    IsVisible="{Binding SaveAsTemplate}" />
             <HorizontalStackLayout Spacing="8" IsVisible="{Binding SaveAsTemplate}">
                 <CheckBox IsChecked="{Binding SaveAsNewTemplate, Mode=TwoWay}" />
-                <Label Text="Créer un nouveau modèle au lieu de mettre à jour le modèle associé"
+                <Label Text="Créer un nouveau modèle"
                        FontSize="11" VerticalOptions="Center" />
             </HorizontalStackLayout>
             <Label Text="{Binding StatusMessage}" FontSize="12" TextColor="{DynamicResource Accent}" />
-            <Button Text="Enregistrer l’affichage" Clicked="OnSaveClicked"
+            <Button Text="Enregistrer les modifications" Clicked="OnSaveClicked"
                     IsEnabled="{Binding IsSaving, Converter={StaticResource InverseBooleanConverter}}" />
         </VerticalStackLayout>
     </Grid>
