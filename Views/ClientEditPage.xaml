@@ -10,10 +10,6 @@
              Title="Client">
     <Grid>
     <ScrollView x:Name="ClientEditScrollView">
-        <ScrollView.GestureRecognizers>
-            <DropGestureRecognizer AllowDrop="True" DragOver="OnReorderSurfaceDragOver"
-                                   DragLeave="OnReorderSurfaceDragLeave" />
-        </ScrollView.GestureRecognizers>
         <VerticalStackLayout Padding="20,16,20,28" Spacing="16">
             <VerticalStackLayout.GestureRecognizers>
                 <SwipeGestureRecognizer Direction="Left,Right" Swiped="OnPageSwiped" />
@@ -27,7 +23,7 @@
             <Border Padding="12,9" StrokeThickness="0" StrokeShape="RoundRectangle 12"
                     BackgroundColor="{StaticResource Secondary}"
                     IsVisible="{Binding IsExistingStructureEditing}">
-                <Label Text="MODE STRUCTURE  ·  Déverrouillez un bloc pour ajouter ses champs. Maintenez l’icône de déplacement pour réorganiser."
+                <Label Text="MODE STRUCTURE  ·  Déverrouillez un bloc pour ajouter ses champs. Maintenez ⠿ pour déplacer."
                        FontSize="12" TextColor="{StaticResource Primary}" />
             </Border>
             <Border Padding="12,9" StrokeThickness="0" StrokeShape="RoundRectangle 12"
@@ -258,7 +254,7 @@
                                         <Border.GestureRecognizers>
                                             <DragGestureRecognizer BindingContext="{Binding .}" DragStarting="OnBlockDragStarting" DropCompleted="OnReorderDropCompleted" />
                                         </Border.GestureRecognizers>
-                                        <Image Source="move.svg" WidthRequest="20" HeightRequest="20" HorizontalOptions="Center" VerticalOptions="Center" />
+                                        <Label Text="⠿" FontSize="22" TextColor="{StaticResource Primary}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
                                     </Border>
                                     <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnBlockOptionsClicked" Padding="8,2" FontSize="20" BackgroundColor="Transparent" TextColor="{StaticResource Primary}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                 </Grid>
@@ -295,7 +291,7 @@
                                                           <Border.GestureRecognizers>
                                                               <DragGestureRecognizer BindingContext="{Binding .}" DragStarting="OnFieldDragStarting" DropCompleted="OnReorderDropCompleted" />
                                                           </Border.GestureRecognizers>
-                                                          <Image Source="move.svg" WidthRequest="18" HeightRequest="18" HorizontalOptions="Center" VerticalOptions="Center" />
+                                                          <Label Text="⠿" FontSize="20" TextColor="{StaticResource Primary}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
                                                       </Border>
                                                      
                                                      <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnFieldOptionsClicked" Padding="8,2" FontSize="20" BackgroundColor="Transparent" TextColor="{StaticResource Primary}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
