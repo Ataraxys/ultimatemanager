@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using UltimateManager.Application.Abstractions;
 
@@ -12,6 +13,7 @@ public partial class ListDisplayEditorViewModel : ObservableObject
     private readonly IListRepository _listRepository;
     private readonly IDynamicFormTemplateCatalog _templateCatalog;
     private ListDefinition? _list;
+    private Guid _contactId;
 
     public ListDisplayEditorViewModel(
         IListPresetService presetService,
@@ -24,11 +26,13 @@ public partial class ListDisplayEditorViewModel : ObservableObject
     }
 
     public ObservableCollection<ListDisplayFieldItem> Fields { get; } = [];
+    public ObservableCollection<ListTemplateChoice> AvailableTemplates { get; } = [];
 
     [ObservableProperty] private bool isLoading;
     [ObservableProperty] private bool isSaving;
     [ObservableProperty] private bool saveAsTemplate;
     [ObservableProperty] private string statusMessage = string.Empty;
+    [ObservableProperty] private ListTemplateChoice? selectedTemplate;
 
     public Guid RecordTemplateId => _list?.RecordTemplateId ?? Guid.Empty;
 
@@ -37,34 +41,17 @@ public partial class ListDisplayEditorViewModel : ObservableObject
         try
         {
             IsLoading = true;
+            _contactId = contactId;
             StatusMessage = string.Empty;
             _list = await _presetService.GetOrCreateAgendaHistoryAsync(contactId, cancellationToken);
-            var template = await _templateCatalog.GetByIdAsync(_list.RecordTemplateId, cancellationToken)
-                ?? throw new InvalidOperationException("Le modèle de fiche associé est introuvable.");
-            var display = JsonSerializer.Deserialize<ListDisplayDefinition>(_list.DisplayDefinitionJson, JsonOptions)
-                ?? new ListDisplayDefinition(1, [], null, true);
-            var selected = display.Columns.ToDictionary(column => column.FieldDefinitionId);
+            AvailableTemplates.Clear();
+            foreach (var template in (await _listRepository.GetTemplatesAsync(cancellationToken))
+                         .Where(template => string.Equals(template.DataSourceKey, "agenda", StringComparison.OrdinalIgnoreCase))
+                         .OrderBy(template => template.Name))
+                AvailableTemplates.Add(new ListTemplateChoice(template.Id, template.Name, template.Description));
 
-            Fields.Clear();
-            var allFields = template.Blocks.SelectMany(block => block.Fields)
-                .Concat(template.StandaloneFields ?? [])
-                .OrderBy(field => field.DisplayOrder)
-                .ToArray();
-            foreach (var field in allFields)
-            {
-                selected.TryGetValue(field.Id, out var column);
-                Fields.Add(new ListDisplayFieldItem
-                {
-                    FieldDefinitionId = field.Id,
-                    Label = field.Label,
-                    FieldTypeLabel = field.FieldType.ToString(),
-                    IsVisible = column is not null,
-                    IsRequired = column?.Required ?? false,
-                    DisplayOrder = column?.DisplayOrder ?? field.DisplayOrder
-                });
-            }
-
-            OnPropertyChanged(nameof(RecordTemplateId));
+            SelectedTemplate = null;
+            await LoadFieldsAsync(cancellationToken);
         }
         catch (JsonException exception)
         {
@@ -75,6 +62,34 @@ public partial class ListDisplayEditorViewModel : ObservableObject
         {
             IsLoading = false;
         }
+    }
+
+    public async Task ApplySelectedTemplateAsync(CancellationToken cancellationToken = default)
+    {
+        if (_list is null || SelectedTemplate is null)
+            return;
+
+        var template = await _listRepository.GetTemplateAsync(SelectedTemplate.Id, cancellationToken)
+            ?? throw new InvalidOperationException("Le modèle sélectionné n’existe plus.");
+        if (!string.Equals(template.DataSourceKey, "agenda", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Ce modèle n’est pas compatible avec la source Agenda.");
+
+        var criteria = JsonNode.Parse(string.IsNullOrWhiteSpace(template.CriteriaJson) ? "{}" : template.CriteriaJson)
+            as JsonObject ?? new JsonObject();
+        criteria["contactId"] = _contactId.ToString("D");
+
+        _list = _list with
+        {
+            DataSourceKey = template.DataSourceKey,
+            CriteriaJson = criteria.ToJsonString(JsonOptions),
+            RecordTemplateId = template.RecordTemplateId,
+            DisplayDefinitionJson = template.DisplayDefinitionJson,
+            FieldMappingsJson = template.FieldMappingsJson,
+            SavedTemplateId = template.Id
+        };
+        SaveAsTemplate = false;
+        await LoadFieldsAsync(cancellationToken);
+        StatusMessage = $"Modèle « {template.Name} » appliqué. Enregistrez pour confirmer.";
     }
 
     public async Task SaveAsync(CancellationToken cancellationToken = default)
@@ -109,13 +124,54 @@ public partial class ListDisplayEditorViewModel : ObservableObject
             StatusMessage = SaveAsTemplate
                 ? "Affichage enregistré et modèle réutilisable sauvegardé."
                 : "Affichage enregistré.";
+            if (SaveAsTemplate && _list.SavedTemplateId is Guid templateId)
+            {
+                var savedTemplate = await _listRepository.GetTemplateAsync(templateId, cancellationToken);
+                if (savedTemplate is not null &&
+                    !AvailableTemplates.Any(item => item.Id == templateId))
+                    AvailableTemplates.Add(new ListTemplateChoice(savedTemplate.Id, savedTemplate.Name, savedTemplate.Description));
+            }
         }
         finally
         {
             IsSaving = false;
         }
     }
+
+    private async Task LoadFieldsAsync(CancellationToken cancellationToken)
+    {
+        if (_list is null)
+            return;
+        var template = await _templateCatalog.GetByIdAsync(_list.RecordTemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("Le modèle de fiche associé est introuvable.");
+        var display = JsonSerializer.Deserialize<ListDisplayDefinition>(_list.DisplayDefinitionJson, JsonOptions)
+            ?? new ListDisplayDefinition(1, [], null, true);
+        var selected = display.Columns.ToDictionary(column => column.FieldDefinitionId);
+
+        Fields.Clear();
+        var allFields = template.Blocks.SelectMany(block => block.Fields)
+            .Concat(template.StandaloneFields ?? [])
+            .OrderBy(field => field.DisplayOrder)
+            .ToArray();
+        foreach (var field in allFields)
+        {
+            selected.TryGetValue(field.Id, out var column);
+            Fields.Add(new ListDisplayFieldItem
+            {
+                FieldDefinitionId = field.Id,
+                Label = field.Label,
+                FieldTypeLabel = field.FieldType.ToString(),
+                IsVisible = column is not null,
+                IsRequired = column?.Required ?? false,
+                DisplayOrder = column?.DisplayOrder ?? field.DisplayOrder
+            });
+        }
+
+        OnPropertyChanged(nameof(RecordTemplateId));
+    }
 }
+
+public sealed record ListTemplateChoice(Guid Id, string Name, string Description);
 
 public partial class ListDisplayFieldItem : ObservableObject
 {
