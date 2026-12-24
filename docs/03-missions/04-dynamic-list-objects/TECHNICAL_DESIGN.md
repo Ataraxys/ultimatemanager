@@ -4,6 +4,8 @@
 
 Un objet Liste est un objet métier préconfiguré, construit sur un moteur générique. Le client choisit un objet compréhensible (par exemple « Historique agenda »), et non un mécanisme technique abstrait.
 
+Le modèle Liste est un composant générique de premier niveau, réutilisable par plusieurs fonctionnalités. Il définit une collection d'objets-fiches, leur structure et leur présentation. Une liste peut être alimentée manuellement ou par une source de données.
+
 Un objet Liste est associé à :
 - une source de données ;
 - des critères qui sélectionnent les occurrences ;
@@ -14,6 +16,17 @@ Un objet Liste est associé à :
 Le moteur doit pouvoir accueillir d'autres sources que l'Agenda sans modifier le composant Liste.
 
 ## Distinction des modèles
+
+### Réutilisation par les champs Liste déroulante
+
+Le champ « Liste déroulante » ne doit pas devenir un mécanisme concurrent. Il pourra référencer un objet Liste comme catalogue d'options : chaque élément de la liste fournit une option, et la valeur sélectionnée conserve une référence stable à l'élément (plutôt qu'une simple copie du libellé). Le champ pourra aussi conserver son mode actuel à options statiques pour assurer la compatibilité des formulaires existants.
+
+Ainsi, le même moteur de définition, de stockage, de lecture et de sélection des éléments est réutilisable :
+- liste alimentée par une source : génère et affiche des fiches par occurrence ;
+- liste statique : contient des éléments définis manuellement ;
+- liste déroulante : présente les éléments d'une liste comme options sélectionnables.
+
+La vue déroulante et la vue tabulaire sont deux présentations/consommateurs du même modèle de liste, pas deux structures de données différentes.
 
 ### Modèle métier proposé au client
 
@@ -107,19 +120,19 @@ Les fournisseurs de données ne doivent pas dépendre de l'interface MAUI. Le fo
 
 ## Intégration à l'existant et précautions
 
-Le projet possède déjà un moteur de fiches dynamiques (EntityTemplate, FieldDefinition, EntityRecord, FieldValue) et un Agenda autonome (Meeting). Le nouveau mécanisme doit réutiliser ces fondations quand elles conviennent, sans détourner le type Dropdown : le champ actuellement nommé « Liste » dans la palette est une liste déroulante de valeurs, pas une Liste alimentée par une source.
+Le projet possède déjà un moteur de fiches dynamiques (EntityTemplate, FieldDefinition, EntityRecord, FieldValue) et un Agenda autonome (Meeting). Le nouveau mécanisme doit réutiliser ces fondations quand elles conviennent. Le type Dropdown actuel doit rester rétrocompatible, puis évoluer pour pouvoir référencer une définition de Liste. Il ne faut pas assimiler l'objet Liste au type Dropdown : le premier est le modèle de données générique, le second est une présentation/interaction de sélection qui peut consommer ce modèle.
 
 Avant toute migration, il faudra vérifier les modèles et usages de l'objet Liste mentionné dans l'interface existante. Ne pas remplacer ni supprimer une fonctionnalité existante sur la seule base du nom.
 
 ## Découpage d'implémentation recommandé
 
-1. Identifier précisément le type d'objet Liste déjà présent et son mécanisme de réplication de structure.
-2. Introduire les définitions de modèle métier, modèle de fiche, modèle d'affichage, critères et liaison source, avec migration SQLite et isolation Workspace.
+1. Introduire le modèle Liste générique (définition, fiche/élément, modèle de fiche, modèle d'affichage, source facultative, critères et liaisons), avec migration SQLite et isolation Workspace.
+2. Préserver les listes déroulantes statiques existantes et permettre ensuite à un Dropdown de référencer une Liste comme catalogue d'options.
 3. Définir les contrats génériques de source et implémenter Agenda comme premier fournisseur.
 4. Fournir « Historique agenda » avec le modèle de fiche et les colonnes par défaut décrits ci-dessus.
 5. Implémenter la synchronisation idempotente et les règles de conservation des données personnalisées.
 6. Ajouter l'affichage et l'ouverture de la fiche générée depuis la liste.
-7. Ajouter les tests de migration, isolation Workspace, unicité, synchronisation et conservation des champs personnalisés.
+7. Ajouter les tests de migration, isolation Workspace, unicité, synchronisation, sélection Dropdown et conservation des champs personnalisés.
 
 ## Hors périmètre de la première livraison
 
