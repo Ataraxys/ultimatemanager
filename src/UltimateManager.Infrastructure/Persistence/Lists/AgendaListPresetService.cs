@@ -59,7 +59,10 @@ public sealed class AgendaListPresetService : IListPresetService
                 }
             });
         if (existing is not null)
+        {
+            await EnsureAgendaRecordTemplateStructureAsync(existing.RecordTemplateId, cancellationToken);
             return new ListPresetResult(existing, false);
+        }
 
         var recordTemplate = (await _templateCatalog.GetAvailableAsync(cancellationToken))
             .FirstOrDefault(template =>
@@ -69,76 +72,7 @@ public sealed class AgendaListPresetService : IListPresetService
         if (recordTemplate is null)
             recordTemplate = await _templateRepository.CreateAsync("Fiche rendez-vous", "ListItem", cancellationToken);
 
-        var pageId = recordTemplate.Pages?.OrderBy(page => page.DisplayOrder).FirstOrDefault()?.Id
-            ?? throw new InvalidOperationException("Le modèle de fiche ne contient aucune page.");
-        var existingFieldLabels = recordTemplate.Blocks.SelectMany(block => block.Fields)
-            .Concat(recordTemplate.StandaloneFields ?? [])
-            .Select(field => field.Label)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        var defaultFields = new (string Label, FieldType Type)[]
-        {
-            ("Client", FieldType.ShortText),
-            ("Date rendez-vous", FieldType.Date),
-            ("Heure", FieldType.ShortText),
-            ("Objet", FieldType.ShortText),
-            ("Statut", FieldType.ShortText),
-            ("Lieu", FieldType.ShortText),
-            ("Compte rendu", FieldType.LongText),
-            ("Commentaires", FieldType.LongText),
-            ("Documents", FieldType.Document),
-            ("URL", FieldType.Url)
-        };
-
-        foreach (var defaultField in defaultFields)
-        {
-            if (existingFieldLabels.Contains(defaultField.Label))
-                continue;
-            await AddFieldAsync(recordTemplate.Id, pageId, defaultField.Label, defaultField.Type, cancellationToken);
-        }
-
-        recordTemplate = await _templateCatalog.GetByIdAsync(recordTemplate.Id, cancellationToken)
-            ?? throw new InvalidOperationException("Le modèle de fiche créé est introuvable.");
-
-        // The default appointment sheet is built with the same page/block/field
-        // structure as a client sheet. Existing field IDs are retained so saved
-        // values survive the move from standalone fields into their default blocks.
-        if (recordTemplate.Blocks.Count == 0)
-        {
-            var allFields = (recordTemplate.StandaloneFields ?? [])
-                .OrderBy(field => field.DisplayOrder)
-                .ToArray();
-            var sourceLabels = new HashSet<string>(
-                ["Client", "Date rendez-vous", "Heure", "Heure début", "Heure fin", "Objet", "Statut", "Lieu"],
-                StringComparer.OrdinalIgnoreCase);
-            var appointmentBlockId = Guid.NewGuid();
-            var notesBlockId = Guid.NewGuid();
-            var appointmentFields = allFields.Where(field => sourceLabels.Contains(field.Label))
-                .Select((field, index) => field with { DisplayOrder = index }).ToArray();
-            var notesFields = allFields.Where(field => !sourceLabels.Contains(field.Label))
-                .Select((field, index) => field with { DisplayOrder = index }).ToArray();
-            var blocks = new[]
-            {
-                new DynamicFormTemplateBlock(appointmentBlockId, "Rendez-vous", 0, appointmentFields),
-                new DynamicFormTemplateBlock(notesBlockId, "Compte rendu", 1, notesFields)
-            };
-            var pages = (recordTemplate.Pages ?? [])
-                .OrderBy(page => page.DisplayOrder)
-                .Select((page, index) => index == 0
-                    ? page with
-                    {
-                        Items = page.Items.Where(item => !string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase))
-                            .Append(new DynamicFormTemplatePageItem("Block", appointmentBlockId, null, 0))
-                            .Append(new DynamicFormTemplatePageItem("Block", notesBlockId, null, 1))
-                            .ToArray()
-                    }
-                    : page)
-                .ToArray();
-            await _structureRepository.ReplaceStructureAsync(
-                recordTemplate.Id, blocks, Array.Empty<DynamicFormTemplateField>(), pages, cancellationToken);
-            recordTemplate = await _templateCatalog.GetByIdAsync(recordTemplate.Id, cancellationToken)
-                ?? throw new InvalidOperationException("Le modèle de fiche rendez-vous est introuvable après initialisation.");
-        }
+        recordTemplate = await EnsureAgendaRecordTemplateStructureAsync(recordTemplate.Id, cancellationToken);
 
         var fields = recordTemplate.Blocks.SelectMany(block => block.Fields)
             .Concat(recordTemplate.StandaloneFields ?? [])
@@ -198,6 +132,126 @@ public sealed class AgendaListPresetService : IListPresetService
         {
             _creationGate.Release();
         }
+    }
+
+    private async Task<DynamicFormTemplate> EnsureAgendaRecordTemplateStructureAsync(
+        Guid templateId,
+        CancellationToken cancellationToken)
+    {
+        var template = await _templateCatalog.GetByIdAsync(templateId, cancellationToken)
+            ?? throw new InvalidOperationException("Le modèle de fiche rendez-vous est introuvable.");
+        var pageId = template.Pages?.OrderBy(page => page.DisplayOrder).FirstOrDefault()?.Id
+            ?? throw new InvalidOperationException("Le modèle de fiche ne contient aucune page.");
+
+        var defaultFields = new (string Label, FieldType Type)[]
+        {
+            ("Client", FieldType.ShortText),
+            ("Date rendez-vous", FieldType.Date),
+            ("Heure", FieldType.ShortText),
+            ("Objet", FieldType.ShortText),
+            ("Statut", FieldType.ShortText),
+            ("Lieu", FieldType.ShortText),
+            ("Compte rendu", FieldType.LongText),
+            ("Commentaires", FieldType.LongText),
+            ("Documents", FieldType.Document),
+            ("URL", FieldType.Url)
+        };
+        var existingLabels = template.Blocks.SelectMany(block => block.Fields)
+            .Concat(template.StandaloneFields ?? [])
+            .Select(field => field.Label)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var defaultField in defaultFields)
+        {
+            if (existingLabels.Contains(defaultField.Label))
+                continue;
+            await AddFieldAsync(template.Id, pageId, defaultField.Label, defaultField.Type, cancellationToken);
+        }
+
+        template = await _templateCatalog.GetByIdAsync(template.Id, cancellationToken)
+            ?? throw new InvalidOperationException("Le modèle de fiche rendez-vous est introuvable après initialisation.");
+
+        var sourceLabels = new HashSet<string>(
+            ["Client", "Date rendez-vous", "Heure", "Heure début", "Heure fin", "Objet", "Statut", "Lieu"],
+            StringComparer.OrdinalIgnoreCase);
+        var appointmentBlock = template.Blocks.FirstOrDefault(block =>
+            string.Equals(block.Name, "Rendez-vous", StringComparison.OrdinalIgnoreCase));
+        var notesBlock = template.Blocks.FirstOrDefault(block =>
+            string.Equals(block.Name, "Compte rendu", StringComparison.OrdinalIgnoreCase));
+        var appointmentBlockId = appointmentBlock?.Id ?? Guid.NewGuid();
+        var notesBlockId = notesBlock?.Id ?? Guid.NewGuid();
+        var appointmentFields = new List<DynamicFormTemplateField>();
+        var notesFields = new List<DynamicFormTemplateField>();
+        var preservedBlocks = new List<DynamicFormTemplateBlock>();
+
+        foreach (var block in template.Blocks.OrderBy(block => block.DisplayOrder))
+        {
+            if (block.Id == appointmentBlockId || block.Id == notesBlockId)
+            {
+                foreach (var field in block.Fields)
+                {
+                    if (sourceLabels.Contains(field.Label))
+                        appointmentFields.Add(field);
+                    else
+                        notesFields.Add(field);
+                }
+                continue;
+            }
+
+            var retainedFields = new List<DynamicFormTemplateField>();
+            foreach (var field in block.Fields)
+            {
+                if (sourceLabels.Contains(field.Label))
+                    appointmentFields.Add(field);
+                else
+                    retainedFields.Add(field);
+            }
+            preservedBlocks.Add(block with { Fields = retainedFields });
+        }
+
+        foreach (var field in template.StandaloneFields ?? [])
+        {
+            if (sourceLabels.Contains(field.Label))
+                appointmentFields.Add(field);
+            else
+                notesFields.Add(field);
+        }
+
+        var orderedAppointmentFields = appointmentFields
+            .Select((field, index) => field with { DisplayOrder = index }).ToArray();
+        var orderedNotesFields = notesFields
+            .Select((field, index) => field with { DisplayOrder = index }).ToArray();
+        var blocks = new List<DynamicFormTemplateBlock>
+        {
+            new(appointmentBlockId, "Rendez-vous", 0, orderedAppointmentFields),
+            new(notesBlockId, "Compte rendu", 1, orderedNotesFields)
+        };
+        blocks.AddRange(preservedBlocks.OrderBy(block => block.DisplayOrder)
+            .Select(block => block with { DisplayOrder = blocks.Count }));
+
+        var pages = template.Pages.OrderBy(page => page.DisplayOrder).ToArray();
+        var targetBlockIds = new HashSet<Guid> { appointmentBlockId, notesBlockId };
+        var normalizedPages = pages.Select((page, index) =>
+        {
+            var retainedItems = page.Items
+                .Where(item => !string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) &&
+                               !(string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) &&
+                                 item.BlockId is Guid blockId && targetBlockIds.Contains(blockId)))
+                .ToList();
+            if (index == 0)
+            {
+                retainedItems.Insert(0, new DynamicFormTemplatePageItem("Block", notesBlockId, null, 1));
+                retainedItems.Insert(0, new DynamicFormTemplatePageItem("Block", appointmentBlockId, null, 0));
+            }
+            return page with
+            {
+                Items = retainedItems.Select((item, itemIndex) => item with { DisplayOrder = itemIndex }).ToArray()
+            };
+        }).ToArray();
+
+        await _structureRepository.ReplaceStructureAsync(
+            template.Id, blocks, Array.Empty<DynamicFormTemplateField>(), normalizedPages, cancellationToken);
+        return await _templateCatalog.GetByIdAsync(template.Id, cancellationToken)
+            ?? throw new InvalidOperationException("Le modèle de fiche rendez-vous n’a pas pu être relu après sa structuration.");
     }
 
     private Task<DynamicFormStructureField> AddFieldAsync(
