@@ -258,7 +258,7 @@
                                         <Border.GestureRecognizers>
                                             <DragGestureRecognizer BindingContext="{Binding .}" DragStarting="OnBlockDragStarting" DropCompleted="OnReorderDropCompleted" />
                                         </Border.GestureRecognizers>
-                                        <Image Source="move.svg" WidthRequest="20" HeightRequest="20" TextColor="{StaticResource Primary}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                        <Image Source="move.svg" WidthRequest="20" HeightRequest="20" HorizontalOptions="Center" VerticalOptions="Center" />
                                     </Border>
                                     <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnBlockOptionsClicked" Padding="8,2" FontSize="20" BackgroundColor="Transparent" TextColor="{StaticResource Primary}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                 </Grid>
