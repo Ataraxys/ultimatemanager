@@ -141,6 +141,13 @@ public sealed class SqliteClientDynamicFormOperations
             ?? throw new InvalidOperationException("La fiche client enregistrée est introuvable après initialisation de ses objets intégrés.");
     }
 
+    public Task EnsureBuiltInObjectsAsync(Guid templateId)
+    {
+        if (templateId == Guid.Empty)
+            throw new ArgumentException("Un modèle de fiche est requis.", nameof(templateId));
+        return _ensureMeetingsObject(templateId);
+    }
+
     internal async Task<TemplateDefinition> SaveClientTemplateAsync(
         Guid clientTemplateId, string name, CancellationToken cancellationToken = default)
     {
