@@ -105,7 +105,7 @@ public sealed class SqliteListRepository : IListRepository
             string.IsNullOrWhiteSpace(templateName) ? saved.Name : templateName.Trim(),
             saved.Description,
             saved.DataSourceKey,
-            saved.CriteriaJson,
+            NormalizeTemplateCriteria(saved.DataSourceKey, saved.CriteriaJson),
             saved.RecordTemplateId,
             saved.DisplayDefinitionJson,
             DateTime.UtcNow,
@@ -317,6 +317,23 @@ public sealed class SqliteListRepository : IListRepository
 
     private static string RequiredName(string? name) =>
         string.IsNullOrWhiteSpace(name) ? throw new ArgumentException("Le nom est obligatoire.", nameof(name)) : name.Trim();
+
+    private static string NormalizeTemplateCriteria(string? dataSourceKey, string criteriaJson)
+    {
+        if (!string.Equals(dataSourceKey, "agenda", StringComparison.OrdinalIgnoreCase))
+            return criteriaJson;
+
+        try
+        {
+            var criteria = System.Text.Json.JsonSerializer.Deserialize<AgendaListCriteria>(criteriaJson)
+                ?? new AgendaListCriteria();
+            return System.Text.Json.JsonSerializer.Serialize(criteria with { ContactId = null });
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            throw new InvalidOperationException("Les critères Agenda ne peuvent pas être enregistrés comme modèle réutilisable.");
+        }
+    }
 
     private static string? NormalizeKey(string? key) => string.IsNullOrWhiteSpace(key) ? null : key.Trim().ToLowerInvariant();
 
