@@ -22,7 +22,6 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         ["URL"] = FieldType.Url,
         ["Case à cocher"] = FieldType.Checkbox,
         ["Liste déroulante"] = FieldType.Dropdown,
-        ["Historique agenda"] = FieldType.AgendaHistory,
         ["Commentaire"] = FieldType.Comment,
         ["Document"] = FieldType.Document,
         ["Agenda / rendez-vous"] = FieldType.Meetings
@@ -266,7 +265,6 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
     private void OnCloseAddSheetClicked(object? sender, EventArgs e)
     {
         AddElementSheet.IsVisible = false;
-        StandaloneFieldModeButton.Text = "Champ indépendant";
         _insertAnchor = null;
         _insertAsStandalone = false;
     }
@@ -300,6 +298,66 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         {
             await DisplayAlertAsync("Ajout impossible", exception.Message, "OK");
         }
+    }
+
+    private async void OnAddFieldFromSheetClicked(object? sender, EventArgs e)
+    {
+        var type = await ChooseFieldTypeAsync("Quel type de champ ajouter ?");
+        if (type is null) return;
+        var defaultLabel = FieldTypes.FirstOrDefault(pair => pair.Value == type.Value).Key ?? "Nouveau champ";
+        var label = await DisplayPromptAsync("Nom du champ", "Ce nom sera affiché sur la fiche.", "Ajouter", "Annuler", initialValue: defaultLabel);
+        if (string.IsNullOrWhiteSpace(label)) return;
+        await AddSelectedFieldAsync(label.Trim(), type.Value);
+    }
+
+    private async Task AddSelectedFieldAsync(string label, FieldType type)
+    {
+        try
+        {
+            if (_insertAnchor?.Block is { } block)
+            {
+                await _viewModel.AddFieldAsync(block, label, type);
+            }
+            else
+            {
+                var anchorIndex = _insertAnchor is null ? -1 : _viewModel.PageItems.IndexOf(_insertAnchor);
+                await _viewModel.AddStandaloneFieldAsync(label, type);
+                var addedField = _viewModel.StandaloneFields.LastOrDefault();
+                var addedItem = addedField is null ? null : _viewModel.PageItems.FirstOrDefault(item => item.Field?.Id == addedField.Id);
+                if (addedItem is not null && anchorIndex >= 0)
+                    await _viewModel.MovePageItemAsync(addedItem, Math.Min(anchorIndex + 1, _viewModel.PageItems.Count - 1));
+            }
+            OnCloseAddSheetClicked(this, EventArgs.Empty);
+        }
+        catch (Exception exception) { await DisplayAlertAsync("Ajout impossible", exception.Message, "OK"); }
+    }
+
+    private async void OnAddListFromSheetClicked(object? sender, EventArgs e)
+    {
+        var selected = await DisplayActionSheetAsync("Ajouter une liste", "Annuler", null, "Agenda");
+        if (!string.Equals(selected, "Agenda", StringComparison.Ordinal))
+            return;
+
+        try
+        {
+            var anchorIndex = _insertAnchor is null ? -1 : _viewModel.PageItems.IndexOf(_insertAnchor);
+            await _viewModel.AddListObjectAsync("agenda");
+            var listItem = _viewModel.PageItems.FirstOrDefault(item => item.IsList && item.ListKey == "agenda");
+            if (listItem is not null && anchorIndex >= 0)
+                await _viewModel.MovePageItemAsync(listItem, Math.Min(anchorIndex + 1, _viewModel.PageItems.Count - 1));
+            OnCloseAddSheetClicked(this, EventArgs.Empty);
+        }
+        catch (Exception exception) { await DisplayAlertAsync("Ajout impossible", exception.Message, "OK"); }
+    }
+
+    private async void OnDeleteListItemClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: TemplatePageEditorItem item } || !item.IsList)
+            return;
+        if (!await DisplayAlertAsync("Retirer la liste", "Retirer cette liste de la page ?", "Retirer", "Annuler"))
+            return;
+        try { await _viewModel.DeleteListObjectAsync(item); }
+        catch (Exception exception) { await DisplayAlertAsync("Suppression impossible", exception.Message, "OK"); }
     }
 
     private async void OnAddFieldTypeClicked(object? sender, EventArgs e)
