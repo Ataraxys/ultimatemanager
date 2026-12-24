@@ -533,6 +533,7 @@ public sealed class TemplateEditorViewModel(
 
         field.Model.OptionsJson = JsonSerializer.Serialize(options);
         field.OptionsText = string.Join("; ", options);
+        field.RefreshConfiguration();
         await _formService.UpdateFieldAsync(field.Model, cancellationToken);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
