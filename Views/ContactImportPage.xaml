@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
  x:Class="UltimateManager.Views.ContactImportPage" Title="Importer des contacts"
- BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource OffBlack}}">
+ BackgroundColor="{DynamicResource PageBackground}">
  <Grid Padding="22,18,22,24" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="16">
   <VerticalStackLayout Spacing="6"><Label Text="IMPORTATION" Style="{StaticResource Eyebrow}"/><Label Text="Depuis votre téléphone" Style="{StaticResource PageTitle}"/><Label Text="Sélectionnez les personnes à ajouter à votre répertoire. Les informations disponibles seront reprises dans leur fiche." Style="{StaticResource MutedText}"/></VerticalStackLayout>
   <VerticalStackLayout Grid.Row="1" Spacing="6"><Label Text="MODÈLE DE FICHE" Style="{StaticResource Eyebrow}"/><Picker ItemsSource="{Binding AvailableTemplates}" ItemDisplayBinding="{Binding Name}" SelectedItem="{Binding SelectedTemplate, Mode=TwoWay}" Title="Choisir un modèle"/></VerticalStackLayout>
