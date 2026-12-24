@@ -798,12 +798,25 @@ public sealed class TemplateFieldEditorItem : ObservableObject
             {
                 OnPropertyChanged(nameof(IsDropdown));
                 OnPropertyChanged(nameof(FieldTypeLabel));
+                OnPropertyChanged(nameof(Icon));
                 RefreshConfiguration();
             }
         }
     }
 
     public bool IsDropdown => FieldType == FieldType.Dropdown;
+    public string Icon => FieldType switch
+    {
+        FieldType.Address or FieldType.GeoPoint => "map_pin.svg",
+        FieldType.Phone => "phone_call.svg",
+        FieldType.Email => "mail.svg",
+        FieldType.Url => "link.svg",
+        FieldType.Document => "file_text.svg",
+        FieldType.Comment or FieldType.LongText => "message_circle.svg",
+        FieldType.Meetings or FieldType.AgendaHistory => "calendar_days.svg",
+        FieldType.Dropdown => "layers.svg",
+        _ => "file_text.svg"
+    };
     public bool IsLegacyAgendaHistory => FieldType is FieldType.Meetings or FieldType.AgendaHistory;
 
     public string FieldTypeLabel => FieldType switch
