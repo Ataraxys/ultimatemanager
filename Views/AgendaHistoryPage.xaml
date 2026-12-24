@@ -43,44 +43,51 @@
                                 <Label Grid.Column="1" Text="{Binding Status}" FontSize="11"
                                        TextColor="{DynamicResource Accent}" VerticalOptions="Center" />
                             </Grid>
-                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding DisplayCells}" Spacing="4">
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Blocks}" Spacing="12">
                                 <BindableLayout.ItemTemplate>
-                                    <DataTemplate x:DataType="viewModels:AgendaHistoryDisplayCell">
-                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                            <Label Text="{Binding Label}" FontSize="11"
-                                                   TextColor="{DynamicResource TextSecondary}" />
-                                            <Label Grid.Column="1" Text="{Binding Value}" FontSize="12"
-                                                   TextColor="{DynamicResource TextPrimary}"
-                                                   IsVisible="{Binding IsReadOnly}" />
-                                            <Entry Grid.Column="1" Text="{Binding Value, Mode=TwoWay}"
-                                                   IsVisible="{Binding IsSimpleText}"
-                                                   IsEnabled="{Binding IsEditable}"
-                                                   FontSize="12" />
-                                            <Editor Grid.Column="1" Text="{Binding Value, Mode=TwoWay}"
-                                                    IsVisible="{Binding IsLongText}"
-                                                    IsEnabled="{Binding IsEditable}"
-                                                    AutoSize="TextChanges" MinimumHeightRequest="48" />
-                                        </Grid>
+                                    <DataTemplate x:DataType="viewModels:AgendaHistoryBlockItem">
+                                        <VerticalStackLayout Spacing="6">
+                                            <Label Text="{Binding Name}" FontSize="13" FontAttributes="Bold"
+                                                   TextColor="{DynamicResource TextPrimary}" />
+                                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
+                                                <BindableLayout.ItemTemplate>
+                                                    <DataTemplate x:DataType="viewModels:AgendaHistoryDisplayCell">
+                                                        <VerticalStackLayout Spacing="3">
+                                                            <Label Text="{Binding Label}" FontSize="11"
+                                                                   TextColor="{DynamicResource TextSecondary}" />
+                                                            <Label Text="{Binding Value}" FontSize="12"
+                                                                   TextColor="{DynamicResource TextPrimary}"
+                                                                   IsVisible="{Binding IsReadOnly}" />
+                                                            <Entry Text="{Binding Value, Mode=TwoWay}"
+                                                                   IsVisible="{Binding IsSimpleText}"
+                                                                   IsEnabled="{Binding IsEditable}" FontSize="12" />
+                                                            <Editor Text="{Binding Value, Mode=TwoWay}"
+                                                                    IsVisible="{Binding IsLongText}"
+                                                                    IsEnabled="{Binding IsEditable}"
+                                                                    AutoSize="TextChanges" MinimumHeightRequest="48" />
+                                                            <DatePicker Date="{Binding DateValue, Mode=TwoWay}"
+                                                                        IsVisible="{Binding IsDate}"
+                                                                        IsEnabled="{Binding IsEditable}"
+                                                                        Format="dd/MM/yyyy" />
+                                                            <CheckBox IsChecked="{Binding BooleanValue, Mode=TwoWay}"
+                                                                      IsVisible="{Binding IsCheckbox}"
+                                                                      IsEnabled="{Binding IsEditable}"
+                                                                      HorizontalOptions="Start" />
+                                                            <Picker ItemsSource="{Binding Options}"
+                                                                    SelectedItem="{Binding SelectedOption, Mode=TwoWay}"
+                                                                    IsVisible="{Binding IsDropdown}"
+                                                                    IsEnabled="{Binding IsEditable}" />
+                                                        </VerticalStackLayout>
+                                                    </DataTemplate>
+                                                </BindableLayout.ItemTemplate>
+                                            </VerticalStackLayout>
+                                        </VerticalStackLayout>
                                     </DataTemplate>
                                 </BindableLayout.ItemTemplate>
                             </VerticalStackLayout>
 
                             <BoxView HeightRequest="1" BackgroundColor="{DynamicResource Border}" />
 
-                            <VerticalStackLayout Spacing="6" IsVisible="{Binding HasReportField}">
-                                <Label Text="Compte rendu" FontSize="12" FontAttributes="Bold" />
-                                <Editor Text="{Binding Report, Mode=TwoWay}" AutoSize="TextChanges"
-                                        MinimumHeightRequest="64" Placeholder="Ajouter le compte rendu…" />
-                            </VerticalStackLayout>
-                            <VerticalStackLayout Spacing="6" IsVisible="{Binding HasCommentsField}">
-                                <Label Text="Commentaires" FontSize="12" FontAttributes="Bold" />
-                                <Editor Text="{Binding Comments, Mode=TwoWay}" AutoSize="TextChanges"
-                                        MinimumHeightRequest="64" Placeholder="Ajouter un commentaire…" />
-                            </VerticalStackLayout>
-                            <VerticalStackLayout Spacing="6" IsVisible="{Binding HasUrlField}">
-                                <Label Text="URL" FontSize="12" FontAttributes="Bold" />
-                                <Entry Text="{Binding Url, Mode=TwoWay}" Placeholder="https://…" Keyboard="Url" />
-                            </VerticalStackLayout>
 
                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                                 <Label Text="{Binding DocumentFileName}" FontSize="11"
