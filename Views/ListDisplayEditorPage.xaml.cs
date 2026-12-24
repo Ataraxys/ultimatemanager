@@ -43,6 +43,18 @@ public partial class ListDisplayEditorPage : ContentPage, IQueryAttributable
         }
     }
 
+    private void OnMoveColumnUpClicked(object? sender, EventArgs e)
+    {
+        if (sender is BindableObject { BindingContext: ListDisplayFieldItem item })
+            _viewModel.MoveField(item.FieldDefinitionId, -1);
+    }
+
+    private void OnMoveColumnDownClicked(object? sender, EventArgs e)
+    {
+        if (sender is BindableObject { BindingContext: ListDisplayFieldItem item })
+            _viewModel.MoveField(item.FieldDefinitionId, 1);
+    }
+
     private async void OnApplyTemplateClicked(object? sender, EventArgs e)
     {
         try
