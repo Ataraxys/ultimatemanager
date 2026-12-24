@@ -424,7 +424,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
             : string.Empty,
         FieldType.Comment => _serializer.Serialize(new CommentValue { Text = Value }),
         FieldType.Document => _serializer.Serialize(new DocumentValue { FilePath = DocumentPath, FileName = System.IO.Path.GetFileName(DocumentPath) }),
-        FieldType.Meetings => string.Empty,
+        FieldType.Meetings or FieldType.AgendaHistory => string.Empty,
         FieldType.Checkbox => JsonSerializer.Serialize(BooleanValue),
         FieldType.Date => hasSavedValue ? JsonSerializer.Serialize(DateValue) : string.Empty,
         _ => JsonSerializer.Serialize(Value)
@@ -462,6 +462,9 @@ public sealed class DynamicRecordFieldItem : ObservableObject
 
     private void LoadValue(string? json)
     {
+        if (IsMeetings || IsAgendaHistory)
+            return;
+
         if (string.IsNullOrWhiteSpace(json))
         {
             return;
