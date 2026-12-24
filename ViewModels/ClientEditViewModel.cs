@@ -823,6 +823,53 @@ public partial class ClientEditViewModel(
         OnPropertyChanged(nameof(EditableDynamicBlocks));
     }
 
+    public async Task AddListObjectAfterAsync(
+        string objectKey,
+        string? anchorItemType,
+        Guid? anchorItemId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!string.Equals(objectKey, "agenda-widget", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(objectKey, "agenda", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Ce type de liste n’est pas pris en charge.", nameof(objectKey));
+
+        var existingPage = Pages.FirstOrDefault(page =>
+            page.Items.Any(item =>
+                string.Equals(item.Type, "List", StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(item.ObjectKey, objectKey, StringComparison.OrdinalIgnoreCase)));
+        if (existingPage is not null)
+            throw new InvalidOperationException(existingPage.Id == SelectedPageId
+                ? "Cette liste est déjà présente sur cette page."
+                : "Cette liste est déjà présente sur une autre page.");
+
+        var pages = Pages.ToList();
+        var pageIndex = pages.FindIndex(page => page.Id == SelectedPageId);
+        if (pageIndex < 0)
+            throw new InvalidOperationException("La page sélectionnée n’existe plus.");
+
+        var page = pages[pageIndex];
+        var items = page.Items.OrderBy(item => item.DisplayOrder).ToList();
+        var insertIndex = items.Count;
+        if (!string.IsNullOrWhiteSpace(anchorItemType) && anchorItemId is Guid anchorId && anchorId != Guid.Empty)
+        {
+            var anchorIndex = items.FindIndex(item =>
+                string.Equals(item.Type, anchorItemType, StringComparison.OrdinalIgnoreCase) &&
+                (string.Equals(anchorItemType, "Block", StringComparison.OrdinalIgnoreCase)
+                    ? item.BlockId == anchorId
+                    : item.FieldId == anchorId));
+            if (anchorIndex >= 0)
+                insertIndex = anchorIndex + 1;
+        }
+
+        items.Insert(insertIndex, new DynamicFormTemplatePageItem(
+            "List", null, null, insertIndex, null, objectKey));
+        pages[pageIndex] = page with
+        {
+            Items = items.Select((item, index) => item with { DisplayOrder = index }).ToArray()
+        };
+        await SavePageLayoutAsync(pages, page.Id, cancellationToken);
+    }
+
     public async Task AddPageAsync(string title, CancellationToken cancellationToken = default)
     {
         var pages = Pages.ToList();
@@ -1163,21 +1210,20 @@ public sealed record FieldPaletteItem(string Label, FieldType Type)
 {
     public string Icon => Type switch
     {
-        FieldType.ShortText => "Aa",
-        FieldType.LongText => "≡",
-        FieldType.Number => "123",
-        FieldType.Date => "▦",
-        FieldType.Phone => "☎",
-        FieldType.Address => "⌖",
-        FieldType.GeoPoint => "◎",
-        FieldType.Email => "@",
-        FieldType.Url => "↗",
-        FieldType.Checkbox => "☑",
-        FieldType.Dropdown => "☷",
-        FieldType.Comment => "❝",
-        FieldType.Document => "▤",
-        FieldType.Meetings => "◷",
-        FieldType.AgendaHistory => "▤",
-        _ => "＋"
+        FieldType.ShortText => "file_text.svg",
+        FieldType.LongText => "message_square.svg",
+        FieldType.Number => "settings.svg",
+        FieldType.Date => "calendar_days.svg",
+        FieldType.Phone => "phone_call.svg",
+        FieldType.Address or FieldType.GeoPoint => "map_pin.svg",
+        FieldType.Email => "mail.svg",
+        FieldType.Url => "link.svg",
+        FieldType.Checkbox => "edit.svg",
+        FieldType.Dropdown => "layers.svg",
+        FieldType.Comment => "message_circle.svg",
+        FieldType.Document => "file_text.svg",
+        FieldType.Meetings => "calendar_days.svg",
+        FieldType.AgendaHistory => "history.svg",
+        _ => "plus.svg"
     };
 }
