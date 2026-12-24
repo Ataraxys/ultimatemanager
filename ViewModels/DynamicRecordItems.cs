@@ -21,6 +21,7 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
     public bool IsAgendaWidget => IsListObject && string.Equals(ListKey, "agenda-widget", StringComparison.OrdinalIgnoreCase);
     public bool IsAgendaHistoryList => IsListObject && string.Equals(ListKey, "agenda", StringComparison.OrdinalIgnoreCase);
     public bool IsStandaloneGroup => BlockDefinitionId == Guid.Empty && !IsListObject;
+    public bool ShowBlockHeader => !IsStandaloneGroup && !IsListObject;
     public ObservableCollection<Meeting> Meetings { get; } = [];
     public bool HasMeetings => Meetings.Count > 0;
     public void OnMeetingsChanged() => OnPropertyChanged(nameof(HasMeetings));
