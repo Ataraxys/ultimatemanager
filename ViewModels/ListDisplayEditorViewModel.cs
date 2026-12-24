@@ -36,6 +36,8 @@ public partial class ListDisplayEditorViewModel : ObservableObject
     [ObservableProperty] private bool isLoading;
     [ObservableProperty] private bool isSaving;
     [ObservableProperty] private bool saveAsTemplate;
+    [ObservableProperty] private bool saveAsNewTemplate;
+    [ObservableProperty] private string templateName = "Historique agenda";
     [ObservableProperty] private bool includeCancelled;
     [ObservableProperty] private bool onlyPast;
     [ObservableProperty] private bool onlyFuture;
@@ -56,6 +58,8 @@ public partial class ListDisplayEditorViewModel : ObservableObject
             _contactId = contactId;
             StatusMessage = string.Empty;
             _list = (await _presetService.GetOrCreateAgendaHistoryAsync(contactId, cancellationToken)).Definition;
+            TemplateName = _list.Name;
+            SaveAsNewTemplate = false;
             LoadCriteria(_list.CriteriaJson);
             AvailableTemplates.Clear();
             foreach (var template in (await _listRepository.GetTemplatesAsync(cancellationToken))
@@ -101,7 +105,9 @@ public partial class ListDisplayEditorViewModel : ObservableObject
             SavedTemplateId = template.Id
         };
         LoadCriteria(_list.CriteriaJson);
+        TemplateName = template.Name;
         SaveAsTemplate = false;
+        SaveAsNewTemplate = false;
         await LoadFieldsAsync(cancellationToken);
         StatusMessage = $"Modèle « {template.Name} » appliqué. Enregistrez pour confirmer.";
     }
@@ -140,6 +146,9 @@ public partial class ListDisplayEditorViewModel : ObservableObject
         if (visibleFields.Length == 0)
             throw new InvalidOperationException("Sélectionnez au moins une colonne à afficher.");
 
+        if (SaveAsTemplate && string.IsNullOrWhiteSpace(TemplateName))
+            throw new InvalidOperationException("Donnez un nom au modèle réutilisable.");
+
         try
         {
             IsSaving = true;
@@ -166,9 +175,14 @@ public partial class ListDisplayEditorViewModel : ObservableObject
             var updated = _list with
             {
                 CriteriaJson = JsonSerializer.Serialize(criteria, JsonOptions),
-                DisplayDefinitionJson = JsonSerializer.Serialize(display, JsonOptions)
+                DisplayDefinitionJson = JsonSerializer.Serialize(display, JsonOptions),
+                SavedTemplateId = SaveAsTemplate && SaveAsNewTemplate ? null : _list.SavedTemplateId
             };
-            _list = await _listRepository.SaveAsync(updated, SaveAsTemplate, cancellationToken: cancellationToken);
+            _list = await _listRepository.SaveAsync(
+                updated,
+                SaveAsTemplate,
+                string.IsNullOrWhiteSpace(TemplateName) ? null : TemplateName.Trim(),
+                cancellationToken);
             await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
             StatusMessage = SaveAsTemplate
                 ? "Affichage enregistré et modèle réutilisable sauvegardé."
