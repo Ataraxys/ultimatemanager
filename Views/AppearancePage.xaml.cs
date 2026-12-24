@@ -13,6 +13,7 @@ public partial class AppearancePage : ContentPage
     {
         if(sender is not Button button || button.CommandParameter is not string theme) return;
         _themeService.Apply(theme);
+        UpdateSelectedTheme();
     }
     private void UpdateSelectedTheme()
     {
