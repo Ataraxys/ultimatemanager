@@ -6,15 +6,16 @@
              x:DataType="viewModels:AgendaHistoryViewModel"
              Title="Historique agenda">
     <Grid Padding="16" RowDefinitions="Auto,Auto,*" RowSpacing="12">
-        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-            <VerticalStackLayout Spacing="2">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+            <Image Source="history.svg" WidthRequest="26" HeightRequest="26" VerticalOptions="Center" />
+            <VerticalStackLayout Grid.Column="1" Spacing="2">
                 <Label Text="Historique des rendez-vous" FontSize="24" FontAttributes="Bold" />
                 <Label Text="Comptes rendus, commentaires et pièces jointes"
                        FontSize="12" TextColor="{DynamicResource TextSecondary}" />
             </VerticalStackLayout>
-            <Button Grid.Column="1" Text="Actualiser" Clicked="OnRefreshClicked"
+            <Button Grid.Column="2" Text="Actualiser" ImageSource="calendar_days.svg" Clicked="OnRefreshClicked"
                     Padding="12,7" Style="{StaticResource QuietButton}" />
-            <Button Grid.Column="2" Text="Configurer" Clicked="OnConfigureClicked"
+            <Button Grid.Column="3" Text="Configurer" ImageSource="settings.svg" Clicked="OnConfigureClicked"
                     Padding="12,7" Style="{StaticResource QuietButton}" />
         </Grid>
 
@@ -89,21 +90,22 @@
                             <BoxView HeightRequest="1" BackgroundColor="{DynamicResource Border}" />
 
 
-                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-                                <Label Text="{Binding DocumentFileName}" FontSize="11"
+                            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+                                <Image Source="file_text.svg" WidthRequest="18" HeightRequest="18" VerticalOptions="Center" />
+                                <Label Grid.Column="1" Text="{Binding DocumentFileName}" FontSize="11"
                                        TextColor="{DynamicResource TextSecondary}" VerticalOptions="Center"
                                        LineBreakMode="TailTruncation" />
-                                <Button Grid.Column="1" Text="Joindre" Clicked="OnAttachDocumentClicked"
+                                <Button Grid.Column="2" Text="Joindre" ImageSource="file_text.svg" Clicked="OnAttachDocumentClicked"
                                         Padding="10,4" Style="{StaticResource QuietButton}"
                                         IsVisible="{Binding CanAttachDocument}" />
-                                <Button Grid.Column="2" Text="Ouvrir" Clicked="OnOpenDocumentClicked"
+                                <Button Grid.Column="3" Text="Ouvrir" ImageSource="file_text.svg" Clicked="OnOpenDocumentClicked"
                                         Padding="10,4" Style="{StaticResource QuietButton}"
                                         IsVisible="{Binding HasDocument}" />
                             </Grid>
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                <Button Text="Enregistrer" Clicked="OnSaveDetailsClicked"
+                                <Button Text="Enregistrer" ImageSource="save.svg" Clicked="OnSaveDetailsClicked"
                                         Padding="12,6" HorizontalOptions="Start" />
-                                <Button Grid.Column="1" Text="Ouvrir l’URL" Clicked="OnOpenUrlClicked"
+                                <Button Grid.Column="1" Text="Ouvrir l’URL" ImageSource="link.svg" Clicked="OnOpenUrlClicked"
                                         Padding="12,6" Style="{StaticResource QuietButton}"
                                         IsVisible="{Binding HasUrl}" />
                             </Grid>
