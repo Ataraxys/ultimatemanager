@@ -77,7 +77,7 @@ public partial class ClientDetailsViewModel(
         OnPropertyChanged(nameof(EditableDynamicBlocks));
     }
 
-    public bool HasDynamicBlocks => _dynamicRecordViewModel.Blocks.Count > 0 || _dynamicRecordViewModel.StandaloneFields.Count > 0;
+    public bool HasDynamicBlocks => _dynamicRecordViewModel.DisplayBlocks.Count > 0;
 
     public bool IsIdentityEditing => false;
 
@@ -169,7 +169,8 @@ public partial class ClientDetailsViewModel(
 
     public async Task RefreshAgendaHistoryAsync(CancellationToken cancellationToken = default)
     {
-        if (CurrentClient is null || _agendaHistoryPreviewService is null)
+        if (CurrentClient is null || _agendaHistoryPreviewService is null ||
+            !_dynamicRecordViewModel.DisplayBlocks.Any(item => item.IsAgendaHistoryList))
             return;
 
         try
@@ -216,6 +217,7 @@ public partial class ClientDetailsViewModel(
             CurrentClient = await _clientService.GetByIdAsync(id);
             LoadEditableClientFields();
             await EnsureDynamicRecordLoadedAsync();
+            if (_dynamicRecordViewModel.DisplayBlocks.Any(item => item.IsAgendaHistoryList))
             await RefreshAgendaHistoryAsync();
             ObserveDynamicFields();
             OnPropertyChanged(nameof(EditableDynamicBlocks));
