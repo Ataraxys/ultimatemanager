@@ -55,49 +55,7 @@
                 <Label Text="Fiche client"
                        FontSize="14"
                        TextColor="{StaticResource Gray500}" />
-                <VerticalStackLayout Spacing="5" IsVisible="{Binding HasAgendaHistoryRecords}">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <Label Text="Rendez-vous" FontSize="13" FontAttributes="Bold"
-                               TextColor="{StaticResource Gray700}" VerticalOptions="Center" />
-                        <Button Grid.Column="1" Text="{Binding AgendaHistoryToggleLabel}"
-                                Clicked="OnToggleAgendaHistoryClicked"
-                                IsVisible="{Binding HasMoreAgendaHistory}"
-                                Padding="8,3" FontSize="11"
-                                Style="{StaticResource QuietButton}" />
-                    </Grid>
-                    <ActivityIndicator IsRunning="{Binding IsAgendaHistoryLoading}"
-                                       IsVisible="{Binding IsAgendaHistoryLoading}" />
-                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding AgendaHistoryPreviewRecords}" Spacing="0">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="services:AgendaHistoryPreviewItem">
-                                <Grid ColumnDefinitions="72,*" ColumnSpacing="10" Padding="0,5">
-                                    <VerticalStackLayout Spacing="0">
-                                        <Label Text="{Binding DateText}" FontSize="10"
-                                               TextColor="{StaticResource Gray600}" />
-                                        <Label Text="{Binding TimeText}" FontSize="10"
-                                               TextColor="{StaticResource Gray500}" />
-                                    </VerticalStackLayout>
-                                    <VerticalStackLayout Grid.Column="1" Spacing="0">
-                                        <Label Text="{Binding Subject}" FontSize="12"
-                                               TextColor="{StaticResource Gray900}"
-                                               LineBreakMode="TailTruncation" />
-                                        <Label Text="{Binding Status}" FontSize="10"
-                                               TextColor="{StaticResource Gray500}" />
-                                    </VerticalStackLayout>
-                                </Grid>
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </VerticalStackLayout>
-                    <Label Text="{Binding AgendaHistoryError}" FontSize="10"
-                           TextColor="Tomato"
-                           IsVisible="{Binding AgendaHistoryError, Converter={StaticResource StringNotEmptyConverter}}" />
-                </VerticalStackLayout>
-                <Button Text="Ouvrir l’historique"
-                        Clicked="OnOpenAgendaHistoryClicked"
-                        HorizontalOptions="Start"
-                        Padding="8,3"
-                        FontSize="11"
-                        Style="{StaticResource QuietButton}" />
+                
             </VerticalStackLayout>
 
             <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never"
@@ -128,7 +86,45 @@
                                     </DataTrigger>
                                 </Border.Triggers>
                                 <VerticalStackLayout Spacing="8">
-                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                                    <VerticalStackLayout IsVisible="{Binding IsAgendaHistoryList}" Spacing="8">
+                                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                                            <Label Text="{Binding Name}" FontSize="15" FontAttributes="Bold" VerticalOptions="Center" />
+                                            <Button Grid.Column="1"
+                                                    Text="{Binding Source={x:Reference DetailsPage}, Path=BindingContext.AgendaHistoryToggleLabel}"
+                                                    IsVisible="{Binding Source={x:Reference DetailsPage}, Path=BindingContext.HasMoreAgendaHistory}"
+                                                    Clicked="OnToggleAgendaHistoryClicked" Padding="8,3" FontSize="11"
+                                                    Style="{StaticResource QuietButton}" />
+                                            <Button Grid.Column="2" Text="⚙" Clicked="OnConfigureAgendaListClicked"
+                                                    Padding="8,3" FontSize="13" Style="{StaticResource QuietButton}" />
+                                        </Grid>
+                                        <ActivityIndicator IsRunning="{Binding Source={x:Reference DetailsPage}, Path=BindingContext.IsAgendaHistoryLoading}"
+                                                           IsVisible="{Binding Source={x:Reference DetailsPage}, Path=BindingContext.IsAgendaHistoryLoading}" />
+                                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Source={x:Reference DetailsPage}, Path=BindingContext.AgendaHistoryPreviewRecords}" Spacing="0">
+                                            <BindableLayout.ItemTemplate>
+                                                <DataTemplate x:DataType="services:AgendaHistoryPreviewItem">
+                                                    <Grid ColumnDefinitions="72,*" ColumnSpacing="10" Padding="0,5">
+                                                        <VerticalStackLayout Spacing="0">
+                                                            <Label Text="{Binding DateText}" FontSize="10" TextColor="{StaticResource Gray600}" />
+                                                            <Label Text="{Binding TimeText}" FontSize="10" TextColor="{StaticResource Gray500}" />
+                                                        </VerticalStackLayout>
+                                                        <VerticalStackLayout Grid.Column="1" Spacing="0">
+                                                            <Label Text="{Binding Subject}" FontSize="12" TextColor="{StaticResource Gray900}" LineBreakMode="TailTruncation" />
+                                                            <Label Text="{Binding Status}" FontSize="10" TextColor="{StaticResource Gray500}" />
+                                                        </VerticalStackLayout>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </BindableLayout.ItemTemplate>
+                                        </VerticalStackLayout>
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <Label Text="{Binding Source={x:Reference DetailsPage}, Path=BindingContext.AgendaHistoryError}"
+                                                   FontSize="10" TextColor="Tomato"
+                                                   IsVisible="{Binding Source={x:Reference DetailsPage}, Path=BindingContext.AgendaHistoryError, Converter={StaticResource StringNotEmptyConverter}}" />
+                                            <Button Grid.Column="1" Text="Voir tout" Clicked="OnOpenAgendaHistoryClicked"
+                                                    Padding="8,3" FontSize="11" Style="{StaticResource QuietButton}" />
+                                        </Grid>
+                                    </VerticalStackLayout>
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6"
+                                          IsVisible="{Binding IsAgendaHistoryList, Converter={StaticResource InverseBooleanConverter}}">
                                         <Entry Text="{Binding Name}"
                                                FontAttributes="Bold"
                                                IsReadOnly="True"
@@ -233,41 +229,14 @@
                                                     </DataTemplate>
                                                 </BindableLayout.ItemTemplate>
                                             </FlexLayout>
-                                            <Label Text="Listes" FontSize="11" FontAttributes="Bold" TextColor="{StaticResource Gray600}" />
-                                            <FlexLayout BindableLayout.ItemsSource="{Binding Source={x:Reference DetailsPage}, Path=BindingContext.ListPaletteItems}"
-                                                        Wrap="Wrap" Direction="Row" AlignItems="Start"
-                                                        JustifyContent="Start">
-                                                <BindableLayout.ItemTemplate>
-                                                    <DataTemplate x:DataType="viewModels:FieldPaletteItem">
-                                                        <Border Margin="0,0,7,7" Padding="9,7"
-                                                                Stroke="{StaticResource Gray200}" StrokeThickness="1"
-                                                                StrokeShape="RoundRectangle 12"
-                                                                BackgroundColor="#FFFFFF">
-                                                            <Border.GestureRecognizers>
-                                                                <TapGestureRecognizer Tapped="OnFieldPaletteItemClicked" />
-                                                            </Border.GestureRecognizers>
-                                                            <VerticalStackLayout Spacing="5" WidthRequest="78" HorizontalOptions="Center">
-                                                                <Border WidthRequest="34" HeightRequest="34" StrokeThickness="0"
-                                                                        StrokeShape="RoundRectangle 10" BackgroundColor="{StaticResource Secondary}"
-                                                                        HorizontalOptions="Center">
-                                                                    <Label Text="{Binding Icon}" FontSize="17" FontAttributes="Bold"
-                                                                           TextColor="{StaticResource Primary}" HorizontalTextAlignment="Center"
-                                                                           VerticalTextAlignment="Center" />
-                                                                </Border>
-                                                                <Label Text="{Binding Label}" FontSize="11" TextColor="{StaticResource Gray900}"
-                                                                       HorizontalTextAlignment="Center" LineBreakMode="WordWrap" MaxLines="2" />
-                                                            </VerticalStackLayout>
-                                                        </Border>
-                                                    </DataTemplate>
-                                                </BindableLayout.ItemTemplate>
-                                            </FlexLayout>
+                                            
                                         </VerticalStackLayout>
                                     </Border>
-                                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
+                                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8" IsVisible="{Binding IsAgendaHistoryList, Converter={StaticResource InverseBooleanConverter}}">
                                         <BindableLayout.ItemTemplate>
                                             <DataTemplate x:DataType="viewModels:DynamicRecordFieldItem">
                                                 <VerticalStackLayout Spacing="6"
-                                                                     IsVisible="True">
+                                                                     IsVisible="{Binding IsAgendaHistory, Converter={StaticResource InverseBooleanConverter}}">
                                                     <VerticalStackLayout IsVisible="{Binding IsAgendaHistory}" Spacing="5">
                                                         <Label Text="Historique des rendez-vous" FontSize="12"
                                                                TextColor="{StaticResource Gray600}" />
