@@ -373,6 +373,12 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
 public sealed class AgendaHistoryBlockItem(string name, IEnumerable<AgendaHistoryDisplayCell> fields)
 {
     public string Name { get; } = name;
+    public string Icon => Name switch
+    {
+        "Rendez-vous" => "calendar_days.svg",
+        "Compte rendu" => "message_circle.svg",
+        _ => "layers.svg"
+    };
     public ObservableCollection<AgendaHistoryDisplayCell> Fields { get; } = new(fields);
 }
 
