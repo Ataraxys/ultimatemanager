@@ -93,6 +93,22 @@ public partial class ListDisplayEditorViewModel : ObservableObject
         StatusMessage = $"Modèle « {template.Name} » appliqué. Enregistrez pour confirmer.";
     }
 
+    public void MoveField(Guid fieldDefinitionId, int offset)
+    {
+        if (offset is not (-1 or 1))
+            throw new ArgumentOutOfRangeException(nameof(offset));
+
+        var ordered = Fields.Where(field => field.IsVisible)
+            .OrderBy(field => field.DisplayOrder).ToList();
+        var index = ordered.FindIndex(field => field.FieldDefinitionId == fieldDefinitionId);
+        var target = index + offset;
+        if (index < 0 || target < 0 || target >= ordered.Count)
+            return;
+
+        (ordered[index].DisplayOrder, ordered[target].DisplayOrder) =
+            (ordered[target].DisplayOrder, ordered[index].DisplayOrder);
+    }
+
     public async Task SaveAsync(CancellationToken cancellationToken = default)
     {
         if (_list is null)
