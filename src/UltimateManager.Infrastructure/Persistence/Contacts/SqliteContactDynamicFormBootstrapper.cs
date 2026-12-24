@@ -153,7 +153,15 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
             .FirstOrDefault(field => field.TemplateId == templateId &&
                                      field.FieldType == (int)FieldType.AgendaHistory);
         if (existingField is not null)
+        {
+            if (existingField.BlockDefinitionId is Guid existingBlockId)
+            {
+                var existingBlock = connection.Find<BlockDefinitionRow>(existingBlockId);
+                if (existingBlock is not null)
+                    EnsureBlockInstances(connection, workspaceId, templateId, existingBlock);
+            }
             return;
+        }
 
         var blocks = connection.Table<BlockDefinitionRow>()
             .Where(block => block.TemplateId == templateId)
@@ -179,6 +187,15 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
             FieldType.AgendaHistory,
             fields.Count == 0 ? 0 : fields.Max(field => field.DisplayOrder) + 1));
 
+        EnsureBlockInstances(connection, workspaceId, templateId, historyBlock);
+    }
+
+    private static void EnsureBlockInstances(
+        SQLite.SQLiteConnection connection,
+        Guid workspaceId,
+        Guid templateId,
+        BlockDefinitionRow block)
+    {
         var records = connection.Table<EntityRecordRow>()
             .Where(record => record.WorkspaceId == workspaceId && record.TemplateId == templateId)
             .ToList();
@@ -186,16 +203,16 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
         {
             var hasInstance = connection.Table<BlockInstanceRow>()
                 .Any(instance => instance.EntityRecordId == record.Id &&
-                                 instance.BlockDefinitionId == historyBlock.Id);
+                                 instance.BlockDefinitionId == block.Id);
             if (!hasInstance)
             {
                 connection.Insert(new BlockInstanceRow
                 {
                     Id = Guid.NewGuid(),
                     EntityRecordId = record.Id,
-                    BlockDefinitionId = historyBlock.Id,
-                    Name = historyBlock.Name,
-                    DisplayOrder = historyBlock.DisplayOrder
+                    BlockDefinitionId = block.Id,
+                    Name = block.Name,
+                    DisplayOrder = block.DisplayOrder
                 });
             }
         }
