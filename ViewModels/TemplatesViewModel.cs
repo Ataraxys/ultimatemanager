@@ -46,7 +46,7 @@ public partial class TemplatesViewModel(IClientTemplateCatalogManagementService 
             Templates.Clear();
             foreach (var template in await _formService.GetTemplatesAsync(cancellationToken))
             {
-                if (string.Equals(template.Template.EntityType, "ListItem", StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(template.Template.EntityType, "Client", StringComparison.OrdinalIgnoreCase))
                     continue;
                 Templates.Add(template.Template);
             }
