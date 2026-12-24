@@ -855,7 +855,7 @@ public sealed class TemplatePageEditorItem
     public bool IsBlock => Block is not null;
     public bool IsStandaloneField => Field is not null;
     public bool IsList => !string.IsNullOrWhiteSpace(ListKey);
-    public string Title => Block?.Name ?? Field?.Label ?? (ListKey == "agenda" ? "Agenda" : "Liste");
+    public string Title => Block?.Name ?? Field?.Label ?? (ListKey == "agenda-widget" ? "Agenda" : ListKey == "agenda" ? "Historique agenda" : "Liste");
 
     public static TemplatePageEditorItem ForBlock(TemplateBlockEditorItem block) => new(block, null, null);
     public static TemplatePageEditorItem ForField(TemplateFieldEditorItem field) => new(null, field, null);
