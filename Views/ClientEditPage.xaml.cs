@@ -1117,7 +1117,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             ["Liste déroulante"] = FieldType.Dropdown,
             ["Commentaire"] = FieldType.Comment,
             ["Document"] = FieldType.Document,
-            ["Agenda / rendez-vous"] = FieldType.Meetings
+            ["Agenda / rendez-vous"] = FieldType.Meetings,
+            ["Historique agenda"] = FieldType.AgendaHistory
         };
         var selectedType = await DisplayActionSheetAsync("Type de l’objet", "Annuler", null, fieldTypes.Keys.ToArray());
         if (selectedType is null || !fieldTypes.TryGetValue(selectedType, out var fieldType))
