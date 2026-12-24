@@ -472,6 +472,7 @@ public sealed class TemplateEditorViewModel(
         FieldType.Comment => "Commentaire",
         FieldType.Document => "Document",
         FieldType.Meetings => "Agenda / rendez-vous",
+        FieldType.AgendaHistory => "Historique agenda",
         _ => "Nouveau champ"
     };
 
