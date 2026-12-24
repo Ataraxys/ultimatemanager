@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -15,16 +14,13 @@ public partial class ClientDetailsViewModel(
     IClientDynamicFormQueryService dynamicFormService,
     ClientDynamicRecordViewModel dynamicRecordViewModel,
     IMapProvider mapProvider,
-    IClientDetailsPersistenceService detailsPersistenceService,
-    IAgendaHistoryPreviewService? agendaHistoryPreviewService = null) : ObservableObject
+    IClientDetailsPersistenceService detailsPersistenceService) : ObservableObject
 {
     private readonly IClientService _clientService = clientService;
     private readonly IClientDynamicFormQueryService _dynamicFormService = dynamicFormService;
     private readonly ClientDynamicRecordViewModel _dynamicRecordViewModel = dynamicRecordViewModel;
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IClientDetailsPersistenceService _detailsPersistenceService = detailsPersistenceService;
-    private readonly IAgendaHistoryPreviewService? _agendaHistoryPreviewService = agendaHistoryPreviewService;
-    private readonly ObservableCollection<AgendaHistoryPreviewItem> _agendaHistoryPreviewRecords = [];
     private readonly SemaphoreSlim _autoSaveGate = new(1, 1);
     private CancellationTokenSource? _autoSaveCts;
     private Client? _editingClientSnapshot;
@@ -55,8 +51,7 @@ public partial class ClientDetailsViewModel(
         new("GPS", FieldType.GeoPoint), new("E-mail", FieldType.Email),
         new("Lien web", FieldType.Url), new("Case à cocher", FieldType.Checkbox),
         new("Liste déroulante", FieldType.Dropdown), new("Commentaire", FieldType.Comment),
-        new("Document", FieldType.Document), new("Rendez-vous", FieldType.Meetings),
-        new("Historique agenda", FieldType.AgendaHistory)
+        new("Document", FieldType.Document), new("Rendez-vous", FieldType.Meetings)
     ];
 
     public IReadOnlyList<DynamicRecordFieldItem> EditableStandaloneFields => _dynamicRecordViewModel.StandaloneFields;
@@ -74,70 +69,6 @@ public partial class ClientDetailsViewModel(
     }
 
     public bool HasDynamicBlocks => _dynamicRecordViewModel.Blocks.Count > 0 || _dynamicRecordViewModel.StandaloneFields.Count > 0;
-
-    public ObservableCollection<AgendaHistoryPreviewItem> AgendaHistoryPreviewRecords =>
-        _agendaHistoryPreviewRecords;
-
-    public bool HasAgendaHistoryRecords => _agendaHistoryPreviewRecords.Count > 0;
-
-    [ObservableProperty]
-    private string agendaHistoryError = string.Empty;
-
-    [ObservableProperty]
-    private bool isAgendaHistoryLoading;
-
-    public async Task RefreshAgendaHistoryAsync(CancellationToken cancellationToken = default)
-    {
-        if (CurrentClient is null || _agendaHistoryPreviewService is null)
-            return;
-
-        var historyFields = _dynamicRecordViewModel.Blocks
-            .SelectMany(block => block.Fields)
-            .Concat(_dynamicRecordViewModel.StandaloneFields)
-            .Where(field => field.IsAgendaHistory)
-            .ToArray();
-
-        try
-        {
-            IsAgendaHistoryLoading = true;
-            AgendaHistoryError = string.Empty;
-            foreach (var field in historyFields)
-            {
-                field.IsAgendaHistoryLoading = true;
-                field.AgendaHistoryError = string.Empty;
-            }
-
-            var preview = await _agendaHistoryPreviewService.GetPreviewAsync(CurrentClient.Id, cancellationToken);
-            _agendaHistoryPreviewRecords.Clear();
-            foreach (var item in preview)
-                _agendaHistoryPreviewRecords.Add(item);
-
-            foreach (var field in historyFields)
-            {
-                field.AgendaHistoryRecords.Clear();
-                foreach (var item in preview)
-                    field.AgendaHistoryRecords.Add(item);
-                field.OnAgendaHistoryChanged();
-            }
-
-            OnPropertyChanged(nameof(AgendaHistoryPreviewRecords));
-            OnPropertyChanged(nameof(HasAgendaHistoryRecords));
-        }
-        catch (Exception exception)
-        {
-            AgendaHistoryError = exception.Message;
-            foreach (var field in historyFields)
-                field.AgendaHistoryError = exception.Message;
-            OnPropertyChanged(nameof(AgendaHistoryPreviewRecords));
-            OnPropertyChanged(nameof(HasAgendaHistoryRecords));
-        }
-        finally
-        {
-            IsAgendaHistoryLoading = false;
-            foreach (var field in historyFields)
-                field.IsAgendaHistoryLoading = false;
-        }
-    }
 
     public bool IsIdentityEditing => false;
 
@@ -223,7 +154,6 @@ public partial class ClientDetailsViewModel(
             CurrentClient = await _clientService.GetByIdAsync(id);
             LoadEditableClientFields();
             await EnsureDynamicRecordLoadedAsync();
-            await RefreshAgendaHistoryAsync();
             ObserveDynamicFields();
             OnPropertyChanged(nameof(EditableDynamicBlocks));
             OnPropertyChanged(nameof(Pages));
@@ -271,7 +201,6 @@ public partial class ClientDetailsViewModel(
             added.IsBlockEditing = true;
         }
         ObserveDynamicFields();
-        await RefreshAgendaHistoryAsync(cancellationToken);
         OnPropertyChanged(nameof(EditableDynamicBlocks));
         AutoSaveStatus = "Champ ajouté";
         OnPropertyChanged(nameof(AutoSaveStatus));
