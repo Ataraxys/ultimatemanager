@@ -10,6 +10,10 @@
              Title="Client">
     <Grid>
     <ScrollView x:Name="ClientEditScrollView">
+        <ScrollView.GestureRecognizers>
+            <DropGestureRecognizer AllowDrop="True" DragOver="OnReorderSurfaceDragOver"
+                                   DragLeave="OnReorderSurfaceDragLeave" />
+        </ScrollView.GestureRecognizers>
         <VerticalStackLayout Padding="20,16,20,28" Spacing="16">
             <VerticalStackLayout.GestureRecognizers>
                 <SwipeGestureRecognizer Direction="Left,Right" Swiped="OnPageSwiped" />
