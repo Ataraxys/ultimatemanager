@@ -43,6 +43,18 @@ public partial class ListDisplayEditorPage : ContentPage, IQueryAttributable
         }
     }
 
+    private async void OnApplyTemplateClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            await _viewModel.ApplySelectedTemplateAsync();
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Modèle impossible à appliquer", exception.Message, "OK");
+        }
+    }
+
     private async void OnSaveClicked(object? sender, EventArgs e)
     {
         try
