@@ -325,7 +325,8 @@ public sealed class SqliteListRepository : IListRepository
 
         try
         {
-            var criteria = System.Text.Json.JsonSerializer.Deserialize<AgendaListCriteria>(criteriaJson)
+            var criteria = System.Text.Json.JsonSerializer.Deserialize<AgendaListCriteria>(
+                criteriaJson, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))
                 ?? new AgendaListCriteria();
             return System.Text.Json.JsonSerializer.Serialize(criteria with { ContactId = null });
         }
