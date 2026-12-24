@@ -157,11 +157,20 @@ public sealed class SqliteListRepository : IListRepository
         await EnsureRecordTemplateAsync(template.RecordTemplateId, workspaceId, cancellationToken);
 
         var templateName = RequiredName(template.Name);
-        var existingRow = template.Id == Guid.Empty
-            ? await _database.ReadAsync(connection => connection.Table<ListTemplateRow>()
-                .Where(row => row.WorkspaceId == workspaceId && row.Name == templateName)
-                .FirstOrDefaultAsync(), cancellationToken)
-            : await _database.ReadAsync(connection => connection.FindAsync<ListTemplateRow>(template.Id), cancellationToken);
+        ListTemplateRow? existingRow;
+        if (template.Id == Guid.Empty)
+        {
+            var sameName = (await GetTemplatesAsync(cancellationToken))
+                .FirstOrDefault(item => string.Equals(item.Name, templateName, StringComparison.OrdinalIgnoreCase));
+            existingRow = sameName is null
+                ? null
+                : await _database.ReadAsync(connection => connection.FindAsync<ListTemplateRow>(sameName.Id), cancellationToken);
+        }
+        else
+        {
+            existingRow = await _database.ReadAsync(
+                connection => connection.FindAsync<ListTemplateRow>(template.Id), cancellationToken);
+        }
         if (existingRow is not null && existingRow.WorkspaceId != workspaceId)
             throw new InvalidOperationException("Le modèle n’appartient pas à l’espace de travail actif.");
         var existing = existingRow is null ? null : Map(existingRow);
