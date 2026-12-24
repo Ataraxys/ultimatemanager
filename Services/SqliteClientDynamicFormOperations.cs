@@ -134,8 +134,11 @@ public sealed class SqliteClientDynamicFormOperations
         client.UpdatedAt = now;
         var contact = ClientContactMapper.Map(client);
         var recordId = await _createContactWithDraft.ExecuteAsync(contact, snapshot, fieldValues, cancellationToken);
-        return await _getRecord(recordId, cancellationToken)
+        var createdRecord = await _getRecord(recordId, cancellationToken)
             ?? throw new InvalidOperationException("La fiche client enregistrée est introuvable.");
+        await _ensureMeetingsObject(createdRecord.Record.TemplateId);
+        return await _getRecord(recordId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche client enregistrée est introuvable après initialisation de ses objets intégrés.");
     }
 
     internal async Task<TemplateDefinition> SaveClientTemplateAsync(
