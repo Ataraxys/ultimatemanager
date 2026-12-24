@@ -166,7 +166,7 @@
                                         <Setter Property="Opacity" Value="0.62" />
                                     </DataTrigger>
                                 </Border.Triggers>
-                            <VerticalStackLayout Spacing="8" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsBlockDragActive}">
+                            <VerticalStackLayout Spacing="8">
                                 <HorizontalStackLayout Spacing="4" IsVisible="{Binding IsStandaloneGroup}" HorizontalOptions="End"
                                                        >
                                     <HorizontalStackLayout.Triggers>
