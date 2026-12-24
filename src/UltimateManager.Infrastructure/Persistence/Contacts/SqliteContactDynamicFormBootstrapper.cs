@@ -67,7 +67,7 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
             foreach (var template in clientTemplates)
             {
                 EnsureMeetingsObject(connection, template.Id, workspaceId);
-                EnsureAgendaHistoryObject(connection, template.Id, workspaceId);
+                RemoveLegacyAgendaHistoryFields(connection, template.Id);
             }
         }, cancellationToken);
     }
@@ -78,7 +78,7 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
         await _database.ExecuteTransactionAsync(connection =>
         {
             EnsureMeetingsObject(connection, templateId, _workspaceContext.WorkspaceId);
-            EnsureAgendaHistoryObject(connection, templateId, _workspaceContext.WorkspaceId);
+            RemoveLegacyAgendaHistoryFields(connection, templateId);
         }, cancellationToken);
     }
 
@@ -139,87 +139,50 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
         }
     }
 
-    private static void EnsureAgendaHistoryObject(
+    /// <summary>
+    /// Removes the previous, incorrect implementation where Agenda history was
+    /// persisted as a dynamic-form field. The history is now a standalone generic List.
+    /// </summary>
+    private static void RemoveLegacyAgendaHistoryFields(
         SQLite.SQLiteConnection connection,
-        Guid templateId,
-        Guid workspaceId)
+        Guid templateId)
     {
-        var template = connection.Find<EntityTemplateRow>(templateId);
-        if (template is null || template.WorkspaceId != workspaceId ||
-            !string.Equals(template.EntityType, "Client", StringComparison.OrdinalIgnoreCase))
-            return;
-
-        var existingField = connection.Table<FieldDefinitionRow>()
-            .FirstOrDefault(field => field.TemplateId == templateId &&
-                                     field.FieldType == (int)FieldType.AgendaHistory);
-        if (existingField is not null)
-        {
-            if (string.Equals(existingField.Label, "Historique agenda", StringComparison.OrdinalIgnoreCase))
-            {
-                existingField.Label = "Rendez-vous associés";
-                connection.Update(existingField);
-            }
-            if (existingField.BlockDefinitionId is Guid existingBlockId)
-            {
-                var existingBlock = connection.Find<BlockDefinitionRow>(existingBlockId);
-                if (existingBlock is not null)
-                    EnsureBlockInstances(connection, workspaceId, templateId, existingBlock);
-            }
-            return;
-        }
-
-        var blocks = connection.Table<BlockDefinitionRow>()
-            .Where(block => block.TemplateId == templateId)
+        var legacyFields = connection.Table<FieldDefinitionRow>()
+            .Where(field => field.TemplateId == templateId &&
+                            field.FieldType == (int)FieldType.AgendaHistory)
             .ToList();
-        var historyBlock = blocks.FirstOrDefault(block =>
-            string.Equals(block.Name, "Historique agenda", StringComparison.OrdinalIgnoreCase));
-        if (historyBlock is null)
+
+        foreach (var field in legacyFields)
         {
-            historyBlock = CreateBlock(
-                templateId,
-                "Historique agenda",
-                blocks.Count == 0 ? 0 : blocks.Max(block => block.DisplayOrder) + 1);
-            connection.Insert(historyBlock);
-        }
+            var values = connection.Table<FieldValueRow>()
+                .Where(value => value.FieldDefinitionId == field.Id)
+                .ToList();
+            foreach (var value in values)
+                connection.Delete(value);
 
-        var fields = connection.Table<FieldDefinitionRow>()
-            .Where(field => field.BlockDefinitionId == historyBlock.Id)
-            .ToList();
-        connection.Insert(CreateField(
-            templateId,
-            historyBlock.Id,
-            "Rendez-vous associés",
-            FieldType.AgendaHistory,
-            fields.Count == 0 ? 0 : fields.Max(field => field.DisplayOrder) + 1));
+            connection.Delete(field);
 
-        EnsureBlockInstances(connection, workspaceId, templateId, historyBlock);
-    }
+            if (field.BlockDefinitionId is not Guid blockId)
+                continue;
 
-    private static void EnsureBlockInstances(
-        SQLite.SQLiteConnection connection,
-        Guid workspaceId,
-        Guid templateId,
-        BlockDefinitionRow block)
-    {
-        var records = connection.Table<EntityRecordRow>()
-            .Where(record => record.WorkspaceId == workspaceId && record.TemplateId == templateId)
-            .ToList();
-        foreach (var record in records)
-        {
-            var hasInstance = connection.Table<BlockInstanceRow>()
-                .Any(instance => instance.EntityRecordId == record.Id &&
-                                 instance.BlockDefinitionId == block.Id);
-            if (!hasInstance)
-            {
-                connection.Insert(new BlockInstanceRow
-                {
-                    Id = Guid.NewGuid(),
-                    EntityRecordId = record.Id,
-                    BlockDefinitionId = block.Id,
-                    Name = block.Name,
-                    DisplayOrder = block.DisplayOrder
-                });
-            }
+            var block = connection.Find<BlockDefinitionRow>(blockId);
+            if (block is null ||
+                !string.Equals(block.Name, "Historique agenda", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            var remainingFields = connection.Table<FieldDefinitionRow>()
+                .Where(item => item.BlockDefinitionId == blockId)
+                .ToList();
+            if (remainingFields.Count > 0)
+                continue;
+
+            var instances = connection.Table<BlockInstanceRow>()
+                .Where(instance => instance.BlockDefinitionId == blockId)
+                .ToList();
+            foreach (var instance in instances)
+                connection.Delete(instance);
+
+            connection.Delete(block);
         }
     }
 
