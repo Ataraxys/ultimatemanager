@@ -219,15 +219,22 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
 
     private async void OnCallDynamicFieldClicked(object? sender, EventArgs e)
     {
-        if (sender is Button { BindingContext: DynamicRecordFieldItem field })
+        if (sender is not BindableObject { BindingContext: DynamicRecordFieldItem field })
+            return;
+
+        try
         {
             await _viewModel.CallDynamicFieldAsync(field);
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Appel indisponible", exception.Message, "OK");
         }
     }
 
     private async void OnSendSmsClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
+        if (sender is not BindableObject { BindingContext: DynamicRecordFieldItem field })
             return;
 
         try
@@ -242,7 +249,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
 
     private async void OnOpenWhatsAppClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
+        if (sender is not BindableObject { BindingContext: DynamicRecordFieldItem field })
             return;
 
         try
