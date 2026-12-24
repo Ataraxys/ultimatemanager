@@ -17,6 +17,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
     private readonly IDynamicFormTemplateCatalog _templateCatalog;
     private readonly DynamicFieldValueSerializer _serializer;
     private readonly IAutomaticBackupService _automaticBackupService;
+    private int _maxVisibleOccurrences = 3;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public AgendaHistoryViewModel(
@@ -72,6 +73,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                 .ToDictionary(field => field.Id);
             var display = JsonSerializer.Deserialize<ListDisplayDefinition>(list.DisplayDefinitionJson, JsonOptions)
                 ?? new ListDisplayDefinition(1, [], null, true);
+            _maxVisibleOccurrences = Math.Clamp(display.MaxVisibleOccurrences, 1, 50);
             var reportField = FindField(fields.Values, "Compte rendu");
             var commentsField = FindField(fields.Values, "Commentaires");
             var urlField = FindField(fields.Values, "URL");
@@ -173,18 +175,21 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
         }
     }
 
-    public async Task<IReadOnlyList<AgendaHistoryPreviewItem>> GetPreviewAsync(
+    public async Task<AgendaHistoryPreviewResult> GetPreviewAsync(
         Guid contactId,
+        bool isExpanded = false,
         CancellationToken cancellationToken = default)
     {
         await LoadAsync(contactId, cancellationToken);
-        return Records.Take(3)
+        var items = Records
+            .Take(isExpanded ? Records.Count : _maxVisibleOccurrences)
             .Select(item => new AgendaHistoryPreviewItem(
                 item.DateText,
                 item.TimeText,
                 item.Subject,
                 item.Status))
             .ToArray();
+        return new AgendaHistoryPreviewResult(items, Records.Count, _maxVisibleOccurrences);
     }
 
     public async Task SaveDetailsAsync(AgendaHistoryRecordItem item, CancellationToken cancellationToken = default)
