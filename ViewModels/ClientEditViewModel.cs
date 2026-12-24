@@ -369,7 +369,8 @@ public partial class ClientEditViewModel(
             Templates.Add(EmptyTemplate);
         _templatePreviews.Clear();
         _templatePreviews[EmptyTemplate.Id] = "Les coordonnées et l’identité sont gérées séparément des blocs.";
-        foreach (var template in templates)
+        foreach (var template in templates.Where(item =>
+                     string.Equals(item.Template.EntityType, "Client", StringComparison.OrdinalIgnoreCase)))
         {
             Templates.Add(template.Template);
             _templatePreviews[template.Template.Id] = string.Join(", ", template.Blocks.Select(block =>
