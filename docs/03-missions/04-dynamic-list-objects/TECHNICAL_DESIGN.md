@@ -155,7 +155,8 @@ The first Agenda-backed implementation is now present on `feature/pre-playstore-
 - Complete backup format version 4 includes list definitions, saved templates, and source links; version 3 validation remains supported.
 
 Not yet implemented:
-- Dropdown fields consuming list definitions as dynamic option catalogues. Existing static dropdown options remain unchanged.
+- Dropdown fields can now reference an existing list. The first visible display column supplies the option label, and the selected value persists the stable list-record ID. Legacy inline static dropdown options remain supported.
 - A general-purpose visual criteria builder and source selector for providers beyond Agenda.
+- Dropdown list references currently target a concrete list definition; a reusable list-template-to-contextual-instance resolver is still needed before contact-specific Agenda lists can be safely reused across every contact template.
 - Restore/import of the new list data; the existing backup system still does not implement restore.
 - Android emulator/device validation of the new flows.
