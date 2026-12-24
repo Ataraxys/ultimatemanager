@@ -16,6 +16,7 @@ public partial class AgendaHistoryViewModel : ObservableObject
     private readonly IDynamicFormRecordRepository _recordRepository;
     private readonly IDynamicFormTemplateCatalog _templateCatalog;
     private readonly DynamicFieldValueSerializer _serializer;
+    private readonly IAutomaticBackupService _automaticBackupService;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public AgendaHistoryViewModel(
@@ -24,7 +25,8 @@ public partial class AgendaHistoryViewModel : ObservableObject
         IListRepository listRepository,
         IDynamicFormRecordRepository recordRepository,
         IDynamicFormTemplateCatalog templateCatalog,
-        DynamicFieldValueSerializer serializer)
+        DynamicFieldValueSerializer serializer,
+        IAutomaticBackupService automaticBackupService)
     {
         _presetService = presetService ?? throw new ArgumentNullException(nameof(presetService));
         _synchronizationService = synchronizationService ?? throw new ArgumentNullException(nameof(synchronizationService));
@@ -32,6 +34,7 @@ public partial class AgendaHistoryViewModel : ObservableObject
         _recordRepository = recordRepository ?? throw new ArgumentNullException(nameof(recordRepository));
         _templateCatalog = templateCatalog ?? throw new ArgumentNullException(nameof(templateCatalog));
         _serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
+        _automaticBackupService = automaticBackupService ?? throw new ArgumentNullException(nameof(automaticBackupService));
     }
 
     public ObservableCollection<AgendaHistoryRecordItem> Records { get; } = [];
@@ -57,6 +60,7 @@ public partial class AgendaHistoryViewModel : ObservableObject
             ErrorMessage = string.Empty;
             var list = await _presetService.GetOrCreateAgendaHistoryAsync(contactId, cancellationToken);
             await _synchronizationService.SynchronizeAsync(list.Id, contactId, "Client", cancellationToken);
+            await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
 
             var template = await _templateCatalog.GetByIdAsync(list.RecordTemplateId, cancellationToken)
                 ?? throw new InvalidOperationException("Le modèle de fiche de l’historique est introuvable.");
@@ -180,7 +184,10 @@ public partial class AgendaHistoryViewModel : ObservableObject
             values[item.UrlFieldId] = _serializer.Serialize(FieldType.Url, item.Url);
 
         if (values.Count > 0)
+        {
             await _recordRepository.SaveFieldValuesAsync(item.RecordId, values, cancellationToken);
+            await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+        }
     }
 
     public async Task AttachDocumentAsync(
@@ -216,6 +223,7 @@ public partial class AgendaHistoryViewModel : ObservableObject
 
             item.DocumentFileName = fileName;
             item.DocumentPath = destination;
+            await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
         }
         catch
         {
