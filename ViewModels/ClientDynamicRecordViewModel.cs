@@ -200,6 +200,11 @@ public sealed class ClientDynamicRecordViewModel(
                 {
                     result.Add(GetStandaloneDisplayItem(standaloneFieldItem));
                 }
+                else if (string.Equals(item.Type, "List", StringComparison.OrdinalIgnoreCase) &&
+                         string.Equals(item.ObjectKey, "agenda", StringComparison.OrdinalIgnoreCase))
+                {
+                    result.Add(DynamicRecordBlockItem.ForList("agenda", "Historique agenda"));
+                }
             }
 
             return result;
