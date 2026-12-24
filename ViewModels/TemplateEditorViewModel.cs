@@ -717,11 +717,13 @@ public sealed class TemplateBlockEditorItem : ObservableObject
     {
         Model = model.Block;
         Fields = new ObservableCollection<TemplateFieldEditorItem>(model.Fields.Select(field => new TemplateFieldEditorItem(field)));
+        Fields.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsLegacyAgendaHistoryOnly));
     }
 
     public BlockDefinition Model { get; }
     public ObservableCollection<TemplateFieldEditorItem> Fields { get; }
     public Guid Id => Model.Id;
+    public bool IsLegacyAgendaHistoryOnly => Fields.Count > 0 && Fields.All(field => field.IsLegacyAgendaHistory);
 
     public string Name
     {
