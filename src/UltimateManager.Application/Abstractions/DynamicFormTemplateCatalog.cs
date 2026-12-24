@@ -35,7 +35,9 @@ public sealed record DynamicFormTemplatePageItem(
     string Type,
     Guid? BlockId,
     Guid? FieldId,
-    int DisplayOrder);
+    int DisplayOrder,
+    Guid? ObjectId = null,
+    string? ObjectKey = null);
 
 public sealed record DynamicFormTemplate(
     Guid Id,
