@@ -86,7 +86,8 @@ public sealed class AgendaListPresetService : IListPresetService
 
         var clientField = RequiredField("Client");
         var dateField = RequiredField("Date rendez-vous");
-        var timeField = RequiredField("Heure");
+        var startTimeField = RequiredField("Heure début");
+        var endTimeField = RequiredField("Heure fin");
         var subjectField = RequiredField("Objet");
         var statusField = RequiredField("Statut");
         var locationField = RequiredField("Lieu");
@@ -95,7 +96,7 @@ public sealed class AgendaListPresetService : IListPresetService
             1,
             [
                 new ListDisplayColumn(dateField.Id, "Date", 0, true),
-                new ListDisplayColumn(timeField.Id, "Heure", 1, true),
+                new ListDisplayColumn(startTimeField.Id, "Heure", 1, true),
                 new ListDisplayColumn(subjectField.Id, "Objet", 2, true),
                 new ListDisplayColumn(statusField.Id, "Statut", 3, true)
             ],
@@ -106,7 +107,8 @@ public sealed class AgendaListPresetService : IListPresetService
         {
             new(clientField.Id, "agenda.client", false),
             new(dateField.Id, "agenda.date", true),
-            new(timeField.Id, "agenda.startTime", true),
+            new(startTimeField.Id, "agenda.startTime", true),
+            new(endTimeField.Id, "agenda.endTime", true),
             new(subjectField.Id, "agenda.title", true),
             new(statusField.Id, "agenda.status", true),
             new(locationField.Id, "agenda.location", false)
@@ -148,7 +150,8 @@ public sealed class AgendaListPresetService : IListPresetService
         {
             ("Client", FieldType.ShortText),
             ("Date rendez-vous", FieldType.Date),
-            ("Heure", FieldType.ShortText),
+            ("Heure début", FieldType.ShortText),
+            ("Heure fin", FieldType.ShortText),
             ("Objet", FieldType.ShortText),
             ("Statut", FieldType.ShortText),
             ("Lieu", FieldType.ShortText),
