@@ -87,7 +87,8 @@ internal static class ArchitectureBoundaryTests
             sourcePageId, "Contacts", 2,
             [
                 new("Block", sourceBlockId, null, 0),
-                new("Field", null, sourceFieldId, 1)
+                new("Field", null, sourceFieldId, 1),
+                new("List", null, null, 2, null, "agenda")
             ]);
 
         var copyId = Guid.NewGuid();
@@ -95,14 +96,16 @@ internal static class ArchitectureBoundaryTests
             source, copyId,
             [
                 new("Field", null, copiedFieldId, 1),
-                new("Block", copiedBlockId, null, 0)
+                new("Block", copiedBlockId, null, 0),
+                new("List", null, null, 2, null, "agenda")
             ], displayOrder: 3);
 
         if (copy.Id != copyId || copy.Id == source.Id ||
             copy.Title != "Contacts (copie)" || copy.DisplayOrder != 3 ||
-            copy.Items.Count != 2 ||
+            copy.Items.Count != 3 ||
             copy.Items[0].BlockId != copiedBlockId || copy.Items[0].DisplayOrder != 0 ||
             copy.Items[1].FieldId != copiedFieldId || copy.Items[1].DisplayOrder != 1 ||
+            copy.Items[2].Type != "List" || copy.Items[2].ObjectKey != "agenda" || copy.Items[2].DisplayOrder != 2 ||
             copy.Items.Any(item => item.BlockId == sourceBlockId || item.FieldId == sourceFieldId))
             throw new InvalidOperationException("La duplication de page doit conserver l'ordre tout en ne référençant que les définitions copiées.");
 
