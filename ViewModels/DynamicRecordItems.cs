@@ -223,6 +223,8 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     public bool IsAgendaHistory => FieldType == FieldType.AgendaHistory;
     public ObservableCollection<AgendaHistoryPreviewItem> AgendaHistoryRecords { get; } = [];
     public bool HasAgendaHistoryRecords => AgendaHistoryRecords.Count > 0;
+    [ObservableProperty] private string agendaHistoryError = string.Empty;
+    [ObservableProperty] private bool isAgendaHistoryLoading;
     public void OnAgendaHistoryChanged() => OnPropertyChanged(nameof(HasAgendaHistoryRecords));
     public Keyboard InputKeyboard => FieldType switch
     {
