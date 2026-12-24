@@ -69,7 +69,7 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
     public ObservableCollection<DynamicRecordFieldItem> Fields { get; } = new(fields);
 
     public bool IsLegacyAgendaHistoryOnly =>
-        !IsStandaloneGroup && Fields.Count > 0 && Fields.All(field => field.IsAgendaHistory);
+        !IsStandaloneGroup && Fields.Count > 0 && Fields.All(item => item.IsAgendaHistory);
 }
 
 public sealed record DropdownListOption(string Value, string Label);
