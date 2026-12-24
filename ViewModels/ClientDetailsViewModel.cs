@@ -73,7 +73,8 @@ public partial class ClientDetailsViewModel(
 
     public bool HasDynamicBlocks => _dynamicRecordViewModel.Blocks.Count > 0 || _dynamicRecordViewModel.StandaloneFields.Count > 0;
 
-    public ObservableCollection<AgendaHistoryRecordItem> AgendaHistoryRecords => _agendaHistoryViewModel.Records;
+    public IReadOnlyList<AgendaHistoryRecordItem> AgendaHistoryPreviewRecords =>
+        _agendaHistoryViewModel.Records.Take(3).ToArray();
 
     public bool HasAgendaHistoryRecords => _agendaHistoryViewModel.Records.Count > 0;
 
@@ -93,13 +94,13 @@ public partial class ClientDetailsViewModel(
             IsAgendaHistoryLoading = true;
             AgendaHistoryError = string.Empty;
             await _agendaHistoryViewModel.LoadAsync(CurrentClient.Id, cancellationToken);
-            OnPropertyChanged(nameof(AgendaHistoryRecords));
+            OnPropertyChanged(nameof(AgendaHistoryPreviewRecords));
             OnPropertyChanged(nameof(HasAgendaHistoryRecords));
         }
         catch (Exception exception)
         {
             AgendaHistoryError = exception.Message;
-            OnPropertyChanged(nameof(AgendaHistoryRecords));
+            OnPropertyChanged(nameof(AgendaHistoryPreviewRecords));
             OnPropertyChanged(nameof(HasAgendaHistoryRecords));
         }
         finally
