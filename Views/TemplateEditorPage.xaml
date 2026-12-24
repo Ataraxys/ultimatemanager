@@ -15,6 +15,7 @@
                         
                         <VerticalStackLayout Spacing="12">
                             <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                                <Image Source="layers.svg" WidthRequest="20" HeightRequest="20" VerticalOptions="Center" />
                                 <Label Grid.Column="1" Text="{Binding Block.Name}" FontFamily="OpenSansSemibold" FontSize="17" VerticalOptions="Center" />
                                 <Button Grid.Column="2" BindingContext="{Binding Block}" Text="✎" FontSize="18" Padding="8,2" Clicked="OnEditBlockClicked" />
                                 <Button Grid.Column="3" BindingContext="{Binding Block}" Text="×" FontSize="22" Padding="8,2" TextColor="#C62828" Clicked="OnDeleteBlockClicked" />
@@ -29,13 +30,14 @@
                                         <Border Padding="10,8" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 12"
                                                 IsVisible="{Binding IsLegacyAgendaHistory, Converter={StaticResource InverseBooleanConverter}}">
                                             
-                                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-                                                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+                                                <Image Source="{Binding Icon}" WidthRequest="18" HeightRequest="18" VerticalOptions="Center" />
+                                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                                                     <Label Text="{Binding Label}" FontFamily="OpenSansSemibold" FontSize="14" />
                                                     <Label Text="{Binding FieldTypeLabel}" FontSize="11" TextColor="{StaticResource Gray500}" />
                                                 </VerticalStackLayout>
-                                                <Button Grid.Column="1" Text="Déplacer" FontSize="11" Padding="8,3" Clicked="OnMoveFieldInBlockClicked" />
-                                                <Button Grid.Column="2" Text="✎" FontSize="18" Padding="10,3" Clicked="OnEditFieldClicked" />
+                                                <Button Grid.Column="2" Text="Déplacer" FontSize="11" Padding="8,3" Clicked="OnMoveFieldInBlockClicked" />
+                                                <Button Grid.Column="3" Text="✎" FontSize="18" Padding="10,3" Clicked="OnEditFieldClicked" />
                                             </Grid>
                                         </Border>
                                     </DataTemplate>
