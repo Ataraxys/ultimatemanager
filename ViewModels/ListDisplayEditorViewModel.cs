@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using UltimateManager.Application.Abstractions;
+using UltimateManager.Domain.Enums;
 
 namespace UltimateManager.ViewModels;
 
@@ -162,7 +163,7 @@ public partial class ListDisplayEditorViewModel : ObservableObject
                 Label = field.Label,
                 FieldTypeLabel = field.FieldType.ToString(),
                 IsVisible = column is not null,
-                IsRequired = column?.Required ?? false,
+                IsRequired = column?.Required == true && IsSupportedRequiredType(field.FieldType),
                 DisplayOrder = column?.DisplayOrder ?? field.DisplayOrder
             });
         }
@@ -179,7 +180,15 @@ public partial class ListDisplayFieldItem : ObservableObject
     public string Label { get; init; } = string.Empty;
     public string FieldTypeLabel { get; init; } = string.Empty;
     public int DisplayOrder { get; set; }
+    public bool IsRequiredEnabled => IsVisible && Enum.TryParse<FieldType>(FieldTypeLabel, out var type) &&
+        IsSupportedRequiredType(type);
 
     [ObservableProperty] private bool isVisible;
     [ObservableProperty] private bool isRequired;
+
+    partial void OnIsVisibleChanged(bool value) => OnPropertyChanged(nameof(IsRequiredEnabled));
+
+    private static bool IsSupportedRequiredType(FieldType type) =>
+        type is FieldType.ShortText or FieldType.LongText or FieldType.Number or FieldType.Date or
+            FieldType.Email or FieldType.Url or FieldType.Comment;
 }
