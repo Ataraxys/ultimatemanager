@@ -93,7 +93,8 @@ public interface IListDataSourceProvider
 public sealed record ListDataSourceQuery(
     string CriteriaJson,
     Guid? ContextEntityId,
-    string? ContextEntityType);
+    string? ContextEntityType,
+    bool IgnoreCriteria = false);
 
 public sealed record ListDataSourceOccurrence(
     string SourceOccurrenceId,
