@@ -67,21 +67,28 @@
 
                             <BoxView HeightRequest="1" BackgroundColor="{DynamicResource Border}" />
 
-                            <Label Text="Compte rendu" FontSize="12" FontAttributes="Bold" />
-                            <Editor Text="{Binding Report, Mode=TwoWay}" AutoSize="TextChanges"
-                                    MinimumHeightRequest="64" Placeholder="Ajouter le compte rendu…" />
-                            <Label Text="Commentaires" FontSize="12" FontAttributes="Bold" />
-                            <Editor Text="{Binding Comments, Mode=TwoWay}" AutoSize="TextChanges"
-                                    MinimumHeightRequest="64" Placeholder="Ajouter un commentaire…" />
-                            <Label Text="URL" FontSize="12" FontAttributes="Bold" />
-                            <Entry Text="{Binding Url, Mode=TwoWay}" Placeholder="https://…" Keyboard="Url" />
+                            <VerticalStackLayout Spacing="6" IsVisible="{Binding HasReportField}">
+                                <Label Text="Compte rendu" FontSize="12" FontAttributes="Bold" />
+                                <Editor Text="{Binding Report, Mode=TwoWay}" AutoSize="TextChanges"
+                                        MinimumHeightRequest="64" Placeholder="Ajouter le compte rendu…" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Spacing="6" IsVisible="{Binding HasCommentsField}">
+                                <Label Text="Commentaires" FontSize="12" FontAttributes="Bold" />
+                                <Editor Text="{Binding Comments, Mode=TwoWay}" AutoSize="TextChanges"
+                                        MinimumHeightRequest="64" Placeholder="Ajouter un commentaire…" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Spacing="6" IsVisible="{Binding HasUrlField}">
+                                <Label Text="URL" FontSize="12" FontAttributes="Bold" />
+                                <Entry Text="{Binding Url, Mode=TwoWay}" Placeholder="https://…" Keyboard="Url" />
+                            </VerticalStackLayout>
 
                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                                 <Label Text="{Binding DocumentFileName}" FontSize="11"
                                        TextColor="{DynamicResource TextSecondary}" VerticalOptions="Center"
                                        LineBreakMode="TailTruncation" />
                                 <Button Grid.Column="1" Text="Joindre" Clicked="OnAttachDocumentClicked"
-                                        Padding="10,4" Style="{StaticResource QuietButton}" />
+                                        Padding="10,4" Style="{StaticResource QuietButton}"
+                                        IsVisible="{Binding CanAttachDocument}" />
                                 <Button Grid.Column="2" Text="Ouvrir" Clicked="OnOpenDocumentClicked"
                                         Padding="10,4" Style="{StaticResource QuietButton}"
                                         IsVisible="{Binding HasDocument}" />
