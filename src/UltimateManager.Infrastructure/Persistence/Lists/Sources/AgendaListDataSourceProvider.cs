@@ -67,7 +67,7 @@ public sealed class AgendaListDataSourceProvider : IListDataSourceProvider
                     ["agenda.contactId"] = meeting.ContactId?.ToString("D"),
                     ["agenda.client"] = meeting.ContactId is Guid meetingContactId &&
                                         contactsById.TryGetValue(meetingContactId, out var contact)
-                        ? string.Join(" ", new[] { contact.FirstName, contact.LastName }.Where(part => !string.IsNullOrWhiteSpace(part))).Trim()
+                        ? GetContactDisplayName(contact)
                         : null,
                     ["agenda.date"] = meeting.StartAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                     ["agenda.startAt"] = meeting.StartAt.ToString("O", CultureInfo.InvariantCulture),
@@ -83,6 +83,13 @@ public sealed class AgendaListDataSourceProvider : IListDataSourceProvider
                     ["agenda.notes"] = meeting.Notes
                 }))
             .ToArray();
+    }
+
+    private static string GetContactDisplayName(UltimateManager.Domain.Entities.Contact contact)
+    {
+        var name = string.Join(" ", new[] { contact.FirstName, contact.LastName }
+            .Where(part => !string.IsNullOrWhiteSpace(part))).Trim();
+        return string.IsNullOrWhiteSpace(name) ? contact.Identity : name;
     }
 
     private static AgendaListCriteria DeserializeCriteria(string? json)
