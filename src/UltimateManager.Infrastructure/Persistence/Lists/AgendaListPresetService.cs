@@ -32,7 +32,7 @@ public sealed class AgendaListPresetService : IListPresetService
         _workspaceContext = workspaceContext ?? throw new ArgumentNullException(nameof(workspaceContext));
     }
 
-    public async Task<ListDefinition> GetOrCreateAgendaHistoryAsync(
+    public async Task<ListPresetResult> GetOrCreateAgendaHistoryAsync(
         Guid contactId,
         CancellationToken cancellationToken = default)
     {
@@ -59,7 +59,7 @@ public sealed class AgendaListPresetService : IListPresetService
                 }
             });
         if (existing is not null)
-            return existing;
+            return new ListPresetResult(existing, false);
 
         var recordTemplate = (await _templateCatalog.GetAvailableAsync(cancellationToken))
             .FirstOrDefault(template =>
@@ -139,7 +139,7 @@ public sealed class AgendaListPresetService : IListPresetService
         };
 
         var now = DateTime.UtcNow;
-        return await _listRepository.SaveAsync(new ListDefinition(
+        var created = await _listRepository.SaveAsync(new ListDefinition(
             Guid.NewGuid(),
             _workspaceContext.WorkspaceId,
             "Historique agenda",
@@ -153,6 +153,7 @@ public sealed class AgendaListPresetService : IListPresetService
             now,
             now,
             JsonSerializer.Serialize(mappings, JsonOptions)), cancellationToken);
+        return new ListPresetResult(created, true);
         }
         finally
         {
