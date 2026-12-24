@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Domain.Enums;
+using UltimateManager.Services;
 
 namespace UltimateManager.ViewModels;
 
@@ -13,17 +14,20 @@ public partial class ListDisplayEditorViewModel : ObservableObject
     private readonly IListPresetService _presetService;
     private readonly IListRepository _listRepository;
     private readonly IDynamicFormTemplateCatalog _templateCatalog;
+    private readonly IAutomaticBackupService _automaticBackupService;
     private ListDefinition? _list;
     private Guid _contactId;
 
     public ListDisplayEditorViewModel(
         IListPresetService presetService,
         IListRepository listRepository,
-        IDynamicFormTemplateCatalog templateCatalog)
+        IDynamicFormTemplateCatalog templateCatalog,
+        IAutomaticBackupService automaticBackupService)
     {
         _presetService = presetService ?? throw new ArgumentNullException(nameof(presetService));
         _listRepository = listRepository ?? throw new ArgumentNullException(nameof(listRepository));
         _templateCatalog = templateCatalog ?? throw new ArgumentNullException(nameof(templateCatalog));
+        _automaticBackupService = automaticBackupService ?? throw new ArgumentNullException(nameof(automaticBackupService));
     }
 
     public ObservableCollection<ListDisplayFieldItem> Fields { get; } = [];
@@ -165,6 +169,7 @@ public partial class ListDisplayEditorViewModel : ObservableObject
                 DisplayDefinitionJson = JsonSerializer.Serialize(display, JsonOptions)
             };
             _list = await _listRepository.SaveAsync(updated, SaveAsTemplate, cancellationToken: cancellationToken);
+            await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
             StatusMessage = SaveAsTemplate
                 ? "Affichage enregistré et modèle réutilisable sauvegardé."
                 : "Affichage enregistré.";
