@@ -79,7 +79,7 @@ public sealed class SqliteCompleteBackupSnapshotRepository : ICompleteBackupSnap
             var listDefinitionIds = listDefinitions.Select(item => item.Id).ToHashSet();
             var listRecordSourceLinks = (await connection.Table<ListRecordSourceLinkRow>()
                 .Where(item => item.WorkspaceId == workspaceId).ToListAsync())
-                .Where(item => listDefinitionIds.Contains(item.ListDefinitionId) && recordIds.Contains(item.EntityRecordId))
+                .Where(item => listDefinitionIds.Contains(item.ListDefinitionId))
                 .ToList();
 
             var whatsAppGroups = await connection.Table<WhatsAppGroupRow>()
