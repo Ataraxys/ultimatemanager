@@ -255,8 +255,8 @@ public sealed class ClientDynamicRecordViewModel(
 
     public IReadOnlyDictionary<Guid, string> CaptureFieldValues() =>
         DynamicRecordDraftValueOperations.Capture(AllFields.Select(field =>
-            new DynamicRecordDraftFieldValue(field.Id, field.IsMeetings,
-                field.IsMeetings ? string.Empty : field.SerializeValue())));
+            new DynamicRecordDraftFieldValue(field.Id, field.IsMeetings || field.IsAgendaHistory,
+                field.IsMeetings || field.IsAgendaHistory ? string.Empty : field.SerializeValue())));
 
     public void BeginEditing() => ApplyEditingSession(null);
 
@@ -273,7 +273,7 @@ public sealed class ClientDynamicRecordViewModel(
     {
         var session = DynamicRecordEditingSessionOperations.Create(
             AllFields.Select(field => new DynamicRecordEditingField(
-                field.Id, field.IsMeetings, field.SerializeValue())),
+                field.Id, field.IsMeetings || field.IsAgendaHistory, field.SerializeValue())),
             selectedFieldId);
         _initialFieldValues.Clear();
         foreach (var pair in session.InitialValues)
@@ -300,7 +300,7 @@ public sealed class ClientDynamicRecordViewModel(
         }
 
         _initialFieldValues.Clear();
-        foreach (var field in AllFields.Where(field => !field.IsMeetings))
+        foreach (var field in AllFields.Where(field => !field.IsMeetings && !field.IsAgendaHistory))
             _initialFieldValues[field.Id] = field.SerializeValue();
     }
 
@@ -664,8 +664,8 @@ public sealed class ClientDynamicRecordViewModel(
 
     public IReadOnlyDictionary<Guid, string> CaptureDraftValues() => _isDraft
         ? DynamicRecordDraftValueOperations.Capture(AllFields.Select(field =>
-            new DynamicRecordDraftFieldValue(field.Id, field.IsMeetings,
-                field.IsMeetings ? string.Empty : field.SerializeValue())))
+            new DynamicRecordDraftFieldValue(field.Id, field.IsMeetings || field.IsAgendaHistory,
+                field.IsMeetings || field.IsAgendaHistory ? string.Empty : field.SerializeValue())))
         : throw new InvalidOperationException("La fiche affichée n’est pas un brouillon.");
 
     public void ResetDraft()
@@ -758,7 +758,7 @@ public sealed class ClientDynamicRecordViewModel(
             var pendingValues = new Dictionary<Guid, string>();
             foreach (var field in AllFields)
             {
-                if (field.IsMeetings) continue;
+                if (field.IsMeetings || field.IsAgendaHistory) continue;
                 var serializedValue = field.SerializeValue();
                 if (!persistAllValues &&
                     _initialFieldValues.TryGetValue(field.Id, out var initialValue) &&
