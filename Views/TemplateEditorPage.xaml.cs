@@ -96,7 +96,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         if (sender is not Button { BindingContext: TemplateFieldEditorItem field }) return;
 
         var actions = field.IsDropdown
-            ? new[] { "Renommer", "Changer le type", "Modifier les options", "Supprimer" }
+            ? new[] { "Renommer", "Changer le type", "Modifier les options", "Utiliser une liste enregistrée", "Supprimer" }
             : new[] { "Renommer", "Changer le type", "Supprimer" };
         var action = await DisplayActionSheetAsync($"Modifier « {field.Label} »", "Annuler", null, actions);
         switch (action)
@@ -117,6 +117,9 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
                     try { await _viewModel.UpdateFieldOptionsAsync(field, options); }
                     catch (Exception exception) { await DisplayAlertAsync("Options invalides", exception.Message, "OK"); }
                 }
+                break;
+            case "Utiliser une liste enregistrée":
+                await ChooseListForDropdownAsync(field);
                 break;
             case "Supprimer":
                 var block = FindParentBlock(field);
@@ -149,7 +152,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
     {
         if (sender is not Button { BindingContext: TemplateFieldEditorItem field }) return;
         var actions = field.IsDropdown
-            ? new[] { "Renommer", "Changer le type", "Modifier les options" }
+            ? new[] { "Renommer", "Changer le type", "Modifier les options", "Utiliser une liste enregistrée" }
             : new[] { "Renommer", "Changer le type" };
         var action = await DisplayActionSheetAsync($"Modifier « {field.Label} »", "Annuler", null, actions);
         if (action == "Renommer")
@@ -166,9 +169,40 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
             var options = await DisplayPromptAsync("Options de la liste", "Séparez les options par des points-virgules.", "Enregistrer", "Annuler", initialValue: field.OptionsText);
             if (!string.IsNullOrWhiteSpace(options))
             {
-                try { await _viewModel.UpdateFieldOptionsAsync(field, options); }
+                try { await _viewModel.UseStaticDropdownOptionsAsync(field, options); }
                 catch (Exception exception) { await DisplayAlertAsync("Options invalides", exception.Message, "OK"); }
             }
+        }
+        else if (action == "Utiliser une liste enregistrée")
+        {
+            await ChooseListForDropdownAsync(field);
+        }
+    }
+
+    private async Task ChooseListForDropdownAsync(TemplateFieldEditorItem field)
+    {
+        try
+        {
+            var lists = (await _viewModel.GetAvailableListsAsync())
+                .Where(list => list.IsEnabled)
+                .OrderBy(list => list.Name)
+                .ToArray();
+            if (lists.Length == 0)
+            {
+                await DisplayAlertAsync("Aucune liste", "Créez d’abord une liste et configurez au moins une colonne visible.", "OK");
+                return;
+            }
+
+            var labels = lists.Select(list => list.Name).ToArray();
+            var selected = await DisplayActionSheetAsync("Choisir une liste", "Annuler", null, labels);
+            var index = Array.IndexOf(labels, selected);
+            if (index < 0) return;
+            await _viewModel.ConfigureDropdownFromListAsync(field, lists[index]);
+            await DisplayAlertAsync("Liste associée", $"Le champ utilisera les éléments de « {lists[index].Name} ».", "OK");
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Association impossible", exception.Message, "OK");
         }
     }
 
