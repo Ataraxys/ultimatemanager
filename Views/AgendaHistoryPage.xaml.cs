@@ -50,6 +50,13 @@ public partial class AgendaHistoryPage : ContentPage, IQueryAttributable
         await LoadAsync();
     }
 
+    private async void OnConfigureClicked(object? sender, EventArgs e)
+    {
+        if (_contactId == Guid.Empty)
+            return;
+        await Shell.Current.GoToAsync($"{nameof(ListDisplayEditorPage)}?contactId={_contactId}");
+    }
+
     private async void OnSaveDetailsClicked(object? sender, EventArgs e)
     {
         if (sender is not BindableObject { BindingContext: AgendaHistoryRecordItem item })
