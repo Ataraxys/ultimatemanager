@@ -27,7 +27,7 @@
             <Border Padding="12,9" StrokeThickness="0" StrokeShape="RoundRectangle 12"
                     BackgroundColor="{StaticResource Secondary}"
                     IsVisible="{Binding IsExistingStructureEditing}">
-                <Label Text="MODE STRUCTURE  ·  Déverrouillez un bloc pour ajouter ses champs. Maintenez ⠿ pour déplacer."
+                <Label Text="MODE STRUCTURE  ·  Déverrouillez un bloc pour ajouter ses champs. Maintenez l’icône de déplacement pour réorganiser."
                        FontSize="12" TextColor="{StaticResource Primary}" />
             </Border>
             <Border Padding="12,9" StrokeThickness="0" StrokeShape="RoundRectangle 12"
@@ -74,12 +74,12 @@
             <Label Text="Pages de la fiche" Style="{StaticResource SectionTitle}" />
             <HorizontalStackLayout Spacing="6" HorizontalOptions="End"
                                     IsVisible="{Binding IsStructureEditing}">
-                <Button Text="↶" Clicked="OnUndoStructureClicked"
+                <Button Text=" " ImageSource="undo.svg" Clicked="OnUndoStructureClicked"
                         IsEnabled="{Binding CanUndoStructure}"
                         ToolTipProperties.Text="Annuler la dernière modification"
                         Padding="9,4" FontSize="20" BackgroundColor="Transparent"
                         TextColor="{StaticResource Primary}" />
-                <Button Text="↷" Clicked="OnRedoStructureClicked"
+                <Button Text=" " ImageSource="redo.svg" Clicked="OnRedoStructureClicked"
                         IsEnabled="{Binding CanRedoStructure}"
                         ToolTipProperties.Text="Rétablir la modification"
                         Padding="9,4" FontSize="20" BackgroundColor="Transparent"
@@ -108,12 +108,12 @@
                         </BindableLayout.ItemTemplate>
                     </HorizontalStackLayout>
                 </ScrollView>
-                <Button Text="＋" Clicked="OnAddPageClicked" IsVisible="{Binding IsStructureEditing}" WidthRequest="42" HeightRequest="42" Padding="0" CornerRadius="14" FontSize="22" SemanticProperties.Description="Ajouter une page" />
+                <Button Text=" " ImageSource="plus.svg" Clicked="OnAddPageClicked" IsVisible="{Binding IsStructureEditing}" WidthRequest="42" HeightRequest="42" Padding="0" CornerRadius="14" FontSize="22" SemanticProperties.Description="Ajouter une page" />
             </HorizontalStackLayout>
-            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsStructureEditing}"><Button Text="⋮" Clicked="OnPageOptionsClicked" HorizontalOptions="End" Padding="8,4" BackgroundColor="Transparent" TextColor="{StaticResource Primary}" FontSize="20" /></Grid>
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsStructureEditing}"><Button Text=" " ImageSource="more_vertical.svg" Clicked="OnPageOptionsClicked" HorizontalOptions="End" Padding="8,4" BackgroundColor="Transparent" TextColor="{StaticResource Primary}" FontSize="20" /></Grid>
 
             <Label Text="Contenu de la fiche" Style="{StaticResource SectionTitle}" />
-            <Button Text="＋ Ajouter un élément" Clicked="OnInsertAtPageEndClicked"
+            <Button Text="Ajouter un élément" ImageSource="plus.svg" Clicked="OnInsertAtPageEndClicked"
                     HorizontalOptions="Fill" Padding="14,11"
                     BackgroundColor="{StaticResource Primary}" TextColor="White"
                     IsVisible="{Binding IsStructureEditing}" />
@@ -258,9 +258,9 @@
                                         <Border.GestureRecognizers>
                                             <DragGestureRecognizer BindingContext="{Binding .}" DragStarting="OnBlockDragStarting" DropCompleted="OnReorderDropCompleted" />
                                         </Border.GestureRecognizers>
-                                        <Label Text="⠿" FontSize="22" TextColor="{StaticResource Primary}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                        <Image Source="move.svg" WidthRequest="20" HeightRequest="20" TextColor="{StaticResource Primary}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
                                     </Border>
-                                    <Button Grid.Column="3" Text="⋮" Clicked="OnBlockOptionsClicked" Padding="8,2" FontSize="20" BackgroundColor="Transparent" TextColor="{StaticResource Primary}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
+                                    <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnBlockOptionsClicked" Padding="8,2" FontSize="20" BackgroundColor="Transparent" TextColor="{StaticResource Primary}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                 </Grid>
                                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
                                     <BindableLayout.ItemTemplate>
@@ -295,10 +295,10 @@
                                                           <Border.GestureRecognizers>
                                                               <DragGestureRecognizer BindingContext="{Binding .}" DragStarting="OnFieldDragStarting" DropCompleted="OnReorderDropCompleted" />
                                                           </Border.GestureRecognizers>
-                                                          <Label Text="⠿" FontSize="20" TextColor="{StaticResource Primary}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                                          <Image Source="move.svg" WidthRequest="18" HeightRequest="18" TextColor="{StaticResource Primary}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
                                                       </Border>
                                                      
-                                                     <Button Grid.Column="3" Text="⋮" Clicked="OnFieldOptionsClicked" Padding="8,2" FontSize="20" BackgroundColor="Transparent" TextColor="{StaticResource Primary}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
+                                                     <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnFieldOptionsClicked" Padding="8,2" FontSize="20" BackgroundColor="Transparent" TextColor="{StaticResource Primary}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                                 </Grid>
                                                 <VerticalStackLayout IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
                                                                      InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}"
@@ -454,12 +454,12 @@
                                                TextColor="{StaticResource Gray500}" />
                                     </Border>
                                 </VerticalStackLayout>
-                                <Button Text="＋ Ajouter un champ" Clicked="OnAddFieldClicked"
+                                <Button Text="Ajouter un champ" ImageSource="plus.svg" Clicked="OnAddFieldClicked"
                                         InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}"
                                         HorizontalOptions="Start" Padding="10,5"
                                         IsVisible="{Binding CanEditBlockStructure}"
                                         IsEnabled="{Binding IsUnlocked}" />
-                                <Button Text="＋ Ajouter ici" Clicked="OnInsertAfterBlockClicked"
+                                <Button Text="Ajouter ici" ImageSource="plus.svg" Clicked="OnInsertAfterBlockClicked"
                                         InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}"
                                         HorizontalOptions="Fill" Padding="12,7"
                                         BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}"
@@ -538,12 +538,12 @@
             <BoxView BackgroundColor="Transparent"><BoxView.GestureRecognizers><TapGestureRecognizer Tapped="OnCloseAddSheetClicked" /></BoxView.GestureRecognizers></BoxView>
             <Border VerticalOptions="End" Margin="10,0,10,10" Padding="18" MaximumHeightRequest="640" BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray900}}" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 24">
                 <ScrollView><VerticalStackLayout Spacing="12">
-                    <Grid ColumnDefinitions="*,Auto"><Label Text="Ajouter à cet endroit" FontSize="19" FontFamily="OpenSansSemibold" VerticalOptions="Center" /><Button Grid.Column="1" Text="✕" Clicked="OnCloseAddSheetClicked" Padding="8,4" BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" /></Grid>
-                    <Button Text="＋ Ajouter un champ autonome"
+                    <Grid ColumnDefinitions="*,Auto"><Label Text="Ajouter à cet endroit" FontSize="19" FontFamily="OpenSansSemibold" VerticalOptions="Center" /><Button Grid.Column="1" Text=" " ImageSource="x.svg" Clicked="OnCloseAddSheetClicked" Padding="8,4" BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" /></Grid>
+                    <Button Text="Ajouter un champ autonome" ImageSource="plus.svg"
                             Clicked="OnAddStandaloneFieldFromSheetClicked"
                             HorizontalOptions="Fill"
                             Padding="14,12" />
-                    <Button Text="＋ Ajouter un bloc"
+                    <Button Text="Ajouter un bloc" ImageSource="layers.svg"
                             Clicked="OnAddBlockFromSheetClicked"
                             HorizontalOptions="Fill"
                             Padding="14,12"
