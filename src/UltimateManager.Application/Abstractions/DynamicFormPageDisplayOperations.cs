@@ -1,13 +1,9 @@
 namespace UltimateManager.Application.Abstractions;
 
-/// <summary>A stable reference to a block or standalone field in a page's display order.</summary>
-public readonly record struct DynamicFormPageDisplayItemReference(string Type, Guid DefinitionId);
+/// <summary>A stable reference to a block, standalone field, or reusable list object in page display order.</summary>
+public readonly record struct DynamicFormPageDisplayItemReference(string Type, Guid DefinitionId, string? ObjectKey = null);
 
-/// <summary>
-/// Resolves the visible definition references for a selected dynamic-form page.
-/// Presentation objects remain owned by the UI layer; this operation only decides
-/// which definitions appear and in what order.
-/// </summary>
+/// <summary>Resolves the visible page elements while preserving their configured order.</summary>
 public static class DynamicFormPageDisplayOperations
 {
     public static IReadOnlyList<DynamicFormPageDisplayItemReference> Resolve(
@@ -29,6 +25,9 @@ public static class DynamicFormPageDisplayOperations
         {
             return blocks.Select(id => new DynamicFormPageDisplayItemReference("Block", id))
                 .Concat(fields.Select(id => new DynamicFormPageDisplayItemReference("Field", id)))
+                .Concat(orderedPages.SelectMany(item => item.Items)
+                    .Where(item => SameType(item.Type, "List") && !string.IsNullOrWhiteSpace(item.ObjectKey))
+                    .Select(item => new DynamicFormPageDisplayItemReference("List", Guid.Empty, item.ObjectKey)))
                 .ToArray();
         }
 
@@ -36,33 +35,29 @@ public static class DynamicFormPageDisplayOperations
         var knownFields = fields.ToHashSet();
         var placedBlocks = orderedPages.SelectMany(item => item.Items)
             .Where(item => SameType(item.Type, "Block") && item.BlockId.HasValue)
-            .Select(item => item.BlockId!.Value)
-            .ToHashSet();
+            .Select(item => item.BlockId!.Value).ToHashSet();
         var placedFields = orderedPages.SelectMany(item => item.Items)
             .Where(item => SameType(item.Type, "Field") && item.FieldId.HasValue)
-            .Select(item => item.FieldId!.Value)
-            .ToHashSet();
+            .Select(item => item.FieldId!.Value).ToHashSet();
 
         var result = new List<DynamicFormPageDisplayItemReference>();
         var seenBlocks = new HashSet<Guid>();
         var seenFields = new HashSet<Guid>();
+        var seenLists = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var item in page.Items.OrderBy(item => item.DisplayOrder))
         {
             if (SameType(item.Type, "Block") && item.BlockId is Guid blockId &&
                 knownBlocks.Contains(blockId) && seenBlocks.Add(blockId))
-            {
                 result.Add(new DynamicFormPageDisplayItemReference("Block", blockId));
-            }
             else if (SameType(item.Type, "Field") && item.FieldId is Guid fieldId &&
                      knownFields.Contains(fieldId) && seenFields.Add(fieldId))
-            {
                 result.Add(new DynamicFormPageDisplayItemReference("Field", fieldId));
-            }
+            else if (SameType(item.Type, "List") && !string.IsNullOrWhiteSpace(item.ObjectKey) &&
+                     seenLists.Add(item.ObjectKey))
+                result.Add(new DynamicFormPageDisplayItemReference("List", Guid.Empty, item.ObjectKey));
         }
 
-        // Legacy or newly-created definitions without a page assignment remain visible,
-        // but definitions assigned to another page must never leak into this page.
         foreach (var blockId in blocks.Where(id => !placedBlocks.Contains(id) && seenBlocks.Add(id)))
             result.Add(new DynamicFormPageDisplayItemReference("Block", blockId));
         foreach (var fieldId in fields.Where(id => !placedFields.Contains(id) && seenFields.Add(id)))
