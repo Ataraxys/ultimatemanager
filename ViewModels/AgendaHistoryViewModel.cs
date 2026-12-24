@@ -117,8 +117,8 @@ public partial class AgendaHistoryViewModel : ObservableObject
                             IsSourceBacked = isSourceBacked,
                             IsRequired = column.Required,
                             IsEditable = !isSourceBacked && field is not null &&
-                                fieldType is FieldType.ShortText or FieldType.LongText or FieldType.Number or
-                                    FieldType.Email or FieldType.Url or FieldType.Comment
+                                (fieldType is FieldType.ShortText or FieldType.LongText or FieldType.Number or
+                                    FieldType.Date or FieldType.Email or FieldType.Url or FieldType.Comment)
                         };
                     }).ToArray();
 
