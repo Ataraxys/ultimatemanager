@@ -47,6 +47,9 @@ public partial class ListDisplayEditorViewModel : ObservableObject
     [ObservableProperty] private DateTime endDate = DateTime.Today;
     [ObservableProperty] private string statusMessage = string.Empty;
     [ObservableProperty] private ListTemplateChoice? selectedTemplate;
+    [ObservableProperty] private int maxVisibleOccurrences = 3;
+
+    public IReadOnlyList<int> VisibleOccurrenceChoices { get; } = [1, 3, 5, 10, 20];
 
     public Guid RecordTemplateId => _list?.RecordTemplateId ?? Guid.Empty;
 
@@ -58,6 +61,8 @@ public partial class ListDisplayEditorViewModel : ObservableObject
             _contactId = contactId;
             StatusMessage = string.Empty;
             _list = (await _presetService.GetOrCreateAgendaHistoryAsync(contactId, cancellationToken)).Definition;
+            var savedDisplay = JsonSerializer.Deserialize<ListDisplayDefinition>(_list.DisplayDefinitionJson, JsonOptions);
+            MaxVisibleOccurrences = Math.Clamp(savedDisplay?.MaxVisibleOccurrences ?? 3, 1, 50);
             TemplateName = _list.Name;
             SaveAsNewTemplate = false;
             LoadCriteria(_list.CriteriaJson);
@@ -163,7 +168,10 @@ public partial class ListDisplayEditorViewModel : ObservableObject
                 1,
                 visibleFields,
                 current?.SortFieldKey ?? "agenda.startAt",
-                current?.SortDescending ?? true);
+                current?.SortDescending ?? true)
+            {
+                MaxVisibleOccurrences = Math.Clamp(MaxVisibleOccurrences, 1, 50)
+            };
             var previousCriteria = JsonSerializer.Deserialize<AgendaListCriteria>(_list.CriteriaJson, JsonOptions)
                 ?? new AgendaListCriteria(ContactId: _contactId);
             if (HasStartDate && HasEndDate && StartDate.Date > EndDate.Date)
