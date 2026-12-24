@@ -76,7 +76,8 @@ public sealed class AgendaListPresetService : IListPresetService
 
         var fields = recordTemplate.Blocks.SelectMany(block => block.Fields)
             .Concat(recordTemplate.StandaloneFields ?? [])
-            .ToDictionary(field => field.Label, StringComparer.OrdinalIgnoreCase);
+            .GroupBy(field => field.Label, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
 
         DynamicFormTemplateField RequiredField(string label) =>
             fields.TryGetValue(label, out var field)
