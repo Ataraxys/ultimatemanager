@@ -136,6 +136,12 @@ public sealed class SqliteClientDynamicFormOperations
         var recordId = await _createContactWithDraft.ExecuteAsync(contact, snapshot, fieldValues, cancellationToken);
         var createdRecord = await _getRecord(recordId, cancellationToken)
             ?? throw new InvalidOperationException("La fiche client enregistrée est introuvable.");
+        var draftContainsAgenda = draft.Blocks.SelectMany(block => block.Fields)
+            .Concat(draft.StandaloneFields ?? [])
+            .Any(field => field.FieldType == FieldType.Meetings);
+        if (!draftContainsAgenda)
+            return createdRecord;
+
         await _ensureMeetingsObject(createdRecord.Record.TemplateId);
         return await _getRecord(recordId, cancellationToken)
             ?? throw new InvalidOperationException("La fiche client enregistrée est introuvable après initialisation de ses objets intégrés.");
