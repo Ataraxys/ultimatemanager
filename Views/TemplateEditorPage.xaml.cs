@@ -322,7 +322,8 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
 
     private async void OnAddListFromSheetClicked(object? sender, EventArgs e)
     {
-        var selected = await DisplayActionSheetAsync("Ajouter une liste", "Annuler", null, "Agenda", "Liste déroulante");
+        var selected = await DisplayActionSheetAsync("Ajouter une liste", "Annuler", null,
+            "Agenda", "Historique agenda", "Liste déroulante");
         if (selected == "Liste déroulante")
         {
             var label = await DisplayPromptAsync("Nom du champ", "Nom affiché sur la fiche.", "Ajouter", "Annuler", initialValue: "Liste déroulante");
@@ -330,14 +331,20 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
                 await AddSelectedFieldAsync(label.Trim(), FieldType.Dropdown);
             return;
         }
-        if (!string.Equals(selected, "Agenda", StringComparison.Ordinal))
+        var listKey = selected switch
+        {
+            "Agenda" => "agenda-widget",
+            "Historique agenda" => "agenda",
+            _ => null
+        };
+        if (listKey is null)
             return;
 
         try
         {
             var anchorIndex = _insertAnchor is null ? -1 : _viewModel.PageItems.IndexOf(_insertAnchor);
-            await _viewModel.AddListObjectAsync("agenda");
-            var listItem = _viewModel.PageItems.FirstOrDefault(item => item.IsList && item.ListKey == "agenda");
+            await _viewModel.AddListObjectAsync(listKey);
+            var listItem = _viewModel.PageItems.FirstOrDefault(item => item.IsList && item.ListKey == listKey);
             if (listItem is not null && anchorIndex >= 0)
                 await _viewModel.MovePageItemAsync(listItem, Math.Min(anchorIndex + 1, _viewModel.PageItems.Count - 1));
             OnCloseAddSheetClicked(this, EventArgs.Empty);
