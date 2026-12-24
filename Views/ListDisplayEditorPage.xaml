@@ -41,6 +41,18 @@
                     <CheckBox IsChecked="{Binding OnlyFuture, Mode=TwoWay}" />
                     <Label Text="Uniquement les rendez-vous futurs" FontSize="12" VerticalOptions="Center" />
                 </HorizontalStackLayout>
+                <HorizontalStackLayout Spacing="6">
+                    <CheckBox IsChecked="{Binding HasStartDate, Mode=TwoWay}" />
+                    <Label Text="À partir du" FontSize="12" VerticalOptions="Center" />
+                    <DatePicker Date="{Binding StartDate, Mode=TwoWay}" Format="dd/MM/yyyy"
+                                IsEnabled="{Binding HasStartDate}" />
+                </HorizontalStackLayout>
+                <HorizontalStackLayout Spacing="6">
+                    <CheckBox IsChecked="{Binding HasEndDate, Mode=TwoWay}" />
+                    <Label Text="Jusqu’au" FontSize="12" VerticalOptions="Center" />
+                    <DatePicker Date="{Binding EndDate, Mode=TwoWay}" Format="dd/MM/yyyy"
+                                IsEnabled="{Binding HasEndDate}" />
+                </HorizontalStackLayout>
             </VerticalStackLayout>
         </VerticalStackLayout>
 
