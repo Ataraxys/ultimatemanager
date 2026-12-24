@@ -235,7 +235,7 @@ public partial class AgendaHistoryDisplayCell : ObservableObject
     public bool IsLongText => FieldType is FieldType.LongText or FieldType.Comment;
     public bool IsSimpleText => FieldType is FieldType.ShortText or FieldType.Number or
         FieldType.Email or FieldType.Url or FieldType.Date;
-    public bool IsReadOnly => !IsEditable;
+    public bool IsReadOnly => !IsSimpleText && !IsLongText;
 
     [ObservableProperty] private string value = string.Empty;
 }
