@@ -261,7 +261,6 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
     {
         AddElementSheet.IsVisible = false;
         _insertAnchor = null;
-        _insertAsStandalone = false;
     }
 
     private async void OnAddPageFromTemplateClicked(object? sender, EventArgs e)
