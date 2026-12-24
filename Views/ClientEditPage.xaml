@@ -133,7 +133,8 @@
                 </VerticalStackLayout.GestureRecognizers>
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="viewModels:DynamicRecordBlockItem">
-                        <VerticalStackLayout Spacing="0">
+                        <VerticalStackLayout Spacing="0"
+                                             IsVisible="{Binding IsLegacyAgendaHistoryOnly, Converter={StaticResource InverseBooleanConverter}}">
                             <Border AutomationId="InsertionBefore" HeightRequest="28" Margin="0" Padding="0" StrokeThickness="0" BackgroundColor="Transparent"
                                     IsVisible="{Binding IsReorderTarget}">
                                 <Border.GestureRecognizers>
