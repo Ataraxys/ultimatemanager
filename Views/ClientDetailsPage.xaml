@@ -275,12 +275,12 @@
                                                                 HorizontalOptions="Start" Padding="8,3"
                                                                 Style="{StaticResource QuietButton}" />
                                                     </VerticalStackLayout>
-                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                                        <Label Text="{Binding Label}"
+                                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                                                        <Image Source="{Binding Icon}" WidthRequest="16" HeightRequest="16" VerticalOptions="Center" />
+                                                        <Label Grid.Column="1" Text="{Binding Label}"
                                                                FontSize="13"
                                                                TextColor="{StaticResource Gray500}"
                                                                VerticalOptions="Center" />
-
                                                     </Grid>
                                                     <Label Text="{Binding DisplayValue}"
                                                            IsVisible="{Binding IsValueReadOnly}"
