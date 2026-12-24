@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Domain.Enums;
+using UltimateManager.Infrastructure.Persistence.Lists.Sources;
 
 namespace UltimateManager.ViewModels;
 
@@ -32,6 +33,9 @@ public partial class ListDisplayEditorViewModel : ObservableObject
     [ObservableProperty] private bool isLoading;
     [ObservableProperty] private bool isSaving;
     [ObservableProperty] private bool saveAsTemplate;
+    [ObservableProperty] private bool includeCancelled;
+    [ObservableProperty] private bool onlyPast;
+    [ObservableProperty] private bool onlyFuture;
     [ObservableProperty] private string statusMessage = string.Empty;
     [ObservableProperty] private ListTemplateChoice? selectedTemplate;
 
@@ -45,6 +49,7 @@ public partial class ListDisplayEditorViewModel : ObservableObject
             _contactId = contactId;
             StatusMessage = string.Empty;
             _list = await _presetService.GetOrCreateAgendaHistoryAsync(contactId, cancellationToken);
+            LoadCriteria(_list.CriteriaJson);
             AvailableTemplates.Clear();
             foreach (var template in (await _listRepository.GetTemplatesAsync(cancellationToken))
                          .Where(template => string.Equals(template.DataSourceKey, "agenda", StringComparison.OrdinalIgnoreCase))
@@ -88,6 +93,7 @@ public partial class ListDisplayEditorViewModel : ObservableObject
             FieldMappingsJson = template.FieldMappingsJson,
             SavedTemplateId = template.Id
         };
+        LoadCriteria(_list.CriteriaJson);
         SaveAsTemplate = false;
         await LoadFieldsAsync(cancellationToken);
         StatusMessage = $"Modèle « {template.Name} » appliqué. Enregistrez pour confirmer.";
@@ -136,7 +142,16 @@ public partial class ListDisplayEditorViewModel : ObservableObject
                 visibleFields,
                 current?.SortFieldKey ?? "agenda.startAt",
                 current?.SortDescending ?? true);
-            var updated = _list with { DisplayDefinitionJson = JsonSerializer.Serialize(display, JsonOptions) };
+            var criteria = new AgendaListCriteria(
+                IncludeCancelled,
+                OnlyPast,
+                OnlyFuture,
+                ContactId: _contactId);
+            var updated = _list with
+            {
+                CriteriaJson = JsonSerializer.Serialize(criteria, JsonOptions),
+                DisplayDefinitionJson = JsonSerializer.Serialize(display, JsonOptions)
+            };
             _list = await _listRepository.SaveAsync(updated, SaveAsTemplate, cancellationToken: cancellationToken);
             StatusMessage = SaveAsTemplate
                 ? "Affichage enregistré et modèle réutilisable sauvegardé."
@@ -153,6 +168,28 @@ public partial class ListDisplayEditorViewModel : ObservableObject
         {
             IsSaving = false;
         }
+    }
+
+    partial void OnOnlyPastChanged(bool value)
+    {
+        if (value && OnlyFuture)
+            OnlyFuture = false;
+    }
+
+    partial void OnOnlyFutureChanged(bool value)
+    {
+        if (value && OnlyPast)
+            OnlyPast = false;
+    }
+
+    private void LoadCriteria(string? criteriaJson)
+    {
+        var criteria = JsonSerializer.Deserialize<AgendaListCriteria>(
+            string.IsNullOrWhiteSpace(criteriaJson) ? "{}" : criteriaJson, JsonOptions)
+            ?? new AgendaListCriteria(ContactId: _contactId);
+        IncludeCancelled = criteria.IncludeCancelled;
+        OnlyPast = criteria.OnlyPast;
+        OnlyFuture = criteria.OnlyFuture;
     }
 
     private async Task LoadFieldsAsync(CancellationToken cancellationToken)
