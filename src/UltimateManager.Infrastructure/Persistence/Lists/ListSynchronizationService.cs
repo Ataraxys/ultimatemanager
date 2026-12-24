@@ -94,7 +94,7 @@ public sealed class ListSynchronizationService : IListSynchronizationService
                 foreach (var mapping in mappings)
                 {
                     if (!occurrence.Values.TryGetValue(mapping.SourceFieldKey, out var sourceValue) ||
-                        sourceValue is null)
+                        string.IsNullOrWhiteSpace(sourceValue))
                     {
                         if (mapping.Required)
                             throw new InvalidOperationException(
