@@ -1,3 +1,4 @@
+using System.Text.Json;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Domain.Enums;
 using UltimateManager.Infrastructure.Persistence.DynamicForms.Rows;
@@ -5,8 +6,8 @@ using UltimateManager.Infrastructure.Persistence.DynamicForms.Rows;
 namespace UltimateManager.Infrastructure.Persistence.Contacts;
 
 /// <summary>
-/// Creates the built-in contact template. Agenda is deliberately not bootstrapped
-/// as a field: it is a page-level List object that users add from the template editor.
+/// Creates the built-in mainstream Contact template. Agenda and its history are
+/// page-level List objects, never dynamic fields.
 /// </summary>
 public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBootstrapper
 {
@@ -46,21 +47,58 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
             };
             connection.Insert(systemTemplate);
 
-            var contactBlock = CreateBlock(systemTemplate.Id, "Coordonnées", 0);
-            var notesBlock = CreateBlock(systemTemplate.Id, "Notes", 1);
+            var informationBlock = CreateBlock(systemTemplate.Id, "Informations", 0);
+            var contactBlock = CreateBlock(systemTemplate.Id, "Coordonnées", 1);
+            var addressBlock = CreateBlock(systemTemplate.Id, "Adresse", 2);
+            connection.Insert(informationBlock);
             connection.Insert(contactBlock);
-            connection.Insert(notesBlock);
+            connection.Insert(addressBlock);
 
-            connection.Insert(CreateField(systemTemplate.Id, contactBlock.Id, "Adresse", FieldType.Address, 0));
-            connection.Insert(CreateField(systemTemplate.Id, contactBlock.Id, "Téléphone", FieldType.Phone, 1));
-            connection.Insert(CreateField(systemTemplate.Id, contactBlock.Id, "Email", FieldType.Email, 2));
-            connection.Insert(CreateField(systemTemplate.Id, notesBlock.Id, "Commentaire", FieldType.Comment, 0));
+            connection.Insert(CreateField(systemTemplate.Id, informationBlock.Id, "Nom", FieldType.ShortText, 0));
+            connection.Insert(CreateField(systemTemplate.Id, informationBlock.Id, "Prénom", FieldType.ShortText, 1));
+            connection.Insert(CreateField(systemTemplate.Id, informationBlock.Id, "Société", FieldType.ShortText, 2));
+            connection.Insert(CreateField(systemTemplate.Id, contactBlock.Id, "Téléphone", FieldType.Phone, 0));
+            connection.Insert(CreateField(systemTemplate.Id, contactBlock.Id, "E-mail", FieldType.Email, 1));
+            connection.Insert(CreateField(systemTemplate.Id, addressBlock.Id, "Adresse", FieldType.Address, 0));
+
+            var commentField = new FieldDefinitionRow
+            {
+                Id = Guid.NewGuid(),
+                BlockDefinitionId = null,
+                TemplateId = systemTemplate.Id,
+                Label = "Commentaire",
+                FieldType = (int)FieldType.Comment,
+                DisplayOrder = 0,
+                OptionsJson = "[]"
+            };
+            connection.Insert(commentField);
+
+            var contactPage = new DynamicFormTemplatePage(
+                Guid.NewGuid(),
+                "Contact",
+                0,
+                [
+                    new DynamicFormTemplatePageItem("Block", informationBlock.Id, null, 0),
+                    new DynamicFormTemplatePageItem("Block", contactBlock.Id, null, 1),
+                    new DynamicFormTemplatePageItem("Block", addressBlock.Id, null, 2),
+                    new DynamicFormTemplatePageItem("Field", null, commentField.Id, 3),
+                    new DynamicFormTemplatePageItem("List", null, null, 4, null, "agenda-widget")
+                ]);
+            var historyPage = new DynamicFormTemplatePage(
+                Guid.NewGuid(),
+                "Historique agenda",
+                1,
+                [
+                    new DynamicFormTemplatePageItem("List", null, null, 0, null, "agenda")
+                ]);
+            systemTemplate.PageLayoutJson = JsonSerializer.Serialize(
+                new DynamicFormTemplatePageLayout([contactPage, historyPage]));
+            connection.Update(systemTemplate);
         }, cancellationToken);
     }
 
     /// <summary>
-    /// Kept as a compatibility hook for existing callers. The former Meetings field
-    /// is no longer created; appointment history is now represented by a List page item.
+    /// Compatibility hook for older callers. Agenda is now stored as page-level List objects.
     /// </summary>
     public async Task EnsureMeetingsObjectAsync(Guid templateId, CancellationToken cancellationToken = default)
     {
@@ -82,6 +120,7 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
         TemplateId = templateId,
         Label = label,
         FieldType = (int)type,
-        DisplayOrder = order
+        DisplayOrder = order,
+        OptionsJson = "[]"
     };
 }
