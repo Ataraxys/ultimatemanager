@@ -58,28 +58,29 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
                 connection.Insert(CreateField(systemTemplate.Id, notesBlock.Id, "Commentaire", FieldType.Comment, 0));
                 connection.Insert(CreateField(systemTemplate.Id, meetingsBlock.Id, "Agenda", FieldType.Meetings, 0));
             }
-            else
-            {
-                EnsureMeetingsObject(connection, systemTemplate.Id, workspaceId);
             }
 
-            var privateTemplates = connection.Table<EntityTemplateRow>()
+            var clientTemplates = connection.Table<EntityTemplateRow>()
                 .Where(template => template.WorkspaceId == workspaceId &&
-                                   (template.OwnerEntityId != null || !template.IsReusable) &&
                                    template.EntityType == "Client")
                 .ToList();
 
-            foreach (var template in privateTemplates)
+            foreach (var template in clientTemplates)
+            {
                 EnsureMeetingsObject(connection, template.Id, workspaceId);
+                EnsureAgendaHistoryObject(connection, template.Id, workspaceId);
+            }
         }, cancellationToken);
     }
 
     public async Task EnsureMeetingsObjectAsync(Guid templateId, CancellationToken cancellationToken = default)
     {
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
-        await _database.ExecuteTransactionAsync(
-            connection => EnsureMeetingsObject(connection, templateId, _workspaceContext.WorkspaceId),
-            cancellationToken);
+        await _database.ExecuteTransactionAsync(connection =>
+        {
+            EnsureMeetingsObject(connection, templateId, _workspaceContext.WorkspaceId);
+            EnsureAgendaHistoryObject(connection, templateId, _workspaceContext.WorkspaceId);
+        }, cancellationToken);
     }
 
     private static void EnsureMeetingsObject(
@@ -134,6 +135,68 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
                     BlockDefinitionId = meetingsBlock.Id,
                     Name = meetingsBlock.Name,
                     DisplayOrder = meetingsBlock.DisplayOrder
+                });
+            }
+        }
+    }
+
+    private static void EnsureAgendaHistoryObject(
+        SQLite.SQLiteConnection connection,
+        Guid templateId,
+        Guid workspaceId)
+    {
+        var template = connection.Find<EntityTemplateRow>(templateId);
+        if (template is null || template.WorkspaceId != workspaceId ||
+            !string.Equals(template.EntityType, "Client", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        var existingField = connection.Table<FieldDefinitionRow>()
+            .FirstOrDefault(field => field.TemplateId == templateId &&
+                                     field.FieldType == (int)FieldType.AgendaHistory);
+        if (existingField is not null)
+            return;
+
+        var blocks = connection.Table<BlockDefinitionRow>()
+            .Where(block => block.TemplateId == templateId)
+            .ToList();
+        var historyBlock = blocks.FirstOrDefault(block =>
+            string.Equals(block.Name, "Historique agenda", StringComparison.OrdinalIgnoreCase));
+        if (historyBlock is null)
+        {
+            historyBlock = CreateBlock(
+                templateId,
+                "Historique agenda",
+                blocks.Count == 0 ? 0 : blocks.Max(block => block.DisplayOrder) + 1);
+            connection.Insert(historyBlock);
+        }
+
+        var fields = connection.Table<FieldDefinitionRow>()
+            .Where(field => field.BlockDefinitionId == historyBlock.Id)
+            .ToList();
+        connection.Insert(CreateField(
+            templateId,
+            historyBlock.Id,
+            "Historique agenda",
+            FieldType.AgendaHistory,
+            fields.Count == 0 ? 0 : fields.Max(field => field.DisplayOrder) + 1));
+
+        var records = connection.Table<EntityRecordRow>()
+            .Where(record => record.WorkspaceId == workspaceId && record.TemplateId == templateId)
+            .ToList();
+        foreach (var record in records)
+        {
+            var hasInstance = connection.Table<BlockInstanceRow>()
+                .Any(instance => instance.EntityRecordId == record.Id &&
+                                 instance.BlockDefinitionId == historyBlock.Id);
+            if (!hasInstance)
+            {
+                connection.Insert(new BlockInstanceRow
+                {
+                    Id = Guid.NewGuid(),
+                    EntityRecordId = record.Id,
+                    BlockDefinitionId = historyBlock.Id,
+                    Name = historyBlock.Name,
+                    DisplayOrder = historyBlock.DisplayOrder
                 });
             }
         }
