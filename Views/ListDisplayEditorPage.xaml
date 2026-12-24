@@ -38,8 +38,9 @@
                        FontSize="11" TextColor="{DynamicResource TextSecondary}"
                        VerticalOptions="Center" />
             </Grid>
-            <VerticalStackLayout Spacing="2">
-                <Label Text="Critères Agenda" FontAttributes="Bold" FontSize="13" />
+            <Button Text="{Binding CriteriaToggleLabel}" Clicked="OnToggleCriteriaClicked"
+                    Padding="8,4" HorizontalOptions="Start" Style="{StaticResource QuietButton}" />
+            <VerticalStackLayout Spacing="4" IsVisible="{Binding IsCriteriaExpanded}">
                 <HorizontalStackLayout Spacing="6">
                     <CheckBox IsChecked="{Binding IncludeCancelled, Mode=TwoWay}" />
                     <Label Text="Inclure les rendez-vous annulés" FontSize="12" VerticalOptions="Center" />
