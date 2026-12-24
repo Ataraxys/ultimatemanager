@@ -260,6 +260,7 @@ public partial class ClientDetailsViewModel(
             added.IsBlockEditing = true;
         }
         ObserveDynamicFields();
+        await RefreshAgendaHistoryAsync(cancellationToken);
         OnPropertyChanged(nameof(EditableDynamicBlocks));
         AutoSaveStatus = "Champ ajouté";
         OnPropertyChanged(nameof(AutoSaveStatus));
