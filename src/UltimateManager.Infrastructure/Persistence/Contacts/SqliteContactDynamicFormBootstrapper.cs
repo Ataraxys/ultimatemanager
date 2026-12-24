@@ -58,7 +58,6 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
                 connection.Insert(CreateField(systemTemplate.Id, notesBlock.Id, "Commentaire", FieldType.Comment, 0));
                 connection.Insert(CreateField(systemTemplate.Id, meetingsBlock.Id, "Agenda", FieldType.Meetings, 0));
             }
-            }
 
             var clientTemplates = connection.Table<EntityTemplateRow>()
                 .Where(template => template.WorkspaceId == workspaceId &&
