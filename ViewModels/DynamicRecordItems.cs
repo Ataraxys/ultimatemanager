@@ -235,6 +235,7 @@ public sealed partial class DynamicRecordFieldItem : ObservableObject
     public bool IsDocument => FieldType == FieldType.Document;
     public bool IsMeetings => FieldType == FieldType.Meetings;
     public bool IsAgendaHistory => FieldType == FieldType.AgendaHistory;
+    public bool IsLegacyAgendaField => IsMeetings || IsAgendaHistory;
     public ObservableCollection<AgendaHistoryPreviewItem> AgendaHistoryRecords { get; } = [];
     public bool HasAgendaHistoryRecords => AgendaHistoryRecords.Count > 0;
     [ObservableProperty] private string agendaHistoryError = string.Empty;
