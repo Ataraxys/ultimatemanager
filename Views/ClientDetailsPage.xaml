@@ -236,7 +236,7 @@
                                         <BindableLayout.ItemTemplate>
                                             <DataTemplate x:DataType="viewModels:DynamicRecordFieldItem">
                                                 <VerticalStackLayout Spacing="6"
-                                                                     IsVisible="{Binding IsAgendaHistory, Converter={StaticResource InverseBooleanConverter}}">
+                                                                     IsVisible="{Binding IsLegacyAgendaField, Converter={StaticResource InverseBooleanConverter}}">
                                                     <VerticalStackLayout IsVisible="{Binding IsAgendaHistory}" Spacing="5">
                                                         <Label Text="Historique des rendez-vous" FontSize="12"
                                                                TextColor="{StaticResource Gray600}" />
