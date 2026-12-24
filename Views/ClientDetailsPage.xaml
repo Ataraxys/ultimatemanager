@@ -42,6 +42,10 @@
                                TextColor="{StaticResource Gray900}"
                                Placeholder="Identité"
                                IsReadOnly="True" />
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7">
+                            <Image Source="tag.svg" WidthRequest="17" HeightRequest="17" VerticalOptions="Center" />
+                            <Label Grid.Column="1" Text="Tags" FontAttributes="Bold" FontSize="13" VerticalOptions="Center" />
+                        </Grid>
                         <Label Text="{Binding TagsText}"
                                FontSize="12"
                                TextColor="{StaticResource Primary}"
@@ -307,11 +311,11 @@
                                                              IsEnabled="{Binding IsEditing}" />
                                                     <Grid IsVisible="{Binding IsEmailReadOnly}" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                                         <Label Text="{Binding Value}" VerticalOptions="Center" LineBreakMode="WordWrap" />
-                                                        <Button Grid.Column="1" Text="Écrire" Clicked="OnOpenDynamicFieldClicked" Padding="8,3" IsVisible="{Binding HasEmailValue}" />
+                                                        <Button Grid.Column="1" Text="Écrire" ImageSource="mail.svg" Clicked="OnOpenDynamicFieldClicked" Padding="8,3" IsVisible="{Binding HasEmailValue}" />
                                                     </Grid>
                                                     <Grid IsVisible="{Binding IsUrlReadOnly}" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                                         <Label Text="{Binding Value}" VerticalOptions="Center" LineBreakMode="WordWrap" />
-                                                        <Button Grid.Column="1" Text="Ouvrir" Clicked="OnOpenDynamicFieldClicked" Padding="8,3" IsVisible="{Binding HasUrlValue}" />
+                                                        <Button Grid.Column="1" Text="Ouvrir" ImageSource="file_text.svg" Clicked="OnOpenDynamicFieldClicked" Padding="8,3" IsVisible="{Binding HasUrlValue}" />
                                                     </Grid>
                                                     <Grid IsVisible="{Binding IsPhone}" ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="5">
                                                         <Entry Text="{Binding CountryCode, Mode=TwoWay}"
@@ -395,11 +399,11 @@
                                                             </VerticalStackLayout>
                                                         </Grid>
                                                         <HorizontalStackLayout Spacing="8">
-                                                            <Button Text="Choisir sur la carte"
+                                                            <Button Text="Choisir sur la carte" ImageSource="map_pin.svg"
                                                                     Clicked="OnPickLocationClicked"
                                                                     Padding="10,4"
                                                                     IsVisible="{Binding IsEditing}" />
-                                                            <Button Text="Ouvrir dans Google Maps"
+                                                            <Button Text="Ouvrir dans Google Maps" ImageSource="map_pin.svg"
                                                                     Clicked="OnOpenMapClicked"
                                                                     Padding="10,4" />
                                                         </HorizontalStackLayout>
@@ -418,11 +422,11 @@
                                                                     IsReadOnly="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
                                                         </Grid>
                                                         <HorizontalStackLayout Spacing="8">
-                                                            <Button Text="Choisir sur la carte"
+                                                            <Button Text="Choisir sur la carte" ImageSource="map_pin.svg"
                                                                     Clicked="OnPickLocationClicked"
                                                                     Padding="10,4"
                                                                      IsVisible="{Binding IsEditing}" />
-                                                            <Button Text="Ouvrir dans Google Maps" Clicked="OnOpenMapClicked" Padding="10,4" />
+                                                            <Button Text="Ouvrir dans Google Maps" ImageSource="map_pin.svg" Clicked="OnOpenMapClicked" Padding="10,4" />
                                                         </HorizontalStackLayout>
                                                     </VerticalStackLayout>
                                                     <VerticalStackLayout IsVisible="{Binding IsMeetings}" Spacing="8">
@@ -446,7 +450,7 @@
                                                     </VerticalStackLayout>
                                                     <Grid IsVisible="{Binding IsDocumentReadOnly}" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                                         <Label Text="{Binding DisplayValue}" VerticalOptions="Center" LineBreakMode="TailTruncation" />
-                                                        <Button Grid.Column="1" Text="Ouvrir" Clicked="OnOpenDocumentClicked" IsVisible="{Binding HasDocumentValue}" />
+                                                        <Button Grid.Column="1" Text="Ouvrir" ImageSource="file_text.svg" Clicked="OnOpenDocumentClicked" IsVisible="{Binding HasDocumentValue}" />
                                                     </Grid>
                                                     <Grid IsVisible="{Binding IsDocumentEditing}" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                                         <Entry Text="{Binding DocumentPath}" IsReadOnly="True" Placeholder="Aucun document" />
