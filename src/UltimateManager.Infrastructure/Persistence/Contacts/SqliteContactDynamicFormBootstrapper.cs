@@ -124,7 +124,8 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
             EnsureField("Téléphone", FieldType.Phone, contactBlock.Id, 0);
             EnsureField("E-mail", FieldType.Email, contactBlock.Id, 1, "Email");
             EnsureField("Adresse", FieldType.Address, addressBlock.Id, 0);
-            var commentField = EnsureField("Commentaire", FieldType.Comment, commentsBlock.Id, 0);
+            EnsureField("Commentaire", FieldType.Comment, commentsBlock.Id, 0);
+            EnsureField("Notes complémentaires", FieldType.LongText, commentsBlock.Id, 1);
 
             // Remove legacy agenda fields from the system template; agenda is represented only by Lists.
             foreach (var legacyAgendaField in fields.Where(field =>
