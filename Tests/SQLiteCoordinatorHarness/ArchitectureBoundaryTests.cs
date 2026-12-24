@@ -127,27 +127,39 @@ internal static class ArchitectureBoundaryTests
 
     private static void AssertClientEditStarterTemplateOperations()
     {
-        var ids = new Queue<Guid>(Enumerable.Range(1, 2)
+        var ids = new Queue<Guid>(Enumerable.Range(1, 10)
             .Select(value => Guid.Parse($"00000000-0000-0000-0000-{value:000000000000}")));
         var template = ClientEditTemplateOperations.CreateStarterTemplate(() => ids.Dequeue());
 
-        if (ids.Count != 0 ||
-            template.Template.Id != Guid.Empty ||
-            template.Template.Name != "Fiche de départ" ||
-            template.Template.EntityType != "Client" ||
-            template.Blocks.Count != 1)
-            throw new InvalidOperationException("Le modèle de départ doit conserver son identité et son unique bloc Coordonnées.");
+        if (ids.Count != 0 || template.Template.Id != Guid.Empty ||
+            template.Template.Name != "Fiche de départ" || template.Template.EntityType != "Client" ||
+            template.Blocks.Count != 2 || template.Pages.Count != 2)
+            throw new InvalidOperationException("La fiche de départ doit contenir deux blocs et deux pages avec une identité de brouillon.");
 
-        var address = template.Blocks[0];
-        if (address.Block.Name != "Adresse" || address.Block.DisplayOrder != 0 ||
-            address.Fields.Count != 1 || address.Fields[0].Label != "Adresse" ||
-            address.Fields[0].BlockDefinitionId != address.Block.Id ||
-            address.Fields[0].FieldType != FieldType.Address || address.Fields[0].DisplayOrder != 0)
-            throw new InvalidOperationException("Le bloc Adresse du modèle de départ doit contenir un champ Adresse correctement lié.");
+        var contact = template.Blocks.Single(block => block.Block.Name == "Coordonnées & localisation");
+        var followUp = template.Blocks.Single(block => block.Block.Name == "Notes & documents");
+        if (!contact.Fields.Any(field => field.Label == "Adresse" && field.FieldType == FieldType.Address) ||
+            !contact.Fields.Any(field => field.Label == "Téléphone" && field.FieldType == FieldType.Phone) ||
+            !contact.Fields.Any(field => field.Label == "Email" && field.FieldType == FieldType.Email) ||
+            !followUp.Fields.Any(field => field.Label == "Commentaires" && field.FieldType == FieldType.Comment) ||
+            !followUp.Fields.Any(field => field.Label == "Documents" && field.FieldType == FieldType.Document))
+            throw new InvalidOperationException("Le modèle de départ doit illustrer les coordonnées, le téléphone, les commentaires et les documents.");
 
-        var allIds = new[] { address.Block.Id, address.Fields[0].Id };
-        if (allIds.Distinct().Count() != allIds.Length)
-            throw new InvalidOperationException("Chaque bloc et champ du modèle de départ doit recevoir un identifiant distinct.");
+        var firstPage = template.Pages.Single(page => page.DisplayOrder == 0);
+        var historyPage = template.Pages.Single(page => page.DisplayOrder == 1);
+        if (firstPage.Title != "Fiche & agenda" ||
+            !firstPage.Items.Any(item => item.Type == "List" && item.ObjectKey == "agenda-widget") ||
+            !firstPage.Items.Any(item => item.Type == "Block" && item.BlockId == contact.Block.Id) ||
+            !firstPage.Items.Any(item => item.Type == "Block" && item.BlockId == followUp.Block.Id) ||
+            historyPage.Title != "Historique agenda" ||
+            historyPage.Items.Single().Type != "List" || historyPage.Items.Single().ObjectKey != "agenda")
+            throw new InvalidOperationException("L’agenda doit être sur la première page et son historique sur une deuxième page.");
+
+        var allIds = template.Blocks.Select(block => block.Block.Id)
+            .Concat(template.Blocks.SelectMany(block => block.Fields).Select(field => field.Id))
+            .Concat(template.Pages.Select(page => page.Id));
+        if (allIds.Distinct().Count() != 10)
+            throw new InvalidOperationException("Chaque page, bloc et champ du modèle de départ doit recevoir un identifiant distinct.");
     }
 
     private static void AssertClientTagInputOperations()
