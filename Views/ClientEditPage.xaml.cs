@@ -2062,6 +2062,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private async void OnAddMeetingClicked(object? sender, EventArgs e) =>
         await OpenMeetingEditorAsync(null);
 
+    private async void OnOpenAgendaHistoryClicked(object? sender, EventArgs e)
+    {
+        if (_viewModel.IsNewClient)
+        {
+            await DisplayAlertAsync("Contact non enregistré",
+                "Enregistrez d’abord le contact pour consulter son historique détaillé.", "OK");
+            return;
+        }
+
+        await Shell.Current.GoToAsync($"{nameof(AgendaHistoryPage)}?contactId={_viewModel.ClientId}");
+    }
+
     private async void OnMeetingClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: UltimateManager.Models.Meeting meeting })
