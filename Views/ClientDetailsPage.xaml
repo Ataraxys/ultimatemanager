@@ -4,6 +4,7 @@
              xmlns:viewModels="clr-namespace:UltimateManager.ViewModels"
              xmlns:application="clr-namespace:UltimateManager.Application.Abstractions;assembly=UltimateManager.Application"
              xmlns:models="clr-namespace:UltimateManager.Models"
+             xmlns:services="clr-namespace:UltimateManager.Services"
              xmlns:domain="clr-namespace:UltimateManager.Domain.Entities;assembly=UltimateManager.Domain"
              x:Class="UltimateManager.Views.ClientDetailsPage"
              x:Name="DetailsPage"
@@ -54,10 +55,48 @@
                 <Label Text="Fiche client"
                        FontSize="14"
                        TextColor="{StaticResource Gray500}" />
-                <Button Text="Historique des rendez-vous"
+                <VerticalStackLayout Spacing="5" IsVisible="{Binding HasAgendaHistoryRecords}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Label Text="Rendez-vous" FontSize="13" FontAttributes="Bold"
+                               TextColor="{StaticResource Gray700}" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Text="{Binding AgendaHistoryToggleLabel}"
+                                Clicked="OnToggleAgendaHistoryClicked"
+                                IsVisible="{Binding HasMoreAgendaHistory}"
+                                Padding="8,3" FontSize="11"
+                                Style="{StaticResource QuietButton}" />
+                    </Grid>
+                    <ActivityIndicator IsRunning="{Binding IsAgendaHistoryLoading}"
+                                       IsVisible="{Binding IsAgendaHistoryLoading}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding AgendaHistoryPreviewRecords}" Spacing="0">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="services:AgendaHistoryPreviewItem">
+                                <Grid ColumnDefinitions="72,*" ColumnSpacing="10" Padding="0,5">
+                                    <VerticalStackLayout Spacing="0">
+                                        <Label Text="{Binding DateText}" FontSize="10"
+                                               TextColor="{StaticResource Gray600}" />
+                                        <Label Text="{Binding TimeText}" FontSize="10"
+                                               TextColor="{StaticResource Gray500}" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="1" Spacing="0">
+                                        <Label Text="{Binding Subject}" FontSize="12"
+                                               TextColor="{StaticResource Gray900}"
+                                               LineBreakMode="TailTruncation" />
+                                        <Label Text="{Binding Status}" FontSize="10"
+                                               TextColor="{StaticResource Gray500}" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Label Text="{Binding AgendaHistoryError}" FontSize="10"
+                           TextColor="Tomato"
+                           IsVisible="{Binding AgendaHistoryError, Converter={StaticResource StringNotEmptyConverter}}" />
+                </VerticalStackLayout>
+                <Button Text="Ouvrir l’historique"
                         Clicked="OnOpenAgendaHistoryClicked"
                         HorizontalOptions="Start"
-                        Padding="12,7"
+                        Padding="8,3"
+                        FontSize="11"
                         Style="{StaticResource QuietButton}" />
             </VerticalStackLayout>
 
