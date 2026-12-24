@@ -77,6 +77,7 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
         await _database.ExecuteTransactionAsync(connection =>
         {
             EnsureMeetingsObject(connection, templateId, _workspaceContext.WorkspaceId);
+            EnsureAgendaHistoryObject(connection, templateId, _workspaceContext.WorkspaceId);
         }, cancellationToken);
     }
 
