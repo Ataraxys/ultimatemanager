@@ -2,6 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:viewModels="clr-namespace:UltimateManager.ViewModels"
+             xmlns:services="clr-namespace:UltimateManager.Services"
              xmlns:application="clr-namespace:UltimateManager.Application.Abstractions;assembly=UltimateManager.Application"
              xmlns:models="clr-namespace:UltimateManager.Models"
              xmlns:services="clr-namespace:UltimateManager.Services"
