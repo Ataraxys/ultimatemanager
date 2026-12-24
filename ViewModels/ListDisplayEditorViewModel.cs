@@ -142,11 +142,15 @@ public partial class ListDisplayEditorViewModel : ObservableObject
                 visibleFields,
                 current?.SortFieldKey ?? "agenda.startAt",
                 current?.SortDescending ?? true);
-            var criteria = new AgendaListCriteria(
-                IncludeCancelled,
-                OnlyPast,
-                OnlyFuture,
-                ContactId: _contactId);
+            var previousCriteria = JsonSerializer.Deserialize<AgendaListCriteria>(_list.CriteriaJson, JsonOptions)
+                ?? new AgendaListCriteria(ContactId: _contactId);
+            var criteria = previousCriteria with
+            {
+                IncludeCancelled = IncludeCancelled,
+                OnlyPast = OnlyPast,
+                OnlyFuture = OnlyFuture,
+                ContactId = _contactId
+            };
             var updated = _list with
             {
                 CriteriaJson = JsonSerializer.Serialize(criteria, JsonOptions),
