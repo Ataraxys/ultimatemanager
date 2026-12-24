@@ -2299,10 +2299,19 @@ static async Task TestClientInitializationIdempotentAsync()
         var systemFields = raw.ExecuteScalar<int>(
             "SELECT COUNT(*) FROM FieldDefinitions WHERE BlockDefinitionId IN " +
             "(SELECT Id FROM BlockDefinitions WHERE TemplateId IN (SELECT Id FROM EntityTemplates WHERE IsSystem = 1))");
+        var standaloneFields = raw.ExecuteScalar<int>(
+            "SELECT COUNT(*) FROM FieldDefinitions WHERE TemplateId IN " +
+            "(SELECT Id FROM EntityTemplates WHERE IsSystem = 1) AND BlockDefinitionId IS NULL");
+        var pageLayout = raw.ExecuteScalar<string>(
+            "SELECT PageLayoutJson FROM EntityTemplates WHERE IsSystem = 1");
         Assert(version == 11 && name == "Initial contact schema compatibility",
             "Les onze migrations globales doivent être enregistrées une seule fois.");
-        Assert(systemTemplates == 1 && systemBlocks == 2 && systemFields == 4,
-            "Le bootstrapper doit créer une fiche système simple, sans champ Agenda ni historique artificiel.");
+        Assert(systemTemplates == 1 && systemBlocks == 3 && systemFields == 6 &&
+               standaloneFields == 1 &&
+               pageLayout.Contains("agenda-widget", StringComparison.Ordinal) &&
+               pageLayout.Contains("agenda", StringComparison.Ordinal) &&
+               pageLayout.Contains("Historique agenda", StringComparison.Ordinal),
+            "Le bootstrapper doit créer trois blocs, un commentaire autonome, l’Agenda en page Contact et son historique en page 2.");
     });
 }
 
