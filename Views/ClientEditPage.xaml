@@ -322,7 +322,7 @@
                                                     <Label Text="Date renseignée" VerticalOptions="Center" />
                                                     <DatePicker Date="{Binding DateValue}" IsVisible="{Binding IsDateSet}" IsEnabled="{Binding IsEditing}" />
                                                 </HorizontalStackLayout>
-                                                <Picker IsVisible="{Binding IsDropdown}" ItemsSource="{Binding Options}" SelectedItem="{Binding DropdownValue, Mode=TwoWay}" IsEnabled="{Binding IsEditing}" />
+                                                <Picker IsVisible="{Binding IsDropdown}" ItemsSource="{Binding DropdownItems}" ItemDisplayBinding="{Binding Label}" SelectedItem="{Binding SelectedDropdownItem, Mode=TwoWay}" IsEnabled="{Binding IsEditing}" />
                                                 <Grid IsVisible="{Binding IsPhone}" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                                                     <Entry Text="{Binding CountryCode}" Keyboard="Telephone" Placeholder="+33" WidthRequest="80" IsEnabled="{Binding IsEditing}" />
                                                     <Entry Grid.Column="1" Text="{Binding PhoneNumber}" Keyboard="Telephone" Placeholder="Téléphone" IsEnabled="{Binding IsEditing}" />
