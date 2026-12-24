@@ -321,6 +321,10 @@ public partial class AgendaHistoryRecordItem : ObservableObject
     [ObservableProperty] private string documentPath = string.Empty;
 
     public bool HasDocument => !string.IsNullOrWhiteSpace(DocumentPath) && File.Exists(DocumentPath);
+    public bool CanAttachDocument => DocumentFieldId != Guid.Empty;
+    public bool HasReportField => ReportFieldId != Guid.Empty;
+    public bool HasCommentsField => CommentsFieldId != Guid.Empty;
+    public bool HasUrlField => UrlFieldId != Guid.Empty;
     public bool HasUrl => Uri.TryCreate(Url, UriKind.Absolute, out var uri) &&
                           (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
 
