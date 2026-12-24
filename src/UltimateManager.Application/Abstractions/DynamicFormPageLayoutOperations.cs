@@ -84,15 +84,24 @@ public static class DynamicFormPageLayoutOperations
             .ToArray();
         if (items.Any(item =>
             SameType(item.Type, "Block")
-                ? !item.BlockId.HasValue || item.BlockId.Value == Guid.Empty || item.FieldId.HasValue
+                ? !item.BlockId.HasValue || item.BlockId.Value == Guid.Empty || item.FieldId.HasValue || !string.IsNullOrWhiteSpace(item.ObjectKey)
                 : SameType(item.Type, "Field")
-                    ? !item.FieldId.HasValue || item.FieldId.Value == Guid.Empty || item.BlockId.HasValue
-                    : true))
-            throw new ArgumentException("Duplicated page items must reference valid block or field IDs.", nameof(copiedItems));
+                    ? !item.FieldId.HasValue || item.FieldId.Value == Guid.Empty || item.BlockId.HasValue || !string.IsNullOrWhiteSpace(item.ObjectKey)
+                    : SameType(item.Type, "List")
+                        ? item.BlockId.HasValue || item.FieldId.HasValue || string.IsNullOrWhiteSpace(item.ObjectKey)
+                        : true))
+            throw new ArgumentException("Duplicated page items must reference valid blocks, fields, or list objects.", nameof(copiedItems));
 
-        var referencedIds = items.Select(item => SameType(item.Type, "Block") ? item.BlockId!.Value : item.FieldId!.Value);
-        if (referencedIds.Distinct().Count() != items.Length)
-            throw new ArgumentException("Duplicated page items must reference unique definitions.", nameof(copiedItems));
+        var definitionIds = items
+            .Where(item => SameType(item.Type, "Block") || SameType(item.Type, "Field"))
+            .Select(item => SameType(item.Type, "Block") ? item.BlockId!.Value : item.FieldId!.Value)
+            .ToArray();
+        var listKeys = items.Where(item => SameType(item.Type, "List"))
+            .Select(item => item.ObjectKey!)
+            .ToArray();
+        if (definitionIds.Distinct().Count() != definitionIds.Length ||
+            listKeys.Distinct(StringComparer.OrdinalIgnoreCase).Count() != listKeys.Length)
+            throw new ArgumentException("Duplicated page items must reference unique definitions and list objects.", nameof(copiedItems));
 
         return new DynamicFormTemplatePage(
             newPageId,
