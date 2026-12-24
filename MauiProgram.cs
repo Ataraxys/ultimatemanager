@@ -128,6 +128,8 @@ namespace UltimateManager
             builder.Services.AddTransient<MeetingEditorViewModel>();
             builder.Services.AddTransient<ClientDetailsViewModel>();
             builder.Services.AddTransient<AgendaHistoryViewModel>();
+            builder.Services.AddTransient<IAgendaHistoryPreviewService>(services =>
+                services.GetRequiredService<AgendaHistoryViewModel>());
             builder.Services.AddTransient<ListDisplayEditorViewModel>();
             builder.Services.AddTransient<ClientEditViewModel>();
             builder.Services.AddTransient<TemplatesViewModel>();
