@@ -72,13 +72,11 @@
                                        IsVisible="{Binding IsAgendaHistoryLoading}" />
                     <Label Text="{Binding AgendaHistoryError}" TextColor="Tomato" FontSize="12"
                            IsVisible="{Binding AgendaHistoryError, Converter={StaticResource StringNotEmptyConverter}}" />
-                    <CollectionView ItemsSource="{Binding AgendaHistoryRecords}" SelectionMode="None"
-                                    MaximumHeightRequest="220">
-                        <CollectionView.EmptyView>
-                            <Label Text="Aucun rendez-vous enregistré pour ce contact."
-                                   FontSize="12" TextColor="{StaticResource Gray500}" />
-                        </CollectionView.EmptyView>
-                        <CollectionView.ItemTemplate>
+                    <Label Text="Aucun rendez-vous enregistré pour ce contact."
+                           FontSize="12" TextColor="{StaticResource Gray500}"
+                           IsVisible="{Binding AgendaHistoryRecords.Count, Converter={StaticResource ZeroToTrueConverter}}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding AgendaHistoryRecords}" Spacing="2">
+                        <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="viewModels:AgendaHistoryRecordItem">
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Padding="0,5">
                                     <VerticalStackLayout Spacing="1">
@@ -94,8 +92,8 @@
                                     </VerticalStackLayout>
                                 </Grid>
                             </DataTemplate>
-                        </CollectionView.ItemTemplate>
-                    </CollectionView>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
                 </VerticalStackLayout>
             </Border>
 
