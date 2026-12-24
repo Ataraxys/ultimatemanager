@@ -109,7 +109,14 @@ public sealed record ListDisplayDefinition(
     int Version,
     IReadOnlyList<ListDisplayColumn> Columns,
     string? SortFieldKey,
-    bool SortDescending);
+    bool SortDescending)
+{
+    /// <summary>
+    /// Number of occurrences shown by default when the list is embedded in another
+    /// screen. The user can expand the list to see the remaining occurrences.
+    /// </summary>
+    public int MaxVisibleOccurrences { get; init; } = 3;
+}
 
 public sealed record ListDisplayColumn(
     Guid FieldDefinitionId,
