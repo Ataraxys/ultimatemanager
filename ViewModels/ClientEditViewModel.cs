@@ -367,7 +367,7 @@ public partial class ClientEditViewModel(
         if (!_isExistingClient)
             Templates.Add(EmptyTemplate);
         _templatePreviews.Clear();
-        _templatePreviews[EmptyTemplate.Id] = "Les coordonnées et l’identité sont gérées séparément des blocs.";
+        _templatePreviews[EmptyTemplate.Id] = "Coordonnées, carte, agenda, commentaires et documents prêts à compléter.";
         foreach (var template in templates.Where(item =>
                      string.Equals(item.Template.EntityType, "Client", StringComparison.OrdinalIgnoreCase)))
         {
