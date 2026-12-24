@@ -633,7 +633,13 @@ public sealed class ClientDynamicRecordViewModel(
 
     public string ValidateFieldValues() =>
         DynamicFieldValueValidationOperations.Validate(AllFields.Select(field =>
-            new DynamicFieldValidationInput(field.FieldType, field.Label, field.Value, field.Options)));
+            new DynamicFieldValidationInput(
+                field.FieldType,
+                field.Label,
+                field.Value,
+                field.IsListBackedDropdown
+                    ? field.DropdownItems.Select(option => option.Value).ToArray()
+                    : field.Options)));
 
     public async Task<bool> SaveAsync(
         CancellationToken cancellationToken = default,
