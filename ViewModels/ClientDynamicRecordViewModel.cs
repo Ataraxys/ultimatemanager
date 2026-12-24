@@ -391,8 +391,18 @@ public sealed class ClientDynamicRecordViewModel(
                 string.Equals(list.DataSourceKey, template.DataSourceKey, StringComparison.OrdinalIgnoreCase) &&
                 HasContactContext(list.CriteriaJson, _externalEntityId));
 
-        if (existing is not null)
-            return existing;
+        if (existing is not null && existing.RecordTemplateId == template.RecordTemplateId)
+        {
+            return await _listRepository.SaveAsync(existing with
+            {
+                Name = template.Name,
+                Description = template.Description,
+                CriteriaJson = criteriaJson,
+                DisplayDefinitionJson = template.DisplayDefinitionJson,
+                FieldMappingsJson = template.FieldMappingsJson,
+                UpdatedAt = DateTime.UtcNow
+            }, cancellationToken);
+        }
 
         var now = DateTime.UtcNow;
         var created = await _listRepository.SaveAsync(new ListDefinition(
