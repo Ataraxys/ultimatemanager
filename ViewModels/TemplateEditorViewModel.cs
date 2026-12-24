@@ -475,27 +475,27 @@ public sealed class TemplateEditorViewModel(
         _ => "Nouveau champ"
     };
 
-    public async Task<IReadOnlyList<ListDefinition>> GetAvailableListsAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<ListTemplate>> GetAvailableListTemplatesAsync(CancellationToken cancellationToken = default)
     {
         if (_listRepository is null)
             return [];
-        return await _listRepository.GetAllAsync(cancellationToken);
+        return await _listRepository.GetTemplatesAsync(cancellationToken);
     }
 
-    public async Task ConfigureDropdownFromListAsync(
+    public async Task ConfigureDropdownFromListTemplateAsync(
         TemplateFieldEditorItem field,
-        ListDefinition list,
+        ListTemplate listTemplate,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(field);
-        ArgumentNullException.ThrowIfNull(list);
+        ArgumentNullException.ThrowIfNull(listTemplate);
         if (!field.IsDropdown)
-            throw new InvalidOperationException("Seuls les champs de type liste déroulante peuvent utiliser une liste.");
-        var display = JsonSerializer.Deserialize<ListDisplayDefinition>(list.DisplayDefinitionJson,
+            throw new InvalidOperationException("Seuls les champs de type liste déroulante peuvent utiliser un modèle de liste.");
+        var display = JsonSerializer.Deserialize<ListDisplayDefinition>(listTemplate.DisplayDefinitionJson,
             new JsonSerializerOptions(JsonSerializerDefaults.Web));
         var labelColumn = display?.Columns.OrderBy(column => column.DisplayOrder).FirstOrDefault()
-            ?? throw new InvalidOperationException("La liste doit avoir au moins une colonne visible pour fournir les libellés.");
-        var options = new ListDropdownOptions(1, list.Id, labelColumn.FieldDefinitionId);
+            ?? throw new InvalidOperationException("Le modèle doit avoir au moins une colonne visible pour fournir les libellés.");
+        var options = new ListDropdownOptions(1, Guid.Empty, labelColumn.FieldDefinitionId, listTemplate.Id);
         field.Model.OptionsJson = JsonSerializer.Serialize(options, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         field.RefreshConfiguration();
         await _formService.UpdateFieldAsync(field.Model, cancellationToken);
