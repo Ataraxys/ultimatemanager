@@ -906,7 +906,7 @@ public partial class ClientEditViewModel(
             await _dynamicRecordViewModel.UpdateFieldOptionsAsync(target, optionsText, cancellationToken);
         }
 
-        if (source.FieldType != FieldType.Meetings)
+        if (source.FieldType is not (FieldType.Meetings or FieldType.AgendaHistory))
             target.RestoreSerializedValue(source.SerializeValue());
     }
 
