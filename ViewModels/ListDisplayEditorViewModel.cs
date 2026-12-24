@@ -126,6 +126,12 @@ public partial class ListDisplayEditorViewModel : ObservableObject
 
         (ordered[index].DisplayOrder, ordered[target].DisplayOrder) =
             (ordered[target].DisplayOrder, ordered[index].DisplayOrder);
+
+        var reordered = ordered.Concat(Fields.Where(field => !field.IsVisible)
+            .OrderBy(field => field.DisplayOrder)).ToArray();
+        Fields.Clear();
+        foreach (var field in reordered)
+            Fields.Add(field);
     }
 
     public async Task SaveAsync(CancellationToken cancellationToken = default)
