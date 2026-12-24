@@ -7,4 +7,5 @@ namespace UltimateManager.Application.Abstractions;
 public sealed record ListDropdownOptions(
     int Version,
     Guid ListDefinitionId,
-    Guid LabelFieldDefinitionId);
+    Guid LabelFieldDefinitionId,
+    Guid ListTemplateId = default);
