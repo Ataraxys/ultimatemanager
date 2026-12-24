@@ -403,7 +403,8 @@ public sealed class TemplateEditorViewModel(
     {
         if (SelectedPageId == Guid.Empty)
             throw new InvalidOperationException("Le modèle ne contient aucune page.");
-        if (!string.Equals(objectKey, "agenda", StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(objectKey, "agenda", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(objectKey, "agenda-widget", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Ce type de liste n’est pas pris en charge.", nameof(objectKey));
 
         var existingPage = Pages.FirstOrDefault(page =>
