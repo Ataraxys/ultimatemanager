@@ -183,22 +183,21 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
     {
         try
         {
-            var lists = (await _viewModel.GetAvailableListsAsync())
-                .Where(list => list.IsEnabled)
+            var lists = (await _viewModel.GetAvailableListTemplatesAsync())
                 .OrderBy(list => list.Name)
                 .ToArray();
             if (lists.Length == 0)
             {
-                await DisplayAlertAsync("Aucune liste", "Créez d’abord une liste et configurez au moins une colonne visible.", "OK");
+                await DisplayAlertAsync("Aucun modèle disponible", "Enregistrez d’abord la configuration d’un historique comme modèle réutilisable.", "OK");
                 return;
             }
 
             var labels = lists.Select(list => list.Name).ToArray();
-            var selected = await DisplayActionSheetAsync("Choisir une liste", "Annuler", null, labels);
+            var selected = await DisplayActionSheetAsync("Choisir un modèle", "Annuler", null, labels);
             var index = Array.IndexOf(labels, selected);
             if (index < 0) return;
-            await _viewModel.ConfigureDropdownFromListAsync(field, lists[index]);
-            await DisplayAlertAsync("Liste associée", $"Le champ utilisera les éléments de « {lists[index].Name} ».", "OK");
+            await _viewModel.ConfigureDropdownFromListTemplateAsync(field, lists[index]);
+            await DisplayAlertAsync("Modèle associé", $"Le champ utilisera les éléments du modèle « {lists[index].Name} », adaptés au contact courant.", "OK");
         }
         catch (Exception exception)
         {
