@@ -50,7 +50,16 @@
                                             <Label Text="{Binding Label}" FontSize="11"
                                                    TextColor="{DynamicResource TextSecondary}" />
                                             <Label Grid.Column="1" Text="{Binding Value}" FontSize="12"
-                                                   TextColor="{DynamicResource TextPrimary}" />
+                                                   TextColor="{DynamicResource TextPrimary}"
+                                                   IsVisible="{Binding IsReadOnly}" />
+                                            <Entry Grid.Column="1" Text="{Binding Value, Mode=TwoWay}"
+                                                   IsVisible="{Binding IsSimpleText}"
+                                                   IsEnabled="{Binding IsEditable}"
+                                                   FontSize="12" />
+                                            <Editor Grid.Column="1" Text="{Binding Value, Mode=TwoWay}"
+                                                    IsVisible="{Binding IsLongText}"
+                                                    IsEnabled="{Binding IsEditable}"
+                                                    AutoSize="TextChanges" MinimumHeightRequest="48" />
                                         </Grid>
                                     </DataTemplate>
                                 </BindableLayout.ItemTemplate>
