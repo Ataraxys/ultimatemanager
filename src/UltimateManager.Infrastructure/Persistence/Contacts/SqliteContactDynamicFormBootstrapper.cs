@@ -6,8 +6,8 @@ using UltimateManager.Infrastructure.Persistence.DynamicForms.Rows;
 namespace UltimateManager.Infrastructure.Persistence.Contacts;
 
 /// <summary>
-/// Creates the built-in mainstream Contact template. Agenda and its history are
-/// page-level List objects, never dynamic fields.
+/// Creates and upgrades the built-in mainstream Contact template. Agenda and its
+/// history are page-level List objects, never dynamic fields.
 /// </summary>
 public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBootstrapper
 {
@@ -30,48 +30,103 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
                 .Where(template => template.WorkspaceId == workspaceId && template.IsSystem)
                 .FirstOrDefault();
 
-            if (systemTemplate is not null)
-                return;
-
             var now = DateTime.UtcNow;
-            systemTemplate = new EntityTemplateRow
+            if (systemTemplate is null)
             {
-                Id = Guid.NewGuid(),
-                WorkspaceId = workspaceId,
-                Name = "Contact téléphone",
-                EntityType = "Client",
-                IsReusable = true,
-                IsSystem = true,
-                CreatedAt = now,
-                UpdatedAt = now
-            };
-            connection.Insert(systemTemplate);
+                systemTemplate = new EntityTemplateRow
+                {
+                    Id = Guid.NewGuid(),
+                    WorkspaceId = workspaceId,
+                    Name = "Contact téléphone",
+                    EntityType = "Client",
+                    IsReusable = true,
+                    IsSystem = true,
+                    CreatedAt = now,
+                    UpdatedAt = now
+                };
+                connection.Insert(systemTemplate);
+            }
 
-            var informationBlock = CreateBlock(systemTemplate.Id, "Informations", 0);
-            var contactBlock = CreateBlock(systemTemplate.Id, "Coordonnées", 1);
-            var addressBlock = CreateBlock(systemTemplate.Id, "Adresse", 2);
-            connection.Insert(informationBlock);
-            connection.Insert(contactBlock);
-            connection.Insert(addressBlock);
+            // Reuse existing definition IDs when upgrading older installations.
+            var blocks = connection.Table<BlockDefinitionRow>()
+                .Where(block => block.TemplateId == systemTemplate.Id)
+                .ToList();
 
-            connection.Insert(CreateField(systemTemplate.Id, informationBlock.Id, "Nom", FieldType.ShortText, 0));
-            connection.Insert(CreateField(systemTemplate.Id, informationBlock.Id, "Prénom", FieldType.ShortText, 1));
-            connection.Insert(CreateField(systemTemplate.Id, informationBlock.Id, "Société", FieldType.ShortText, 2));
-            connection.Insert(CreateField(systemTemplate.Id, contactBlock.Id, "Téléphone", FieldType.Phone, 0));
-            connection.Insert(CreateField(systemTemplate.Id, contactBlock.Id, "E-mail", FieldType.Email, 1));
-            connection.Insert(CreateField(systemTemplate.Id, addressBlock.Id, "Adresse", FieldType.Address, 0));
-
-            var commentField = new FieldDefinitionRow
+            BlockDefinitionRow EnsureBlock(string name, int order)
             {
-                Id = Guid.NewGuid(),
-                BlockDefinitionId = null,
-                TemplateId = systemTemplate.Id,
-                Label = "Commentaire",
-                FieldType = (int)FieldType.Comment,
-                DisplayOrder = 0,
-                OptionsJson = "[]"
-            };
-            connection.Insert(commentField);
+                var block = blocks.FirstOrDefault(item =>
+                    string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase));
+                if (block is null)
+                {
+                    block = CreateBlock(systemTemplate.Id, name, order);
+                    connection.Insert(block);
+                    blocks.Add(block);
+                }
+                else if (block.DisplayOrder != order)
+                {
+                    block.DisplayOrder = order;
+                    connection.Update(block);
+                }
+
+                return block;
+            }
+
+            var informationBlock = EnsureBlock("Informations", 0);
+            var contactBlock = EnsureBlock("Coordonnées", 1);
+            var addressBlock = EnsureBlock("Adresse", 2);
+
+            var fields = connection.Table<FieldDefinitionRow>()
+                .Where(field => field.TemplateId == systemTemplate.Id)
+                .ToList();
+
+            FieldDefinitionRow EnsureField(
+                string label, FieldType type, Guid? blockId, int order, params string[] aliases)
+            {
+                var field = fields.FirstOrDefault(item =>
+                    item.FieldType == (int)type &&
+                    (string.Equals(item.Label, label, StringComparison.OrdinalIgnoreCase) ||
+                     aliases.Contains(item.Label, StringComparer.OrdinalIgnoreCase)));
+                if (field is null)
+                {
+                    field = new FieldDefinitionRow
+                    {
+                        Id = Guid.NewGuid(),
+                        TemplateId = systemTemplate.Id,
+                        Label = label,
+                        FieldType = (int)type,
+                        OptionsJson = "[]"
+                    };
+                    connection.Insert(field);
+                    fields.Add(field);
+                }
+
+                field.BlockDefinitionId = blockId;
+                field.Label = label;
+                field.DisplayOrder = order;
+                field.OptionsJson = string.IsNullOrWhiteSpace(field.OptionsJson) ? "[]" : field.OptionsJson;
+                connection.Update(field);
+                return field;
+            }
+
+            EnsureField("Nom", FieldType.ShortText, informationBlock.Id, 0);
+            EnsureField("Prénom", FieldType.ShortText, informationBlock.Id, 1);
+            EnsureField("Société", FieldType.ShortText, informationBlock.Id, 2);
+            EnsureField("Téléphone", FieldType.Phone, contactBlock.Id, 0);
+            EnsureField("E-mail", FieldType.Email, contactBlock.Id, 1, "Email");
+            EnsureField("Adresse", FieldType.Address, addressBlock.Id, 0);
+            var commentField = EnsureField("Commentaire", FieldType.Comment, null, 0);
+
+            // The former starter template placed Commentaire inside a Notes block.
+            // Remove only now-empty legacy blocks; private contact templates are untouched.
+            foreach (var legacyBlock in blocks.Where(block =>
+                         block.Id != informationBlock.Id &&
+                         block.Id != contactBlock.Id &&
+                         block.Id != addressBlock.Id).ToList())
+            {
+                var stillHasFields = fields.Any(field => field.BlockDefinitionId == legacyBlock.Id);
+                if (!stillHasFields)
+                    connection.Delete(legacyBlock);
+            }
 
             var contactPage = new DynamicFormTemplatePage(
                 Guid.NewGuid(),
@@ -93,13 +148,12 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
                 ]);
             systemTemplate.PageLayoutJson = JsonSerializer.Serialize(
                 new DynamicFormTemplatePageLayout([contactPage, historyPage]));
+            systemTemplate.UpdatedAt = now;
             connection.Update(systemTemplate);
         }, cancellationToken);
     }
 
-    /// <summary>
-    /// Compatibility hook for older callers. Agenda is now stored as page-level List objects.
-    /// </summary>
+    /// <summary>Compatibility hook for older callers. Agenda is now stored as page-level List objects.</summary>
     public async Task EnsureMeetingsObjectAsync(Guid templateId, CancellationToken cancellationToken = default)
     {
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
@@ -111,16 +165,5 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
         TemplateId = templateId,
         Name = name,
         DisplayOrder = order
-    };
-
-    private static FieldDefinitionRow CreateField(Guid templateId, Guid blockId, string label, FieldType type, int order) => new()
-    {
-        Id = Guid.NewGuid(),
-        BlockDefinitionId = blockId,
-        TemplateId = templateId,
-        Label = label,
-        FieldType = (int)type,
-        DisplayOrder = order,
-        OptionsJson = "[]"
     };
 }
