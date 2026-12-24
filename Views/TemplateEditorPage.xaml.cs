@@ -21,7 +21,6 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         ["Email"] = FieldType.Email,
         ["URL"] = FieldType.Url,
         ["Case à cocher"] = FieldType.Checkbox,
-        ["Liste déroulante"] = FieldType.Dropdown,
         ["Commentaire"] = FieldType.Comment,
         ["Document"] = FieldType.Document,
         ["Agenda / rendez-vous"] = FieldType.Meetings
@@ -334,7 +333,14 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
 
     private async void OnAddListFromSheetClicked(object? sender, EventArgs e)
     {
-        var selected = await DisplayActionSheetAsync("Ajouter une liste", "Annuler", null, "Agenda");
+        var selected = await DisplayActionSheetAsync("Ajouter une liste", "Annuler", null, "Agenda", "Liste déroulante");
+        if (selected == "Liste déroulante")
+        {
+            var label = await DisplayPromptAsync("Nom du champ", "Nom affiché sur la fiche.", "Ajouter", "Annuler", initialValue: "Liste déroulante");
+            if (!string.IsNullOrWhiteSpace(label))
+                await AddSelectedFieldAsync(label.Trim(), FieldType.Dropdown);
+            return;
+        }
         if (!string.Equals(selected, "Agenda", StringComparison.Ordinal))
             return;
 
