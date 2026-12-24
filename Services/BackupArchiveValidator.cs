@@ -9,7 +9,8 @@ namespace UltimateManager.Services;
 /// </summary>
 internal static class BackupArchiveValidator
 {
-    private const int SupportedFormatVersion = 4;
+    private const int LatestSupportedFormatVersion = 4;
+    private const int MinimumSupportedFormatVersion = 3;
     private const int MaximumEntryCount = 20_000;
     internal const long MaximumExpandedEntryBytes = 512L * 1024 * 1024;
     internal const long MaximumExpandedArchiveBytes = 1024L * 1024 * 1024;
@@ -19,8 +20,7 @@ internal static class BackupArchiveValidator
         "manifest.json", "workspace.json", "meetings.json", "clients.json",
         "templates.json", "blocks.json", "block-templates.json",
         "block-template-fields.json", "fields.json", "records.json",
-        "record-blocks.json", "values.json", "whatsapp-groups.json", "contact-whatsapp-groups.json",
-        "list-definitions.json", "list-templates.json", "list-record-source-links.json"
+        "record-blocks.json", "values.json", "whatsapp-groups.json", "contact-whatsapp-groups.json"
     ];
 
     internal static void ValidateAttachmentSize(long attachmentLength, ref long cumulativeBytes)
@@ -100,7 +100,7 @@ internal static class BackupArchiveValidator
         if (root.ValueKind != JsonValueKind.Object ||
             !root.TryGetProperty("formatVersion", out var version) ||
             !version.TryGetInt32(out var formatVersion) ||
-            formatVersion != SupportedFormatVersion)
+            formatVersion < MinimumSupportedFormatVersion || formatVersion > LatestSupportedFormatVersion)
             throw new InvalidDataException("La version du format de sauvegarde est absente ou non prise en charge.");
 
         if (!root.TryGetProperty("workspaceId", out var workspaceIdElement) ||
@@ -122,13 +122,24 @@ internal static class BackupArchiveValidator
             using var document = Parse(entries[name]);
         }
 
+        if (formatVersion >= 4)
+        {
+            foreach (var name in new[] { "list-definitions.json", "list-templates.json", "list-record-source-links.json" })
+            {
+                if (!entries.TryGetValue(name, out var listEntry))
+                    throw new InvalidDataException($"L’archive est incomplète : entrée {name} absente.");
+                using var document = Parse(listEntry);
+            }
+        }
+
         ValidateDocumentAttachments(entries["fields.json"], entries["values.json"], entries);
-        ValidateRelationalIntegrity(entries, expectedWorkspaceId);
+        ValidateRelationalIntegrity(entries, expectedWorkspaceId, formatVersion);
     }
 
     private static void ValidateRelationalIntegrity(
         IReadOnlyDictionary<string, ZipArchiveEntry> entries,
-        Guid expectedWorkspaceId)
+        Guid expectedWorkspaceId,
+        int formatVersion)
     {
         using var workspaceDoc = Parse(entries["workspace.json"]);
         using var templatesDoc = Parse(entries["templates.json"]);
@@ -143,9 +154,6 @@ internal static class BackupArchiveValidator
         using var blockTemplateFieldsDoc = Parse(entries["block-template-fields.json"]);
         using var whatsAppGroupsDoc = Parse(entries["whatsapp-groups.json"]);
         using var contactWhatsAppGroupsDoc = Parse(entries["contact-whatsapp-groups.json"]);
-        using var listDefinitionsDoc = Parse(entries["list-definitions.json"]);
-        using var listTemplatesDoc = Parse(entries["list-templates.json"]);
-        using var listRecordSourceLinksDoc = Parse(entries["list-record-source-links.json"]);
 
         var contactIds = ReadMap(clientsDoc.RootElement, "clients.json", item =>
         {
@@ -297,74 +305,82 @@ internal static class BackupArchiveValidator
                 throw new InvalidDataException("Une valeur référence une fiche ou un champ absent/incompatible.");
             return (id, true);
         });
-        var listTemplates = ReadMap(listTemplatesDoc.RootElement, "list-templates.json", item =>
+        if (formatVersion >= 4)
         {
-            var id = RequiredGuid(item, "id", "list-templates.json");
-            var workspace = RequiredGuid(item, "workspaceId", "list-templates.json");
-            var recordTemplateId = RequiredGuid(item, "recordTemplateId", "list-templates.json");
-            if (workspace != expectedWorkspaceId || !templates.ContainsKey(recordTemplateId))
-                throw new InvalidDataException("Un modèle de liste référence un modèle de fiche absent ou un autre espace de travail.");
-            if (!item.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String ||
-                string.IsNullOrWhiteSpace(name.GetString()))
-                throw new InvalidDataException("Un modèle de liste ne contient pas de nom valide.");
-            ValidateJsonString(item, "criteriaJson", "list-templates.json");
-            ValidateJsonString(item, "displayDefinitionJson", "list-templates.json");
-            ValidateJsonString(item, "fieldMappingsJson", "list-templates.json");
-            return (id, recordTemplateId);
-        });
-
-        var listDefinitions = ReadMap(listDefinitionsDoc.RootElement, "list-definitions.json", item =>
-        {
-            var id = RequiredGuid(item, "id", "list-definitions.json");
-            var workspace = RequiredGuid(item, "workspaceId", "list-definitions.json");
-            var recordTemplateId = RequiredGuid(item, "recordTemplateId", "list-definitions.json");
-            if (workspace != expectedWorkspaceId || !templates.ContainsKey(recordTemplateId))
-                throw new InvalidDataException("Une liste référence un modèle de fiche absent ou un autre espace de travail.");
-            if (!item.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String ||
-                string.IsNullOrWhiteSpace(name.GetString()))
-                throw new InvalidDataException("Une liste ne contient pas de nom valide.");
-            ValidateJsonString(item, "criteriaJson", "list-definitions.json");
-            ValidateJsonString(item, "displayDefinitionJson", "list-definitions.json");
-            ValidateJsonString(item, "fieldMappingsJson", "list-definitions.json");
-
-            Guid? savedTemplateId = null;
-            if (item.TryGetProperty("savedTemplateId", out var savedTemplate) &&
-                savedTemplate.ValueKind == JsonValueKind.String)
+            using var listDefinitionsDoc = Parse(entries["list-definitions.json"]);
+            using var listTemplatesDoc = Parse(entries["list-templates.json"]);
+            using var listRecordSourceLinksDoc = Parse(entries["list-record-source-links.json"]);
+            var listTemplates = ReadMap(listTemplatesDoc.RootElement, "list-templates.json", item =>
             {
-                if (!savedTemplate.TryGetGuid(out var parsedSavedTemplateId) ||
-                    !listTemplates.ContainsKey(parsedSavedTemplateId))
-                    throw new InvalidDataException("Une liste référence un modèle de liste absent.");
-                savedTemplateId = parsedSavedTemplateId;
-            }
-            else if (savedTemplate.ValueKind != JsonValueKind.Null)
+                var id = RequiredGuid(item, "id", "list-templates.json");
+                var workspace = RequiredGuid(item, "workspaceId", "list-templates.json");
+                var recordTemplateId = RequiredGuid(item, "recordTemplateId", "list-templates.json");
+                if (workspace != expectedWorkspaceId || !templates.ContainsKey(recordTemplateId))
+                    throw new InvalidDataException("Un modèle de liste référence un modèle de fiche absent ou un autre espace de travail.");
+                if (!item.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String ||
+                    string.IsNullOrWhiteSpace(name.GetString()))
+                    throw new InvalidDataException("Un modèle de liste ne contient pas de nom valide.");
+                ValidateJsonString(item, "criteriaJson", "list-templates.json");
+                ValidateJsonString(item, "displayDefinitionJson", "list-templates.json");
+                ValidateJsonString(item, "fieldMappingsJson", "list-templates.json");
+                return (id, recordTemplateId);
+            });
+    
+            var listDefinitions = ReadMap(listDefinitionsDoc.RootElement, "list-definitions.json", item =>
             {
-                throw new InvalidDataException("La référence au modèle de liste est invalide.");
-            }
-
-            return (id, (RecordTemplateId: recordTemplateId, SavedTemplateId: savedTemplateId));
-        });
-
-        var sourceOccurrenceKeys = new HashSet<(Guid ListId, string SourceKey, string OccurrenceId)>();
-        _ = ReadMap(listRecordSourceLinksDoc.RootElement, "list-record-source-links.json", item =>
-        {
-            var id = RequiredGuid(item, "id", "list-record-source-links.json");
-            var workspace = RequiredGuid(item, "workspaceId", "list-record-source-links.json");
-            var listId = RequiredGuid(item, "listDefinitionId", "list-record-source-links.json");
-            var recordId = RequiredGuid(item, "entityRecordId", "list-record-source-links.json");
-            if (workspace != expectedWorkspaceId ||
-                !listDefinitions.TryGetValue(listId, out var listDefinition) ||
-                !records.TryGetValue(recordId, out var recordTemplateId) ||
-                recordTemplateId != listDefinition.RecordTemplateId)
-                throw new InvalidDataException("Une liaison de source de liste référence une liste, une fiche ou un espace de travail incompatible.");
-            if (!item.TryGetProperty("dataSourceKey", out var sourceKeyElement) ||
-                sourceKeyElement.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(sourceKeyElement.GetString()) ||
-                !item.TryGetProperty("sourceOccurrenceId", out var occurrenceElement) ||
-                occurrenceElement.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(occurrenceElement.GetString()))
-                throw new InvalidDataException("Une liaison de source ne contient pas de clé source ou d’identifiant d’occurrence valide.");
-            if (!sourceOccurrenceKeys.Add((listId, sourceKeyElement.GetString()!, occurrenceElement.GetString()!)))
-                throw new InvalidDataException("Une occurrence source est liée plusieurs fois à la même liste.");
-            return (id, true);
-        });
+                var id = RequiredGuid(item, "id", "list-definitions.json");
+                var workspace = RequiredGuid(item, "workspaceId", "list-definitions.json");
+                var recordTemplateId = RequiredGuid(item, "recordTemplateId", "list-definitions.json");
+                if (workspace != expectedWorkspaceId || !templates.ContainsKey(recordTemplateId))
+                    throw new InvalidDataException("Une liste référence un modèle de fiche absent ou un autre espace de travail.");
+                if (!item.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String ||
+                    string.IsNullOrWhiteSpace(name.GetString()))
+                    throw new InvalidDataException("Une liste ne contient pas de nom valide.");
+                ValidateJsonString(item, "criteriaJson", "list-definitions.json");
+                ValidateJsonString(item, "displayDefinitionJson", "list-definitions.json");
+                ValidateJsonString(item, "fieldMappingsJson", "list-definitions.json");
+    
+                Guid? savedTemplateId = null;
+                if (item.TryGetProperty("savedTemplateId", out var savedTemplate) &&
+                    savedTemplate.ValueKind == JsonValueKind.String)
+                {
+                    if (!savedTemplate.TryGetGuid(out var parsedSavedTemplateId) ||
+                        !listTemplates.ContainsKey(parsedSavedTemplateId))
+                        throw new InvalidDataException("Une liste référence un modèle de liste absent.");
+                    savedTemplateId = parsedSavedTemplateId;
+                }
+                else if (savedTemplate.ValueKind != JsonValueKind.Null)
+                {
+                    throw new InvalidDataException("La référence au modèle de liste est invalide.");
+                }
+    
+                return (id, (RecordTemplateId: recordTemplateId, SavedTemplateId: savedTemplateId));
+            });
+    
+            var sourceOccurrenceKeys = new HashSet<(Guid ListId, string SourceKey, string OccurrenceId)>();
+            _ = ReadMap(listRecordSourceLinksDoc.RootElement, "list-record-source-links.json", item =>
+            {
+                var id = RequiredGuid(item, "id", "list-record-source-links.json");
+                var workspace = RequiredGuid(item, "workspaceId", "list-record-source-links.json");
+                var listId = RequiredGuid(item, "listDefinitionId", "list-record-source-links.json");
+                var recordId = RequiredGuid(item, "entityRecordId", "list-record-source-links.json");
+                if (workspace != expectedWorkspaceId ||
+                    !listDefinitions.TryGetValue(listId, out var listDefinition) ||
+                    !records.TryGetValue(recordId, out var recordTemplateId) ||
+                    recordTemplateId != listDefinition.RecordTemplateId)
+                    throw new InvalidDataException("Une liaison de source de liste référence une liste, une fiche ou un espace de travail incompatible.");
+                if (!item.TryGetProperty("dataSourceKey", out var sourceKeyElement) ||
+                    sourceKeyElement.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(sourceKeyElement.GetString()) ||
+                    !item.TryGetProperty("sourceOccurrenceId", out var occurrenceElement) ||
+                    occurrenceElement.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(occurrenceElement.GetString()))
+                    throw new InvalidDataException("Une liaison de source ne contient pas de clé source ou d’identifiant d’occurrence valide.");
+                if (!sourceOccurrenceKeys.Add((listId, sourceKeyElement.GetString()!, occurrenceElement.GetString()!)))
+                    throw new InvalidDataException("Une occurrence source est liée plusieurs fois à la même liste.");
+                return (id, true);
+            });
+    
+    
+        }
 
         var blockTemplates = ReadMap(blockTemplatesDoc.RootElement, "block-templates.json", item =>
         {
