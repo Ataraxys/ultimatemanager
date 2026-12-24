@@ -38,12 +38,27 @@
                             Stroke="{DynamicResource Border}"
                             StrokeShape="RoundRectangle 14">
                         <VerticalStackLayout Spacing="9">
-                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8">
-                                <Label Text="{Binding Subject}" FontSize="16" FontAttributes="Bold"
-                                       TextColor="{DynamicResource TextPrimary}" />
-                                <Label Grid.Column="1" Text="{Binding Status}" FontSize="11"
-                                       TextColor="{DynamicResource Accent}" VerticalOptions="Center" />
-                            </Grid>
+                            <FlexLayout BindableLayout.ItemsSource="{Binding DisplayCells}"
+                                        Direction="Row" Wrap="Wrap" AlignItems="Start"
+                                        JustifyContent="Start">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="viewModels:AgendaHistoryDisplayCell">
+                                        <Border Padding="8,6" Margin="0,0,6,6"
+                                                BackgroundColor="{DynamicResource SurfaceAlt}"
+                                                StrokeThickness="0" StrokeShape="RoundRectangle 10">
+                                            <VerticalStackLayout Spacing="3">
+                                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4">
+                                                    <Image Source="{Binding Icon}" WidthRequest="13" HeightRequest="13" VerticalOptions="Center" />
+                                                    <Label Grid.Column="1" Text="{Binding Label}" FontSize="10"
+                                                           TextColor="{DynamicResource TextSecondary}" />
+                                                </Grid>
+                                                <Label Text="{Binding Value}" FontSize="12"
+                                                       FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
+                                            </VerticalStackLayout>
+                                        </Border>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </FlexLayout>
                             <VerticalStackLayout BindableLayout.ItemsSource="{Binding Blocks}" Spacing="12">
                                 <BindableLayout.ItemTemplate>
                                     <DataTemplate x:DataType="viewModels:AgendaHistoryBlockItem">
