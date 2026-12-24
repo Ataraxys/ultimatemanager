@@ -16,14 +16,15 @@ public partial class ClientDetailsViewModel(
     ClientDynamicRecordViewModel dynamicRecordViewModel,
     IMapProvider mapProvider,
     IClientDetailsPersistenceService detailsPersistenceService,
-    AgendaHistoryViewModel agendaHistoryViewModel) : ObservableObject
+    IAgendaHistoryPreviewService agendaHistoryPreviewService) : ObservableObject
 {
     private readonly IClientService _clientService = clientService;
     private readonly IClientDynamicFormQueryService _dynamicFormService = dynamicFormService;
     private readonly ClientDynamicRecordViewModel _dynamicRecordViewModel = dynamicRecordViewModel;
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IClientDetailsPersistenceService _detailsPersistenceService = detailsPersistenceService;
-    private readonly AgendaHistoryViewModel _agendaHistoryViewModel = agendaHistoryViewModel;
+    private readonly IAgendaHistoryPreviewService _agendaHistoryPreviewService = agendaHistoryPreviewService;
+    private readonly ObservableCollection<AgendaHistoryPreviewItem> _agendaHistoryPreviewRecords = [];
     private readonly SemaphoreSlim _autoSaveGate = new(1, 1);
     private CancellationTokenSource? _autoSaveCts;
     private Client? _editingClientSnapshot;
@@ -93,7 +94,10 @@ public partial class ClientDetailsViewModel(
         {
             IsAgendaHistoryLoading = true;
             AgendaHistoryError = string.Empty;
-            await _agendaHistoryViewModel.LoadAsync(CurrentClient.Id, cancellationToken);
+            var preview = await _agendaHistoryPreviewService.GetPreviewAsync(CurrentClient.Id, cancellationToken);
+            _agendaHistoryPreviewRecords.Clear();
+            foreach (var item in preview)
+                _agendaHistoryPreviewRecords.Add(item);
             OnPropertyChanged(nameof(AgendaHistoryPreviewRecords));
             OnPropertyChanged(nameof(HasAgendaHistoryRecords));
         }
