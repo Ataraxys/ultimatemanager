@@ -124,7 +124,7 @@ internal static class ArchitectureBoundaryTests
 
     private static void AssertClientEditStarterTemplateOperations()
     {
-        var ids = new Queue<Guid>(Enumerable.Range(1, 4)
+        var ids = new Queue<Guid>(Enumerable.Range(1, 2)
             .Select(value => Guid.Parse($"00000000-0000-0000-0000-{value:000000000000}")));
         var template = ClientEditTemplateOperations.CreateStarterTemplate(() => ids.Dequeue());
 
@@ -132,28 +132,17 @@ internal static class ArchitectureBoundaryTests
             template.Template.Id != Guid.Empty ||
             template.Template.Name != "Fiche de départ" ||
             template.Template.EntityType != "Client" ||
-            template.Blocks.Count != 2)
-            throw new InvalidOperationException("Le modèle de départ doit conserver son identité et ses deux blocs attendus.");
+            template.Blocks.Count != 1)
+            throw new InvalidOperationException("Le modèle de départ doit conserver son identité et son unique bloc Coordonnées.");
 
         var address = template.Blocks[0];
-        var meetings = template.Blocks[1];
         if (address.Block.Name != "Adresse" || address.Block.DisplayOrder != 0 ||
             address.Fields.Count != 1 || address.Fields[0].Label != "Adresse" ||
             address.Fields[0].BlockDefinitionId != address.Block.Id ||
             address.Fields[0].FieldType != FieldType.Address || address.Fields[0].DisplayOrder != 0)
             throw new InvalidOperationException("Le bloc Adresse du modèle de départ doit contenir un champ Adresse correctement lié.");
 
-        if (meetings.Block.Name != "Rendez-vous" || meetings.Block.DisplayOrder != 1 ||
-            meetings.Fields.Count != 1 || meetings.Fields[0].Label != "Agenda" ||
-            meetings.Fields[0].BlockDefinitionId != meetings.Block.Id ||
-            meetings.Fields[0].FieldType != FieldType.Meetings || meetings.Fields[0].DisplayOrder != 0)
-            throw new InvalidOperationException("Le bloc Rendez-vous du modèle de départ doit contenir un champ Agenda correctement lié.");
-
-        var allIds = new[]
-        {
-            address.Block.Id, address.Fields[0].Id,
-            meetings.Block.Id, meetings.Fields[0].Id
-        };
+        var allIds = new[] { address.Block.Id, address.Fields[0].Id };
         if (allIds.Distinct().Count() != allIds.Length)
             throw new InvalidOperationException("Chaque bloc et champ du modèle de départ doit recevoir un identifiant distinct.");
     }
