@@ -216,17 +216,31 @@ public partial class AgendaHistoryViewModel : ObservableObject
 
             item.DocumentFileName = fileName;
             item.DocumentPath = destination;
-            if (!string.IsNullOrWhiteSpace(previousPath) &&
-                !string.Equals(previousPath, destination, StringComparison.Ordinal) &&
-                DocumentStoragePath.IsStoredDocumentPath(documentsDirectory, previousPath) &&
-                File.Exists(previousPath))
-                File.Delete(previousPath);
         }
         catch
         {
             if (File.Exists(destination))
                 File.Delete(destination);
             throw;
+        }
+
+        if (!string.IsNullOrWhiteSpace(previousPath) &&
+            !string.Equals(previousPath, destination, StringComparison.Ordinal) &&
+            DocumentStoragePath.IsStoredDocumentPath(documentsDirectory, previousPath) &&
+            File.Exists(previousPath))
+        {
+            try
+            {
+                File.Delete(previousPath);
+            }
+            catch (IOException)
+            {
+                // The new attachment is already saved; a stale local file is harmless.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Keep the successful record update even if cleanup is denied.
+            }
         }
     }
 
