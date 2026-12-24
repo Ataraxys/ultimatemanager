@@ -101,8 +101,4 @@ public sealed class AgendaListDataSourceProvider : IListDataSourceProvider
     }
 }
 
-/// <summary>
-/// No date boundary means both past and future appointments are included.
-/// Cancelled appointments are excluded by default.
-/// </summary>
 
