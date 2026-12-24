@@ -7,6 +7,7 @@ using UltimateManager.Application.UseCases;
 using UltimateManager.Infrastructure.Persistence;
 using UltimateManager.Infrastructure.Persistence.Contacts;
 using UltimateManager.Infrastructure.Persistence.Meetings;
+using UltimateManager.Infrastructure.Persistence.Lists;
 using UltimateManager.ViewModels;
 using UltimateManager.Views;
 
@@ -64,6 +65,7 @@ namespace UltimateManager
             builder.Services.AddSingleton<IDynamicFormStructureRepository, SqliteDynamicFormStructureRepository>();
             builder.Services.AddSingleton<IDynamicFormBlockTemplateRepository, SqliteDynamicFormBlockTemplateRepository>();
             builder.Services.AddSingleton<IDynamicFormRecordRepository, SqliteDynamicFormRecordRepository>();
+            builder.Services.AddSingleton<IListRepository, SqliteListRepository>();
             builder.Services.AddSingleton<SqliteDynamicFormService>(services => new SqliteDynamicFormService(
                 services.GetRequiredService<IContactSchemaInitializer>(),
                 services.GetRequiredService<IDynamicFormTemplateCatalog>(),
