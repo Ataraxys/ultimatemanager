@@ -1,5 +1,6 @@
 using System.Text.Json;
 using UltimateManager.Application.Abstractions;
+using UltimateManager.Infrastructure.Persistence.DynamicForms.Rows;
 using UltimateManager.Infrastructure.Persistence.Lists.Rows;
 
 namespace UltimateManager.Infrastructure.Persistence.Lists;
@@ -233,6 +234,11 @@ public sealed class SqliteListRepository : IListRepository
             throw new InvalidOperationException("La source de l’occurrence ne correspond pas à celle de la liste.");
         if (link.EntityRecordId == Guid.Empty)
             throw new ArgumentException("La fiche dynamique associée est obligatoire.");
+        var record = await _database.ReadAsync(
+            connection => connection.FindAsync<EntityRecordRow>(link.EntityRecordId),
+            cancellationToken);
+        if (record is null || record.WorkspaceId != workspaceId || record.TemplateId != list.RecordTemplateId)
+            throw new InvalidOperationException("La fiche associée n’appartient pas à la liste ou à l’espace de travail actif.");
 
         var requestedIdRow = link.Id == Guid.Empty ? null :
             await _database.ReadAsync(connection => connection.FindAsync<ListRecordSourceLinkRow>(link.Id), cancellationToken);
