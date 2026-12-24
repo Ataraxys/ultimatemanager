@@ -1853,10 +1853,22 @@ static async Task TestDomainEnumsKeepSqliteNumericCompatibilityAsync()
 
         var storedMeetingStatus = await coordinator.ReadAsync(connection =>
             connection.ExecuteScalarAsync<int>("SELECT Status FROM Meetings WHERE Id = ?", meeting.Id));
+        var historyField = new FieldDefinition
+        {
+            Id = Guid.NewGuid(),
+            BlockDefinitionId = Guid.NewGuid(),
+            Label = "Historique agenda",
+            FieldType = FieldType.AgendaHistory
+        };
+        await coordinator.ExecuteWriteAsync(connection => connection.InsertAsync(historyField));
+
         var storedFieldType = await coordinator.ReadAsync(connection =>
             connection.ExecuteScalarAsync<int>("SELECT FieldType FROM FieldDefinitions WHERE Id = ?", field.Id));
+        var storedHistoryFieldType = await coordinator.ReadAsync(connection =>
+            connection.ExecuteScalarAsync<int>("SELECT FieldType FROM FieldDefinitions WHERE Id = ?", historyField.Id));
         Assert(storedMeetingStatus == 2, "MeetingStatus.Cancelled doit rester persisté avec la valeur numérique 2.");
         Assert(storedFieldType == 13, "FieldType.Meetings doit rester persisté avec la valeur numérique 13.");
+        Assert(storedHistoryFieldType == 14, "FieldType.AgendaHistory doit être ajouté à la valeur numérique 14.");
     }
     finally
     {
