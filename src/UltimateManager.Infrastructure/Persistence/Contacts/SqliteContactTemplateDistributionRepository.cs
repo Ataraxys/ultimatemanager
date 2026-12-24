@@ -273,10 +273,12 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                     }
                 }
 
-                var includesAgendaHistory = definition.Blocks.SelectMany(block => block.Fields)
+                var sourceFields = definition.Blocks.SelectMany(block => block.Fields)
                     .Concat(standaloneSourceFields)
-                    .Any(field => field.FieldType == FieldType.AgendaHistory);
-                if (!includesAgendaHistory)
+                    .ToArray();
+                var includesAgenda = sourceFields.Any(field => field.FieldType == FieldType.Meetings);
+                var includesAgendaHistory = sourceFields.Any(field => field.FieldType == FieldType.AgendaHistory);
+                if (includesAgenda && !includesAgendaHistory)
                 {
                     var existingBlocks = connection.Table<BlockDefinitionRow>()
                         .Where(block => block.TemplateId == replacementId)
