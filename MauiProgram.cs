@@ -68,6 +68,7 @@ namespace UltimateManager
             builder.Services.AddSingleton<IDynamicFormRecordRepository, SqliteDynamicFormRecordRepository>();
             builder.Services.AddSingleton<IListRepository, SqliteListRepository>();
             builder.Services.AddSingleton<IListDataSourceProvider, AgendaListDataSourceProvider>();
+            builder.Services.AddSingleton<IListSynchronizationService, ListSynchronizationService>();
             builder.Services.AddSingleton<SqliteDynamicFormService>(services => new SqliteDynamicFormService(
                 services.GetRequiredService<IContactSchemaInitializer>(),
                 services.GetRequiredService<IDynamicFormTemplateCatalog>(),
