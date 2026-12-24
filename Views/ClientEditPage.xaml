@@ -543,7 +543,7 @@
                             Clicked="OnAddStandaloneFieldFromSheetClicked"
                             HorizontalOptions="Fill"
                             Padding="14,12" />
-                    <Button Text="Liste" ImageSource="list.svg"
+                    <Button Text="Liste" ImageSource="calendar_days.svg"
                             Clicked="OnAddListFromSheetClicked"
                             HorizontalOptions="Fill"
                             Padding="14,12" />
