@@ -111,6 +111,47 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                 var sourceMappings = JsonSerializer.Deserialize<List<ListFieldSourceMapping>>(list.FieldMappingsJson, JsonOptions)
                     ?? [];
                 var sourceMappingsByField = sourceMappings.ToDictionary(mapping => mapping.FieldDefinitionId);
+                AgendaHistoryDisplayCell CreateTemplateCell(DynamicFormTemplateField field)
+                {
+                    var value = values.TryGetValue(field.Id, out var valueJson)
+                        ? _serializer.DeserializeTextValue(valueJson)
+                        : string.Empty;
+                    var isSourceBacked = sourceMappingsByField.TryGetValue(field.Id, out var sourceMapping);
+                    var canManuallyFillSourceValue = isSourceBacked && sourceMapping is { Required: false } &&
+                        string.IsNullOrWhiteSpace(value);
+                    var supportedForEditing = field.FieldType is FieldType.ShortText or FieldType.LongText or
+                        FieldType.Number or FieldType.Date or FieldType.Email or FieldType.Url or
+                        FieldType.Comment or FieldType.Checkbox or FieldType.Dropdown;
+                    var options = DeserializeDropdownOptions(field.OptionsJson);
+                    return new AgendaHistoryDisplayCell
+                    {
+                        FieldDefinitionId = field.Id,
+                        Label = field.Label,
+                        Value = value,
+                        FieldType = field.FieldType,
+                        IsSourceBacked = isSourceBacked,
+                        IsRequired = sourceMapping?.Required ?? false,
+                        IsEditable = supportedForEditing && (!isSourceBacked || canManuallyFillSourceValue),
+                        Options = new ObservableCollection<string>(options)
+                    };
+                }
+
+                var recordBlocks = template.Blocks.OrderBy(block => block.DisplayOrder)
+                    .Select(block => new AgendaHistoryBlockItem(
+                        block.Name,
+                        block.Fields.Where(field => field.FieldType != FieldType.Document)
+                            .OrderBy(field => field.DisplayOrder)
+                            .Select(CreateTemplateCell)))
+                    .Where(block => block.Fields.Count > 0)
+                    .ToList();
+                var standaloneCells = (template.StandaloneFields ?? [])
+                    .Where(field => field.FieldType != FieldType.Document)
+                    .OrderBy(field => field.DisplayOrder)
+                    .Select(CreateTemplateCell)
+                    .ToArray();
+                if (standaloneCells.Length > 0)
+                    recordBlocks.Add(new AgendaHistoryBlockItem("Autres informations", standaloneCells));
+
                 var displayCells = display.Columns.OrderBy(column => column.DisplayOrder)
                     .Select(column =>
                     {
@@ -152,6 +193,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                     DocumentFileName = document?.FileName ?? string.Empty,
                     DocumentPath = document?.FilePath ?? string.Empty,
                     DisplayCells = new ObservableCollection<AgendaHistoryDisplayCell>(displayCells),
+                    Blocks = new ObservableCollection<AgendaHistoryBlockItem>(recordBlocks),
                     ReportFieldId = reportField?.Id ?? Guid.Empty,
                     CommentsFieldId = commentsField?.Id ?? Guid.Empty,
                     UrlFieldId = urlField?.Id ?? Guid.Empty,
@@ -196,19 +238,36 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
     {
         ArgumentNullException.ThrowIfNull(item);
         var values = new Dictionary<Guid, string>();
-        foreach (var cell in item.DisplayCells.Where(cell => cell.IsEditable))
+        var editableCells = item.Blocks.SelectMany(block => block.Fields)
+            .Where(cell => cell.IsEditable)
+            .ToArray();
+        foreach (var cell in editableCells)
         {
             if (cell.IsRequired && string.IsNullOrWhiteSpace(cell.Value))
-                throw new InvalidOperationException($"Le champ « {cell.Label} » est obligatoire pour l’affichage de la liste.");
+                throw new InvalidOperationException($"Le champ « {cell.Label} » est obligatoire.");
             values[cell.FieldDefinitionId] = SerializeDisplayCell(cell);
         }
 
+        // Compatibility with records created before the block-based record template.
+        if (editableCells.Length == 0)
+        {
+            foreach (var cell in item.DisplayCells.Where(cell => cell.IsEditable))
+            {
+                if (cell.IsRequired && string.IsNullOrWhiteSpace(cell.Value))
+                    throw new InvalidOperationException($"Le champ « {cell.Label} » est obligatoire.");
+                values[cell.FieldDefinitionId] = SerializeDisplayCell(cell);
+            }
+        }
         if (item.ReportFieldId != Guid.Empty && !values.ContainsKey(item.ReportFieldId))
             values[item.ReportFieldId] = _serializer.Serialize(FieldType.LongText, item.Report);
         if (item.CommentsFieldId != Guid.Empty && !values.ContainsKey(item.CommentsFieldId))
             values[item.CommentsFieldId] = _serializer.Serialize(FieldType.LongText, item.Comments);
         if (item.UrlFieldId != Guid.Empty && !values.ContainsKey(item.UrlFieldId))
             values[item.UrlFieldId] = _serializer.Serialize(FieldType.Url, item.Url);
+
+        var urlCell = editableCells.FirstOrDefault(cell => string.Equals(cell.Label, "URL", StringComparison.OrdinalIgnoreCase));
+        if (urlCell is not null)
+            item.Url = urlCell.Value;
 
         if (values.Count > 0)
         {
@@ -298,9 +357,23 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
         string label) =>
         fields.FirstOrDefault(field => string.Equals(field.Label, label, StringComparison.OrdinalIgnoreCase));
 
+    private static string[] DeserializeDropdownOptions(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return [];
+        try { return JsonSerializer.Deserialize<string[]>(json, JsonOptions) ?? []; }
+        catch (JsonException) { return []; }
+    }
+
     private static DateTime ParseDate(string? value) =>
         DateTime.TryParse(value, System.Globalization.CultureInfo.InvariantCulture,
             System.Globalization.DateTimeStyles.AssumeLocal, out var date) ? date : DateTime.MinValue;
+}
+
+public sealed class AgendaHistoryBlockItem(string name, IEnumerable<AgendaHistoryDisplayCell> fields)
+{
+    public string Name { get; } = name;
+    public ObservableCollection<AgendaHistoryDisplayCell> Fields { get; } = new(fields);
 }
 
 public partial class AgendaHistoryDisplayCell : ObservableObject
@@ -311,17 +384,47 @@ public partial class AgendaHistoryDisplayCell : ObservableObject
     public bool IsSourceBacked { get; init; }
     public bool IsRequired { get; init; }
     public bool IsEditable { get; init; }
+    public ObservableCollection<string> Options { get; init; } = [];
     public bool IsLongText => FieldType is FieldType.LongText or FieldType.Comment;
-    public bool IsSimpleText => FieldType is FieldType.ShortText or FieldType.Number or
-        FieldType.Email or FieldType.Url or FieldType.Date;
-    public bool IsReadOnly => !IsSimpleText && !IsLongText;
+    public bool IsSimpleText => FieldType is FieldType.ShortText or FieldType.Number or FieldType.Email or FieldType.Url;
+    public bool IsDate => FieldType == FieldType.Date;
+    public bool IsCheckbox => FieldType == FieldType.Checkbox;
+    public bool IsDropdown => FieldType == FieldType.Dropdown;
+    public bool IsReadOnly => !IsEditable || !(IsSimpleText || IsLongText || IsDate || IsCheckbox || IsDropdown);
+
+    public DateTime DateValue
+    {
+        get => DateTime.TryParse(Value, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeLocal, out var date) ? date : DateTime.Today;
+        set => Value = value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    public bool BooleanValue
+    {
+        get => bool.TryParse(Value, out var value) && value;
+        set => Value = value.ToString();
+    }
+
+    public string? SelectedOption
+    {
+        get => string.IsNullOrWhiteSpace(Value) ? null : Value;
+        set => Value = value ?? string.Empty;
+    }
 
     [ObservableProperty] private string value = string.Empty;
+
+    partial void OnValueChanged(string value)
+    {
+        OnPropertyChanged(nameof(DateValue));
+        OnPropertyChanged(nameof(BooleanValue));
+        OnPropertyChanged(nameof(SelectedOption));
+    }
 }
 
 public partial class AgendaHistoryRecordItem : ObservableObject
 {
     public ObservableCollection<AgendaHistoryDisplayCell> DisplayCells { get; init; } = [];
+    public ObservableCollection<AgendaHistoryBlockItem> Blocks { get; init; } = [];
     public Guid RecordId { get; init; }
     public string DateText { get; init; } = string.Empty;
     public string TimeText { get; init; } = string.Empty;
