@@ -56,6 +56,8 @@ public sealed class SqliteListRepository : IListRepository
             var template = await GetTemplateAsync(savedTemplateId, cancellationToken);
             if (template is null)
                 throw new InvalidOperationException("Le modèle de liste sélectionné n’existe pas dans cet espace de travail.");
+            if (template.RecordTemplateId != definition.RecordTemplateId)
+                throw new InvalidOperationException("Le modèle de fiche ne correspond pas au modèle de liste sélectionné.");
         }
 
         var existingRow = definition.Id == Guid.Empty ? null :
@@ -153,8 +155,12 @@ public sealed class SqliteListRepository : IListRepository
         ValidateDocuments(template.CriteriaJson, template.DisplayDefinitionJson, template.FieldMappingsJson);
         await EnsureRecordTemplateAsync(template.RecordTemplateId, workspaceId, cancellationToken);
 
-        var existingRow = template.Id == Guid.Empty ? null :
-            await _database.ReadAsync(connection => connection.FindAsync<ListTemplateRow>(template.Id), cancellationToken);
+        var templateName = RequiredName(template.Name);
+        var existingRow = template.Id == Guid.Empty
+            ? await _database.ReadAsync(connection => connection.Table<ListTemplateRow>()
+                .Where(row => row.WorkspaceId == workspaceId && row.Name == templateName)
+                .FirstOrDefaultAsync(), cancellationToken)
+            : await _database.ReadAsync(connection => connection.FindAsync<ListTemplateRow>(template.Id), cancellationToken);
         if (existingRow is not null && existingRow.WorkspaceId != workspaceId)
             throw new InvalidOperationException("Le modèle n’appartient pas à l’espace de travail actif.");
         var existing = existingRow is null ? null : Map(existingRow);
@@ -163,7 +169,7 @@ public sealed class SqliteListRepository : IListRepository
         {
             Id = existing?.Id ?? (template.Id == Guid.Empty ? Guid.NewGuid() : template.Id),
             WorkspaceId = workspaceId,
-            Name = RequiredName(template.Name),
+            Name = templateName,
             Description = template.Description ?? string.Empty,
             DataSourceKey = NormalizeKey(template.DataSourceKey),
             CriteriaJson = template.CriteriaJson,
