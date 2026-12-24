@@ -34,6 +34,7 @@ public sealed class ClientDynamicRecordViewModel(
     private List<DynamicFormTemplatePage> _pages = [];
     private readonly Dictionary<Guid, string> _initialFieldValues = [];
     private readonly Dictionary<Guid, DynamicRecordBlockItem> _standaloneDisplayItems = [];
+    private readonly Dictionary<string, DynamicRecordBlockItem> _listDisplayItems = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<DraftFieldKey, string> _draftValuesByField = [];
     private sealed record StructureSnapshot(
         TemplateDefinition Template,
@@ -132,6 +133,7 @@ public sealed class ClientDynamicRecordViewModel(
         Blocks.Clear();
         StandaloneFields.Clear();
         _standaloneDisplayItems.Clear();
+        _listDisplayItems.Clear();
 
         foreach (var block in plan.Blocks)
         {
@@ -203,17 +205,32 @@ public sealed class ClientDynamicRecordViewModel(
                 else if (string.Equals(item.Type, "List", StringComparison.OrdinalIgnoreCase) &&
                          string.Equals(item.ObjectKey, "agenda-widget", StringComparison.OrdinalIgnoreCase))
                 {
-                    result.Add(DynamicRecordBlockItem.ForList("agenda-widget", "Agenda"));
+                    result.Add(GetListDisplayItem("agenda-widget", "Agenda"));
                 }
                 else if (string.Equals(item.Type, "List", StringComparison.OrdinalIgnoreCase) &&
                          string.Equals(item.ObjectKey, "agenda", StringComparison.OrdinalIgnoreCase))
                 {
-                    result.Add(DynamicRecordBlockItem.ForList("agenda", "Historique agenda"));
+                    result.Add(GetListDisplayItem("agenda", "Historique agenda"));
                 }
             }
 
             return result;
         }
+    }
+
+    private DynamicRecordBlockItem GetListDisplayItem(string listKey, string title)
+    {
+        if (!_listDisplayItems.TryGetValue(listKey, out var item))
+        {
+            item = DynamicRecordBlockItem.ForList(listKey, title);
+            _listDisplayItems[listKey] = item;
+        }
+        else if (!string.Equals(item.Name, title, StringComparison.Ordinal))
+        {
+            item.Name = title;
+        }
+
+        return item;
     }
 
     private DynamicRecordBlockItem GetStandaloneDisplayItem(DynamicRecordFieldItem standaloneField)
@@ -494,6 +511,7 @@ public sealed class ClientDynamicRecordViewModel(
             Blocks.Clear();
             StandaloneFields.Clear();
             _standaloneDisplayItems.Clear();
+        _listDisplayItems.Clear();
             _initialFieldValues.Clear();
             foreach (var block in template.Blocks)
             {
@@ -599,6 +617,7 @@ public sealed class ClientDynamicRecordViewModel(
             Blocks.Clear();
             StandaloneFields.Clear();
             _standaloneDisplayItems.Clear();
+        _listDisplayItems.Clear();
             _initialFieldValues.Clear();
             var fieldKeysById = DraftFieldValueTransferOperations.GetUniqueTargetKeys(
                 template.Blocks.SelectMany(block => block.Fields)
@@ -697,6 +716,7 @@ public sealed class ClientDynamicRecordViewModel(
         Blocks.Clear();
         StandaloneFields.Clear();
         _standaloneDisplayItems.Clear();
+        _listDisplayItems.Clear();
         _initialFieldValues.Clear();
         _draftValuesByField.Clear();
         _structureHistory.Clear();
