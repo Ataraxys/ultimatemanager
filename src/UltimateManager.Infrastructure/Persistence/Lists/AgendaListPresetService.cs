@@ -65,15 +65,15 @@ public sealed class AgendaListPresetService : IListPresetService
                 .Concat(existingTemplate.StandaloneFields ?? [])
                 .GroupBy(field => field.Label, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
-            if (existingFields.TryGetValue("Heure fin", out var endTimeField))
+            if (existingFields.TryGetValue("Heure fin", out var existingEndTimeField))
             {
-                var mappings = DeserializeFieldMappings(existing.FieldMappingsJson);
-                if (!mappings.Any(mapping => mapping.FieldDefinitionId == endTimeField.Id))
+                var existingMappings = DeserializeFieldMappings(existing.FieldMappingsJson);
+                if (!existingMappings.Any(mapping => mapping.FieldDefinitionId == existingEndTimeField.Id))
                 {
-                    mappings.Add(new ListFieldSourceMapping(endTimeField.Id, "agenda.endTime", true));
+                    existingMappings.Add(new ListFieldSourceMapping(existingEndTimeField.Id, "agenda.endTime", true));
                     existing = await _listRepository.SaveAsync(existing with
                     {
-                        FieldMappingsJson = JsonSerializer.Serialize(mappings, JsonOptions),
+                        FieldMappingsJson = JsonSerializer.Serialize(existingMappings, JsonOptions),
                         UpdatedAt = DateTime.UtcNow
                     }, cancellationToken);
                 }
