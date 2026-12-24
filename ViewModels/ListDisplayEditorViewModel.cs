@@ -48,6 +48,11 @@ public partial class ListDisplayEditorViewModel : ObservableObject
     [ObservableProperty] private string statusMessage = string.Empty;
     [ObservableProperty] private ListTemplateChoice? selectedTemplate;
     [ObservableProperty] private int maxVisibleOccurrences = 3;
+    [ObservableProperty] private bool isCriteriaExpanded;
+    public string CriteriaToggleLabel => IsCriteriaExpanded ? "Masquer les filtres" : "Filtres avancés";
+
+    partial void OnIsCriteriaExpandedChanged(bool value) =>
+        OnPropertyChanged(nameof(CriteriaToggleLabel));
 
     public IReadOnlyList<int> VisibleOccurrenceChoices { get; } = [1, 3, 5, 10, 20];
 
