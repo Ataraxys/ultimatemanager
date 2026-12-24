@@ -2300,8 +2300,8 @@ static async Task TestClientInitializationIdempotentAsync()
             "(SELECT Id FROM BlockDefinitions WHERE TemplateId IN (SELECT Id FROM EntityTemplates WHERE IsSystem = 1))");
         Assert(version == 11 && name == "Initial contact schema compatibility",
             "Les onze migrations globales doivent être enregistrées une seule fois.");
-        Assert(systemTemplates == 1 && systemBlocks == 4 && systemFields == 6,
-            "Le bootstrapper doit créer une seule fiche système avec ses blocs initiaux, dont l’historique agenda.");
+        Assert(systemTemplates == 1 && systemBlocks == 2 && systemFields == 4,
+            "Le bootstrapper doit créer une fiche système simple, sans champ Agenda ni historique artificiel.");
     });
 }
 
