@@ -6,9 +6,15 @@ public sealed record AgendaHistoryPreviewItem(
     string Subject,
     string Status);
 
+public sealed record AgendaHistoryPreviewResult(
+    IReadOnlyList<AgendaHistoryPreviewItem> Items,
+    int TotalCount,
+    int MaxVisibleOccurrences);
+
 public interface IAgendaHistoryPreviewService
 {
-    Task<IReadOnlyList<AgendaHistoryPreviewItem>> GetPreviewAsync(
+    Task<AgendaHistoryPreviewResult> GetPreviewAsync(
         Guid contactId,
+        bool isExpanded = false,
         CancellationToken cancellationToken = default);
 }
