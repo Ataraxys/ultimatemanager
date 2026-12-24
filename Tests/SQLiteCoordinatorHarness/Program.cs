@@ -4175,7 +4175,6 @@ static Task TestClientStarterTemplateAddressAndDeleteAsync() => WithDynamicServi
         "La structure de départ doit être privée au contact et référencée par son record.");
     var addressBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Coordonnées");
     var addressField = addressBlock.Fields.Single(field => field.FieldType == FieldType.Address);
-    var notesBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Notes");
     Assert(addressField.Label == "Adresse" && addressField.FieldType == FieldType.Address &&
            starterTemplate.Blocks.Count == 2 &&
            !starterTemplate.Blocks.SelectMany(block => block.Fields)
