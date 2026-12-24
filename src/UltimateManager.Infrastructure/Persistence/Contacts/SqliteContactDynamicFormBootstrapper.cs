@@ -154,6 +154,11 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
                                      field.FieldType == (int)FieldType.AgendaHistory);
         if (existingField is not null)
         {
+            if (string.Equals(existingField.Label, "Historique agenda", StringComparison.OrdinalIgnoreCase))
+            {
+                existingField.Label = "Rendez-vous associés";
+                connection.Update(existingField);
+            }
             if (existingField.BlockDefinitionId is Guid existingBlockId)
             {
                 var existingBlock = connection.Find<BlockDefinitionRow>(existingBlockId);
@@ -183,7 +188,7 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
         connection.Insert(CreateField(
             templateId,
             historyBlock.Id,
-            "Historique agenda",
+            "Rendez-vous associés",
             FieldType.AgendaHistory,
             fields.Count == 0 ? 0 : fields.Max(field => field.DisplayOrder) + 1));
 
