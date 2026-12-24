@@ -53,8 +53,14 @@ public partial class ClientDetailsViewModel(
         new("Téléphone", FieldType.Phone), new("Adresse", FieldType.Address),
         new("GPS", FieldType.GeoPoint), new("E-mail", FieldType.Email),
         new("Lien web", FieldType.Url), new("Case à cocher", FieldType.Checkbox),
-        new("Liste déroulante", FieldType.Dropdown), new("Commentaire", FieldType.Comment),
-        new("Document", FieldType.Document), new("Rendez-vous", FieldType.Meetings)
+        new("Commentaire", FieldType.Comment), new("Document", FieldType.Document),
+        new("Rendez-vous", FieldType.Meetings)
+    ];
+
+    public IReadOnlyList<FieldPaletteItem> ListPaletteItems { get; } =
+    [
+        new("Liste déroulante", FieldType.Dropdown),
+        new("Historique agenda", FieldType.AgendaHistory)
     ];
 
     public IReadOnlyList<DynamicRecordFieldItem> EditableStandaloneFields => _dynamicRecordViewModel.StandaloneFields;
