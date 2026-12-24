@@ -273,37 +273,6 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                     }
                 }
 
-                var sourceFields = definition.Blocks.SelectMany(block => block.Fields)
-                    .Concat(standaloneSourceFields)
-                    .ToArray();
-                var includesAgenda = sourceFields.Any(field => field.FieldType == FieldType.Meetings);
-                var includesAgendaHistory = sourceFields.Any(field => field.FieldType == FieldType.AgendaHistory);
-                if (includesAgenda && !includesAgendaHistory)
-                {
-                    var existingBlocks = connection.Table<BlockDefinitionRow>()
-                        .Where(block => block.TemplateId == replacementId)
-                        .ToList();
-                    var historyBlockId = Guid.NewGuid();
-                    var historyBlock = new BlockDefinitionRow
-                    {
-                        Id = historyBlockId,
-                        TemplateId = replacementId,
-                        Name = "Historique agenda",
-                        DisplayOrder = existingBlocks.Count == 0 ? 0 : existingBlocks.Max(block => block.DisplayOrder) + 1
-                    };
-                    connection.Insert(historyBlock);
-                    connection.Insert(new FieldDefinitionRow
-                    {
-                        Id = Guid.NewGuid(),
-                        BlockDefinitionId = historyBlockId,
-                        TemplateId = replacementId,
-                        Label = "Rendez-vous associés",
-                        FieldType = (int)FieldType.AgendaHistory,
-                        DisplayOrder = 0,
-                        OptionsJson = "[]"
-                    });
-                }
-
                 IReadOnlyList<DynamicFormTemplatePage> sourcePages = definition.Pages is { Count: > 0 }
                     ? definition.Pages
                     : [new DynamicFormTemplatePage(Guid.NewGuid(), "Général", 0, [])];
