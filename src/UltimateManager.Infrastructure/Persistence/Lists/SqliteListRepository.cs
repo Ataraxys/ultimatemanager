@@ -299,7 +299,7 @@ public sealed class SqliteListRepository : IListRepository
     private static string RequiredName(string? name) =>
         string.IsNullOrWhiteSpace(name) ? throw new ArgumentException("Le nom est obligatoire.", nameof(name)) : name.Trim();
 
-    private static string? NormalizeKey(string? key) => string.IsNullOrWhiteSpace(key) ? null : key.Trim();
+    private static string? NormalizeKey(string? key) => string.IsNullOrWhiteSpace(key) ? null : key.Trim().ToLowerInvariant();
 
     private static ListDefinition Map(ListDefinitionRow row) => new(
         row.Id, row.WorkspaceId, row.Name, row.Description, row.DataSourceKey, row.CriteriaJson,
