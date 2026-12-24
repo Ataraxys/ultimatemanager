@@ -168,7 +168,7 @@ public partial class AgendaHistoryViewModel : ObservableObject
         {
             if (cell.IsRequired && string.IsNullOrWhiteSpace(cell.Value))
                 throw new InvalidOperationException($"Le champ « {cell.Label} » est obligatoire pour l’affichage de la liste.");
-            values[cell.FieldDefinitionId] = _serializer.Serialize(cell.FieldType, cell.Value);
+            values[cell.FieldDefinitionId] = SerializeDisplayCell(cell);
         }
 
         if (item.ReportFieldId != Guid.Empty && !values.ContainsKey(item.ReportFieldId))
@@ -196,22 +196,51 @@ public partial class AgendaHistoryViewModel : ObservableObject
         var documentsDirectory = Path.Combine(FileSystem.AppDataDirectory, "documents");
         Directory.CreateDirectory(documentsDirectory);
         var destination = DocumentStoragePath.CreateDestinationPath(documentsDirectory, fileName);
-        await DocumentStoragePath.CopyToFileAsync(source, destination, cancellationToken: cancellationToken);
-
-        var document = new DocumentValue
+        var previousPath = item.DocumentPath;
+        try
         {
-            FileName = fileName,
-            FilePath = destination,
-            ContentType = contentType
-        };
-        var json = _serializer.Serialize(FieldType.Document, document);
-        await _recordRepository.SaveFieldValuesAsync(
-            item.RecordId,
-            new Dictionary<Guid, string> { [item.DocumentFieldId] = json },
-            cancellationToken);
+            await DocumentStoragePath.CopyToFileAsync(source, destination, cancellationToken: cancellationToken);
 
-        item.DocumentFileName = fileName;
-        item.DocumentPath = destination;
+            var document = new DocumentValue
+            {
+                FileName = fileName,
+                FilePath = destination,
+                ContentType = contentType
+            };
+            var json = _serializer.Serialize(FieldType.Document, document);
+            await _recordRepository.SaveFieldValuesAsync(
+                item.RecordId,
+                new Dictionary<Guid, string> { [item.DocumentFieldId] = json },
+                cancellationToken);
+
+            item.DocumentFileName = fileName;
+            item.DocumentPath = destination;
+            if (!string.IsNullOrWhiteSpace(previousPath) &&
+                !string.Equals(previousPath, destination, StringComparison.Ordinal) &&
+                DocumentStoragePath.IsStoredDocumentPath(documentsDirectory, previousPath) &&
+                File.Exists(previousPath))
+                File.Delete(previousPath);
+        }
+        catch
+        {
+            if (File.Exists(destination))
+                File.Delete(destination);
+            throw;
+        }
+    }
+
+    private string SerializeDisplayCell(AgendaHistoryDisplayCell cell)
+    {
+        return cell.FieldType switch
+        {
+            FieldType.Number when decimal.TryParse(cell.Value,
+                System.Globalization.NumberStyles.Number,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out var number) => _serializer.Serialize(number),
+            FieldType.Number => throw new InvalidOperationException($"Le champ numérique « {cell.Label} » contient une valeur invalide."),
+            FieldType.Comment => _serializer.Serialize(FieldType.Comment, new CommentValue { Text = cell.Value }),
+            _ => _serializer.Serialize(cell.FieldType, cell.Value)
+        };
     }
 
     private static DynamicFormTemplateField? FindField(
