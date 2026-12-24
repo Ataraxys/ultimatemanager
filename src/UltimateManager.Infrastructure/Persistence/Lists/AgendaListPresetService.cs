@@ -95,10 +95,11 @@ public sealed class AgendaListPresetService : IListPresetService
         var display = new ListDisplayDefinition(
             1,
             [
-                new ListDisplayColumn(dateField.Id, "Date", 0, true),
-                new ListDisplayColumn(startTimeField.Id, "Heure", 1, true),
-                new ListDisplayColumn(subjectField.Id, "Objet", 2, true),
-                new ListDisplayColumn(statusField.Id, "Statut", 3, true)
+                new ListDisplayColumn(clientField.Id, "Client", 0, true),
+                new ListDisplayColumn(dateField.Id, "Date", 1, true),
+                new ListDisplayColumn(startTimeField.Id, "Heure", 2, true),
+                new ListDisplayColumn(subjectField.Id, "Objet", 3, true),
+                new ListDisplayColumn(statusField.Id, "Statut", 4, true)
             ],
             "agenda.startAt",
             true);
