@@ -37,6 +37,7 @@
 	<Compile Include="..\\..\\Services\\DynamicRecordDraftLayoutOperations.cs" Link="Production\\DynamicRecordDraftLayoutOperations.cs" />
 	<Compile Include="..\..\Services\DynamicRecordStructureRestoreMapper.cs" Link="Production\DynamicRecordStructureRestoreMapper.cs" />
 	<Compile Include="..\..\Services\IClientDetailsPersistenceService.cs" Link="Production\IClientDetailsPersistenceService.cs" />
+	<Compile Include="..\..\Services\IAgendaHistoryPreviewService.cs" Link="Production\IAgendaHistoryPreviewService.cs" />
 	<Compile Include="..\..\Services\SqliteClientDetailsPersistenceService.cs" Link="Production\SqliteClientDetailsPersistenceService.cs" />
 	<Compile Include="..\..\Models\Client.cs" Link="Production\Client.cs" />
 	<Compile Include="..\..\Models\Meeting.cs" Link="Production\Meeting.cs" />
