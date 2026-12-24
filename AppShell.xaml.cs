@@ -51,6 +51,7 @@ namespace UltimateManager
                 return;
 
             Routing.RegisterRoute(nameof(MeetingEditorPage), typeof(MeetingEditorPage));
+            Routing.RegisterRoute(nameof(AgendaHistoryPage), typeof(AgendaHistoryPage));
             Routing.RegisterRoute(nameof(ClientDetailsPage), typeof(ClientDetailsPage));
             Routing.RegisterRoute(nameof(ClientEditPage), typeof(ClientEditPage));
             Routing.RegisterRoute(nameof(ContactImportPage), typeof(ContactImportPage));
