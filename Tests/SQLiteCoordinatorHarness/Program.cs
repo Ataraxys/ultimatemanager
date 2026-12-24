@@ -130,6 +130,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("111_STRUCTURE_RESTORE_MAPPING_DETACHES_DEFINITIONS_AND_PRESERVES_VALUES", TestStructureRestoreMappingDetachesDefinitionsAndPreservesValues),
     ("112_DRAFT_LAYOUT_INITIALIZATION_IS_DETERMINISTIC", TestDraftLayoutInitializationIsDeterministic),
     ("113_PAGE_DISPLAY_RESOLUTION_IS_SCOPED_AND_DETERMINISTIC", TestPageDisplayResolutionIsScopedAndDeterministic),
+    ("133_LIST_PAGE_ITEM_PERSISTS_AS_FIRST_CLASS_OBJECT", TestListPageItemPersistsAsFirstClassObjectAsync),
     ("114_PAGE_SELECTION_NORMALIZATION_IS_DETERMINISTIC", TestPageSelectionNormalizationIsDeterministic),
     ("115_BACKUP_ARCHIVE_REJECTS_UNREFERENCED_ATTACHMENTS", TestBackupArchiveRejectsUnreferencedAttachmentsAsync),
     ("116_DYNAMIC_RECORD_EDITING_SESSION_SNAPSHOT_IS_DETERMINISTIC", TestDynamicRecordEditingSessionSnapshotIsDeterministic),
@@ -6641,6 +6642,26 @@ static Task TestDraftLayoutInitializationIsDeterministic()
 
     return Task.CompletedTask;
 }
+
+static Task TestListPageItemPersistsAsFirstClassObjectAsync() =>
+    WithDynamicServiceAsync(async service =>
+    {
+        var created = await service.CreateTemplateAsync("Modèle avec liste Agenda");
+        var page = created.Pages.Single();
+        var configuredPage = page with
+        {
+            Items = [new DynamicFormTemplatePageItem("List", null, null, 0, null, "agenda")]
+        };
+
+        await service.UpdatePageLayoutAsync(created.Template.Id, [configuredPage]);
+        var reloaded = await service.GetTemplateAsync(created.Template.Id)
+            ?? throw new InvalidOperationException("Le modèle avec liste n’a pas pu être relu.");
+        var item = reloaded.Pages.Single().Items.Single();
+
+        Assert(item.Type == "List" && item.ObjectKey == "agenda" &&
+               item.BlockId is null && item.FieldId is null,
+            "Une liste Agenda doit être persistée comme élément de page autonome, jamais comme champ.");
+    });
 
 static Task TestPageDisplayResolutionIsScopedAndDeterministic()
 {
