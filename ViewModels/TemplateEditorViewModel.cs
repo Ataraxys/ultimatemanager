@@ -748,6 +748,7 @@ public sealed class TemplateFieldEditorItem : ObservableObject
         FieldType.Comment => "Commentaire",
         FieldType.Document => "Document",
         FieldType.Meetings => "Rendez-vous",
+        FieldType.AgendaHistory => "Historique agenda",
         _ => "Champ"
     };
 
@@ -834,6 +835,7 @@ public sealed class TemplatePreviewField
             FieldType.Comment => "Ajouter un commentaire…",
             FieldType.Document => "Aucun document ajouté",
             FieldType.Meetings => "Aucun rendez-vous",
+            FieldType.AgendaHistory => "Historique des rendez-vous",
             _ => "Valeur du champ"
         };
         return new TemplatePreviewField(field.Label, example);
