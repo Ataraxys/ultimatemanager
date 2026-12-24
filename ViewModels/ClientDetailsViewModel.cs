@@ -75,10 +75,10 @@ public partial class ClientDetailsViewModel(
 
     public bool HasDynamicBlocks => _dynamicRecordViewModel.Blocks.Count > 0 || _dynamicRecordViewModel.StandaloneFields.Count > 0;
 
-    public IReadOnlyList<AgendaHistoryRecordItem> AgendaHistoryPreviewRecords =>
-        _agendaHistoryViewModel.Records.Take(3).ToArray();
+    public ObservableCollection<AgendaHistoryPreviewItem> AgendaHistoryPreviewRecords =>
+        _agendaHistoryPreviewRecords;
 
-    public bool HasAgendaHistoryRecords => _agendaHistoryViewModel.Records.Count > 0;
+    public bool HasAgendaHistoryRecords => _agendaHistoryPreviewRecords.Count > 0;
 
     [ObservableProperty]
     private string agendaHistoryError = string.Empty;
