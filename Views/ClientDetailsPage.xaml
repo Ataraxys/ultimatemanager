@@ -368,6 +368,11 @@
                                                                 HorizontalOptions="Start" />
                                                     </VerticalStackLayout>
                                                     <VerticalStackLayout IsVisible="{Binding IsAgendaHistory}" Spacing="8">
+                                                        <ActivityIndicator IsRunning="{Binding IsAgendaHistoryLoading}"
+                                                                           IsVisible="{Binding IsAgendaHistoryLoading}" />
+                                                        <Label Text="{Binding AgendaHistoryError}" FontSize="11"
+                                                               TextColor="Tomato"
+                                                               IsVisible="{Binding AgendaHistoryError, Converter={StaticResource StringNotEmptyConverter}}" />
                                                         <Label Text="Aucun rendez-vous enregistré pour ce contact."
                                                                FontSize="12" TextColor="{StaticResource Gray500}"
                                                                IsVisible="{Binding HasAgendaHistoryRecords, Converter={StaticResource InverseBooleanConverter}}" />
