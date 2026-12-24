@@ -672,8 +672,9 @@ public sealed class DynamicRecordFieldItem : ObservableObject
             var configuration = document.RootElement.ValueKind == JsonValueKind.Object
                 ? JsonSerializer.Deserialize<ListDropdownOptions>(optionsJson, new JsonSerializerOptions(JsonSerializerDefaults.Web))
                 : null;
-            return configuration is { ListDefinitionId: var listId, LabelFieldDefinitionId: var fieldId } &&
-                   listId != Guid.Empty && fieldId != Guid.Empty
+            return configuration is { LabelFieldDefinitionId: var fieldId } &&
+                   fieldId != Guid.Empty &&
+                   (configuration.ListDefinitionId != Guid.Empty || configuration.ListTemplateId != Guid.Empty)
                 ? configuration
                 : null;
         }
