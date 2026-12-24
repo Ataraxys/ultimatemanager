@@ -75,6 +75,8 @@ public partial class ClientDetailsViewModel(
 
     public ObservableCollection<AgendaHistoryRecordItem> AgendaHistoryRecords => _agendaHistoryViewModel.Records;
 
+    public bool HasAgendaHistoryRecords => _agendaHistoryViewModel.Records.Count > 0;
+
     [ObservableProperty]
     private string agendaHistoryError = string.Empty;
 
@@ -92,11 +94,13 @@ public partial class ClientDetailsViewModel(
             AgendaHistoryError = string.Empty;
             await _agendaHistoryViewModel.LoadAsync(CurrentClient.Id, cancellationToken);
             OnPropertyChanged(nameof(AgendaHistoryRecords));
+            OnPropertyChanged(nameof(HasAgendaHistoryRecords));
         }
         catch (Exception exception)
         {
             AgendaHistoryError = exception.Message;
             OnPropertyChanged(nameof(AgendaHistoryRecords));
+            OnPropertyChanged(nameof(HasAgendaHistoryRecords));
         }
         finally
         {
