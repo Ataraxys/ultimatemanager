@@ -14,13 +14,17 @@ public sealed class ClientDynamicRecordViewModel(
     DynamicFieldValueSerializer serializer,
     IMapProvider mapProvider,
     IAutomaticBackupService automaticBackupService,
-    IMeetingService? meetingService = null) : ObservableObject
+    IMeetingService? meetingService = null,
+    IListRepository? listRepository = null,
+    IDynamicFormRecordRepository? listRecordRepository = null) : ObservableObject
 {
     private readonly IClientDynamicRecordEditingService _formService = formService;
     private readonly DynamicFieldValueSerializer _serializer = serializer;
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
     private readonly IMeetingService? _meetingService = meetingService;
+    private readonly IListRepository? _listRepository = listRepository;
+    private readonly IDynamicFormRecordRepository? _listRecordRepository = listRecordRepository;
     private Guid _recordId;
     private Guid _templateId;
     private Guid _externalEntityId;
@@ -298,6 +302,52 @@ public sealed class ClientDynamicRecordViewModel(
             _initialFieldValues[field.Id] = field.SerializeValue();
     }
 
+    private async Task RefreshListDropdownsAsync(CancellationToken cancellationToken)
+    {
+        if (_listRepository is null || _listRecordRepository is null)
+            return;
+
+        foreach (var field in AllFields.Where(field => field.IsDropdown && field.IsListBackedDropdown))
+        {
+            var configuration = field.ListDropdownConfiguration;
+            if (configuration is null)
+                continue;
+            var list = await _listRepository.GetByIdAsync(configuration.ListDefinitionId, cancellationToken);
+            if (list is null || !list.IsEnabled)
+            {
+                field.SetListDropdownOptions([]);
+                continue;
+            }
+
+            var links = await _listRepository.GetSourceLinksAsync(list.Id, cancellationToken);
+            var options = new List<DropdownListOption>();
+            foreach (var link in links.Where(link => link.IsInCriteria && !link.SourceMissing))
+            {
+                var record = await _listRecordRepository.GetRecordAsync(link.EntityRecordId, cancellationToken);
+                if (record is null || record.TemplateId != list.RecordTemplateId)
+                    continue;
+
+                var value = record.Blocks.SelectMany(block => block.Values)
+                    .Concat((record.StandaloneFields ?? [])
+                        .Where(item => item.Value is not null)
+                        .Select(item => item.Value!))
+                    .FirstOrDefault(item => item.FieldDefinitionId == configuration.LabelFieldDefinitionId);
+                if (value is null)
+                    continue;
+
+                var label = _serializer.DeserializeTextValue(value.ValueJson);
+                if (!string.IsNullOrWhiteSpace(label))
+                    options.Add(new DropdownListOption(record.Id.ToString("D"), label));
+            }
+
+            field.SetListDropdownOptions(options
+                .GroupBy(option => option.Value, StringComparer.OrdinalIgnoreCase)
+                .Select(group => group.First())
+                .OrderBy(option => option.Label, StringComparer.CurrentCultureIgnoreCase)
+                .ToArray());
+        }
+    }
+
     public async Task LoadAsync(Guid clientId, Guid templateId, CancellationToken cancellationToken = default)
     {
         var record = await _formService.GetOrCreateRecordAsync(clientId, templateId, cancellationToken);
@@ -386,6 +436,7 @@ public sealed class ClientDynamicRecordViewModel(
             }
 
             await RefreshMeetingsAsync(record.Record.ExternalEntityId, cancellationToken);
+            await RefreshListDropdownsAsync(cancellationToken);
         }
         finally
         {
