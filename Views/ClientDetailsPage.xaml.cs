@@ -337,6 +337,18 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
     private async void OnAddMeetingClicked(object? sender, EventArgs e) =>
         await OpenMeetingEditorAsync(null);
 
+    private async void OnToggleAgendaHistoryClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            await _viewModel.ToggleAgendaHistoryExpandedAsync();
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Historique indisponible", exception.Message, "OK");
+        }
+    }
+
     private async void OnOpenAgendaHistoryClicked(object? sender, EventArgs e)
     {
         if (_clientId == Guid.Empty)
