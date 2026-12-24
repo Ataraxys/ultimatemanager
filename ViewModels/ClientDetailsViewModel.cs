@@ -15,13 +15,15 @@ public partial class ClientDetailsViewModel(
     IClientDynamicFormQueryService dynamicFormService,
     ClientDynamicRecordViewModel dynamicRecordViewModel,
     IMapProvider mapProvider,
-    IClientDetailsPersistenceService detailsPersistenceService) : ObservableObject
+    IClientDetailsPersistenceService detailsPersistenceService,
+    AgendaHistoryViewModel agendaHistoryViewModel) : ObservableObject
 {
     private readonly IClientService _clientService = clientService;
     private readonly IClientDynamicFormQueryService _dynamicFormService = dynamicFormService;
     private readonly ClientDynamicRecordViewModel _dynamicRecordViewModel = dynamicRecordViewModel;
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IClientDetailsPersistenceService _detailsPersistenceService = detailsPersistenceService;
+    private readonly AgendaHistoryViewModel _agendaHistoryViewModel = agendaHistoryViewModel;
     private readonly SemaphoreSlim _autoSaveGate = new(1, 1);
     private CancellationTokenSource? _autoSaveCts;
     private Client? _editingClientSnapshot;
@@ -70,6 +72,37 @@ public partial class ClientDetailsViewModel(
     }
 
     public bool HasDynamicBlocks => _dynamicRecordViewModel.Blocks.Count > 0 || _dynamicRecordViewModel.StandaloneFields.Count > 0;
+
+    public ObservableCollection<AgendaHistoryRecordItem> AgendaHistoryRecords => _agendaHistoryViewModel.Records;
+
+    [ObservableProperty]
+    private string agendaHistoryError = string.Empty;
+
+    [ObservableProperty]
+    private bool isAgendaHistoryLoading;
+
+    public async Task RefreshAgendaHistoryAsync(CancellationToken cancellationToken = default)
+    {
+        if (CurrentClient is null)
+            return;
+
+        try
+        {
+            IsAgendaHistoryLoading = true;
+            AgendaHistoryError = string.Empty;
+            await _agendaHistoryViewModel.LoadAsync(CurrentClient.Id, cancellationToken);
+            OnPropertyChanged(nameof(AgendaHistoryRecords));
+        }
+        catch (Exception exception)
+        {
+            AgendaHistoryError = exception.Message;
+            OnPropertyChanged(nameof(AgendaHistoryRecords));
+        }
+        finally
+        {
+            IsAgendaHistoryLoading = false;
+        }
+    }
 
     public bool IsIdentityEditing => false;
 
@@ -155,6 +188,7 @@ public partial class ClientDetailsViewModel(
             CurrentClient = await _clientService.GetByIdAsync(id);
             LoadEditableClientFields();
             await EnsureDynamicRecordLoadedAsync();
+            await RefreshAgendaHistoryAsync();
             ObserveDynamicFields();
             OnPropertyChanged(nameof(EditableDynamicBlocks));
             OnPropertyChanged(nameof(Pages));
