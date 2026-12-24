@@ -723,7 +723,7 @@ public sealed class TemplateBlockEditorItem : ObservableObject
     public BlockDefinition Model { get; }
     public ObservableCollection<TemplateFieldEditorItem> Fields { get; }
     public Guid Id => Model.Id;
-    public bool IsLegacyAgendaHistoryOnly => Fields.Count > 0 && Fields.All(field => field.IsLegacyAgendaHistory);
+    public bool IsLegacyAgendaHistoryOnly => Fields.Count > 0 && Fields.All(templateField => templateField.IsLegacyAgendaHistory);
 
     public string Name
     {
