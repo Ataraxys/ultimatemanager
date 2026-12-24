@@ -26,7 +26,7 @@
                                 <BindableLayout.ItemTemplate>
                                     <DataTemplate x:DataType="viewModels:TemplateFieldEditorItem">
                                         <Border Padding="10,8" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 12"
-                                                IsVisible="True">
+                                                IsVisible="{Binding IsLegacyAgendaHistory, Converter={StaticResource InverseBooleanConverter}}">
                                             
                                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                                                 <VerticalStackLayout Spacing="2" VerticalOptions="Center">
@@ -161,31 +161,31 @@
     </ScrollView>
         <Grid x:Name="AddElementSheet" IsVisible="False" ZIndex="20" BackgroundColor="#66000000">
             <BoxView BackgroundColor="Transparent"><BoxView.GestureRecognizers><TapGestureRecognizer Tapped="OnCloseAddSheetClicked" /></BoxView.GestureRecognizers></BoxView>
-            <Border VerticalOptions="End" Margin="10,0,10,10" Padding="18" MaximumHeightRequest="640" BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray900}}" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 24">
-                <ScrollView><VerticalStackLayout Spacing="12">
-                    <Grid ColumnDefinitions="*,Auto"><Label Text="Ajouter à cet endroit" FontSize="19" FontFamily="OpenSansSemibold" VerticalOptions="Center" /><Button Grid.Column="1" Text="✕" Clicked="OnCloseAddSheetClicked" Padding="8,4" BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" /></Grid>
-                    <Button Text="＋ Créer un bloc" Clicked="OnAddBlockFromSheetClicked" HorizontalOptions="Fill" />
-                    <Button Text="▤ Ajouter une page depuis un modèle" Clicked="OnAddPageFromTemplateClicked" HorizontalOptions="Fill" BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}" />
-                        <Button Text="Depuis un bloc enregistré" Clicked="OnAddBlockFromTemplateSheetClicked" HorizontalOptions="Fill" BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}" />
-                    <Label Text="Ajouter un champ" FontSize="13" FontFamily="OpenSansSemibold" TextColor="{StaticResource Gray500}" />
-                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="8">
-                        <Button Text="Texte court" CommandParameter="ShortText" Clicked="OnAddFieldTypeClicked" /><Button Grid.Column="1" Text="Texte long" CommandParameter="LongText" Clicked="OnAddFieldTypeClicked" />
-                        <Button Grid.Row="1" Text="Nombre" CommandParameter="Number" Clicked="OnAddFieldTypeClicked" /><Button Grid.Row="1" Grid.Column="1" Text="Date" CommandParameter="Date" Clicked="OnAddFieldTypeClicked" />
-                        <Button Grid.Row="2" Text="Téléphone" CommandParameter="Phone" Clicked="OnAddFieldTypeClicked" /><Button Grid.Row="2" Grid.Column="1" Text="Adresse" CommandParameter="Address" Clicked="OnAddFieldTypeClicked" />
-                        <Button Grid.Row="3" Text="Coordonnées GPS" CommandParameter="GeoPoint" Clicked="OnAddFieldTypeClicked" /><Button Grid.Row="3" Grid.Column="1" Text="E-mail" CommandParameter="Email" Clicked="OnAddFieldTypeClicked" />
-                        <Button Grid.Row="4" Text="Lien web" CommandParameter="Url" Clicked="OnAddFieldTypeClicked" /><Button Grid.Row="4" Grid.Column="1" Text="Case à cocher" CommandParameter="Checkbox" Clicked="OnAddFieldTypeClicked" />
-                        <Button Grid.Row="5" Text="Commentaire" CommandParameter="Comment" Clicked="OnAddFieldTypeClicked" /><Button Grid.Row="5" Grid.Column="1" Text="Document" CommandParameter="Document" Clicked="OnAddFieldTypeClicked" />
-                        <Button Grid.Row="6" Text="Rendez-vous" CommandParameter="Meetings" Clicked="OnAddFieldTypeClicked" />
+            <Border VerticalOptions="End" Margin="10,0,10,10" Padding="18" MaximumHeightRequest="440"
+                    BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray900}}"
+                    Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 24">
+                <VerticalStackLayout Spacing="14">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Ajouter un élément" FontSize="19" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Text="✕" Clicked="OnCloseAddSheetClicked" Padding="8,4"
+                                BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" />
                     </Grid>
-                    <Label Text="Listes" FontSize="13" FontFamily="OpenSansSemibold" TextColor="{StaticResource Gray500}" />
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8" RowSpacing="8">
-                        <Button Text="Liste déroulante" CommandParameter="Dropdown" Clicked="OnAddFieldTypeClicked" />
-                        <Button Grid.Column="1" Text="Historique agenda" CommandParameter="AgendaHistory" Clicked="OnAddFieldTypeClicked" />
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                        <Button Text="Bloc" Clicked="OnAddBlockFromSheetClicked" />
+                        <Button Grid.Column="1" Text="Champ" Clicked="OnAddFieldFromSheetClicked" />
+                        <Button Grid.Column="2" Text="Liste" Clicked="OnAddListFromSheetClicked" />
                     </Grid>
-                    <Button x:Name="StandaloneFieldModeButton" Text="Champ indépendant" Clicked="OnAddStandaloneFromSheetClicked" BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}" />
-                    <Button Text="Fermer" Clicked="OnCloseAddSheetClicked" BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" />
-                </VerticalStackLayout></ScrollView>
+                    <Label Text="Réutiliser un modèle" FontSize="12" FontFamily="OpenSansSemibold"
+                           TextColor="{StaticResource Gray500}" />
+                    <Button Text="Ajouter une page enregistrée" Clicked="OnAddPageFromTemplateClicked"
+                            BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}" />
+                    <Button Text="Ajouter un bloc enregistré" Clicked="OnAddBlockFromTemplateSheetClicked"
+                            BackgroundColor="{StaticResource Secondary}" TextColor="{StaticResource Primary}" />
+                    <Button Text="Fermer" Clicked="OnCloseAddSheetClicked" BackgroundColor="Transparent"
+                            TextColor="{StaticResource Gray500}" />
+                </VerticalStackLayout>
             </Border>
         </Grid>
+    
     </Grid>
 </ContentPage>
