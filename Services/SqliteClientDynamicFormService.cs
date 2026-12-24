@@ -96,7 +96,13 @@ public sealed class SqliteClientDynamicFormService :
     public async Task<TemplateDefinition> CreateTemplateAsync(string name, string entityType = "Client", CancellationToken cancellationToken = default)
     {
         await _clientInitializer.EnsureInitializedAsync(cancellationToken);
-        return await _generic.CreateTemplateAsync(name, entityType, cancellationToken);
+        var created = await _generic.CreateTemplateAsync(name, entityType, cancellationToken);
+        if (string.Equals(entityType, "Client", StringComparison.OrdinalIgnoreCase))
+        {
+            await _operations.EnsureBuiltInObjectsAsync(created.Template.Id);
+            return await _generic.GetTemplateAsync(created.Template.Id, cancellationToken) ?? created;
+        }
+        return created;
     }
 
     public Task DeleteTemplateAsync(Guid templateId, CancellationToken cancellationToken = default) =>
