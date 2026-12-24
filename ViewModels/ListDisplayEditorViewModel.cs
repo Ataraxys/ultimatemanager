@@ -170,6 +170,10 @@ public partial class ListDisplayEditorViewModel : ObservableObject
 
         OnPropertyChanged(nameof(RecordTemplateId));
     }
+
+    private static bool IsSupportedRequiredType(FieldType type) =>
+        type is FieldType.ShortText or FieldType.LongText or FieldType.Number or FieldType.Date or
+            FieldType.Email or FieldType.Url or FieldType.Comment;
 }
 
 public sealed record ListTemplateChoice(Guid Id, string Name, string Description);
