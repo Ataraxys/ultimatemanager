@@ -75,7 +75,7 @@
                     <Label Text="Aucun rendez-vous enregistré pour ce contact."
                            FontSize="12" TextColor="{StaticResource Gray500}"
                            IsVisible="{Binding HasAgendaHistoryRecords, Converter={StaticResource InverseBooleanConverter}}" />
-                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding AgendaHistoryRecords}" Spacing="2">
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding AgendaHistoryPreviewRecords}" Spacing="2">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="viewModels:AgendaHistoryRecordItem">
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Padding="0,5">
