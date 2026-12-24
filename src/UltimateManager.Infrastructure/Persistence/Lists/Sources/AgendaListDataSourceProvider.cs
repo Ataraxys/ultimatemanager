@@ -105,10 +105,4 @@ public sealed class AgendaListDataSourceProvider : IListDataSourceProvider
 /// No date boundary means both past and future appointments are included.
 /// Cancelled appointments are excluded by default.
 /// </summary>
-public sealed record AgendaListCriteria(
-    bool IncludeCancelled = false,
-    bool OnlyPast = false,
-    bool OnlyFuture = false,
-    DateTime? StartAtOrAfter = null,
-    DateTime? StartAtBefore = null,
-    Guid? ContactId = null);
+
