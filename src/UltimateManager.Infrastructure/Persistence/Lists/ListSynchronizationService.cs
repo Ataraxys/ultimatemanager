@@ -112,17 +112,32 @@ public sealed class ListSynchronizationService : IListSynchronizationService
                         ? existingLink.EntityRecordId
                         : (await _recordRepository.CreateRecordAsync(list.RecordTemplateId, cancellationToken)).Id;
 
-                    if (values.Count > 0)
-                        await _recordRepository.SaveFieldValuesAsync(recordId, values, cancellationToken);
+                    var existingValues = existingRecord is null
+                        ? new Dictionary<Guid, string>()
+                        : existingRecord.Blocks.SelectMany(block => block.Values)
+                            .Concat((existingRecord.StandaloneFields ?? [])
+                                .Where(field => field.Value is not null)
+                                .Select(field => field.Value!))
+                            .ToDictionary(value => value.FieldDefinitionId, value => value.ValueJson);
+                    var changedValues = values
+                        .Where(pair => !existingValues.TryGetValue(pair.Key, out var currentValue) ||
+                                       !string.Equals(currentValue, pair.Value, StringComparison.Ordinal))
+                        .ToDictionary(pair => pair.Key, pair => pair.Value);
+                    var linkStateChanged = !existingLink.IsInCriteria || existingLink.SourceMissing;
+                    if (changedValues.Count > 0)
+                        await _recordRepository.SaveFieldValuesAsync(recordId, changedValues, cancellationToken);
 
-                    await _listRepository.SaveSourceLinkAsync(existingLink with
+                    if (changedValues.Count > 0 || linkStateChanged || recordId != existingLink.EntityRecordId)
                     {
-                        EntityRecordId = recordId,
-                        IsInCriteria = true,
-                        SourceMissing = false,
-                        LastSynchronizedAt = DateTime.UtcNow
-                    }, cancellationToken);
-                    updated++;
+                        await _listRepository.SaveSourceLinkAsync(existingLink with
+                        {
+                            EntityRecordId = recordId,
+                            IsInCriteria = true,
+                            SourceMissing = false,
+                            LastSynchronizedAt = DateTime.UtcNow
+                        }, cancellationToken);
+                        updated++;
+                    }
                 }
                 else
                 {
@@ -146,7 +161,7 @@ public sealed class ListSynchronizationService : IListSynchronizationService
 
             var markedOutOfCriteria = 0;
             foreach (var oldLink in existingLinks.Where(link =>
-                         !currentOccurrenceKeys.Contains(link.DataSourceKey + "|" + link.SourceOccurrenceId) &&
+                         !currentOccurrenceKeys.Contains(link.DataSourceKey.Trim().ToLowerInvariant() + "|" + link.SourceOccurrenceId) &&
                          link.IsInCriteria))
             {
                 await _listRepository.SaveSourceLinkAsync(oldLink with
