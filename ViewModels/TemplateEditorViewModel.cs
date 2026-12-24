@@ -9,10 +9,12 @@ namespace UltimateManager.ViewModels;
 
 public sealed class TemplateEditorViewModel(
     IDynamicFormTemplateEditorService formService,
-    IAutomaticBackupService automaticBackupService) : ObservableObject
+    IAutomaticBackupService automaticBackupService,
+    IListRepository? listRepository = null) : ObservableObject
 {
     private readonly IDynamicFormTemplateEditorService _formService = formService;
     private readonly IAutomaticBackupService _automaticBackupService = automaticBackupService;
+    private readonly IListRepository? _listRepository = listRepository;
     private bool _isContactTemplate;
 
     public ObservableCollection<TemplateBlockEditorItem> Blocks { get; } = [];
@@ -473,6 +475,52 @@ public sealed class TemplateEditorViewModel(
         _ => "Nouveau champ"
     };
 
+    public async Task<IReadOnlyList<ListDefinition>> GetAvailableListsAsync(CancellationToken cancellationToken = default)
+    {
+        if (_listRepository is null)
+            return [];
+        return await _listRepository.GetAllAsync(cancellationToken);
+    }
+
+    public async Task ConfigureDropdownFromListAsync(
+        TemplateFieldEditorItem field,
+        ListDefinition list,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        ArgumentNullException.ThrowIfNull(list);
+        if (!field.IsDropdown)
+            throw new InvalidOperationException("Seuls les champs de type liste déroulante peuvent utiliser une liste.");
+        var display = JsonSerializer.Deserialize<ListDisplayDefinition>(list.DisplayDefinitionJson,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        var labelColumn = display?.Columns.OrderBy(column => column.DisplayOrder).FirstOrDefault()
+            ?? throw new InvalidOperationException("La liste doit avoir au moins une colonne visible pour fournir les libellés.");
+        var options = new ListDropdownOptions(1, list.Id, labelColumn.FieldDefinitionId);
+        field.Model.OptionsJson = JsonSerializer.Serialize(options, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        field.RefreshConfiguration();
+        await _formService.UpdateFieldAsync(field.Model, cancellationToken);
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
+
+    public async Task UseStaticDropdownOptionsAsync(
+        TemplateFieldEditorItem field,
+        string optionsText,
+        CancellationToken cancellationToken = default)
+    {
+        if (!field.IsDropdown) return;
+        var options = optionsText.Split([';', '\\n', '\\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(option => !string.IsNullOrWhiteSpace(option))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (options.Count < 2)
+            throw new InvalidOperationException("Une liste déroulante doit contenir au moins deux options.");
+        field.Model.OptionsJson = JsonSerializer.Serialize(options);
+        field.OptionsText = string.Join("; ", options);
+        field.RefreshConfiguration();
+        await _formService.UpdateFieldAsync(field.Model, cancellationToken);
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
+
     public async Task UpdateFieldOptionsAsync(TemplateFieldEditorItem field, string optionsText, CancellationToken cancellationToken = default)
     {
         if (field.FieldType != FieldType.Dropdown) return;
@@ -612,18 +660,39 @@ public sealed class TemplateBlockEditorItem : ObservableObject
 public sealed class TemplateFieldEditorItem : ObservableObject
 {
     private string optionsText = string.Empty;
+    private bool isListBacked;
     public TemplateFieldEditorItem(FieldDefinition model)
     {
         Model = model;
+        RefreshConfiguration();
+    }
+
+    public void RefreshConfiguration()
+    {
         try
         {
-            optionsText = string.Join("; ", JsonSerializer.Deserialize<List<string>>(model.OptionsJson) ?? []);
+            using var document = JsonDocument.Parse(Model.OptionsJson);
+            if (document.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                isListBacked = true;
+                optionsText = string.Empty;
+            }
+            else
+            {
+                isListBacked = false;
+                optionsText = string.Join("; ", JsonSerializer.Deserialize<List<string>>(Model.OptionsJson) ?? []);
+            }
         }
         catch (JsonException)
         {
+            isListBacked = false;
             optionsText = string.Empty;
         }
+        OnPropertyChanged(nameof(IsListBacked));
+        OnPropertyChanged(nameof(OptionsText));
     }
+
+    public bool IsListBacked => isListBacked;
 
     public FieldDefinition Model { get; }
     public Guid Id => Model.Id;
@@ -643,6 +712,7 @@ public sealed class TemplateFieldEditorItem : ObservableObject
             {
                 OnPropertyChanged(nameof(IsDropdown));
                 OnPropertyChanged(nameof(FieldTypeLabel));
+                RefreshConfiguration();
             }
         }
     }
