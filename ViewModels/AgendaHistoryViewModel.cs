@@ -15,6 +15,7 @@ public partial class AgendaHistoryViewModel : ObservableObject
     private readonly IDynamicFormRecordRepository _recordRepository;
     private readonly IDynamicFormTemplateCatalog _templateCatalog;
     private readonly DynamicFieldValueSerializer _serializer;
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public AgendaHistoryViewModel(
         IListPresetService presetService,
@@ -61,6 +62,8 @@ public partial class AgendaHistoryViewModel : ObservableObject
             var fields = (template.Blocks.SelectMany(block => block.Fields)
                     .Concat(template.StandaloneFields ?? []))
                 .ToDictionary(field => field.Id);
+            var display = JsonSerializer.Deserialize<ListDisplayDefinition>(list.DisplayDefinitionJson, JsonOptions)
+                ?? new ListDisplayDefinition(1, [], null, true);
             var reportField = FindField(fields.Values, "Compte rendu");
             var commentsField = FindField(fields.Values, "Commentaires");
             var urlField = FindField(fields.Values, "URL");
@@ -93,6 +96,22 @@ public partial class AgendaHistoryViewModel : ObservableObject
                 var document = documentField is not null && values.TryGetValue(documentField.Id, out var documentJson)
                     ? _serializer.Deserialize<DocumentValue>(documentJson)
                     : null;
+                var displayCells = display.Columns.OrderBy(column => column.DisplayOrder)
+                    .Select(column =>
+                    {
+                        var field = fields.GetValueOrDefault(column.FieldDefinitionId);
+                        var displayValue = values.TryGetValue(column.FieldDefinitionId, out var json)
+                            ? _serializer.DeserializeTextValue(json)
+                            : string.Empty;
+                        return new AgendaHistoryDisplayCell
+                        {
+                            Label = field?.Label ?? column.Label,
+                            Value = string.IsNullOrWhiteSpace(displayValue)
+                                ? (column.Required ? "À renseigner" : "—")
+                                : displayValue,
+                            IsMissingRequiredValue = column.Required && string.IsNullOrWhiteSpace(displayValue)
+                        };
+                    }).ToArray();
 
                 records.Add(new AgendaHistoryRecordItem
                 {
@@ -108,6 +127,7 @@ public partial class AgendaHistoryViewModel : ObservableObject
                     Url = urlField is not null && values.TryGetValue(urlField.Id, out var url) ? _serializer.DeserializeTextValue(url) : string.Empty,
                     DocumentFileName = document?.FileName ?? string.Empty,
                     DocumentPath = document?.FilePath ?? string.Empty,
+                    DisplayCells = new ObservableCollection<AgendaHistoryDisplayCell>(displayCells),
                     ReportFieldId = reportField?.Id ?? Guid.Empty,
                     CommentsFieldId = commentsField?.Id ?? Guid.Empty,
                     UrlFieldId = urlField?.Id ?? Guid.Empty,
@@ -188,8 +208,16 @@ public partial class AgendaHistoryViewModel : ObservableObject
             System.Globalization.DateTimeStyles.AssumeLocal, out var date) ? date : DateTime.MinValue;
 }
 
+public sealed class AgendaHistoryDisplayCell
+{
+    public string Label { get; init; } = string.Empty;
+    public string Value { get; init; } = string.Empty;
+    public bool IsMissingRequiredValue { get; init; }
+}
+
 public partial class AgendaHistoryRecordItem : ObservableObject
 {
+    public ObservableCollection<AgendaHistoryDisplayCell> DisplayCells { get; init; } = [];
     public Guid RecordId { get; init; }
     public string DateText { get; init; } = string.Empty;
     public string TimeText { get; init; } = string.Empty;
