@@ -22,7 +22,7 @@
                         SelectionChanged="OnSuggestionSelected"
                         IsVisible="False"
                         MaximumHeightRequest="220"
-                        BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray900}}">
+                        BackgroundColor="{DynamicResource Surface}">
             <CollectionView.ItemTemplate>
                 <DataTemplate>
                     <Label Text="{Binding Description}"
@@ -38,7 +38,7 @@
                      VerticalOptions="Fill" />
 
         <Border Grid.Row="4"
-                BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray900}}"
+                BackgroundColor="{DynamicResource Surface}"
                 Padding="16"
                 StrokeThickness="0">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
@@ -48,7 +48,7 @@
                     <Label x:Name="CoordinatesLabel"
                            Text="Aucun point sélectionné"
                            FontSize="13"
-                           TextColor="{StaticResource Gray500}"
+                           TextColor="{DynamicResource Gray500}"
                            LineBreakMode="TailTruncation" />
                 </VerticalStackLayout>
                 <Button x:Name="ConfirmButton"
