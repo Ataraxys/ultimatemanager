@@ -43,21 +43,17 @@ public partial class AgendaHistoryViewModel : ObservableObject
     [ObservableProperty]
     private string title = "Historique agenda";
 
-    private Guid _contactId;
-    private Guid _listId;
 
     public async Task LoadAsync(Guid contactId, CancellationToken cancellationToken = default)
     {
         if (contactId == Guid.Empty)
             throw new ArgumentException("Le contact est obligatoire.", nameof(contactId));
 
-        _contactId = contactId;
         try
         {
             IsLoading = true;
             ErrorMessage = string.Empty;
             var list = await _presetService.GetOrCreateAgendaHistoryAsync(cancellationToken);
-            _listId = list.Id;
             await _synchronizationService.SynchronizeAsync(list.Id, contactId, "Client", cancellationToken);
 
             var template = await _templateCatalog.GetByIdAsync(list.RecordTemplateId, cancellationToken)
@@ -167,7 +163,7 @@ public partial class AgendaHistoryViewModel : ObservableObject
         Directory.CreateDirectory(documentsDirectory);
         var destination = DocumentStoragePath.CreateDestinationPath(documentsDirectory, fileName);
         await using (var source = File.OpenRead(sourcePath))
-            await DocumentStoragePath.CopyToFileAsync(source, destination, cancellationToken);
+            await DocumentStoragePath.CopyToFileAsync(source, destination, cancellationToken: cancellationToken);
 
         var document = new DocumentValue
         {
@@ -218,4 +214,7 @@ public partial class AgendaHistoryRecordItem : ObservableObject
     public bool HasDocument => !string.IsNullOrWhiteSpace(DocumentPath) && File.Exists(DocumentPath);
     public bool HasUrl => Uri.TryCreate(Url, UriKind.Absolute, out var uri) &&
                           (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
+
+    partial void OnDocumentPathChanged(string value) => OnPropertyChanged(nameof(HasDocument));
+    partial void OnUrlChanged(string value) => OnPropertyChanged(nameof(HasUrl));
 }
