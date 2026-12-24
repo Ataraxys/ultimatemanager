@@ -199,7 +199,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     }
     public bool IsLongText => FieldType is FieldType.LongText or FieldType.Comment;
     public bool IsLongTextEditing => IsLongText && IsEditing;
-    public bool IsSimple => !IsLongText && !IsCheckbox && !IsDate && !IsDropdown && !IsPhone && !IsAddress && !IsGeoPoint && !IsDocument && !IsMeetings;
+    public bool IsSimple => !IsLongText && !IsCheckbox && !IsDate && !IsDropdown && !IsPhone && !IsAddress && !IsGeoPoint && !IsDocument && !IsMeetings && !IsAgendaHistory;
     public bool IsSimpleEditing => IsSimple && IsEditing;
     public bool IsCheckbox => FieldType == FieldType.Checkbox;
     public bool IsCheckboxEditing => IsCheckbox && IsEditing;
@@ -220,6 +220,10 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     public bool IsGeoPointEditing => IsGeoPoint && IsEditing;
     public bool IsDocument => FieldType == FieldType.Document;
     public bool IsMeetings => FieldType == FieldType.Meetings;
+    public bool IsAgendaHistory => FieldType == FieldType.AgendaHistory;
+    public ObservableCollection<AgendaHistoryPreviewItem> AgendaHistoryRecords { get; } = [];
+    public bool HasAgendaHistoryRecords => AgendaHistoryRecords.Count > 0;
+    public void OnAgendaHistoryChanged() => OnPropertyChanged(nameof(HasAgendaHistoryRecords));
     public Keyboard InputKeyboard => FieldType switch
     {
         FieldType.Number => Keyboard.Numeric,
@@ -251,7 +255,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
     };
     public bool HasDisplayValue => !string.IsNullOrWhiteSpace(DisplayValue);
     // All populated values share the same read-only display; address editing keeps its dedicated inputs.
-    public bool IsValueReadOnly => !IsMeetings && !IsDocument && !IsEditing;
+    public bool IsValueReadOnly => !IsMeetings && !IsAgendaHistory && !IsDocument && !IsEditing;
 
     public string Value
     {
