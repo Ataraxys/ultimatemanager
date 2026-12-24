@@ -22,6 +22,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         ["URL"] = FieldType.Url,
         ["Case à cocher"] = FieldType.Checkbox,
         ["Liste déroulante"] = FieldType.Dropdown,
+        ["Historique agenda"] = FieldType.AgendaHistory,
         ["Commentaire"] = FieldType.Comment,
         ["Document"] = FieldType.Document,
         ["Agenda / rendez-vous"] = FieldType.Meetings
