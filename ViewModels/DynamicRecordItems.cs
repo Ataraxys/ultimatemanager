@@ -187,6 +187,9 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         DropdownItems.Clear();
         foreach (var option in options)
             DropdownItems.Add(option);
+        if (!string.IsNullOrWhiteSpace(Value) &&
+            !DropdownItems.Any(option => string.Equals(option.Value, Value, StringComparison.OrdinalIgnoreCase)))
+            DropdownItems.Add(new DropdownListOption(Value, "Élément indisponible"));
         Options.Clear();
         foreach (var option in options)
             Options.Add(option.Label);
