@@ -675,8 +675,9 @@ public sealed class TemplateFieldEditorItem : ObservableObject
             using var document = JsonDocument.Parse(Model.OptionsJson);
             if (document.RootElement.ValueKind == JsonValueKind.Object &&
                 JsonSerializer.Deserialize<ListDropdownOptions>(Model.OptionsJson,
-                    new JsonSerializerOptions(JsonSerializerDefaults.Web)) is { ListDefinitionId: var listId, LabelFieldDefinitionId: var fieldId } &&
-                listId != Guid.Empty && fieldId != Guid.Empty)
+                    new JsonSerializerOptions(JsonSerializerDefaults.Web)) is { LabelFieldDefinitionId: var fieldId } configuration &&
+                fieldId != Guid.Empty &&
+                (configuration.ListDefinitionId != Guid.Empty || configuration.ListTemplateId != Guid.Empty))
             {
                 isListBacked = true;
                 optionsText = string.Empty;
