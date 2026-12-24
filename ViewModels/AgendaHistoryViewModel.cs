@@ -72,7 +72,7 @@ public partial class AgendaHistoryViewModel : ObservableObject
 
             var links = await _listRepository.GetSourceLinksAsync(list.Id, cancellationToken);
             var records = new List<AgendaHistoryRecordItem>();
-            foreach (var link in links.Where(link => link.IsInCriteria && !link.SourceMissing))
+            foreach (var link in links.Where(link => link.IsInCriteria || link.SourceMissing))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var record = await _recordRepository.GetRecordAsync(link.EntityRecordId, cancellationToken);
@@ -129,8 +129,9 @@ public partial class AgendaHistoryViewModel : ObservableObject
                     TimeText = time,
                     Client = Read("Client"),
                     Subject = Read("Objet"),
-                    Status = Read("Statut"),
+                    Status = link.SourceMissing ? "Source supprimée" : Read("Statut"),
                     Location = Read("Lieu"),
+                    SourceMissing = link.SourceMissing,
                     Report = reportField is not null && values.TryGetValue(reportField.Id, out var report) ? _serializer.DeserializeTextValue(report) : string.Empty,
                     Comments = commentsField is not null && values.TryGetValue(commentsField.Id, out var comments) ? _serializer.DeserializeTextValue(comments) : string.Empty,
                     Url = urlField is not null && values.TryGetValue(urlField.Id, out var url) ? _serializer.DeserializeTextValue(url) : string.Empty,
@@ -278,6 +279,7 @@ public partial class AgendaHistoryRecordItem : ObservableObject
     public string Client { get; init; } = string.Empty;
     public string Subject { get; init; } = string.Empty;
     public string Status { get; init; } = string.Empty;
+    public bool SourceMissing { get; init; }
     public string Location { get; init; } = string.Empty;
     public Guid ReportFieldId { get; init; }
     public Guid CommentsFieldId { get; init; }
