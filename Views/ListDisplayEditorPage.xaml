@@ -27,6 +27,21 @@
                 <Button Grid.Column="1" Text="Appliquer" Clicked="OnApplyTemplateClicked"
                         Padding="12,6" Style="{StaticResource QuietButton}" />
             </Grid>
+            <VerticalStackLayout Spacing="2">
+                <Label Text="Critères Agenda" FontAttributes="Bold" FontSize="13" />
+                <HorizontalStackLayout Spacing="6">
+                    <CheckBox IsChecked="{Binding IncludeCancelled, Mode=TwoWay}" />
+                    <Label Text="Inclure les rendez-vous annulés" FontSize="12" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+                <HorizontalStackLayout Spacing="6">
+                    <CheckBox IsChecked="{Binding OnlyPast, Mode=TwoWay}" />
+                    <Label Text="Uniquement les rendez-vous passés" FontSize="12" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+                <HorizontalStackLayout Spacing="6">
+                    <CheckBox IsChecked="{Binding OnlyFuture, Mode=TwoWay}" />
+                    <Label Text="Uniquement les rendez-vous futurs" FontSize="12" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+            </VerticalStackLayout>
         </VerticalStackLayout>
 
         <CollectionView Grid.Row="2" ItemsSource="{Binding Fields}" SelectionMode="None">
