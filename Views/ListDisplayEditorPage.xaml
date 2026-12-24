@@ -46,7 +46,7 @@
                             <VerticalStackLayout Grid.Column="2" Spacing="0" VerticalOptions="Center">
                                 <Label Text="Obligatoire" FontSize="10" HorizontalTextAlignment="Center" />
                                 <CheckBox IsChecked="{Binding IsRequired, Mode=TwoWay}"
-                                          IsEnabled="{Binding IsVisible}" HorizontalOptions="Center" />
+                                          IsEnabled="{Binding IsRequiredEnabled}" HorizontalOptions="Center" />
                             </VerticalStackLayout>
                         </Grid>
                     </Border>
