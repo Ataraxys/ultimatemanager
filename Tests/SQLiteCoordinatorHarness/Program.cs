@@ -4187,18 +4187,21 @@ static Task TestClientStarterTemplateAddressAndDeleteAsync() => WithDynamicServi
     var informationBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Informations");
     var contactBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Coordonnées");
     var addressBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Adresse");
+    var commentsBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Commentaires");
     Assert(informationBlock.Fields.Select(field => field.Label).SequenceEqual(["Nom", "Prénom", "Société"]) &&
            contactBlock.Fields.Select(field => field.Label).SequenceEqual(["Téléphone", "E-mail"]) &&
            addressBlock.Fields.Single(field => field.FieldType == FieldType.Address).Label == "Adresse" &&
-           starterTemplate.StandaloneFields.Single(field => field.Label == "Commentaire").FieldType == FieldType.Comment,
-        "Le template de départ doit proposer les informations, les coordonnées, l’adresse et un commentaire autonome.");
+           commentsBlock.Fields.Select(field => field.Label).SequenceEqual(["Commentaire", "Notes complémentaires"]) &&
+           commentsBlock.Fields[0].FieldType == FieldType.Comment &&
+           commentsBlock.Fields[1].FieldType == FieldType.LongText &&
+           starterTemplate.StandaloneFields.Count == 0,
+        "Le template de départ doit proposer un véritable bloc Commentaires avec un champ Commentaire et un champ Texte long, pas un champ autonome.");
 
     var contactPage = starterTemplate.Pages.Single(page => page.DisplayOrder == 0);
     var historyPage = starterTemplate.Pages.Single(page => page.DisplayOrder == 1);
     Assert(contactPage.Title == "Contact" &&
            contactPage.Items.Count == 5 &&
-           contactPage.Items.Take(3).All(item => item.Type == "Block") &&
-           contactPage.Items[3].Type == "Field" &&
+           contactPage.Items.Take(4).All(item => item.Type == "Block") &&
            contactPage.Items[4].Type == "List" && contactPage.Items[4].ObjectKey == "agenda-widget" &&
            historyPage.Title == "Historique agenda" &&
            historyPage.Items.Count == 1 &&
@@ -4214,7 +4217,7 @@ static Task TestClientStarterTemplateAddressAndDeleteAsync() => WithDynamicServi
 
     var savedTemplate = await service.SaveClientTemplateAsync(starterTemplate.Template.Id, "Contact standard réutilisable");
     Assert(savedTemplate.Template.IsReusable && savedTemplate.Template.OwnerEntityId is null &&
-           savedTemplate.Blocks.Count == 3 &&
+           savedTemplate.Blocks.Count == 4 &&
            savedTemplate.Pages.Count == 2 &&
            savedTemplate.Pages[0].Items.Any(item => item.Type == "List" && item.ObjectKey == "agenda-widget") &&
            savedTemplate.Pages[1].Items.Any(item => item.Type == "List" && item.ObjectKey == "agenda") &&
@@ -4228,7 +4231,7 @@ static Task TestClientStarterTemplateAddressAndDeleteAsync() => WithDynamicServi
         ?? throw new InvalidOperationException("Le template privé a disparu après suppression de son bloc.");
     Assert(afterDelete.Record.Id == record.Record.Id &&
            afterDelete.Record.TemplateId == starterTemplate.Template.Id &&
-           afterDelete.Blocks.Count == 2 && privateTemplateAfterDelete.Blocks.Count == 2 &&
+           afterDelete.Blocks.Count == 3 && privateTemplateAfterDelete.Blocks.Count == 3 &&
            privateTemplateAfterDelete.Blocks.All(block => block.Block.Name != "Adresse"),
         "La suppression du bloc Adresse doit mettre à jour uniquement le template privé du contact.");
     Assert((await service.GetTemplateAsync(savedTemplate.Template.Id))?.Blocks.Count == 3,
