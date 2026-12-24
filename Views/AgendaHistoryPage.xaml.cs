@@ -54,6 +54,7 @@ public partial class AgendaHistoryPage : ContentPage, IQueryAttributable
     {
         if (_contactId == Guid.Empty)
             return;
+        _loadedContactId = Guid.Empty;
         await Shell.Current.GoToAsync($"{nameof(ListDisplayEditorPage)}?contactId={_contactId}");
     }
 
