@@ -169,9 +169,8 @@
                                                 <TapGestureRecognizer Tapped="OnAddFieldPaletteClicked" />
                                             </Border.GestureRecognizers>
                                             <Image Source="plus.svg" WidthRequest="18" HeightRequest="18"
-                                                   TextColor="{StaticResource Primary}"
-                                                   HorizontalTextAlignment="Center"
-                                                   VerticalTextAlignment="Center" />
+                                                   HorizontalOptions="Center"
+                                                   VerticalOptions="Center" />
                                         </Border>
                                         <Grid Grid.Column="2" WidthRequest="40" HeightRequest="40"
                                               BackgroundColor="Transparent"
