@@ -18,8 +18,12 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
     public Guid BlockDefinitionId { get; } = blockDefinitionId;
     public bool IsListObject { get; private set; }
     public string? ListKey { get; private set; }
+    public bool IsAgendaWidget => IsListObject && string.Equals(ListKey, "agenda-widget", StringComparison.OrdinalIgnoreCase);
     public bool IsAgendaHistoryList => IsListObject && string.Equals(ListKey, "agenda", StringComparison.OrdinalIgnoreCase);
     public bool IsStandaloneGroup => BlockDefinitionId == Guid.Empty && !IsListObject;
+    public ObservableCollection<Meeting> Meetings { get; } = [];
+    public bool HasMeetings => Meetings.Count > 0;
+    public void OnMeetingsChanged() => OnPropertyChanged(nameof(HasMeetings));
     public bool CanAddField => IsUnlocked && !IsStandaloneGroup;
     private bool isFieldPaletteVisible;
     public bool IsFieldPaletteVisible
