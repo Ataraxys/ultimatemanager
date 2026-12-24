@@ -19,7 +19,7 @@
             </VerticalStackLayout.GestureRecognizers>
             <ActivityIndicator IsRunning="{Binding IsLoading}"
                                IsVisible="{Binding IsLoading}"
-                               Color="{StaticResource Primary}"
+                               Color="{DynamicResource Primary}"
                                HorizontalOptions="Center" />
 
             <VerticalStackLayout IsVisible="{Binding CurrentClient, Converter={StaticResource NullToFalseConverter}}"
@@ -31,7 +31,7 @@
                             Padding="8,4"
                             FontSize="20"
                             BackgroundColor="Transparent"
-                            TextColor="{StaticResource Primary}"
+                            TextColor="{DynamicResource Primary}"
                             VerticalOptions="Start"
                             IsEnabled="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}"
                             SemanticProperties.Description="Personnaliser la structure de la fiche" />
@@ -39,7 +39,7 @@
                         <Entry Text="{Binding Identity}"
                                FontFamily="OpenSansSemibold"
                                FontSize="28"
-                               TextColor="{StaticResource Gray900}"
+                               TextColor="{DynamicResource Gray900}"
                                Placeholder="Identité"
                                IsReadOnly="True" />
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7">
@@ -48,7 +48,7 @@
                         </Grid>
                         <Label Text="{Binding TagsText}"
                                FontSize="12"
-                               TextColor="{StaticResource Primary}"
+                               TextColor="{DynamicResource Primary}"
                                IsVisible="True" />
                         <Entry Text="{Binding TagsText, Mode=TwoWay}"
                                FontSize="13"
@@ -58,7 +58,7 @@
                 </Grid>
                 <Label Text="Fiche client"
                        FontSize="14"
-                       TextColor="{StaticResource Gray500}" />
+                       TextColor="{DynamicResource Gray500}" />
                 
             </VerticalStackLayout>
 
@@ -80,7 +80,7 @@
                         <DataTemplate x:DataType="viewModels:DynamicRecordBlockItem">
                             <Border Padding="14"
                                     IsVisible="{Binding IsLegacyAgendaHistoryOnly, Converter={StaticResource InverseBooleanConverter}}"
-                                    Stroke="{StaticResource Gray200}"
+                                    Stroke="{DynamicResource Gray200}"
                                     StrokeShape="RoundRectangle 16">
                                 <Border.Triggers>
                                     <DataTrigger TargetType="Border" Binding="{Binding IsStandaloneGroup}" Value="True">
@@ -99,16 +99,16 @@
                                                     Style="{StaticResource QuietButton}" />
                                         </Grid>
                                         <Label Text="Aucun rendez-vous pour le moment." FontSize="12"
-                                               TextColor="{StaticResource Gray500}"
+                                               TextColor="{DynamicResource Gray500}"
                                                IsVisible="{Binding HasMeetings, Converter={StaticResource InverseBooleanConverter}}" />
                                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding Meetings}" Spacing="6">
                                             <BindableLayout.ItemTemplate>
                                                 <DataTemplate x:DataType="models:Meeting">
-                                                    <Border Padding="10" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 10">
+                                                    <Border Padding="10" Stroke="{DynamicResource Gray200}" StrokeShape="RoundRectangle 10">
                                                         <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
                                                             <Label Text="{Binding Title}" FontAttributes="Bold" />
-                                                            <Label Grid.Column="1" Text="{Binding TimeDisplay}" TextColor="{StaticResource Primary}" />
-                                                            <Label Grid.Row="1" Text="{Binding DateDisplay}" FontSize="12" TextColor="{StaticResource Gray500}" />
+                                                            <Label Grid.Column="1" Text="{Binding TimeDisplay}" TextColor="{DynamicResource Primary}" />
+                                                            <Label Grid.Row="1" Text="{Binding DateDisplay}" FontSize="12" TextColor="{DynamicResource Gray500}" />
                                                             <Button Grid.Column="1" Grid.Row="1" Text="Ouvrir" Clicked="OnMeetingClicked" Padding="8,2" />
                                                         </Grid>
                                                     </Border>
@@ -134,12 +134,12 @@
                                                 <DataTemplate x:DataType="services:AgendaHistoryPreviewItem">
                                                     <Grid ColumnDefinitions="72,*" ColumnSpacing="10" Padding="0,5">
                                                         <VerticalStackLayout Spacing="0">
-                                                            <Label Text="{Binding DateText}" FontSize="10" TextColor="{StaticResource Gray600}" />
-                                                            <Label Text="{Binding TimeText}" FontSize="10" TextColor="{StaticResource Gray500}" />
+                                                            <Label Text="{Binding DateText}" FontSize="10" TextColor="{DynamicResource Gray600}" />
+                                                            <Label Text="{Binding TimeText}" FontSize="10" TextColor="{DynamicResource Gray500}" />
                                                         </VerticalStackLayout>
                                                         <VerticalStackLayout Grid.Column="1" Spacing="0">
-                                                            <Label Text="{Binding Subject}" FontSize="12" TextColor="{StaticResource Gray900}" LineBreakMode="TailTruncation" />
-                                                            <Label Text="{Binding Status}" FontSize="10" TextColor="{StaticResource Gray500}" />
+                                                            <Label Text="{Binding Subject}" FontSize="12" TextColor="{DynamicResource Gray900}" LineBreakMode="TailTruncation" />
+                                                            <Label Text="{Binding Status}" FontSize="10" TextColor="{DynamicResource Gray500}" />
                                                         </VerticalStackLayout>
                                                     </Grid>
                                                 </DataTemplate>
@@ -160,9 +160,9 @@
                                                IsReadOnly="True"
                                                IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}" />
                                         <Border Grid.Column="1" WidthRequest="36" HeightRequest="36"
-                                                Stroke="{StaticResource Gray200}" StrokeThickness="1"
+                                                Stroke="{DynamicResource Gray200}" StrokeThickness="1"
                                                 StrokeShape="RoundRectangle 12"
-                                                BackgroundColor="{StaticResource Secondary}"
+                                                BackgroundColor="{DynamicResource Secondary}"
                                                 IsVisible="{Binding CanAddField}"
                                                 SemanticProperties.Description="Ajouter un champ à ce bloc">
                                             <Border.GestureRecognizers>
@@ -181,30 +181,30 @@
                                             <Grid WidthRequest="22" HeightRequest="24"
                                                   HorizontalOptions="Center" VerticalOptions="Center">
                                                 <Path Data="M6,10 H18 A2,2 0 0 1 20,12 V20 A2,2 0 0 1 18,22 H6 A2,2 0 0 1 4,20 V12 A2,2 0 0 1 6,10 Z"
-                                                      Stroke="{StaticResource Primary}" StrokeThickness="1.8" Fill="Transparent">
+                                                      Stroke="{DynamicResource Primary}" StrokeThickness="1.8" Fill="Transparent">
                                                     <Path.Triggers>
                                                         <DataTrigger TargetType="Path" Binding="{Binding IsUnlocked}" Value="True">
-                                                            <Setter Property="Stroke" Value="{StaticResource Gray400}" />
+                                                            <Setter Property="Stroke" Value="{DynamicResource Gray400}" />
                                                         </DataTrigger>
                                                     </Path.Triggers>
                                                 </Path>
                                                 <Path Data="M8,10 V7 A4,4 0 0 1 16,7 V10"
-                                                      Stroke="{StaticResource Primary}" StrokeThickness="1.8" Fill="Transparent"
+                                                      Stroke="{DynamicResource Primary}" StrokeThickness="1.8" Fill="Transparent"
                                                       StrokeLineCap="Round" StrokeLineJoin="Round">
                                                     <Path.Triggers>
                                                         <DataTrigger TargetType="Path" Binding="{Binding IsUnlocked}" Value="True">
                                                             <Setter Property="Data" Value="M8,10 V7 A4,4 0 0 1 15,4" />
-                                                            <Setter Property="Stroke" Value="{StaticResource Gray400}" />
+                                                            <Setter Property="Stroke" Value="{DynamicResource Gray400}" />
                                                         </DataTrigger>
                                                     </Path.Triggers>
                                                 </Path>
                                                 <Ellipse WidthRequest="2.8" HeightRequest="2.8"
-                                                         Fill="{StaticResource Primary}"
+                                                         Fill="{DynamicResource Primary}"
                                                          VerticalOptions="Center" HorizontalOptions="Center"
                                                          Margin="0,5,0,0">
                                                     <Ellipse.Triggers>
                                                         <DataTrigger TargetType="Ellipse" Binding="{Binding IsUnlocked}" Value="True">
-                                                            <Setter Property="Fill" Value="{StaticResource Gray400}" />
+                                                            <Setter Property="Fill" Value="{DynamicResource Gray400}" />
                                                         </DataTrigger>
                                                     </Ellipse.Triggers>
                                                 </Ellipse>
@@ -213,24 +213,24 @@
                                     </Grid>
                                     <Border IsVisible="{Binding IsFieldPaletteVisible}"
                                             Padding="12" Margin="0,2,0,4"
-                                            Stroke="{StaticResource Gray200}" StrokeThickness="1"
+                                            Stroke="{DynamicResource Gray200}" StrokeThickness="1"
                                             StrokeShape="RoundRectangle 14"
-                                            BackgroundColor="{StaticResource Secondary}">
+                                            BackgroundColor="{DynamicResource Secondary}">
                                         <VerticalStackLayout Spacing="10">
                                             <Grid ColumnDefinitions="*,Auto">
                                                 <Label Text="Ajouter un champ" FontAttributes="Bold"
-                                                       TextColor="{StaticResource Gray900}" />
+                                                       TextColor="{DynamicResource Gray900}" />
                                                 <Label Grid.Column="1" Text="Choisir un type"
-                                                       FontSize="11" TextColor="{StaticResource Gray500}" />
+                                                       FontSize="11" TextColor="{DynamicResource Gray500}" />
                                             </Grid>
-                                            <Label Text="Champs" FontSize="11" FontAttributes="Bold" TextColor="{StaticResource Gray600}" />
+                                            <Label Text="Champs" FontSize="11" FontAttributes="Bold" TextColor="{DynamicResource Gray600}" />
                                             <FlexLayout BindableLayout.ItemsSource="{Binding Source={x:Reference DetailsPage}, Path=BindingContext.FieldPaletteItems}"
                                                         Wrap="Wrap" Direction="Row" AlignItems="Start"
                                                         JustifyContent="Start">
                                                 <BindableLayout.ItemTemplate>
                                                     <DataTemplate x:DataType="viewModels:FieldPaletteItem">
                                                         <Border Margin="0,0,7,7" Padding="9,7"
-                                                                Stroke="{StaticResource Gray200}" StrokeThickness="1"
+                                                                Stroke="{DynamicResource Gray200}" StrokeThickness="1"
                                                                 StrokeShape="RoundRectangle 12"
                                                                 BackgroundColor="#FFFFFF">
                                                             <Border.GestureRecognizers>
@@ -240,16 +240,16 @@
                                                                                  HorizontalOptions="Center">
                                                                 <Border WidthRequest="34" HeightRequest="34"
                                                                         StrokeThickness="0" StrokeShape="RoundRectangle 10"
-                                                                        BackgroundColor="{StaticResource Secondary}"
+                                                                        BackgroundColor="{DynamicResource Secondary}"
                                                                         HorizontalOptions="Center">
                                                                     <Label Text="{Binding Icon}" FontSize="17"
                                                                            FontAttributes="Bold"
-                                                                           TextColor="{StaticResource Primary}"
+                                                                           TextColor="{DynamicResource Primary}"
                                                                            HorizontalTextAlignment="Center"
                                                                            VerticalTextAlignment="Center" />
                                                                 </Border>
                                                                 <Label Text="{Binding Label}" FontSize="11"
-                                                                       TextColor="{StaticResource Gray900}"
+                                                                       TextColor="{DynamicResource Gray900}"
                                                                        HorizontalTextAlignment="Center"
                                                                        LineBreakMode="WordWrap"
                                                                        MaxLines="2" />
@@ -268,7 +268,7 @@
                                                                      IsVisible="{Binding IsLegacyAgendaField, Converter={StaticResource InverseBooleanConverter}}">
                                                     <VerticalStackLayout IsVisible="{Binding IsAgendaHistory}" Spacing="5">
                                                         <Label Text="Historique des rendez-vous" FontSize="12"
-                                                               TextColor="{StaticResource Gray600}" />
+                                                               TextColor="{DynamicResource Gray600}" />
                                                         <Button Text="Ouvrir l’historique complet" ImageSource="history.svg"
                                                                 Clicked="OnOpenAgendaHistoryClicked"
                                                                 HorizontalOptions="Start" Padding="8,3"
@@ -278,7 +278,7 @@
                                                         <Image Source="{Binding Icon}" WidthRequest="16" HeightRequest="16" VerticalOptions="Center" />
                                                         <Label Grid.Column="1" Text="{Binding Label}"
                                                                FontSize="13"
-                                                               TextColor="{StaticResource Gray500}"
+                                                               TextColor="{DynamicResource Gray500}"
                                                                VerticalOptions="Center" />
                                                     </Grid>
                                                     <Label Text="{Binding DisplayValue}"
@@ -354,7 +354,7 @@
                                                                      IsVisible="{Binding HasPhoneValue}"
                                                                      SemanticProperties.Description="Envoyer un SMS à ce numéro" />
                                                     </Grid>
-                                                    <Label Text="Téléphone principal" FontSize="12" TextColor="{StaticResource Primary}"
+                                                    <Label Text="Téléphone principal" FontSize="12" TextColor="{DynamicResource Primary}"
                                                            IsVisible="{Binding IsPrimaryPhone}" />
                                                     <HorizontalStackLayout IsVisible="{Binding IsPhone}" Spacing="8">
                                                         <CheckBox IsChecked="{Binding IsPrimaryPhone}" IsVisible="{Binding IsEditing}" />
@@ -363,7 +363,7 @@
                                                     <VerticalStackLayout IsVisible="{Binding IsAddress}" Spacing="8">
                                                         <VerticalStackLayout Spacing="3">
                                                             <Label Text="Adresse :" FontSize="13" FontAttributes="Bold"
-                                                                   TextColor="{StaticResource Gray600}"
+                                                                   TextColor="{DynamicResource Gray600}"
                                                                    IsVisible="{Binding IsEditing}" />
                                                             <Label Text="{Binding Address}"
                                                                    IsVisible="{Binding IsEditing}"
@@ -376,7 +376,7 @@
                                                               IsVisible="{Binding IsEditing}">
                                                             <VerticalStackLayout Spacing="3">
                                                                 <Label Text="Latitude :" FontSize="13" FontAttributes="Bold"
-                                                                       TextColor="{StaticResource Gray600}"
+                                                                       TextColor="{DynamicResource Gray600}"
                                                                        IsVisible="{Binding IsEditing}" />
                                                                 <Label Text="{Binding Latitude}"
                                                                        IsVisible="{Binding IsEditing}" />
@@ -387,7 +387,7 @@
                                                             </VerticalStackLayout>
                                                             <VerticalStackLayout Grid.Column="1" Spacing="3">
                                                                 <Label Text="Longitude :" FontSize="13" FontAttributes="Bold"
-                                                                       TextColor="{StaticResource Gray600}"
+                                                                       TextColor="{DynamicResource Gray600}"
                                                                        IsVisible="{Binding IsEditing}" />
                                                                 <Label Text="{Binding Longitude}"
                                                                        IsVisible="{Binding IsEditing}" />
@@ -429,15 +429,15 @@
                                                         </HorizontalStackLayout>
                                                     </VerticalStackLayout>
                                                     <VerticalStackLayout IsVisible="{Binding IsMeetings}" Spacing="8">
-                                                    <Label Text="Aucun rendez-vous pour le moment." FontSize="12" TextColor="{StaticResource Gray500}" IsVisible="{Binding HasMeetings, Converter={StaticResource InverseBooleanConverter}}" />
+                                                    <Label Text="Aucun rendez-vous pour le moment." FontSize="12" TextColor="{DynamicResource Gray500}" IsVisible="{Binding HasMeetings, Converter={StaticResource InverseBooleanConverter}}" />
                                                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding Meetings}" Spacing="6">
                                                             <BindableLayout.ItemTemplate>
                                                                 <DataTemplate x:DataType="models:Meeting">
-                                                                    <Border Padding="10" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 10">
+                                                                    <Border Padding="10" Stroke="{DynamicResource Gray200}" StrokeShape="RoundRectangle 10">
                                                                         <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
                                                                             <Label Text="{Binding Title}" FontAttributes="Bold" />
-                                                                            <Label Grid.Column="1" Text="{Binding TimeDisplay}" TextColor="{StaticResource Primary}" />
-                                                                            <Label Grid.Row="1" Text="{Binding DateDisplay}" FontSize="12" TextColor="{StaticResource Gray500}" />
+                                                                            <Label Grid.Column="1" Text="{Binding TimeDisplay}" TextColor="{DynamicResource Primary}" />
+                                                                            <Label Grid.Row="1" Text="{Binding DateDisplay}" FontSize="12" TextColor="{DynamicResource Gray500}" />
                                                                             <Button Grid.Column="1" Grid.Row="1" Text="Ouvrir" Clicked="OnMeetingClicked" Padding="8,2" />
                                                                         </Grid>
                                                                     </Border>
@@ -476,7 +476,7 @@
                     BackgroundColor="#C62828"
                     HorizontalOptions="Fill" />
             <Label Text="{Binding ValidationError}" TextColor="#C62828" IsVisible="{Binding ValidationError, Converter={StaticResource StringNotEmptyConverter}}" />
-            <Label Text="{Binding AutoSaveStatus}" FontSize="12" TextColor="{StaticResource Gray500}" HorizontalOptions="End" />
+            <Label Text="{Binding AutoSaveStatus}" FontSize="12" TextColor="{DynamicResource Gray500}" HorizontalOptions="End" />
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>
