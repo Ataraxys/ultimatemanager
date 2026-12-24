@@ -16,7 +16,10 @@ namespace UltimateManager.ViewModels;
 public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, IEnumerable<DynamicRecordFieldItem> fields) : ObservableObject
 {
     public Guid BlockDefinitionId { get; } = blockDefinitionId;
-    public bool IsStandaloneGroup => BlockDefinitionId == Guid.Empty;
+    public bool IsListObject { get; private set; }
+    public string? ListKey { get; private set; }
+    public bool IsAgendaHistoryList => IsListObject && string.Equals(ListKey, "agenda", StringComparison.OrdinalIgnoreCase);
+    public bool IsStandaloneGroup => BlockDefinitionId == Guid.Empty && !IsListObject;
     public bool CanAddField => IsUnlocked && !IsStandaloneGroup;
     private bool isFieldPaletteVisible;
     public bool IsFieldPaletteVisible
@@ -67,6 +70,14 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
     }
 
     public ObservableCollection<DynamicRecordFieldItem> Fields { get; } = new(fields);
+
+    public static DynamicRecordBlockItem ForList(string listKey, string title)
+    {
+        var item = new DynamicRecordBlockItem(Guid.Empty, title, []);
+        item.IsListObject = true;
+        item.ListKey = listKey;
+        return item;
+    }
 
     public bool IsLegacyAgendaHistoryOnly =>
         !IsStandaloneGroup && Fields.Count > 0 && Fields.All(item => item.IsAgendaHistory);
