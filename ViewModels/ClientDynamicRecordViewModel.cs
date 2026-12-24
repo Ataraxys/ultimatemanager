@@ -238,6 +238,7 @@ public sealed class ClientDynamicRecordViewModel(
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(SelectedPageId));
         OnPropertyChanged(nameof(DisplayBlocks));
+        _ = RefreshMeetingsAsync();
     }
 
     public void SelectPage(Guid pageId)
@@ -247,6 +248,7 @@ public sealed class ClientDynamicRecordViewModel(
         SelectedPageId = pageId;
         OnPropertyChanged(nameof(SelectedPageId));
         OnPropertyChanged(nameof(DisplayBlocks));
+        _ = RefreshMeetingsAsync();
     }
 
     public string TemplateName { get; private set; } = string.Empty;
