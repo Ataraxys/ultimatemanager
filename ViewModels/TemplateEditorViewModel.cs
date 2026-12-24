@@ -496,7 +496,12 @@ public sealed class TemplateEditorViewModel(
             throw new InvalidOperationException("Seuls les champs de type liste déroulante peuvent utiliser un modèle de liste.");
         var display = JsonSerializer.Deserialize<ListDisplayDefinition>(listTemplate.DisplayDefinitionJson,
             new JsonSerializerOptions(JsonSerializerDefaults.Web));
-        var labelColumn = display?.Columns.OrderBy(column => column.DisplayOrder).FirstOrDefault()
+        var columns = display?.Columns.OrderBy(column => column.DisplayOrder).ToArray() ?? [];
+        var labelColumn = columns.FirstOrDefault(column =>
+                string.Equals(column.Label, "Objet", StringComparison.OrdinalIgnoreCase))
+            ?? columns.FirstOrDefault(column =>
+                !string.Equals(column.Label, "Client", StringComparison.OrdinalIgnoreCase))
+            ?? columns.FirstOrDefault()
             ?? throw new InvalidOperationException("Le modèle doit avoir au moins une colonne visible pour fournir les libellés.");
         var options = new ListDropdownOptions(1, Guid.Empty, labelColumn.FieldDefinitionId, listTemplate.Id);
         field.Model.OptionsJson = JsonSerializer.Serialize(options, new JsonSerializerOptions(JsonSerializerDefaults.Web));
