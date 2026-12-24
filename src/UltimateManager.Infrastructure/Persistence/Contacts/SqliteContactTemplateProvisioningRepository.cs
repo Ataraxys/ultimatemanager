@@ -104,11 +104,15 @@ public sealed class SqliteContactTemplateProvisioningRepository : IContactTempla
                                 throw new InvalidOperationException("La disposition des pages du template source est invalide.");
                             var isBlock = string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase);
                             var isField = string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase);
+                            var isList = string.Equals(item.Type, "List", StringComparison.OrdinalIgnoreCase);
                             var validBlock = item.BlockId is Guid blockId && sourceBlockIdsInPages.Contains(blockId);
                             var validField = item.FieldId is Guid fieldId && sourceFieldIdsInPages.Contains(fieldId);
+                            var validList = item.ObjectKey is "agenda-widget" or "agenda" &&
+                                            item.BlockId is null && item.FieldId is null;
                             if ((isBlock && (!validBlock || item.FieldId is not null)) ||
                                 (isField && (!validField || item.BlockId is not null)) ||
-                                (!isBlock && !isField) ||
+                                (isList && !validList) ||
+                                (!isBlock && !isField && !isList) ||
                                 (isBlock && !placedBlockIds.Add(item.BlockId!.Value)) ||
                                 (isField && !placedFieldIds.Add(item.FieldId!.Value)))
                                 throw new InvalidOperationException("La disposition des pages du template source est invalide : référence absente ou dupliquée.");
@@ -248,7 +252,8 @@ public sealed class SqliteContactTemplateProvisioningRepository : IContactTempla
                                 ? mappedBlockId : null,
                             FieldId = item.FieldId is Guid sourceFieldId && fieldIds.TryGetValue(sourceFieldId, out var mappedFieldId)
                                 ? mappedFieldId : null
-                        }).Where(item => item.BlockId is not null || item.FieldId is not null).ToArray())).ToArray();
+                        }).Where(item => item.BlockId is not null || item.FieldId is not null ||
+                            string.Equals(item.Type, "List", StringComparison.OrdinalIgnoreCase)).ToArray())).ToArray();
                 templateRow.PageLayoutJson = JsonSerializer.Serialize(new DynamicFormTemplatePageLayout(pages));
                 connection.Update(templateRow);
             }
