@@ -1177,6 +1177,7 @@ public sealed record FieldPaletteItem(string Label, FieldType Type)
         FieldType.Comment => "❝",
         FieldType.Document => "▤",
         FieldType.Meetings => "◷",
+        FieldType.AgendaHistory => "▤",
         _ => "＋"
     };
 }
