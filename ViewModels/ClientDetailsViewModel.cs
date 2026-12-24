@@ -91,20 +91,27 @@ public partial class ClientDetailsViewModel(
         if (CurrentClient is null || _agendaHistoryPreviewService is null)
             return;
 
+        var historyFields = _dynamicRecordViewModel.DisplayBlocks
+            .SelectMany(block => block.Fields)
+            .Concat(_dynamicRecordViewModel.StandaloneFields)
+            .Where(field => field.IsAgendaHistory)
+            .ToArray();
+
         try
         {
             IsAgendaHistoryLoading = true;
             AgendaHistoryError = string.Empty;
+            foreach (var field in historyFields)
+            {
+                field.IsAgendaHistoryLoading = true;
+                field.AgendaHistoryError = string.Empty;
+            }
+
             var preview = await _agendaHistoryPreviewService.GetPreviewAsync(CurrentClient.Id, cancellationToken);
             _agendaHistoryPreviewRecords.Clear();
             foreach (var item in preview)
                 _agendaHistoryPreviewRecords.Add(item);
 
-            var historyFields = _dynamicRecordViewModel.DisplayBlocks
-                .SelectMany(block => block.Fields)
-                .Concat(_dynamicRecordViewModel.StandaloneFields)
-                .Where(field => field.IsAgendaHistory)
-                .ToArray();
             foreach (var field in historyFields)
             {
                 field.AgendaHistoryRecords.Clear();
@@ -119,12 +126,16 @@ public partial class ClientDetailsViewModel(
         catch (Exception exception)
         {
             AgendaHistoryError = exception.Message;
+            foreach (var field in historyFields)
+                field.AgendaHistoryError = exception.Message;
             OnPropertyChanged(nameof(AgendaHistoryPreviewRecords));
             OnPropertyChanged(nameof(HasAgendaHistoryRecords));
         }
         finally
         {
             IsAgendaHistoryLoading = false;
+            foreach (var field in historyFields)
+                field.IsAgendaHistoryLoading = false;
         }
     }
 
