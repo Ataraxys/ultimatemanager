@@ -7,7 +7,6 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
 {
     private readonly TemplateEditorViewModel _viewModel;
     private TemplatePageEditorItem? _insertAnchor;
-    private bool _insertAsStandalone;
 
     private static readonly IReadOnlyDictionary<string, FieldType> FieldTypes = new Dictionary<string, FieldType>
     {
@@ -250,7 +249,6 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
     private void OnInsertAfterItemClicked(object? sender, EventArgs e)
     {
         _insertAnchor = (sender as Button)?.BindingContext as TemplatePageEditorItem;
-        _insertAsStandalone = false;
         AddElementSheet.IsVisible = true;
     }
 
@@ -266,12 +264,6 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         AddElementSheet.IsVisible = false;
         _insertAnchor = null;
         _insertAsStandalone = false;
-    }
-
-    private void OnAddStandaloneFromSheetClicked(object? sender, EventArgs e)
-    {
-        _insertAsStandalone = true;
-        if (sender is Button button) button.Text = "✓ Champ indépendant sélectionné";
     }
 
     private async void OnAddPageFromTemplateClicked(object? sender, EventArgs e)
@@ -366,43 +358,13 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         catch (Exception exception) { await DisplayAlertAsync("Suppression impossible", exception.Message, "OK"); }
     }
 
-    private async void OnAddFieldTypeClicked(object? sender, EventArgs e)
-    {
-        if (sender is not Button { CommandParameter: string rawType } || !Enum.TryParse<FieldType>(rawType, out var type)) return;
-        var defaultLabel = FieldTypes.FirstOrDefault(pair => pair.Value == type).Key ?? "Nouveau champ";
-        var label = await DisplayPromptAsync("Nom du champ", "Ce nom sera affiché sur la fiche.", "Ajouter", "Annuler", initialValue: defaultLabel);
-        if (string.IsNullOrWhiteSpace(label)) return;
-        try
-        {
-            if (!_insertAsStandalone && _insertAnchor?.Block is { } block)
-            {
-                await _viewModel.AddFieldAsync(block, label.Trim(), type);
-            }
-            else
-            {
-                var anchorBlockId = _insertAnchor?.Block?.Id;
-                var anchorFieldId = _insertAnchor?.Field?.Id;
-                var anchorIndex = _insertAnchor is null ? -1 : _viewModel.PageItems.ToList().FindIndex(item => item.Block?.Id == anchorBlockId && anchorBlockId.HasValue || item.Field?.Id == anchorFieldId && anchorFieldId.HasValue);
-                await _viewModel.AddStandaloneFieldAsync(label.Trim(), type);
-                var addedField = _viewModel.StandaloneFields.LastOrDefault();
-                var addedItem = addedField is null ? null : _viewModel.PageItems.FirstOrDefault(item => item.Field?.Id == addedField.Id);
-                if (addedItem is not null && anchorIndex >= 0)
-                    await _viewModel.MovePageItemAsync(addedItem, Math.Min(anchorIndex + 1, _viewModel.PageItems.Count - 1));
-            }
-            OnCloseAddSheetClicked(this, EventArgs.Empty);
-        }
-        catch (Exception exception) { await DisplayAlertAsync("Ajout impossible", exception.Message, "OK"); }
-    }
-
     private async void OnAddBlockFromSheetClicked(object? sender, EventArgs e)
     {
         var name = await DisplayPromptAsync("Nouveau bloc", "Nom du bloc", "Créer", "Annuler", initialValue: "Nouveau bloc");
         if (string.IsNullOrWhiteSpace(name)) return;
         try
         {
-            var anchorBlockId = _insertAnchor?.Block?.Id;
-            var anchorFieldId = _insertAnchor?.Field?.Id;
-            var anchorIndex = _insertAnchor is null ? -1 : _viewModel.PageItems.ToList().FindIndex(item => item.Block?.Id == anchorBlockId && anchorBlockId.HasValue || item.Field?.Id == anchorFieldId && anchorFieldId.HasValue);
+            var anchorIndex = _insertAnchor is null ? -1 : _viewModel.PageItems.IndexOf(_insertAnchor);
             await _viewModel.AddBlockAsync(name.Trim());
             var createdBlock = _viewModel.Blocks.LastOrDefault();
             var createdItem = createdBlock is null ? null : _viewModel.PageItems.FirstOrDefault(item => item.Block?.Id == createdBlock.Id);
