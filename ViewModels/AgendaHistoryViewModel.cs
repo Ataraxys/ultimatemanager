@@ -380,6 +380,17 @@ public partial class AgendaHistoryDisplayCell : ObservableObject
 {
     public Guid FieldDefinitionId { get; init; }
     public string Label { get; init; } = string.Empty;
+    public string Icon => Label switch
+    {
+        "Client" => "user_round.svg",
+        "Date" or "Date rendez-vous" or "Heure" or "Heure début" or "Heure fin" => "calendar_days.svg",
+        "Lieu" => "map_pin.svg",
+        "Commentaires" or "Compte rendu" => "message_circle.svg",
+        "URL" => "link.svg",
+        "Statut" => "tag.svg",
+        "Documents" => "file_text.svg",
+        _ => "file_text.svg"
+    };
     public FieldType FieldType { get; init; }
     public bool IsSourceBacked { get; init; }
     public bool IsRequired { get; init; }
