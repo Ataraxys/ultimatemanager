@@ -16,7 +16,8 @@ public sealed class ClientDynamicRecordViewModel(
     IAutomaticBackupService automaticBackupService,
     IMeetingService? meetingService = null,
     IListRepository? listRepository = null,
-    IDynamicFormRecordRepository? listRecordRepository = null) : ObservableObject
+    IDynamicFormRecordRepository? listRecordRepository = null,
+    IListSynchronizationService? listSynchronizationService = null) : ObservableObject
 {
     private readonly IClientDynamicRecordEditingService _formService = formService;
     private readonly DynamicFieldValueSerializer _serializer = serializer;
@@ -25,6 +26,7 @@ public sealed class ClientDynamicRecordViewModel(
     private readonly IMeetingService? _meetingService = meetingService;
     private readonly IListRepository? _listRepository = listRepository;
     private readonly IDynamicFormRecordRepository? _listRecordRepository = listRecordRepository;
+    private readonly IListSynchronizationService? _listSynchronizationService = listSynchronizationService;
     private Guid _recordId;
     private Guid _templateId;
     private Guid _externalEntityId;
@@ -312,12 +314,15 @@ public sealed class ClientDynamicRecordViewModel(
             var configuration = field.ListDropdownConfiguration;
             if (configuration is null)
                 continue;
-            var list = await _listRepository.GetByIdAsync(configuration.ListDefinitionId, cancellationToken);
+            var list = await ResolveDropdownListAsync(configuration, cancellationToken);
             if (list is null || !list.IsEnabled)
             {
                 field.SetListDropdownOptions([]);
                 continue;
             }
+
+            if (_listSynchronizationService is not null && !string.IsNullOrWhiteSpace(list.DataSourceKey))
+                await _listSynchronizationService.SynchronizeAsync(list.Id, _externalEntityId, "Client", cancellationToken);
 
             var links = await _listRepository.GetSourceLinksAsync(list.Id, cancellationToken);
             var options = new List<DropdownListOption>();
@@ -345,6 +350,71 @@ public sealed class ClientDynamicRecordViewModel(
                 .Select(group => group.First())
                 .OrderBy(option => option.Label, StringComparer.CurrentCultureIgnoreCase)
                 .ToArray());
+        }
+    }
+
+    private async Task<ListDefinition?> ResolveDropdownListAsync(
+        ListDropdownOptions configuration,
+        CancellationToken cancellationToken)
+    {
+        if (_listRepository is null)
+            return null;
+
+        if (configuration.ListTemplateId == Guid.Empty)
+            return await _listRepository.GetByIdAsync(configuration.ListDefinitionId, cancellationToken);
+
+        if (_externalEntityId == Guid.Empty)
+            return null;
+
+        var template = await _listRepository.GetTemplateAsync(configuration.ListTemplateId, cancellationToken);
+        if (template is null)
+            return null;
+
+        var criteriaOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        var criteria = string.Equals(template.DataSourceKey, "agenda", StringComparison.OrdinalIgnoreCase)
+            ? (JsonSerializer.Deserialize<AgendaListCriteria>(template.CriteriaJson, criteriaOptions) ?? new AgendaListCriteria())
+                with { ContactId = _externalEntityId }
+            : null;
+        if (criteria is null)
+            return null;
+
+        var criteriaJson = JsonSerializer.Serialize(criteria, criteriaOptions);
+        var existing = (await _listRepository.GetAllAsync(cancellationToken))
+            .FirstOrDefault(list =>
+                list.SavedTemplateId == template.Id &&
+                string.Equals(list.DataSourceKey, template.DataSourceKey, StringComparison.OrdinalIgnoreCase) &&
+                HasContactContext(list.CriteriaJson, _externalEntityId));
+
+        if (existing is not null)
+            return existing;
+
+        var now = DateTime.UtcNow;
+        return await _listRepository.SaveAsync(new ListDefinition(
+            Guid.NewGuid(),
+            template.WorkspaceId,
+            template.Name,
+            template.Description,
+            template.DataSourceKey,
+            criteriaJson,
+            template.RecordTemplateId,
+            template.DisplayDefinitionJson,
+            template.Id,
+            true,
+            now,
+            now,
+            template.FieldMappingsJson), cancellationToken);
+    }
+
+    private static bool HasContactContext(string criteriaJson, Guid contactId)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<AgendaListCriteria>(
+                criteriaJson, new JsonSerializerOptions(JsonSerializerDefaults.Web))?.ContactId == contactId;
+        }
+        catch (JsonException)
+        {
+            return false;
         }
     }
 
