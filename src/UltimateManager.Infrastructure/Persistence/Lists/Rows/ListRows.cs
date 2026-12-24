@@ -13,6 +13,7 @@ internal sealed class ListDefinitionRow
     public string CriteriaJson { get; set; } = "{}";
     [Indexed] public Guid RecordTemplateId { get; set; }
     public string DisplayDefinitionJson { get; set; } = "{\"Version\":1,\"Columns\":[]}";
+    public string FieldMappingsJson { get; set; } = "[]";
     [Indexed] public Guid? SavedTemplateId { get; set; }
     public bool IsEnabled { get; set; } = true;
     public DateTime CreatedAt { get; set; }
@@ -30,6 +31,7 @@ internal sealed class ListTemplateRow
     public string CriteriaJson { get; set; } = "{}";
     [Indexed] public Guid RecordTemplateId { get; set; }
     public string DisplayDefinitionJson { get; set; } = "{\"Version\":1,\"Columns\":[]}";
+    public string FieldMappingsJson { get; set; } = "[]";
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 }
