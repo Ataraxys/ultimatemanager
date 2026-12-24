@@ -53,7 +53,7 @@ public partial class AgendaHistoryViewModel : ObservableObject
         {
             IsLoading = true;
             ErrorMessage = string.Empty;
-            var list = await _presetService.GetOrCreateAgendaHistoryAsync(cancellationToken);
+            var list = await _presetService.GetOrCreateAgendaHistoryAsync(contactId, cancellationToken);
             await _synchronizationService.SynchronizeAsync(list.Id, contactId, "Client", cancellationToken);
 
             var template = await _templateCatalog.GetByIdAsync(list.RecordTemplateId, cancellationToken)
