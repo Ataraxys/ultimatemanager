@@ -143,7 +143,9 @@ public sealed class SqliteDynamicFormTemplateRepository : IDynamicFormTemplateRe
                             ? clonedBlockId : null,
                         item.FieldId is Guid sourceFieldId && fieldIds.TryGetValue(sourceFieldId, out var clonedFieldId)
                             ? clonedFieldId : null,
-                        item.DisplayOrder)).ToArray())).ToArray()));
+                        item.DisplayOrder,
+                        item.ObjectId,
+                        item.ObjectKey)).ToArray())).ToArray()));
             connection.Update(clone);
         }, cancellationToken);
 
