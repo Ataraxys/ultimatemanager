@@ -1,0 +1,270 @@
+using System.Text.Json;
+using UltimateManager.Application.Abstractions;
+using UltimateManager.Infrastructure.Persistence.Lists.Rows;
+
+namespace UltimateManager.Infrastructure.Persistence.Lists;
+
+/// <summary>
+/// SQLite adapter for generic list definitions and their optional reusable templates.
+/// All queries are scoped to the active workspace. Generated dynamic-form records are
+/// intentionally not deleted when a list is deleted, preserving user-entered enrichments.
+/// </summary>
+public sealed class SqliteListRepository : IListRepository
+{
+    private readonly ISqliteDatabase _database;
+    private readonly IWorkspaceContext _workspaceContext;
+    private readonly IDynamicFormTemplateCatalog _templateCatalog;
+
+    public SqliteListRepository(
+        ISqliteDatabase database,
+        IWorkspaceContext workspaceContext,
+        IDynamicFormTemplateCatalog templateCatalog)
+    {
+        _database = database ?? throw new ArgumentNullException(nameof(database));
+        _workspaceContext = workspaceContext ?? throw new ArgumentNullException(nameof(workspaceContext));
+        _templateCatalog = templateCatalog ?? throw new ArgumentNullException(nameof(templateCatalog));
+    }
+
+    public async Task<IReadOnlyList<ListDefinition>> GetAllAsync(CancellationToken cancellationToken = default)
+    {
+        var workspaceId = await GetWorkspaceIdAsync(cancellationToken);
+        var rows = await _database.ReadAsync(connection => connection.Table<ListDefinitionRow>()
+            .Where(row => row.WorkspaceId == workspaceId)
+            .OrderBy(row => row.Name)
+            .ToListAsync(), cancellationToken);
+        return rows.Select(Map).ToArray();
+    }
+
+    public async Task<ListDefinition?> GetByIdAsync(Guid listId, CancellationToken cancellationToken = default)
+    {
+        var workspaceId = await GetWorkspaceIdAsync(cancellationToken);
+        var row = await _database.ReadAsync(connection => connection.FindAsync<ListDefinitionRow>(listId), cancellationToken);
+        return row is null || row.WorkspaceId != workspaceId ? null : Map(row);
+    }
+
+    public async Task<ListDefinition> SaveAsync(
+        ListDefinition definition,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        var workspaceId = await GetWorkspaceIdAsync(cancellationToken);
+        ValidateDocuments(definition.CriteriaJson, definition.DisplayDefinitionJson);
+        await EnsureRecordTemplateAsync(definition.RecordTemplateId, workspaceId, cancellationToken);
+
+        if (definition.SavedTemplateId is Guid savedTemplateId)
+        {
+            var template = await GetTemplateAsync(savedTemplateId, cancellationToken);
+            if (template is null)
+                throw new InvalidOperationException("Le modèle de liste sélectionné n’existe pas dans cet espace de travail.");
+        }
+
+        var existing = definition.Id == Guid.Empty ? null : await GetByIdAsync(definition.Id, cancellationToken);
+        if (existing is not null && existing.WorkspaceId != workspaceId)
+            throw new InvalidOperationException("La liste n’appartient pas à l’espace de travail actif.");
+
+        var now = DateTime.UtcNow;
+        var row = new ListDefinitionRow
+        {
+            Id = existing?.Id ?? (definition.Id == Guid.Empty ? Guid.NewGuid() : definition.Id),
+            WorkspaceId = workspaceId,
+            Name = RequiredName(definition.Name),
+            Description = definition.Description ?? string.Empty,
+            DataSourceKey = NormalizeKey(definition.DataSourceKey),
+            CriteriaJson = definition.CriteriaJson,
+            RecordTemplateId = definition.RecordTemplateId,
+            DisplayDefinitionJson = definition.DisplayDefinitionJson,
+            SavedTemplateId = definition.SavedTemplateId,
+            IsEnabled = definition.IsEnabled,
+            CreatedAt = existing?.CreatedAt ?? (definition.CreatedAt == default ? now : definition.CreatedAt),
+            UpdatedAt = now
+        };
+
+        await _database.ExecuteWriteAsync(connection => connection.InsertOrReplaceAsync(row), cancellationToken);
+        return Map(row);
+    }
+
+    public async Task DeleteAsync(Guid listId, CancellationToken cancellationToken = default)
+    {
+        var workspaceId = await GetWorkspaceIdAsync(cancellationToken);
+        await _database.ExecuteWriteAsync(async connection =>
+        {
+            var row = await connection.FindAsync<ListDefinitionRow>(listId);
+            if (row is null || row.WorkspaceId != workspaceId)
+                return;
+            await connection.Table<ListRecordSourceLinkRow>()
+                .Where(link => link.WorkspaceId == workspaceId && link.ListDefinitionId == listId)
+                .DeleteAsync();
+            await connection.DeleteAsync(row);
+        }, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ListTemplate>> GetTemplatesAsync(CancellationToken cancellationToken = default)
+    {
+        var workspaceId = await GetWorkspaceIdAsync(cancellationToken);
+        var rows = await _database.ReadAsync(connection => connection.Table<ListTemplateRow>()
+            .Where(row => row.WorkspaceId == workspaceId)
+            .OrderBy(row => row.Name)
+            .ToListAsync(), cancellationToken);
+        return rows.Select(Map).ToArray();
+    }
+
+    public async Task<ListTemplate?> GetTemplateAsync(Guid templateId, CancellationToken cancellationToken = default)
+    {
+        var workspaceId = await GetWorkspaceIdAsync(cancellationToken);
+        var row = await _database.ReadAsync(connection => connection.FindAsync<ListTemplateRow>(templateId), cancellationToken);
+        return row is null || row.WorkspaceId != workspaceId ? null : Map(row);
+    }
+
+    public async Task<ListTemplate> SaveTemplateAsync(
+        ListTemplate template,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(template);
+        var workspaceId = await GetWorkspaceIdAsync(cancellationToken);
+        ValidateDocuments(template.CriteriaJson, template.DisplayDefinitionJson);
+        await EnsureRecordTemplateAsync(template.RecordTemplateId, workspaceId, cancellationToken);
+
+        var existing = template.Id == Guid.Empty ? null : await GetTemplateAsync(template.Id, cancellationToken);
+        var now = DateTime.UtcNow;
+        var row = new ListTemplateRow
+        {
+            Id = existing?.Id ?? (template.Id == Guid.Empty ? Guid.NewGuid() : template.Id),
+            WorkspaceId = workspaceId,
+            Name = RequiredName(template.Name),
+            Description = template.Description ?? string.Empty,
+            DataSourceKey = NormalizeKey(template.DataSourceKey),
+            CriteriaJson = template.CriteriaJson,
+            RecordTemplateId = template.RecordTemplateId,
+            DisplayDefinitionJson = template.DisplayDefinitionJson,
+            CreatedAt = existing?.CreatedAt ?? (template.CreatedAt == default ? now : template.CreatedAt),
+            UpdatedAt = now
+        };
+
+        await _database.ExecuteWriteAsync(connection => connection.InsertOrReplaceAsync(row), cancellationToken);
+        return Map(row);
+    }
+
+    public async Task DeleteTemplateAsync(Guid templateId, CancellationToken cancellationToken = default)
+    {
+        var workspaceId = await GetWorkspaceIdAsync(cancellationToken);
+        await _database.ExecuteWriteAsync(async connection =>
+        {
+            var row = await connection.FindAsync<ListTemplateRow>(templateId);
+            if (row is null || row.WorkspaceId != workspaceId)
+                return;
+
+            var inUse = await connection.Table<ListDefinitionRow>()
+                .Where(list => list.WorkspaceId == workspaceId && list.SavedTemplateId == templateId)
+                .CountAsync();
+            if (inUse > 0)
+                throw new InvalidOperationException("Ce modèle est encore utilisé par une ou plusieurs listes.");
+
+            await connection.DeleteAsync(row);
+        }, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ListRecordSourceLink>> GetSourceLinksAsync(
+        Guid listId,
+        CancellationToken cancellationToken = default)
+    {
+        var workspaceId = await GetWorkspaceIdAsync(cancellationToken);
+        var list = await GetByIdAsync(listId, cancellationToken);
+        if (list is null)
+            return [];
+
+        var rows = await _database.ReadAsync(connection => connection.Table<ListRecordSourceLinkRow>()
+            .Where(row => row.WorkspaceId == workspaceId && row.ListDefinitionId == listId)
+            .ToListAsync(), cancellationToken);
+        return rows.Select(Map).ToArray();
+    }
+
+    public async Task<ListRecordSourceLink> SaveSourceLinkAsync(
+        ListRecordSourceLink link,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(link);
+        var workspaceId = await GetWorkspaceIdAsync(cancellationToken);
+        var list = await GetByIdAsync(link.ListDefinitionId, cancellationToken)
+            ?? throw new InvalidOperationException("La liste source n’existe pas dans cet espace de travail.");
+        var sourceKey = NormalizeKey(link.DataSourceKey);
+        if (string.IsNullOrWhiteSpace(sourceKey) || string.IsNullOrWhiteSpace(link.SourceOccurrenceId))
+            throw new ArgumentException("La source et l’identifiant stable de l’occurrence sont obligatoires.");
+        if (!string.Equals(list.DataSourceKey, sourceKey, StringComparison.Ordinal))
+            throw new InvalidOperationException("La source de l’occurrence ne correspond pas à celle de la liste.");
+        if (link.EntityRecordId == Guid.Empty)
+            throw new ArgumentException("La fiche dynamique associée est obligatoire.");
+
+        var row = await _database.ReadAsync(connection => connection.Table<ListRecordSourceLinkRow>()
+            .Where(item => item.WorkspaceId == workspaceId &&
+                           item.ListDefinitionId == link.ListDefinitionId &&
+                           item.DataSourceKey == sourceKey &&
+                           item.SourceOccurrenceId == link.SourceOccurrenceId)
+            .FirstOrDefaultAsync(), cancellationToken);
+
+        var saved = new ListRecordSourceLinkRow
+        {
+            Id = row?.Id ?? (link.Id == Guid.Empty ? Guid.NewGuid() : link.Id),
+            WorkspaceId = workspaceId,
+            ListDefinitionId = link.ListDefinitionId,
+            DataSourceKey = sourceKey,
+            SourceOccurrenceId = link.SourceOccurrenceId,
+            EntityRecordId = link.EntityRecordId,
+            IsInCriteria = link.IsInCriteria,
+            SourceMissing = link.SourceMissing,
+            LastSynchronizedAt = link.LastSynchronizedAt == default ? DateTime.UtcNow : link.LastSynchronizedAt
+        };
+        await _database.ExecuteWriteAsync(connection => connection.InsertOrReplaceAsync(saved), cancellationToken);
+        return Map(saved);
+    }
+
+    private async Task<Guid> GetWorkspaceIdAsync(CancellationToken cancellationToken)
+    {
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        if (_workspaceContext.WorkspaceId == Guid.Empty)
+            throw new InvalidOperationException("Aucun espace de travail actif.");
+        return _workspaceContext.WorkspaceId;
+    }
+
+    private async Task EnsureRecordTemplateAsync(
+        Guid templateId,
+        Guid workspaceId,
+        CancellationToken cancellationToken)
+    {
+        if (templateId == Guid.Empty)
+            throw new ArgumentException("Le modèle de fiche est obligatoire.", nameof(templateId));
+        var template = await _templateCatalog.GetByIdAsync(templateId, cancellationToken);
+        if (template is null || template.WorkspaceId != workspaceId)
+            throw new InvalidOperationException("Le modèle de fiche n’existe pas dans cet espace de travail.");
+    }
+
+    private static void ValidateDocuments(string criteriaJson, string displayJson)
+    {
+        try
+        {
+            using var criteria = JsonDocument.Parse(string.IsNullOrWhiteSpace(criteriaJson) ? "{}" : criteriaJson);
+            using var display = JsonDocument.Parse(string.IsNullOrWhiteSpace(displayJson) ? "{\"Version\":1,\"Columns\":[]}" : displayJson);
+        }
+        catch (JsonException exception)
+        {
+            throw new ArgumentException("Les critères ou la définition d’affichage de la liste contiennent un JSON invalide.", exception);
+        }
+    }
+
+    private static string RequiredName(string? name) =>
+        string.IsNullOrWhiteSpace(name) ? throw new ArgumentException("Le nom est obligatoire.", nameof(name)) : name.Trim();
+
+    private static string? NormalizeKey(string? key) => string.IsNullOrWhiteSpace(key) ? null : key.Trim();
+
+    private static ListDefinition Map(ListDefinitionRow row) => new(
+        row.Id, row.WorkspaceId, row.Name, row.Description, row.DataSourceKey, row.CriteriaJson,
+        row.RecordTemplateId, row.DisplayDefinitionJson, row.SavedTemplateId, row.IsEnabled,
+        row.CreatedAt, row.UpdatedAt);
+
+    private static ListTemplate Map(ListTemplateRow row) => new(
+        row.Id, row.WorkspaceId, row.Name, row.Description, row.DataSourceKey, row.CriteriaJson,
+        row.RecordTemplateId, row.DisplayDefinitionJson, row.CreatedAt, row.UpdatedAt);
+
+    private static ListRecordSourceLink Map(ListRecordSourceLinkRow row) => new(
+        row.Id, row.WorkspaceId, row.ListDefinitionId, row.DataSourceKey, row.SourceOccurrenceId,
+        row.EntityRecordId, row.IsInCriteria, row.SourceMissing, row.LastSynchronizedAt);
+}
