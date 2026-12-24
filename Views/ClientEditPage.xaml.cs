@@ -1096,7 +1096,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             ["Liste déroulante"] = FieldType.Dropdown,
             ["Commentaire"] = FieldType.Comment,
             ["Document"] = FieldType.Document,
-            ["Agenda / rendez-vous"] = FieldType.Meetings
         };
         var selectedType = await DisplayActionSheetAsync("Quel type de champ ajouter ?", "Annuler", null, fieldTypes.Keys.ToArray());
         if (selectedType is null || !fieldTypes.TryGetValue(selectedType, out var fieldType))
