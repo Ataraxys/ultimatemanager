@@ -154,7 +154,7 @@
                                         </Grid>
                                     </VerticalStackLayout>
                                     <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6"
-                                          IsVisible="{Binding IsAgendaHistoryList, Converter={StaticResource InverseBooleanConverter}}">
+                                          IsVisible="{Binding IsListObject, Converter={StaticResource InverseBooleanConverter}}">
                                         <Entry Text="{Binding Name}"
                                                FontAttributes="Bold"
                                                IsReadOnly="True"
