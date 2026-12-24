@@ -249,6 +249,7 @@ public sealed class DynamicRecordFieldItem : ObservableObject
         FieldType.Document => System.IO.Path.GetFileName(DocumentPath),
         FieldType.Dropdown => DropdownItems.FirstOrDefault(option => option.Value == Value)?.Label ?? Value,
         FieldType.Meetings => HasMeetings ? $"{Meetings.Count} rendez-vous" : string.Empty,
+        FieldType.AgendaHistory => HasAgendaHistoryRecords ? $"{AgendaHistoryRecords.Count} rendez-vous" : string.Empty,
         FieldType.Checkbox => hasSavedValue ? BooleanValue ? "Oui" : "Non" : string.Empty,
         FieldType.Date => hasSavedValue ? DateValue.ToString("d", CultureInfo.CurrentCulture) : string.Empty,
         _ => Value
