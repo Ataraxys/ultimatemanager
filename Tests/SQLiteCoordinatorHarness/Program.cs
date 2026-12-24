@@ -2306,12 +2306,12 @@ static async Task TestClientInitializationIdempotentAsync()
             "SELECT PageLayoutJson FROM EntityTemplates WHERE IsSystem = 1");
         Assert(version == 11 && name == "Initial contact schema compatibility",
             "Les onze migrations globales doivent être enregistrées une seule fois.");
-        Assert(systemTemplates == 1 && systemBlocks == 3 && systemFields == 6 &&
-               standaloneFields == 1 &&
+        Assert(systemTemplates == 1 && systemBlocks == 4 && systemFields == 8 &&
+               standaloneFields == 0 &&
                pageLayout.Contains("agenda-widget", StringComparison.Ordinal) &&
                pageLayout.Contains("agenda", StringComparison.Ordinal) &&
                pageLayout.Contains("Historique agenda", StringComparison.Ordinal),
-            "Le bootstrapper doit créer trois blocs, un commentaire autonome, l’Agenda en page Contact et son historique en page 2.");
+            "Le bootstrapper doit créer quatre blocs dont Commentaires avec deux champs, l’Agenda en page Contact et son historique en page 2.");
     });
 }
 
@@ -4234,7 +4234,7 @@ static Task TestClientStarterTemplateAddressAndDeleteAsync() => WithDynamicServi
            afterDelete.Blocks.Count == 3 && privateTemplateAfterDelete.Blocks.Count == 3 &&
            privateTemplateAfterDelete.Blocks.All(block => block.Block.Name != "Adresse"),
         "La suppression du bloc Adresse doit mettre à jour uniquement le template privé du contact.");
-    Assert((await service.GetTemplateAsync(savedTemplate.Template.Id))?.Blocks.Count == 3,
+    Assert((await service.GetTemplateAsync(savedTemplate.Template.Id))?.Blocks.Count == 4,
         "La suppression d’un bloc du contact ne doit pas affecter la copie publiée.");
 });
 
