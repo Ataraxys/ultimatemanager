@@ -735,7 +735,7 @@ public sealed class ClientDynamicRecordViewModel(
             listObject.Meetings.Clear();
             var orderedMeetings = listObject.IsAgendaHistoryList
                 ? meetings.OrderByDescending(item => item.StartAt)
-                : meetings.OrderBy(item => item.StartAt);
+                : meetings.Where(item => item.StartAt >= DateTime.Now).OrderBy(item => item.StartAt);
             foreach (var meeting in orderedMeetings)
                 listObject.Meetings.Add(meeting);
             listObject.OnMeetingsChanged();
