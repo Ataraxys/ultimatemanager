@@ -156,3 +156,12 @@ internal sealed class AutomaticBackupStub : IAutomaticBackupService
         return Task.CompletedTask;
     }
 }
+
+
+internal sealed class AgendaHistoryPreviewStub : IAgendaHistoryPreviewService
+{
+    public Task<IReadOnlyList<AgendaHistoryPreviewItem>> GetPreviewAsync(
+        Guid contactId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<AgendaHistoryPreviewItem>>([]);
+}
