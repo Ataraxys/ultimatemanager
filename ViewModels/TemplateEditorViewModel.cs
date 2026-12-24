@@ -508,7 +508,7 @@ public sealed class TemplateEditorViewModel(
         CancellationToken cancellationToken = default)
     {
         if (!field.IsDropdown) return;
-        var options = optionsText.Split([';', '\\n', '\\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        var options = optionsText.Split([';', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Where(option => !string.IsNullOrWhiteSpace(option))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
