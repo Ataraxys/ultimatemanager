@@ -406,11 +406,20 @@ public sealed class TemplateEditorViewModel(
         if (!string.Equals(objectKey, "agenda", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Ce type de liste n’est pas pris en charge.", nameof(objectKey));
 
+        var existingPage = Pages.FirstOrDefault(page =>
+            page.Items.Any(item => string.Equals(item.Type, "List", StringComparison.OrdinalIgnoreCase) &&
+                                   string.Equals(item.ObjectKey, objectKey, StringComparison.OrdinalIgnoreCase)));
+        if (existingPage is not null)
+        {
+            if (existingPage.Id != SelectedPageId)
+                throw new InvalidOperationException("Cette liste est déjà présente sur une autre page.");
+            RefreshPageItems();
+            return;
+        }
+
         var pages = Pages.Select(page =>
         {
-            if (page.Id != SelectedPageId ||
-                page.Items.Any(item => string.Equals(item.Type, "List", StringComparison.OrdinalIgnoreCase) &&
-                                       string.Equals(item.ObjectKey, objectKey, StringComparison.OrdinalIgnoreCase)))
+            if (page.Id != SelectedPageId)
                 return page;
             var items = page.Items.OrderBy(item => item.DisplayOrder).ToList();
             items.Add(new DynamicFormTemplatePageItem("List", null, null, items.Count, null, objectKey));
