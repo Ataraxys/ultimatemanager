@@ -160,8 +160,9 @@ internal sealed class AutomaticBackupStub : IAutomaticBackupService
 
 internal sealed class AgendaHistoryPreviewStub : IAgendaHistoryPreviewService
 {
-    public Task<IReadOnlyList<AgendaHistoryPreviewItem>> GetPreviewAsync(
+    public Task<AgendaHistoryPreviewResult> GetPreviewAsync(
         Guid contactId,
+        bool isExpanded = false,
         CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<AgendaHistoryPreviewItem>>([]);
+        Task.FromResult(new AgendaHistoryPreviewResult([], 0, 3));
 }
