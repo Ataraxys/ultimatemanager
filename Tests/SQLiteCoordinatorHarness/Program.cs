@@ -3240,7 +3240,8 @@ static async Task TestClientDetailsMapLocationSavesToClientAsync()
             formService,
             recordViewModel,
             mapProvider,
-            detailsPersistenceService);
+            detailsPersistenceService,
+            new AgendaHistoryPreviewStub());
 
         await viewModel.LoadAsync(client.Id);
         Assert(viewModel.Address == "Ancienne adresse" && viewModel.Latitude == "48.1" && viewModel.Longitude == "2.1",
