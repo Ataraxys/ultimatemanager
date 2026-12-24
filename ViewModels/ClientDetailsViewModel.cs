@@ -91,7 +91,7 @@ public partial class ClientDetailsViewModel(
         if (CurrentClient is null || _agendaHistoryPreviewService is null)
             return;
 
-        var historyFields = _dynamicRecordViewModel.DisplayBlocks
+        var historyFields = _dynamicRecordViewModel.Blocks
             .SelectMany(block => block.Fields)
             .Concat(_dynamicRecordViewModel.StandaloneFields)
             .Where(field => field.IsAgendaHistory)
