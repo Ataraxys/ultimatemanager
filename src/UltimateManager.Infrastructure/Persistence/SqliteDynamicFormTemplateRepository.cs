@@ -2,6 +2,7 @@ using System.Text.Json;
 using SQLite;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Infrastructure.Persistence.DynamicForms.Rows;
+using UltimateManager.Infrastructure.Persistence.Lists.Rows;
 
 namespace UltimateManager.Infrastructure.Persistence;
 
@@ -162,6 +163,11 @@ public sealed class SqliteDynamicFormTemplateRepository : IDynamicFormTemplateRe
                 throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
             if (template.IsSystem)
                 throw new InvalidOperationException("Un modèle intégré ne peut pas être supprimé.");
+            if (connection.Table<ListDefinitionRow>().Any(list =>
+                    list.WorkspaceId == _workspaceContext.WorkspaceId && list.RecordTemplateId == templateId) ||
+                connection.Table<ListTemplateRow>().Any(listTemplate =>
+                    listTemplate.WorkspaceId == _workspaceContext.WorkspaceId && listTemplate.RecordTemplateId == templateId))
+                throw new InvalidOperationException("Ce modèle de fiche est utilisé par une liste ou un modèle de liste et ne peut pas être supprimé.");
             if (connection.Table<EntityRecordRow>().Any(record => record.TemplateId == templateId))
                 throw new InvalidOperationException("Ce modèle est utilisé par une fiche et ne peut pas être supprimé.");
 
