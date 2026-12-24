@@ -579,7 +579,7 @@
                                 <DataTemplate x:DataType="viewModels:FieldPaletteItem">
                                     <Button Text="{Binding Label}" ImageSource="{Binding Icon}"
                                             Clicked="OnStandaloneFieldSelectedClicked"
-                                            HorizontalOptions="Fill" HorizontalContentAlignment="Start"
+                                            HorizontalOptions="Fill"
                                             Padding="12,10" BackgroundColor="{StaticResource Secondary}"
                                             TextColor="{StaticResource Primary}" />
                                 </DataTemplate>
