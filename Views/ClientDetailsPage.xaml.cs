@@ -146,6 +146,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
             try
             {
                 await _viewModel.RefreshMeetingsAsync();
+                await _viewModel.RefreshAgendaHistoryAsync();
             }
             catch (Exception exception) { await DisplayAlertAsync("Actualisation impossible", exception.Message, "OK"); }
         }
@@ -358,7 +359,11 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
                 meetingId,
                 contactId: _clientId,
                 initialDate: null,
-                onChanged: () => _viewModel.RefreshMeetingsAsync());
+                onChanged: async () =>
+                {
+                    await _viewModel.RefreshMeetingsAsync();
+                    await _viewModel.RefreshAgendaHistoryAsync();
+                });
             await Navigation.PushModalAsync(new NavigationPage(page));
         }
         catch (Exception exception)
