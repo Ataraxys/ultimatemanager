@@ -1,6 +1,7 @@
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Infrastructure.Persistence.Contacts.Migrations;
 using UltimateManager.Infrastructure.Persistence.DynamicForms.Migrations;
+using UltimateManager.Infrastructure.Persistence.Lists.Migrations;
 using UltimateManager.Infrastructure.Persistence.Models;
 
 namespace UltimateManager.Infrastructure.Persistence.Migrations;
@@ -24,7 +25,8 @@ public static class SqliteMigrationCatalog
             new DynamicFormPagesMigration(),
             new StandaloneFieldsMigration(),
             new MeetingReminderMigration(),
-            new WhatsAppGroupsMigration()
+            new WhatsAppGroupsMigration(),
+            new GenericListsMigration()
         ];
     }
 }
