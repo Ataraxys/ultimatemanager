@@ -67,7 +67,6 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
             foreach (var template in clientTemplates)
             {
                 EnsureMeetingsObject(connection, template.Id, workspaceId);
-                RemoveLegacyAgendaHistoryFields(connection, template.Id);
             }
         }, cancellationToken);
     }
@@ -78,7 +77,6 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
         await _database.ExecuteTransactionAsync(connection =>
         {
             EnsureMeetingsObject(connection, templateId, _workspaceContext.WorkspaceId);
-            RemoveLegacyAgendaHistoryFields(connection, templateId);
         }, cancellationToken);
     }
 
@@ -136,53 +134,6 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
                     DisplayOrder = meetingsBlock.DisplayOrder
                 });
             }
-        }
-    }
-
-    /// <summary>
-    /// Removes the previous, incorrect implementation where Agenda history was
-    /// persisted as a dynamic-form field. The history is now a standalone generic List.
-    /// </summary>
-    private static void RemoveLegacyAgendaHistoryFields(
-        SQLite.SQLiteConnection connection,
-        Guid templateId)
-    {
-        var legacyFields = connection.Table<FieldDefinitionRow>()
-            .Where(field => field.TemplateId == templateId &&
-                            field.FieldType == (int)FieldType.AgendaHistory)
-            .ToList();
-
-        foreach (var field in legacyFields)
-        {
-            var values = connection.Table<FieldValueRow>()
-                .Where(value => value.FieldDefinitionId == field.Id)
-                .ToList();
-            foreach (var value in values)
-                connection.Delete(value);
-
-            connection.Delete(field);
-
-            if (field.BlockDefinitionId is not Guid blockId)
-                continue;
-
-            var block = connection.Find<BlockDefinitionRow>(blockId);
-            if (block is null ||
-                !string.Equals(block.Name, "Historique agenda", StringComparison.OrdinalIgnoreCase))
-                continue;
-
-            var remainingFields = connection.Table<FieldDefinitionRow>()
-                .Where(item => item.BlockDefinitionId == blockId)
-                .ToList();
-            if (remainingFields.Count > 0)
-                continue;
-
-            var instances = connection.Table<BlockInstanceRow>()
-                .Where(instance => instance.BlockDefinitionId == blockId)
-                .ToList();
-            foreach (var instance in instances)
-                connection.Delete(instance);
-
-            connection.Delete(block);
         }
     }
 
