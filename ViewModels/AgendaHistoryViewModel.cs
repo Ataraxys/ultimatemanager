@@ -101,8 +101,9 @@ public partial class AgendaHistoryViewModel : ObservableObject
                 var document = documentField is not null && values.TryGetValue(documentField.Id, out var documentJson)
                     ? _serializer.Deserialize<DocumentValue>(documentJson)
                     : null;
-                var sourceFieldIds = JsonSerializer.Deserialize<List<ListFieldSourceMapping>>(list.FieldMappingsJson, JsonOptions)?
-                    .Select(mapping => mapping.FieldDefinitionId).ToHashSet() ?? [];
+                var sourceMappings = JsonSerializer.Deserialize<List<ListFieldSourceMapping>>(list.FieldMappingsJson, JsonOptions)
+                    ?? [];
+                var sourceMappingsByField = sourceMappings.ToDictionary(mapping => mapping.FieldDefinitionId);
                 var displayCells = display.Columns.OrderBy(column => column.DisplayOrder)
                     .Select(column =>
                     {
@@ -111,7 +112,9 @@ public partial class AgendaHistoryViewModel : ObservableObject
                             ? _serializer.DeserializeTextValue(json)
                             : string.Empty;
                         var fieldType = field?.FieldType ?? FieldType.ShortText;
-                        var isSourceBacked = sourceFieldIds.Contains(column.FieldDefinitionId);
+                        var isSourceBacked = sourceMappingsByField.TryGetValue(column.FieldDefinitionId, out var sourceMapping);
+                        var canManuallyFillSourceValue = isSourceBacked && sourceMapping is { Required: false } &&
+                            string.IsNullOrWhiteSpace(displayValue);
                         return new AgendaHistoryDisplayCell
                         {
                             FieldDefinitionId = column.FieldDefinitionId,
@@ -120,7 +123,7 @@ public partial class AgendaHistoryViewModel : ObservableObject
                             FieldType = fieldType,
                             IsSourceBacked = isSourceBacked,
                             IsRequired = column.Required,
-                            IsEditable = !isSourceBacked && field is not null &&
+                            IsEditable = (!isSourceBacked || canManuallyFillSourceValue) && field is not null &&
                                 (fieldType is FieldType.ShortText or FieldType.LongText or FieldType.Number or
                                     FieldType.Date or FieldType.Email or FieldType.Url or FieldType.Comment)
                         };
