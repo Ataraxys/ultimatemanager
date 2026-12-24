@@ -58,9 +58,11 @@ public sealed class SqliteListRepository : IListRepository
                 throw new InvalidOperationException("Le modèle de liste sélectionné n’existe pas dans cet espace de travail.");
         }
 
-        var existing = definition.Id == Guid.Empty ? null : await GetByIdAsync(definition.Id, cancellationToken);
-        if (existing is not null && existing.WorkspaceId != workspaceId)
+        var existingRow = definition.Id == Guid.Empty ? null :
+            await _database.ReadAsync(connection => connection.FindAsync<ListDefinitionRow>(definition.Id), cancellationToken);
+        if (existingRow is not null && existingRow.WorkspaceId != workspaceId)
             throw new InvalidOperationException("La liste n’appartient pas à l’espace de travail actif.");
+        var existing = existingRow is null ? null : Map(existingRow);
 
         var now = DateTime.UtcNow;
         var row = new ListDefinitionRow
@@ -124,7 +126,11 @@ public sealed class SqliteListRepository : IListRepository
         ValidateDocuments(template.CriteriaJson, template.DisplayDefinitionJson);
         await EnsureRecordTemplateAsync(template.RecordTemplateId, workspaceId, cancellationToken);
 
-        var existing = template.Id == Guid.Empty ? null : await GetTemplateAsync(template.Id, cancellationToken);
+        var existingRow = template.Id == Guid.Empty ? null :
+            await _database.ReadAsync(connection => connection.FindAsync<ListTemplateRow>(template.Id), cancellationToken);
+        if (existingRow is not null && existingRow.WorkspaceId != workspaceId)
+            throw new InvalidOperationException("Le modèle n’appartient pas à l’espace de travail actif.");
+        var existing = existingRow is null ? null : Map(existingRow);
         var now = DateTime.UtcNow;
         var row = new ListTemplateRow
         {
@@ -193,6 +199,11 @@ public sealed class SqliteListRepository : IListRepository
             throw new InvalidOperationException("La source de l’occurrence ne correspond pas à celle de la liste.");
         if (link.EntityRecordId == Guid.Empty)
             throw new ArgumentException("La fiche dynamique associée est obligatoire.");
+
+        var requestedIdRow = link.Id == Guid.Empty ? null :
+            await _database.ReadAsync(connection => connection.FindAsync<ListRecordSourceLinkRow>(link.Id), cancellationToken);
+        if (requestedIdRow is not null && requestedIdRow.WorkspaceId != workspaceId)
+            throw new InvalidOperationException("La liaison source n’appartient pas à l’espace de travail actif.");
 
         var row = await _database.ReadAsync(connection => connection.Table<ListRecordSourceLinkRow>()
             .Where(item => item.WorkspaceId == workspaceId &&
