@@ -74,7 +74,7 @@
                            IsVisible="{Binding AgendaHistoryError, Converter={StaticResource StringNotEmptyConverter}}" />
                     <Label Text="Aucun rendez-vous enregistré pour ce contact."
                            FontSize="12" TextColor="{StaticResource Gray500}"
-                           IsVisible="{Binding AgendaHistoryRecords.Count, Converter={StaticResource ZeroToTrueConverter}}" />
+                           IsVisible="{Binding HasAgendaHistoryRecords, Converter={StaticResource InverseBooleanConverter}}" />
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding AgendaHistoryRecords}" Spacing="2">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="viewModels:AgendaHistoryRecordItem">
