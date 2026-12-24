@@ -16,14 +16,14 @@ public partial class ClientDetailsViewModel(
     ClientDynamicRecordViewModel dynamicRecordViewModel,
     IMapProvider mapProvider,
     IClientDetailsPersistenceService detailsPersistenceService,
-    IAgendaHistoryPreviewService agendaHistoryPreviewService) : ObservableObject
+    IAgendaHistoryPreviewService? agendaHistoryPreviewService = null) : ObservableObject
 {
     private readonly IClientService _clientService = clientService;
     private readonly IClientDynamicFormQueryService _dynamicFormService = dynamicFormService;
     private readonly ClientDynamicRecordViewModel _dynamicRecordViewModel = dynamicRecordViewModel;
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IClientDetailsPersistenceService _detailsPersistenceService = detailsPersistenceService;
-    private readonly IAgendaHistoryPreviewService _agendaHistoryPreviewService = agendaHistoryPreviewService;
+    private readonly IAgendaHistoryPreviewService? _agendaHistoryPreviewService = agendaHistoryPreviewService;
     private readonly ObservableCollection<AgendaHistoryPreviewItem> _agendaHistoryPreviewRecords = [];
     private readonly SemaphoreSlim _autoSaveGate = new(1, 1);
     private CancellationTokenSource? _autoSaveCts;
@@ -88,7 +88,7 @@ public partial class ClientDetailsViewModel(
 
     public async Task RefreshAgendaHistoryAsync(CancellationToken cancellationToken = default)
     {
-        if (CurrentClient is null)
+        if (CurrentClient is null || _agendaHistoryPreviewService is null)
             return;
 
         try
