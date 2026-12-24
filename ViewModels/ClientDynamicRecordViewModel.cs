@@ -544,6 +544,7 @@ public sealed class ClientDynamicRecordViewModel(
                 StandaloneFields.Add(field);
                 _initialFieldValues[field.Id] = field.SerializeValue();
             }
+            await RefreshListDropdownsAsync(cancellationToken);
         }
         finally
         {
