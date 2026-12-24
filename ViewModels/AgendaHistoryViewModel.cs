@@ -8,7 +8,7 @@ using UltimateManager.Services;
 
 namespace UltimateManager.ViewModels;
 
-public partial class AgendaHistoryViewModel : ObservableObject
+public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPreviewService
 {
     private readonly IListPresetService _presetService;
     private readonly IListSynchronizationService _synchronizationService;
@@ -171,6 +171,20 @@ public partial class AgendaHistoryViewModel : ObservableObject
         {
             IsLoading = false;
         }
+    }
+
+    public async Task<IReadOnlyList<AgendaHistoryPreviewItem>> GetPreviewAsync(
+        Guid contactId,
+        CancellationToken cancellationToken = default)
+    {
+        await LoadAsync(contactId, cancellationToken);
+        return Records.Take(3)
+            .Select(item => new AgendaHistoryPreviewItem(
+                item.DateText,
+                item.TimeText,
+                item.Subject,
+                item.Status))
+            .ToArray();
     }
 
     public async Task SaveDetailsAsync(AgendaHistoryRecordItem item, CancellationToken cancellationToken = default)
