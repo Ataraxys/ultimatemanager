@@ -64,7 +64,7 @@
                                     <Label Text="{Binding Field.Label}" FontFamily="OpenSansSemibold" FontSize="14" />
                                     <Label Text="{Binding Field.FieldTypeLabel}" FontSize="11" TextColor="{StaticResource Gray500}" />
                                 </VerticalStackLayout>
-                                <Button Grid.Column="2" BindingContext="{Binding Field}" Text="✎" Clicked="OnEditStandaloneFieldClicked" Padding="8,2" />
+                                <Button Grid.Column="2" BindingContext="{Binding Field}" Text=" " ImageSource="edit.svg" Clicked="OnEditStandaloneFieldClicked" Padding="8,2" />
                                 <Button Grid.Column="3" BindingContext="{Binding Field}" Text=" " ImageSource="trash.svg" Clicked="OnDeleteStandaloneFieldClicked" Padding="8,2" TextColor="#C62828" />
                             </Grid>
                             <Button Text="Déplacer cet élément" Clicked="OnMovePageItemClicked" Padding="10,5" BackgroundColor="Transparent" TextColor="{StaticResource Gray500}" HorizontalOptions="Start" />
