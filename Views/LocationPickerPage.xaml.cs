@@ -290,6 +290,11 @@ public partial class LocationPickerPage : ContentPage
 
         _result.TrySetResult(_selectedLocation);
         _cancellationRegistration.Dispose();
+
+        // Close the picker through its own navigation context. The caller only
+        // consumes Result; it must not be responsible for dismissing this page.
+        if (Navigation.ModalStack.Contains(this))
+            await Navigation.PopModalAsync();
     }
 
     protected override void OnDisappearing()
@@ -308,10 +313,10 @@ public partial class LocationPickerPage : ContentPage
         _cancellationRegistration.Dispose();
     }
 
-    private void Cancel()
+    private async void Cancel()
     {
-        // The map provider owns modal navigation and will close this page after
-        // observing the canceled result. Popping here as well races that cleanup.
         _result.TrySetCanceled();
+        if (Navigation.ModalStack.Contains(this))
+            await Navigation.PopModalAsync();
     }
 }
