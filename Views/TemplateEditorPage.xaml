@@ -10,7 +10,8 @@
         <viewModels:TemplatePageItemTemplateSelector x:Key="TemplatePageItemTemplateSelector">
             <viewModels:TemplatePageItemTemplateSelector.BlockTemplate>
                 <DataTemplate x:DataType="viewModels:TemplatePageEditorItem">
-                    <Border Padding="14" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 16">
+                    <Border Padding="14" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 16"
+                            IsVisible="{Binding Block.IsLegacyAgendaHistoryOnly, Converter={StaticResource InverseBooleanConverter}}">
                         
                         <VerticalStackLayout Spacing="12">
                             <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
