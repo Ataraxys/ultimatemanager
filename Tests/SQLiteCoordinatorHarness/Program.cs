@@ -4187,7 +4187,10 @@ static Task TestClientStarterTemplateAddressAndDeleteAsync() => WithDynamicServi
     var contactPage = starterTemplate.Pages.Single(page => page.DisplayOrder == 0);
     var historyPage = starterTemplate.Pages.Single(page => page.DisplayOrder == 1);
     Assert(contactPage.Title == "Contact" &&
-           contactPage.Items.Any(item => item.Type == "List" && item.ObjectKey == "agenda-widget") &&
+           contactPage.Items.Count == 5 &&
+           contactPage.Items.Take(3).All(item => item.Type == "Block") &&
+           contactPage.Items[3].Type == "Field" &&
+           contactPage.Items[4].Type == "List" && contactPage.Items[4].ObjectKey == "agenda-widget" &&
            historyPage.Title == "Historique agenda" &&
            historyPage.Items.Count == 1 &&
            historyPage.Items[0].Type == "List" && historyPage.Items[0].ObjectKey == "agenda" &&
