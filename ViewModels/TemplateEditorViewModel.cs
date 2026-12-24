@@ -480,7 +480,9 @@ public sealed class TemplateEditorViewModel(
     {
         if (_listRepository is null)
             return [];
-        return await _listRepository.GetTemplatesAsync(cancellationToken);
+        return (await _listRepository.GetTemplatesAsync(cancellationToken))
+            .Where(template => string.Equals(template.DataSourceKey, "agenda", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
     }
 
     public async Task ConfigureDropdownFromListTemplateAsync(
