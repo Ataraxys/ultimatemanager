@@ -22,6 +22,7 @@ public partial class ClientDetailsViewModel(
     private readonly ClientDynamicRecordViewModel _dynamicRecordViewModel = dynamicRecordViewModel;
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IClientDetailsPersistenceService _detailsPersistenceService = detailsPersistenceService;
+    private readonly IAgendaHistoryPreviewService? _agendaHistoryPreviewService = agendaHistoryPreviewService;
     private readonly SemaphoreSlim _autoSaveGate = new(1, 1);
     private CancellationTokenSource? _autoSaveCts;
     private Client? _editingClientSnapshot;
@@ -147,6 +148,46 @@ public partial class ClientDetailsViewModel(
     public Task RefreshMeetingsAsync(CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.RefreshMeetingsAsync(cancellationToken);
 
+    public async Task RefreshAgendaHistoryAsync(CancellationToken cancellationToken = default)
+    {
+        if (CurrentClient is null || _agendaHistoryPreviewService is null)
+            return;
+
+        var historyFields = _dynamicRecordViewModel.Blocks
+            .SelectMany(block => block.Fields)
+            .Concat(_dynamicRecordViewModel.StandaloneFields)
+            .Where(field => field.IsAgendaHistory)
+            .ToArray();
+
+        try
+        {
+            foreach (var field in historyFields)
+            {
+                field.IsAgendaHistoryLoading = true;
+                field.AgendaHistoryError = string.Empty;
+            }
+
+            var preview = await _agendaHistoryPreviewService.GetPreviewAsync(CurrentClient.Id, cancellationToken);
+            foreach (var field in historyFields)
+            {
+                field.AgendaHistoryRecords.Clear();
+                foreach (var item in preview)
+                    field.AgendaHistoryRecords.Add(item);
+                field.OnAgendaHistoryChanged();
+            }
+        }
+        catch (Exception exception)
+        {
+            foreach (var field in historyFields)
+                field.AgendaHistoryError = exception.Message;
+        }
+        finally
+        {
+            foreach (var field in historyFields)
+                field.IsAgendaHistoryLoading = false;
+        }
+    }
+
     public async Task LoadAsync(Guid id)
     {
         try
@@ -155,6 +196,7 @@ public partial class ClientDetailsViewModel(
             CurrentClient = await _clientService.GetByIdAsync(id);
             LoadEditableClientFields();
             await EnsureDynamicRecordLoadedAsync();
+            await RefreshAgendaHistoryAsync();
             ObserveDynamicFields();
             OnPropertyChanged(nameof(EditableDynamicBlocks));
             OnPropertyChanged(nameof(Pages));
