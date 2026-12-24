@@ -210,7 +210,7 @@ public partial class AgendaHistoryViewModel : ObservableObject
         var previousPath = item.DocumentPath;
         try
         {
-            await DocumentStoragePath.CopyToFileAsync(source, destination, cancellationToken: cancellationToken);
+            await DocumentStoragePath.CopyToFileAsync(source, destination);
 
             var document = new DocumentValue
             {
