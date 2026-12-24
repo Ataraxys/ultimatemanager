@@ -9,7 +9,7 @@ public interface IListRepository
     Task<IReadOnlyList<ListDefinition>> GetAllAsync(CancellationToken cancellationToken = default);
     Task<ListDefinition?> GetByIdAsync(Guid listId, CancellationToken cancellationToken = default);
     Task<ListDefinition> SaveAsync(ListDefinition definition, CancellationToken cancellationToken = default);
-    Task<ListDefinition> SaveAsync(ListDefinition definition, bool saveAsTemplate, string? templateName = null, CancellationToken cancellationToken = default);
+    Task<ListDefinition> SaveAsync(ListDefinition definition, bool saveAsTemplate, string? templateName = null, CancellationToken cancellationToken = default, bool createNewTemplate = false);
     Task DeleteAsync(Guid listId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<ListTemplate>> GetTemplatesAsync(CancellationToken cancellationToken = default);
