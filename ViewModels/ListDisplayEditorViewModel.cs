@@ -36,6 +36,10 @@ public partial class ListDisplayEditorViewModel : ObservableObject
     [ObservableProperty] private bool includeCancelled;
     [ObservableProperty] private bool onlyPast;
     [ObservableProperty] private bool onlyFuture;
+    [ObservableProperty] private bool hasStartDate;
+    [ObservableProperty] private DateTime startDate = DateTime.Today;
+    [ObservableProperty] private bool hasEndDate;
+    [ObservableProperty] private DateTime endDate = DateTime.Today;
     [ObservableProperty] private string statusMessage = string.Empty;
     [ObservableProperty] private ListTemplateChoice? selectedTemplate;
 
@@ -144,11 +148,16 @@ public partial class ListDisplayEditorViewModel : ObservableObject
                 current?.SortDescending ?? true);
             var previousCriteria = JsonSerializer.Deserialize<AgendaListCriteria>(_list.CriteriaJson, JsonOptions)
                 ?? new AgendaListCriteria(ContactId: _contactId);
+            if (HasStartDate && HasEndDate && StartDate.Date > EndDate.Date)
+                throw new InvalidOperationException("La date de début doit précéder la date de fin.");
+
             var criteria = previousCriteria with
             {
                 IncludeCancelled = IncludeCancelled,
                 OnlyPast = OnlyPast,
                 OnlyFuture = OnlyFuture,
+                StartAtOrAfter = HasStartDate ? StartDate.Date : null,
+                StartAtBefore = HasEndDate ? EndDate.Date.AddDays(1) : null,
                 ContactId = _contactId
             };
             var updated = _list with
@@ -194,6 +203,10 @@ public partial class ListDisplayEditorViewModel : ObservableObject
         IncludeCancelled = criteria.IncludeCancelled;
         OnlyPast = criteria.OnlyPast;
         OnlyFuture = criteria.OnlyFuture;
+        HasStartDate = criteria.StartAtOrAfter.HasValue;
+        StartDate = criteria.StartAtOrAfter?.Date ?? DateTime.Today;
+        HasEndDate = criteria.StartAtBefore.HasValue;
+        EndDate = criteria.StartAtBefore?.Date.AddDays(-1) ?? DateTime.Today;
     }
 
     private async Task LoadFieldsAsync(CancellationToken cancellationToken)
