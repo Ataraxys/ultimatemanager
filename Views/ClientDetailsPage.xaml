@@ -117,7 +117,7 @@
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="viewModels:DynamicRecordBlockItem">
                             <Border Padding="14"
-                                    IsVisible="{Binding IsLegacyAgendaHistoryOnly, Converter={StaticResource InverseBooleanConverter}}"
+                                    
                                     Stroke="{StaticResource Gray200}"
                                     StrokeShape="RoundRectangle 16">
                                 <Border.Triggers>
@@ -198,6 +198,7 @@
                                                 <Label Grid.Column="1" Text="Choisir un type"
                                                        FontSize="11" TextColor="{StaticResource Gray500}" />
                                             </Grid>
+                                            <Label Text="Champs" FontSize="11" FontAttributes="Bold" TextColor="{StaticResource Gray600}" />
                                             <FlexLayout BindableLayout.ItemsSource="{Binding Source={x:Reference DetailsPage}, Path=BindingContext.FieldPaletteItems}"
                                                         Wrap="Wrap" Direction="Row" AlignItems="Start"
                                                         JustifyContent="Start">
@@ -232,13 +233,49 @@
                                                     </DataTemplate>
                                                 </BindableLayout.ItemTemplate>
                                             </FlexLayout>
+                                            <Label Text="Listes" FontSize="11" FontAttributes="Bold" TextColor="{StaticResource Gray600}" />
+                                            <FlexLayout BindableLayout.ItemsSource="{Binding Source={x:Reference DetailsPage}, Path=BindingContext.ListPaletteItems}"
+                                                        Wrap="Wrap" Direction="Row" AlignItems="Start"
+                                                        JustifyContent="Start">
+                                                <BindableLayout.ItemTemplate>
+                                                    <DataTemplate x:DataType="viewModels:FieldPaletteItem">
+                                                        <Border Margin="0,0,7,7" Padding="9,7"
+                                                                Stroke="{StaticResource Gray200}" StrokeThickness="1"
+                                                                StrokeShape="RoundRectangle 12"
+                                                                BackgroundColor="#FFFFFF">
+                                                            <Border.GestureRecognizers>
+                                                                <TapGestureRecognizer Tapped="OnFieldPaletteItemClicked" />
+                                                            </Border.GestureRecognizers>
+                                                            <VerticalStackLayout Spacing="5" WidthRequest="78" HorizontalOptions="Center">
+                                                                <Border WidthRequest="34" HeightRequest="34" StrokeThickness="0"
+                                                                        StrokeShape="RoundRectangle 10" BackgroundColor="{StaticResource Secondary}"
+                                                                        HorizontalOptions="Center">
+                                                                    <Label Text="{Binding Icon}" FontSize="17" FontAttributes="Bold"
+                                                                           TextColor="{StaticResource Primary}" HorizontalTextAlignment="Center"
+                                                                           VerticalTextAlignment="Center" />
+                                                                </Border>
+                                                                <Label Text="{Binding Label}" FontSize="11" TextColor="{StaticResource Gray900}"
+                                                                       HorizontalTextAlignment="Center" LineBreakMode="WordWrap" MaxLines="2" />
+                                                            </VerticalStackLayout>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </BindableLayout.ItemTemplate>
+                                            </FlexLayout>
                                         </VerticalStackLayout>
                                     </Border>
                                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
                                         <BindableLayout.ItemTemplate>
                                             <DataTemplate x:DataType="viewModels:DynamicRecordFieldItem">
                                                 <VerticalStackLayout Spacing="6"
-                                                                     IsVisible="{Binding IsAgendaHistory, Converter={StaticResource InverseBooleanConverter}}">
+                                                                     IsVisible="True">
+                                                    <VerticalStackLayout IsVisible="{Binding IsAgendaHistory}" Spacing="5">
+                                                        <Label Text="Historique des rendez-vous" FontSize="12"
+                                                               TextColor="{StaticResource Gray600}" />
+                                                        <Button Text="Ouvrir l’historique complet"
+                                                                Clicked="OnOpenAgendaHistoryClicked"
+                                                                HorizontalOptions="Start" Padding="8,3"
+                                                                Style="{StaticResource QuietButton}" />
+                                                    </VerticalStackLayout>
                                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                                                         <Label Text="{Binding Label}"
                                                                FontSize="13"
