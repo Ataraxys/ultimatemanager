@@ -81,6 +81,8 @@ public sealed class AgendaListPresetService : IListPresetService
             ("Client", FieldType.ShortText),
             ("Date rendez-vous", FieldType.Date),
             ("Heure", FieldType.ShortText),
+            ("Heure début", FieldType.ShortText),
+            ("Heure fin", FieldType.ShortText),
             ("Objet", FieldType.ShortText),
             ("Statut", FieldType.ShortText),
             ("Lieu", FieldType.ShortText),
@@ -112,6 +114,8 @@ public sealed class AgendaListPresetService : IListPresetService
         var clientField = RequiredField("Client");
         var dateField = RequiredField("Date rendez-vous");
         var timeField = RequiredField("Heure");
+        var startTimeField = RequiredField("Heure début");
+        var endTimeField = RequiredField("Heure fin");
         var subjectField = RequiredField("Objet");
         var statusField = RequiredField("Statut");
         var locationField = RequiredField("Lieu");
@@ -121,9 +125,10 @@ public sealed class AgendaListPresetService : IListPresetService
             [
                 new ListDisplayColumn(clientField.Id, "Client", 0, false),
                 new ListDisplayColumn(dateField.Id, "Date", 1, true),
-                new ListDisplayColumn(timeField.Id, "Heure", 2, true),
-                new ListDisplayColumn(subjectField.Id, "Objet", 3, true),
-                new ListDisplayColumn(statusField.Id, "Statut", 4, true)
+                new ListDisplayColumn(startTimeField.Id, "Heure début", 2, true),
+                new ListDisplayColumn(endTimeField.Id, "Heure fin", 3, true),
+                new ListDisplayColumn(subjectField.Id, "Objet", 4, true),
+                new ListDisplayColumn(statusField.Id, "Statut", 5, true)
             ],
             "agenda.startAt",
             true);
@@ -132,7 +137,9 @@ public sealed class AgendaListPresetService : IListPresetService
         {
             new(clientField.Id, "agenda.client", false),
             new(dateField.Id, "agenda.date", true),
-            new(timeField.Id, "agenda.startTime", true),
+            new(timeField.Id, "agenda.time", false),
+            new(startTimeField.Id, "agenda.startTime", true),
+            new(endTimeField.Id, "agenda.endTime", true),
             new(subjectField.Id, "agenda.title", true),
             new(statusField.Id, "agenda.status", true),
             new(locationField.Id, "agenda.location", false)
