@@ -656,13 +656,44 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnAddStructureItemClicked(object? sender, EventArgs e)
     {
-        var action = await DisplayActionSheetAsync("Ajouter à la fiche", "Annuler", null, "Ajouter une page", "Ajouter un bloc", "Ajouter un champ indépendant");
+        var action = await DisplayActionSheetAsync(
+            "Ajouter à la fiche",
+            "Annuler",
+            null,
+            "Ajouter une page",
+            "Ajouter un bloc",
+            "Ajouter un champ indépendant",
+            "Ajouter une liste");
         switch (action)
         {
             case "Ajouter une page": OnAddPageClicked(sender, e); break;
             case "Ajouter un bloc": OnAddBlockClicked(sender, e); break;
             case "Ajouter un champ indépendant": OnAddStandaloneFieldClicked(sender, e); break;
+            case "Ajouter une liste": await AddListToContactAsync(); break;
         }
+    }
+
+    private async Task AddListToContactAsync()
+    {
+        if (!_viewModel.IsEditing || _viewModel.ClientId == Guid.Empty)
+        {
+            await DisplayAlertAsync(
+                "Liste indisponible",
+                "Enregistrez d’abord la fiche contact avant d’y associer une liste.",
+                "OK");
+            return;
+        }
+
+        var selected = await DisplayActionSheetAsync(
+            "Choisir une liste",
+            "Annuler",
+            null,
+            "Historique agenda");
+        if (selected != "Historique agenda")
+            return;
+
+        await Shell.Current.GoToAsync(
+            $"{nameof(AgendaHistoryPage)}?contactId={_viewModel.ClientId}");
     }
 
     private void OnPaletteBlockDragStarting(object? sender, DragStartingEventArgs e)
