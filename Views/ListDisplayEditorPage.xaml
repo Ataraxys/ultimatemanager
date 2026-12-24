@@ -12,12 +12,22 @@
                    FontSize="12" TextColor="{DynamicResource TextSecondary}" />
         </VerticalStackLayout>
 
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-            <Button Text="Modifier les champs de la fiche" Clicked="OnEditRecordTemplateClicked"
-                    Padding="12,6" Style="{StaticResource QuietButton}" />
-            <ActivityIndicator Grid.Column="1" IsRunning="{Binding IsLoading}"
-                               IsVisible="{Binding IsLoading}" Color="{DynamicResource Accent}" />
-        </Grid>
+        <VerticalStackLayout Grid.Row="1" Spacing="8">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Button Text="Modifier les champs de la fiche" Clicked="OnEditRecordTemplateClicked"
+                        Padding="12,6" Style="{StaticResource QuietButton}" />
+                <ActivityIndicator Grid.Column="1" IsRunning="{Binding IsLoading}"
+                                   IsVisible="{Binding IsLoading}" Color="{DynamicResource Accent}" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Picker Title="Réutiliser un modèle enregistré"
+                        ItemsSource="{Binding AvailableTemplates}"
+                        SelectedItem="{Binding SelectedTemplate, Mode=TwoWay}"
+                        ItemDisplayBinding="{Binding Name}" />
+                <Button Grid.Column="1" Text="Appliquer" Clicked="OnApplyTemplateClicked"
+                        Padding="12,6" Style="{StaticResource QuietButton}" />
+            </Grid>
+        </VerticalStackLayout>
 
         <CollectionView Grid.Row="2" ItemsSource="{Binding Fields}" SelectionMode="None">
             <CollectionView.ItemTemplate>
