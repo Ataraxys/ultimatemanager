@@ -57,12 +57,6 @@ public partial class ClientDetailsViewModel(
         new("Rendez-vous", FieldType.Meetings)
     ];
 
-    public IReadOnlyList<FieldPaletteItem> ListPaletteItems { get; } =
-    [
-        new("Liste déroulante", FieldType.Dropdown),
-        new("Historique agenda", FieldType.AgendaHistory)
-    ];
-
     public IReadOnlyList<DynamicRecordFieldItem> EditableStandaloneFields => _dynamicRecordViewModel.StandaloneFields;
 
     public IReadOnlyList<UltimateManager.Application.Abstractions.DynamicFormTemplatePage> Pages => _dynamicRecordViewModel.Pages;
@@ -75,6 +69,9 @@ public partial class ClientDetailsViewModel(
         ObserveDynamicFields();
         OnPropertyChanged(nameof(SelectedPageId));
         OnPropertyChanged(nameof(EditableDynamicBlocks));
+        OnPropertyChanged(nameof(HasDynamicBlocks));
+        if (_dynamicRecordViewModel.DisplayBlocks.Any(item => item.IsAgendaHistoryList))
+            _ = RefreshAgendaHistoryAsync();
     }
 
     public bool HasDynamicBlocks => _dynamicRecordViewModel.DisplayBlocks.Count > 0;
