@@ -28,7 +28,7 @@
         <Border Grid.RowSpan="3" WidthRequest="46" HeightRequest="46" BackgroundColor="{DynamicResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 16" VerticalOptions="Center">
          <Label Text="{Binding FullName, Converter={StaticResource ContactInitialsConverter}}" FontFamily="OpenSansSemibold" FontSize="13" TextColor="{DynamicResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/>
         </Border>
-        <Label Grid.Column="1" Text="{Binding FullName}" FontFamily="OpenSansSemibold" FontSize="16" TextColor="{AppThemeBinding Light={DynamicResource Gray900}, Dark={DynamicResource White}}" VerticalOptions="End"/>
+        <Label Grid.Column="1" Text="{Binding FullName}" FontFamily="OpenSansSemibold" FontSize="16" TextColor="{DynamicResource TextPrimary}" VerticalOptions="End"/>
         <Label Grid.Column="1" Grid.Row="1" Text="{Binding TagsDisplay}" FontSize="12" TextColor="{DynamicResource Primary}" VerticalOptions="Start" IsVisible="{Binding TagsDisplay, Converter={StaticResource StringNotEmptyConverter}}"/>
         <Label Grid.Column="1" Grid.Row="2" Text="{Binding City}" FontSize="13" TextColor="{DynamicResource Gray500}" VerticalOptions="Start"/>
         <Label Grid.Column="2" Grid.RowSpan="3" Text="›" FontSize="28" TextColor="{DynamicResource Gray400}" VerticalOptions="Center"/>
@@ -37,7 +37,7 @@
      </SwipeView>
     </DataTemplate></CollectionView.ItemTemplate>
    </CollectionView>
-   <Border IsVisible="{Binding HasError}" BackgroundColor="{AppThemeBinding Light={DynamicResource White}, Dark={DynamicResource Gray900}}" Stroke="{DynamicResource Gray300}" StrokeShape="RoundRectangle 16" Padding="18" HorizontalOptions="Fill" VerticalOptions="Center" Margin="8,0">
+   <Border IsVisible="{Binding HasError}" BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Gray300}" StrokeShape="RoundRectangle 16" Padding="18" HorizontalOptions="Fill" VerticalOptions="Center" Margin="8,0">
     <VerticalStackLayout Spacing="10">
      <Label Text="Un problème est survenu" FontFamily="OpenSansSemibold" FontSize="16" HorizontalTextAlignment="Center"/>
      <Label Text="{Binding ErrorMessage}" Style="{StaticResource MutedText}" HorizontalTextAlignment="Center"/>
