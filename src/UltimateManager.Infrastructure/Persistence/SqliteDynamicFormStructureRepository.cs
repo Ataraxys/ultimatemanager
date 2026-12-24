@@ -162,6 +162,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
                 .ToHashSet();
             var assignedBlocks = new HashSet<Guid>();
             var assignedFields = new HashSet<Guid>();
+            var assignedListKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var normalizedPages = new List<DynamicFormTemplatePage>(pages.Count);
 
             foreach (var page in pages.OrderBy(item => item.DisplayOrder))
@@ -180,6 +181,12 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
                              fieldIds.Contains(fieldId) && assignedFields.Add(fieldId))
                     {
                         normalizedItems.Add(item with { Type = "Field", DisplayOrder = normalizedItems.Count });
+                    }
+                    else if (string.Equals(item.Type, "List", StringComparison.OrdinalIgnoreCase) &&
+                             item.BlockId is null && item.FieldId is null &&
+                             !string.IsNullOrWhiteSpace(item.ObjectKey) && assignedListKeys.Add(item.ObjectKey))
+                    {
+                        normalizedItems.Add(item with { Type = "List", DisplayOrder = normalizedItems.Count });
                     }
                     else
                     {
@@ -351,6 +358,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
             var normalizedPages = new List<DynamicFormTemplatePage>(pages.Count);
             var assignedBlocks = new HashSet<Guid>();
             var assignedStandaloneFields = new HashSet<Guid>();
+            var assignedListKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var page in pages.OrderBy(item => item.DisplayOrder))
             {
                 var items = new List<DynamicFormTemplatePageItem>();
@@ -365,6 +373,10 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
                              standaloneFields.Any(field => field.Id == fieldId) &&
                              assignedStandaloneFields.Add(fieldId))
                         items.Add(item with { Type = "Field", DisplayOrder = items.Count });
+                    else if (string.Equals(item.Type, "List", StringComparison.OrdinalIgnoreCase) &&
+                             item.BlockId is null && item.FieldId is null &&
+                             !string.IsNullOrWhiteSpace(item.ObjectKey) && assignedListKeys.Add(item.ObjectKey))
+                        items.Add(item with { Type = "List", DisplayOrder = items.Count });
                     else
                         throw new InvalidOperationException("La composition des pages contient une référence invalide ou dupliquée.");
                 }
