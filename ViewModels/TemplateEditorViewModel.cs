@@ -803,7 +803,7 @@ public sealed class TemplateFieldEditorItem : ObservableObject
     }
 
     public bool IsDropdown => FieldType == FieldType.Dropdown;
-    public bool IsLegacyAgendaHistory => FieldType == FieldType.AgendaHistory;
+    public bool IsLegacyAgendaHistory => FieldType is FieldType.Meetings or FieldType.AgendaHistory;
 
     public string FieldTypeLabel => FieldType switch
     {
