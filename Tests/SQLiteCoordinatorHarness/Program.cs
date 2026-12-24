@@ -6689,6 +6689,19 @@ static Task TestPageDisplayResolutionIsScopedAndDeterministic()
     Assert(!visible.Any(item => item.DefinitionId == secondFieldId),
         "Un champ affecté à une autre page ne doit pas apparaître dans la page sélectionnée.");
 
+    var agendaItem = new DynamicFormTemplatePageItem("List", null, null, 5, null, "agenda");
+    var pagesWithList = new[]
+    {
+        pages[0] with { Items = pages[0].Items.Append(agendaItem).ToArray() },
+        pages[1]
+    };
+    var withAgenda = DynamicFormPageDisplayOperations.Resolve(
+        pagesWithList, pageOneId,
+        [firstBlockId, secondBlockId, unplacedBlockId],
+        [firstFieldId, secondFieldId, unplacedFieldId]);
+    Assert(withAgenda.Any(item => item.Type == "List" && item.ObjectKey == "agenda"),
+        "Une liste Agenda doit être résolue comme un élément de page autonome, sans être convertie en champ.");
+
     var withoutSelection = DynamicFormPageDisplayOperations.Resolve(
         pages, Guid.Empty, [firstBlockId, secondBlockId], [firstFieldId, secondFieldId]);
     Assert(withoutSelection.Select(item => item.DefinitionId).SequenceEqual(
