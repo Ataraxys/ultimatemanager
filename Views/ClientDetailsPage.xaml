@@ -86,6 +86,32 @@
                                     </DataTrigger>
                                 </Border.Triggers>
                                 <VerticalStackLayout Spacing="8">
+                                    <VerticalStackLayout IsVisible="{Binding IsAgendaWidget}" Spacing="8">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                            <Image Source="calendar_days.svg" WidthRequest="20" HeightRequest="20" VerticalOptions="Center" />
+                                            <Label Grid.Column="1" Text="Agenda" FontSize="15" FontAttributes="Bold" VerticalOptions="Center" />
+                                            <Button Grid.Column="2" Text="Ajouter" ImageSource="calendar_plus.svg"
+                                                    Clicked="OnAddMeetingClicked" Padding="8,3" FontSize="11"
+                                                    Style="{StaticResource QuietButton}" />
+                                        </Grid>
+                                        <Label Text="Aucun rendez-vous pour le moment." FontSize="12"
+                                               TextColor="{StaticResource Gray500}"
+                                               IsVisible="{Binding HasMeetings, Converter={StaticResource InverseBooleanConverter}}" />
+                                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Meetings}" Spacing="6">
+                                            <BindableLayout.ItemTemplate>
+                                                <DataTemplate x:DataType="models:Meeting">
+                                                    <Border Padding="10" Stroke="{StaticResource Gray200}" StrokeShape="RoundRectangle 10">
+                                                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                                                            <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                                            <Label Grid.Column="1" Text="{Binding TimeDisplay}" TextColor="{StaticResource Primary}" />
+                                                            <Label Grid.Row="1" Text="{Binding DateDisplay}" FontSize="12" TextColor="{StaticResource Gray500}" />
+                                                            <Button Grid.Column="1" Grid.Row="1" Text="Ouvrir" Clicked="OnMeetingClicked" Padding="8,2" />
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </BindableLayout.ItemTemplate>
+                                        </VerticalStackLayout>
+                                    </VerticalStackLayout>
                                     <VerticalStackLayout IsVisible="{Binding IsAgendaHistoryList}" Spacing="8">
                                         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                                             <Label Text="{Binding Name}" FontSize="15" FontAttributes="Bold" VerticalOptions="Center" />
@@ -94,7 +120,7 @@
                                                     IsVisible="{Binding Source={x:Reference DetailsPage}, Path=BindingContext.HasMoreAgendaHistory}"
                                                     Clicked="OnToggleAgendaHistoryClicked" Padding="8,3" FontSize="11"
                                                     Style="{StaticResource QuietButton}" />
-                                            <Button Grid.Column="2" ImageSource="settings.svg" Text=" " Clicked="OnConfigureAgendaListClicked"
+                                            <Button Grid.Column="2" ImageSource="settings.svg" Clicked="OnConfigureAgendaListClicked"
                                                     Padding="8,3" FontSize="13" Style="{StaticResource QuietButton}" />
                                         </Grid>
                                         <ActivityIndicator IsRunning="{Binding Source={x:Reference DetailsPage}, Path=BindingContext.IsAgendaHistoryLoading}"
