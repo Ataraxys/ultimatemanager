@@ -58,9 +58,12 @@ public partial class AgendaHistoryViewModel : ObservableObject
         {
             IsLoading = true;
             ErrorMessage = string.Empty;
-            var list = await _presetService.GetOrCreateAgendaHistoryAsync(contactId, cancellationToken);
-            await _synchronizationService.SynchronizeAsync(list.Id, contactId, "Client", cancellationToken);
-            await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+            var preset = await _presetService.GetOrCreateAgendaHistoryAsync(contactId, cancellationToken);
+            var list = preset.Definition;
+            var syncResult = await _synchronizationService.SynchronizeAsync(list.Id, contactId, "Client", cancellationToken);
+            if (preset.Created || syncResult.CreatedRecords > 0 ||
+                syncResult.UpdatedRecords > 0 || syncResult.MarkedOutOfCriteria > 0)
+                await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
 
             var template = await _templateCatalog.GetByIdAsync(list.RecordTemplateId, cancellationToken)
                 ?? throw new InvalidOperationException("Le modèle de fiche de l’historique est introuvable.");
