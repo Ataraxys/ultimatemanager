@@ -100,7 +100,9 @@ public partial class AgendaHistoryViewModel : ObservableObject
                 }
 
                 var date = Read("Date rendez-vous");
-                var time = Read("Heure");
+                var time = Read("Heure début");
+                if (string.IsNullOrWhiteSpace(time))
+                    time = Read("Heure");
                 var document = documentField is not null && values.TryGetValue(documentField.Id, out var documentJson)
                     ? _serializer.Deserialize<DocumentValue>(documentJson)
                     : null;
