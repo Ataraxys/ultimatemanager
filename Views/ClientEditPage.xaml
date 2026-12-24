@@ -432,6 +432,9 @@
                                             </DataTemplate>
                                         </BindableLayout.ItemTemplate>
                                     </VerticalStackLayout>
+                                    <Button Text="Ouvrir l’historique complet" ImageSource="history.svg"
+                                            Clicked="OnOpenAgendaHistoryClicked" HorizontalOptions="Start"
+                                            Padding="10,4" Style="{StaticResource QuietButton}" />
                                 </VerticalStackLayout>
                                 <VerticalStackLayout IsVisible="{Binding IsFieldEndDropTarget}">
                                     <Border Padding="10,8"
