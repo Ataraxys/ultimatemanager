@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using UltimateManager.Models;
@@ -148,44 +149,57 @@ public partial class ClientDetailsViewModel(
     public Task RefreshMeetingsAsync(CancellationToken cancellationToken = default) =>
         _dynamicRecordViewModel.RefreshMeetingsAsync(cancellationToken);
 
+    public ObservableCollection<AgendaHistoryPreviewItem> AgendaHistoryPreviewRecords { get; } = [];
+
+    [ObservableProperty] private bool isAgendaHistoryExpanded;
+    [ObservableProperty] private bool isAgendaHistoryLoading;
+    [ObservableProperty] private int agendaHistoryTotalCount;
+    [ObservableProperty] private int agendaHistoryMaxVisibleOccurrences = 3;
+    [ObservableProperty] private string agendaHistoryError = string.Empty;
+
+    public bool HasAgendaHistoryRecords => AgendaHistoryTotalCount > 0;
+    public bool HasMoreAgendaHistory => AgendaHistoryTotalCount > AgendaHistoryMaxVisibleOccurrences;
+    public string AgendaHistoryToggleLabel => IsAgendaHistoryExpanded ? "Réduire" : "Tout afficher";
+
     public async Task RefreshAgendaHistoryAsync(CancellationToken cancellationToken = default)
     {
         if (CurrentClient is null || _agendaHistoryPreviewService is null)
             return;
 
-        var historyFields = _dynamicRecordViewModel.Blocks
-            .SelectMany(block => block.Fields)
-            .Concat(_dynamicRecordViewModel.StandaloneFields)
-            .Where(field => field.IsAgendaHistory)
-            .ToArray();
-
         try
         {
-            foreach (var field in historyFields)
-            {
-                field.IsAgendaHistoryLoading = true;
-                field.AgendaHistoryError = string.Empty;
-            }
-
-            var preview = await _agendaHistoryPreviewService.GetPreviewAsync(CurrentClient.Id, cancellationToken);
-            foreach (var field in historyFields)
-            {
-                field.AgendaHistoryRecords.Clear();
-                foreach (var item in preview)
-                    field.AgendaHistoryRecords.Add(item);
-                field.OnAgendaHistoryChanged();
-            }
+            IsAgendaHistoryLoading = true;
+            AgendaHistoryError = string.Empty;
+            var preview = await _agendaHistoryPreviewService.GetPreviewAsync(
+                CurrentClient.Id,
+                IsAgendaHistoryExpanded,
+                cancellationToken);
+            AgendaHistoryPreviewRecords.Clear();
+            foreach (var item in preview.Items)
+                AgendaHistoryPreviewRecords.Add(item);
+            AgendaHistoryTotalCount = preview.TotalCount;
+            AgendaHistoryMaxVisibleOccurrences = preview.MaxVisibleOccurrences;
+            OnPropertyChanged(nameof(HasAgendaHistoryRecords));
+            OnPropertyChanged(nameof(HasMoreAgendaHistory));
+            OnPropertyChanged(nameof(AgendaHistoryToggleLabel));
         }
         catch (Exception exception)
         {
-            foreach (var field in historyFields)
-                field.AgendaHistoryError = exception.Message;
+            AgendaHistoryError = exception.Message;
         }
         finally
         {
-            foreach (var field in historyFields)
-                field.IsAgendaHistoryLoading = false;
+            IsAgendaHistoryLoading = false;
         }
+    }
+
+    public async Task ToggleAgendaHistoryExpandedAsync(CancellationToken cancellationToken = default)
+    {
+        if (!HasMoreAgendaHistory && !IsAgendaHistoryExpanded)
+            return;
+
+        IsAgendaHistoryExpanded = !IsAgendaHistoryExpanded;
+        await RefreshAgendaHistoryAsync(cancellationToken);
     }
 
     public async Task LoadAsync(Guid id)
