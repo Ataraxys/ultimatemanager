@@ -13,7 +13,9 @@ internal static class DynamicFormFieldValueConverter
 {
     internal static string Convert(FieldType sourceType, FieldType targetType, string? json)
     {
-        if (string.IsNullOrWhiteSpace(json) || targetType == FieldType.Meetings)
+        if (string.IsNullOrWhiteSpace(json) ||
+            targetType is FieldType.Meetings or FieldType.AgendaHistory ||
+            sourceType is FieldType.Meetings or FieldType.AgendaHistory)
             return string.Empty;
 
         if (sourceType == FieldType.Address && targetType == FieldType.GeoPoint)
