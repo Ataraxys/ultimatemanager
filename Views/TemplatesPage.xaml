@@ -2,7 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
  xmlns:models="clr-namespace:UltimateManager.Models.DynamicForms" xmlns:viewModels="clr-namespace:UltimateManager.ViewModels"
  x:Class="UltimateManager.Views.TemplatesPage" x:DataType="viewModels:TemplatesViewModel" Title="Modèles"
- BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource OffBlack}}">
+ BackgroundColor="{DynamicResource PageBackground}">
  <Grid Padding="22,18,22,24" RowDefinitions="Auto,Auto,*" RowSpacing="18">
   <VerticalStackLayout Spacing="6">
    <Label Text="PERSONNALISATION" Style="{StaticResource Eyebrow}"/>
@@ -30,18 +30,18 @@
        <Border.Triggers><DataTrigger TargetType="Border" Binding="{Binding IsSystem}" Value="True"><Setter Property="Opacity" Value="0.62"/></DataTrigger></Border.Triggers>
        <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnTemplateTapped"/></Border.GestureRecognizers>
        <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="42,*,Auto" ColumnSpacing="12" RowSpacing="10">
-        <Border WidthRequest="42" HeightRequest="42" BackgroundColor="{StaticResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 14">
-         <Label Text="▤" FontSize="20" TextColor="{StaticResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/>
+        <Border WidthRequest="42" HeightRequest="42" BackgroundColor="{DynamicResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 14">
+         <Label Text="▤" FontSize="20" TextColor="{DynamicResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/>
         </Border>
         <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
          <Label Text="{Binding Name}" FontFamily="OpenSansSemibold" FontSize="16"/>
          <Label Text="Modèle de fiche" Style="{StaticResource MutedText}">
           <Label.Triggers><DataTrigger TargetType="Label" Binding="{Binding EntityType}" Value="ClientPage"><Setter Property="Text" Value="Modèle de page"/></DataTrigger></Label.Triggers>
          </Label>
-         <Label Text="Modèle intégré · Verrouillé" TextColor="{StaticResource Gray500}" FontSize="11" IsVisible="{Binding IsSystem}"/>
+         <Label Text="Modèle intégré · Verrouillé" TextColor="{DynamicResource Gray500}" FontSize="11" IsVisible="{Binding IsSystem}"/>
         </VerticalStackLayout>
-        <Label Grid.Column="2" Text="›" FontSize="26" TextColor="{StaticResource Gray400}" VerticalOptions="Center" IsVisible="{Binding IsSystem, Converter={StaticResource InverseBooleanConverter}}"/>
-        <Label Grid.Column="2" Text="🔒" FontSize="18" TextColor="{StaticResource Gray400}" VerticalOptions="Center" IsVisible="{Binding IsSystem}"/>
+        <Label Grid.Column="2" Text="›" FontSize="26" TextColor="{DynamicResource Gray400}" VerticalOptions="Center" IsVisible="{Binding IsSystem, Converter={StaticResource InverseBooleanConverter}}"/>
+        <Label Grid.Column="2" Text="🔒" FontSize="18" TextColor="{DynamicResource Gray400}" VerticalOptions="Center" IsVisible="{Binding IsSystem}"/>
         <HorizontalStackLayout Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Spacing="8" HorizontalOptions="End">
          <HorizontalStackLayout.Triggers><DataTrigger TargetType="HorizontalStackLayout" Binding="{Binding EntityType}" Value="ClientPage"><Setter Property="IsVisible" Value="False"/></DataTrigger></HorizontalStackLayout.Triggers>
          <Button Text="Choisir les contacts" Clicked="OnApplyToSelectedClicked" Style="{StaticResource QuietButton}" Padding="10,6"/>
