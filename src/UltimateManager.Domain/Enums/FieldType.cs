@@ -19,5 +19,6 @@ public enum FieldType
     Dropdown = 10,
     Comment = 11,
     Document = 12,
-    Meetings = 13
+    Meetings = 13,
+    AgendaHistory = 14
 }
