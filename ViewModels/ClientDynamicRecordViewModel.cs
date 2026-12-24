@@ -201,6 +201,11 @@ public sealed class ClientDynamicRecordViewModel(
                     result.Add(GetStandaloneDisplayItem(standaloneFieldItem));
                 }
                 else if (string.Equals(item.Type, "List", StringComparison.OrdinalIgnoreCase) &&
+                         string.Equals(item.ObjectKey, "agenda-widget", StringComparison.OrdinalIgnoreCase))
+                {
+                    result.Add(DynamicRecordBlockItem.ForList("agenda-widget", "Agenda"));
+                }
+                else if (string.Equals(item.Type, "List", StringComparison.OrdinalIgnoreCase) &&
                          string.Equals(item.ObjectKey, "agenda", StringComparison.OrdinalIgnoreCase))
                 {
                     result.Add(DynamicRecordBlockItem.ForList("agenda", "Historique agenda"));
@@ -709,7 +714,8 @@ public sealed class ClientDynamicRecordViewModel(
     private async Task RefreshMeetingsAsync(Guid contactId, CancellationToken cancellationToken)
     {
         var fields = AllFields.Where(field => field.IsMeetings).ToList();
-        if (fields.Count == 0) return;
+        var listObjects = DisplayBlocks.Where(item => item.IsAgendaWidget || item.IsAgendaHistoryList).ToList();
+        if (fields.Count == 0 && listObjects.Count == 0) return;
 
         IReadOnlyList<Meeting> meetings = _meetingService is null || contactId == Guid.Empty
             ? []
@@ -721,6 +727,16 @@ public sealed class ClientDynamicRecordViewModel(
             foreach (var meeting in meetings.OrderBy(item => item.StartAt))
                 field.Meetings.Add(meeting);
             field.OnMeetingsChanged();
+        }
+        foreach (var listObject in listObjects)
+        {
+            listObject.Meetings.Clear();
+            var orderedMeetings = listObject.IsAgendaHistoryList
+                ? meetings.OrderByDescending(item => item.StartAt)
+                : meetings.OrderBy(item => item.StartAt);
+            foreach (var meeting in orderedMeetings)
+                listObject.Meetings.Add(meeting);
+            listObject.OnMeetingsChanged();
         }
     }
 
