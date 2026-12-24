@@ -173,6 +173,8 @@ public sealed class SqliteListRepository : IListRepository
         }
         if (existingRow is not null && existingRow.WorkspaceId != workspaceId)
             throw new InvalidOperationException("Le modèle n’appartient pas à l’espace de travail actif.");
+        if (existingRow is not null && existingRow.RecordTemplateId != template.RecordTemplateId)
+            throw new InvalidOperationException("Pour changer de modèle de fiche, créez un nouveau modèle de liste.");
         var existing = existingRow is null ? null : Map(existingRow);
         var now = DateTime.UtcNow;
         var row = new ListTemplateRow
