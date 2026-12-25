@@ -123,7 +123,7 @@
                     StrokeShape="RoundRectangle 10"
                     BackgroundColor="{DynamicResource Secondary}"
                     IsVisible="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}">
-                <Label Text="Réorganisation active : déposez avant, après ou en fin de page."
+                <Label Text="Réorganisation active : faites glisser vers l’emplacement souhaité."
                        FontSize="12"
                        TextColor="{DynamicResource Primary}" />
             </Border>
