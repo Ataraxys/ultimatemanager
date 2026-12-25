@@ -61,11 +61,15 @@ Un élément qu'on peut saisir mais qu'on ne sait pas où déposer n'est pas une
 - Montrer clairement les positions d'insertion avant/après les éléments pertinents et une zone de dépôt à la fin de la page.
 - Indiquer précisément où l'élément sera inséré avant le relâchement.
 - Gérer la réorganisation des blocs, des champs autonomes et des champs au sein des blocs.
-- Gérer les déplacements de champs entre blocs uniquement lorsque le modèle et les règles fonctionnelles l'autorisent.
+- Les champs appartenant à un bloc ne sortent pas de leur bloc dans le fonctionnement produit actuel. Ne pas implémenter de déplacement inter-blocs sans nouvelle décision explicite du propriétaire produit.
 - Préserver la distinction entre un champ appartenant à un bloc et un champ autonome ; ne jamais perdre ou dupliquer de données lors d'un déplacement.
 - Nettoyer les indicateurs visuels lors d'un dépôt, d'une annulation ou d'un échec.
 - La solution doit fonctionner sur Android tactile, pas seulement à la souris ou dans le designer. Vérifier les limites réelles des API MAUI sur Android ; si le mécanisme natif ne fournit pas une interaction fiable, choisir une interaction tactile adaptée sans contourner MVVM ni introduire une architecture parallèle.
-- Ne pas présenter les flèches haut/bas comme solution principale au drag-and-drop. Une solution alternative accessible peut exister, mais les zones de dépôt doivent rester évidentes.
+- Le drag-and-drop tactile reste un moyen direct et important de réorganiser les éléments, mais ne doit pas être le seul moyen : proposer une action accessible « Déplacer vers… » avec choix de page et position. Ne pas remplacer le drag-and-drop par des flèches haut/bas.
+- L'aperçu du déplacement doit représenter la carte entière, être distinct du contenu de fond et rester visuellement lisible. Sur Android, privilégier le drag shadow natif MAUI/Android (par exemple `SetDragShadowBuilder` sur la vue de carte complète) lorsque cela fonctionne sur appareil.
+- Ne mettre en évidence qu'une seule destination valide à la fois ; afficher un indicateur d'insertion explicite, assez grand pour le tactile. Les destinations invalides ne doivent pas sembler acceptables.
+- Le déplacement doit être annulable sans mutation, et le dépôt doit constituer une seule opération structurelle atomique. En cas d'échec de persistance, conserver/rétablir l'ordre précédent et signaler l'erreur.
+- L'auto-scroll doit être progressif, borné et ne pas provoquer de sauts de cible. Mesurer les saccades sur appareil réel.
 - **Valider fonctionnellement le drag-and-drop tactile.** Ne pas se contenter d'un build réussi ; s'assurer que l'interaction fonctionne comme prévu sur les appareils tactiles.
 
 ## 6. Persistance, formulaires dynamiques et cartes
@@ -115,3 +119,18 @@ Ne pas inventer de pourcentage d'avancement. Si un pourcentage est demandé, le 
 ## 10. Priorités produit
 
 Privilégier la fiabilité, la simplicité d'utilisation, la préservation des données et les fonctionnalités réellement livrables. Une architecture suffisamment propre, testée et évolutive vaut mieux qu'un refactoring perpétuel visant une perfection théorique. Ne pas retarder indéfiniment les fonctionnalités par des nettoyages non essentiels.
+
+
+## 11. Recommandations officielles de qualité UX et d'ingénierie
+
+Appliquer les recommandations détaillées dans `docs/02-roadmap/OFFICIAL_UX_ENGINEERING_RECOMMENDATIONS.md`. Ce document complète les règles produit sans les remplacer.
+
+- Concevoir des présentations adaptatives selon l'espace disponible (téléphone, tablette, fenêtre Windows), sans dupliquer la logique métier ni imposer une navigation latérale partout.
+- Dans l'éditeur, afficher les options de manière contextuelle : choix explicite Bloc / Champ / Liste, propriétés de l'élément sélectionné, aperçu fidèle et retour arrière fiable. Ne pas exposer toutes les propriétés en permanence.
+- Fournir des états explicites de chargement, sauvegarde, succès, erreur et absence de données. Ne jamais annoncer une sauvegarde réussie avant confirmation effective de la persistance.
+- Prévoir des libellés sémantiques, un ordre de focus cohérent, des contrastes suffisants, des zones tactiles confortables et des alternatives accessibles aux gestes.
+- Utiliser CollectionView pour les collections longues virtualisables et BindableLayout pour les collections petites/non défilantes ; ne pas remplacer les listes de l'éditeur sans vérifier la stabilité des cibles de drag-and-drop.
+- Préférer les bindings compilés dans les vues compatibles et mesurer les performances sur appareil réel avant/après optimisation.
+- Préserver le fonctionnement local-first et hors ligne. Les intégrations réseau ne doivent pas bloquer les opérations locales essentielles.
+- Toute nouvelle fonction (recherche globale, détection de doublons, actions en masse, timeline, accueil personnalisable) est une proposition de roadmap, pas une autorisation de gonfler le périmètre de la livraison Android initiale.
+- Toute amélioration doit être reliée à un problème utilisateur ou un critère mesurable ; ne pas copier un design Fluent/Android/Apple sans tenir compte de la vision UltimateManager.
