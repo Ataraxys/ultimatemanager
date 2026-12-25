@@ -415,20 +415,15 @@
                                             Padding="10,4" Style="{StaticResource QuietButton}" />
                                 </VerticalStackLayout>
                                 <VerticalStackLayout IsVisible="{Binding IsFieldEndDropTarget}">
-                                    <Border Padding="10,8"
-                                            Margin="0,2,0,2"
-                                            Stroke="#2563EB"
-                                            StrokeThickness="1.5"
-                                            StrokeShape="RoundRectangle 10"
-                                            BackgroundColor="#DCEBFF"
+                                    <Border HeightRequest="10" Padding="0" Margin="0,2"
+                                            StrokeThickness="0" BackgroundColor="Transparent"
                                             IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}">
                                         <Border.GestureRecognizers>
                                             <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" DragOver="OnTailDropTargetDragOver" DragLeave="OnTailDropTargetDragLeave" Drop="OnBlockFieldsEndDrop" />
                                         </Border.GestureRecognizers>
-                                        <Label Text="Déposer en fin de bloc"
-                                               FontSize="12"
-                                               HorizontalTextAlignment="Center"
-                                               TextColor="{DynamicResource Gray500}" />
+                                        <Border AutomationId="TailInsertionIndicator" HeightRequest="3" Margin="14,0"
+                                                VerticalOptions="Center" StrokeThickness="0" StrokeShape="RoundRectangle 2"
+                                                BackgroundColor="Transparent" Opacity="0.35" />
                                     </Border>
                                 </VerticalStackLayout>
                                 <Button Text="Ajouter un champ" ImageSource="plus.svg" Clicked="OnAddFieldClicked"
@@ -448,24 +443,20 @@
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
             <Border x:Name="PageEndDropZone" AutomationId="PageEndInsertion"
-                    Padding="12,10"
-                    Stroke="#2563EB"
-                    StrokeThickness="1.5"
-                    StrokeShape="RoundRectangle 12"
-                    BackgroundColor="#DCEBFF"
+                    HeightRequest="10" Padding="0" StrokeThickness="0"
+                    BackgroundColor="Transparent"
                     IsVisible="{Binding Source={x:Reference EditPage}, Path=IsPageEndDropZoneVisible}" >
                 <Border.GestureRecognizers>
                     <DropGestureRecognizer AllowDrop="True" DragOver="OnTailDropTargetDragOver" DragLeave="OnTailDropTargetDragLeave" Drop="OnPageEndDrop" />
                 </Border.GestureRecognizers>
-                <VerticalStackLayout Spacing="6">
-                    <Label Text="Déposer en fin de page"
-                           HorizontalTextAlignment="Center"
-                           FontAttributes="Bold"
-                           TextColor="{DynamicResource Gray500}" />
+                <Grid>
+                    <Border AutomationId="TailInsertionIndicator" HeightRequest="3" Margin="14,0"
+                            VerticalOptions="Center" StrokeThickness="0" StrokeShape="RoundRectangle 2"
+                            BackgroundColor="Transparent" Opacity="0.35" />
                     <Button Text="Coller sur cette page" Clicked="OnPasteAtPageEndClicked"
                             IsVisible="{Binding Source={x:Reference EditPage}, Path=IsCopyModeActive}"
-                            HorizontalOptions="Center" Padding="16,7" />
-                </VerticalStackLayout>
+                            HorizontalOptions="Center" VerticalOptions="Center" Padding="16,7" />
+                </Grid>
             </Border>
             
             <Label Text="{Binding ValidationError}" TextColor="#C62828" IsVisible="{Binding ValidationError, Converter={StaticResource StringNotEmptyConverter}}" />
