@@ -11,6 +11,9 @@ public partial class AgendaViewModel(
 {
     private readonly IMeetingService _meetingService = meetingService;
     private readonly IClientService _clientService = clientService;
+    private readonly SemaphoreSlim _loadGate = new(1, 1);
+    private IReadOnlyList<Meeting> _monthMeetings = [];
+    private DateTime? _loadedMonthStart;
 
     public ObservableCollection<Meeting> Meetings { get; } = [];
     public ObservableCollection<CalendarDayItem> CalendarDays { get; } = [];
@@ -29,51 +32,67 @@ public partial class AgendaViewModel(
 
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
-        if (IsLoading) return;
-
+        await _loadGate.WaitAsync(cancellationToken);
         try
         {
-            IsLoading = true;
-            var monthStart = new DateTime(SelectedDate.Year, SelectedDate.Month, 1);
-            var monthEnd = monthStart.AddMonths(1);
-            var meetings = await _meetingService.GetBetweenAsync(monthStart, monthEnd, cancellationToken);
-            var contacts = await _clientService.GetAllAsync(cancellationToken);
-            var names = contacts.ToDictionary(contact => contact.Id, contact => contact.FullName);
+            var selectedDay = SelectedDate.Date;
+            var monthStart = new DateTime(selectedDay.Year, selectedDay.Month, 1);
 
-            var monthMeetings = meetings
-                .OrderBy(meeting => meeting.StartAt)
-                .Select(meeting =>
-                {
-                    meeting.ContactName = meeting.ContactId is Guid id && names.TryGetValue(id, out var name)
-                        ? name
-                        : string.Empty;
-                    return meeting;
-                })
-                .ToList();
-
-            var countsByDay = monthMeetings
-                .GroupBy(meeting => meeting.StartAt.Date)
-                .ToDictionary(group => group.Key, group => group.Count());
-
-            BuildCalendar(monthStart, countsByDay);
-
-            Meetings.Clear();
-            foreach (var meeting in monthMeetings.Where(meeting => meeting.StartAt.Date == SelectedDate.Date))
-                Meetings.Add(meeting);
-
-            MonthTitle = monthStart.ToString("MMMM yyyy", System.Globalization.CultureInfo.CurrentCulture);
-            var countLabel = Meetings.Count switch
+            if (_loadedMonthStart != monthStart)
             {
-                0 => "aucun rendez-vous",
-                1 => "1 rendez-vous",
-                _ => $"{Meetings.Count} rendez-vous"
-            };
-            DaySummary = $"{SelectedDate.ToString("dddd d MMMM", System.Globalization.CultureInfo.CurrentCulture)} · {countLabel}";
+                IsLoading = true;
+                var monthEnd = monthStart.AddMonths(1);
+                var meetings = await _meetingService.GetBetweenAsync(monthStart, monthEnd, cancellationToken);
+                var contacts = await _clientService.GetAllAsync(cancellationToken);
+                var names = contacts.ToDictionary(contact => contact.Id, contact => contact.FullName);
+
+                _monthMeetings = meetings
+                    .OrderBy(meeting => meeting.StartAt)
+                    .Select(meeting =>
+                    {
+                        meeting.ContactName = meeting.ContactId is Guid id && names.TryGetValue(id, out var name)
+                            ? name
+                            : string.Empty;
+                        return meeting;
+                    })
+                    .ToList();
+
+                var countsByDay = _monthMeetings
+                    .GroupBy(meeting => meeting.StartAt.Date)
+                    .ToDictionary(group => group.Key, group => group.Count());
+
+                BuildCalendar(monthStart, countsByDay);
+                MonthTitle = monthStart.ToString("MMMM yyyy", System.Globalization.CultureInfo.CurrentCulture);
+                _loadedMonthStart = monthStart;
+            }
+
+            // Changing the selected day inside an already loaded month is an in-memory
+            // operation: no SQLite reads and no contact-directory reload are required.
+            UpdateSelectedDay(selectedDay);
         }
         finally
         {
             IsLoading = false;
+            _loadGate.Release();
         }
+    }
+
+    private void UpdateSelectedDay(DateTime selectedDay)
+    {
+        Meetings.Clear();
+        foreach (var meeting in _monthMeetings.Where(meeting => meeting.StartAt.Date == selectedDay))
+            Meetings.Add(meeting);
+
+        foreach (var day in CalendarDays)
+            day.IsSelected = day.Date.Date == selectedDay;
+
+        var countLabel = Meetings.Count switch
+        {
+            0 => "aucun rendez-vous",
+            1 => "1 rendez-vous",
+            _ => $"{Meetings.Count} rendez-vous"
+        };
+        DaySummary = $"{selectedDay.ToString("dddd d MMMM", System.Globalization.CultureInfo.CurrentCulture)} · {countLabel}";
     }
 
     private void BuildCalendar(DateTime monthStart, IReadOnlyDictionary<DateTime, int> countsByDay)
