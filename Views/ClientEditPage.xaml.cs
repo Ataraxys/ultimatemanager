@@ -837,22 +837,28 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         try
         {
-            string? anchorType = null;
-            Guid? anchorId = null;
             if (_insertTargetBlock is { IsStandaloneGroup: false } targetBlock)
             {
-                anchorType = "Block";
-                anchorId = targetBlock.BlockDefinitionId;
+                if (!targetBlock.IsUnlocked)
+                    return;
+
+                await _viewModel.AddFieldAsync(targetBlock, paletteItem.Type, label.Trim());
             }
-            else if (_insertTargetBlock is { IsStandaloneGroup: true } standaloneItem &&
-                     standaloneItem.Fields.FirstOrDefault() is { } standaloneField)
+            else
             {
-                anchorType = "Field";
-                anchorId = standaloneField.Id;
+                string? anchorType = null;
+                Guid? anchorId = null;
+                if (_insertTargetBlock is { IsStandaloneGroup: true } standaloneItem &&
+                    standaloneItem.Fields.FirstOrDefault() is { } standaloneField)
+                {
+                    anchorType = "Field";
+                    anchorId = standaloneField.Id;
+                }
+
+                await _viewModel.AddStandaloneFieldAfterAsync(
+                    paletteItem.Type, label.Trim(), anchorType, anchorId);
             }
 
-            await _viewModel.AddStandaloneFieldAfterAsync(
-                paletteItem.Type, label.Trim(), anchorType, anchorId);
             OnCloseObjectPickerSheetsClicked(this, EventArgs.Empty);
         }
         catch (Exception exception)
@@ -1157,44 +1163,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         await _viewModel.AddStandaloneFieldAsync(fieldType, label.Trim());
     }
 
-    private async void OnAddFieldClicked(object? sender, EventArgs e)
+    private void OnAddFieldClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: DynamicRecordBlockItem block } || block.IsStandaloneGroup)
             return;
 
         if (!block.IsUnlocked)
-        {
-            await DisplayAlertAsync("Bloc verrouillé", "Déverrouillez ce bloc avec son cadenas avant d’y ajouter un champ.", "OK");
             return;
-        }
 
-        var fieldTypes = new Dictionary<string, FieldType>
-        {
-            ["Texte court"] = FieldType.ShortText,
-            ["Texte long"] = FieldType.LongText,
-            ["Nombre"] = FieldType.Number,
-            ["Date"] = FieldType.Date,
-            ["Téléphone"] = FieldType.Phone,
-            ["Adresse"] = FieldType.Address,
-            ["Coordonnées GPS"] = FieldType.GeoPoint,
-            ["Email"] = FieldType.Email,
-            ["URL"] = FieldType.Url,
-            ["Case à cocher"] = FieldType.Checkbox,
-            ["Liste déroulante"] = FieldType.Dropdown,
-            ["Commentaire"] = FieldType.Comment,
-            ["Document"] = FieldType.Document,
-        };
-        var selectedType = await DisplayActionSheetAsync("Type de l’objet", "Annuler", null, fieldTypes.Keys.ToArray());
-        if (selectedType is null || !fieldTypes.TryGetValue(selectedType, out var fieldType))
-        {
-            return;
-        }
-
-        var label = await DisplayPromptAsync("Libellé de l’objet", "Libellé facultatif", "Ajouter", "Annuler");
-        if (label is not null)
-        {
-            await _viewModel.AddFieldAsync(block, fieldType, label);
-        }
+        // Reuse the same field palette as the structure editor. The target block
+        // is carried as context so selecting an item creates a nested field.
+        _insertTargetBlock = block;
+        StandaloneFieldSheet.IsVisible = true;
     }
 
     private async void OnBlockNameUnfocused(object? sender, FocusEventArgs e)
