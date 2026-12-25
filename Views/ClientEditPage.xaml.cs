@@ -19,6 +19,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private View? _activeDropTarget;
         private bool _activeDropInsertAfter;
     private Border? _activeTailDropZone;
+    private Border? _activeInsertionZone;
     private bool _isReorderDragActive;
     private bool _isBlockDragActive;
     private bool _isFieldDragActive;
@@ -77,6 +78,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private async void OnBlockFieldsEndDrop(object? sender, DropEventArgs e)
     {
         ResetDropTargetVisual();
+        ResetInsertionZoneVisual();
         ResetTailDropZoneVisual();
         var dragText = await e.Data.GetTextAsync();
         if (!_viewModel.IsStructureEditing)
@@ -1254,7 +1256,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         BeginReorderDrag("block");
         ClearTrackedReorderTargets();
         foreach (var item in _viewModel.EditableDynamicBlocks)
-            if (!ReferenceEquals(item, block) && !item.IsStandaloneGroup)
+            if (!ReferenceEquals(item, block))
                 SetBlockReorderTarget(item, true);
         e.Data.Text = $"UltimateManager|block|{block.BlockDefinitionId}";
         e.Data.Properties["client-block-id"] = block.BlockDefinitionId.ToString();
@@ -1623,8 +1625,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         e.AcceptedOperation = DataPackageOperation.Copy;
-        if (GetDropTargetElement(sender) is Border zone)
+        if (GetDropTargetElement(sender) is Border zone &&
+            !ReferenceEquals(_activeInsertionZone, zone))
         {
+            ResetInsertionZoneVisual();
+            _activeInsertionZone = zone;
             zone.StrokeThickness = 2;
             zone.Stroke = new SolidColorBrush(Color.FromArgb("#2563EB"));
             zone.BackgroundColor = Color.FromArgb("#EAF2FF");
@@ -1634,12 +1639,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void OnInsertionZoneDragLeave(object? sender, DragEventArgs e)
     {
         UpdateDragAutoScroll(e);
-        if (GetDropTargetElement(sender) is Border zone)
-        {
-            zone.StrokeThickness = 0;
-            zone.Stroke = Colors.Transparent;
-            zone.BackgroundColor = Colors.Transparent;
-        }
+        if (GetDropTargetElement(sender) is Border zone &&
+            ReferenceEquals(_activeInsertionZone, zone))
+            ResetInsertionZoneVisual();
+    }
+
+    private void ResetInsertionZoneVisual()
+    {
+        if (_activeInsertionZone is null) return;
+        _activeInsertionZone.StrokeThickness = 0;
+        _activeInsertionZone.Stroke = Colors.Transparent;
+        _activeInsertionZone.BackgroundColor = Colors.Transparent;
+        _activeInsertionZone = null;
     }
 
     private void OnDropTargetDragOver(object? sender, DragEventArgs e)
