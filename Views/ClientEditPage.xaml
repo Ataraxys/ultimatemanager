@@ -113,9 +113,11 @@
             <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsStructureEditing}"><Button Text=" " ImageSource="more_vertical.svg" Clicked="OnPageOptionsClicked" HorizontalOptions="End" Padding="8,4" BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" FontSize="20" /></Grid>
 
             <Label Text="Contenu de la fiche" Style="{StaticResource SectionTitle}" />
-            <Button Text="Ajouter un élément" ImageSource="plus.svg" Clicked="OnInsertAtPageEndClicked"
-                    HorizontalOptions="Fill" Padding="14,11"
-                    BackgroundColor="{DynamicResource Primary}" TextColor="White"
+            <Button Text=" " ImageSource="plus.svg" Clicked="OnInsertAtPageEndClicked"
+                    HorizontalOptions="Start" WidthRequest="42" HeightRequest="42" Padding="9"
+                    CornerRadius="14" BackgroundColor="{DynamicResource Secondary}"
+                    TextColor="{DynamicResource Primary}"
+                    SemanticProperties.Description="Ajouter un bloc, un champ ou une liste en fin de page"
                     IsVisible="{Binding IsStructureEditing}" />
             <Border Padding="10,8"
                     Stroke="{DynamicResource Primary}"
