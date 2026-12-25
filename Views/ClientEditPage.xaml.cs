@@ -1250,13 +1250,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
+        ConfigureNativeDragPreview(sender, e, block);
         BeginReorderDrag("block");
+        ClearTrackedReorderTargets();
         foreach (var item in _viewModel.EditableDynamicBlocks)
-        {
-            item.IsReorderTarget = !ReferenceEquals(item, block);
-            foreach (var field in item.Fields)
-                field.IsReorderTarget = false;
-        }
+            if (!ReferenceEquals(item, block) && !item.IsStandaloneGroup)
+                SetBlockReorderTarget(item, true);
         e.Data.Text = $"UltimateManager|block|{block.BlockDefinitionId}";
         e.Data.Properties["client-block-id"] = block.BlockDefinitionId.ToString();
     }
@@ -1372,18 +1371,16 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         var parentBlockId = block.IsStandaloneGroup ? Guid.Empty : block.BlockDefinitionId;
+        ConfigureNativeDragPreview(sender, e, field);
         _draggedFieldParentBlockId = parentBlockId;
         if (block.IsStandaloneGroup)
         {
             // Standalone fields participate in page-level ordering, exactly like blocks.
             BeginReorderDrag("block");
+            ClearTrackedReorderTargets();
             foreach (var item in _viewModel.EditableDynamicBlocks)
-            {
-                item.IsReorderTarget = !ReferenceEquals(item, block);
-                item.IsFieldEndDropTarget = false;
-                foreach (var itemField in item.Fields)
-                    itemField.IsReorderTarget = false;
-            }
+                if (!ReferenceEquals(item, block))
+                    SetBlockReorderTarget(item, true);
             e.Data.Text = $"UltimateManager|field|{field.Id}|{Guid.Empty}";
             e.Data.Properties["client-field-id"] = field.Id.ToString();
             e.Data.Properties["client-field-block-id"] = Guid.Empty.ToString();
@@ -1391,16 +1388,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         BeginReorderDrag("field");
-        foreach (var item in _viewModel.EditableDynamicBlocks)
-        {
-            item.IsReorderTarget = false;
-            item.IsFieldEndDropTarget = !item.IsStandaloneGroup &&
-                item.BlockDefinitionId == parentBlockId;
-            foreach (var itemField in item.Fields)
-                itemField.IsReorderTarget = !item.IsStandaloneGroup &&
-                    item.BlockDefinitionId == parentBlockId &&
-                    !ReferenceEquals(itemField, field);
-        }
+        ClearTrackedReorderTargets();
+        SetBlockFieldEndDropTarget(block, true);
+        foreach (var sibling in block.Fields)
+            if (!ReferenceEquals(sibling, field))
+                SetFieldReorderTarget(sibling, true);
         e.Data.Text = $"UltimateManager|field|{field.Id}|{parentBlockId}";
         e.Data.Properties["client-field-id"] = field.Id.ToString();
         e.Data.Properties["client-field-block-id"] = parentBlockId.ToString();
@@ -1416,7 +1408,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         var field = item.Fields[0];
+        ConfigureNativeDragPreview(sender, e, field);
         BeginReorderDrag("block");
+        ClearTrackedReorderTargets();
+        foreach (var target in _viewModel.EditableDynamicBlocks)
+            if (!ReferenceEquals(target, item))
+                SetBlockReorderTarget(target, true);
         _draggedFieldParentBlockId = Guid.Empty;
         e.Data.Text = $"UltimateManager|field|{field.Id}|{Guid.Empty}";
         e.Data.Properties["client-field-id"] = field.Id.ToString();
@@ -1930,7 +1927,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
 
         _dragAutoScrollTimer = Dispatcher.CreateTimer();
-        _dragAutoScrollTimer.Interval = TimeSpan.FromMilliseconds(35);
+        // Keep scroll work below the native drag event frequency to avoid queuing
+        // repeated ScrollToAsync calls on the UI thread.
+        _dragAutoScrollTimer.Interval = TimeSpan.FromMilliseconds(60);
         _dragAutoScrollTimer.Tick += OnDragAutoScrollTick;
         _dragAutoScrollTimer.Start();
     }
@@ -1947,7 +1946,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         var maxScroll = Math.Max(0, ClientEditScrollView.ContentSize.Height - ClientEditScrollView.Height);
         var targetY = Math.Clamp(
-            ClientEditScrollView.ScrollY + (_dragAutoScrollDirection * 20),
+            ClientEditScrollView.ScrollY + (_dragAutoScrollDirection * 14),
             0,
             maxScroll);
         if (Math.Abs(targetY - ClientEditScrollView.ScrollY) < 0.5)
@@ -1978,6 +1977,65 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         _dragAutoScrollTimer = null;
     }
 
+    private readonly List<DynamicRecordBlockItem> _trackedReorderBlocks = [];
+    private readonly List<DynamicRecordFieldItem> _trackedReorderFields = [];
+    private readonly List<DynamicRecordBlockItem> _trackedFieldEndBlocks = [];
+
+    private void SetBlockReorderTarget(DynamicRecordBlockItem block, bool value)
+    {
+        if (block.IsReorderTarget == value) return;
+        block.IsReorderTarget = value;
+        if (value) _trackedReorderBlocks.Add(block);
+        else _trackedReorderBlocks.Remove(block);
+    }
+
+    private void SetFieldReorderTarget(DynamicRecordFieldItem field, bool value)
+    {
+        if (field.IsReorderTarget == value) return;
+        field.IsReorderTarget = value;
+        if (value) _trackedReorderFields.Add(field);
+        else _trackedReorderFields.Remove(field);
+    }
+
+    private void SetBlockFieldEndDropTarget(DynamicRecordBlockItem block, bool value)
+    {
+        if (block.IsFieldEndDropTarget == value) return;
+        block.IsFieldEndDropTarget = value;
+        if (value) _trackedFieldEndBlocks.Add(block);
+        else _trackedFieldEndBlocks.Remove(block);
+    }
+
+    private void ClearTrackedReorderTargets()
+    {
+        foreach (var block in _trackedReorderBlocks) block.IsReorderTarget = false;
+        foreach (var field in _trackedReorderFields) field.IsReorderTarget = false;
+        foreach (var block in _trackedFieldEndBlocks) block.IsFieldEndDropTarget = false;
+        _trackedReorderBlocks.Clear();
+        _trackedReorderFields.Clear();
+        _trackedFieldEndBlocks.Clear();
+    }
+
+    private void ConfigureNativeDragPreview(object? sender, DragStartingEventArgs e, object draggedItem)
+    {
+#if ANDROID
+        if (sender is not Element source) return;
+        Border? card = null;
+        for (var parent = source.Parent; parent is not null; parent = parent.Parent)
+        {
+            if (parent is Border candidate &&
+                ReferenceEquals(candidate.BindingContext, draggedItem) &&
+                candidate.Padding != Thickness.Zero)
+            {
+                card = candidate;
+                break;
+            }
+        }
+
+        if (card?.Handler?.PlatformView is Android.Views.View nativeCard)
+            e.PlatformArgs?.SetDragShadowBuilder(new Android.Views.View.DragShadowBuilder(nativeCard));
+#endif
+    }
+
     private void BeginReorderDrag(string? dragKind = null)
     {
         IsReorderDragActive = true;
@@ -1993,13 +2051,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         StopDragAutoScroll();
         ResetDropTargetVisual();
         ResetTailDropZoneVisual();
-        foreach (var item in _viewModel.EditableDynamicBlocks)
-        {
-            item.IsReorderTarget = false;
-            item.IsFieldEndDropTarget = false;
-            foreach (var field in item.Fields)
-                field.IsReorderTarget = false;
-        }
+        ClearTrackedReorderTargets();
         IsReorderDragActive = false;
         IsBlockDragActive = false;
         IsFieldDragActive = false;
