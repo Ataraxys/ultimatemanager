@@ -56,10 +56,23 @@
                         </Border.GestureRecognizers>
                         <VerticalStackLayout Spacing="0" HorizontalOptions="Center" VerticalOptions="Center">
                             <Label Text="{Binding DayNumber}" FontSize="13"
-                                   HorizontalTextAlignment="Center" />
+                                   HorizontalTextAlignment="Center"
+                                   TextColor="{DynamicResource TextPrimary}">
+                                <Label.Triggers>
+                                    <DataTrigger TargetType="Label" Binding="{Binding IsSelected}" Value="True">
+                                        <Setter Property="TextColor" Value="White" />
+                                    </DataTrigger>
+                                </Label.Triggers>
+                            </Label>
                             <Label Text="{Binding MeetingCountText}" FontSize="8"
                                    FontAttributes="Bold" TextColor="{DynamicResource Accent}"
-                                   HorizontalTextAlignment="Center" />
+                                   HorizontalTextAlignment="Center">
+                                <Label.Triggers>
+                                    <DataTrigger TargetType="Label" Binding="{Binding IsSelected}" Value="True">
+                                        <Setter Property="TextColor" Value="White" />
+                                    </DataTrigger>
+                                </Label.Triggers>
+                            </Label>
                         </VerticalStackLayout>
                         <Border.Triggers>
                             <DataTrigger TargetType="Border" Binding="{Binding IsCurrentMonth}" Value="False">
