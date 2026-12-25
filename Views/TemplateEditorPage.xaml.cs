@@ -322,14 +322,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
     private async void OnAddListFromSheetClicked(object? sender, EventArgs e)
     {
         var selected = await DisplayActionSheetAsync("Ajouter une liste", "Annuler", null,
-            "Agenda", "Historique agenda", "Liste déroulante");
-        if (selected == "Liste déroulante")
-        {
-            var label = await DisplayPromptAsync("Nom du champ", "Nom affiché sur la fiche.", "Ajouter", "Annuler", initialValue: "Liste déroulante");
-            if (!string.IsNullOrWhiteSpace(label))
-                await AddSelectedFieldAsync(label.Trim(), FieldType.Dropdown);
-            return;
-        }
+            "Agenda", "Historique agenda");
         var listKey = selected switch
         {
             "Agenda" => "agenda-widget",
