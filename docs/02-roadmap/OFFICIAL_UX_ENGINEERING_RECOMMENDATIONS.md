@@ -19,10 +19,13 @@ UltimateManager est un espace de travail professionnel local-first permettant de
 ### Critères UX
 
 - L'aperçu doit montrer la carte entière, être distinct du fond et rester lisible.
-- Une seule zone d'insertion valide est mise en évidence à la fois.
-- La position d'insertion est explicite avant le relâchement.
-- Les zones tactiles sont suffisamment grandes ; le survol invalide n'est jamais présenté comme une cible valide.
-- L'auto-scroll est progressif et ne fait pas sauter les cibles.
+- **Ne pas afficher de grandes bandes ou cases de dépôt permanentes.** Le modèle visuel cible est un réordonnancement « lift, hover, place » : la carte saisie se détache du flux, suit le doigt sous forme de carte flottante/ghost, et la liste réorganise visuellement l'espace pour montrer où elle va se placer.
+- L'emplacement cible est indiqué par un marqueur d'insertion fin et animé (ligne/repère avec accent visuel), accompagné d'un léger déplacement des éléments voisins pour ouvrir l'espace. Le marqueur peut prendre la forme d'un placeholder de carte lorsque cela rend l'emplacement plus clair.
+- Les hit targets peuvent être invisibles et plus larges que le marqueur visuel : la précision visuelle ne doit pas réduire la facilité tactile. La détection choisit l'intervalle avant/après le centre de la carte la plus proche.
+- Ne montrer qu'une destination valide à la fois. Une cible invalide ne doit pas ressembler à un emplacement accepté.
+- Au relâchement, animer la carte vers sa position finale ; en cas d'annulation, la ramener à sa position de départ.
+- L'auto-scroll est progressif, déclenché par proximité des bords et ne fait pas sauter les cibles.
+- Les animations doivent rester sobres, rapides et désactivables si l'utilisateur préfère la réduction des animations.
 - Un dépôt invalide ou une annulation ne modifie pas la structure.
 - Le dépôt accepté constitue une seule opération structurelle atomique.
 - La persistance est confirmée avant d'afficher un état de succès ; en cas d'échec, l'ordre précédent est conservé ou restauré.
