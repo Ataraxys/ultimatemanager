@@ -582,7 +582,7 @@
                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding FieldPaletteItems}" Spacing="6">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="viewModels:FieldPaletteItem">
-                                    <Button Text="{Binding Label}" ImageSource="{Binding Icon}"
+                                    <Button Text="{Binding Label}"
                                             Clicked="OnStandaloneFieldSelectedClicked"
                                             HorizontalOptions="Fill"
                                             Padding="12,10" BackgroundColor="{DynamicResource Secondary}"
