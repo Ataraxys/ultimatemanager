@@ -1733,9 +1733,13 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         ResetTailDropZoneVisual();
         _activeTailDropZone = target;
-        target.StrokeThickness = 2;
-        target.Stroke = new SolidColorBrush(Color.FromArgb("#2563EB"));
-        target.BackgroundColor = Color.FromArgb("#EAF2FF");
+        AnimateTailPlaceholder(target, 34);
+        if (GetTailInsertionIndicator(target) is Border indicator)
+        {
+            indicator.BackgroundColor = Color.FromArgb("#2563EB");
+            indicator.Opacity = 1;
+            _ = indicator.ScaleYTo(1.35, 110, Easing.CubicOut);
+        }
     }
 
     private void ResetTailDropZoneVisual()
@@ -1743,10 +1747,31 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (_activeTailDropZone is null)
             return;
 
-        _activeTailDropZone.StrokeThickness = 1;
-        _activeTailDropZone.Stroke = new SolidColorBrush(Color.FromArgb("#E5E7EB"));
-        _activeTailDropZone.BackgroundColor = Color.FromArgb("#F3F4F6");
+        var target = _activeTailDropZone;
         _activeTailDropZone = null;
+        AnimateTailPlaceholder(target, 10);
+        if (GetTailInsertionIndicator(target) is Border indicator)
+        {
+            indicator.BackgroundColor = Colors.Transparent;
+            indicator.Opacity = 0.35;
+            indicator.ScaleY = 1;
+        }
+    }
+
+    private static Border? GetTailInsertionIndicator(Border target) =>
+        target.Content switch
+        {
+            Border indicator when indicator.AutomationId == "TailInsertionIndicator" => indicator,
+            Grid grid => grid.Children.OfType<Border>().FirstOrDefault(child => child.AutomationId == "TailInsertionIndicator"),
+            _ => null
+        };
+
+    private void AnimateTailPlaceholder(Border target, double targetHeight)
+    {
+        const string animationName = "TailInsertionPlaceholder";
+        target.AbortAnimation(animationName);
+        var animation = new Animation(value => target.HeightRequest = value, Math.Max(0, target.HeightRequest), targetHeight);
+        animation.Commit(target, animationName, rate: 16, length: 130, easing: Easing.CubicOut);
     }
 
     private void SetDropTargetVisual(object? sender, bool isTarget, bool insertAfter)
