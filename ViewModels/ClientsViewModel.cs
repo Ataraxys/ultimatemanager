@@ -231,9 +231,41 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
         };
 
         var visibleClients = query.ToList();
-        Clients.Clear();
-        foreach (var client in visibleClients)
-            Clients.Add(client);
+
+        // Keep the existing CollectionView items when possible. Clearing and
+        // repopulating the whole collection on every search keystroke forces MAUI
+        // to tear down and recreate every visible contact row.
+        for (var targetIndex = 0; targetIndex < visibleClients.Count; targetIndex++)
+        {
+            var targetClient = visibleClients[targetIndex];
+            if (targetIndex < Clients.Count && Clients[targetIndex].Id == targetClient.Id)
+            {
+                if (!ReferenceEquals(Clients[targetIndex], targetClient))
+                    Clients[targetIndex] = targetClient;
+                continue;
+            }
+
+            var existingIndex = -1;
+            for (var searchIndex = targetIndex + 1; searchIndex < Clients.Count; searchIndex++)
+            {
+                if (Clients[searchIndex].Id == targetClient.Id)
+                {
+                    existingIndex = searchIndex;
+                    break;
+                }
+            }
+
+            if (existingIndex >= 0)
+                Clients.Move(existingIndex, targetIndex);
+            else
+                Clients.Insert(targetIndex, targetClient);
+
+            if (!ReferenceEquals(Clients[targetIndex], targetClient))
+                Clients[targetIndex] = targetClient;
+        }
+
+        while (Clients.Count > visibleClients.Count)
+            Clients.RemoveAt(Clients.Count - 1);
 
         FilteredCount = visibleClients.Count;
         OnPropertyChanged(nameof(HasNoClients));
