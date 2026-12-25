@@ -9,6 +9,8 @@
 - Les valeurs des champs personnalisés sont séparées de la configuration de structure.
 - Le champ autonome « Coordonnées GPS » n'est plus proposé à la création : les coordonnées appartiennent au Value Object Adresse. `GeoPointValue` reste le type interne de `AddressValue.Location`; la prise en charge de `FieldType.GeoPoint` est conservée temporairement pour lire les anciennes fiches sans perte de données.
 - Un champ dynamique de type Adresse reste un Value Object fortement typé. L'interface expose une adresse complète et deux coordonnées distinctes.
+- Dans l'éditeur de contact, les champs appartenant à un bloc ne peuvent être réordonnés qu'à l'intérieur de leur bloc. Les champs autonomes restent des éléments de niveau page. Aucun déplacement inter-blocs n'est autorisé dans le fonctionnement produit actuel.
+- La réorganisation doit proposer un drag-and-drop tactile avec feedback explicite et une alternative accessible « Déplacer vers… » ; le geste ne doit pas être l'unique moyen d'agir.
 - Les templates et les fiches sont indépendants.
 - L'édition des données et l'édition de la structure sont deux responsabilités distinctes.
 - Chaque contact possède un template privé ; aucun template global n'est appliqué automatiquement.
