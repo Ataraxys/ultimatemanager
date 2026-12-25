@@ -574,7 +574,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             "Annuler",
             null,
             "Réorganiser dans ce bloc",
-            "Déplacer vers un autre bloc",
             "Copier",
             "Supprimer le champ");
 
@@ -594,26 +593,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             var offset = targetIndex - currentIndex;
             if (offset != 0)
                 await _viewModel.MoveFieldAsync(sourceBlock, field, offset);
-        }
-        else if (selected == "Déplacer vers un autre bloc")
-        {
-            var targets = _viewModel.EditableDynamicBlocks
-                .Where(item => !item.IsStandaloneGroup && item.BlockDefinitionId != sourceBlock.BlockDefinitionId)
-                .ToList();
-            if (targets.Count == 0)
-            {
-                await DisplayAlertAsync("Aucun autre bloc", "Ajoutez un autre bloc pour pouvoir déplacer ce champ.", "OK");
-                return;
-            }
-
-            var targetName = await DisplayActionSheetAsync(
-                "Déplacer vers quel bloc ?",
-                "Annuler",
-                null,
-                targets.Select(item => item.Name).ToArray());
-            var target = targets.FirstOrDefault(item => item.Name == targetName);
-            if (target is not null)
-                await _viewModel.MoveFieldToBlockAsync(sourceBlock, target, field, target.Fields.Count);
         }
         else if (selected == "Supprimer le champ")
             OnDeleteFieldClicked(sender, e);
