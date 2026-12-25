@@ -531,14 +531,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 .Where(item => !item.IsStandaloneGroup && item.BlockDefinitionId != block.BlockDefinitionId)
                 .ToList();
             if (others.Count == 0) return;
-            var targetName = await DisplayActionSheetAsync(
+            var choices = others.Select((item, index) => $"{index + 1}. {item.Name}").ToArray();
+            var selectedTarget = await DisplayActionSheetAsync(
                 "Placer avant quel bloc ?",
                 "Annuler",
                 null,
-                others.Select(item => item.Name).ToArray());
-            var target = others.FirstOrDefault(item => item.Name == targetName);
-            if (target is not null)
-                await _viewModel.MoveBlockOnSelectedPageAsync(block.BlockDefinitionId, target.BlockDefinitionId);
+                choices);
+            var targetIndex = Array.IndexOf(choices, selectedTarget);
+            if (targetIndex >= 0)
+                await _viewModel.MoveBlockOnSelectedPageAsync(block.BlockDefinitionId, others[targetIndex].BlockDefinitionId);
         }
         else if (selected == "Enregistrer comme modèle")
             OnSaveBlockAsTemplateClicked(sender, e);
@@ -583,13 +584,13 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         else if (selected == "Déplacer vers…")
         {
             var others = sourceBlock.Fields.Where(item => item.Id != field.Id).ToList();
-            var choices = others.Select(item => $"Avant : {item.Label}").Append("À la fin du bloc").ToArray();
+            var choices = others.Select((item, index) => $"{index + 1}. Avant : {item.Label}").Append("À la fin du bloc").ToArray();
             var position = await DisplayActionSheetAsync("Nouvelle position", "Annuler", null, choices);
             if (string.IsNullOrWhiteSpace(position) || position == "Annuler") return;
             var currentIndex = sourceBlock.Fields.IndexOf(field);
             var targetIndex = position == "À la fin du bloc"
                 ? sourceBlock.Fields.Count - 1
-                : others.FindIndex(item => $"Avant : {item.Label}" == position);
+                : Array.IndexOf(choices, position);
             if (targetIndex < 0) return;
             var offset = targetIndex - currentIndex;
             if (offset != 0)
