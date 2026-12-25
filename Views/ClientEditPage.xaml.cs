@@ -1736,9 +1736,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        if (!ReferenceEquals(_activeTailDropZone, target))
-            ResetTailDropZoneVisual();
+        if (ReferenceEquals(_activeTailDropZone, target))
+            return;
 
+        ResetTailDropZoneVisual();
         _activeTailDropZone = target;
         target.StrokeThickness = 2;
         target.Stroke = new SolidColorBrush(Color.FromArgb("#2563EB"));
@@ -1768,9 +1769,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        if (!ReferenceEquals(_activeDropTarget, target) || _activeDropInsertAfter != insertAfter)
-            ResetDropTargetVisual();
+        if (ReferenceEquals(_activeDropTarget, target) && _activeDropInsertAfter == insertAfter)
+            return;
 
+        ResetDropTargetVisual();
         _activeDropTarget = target;
         _activeDropInsertAfter = insertAfter;
         if (_activeDropTargetOriginalMargin is null)
