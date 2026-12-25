@@ -19,6 +19,7 @@
   <ItemGroup>
 	<ProjectReference Include="..\..\src\UltimateManager.Application\UltimateManager.Application.csproj" />
 	<ProjectReference Include="..\..\src\UltimateManager.Infrastructure\UltimateManager.Infrastructure.csproj" />
+	<Compile Include="..\..\Views\DragCoordinator.cs" Link="Production\DragCoordinator.cs" />
 	<Compile Include="..\..\Services\IClientService.cs" Link="Production\IClientService.cs" />
 	<Compile Include="..\..\Services\IClientBackupService.cs" Link="Production\IClientBackupService.cs" />
 	<Compile Include="..\..\Services\BoundedJsonStreamReader.cs" Link="Production\BoundedJsonStreamReader.cs" />
