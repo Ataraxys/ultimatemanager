@@ -42,7 +42,7 @@ public partial class AgendaPage : ContentPage
 
     private async Task RefreshAgendaAsync()
     {
-        try { await _viewModel.LoadAsync(); }
+        try { await _viewModel.RefreshAsync(); }
         catch (Exception exception) { await DisplayAlertAsync("Agenda indisponible", exception.Message, "OK"); }
     }
 
