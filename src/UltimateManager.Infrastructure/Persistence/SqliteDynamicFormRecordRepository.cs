@@ -258,40 +258,50 @@ public sealed class SqliteDynamicFormRecordRepository : IDynamicFormRecordReposi
                 .Select(group => group.OrderBy(block => block.Id).First())
                 .OrderBy(block => block.DisplayOrder)
                 .ToList();
+            // Load all field definitions and values once. The previous implementation
+            // queried field definitions once per block and repeatedly scanned all values,
+            // multiplying SQLite round-trips and CPU work for large templates.
+            var fieldDefinitions = await connection.Table<FieldDefinitionRow>()
+                .Where(field => field.TemplateId == currentRecord.TemplateId)
+                .OrderBy(field => field.DisplayOrder)
+                .ToListAsync();
             var values = await connection.Table<FieldValueRow>()
                 .Where(value => value.EntityRecordId == recordId)
                 .ToListAsync();
+            var valuesByFieldId = values
+                .GroupBy(value => value.FieldDefinitionId)
+                .ToDictionary(group => group.Key, group => group.First());
+            var fieldsByBlockId = fieldDefinitions
+                .Where(field => field.BlockDefinitionId != null)
+                .GroupBy(field => field.BlockDefinitionId!.Value)
+                .ToDictionary(group => group.Key, group => group.Select(field => field.Id).ToHashSet());
 
             var resultBlocks = new List<DynamicFormRecordBlock>(blocks.Count);
             foreach (var block in blocks)
             {
-                var fields = await connection.Table<FieldDefinitionRow>()
-                    .Where(field => field.TemplateId == currentRecord.TemplateId &&
-                        field.BlockDefinitionId == block.BlockDefinitionId)
-                    .ToListAsync();
-                var fieldIds = fields.Select(field => field.Id).ToHashSet();
+                fieldsByBlockId.TryGetValue(block.BlockDefinitionId, out var fieldIds);
                 resultBlocks.Add(new DynamicFormRecordBlock(
                     block.Id,
                     block.BlockDefinitionId,
                     block.Name,
                     block.DisplayOrder,
-                    values.Where(value => fieldIds.Contains(value.FieldDefinitionId))
-                        .Select(ToApplicationValue).ToArray()));
+                    fieldIds is null
+                        ? []
+                        : values.Where(value => fieldIds.Contains(value.FieldDefinitionId))
+                            .Select(ToApplicationValue).ToArray()));
             }
 
-            var standaloneFields = await connection.Table<FieldDefinitionRow>()
-                .Where(field => field.TemplateId == currentRecord.TemplateId && field.BlockDefinitionId == null)
-                .OrderBy(field => field.DisplayOrder)
-                .ToListAsync();
-            var resultStandaloneFields = standaloneFields.Select(field =>
-            {
-                var fieldValue = values.FirstOrDefault(value => value.FieldDefinitionId == field.Id);
-                return new DynamicFormRecordStandaloneField(
-                    new DynamicFormTemplateField(field.Id, field.Label,
-                        (UltimateManager.Domain.Enums.FieldType)field.FieldType,
-                        field.DisplayOrder, field.OptionsJson),
-                    fieldValue is null ? null : ToApplicationValue(fieldValue));
-            }).ToArray();
+            var resultStandaloneFields = fieldDefinitions
+                .Where(field => field.BlockDefinitionId == null)
+                .Select(field =>
+                {
+                    valuesByFieldId.TryGetValue(field.Id, out var fieldValue);
+                    return new DynamicFormRecordStandaloneField(
+                        new DynamicFormTemplateField(field.Id, field.Label,
+                            (UltimateManager.Domain.Enums.FieldType)field.FieldType,
+                            field.DisplayOrder, field.OptionsJson),
+                        fieldValue is null ? null : ToApplicationValue(fieldValue));
+                }).ToArray();
 
             return new DynamicFormRecord(
                 currentRecord.Id, currentRecord.WorkspaceId, currentRecord.TemplateId,
