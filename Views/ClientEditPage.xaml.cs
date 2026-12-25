@@ -574,13 +574,13 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             $"Champ « {field.Label} »",
             "Annuler",
             null,
-            "Réorganiser dans ce bloc",
+            "Déplacer vers…",
             "Copier",
             "Supprimer le champ");
 
         if (selected == "Copier")
             ActivateFieldClipboard(field);
-        else if (selected == "Réorganiser dans ce bloc")
+        else if (selected == "Déplacer vers…")
         {
             var others = sourceBlock.Fields.Where(item => item.Id != field.Id).ToList();
             var choices = others.Select(item => $"Avant : {item.Label}").Append("À la fin du bloc").ToArray();
