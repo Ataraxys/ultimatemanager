@@ -646,13 +646,13 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             "Ajouter une page",
             "Ajouter un bloc",
             "Ajouter un champ indépendant",
-            "Historique agenda");
+            "Ajouter une liste");
         switch (action)
         {
             case "Ajouter une page": OnAddPageClicked(sender, e); break;
             case "Ajouter un bloc": OnAddBlockClicked(sender, e); break;
             case "Ajouter un champ indépendant": OnAddStandaloneFieldClicked(sender, e); break;
-            case "Historique agenda": await OpenAgendaHistoryAsync(); break;
+            case "Ajouter une liste": OnAddListFromSheetClicked(sender, e); break;
         }
     }
 
