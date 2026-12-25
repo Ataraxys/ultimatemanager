@@ -20,7 +20,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private View? _activeDropTarget;
         private bool _activeDropInsertAfter;
     private Border? _activeTailDropZone;
-    private Border? _activeInsertionZone;
+    private Grid? _activeInsertionZone;
     private bool _isReorderDragActive;
     private bool _isBlockDragActive;
     private bool _isFieldDragActive;
@@ -1593,14 +1593,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         e.AcceptedOperation = DataPackageOperation.Copy;
-        if (GetDropTargetElement(sender) is Border zone &&
+        if (GetDropTargetElement(sender) is Grid zone &&
             !ReferenceEquals(_activeInsertionZone, zone))
         {
             ResetInsertionZoneVisual();
             _activeInsertionZone = zone;
-            zone.StrokeThickness = 2;
-            zone.Stroke = new SolidColorBrush(Color.FromArgb("#2563EB"));
-            zone.BackgroundColor = Color.FromArgb("#EAF2FF");
+            if (GetInsertionIndicator(zone) is Border indicator)
+            {
+                indicator.BackgroundColor = Color.FromArgb("#2563EB");
+                indicator.Opacity = 1;
+                indicator.ScaleY = 1;
+                _ = indicator.ScaleYTo(1.35, 110, Easing.CubicOut);
+            }
         }
     }
 
@@ -1615,11 +1619,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void ResetInsertionZoneVisual()
     {
         if (_activeInsertionZone is null) return;
-        _activeInsertionZone.StrokeThickness = 0;
-        _activeInsertionZone.Stroke = Colors.Transparent;
-        _activeInsertionZone.BackgroundColor = Colors.Transparent;
+        if (GetInsertionIndicator(_activeInsertionZone) is Border indicator)
+        {
+            indicator.BackgroundColor = Colors.Transparent;
+            indicator.Opacity = 0.35;
+            indicator.ScaleY = 0.7;
+        }
         _activeInsertionZone = null;
     }
+
+    private static Border? GetInsertionIndicator(Grid zone) =>
+        zone.Children.OfType<Border>().FirstOrDefault(child => child.AutomationId == "InsertionIndicator" ||
+            child.HeightRequest == 3);
 
     private void OnDropTargetDragOver(object? sender, DragEventArgs e)
     {
