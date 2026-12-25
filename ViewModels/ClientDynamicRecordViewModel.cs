@@ -337,19 +337,38 @@ public sealed class ClientDynamicRecordViewModel(
         if (_listRepository is null || _listRecordRepository is null)
             return;
 
+        // Multiple dropdown fields often reference the same list. Resolve and
+        // synchronize each list once, load its links once, and reuse each linked
+        // record across all dropdowns during this refresh.
+        var resolvedLists = new Dictionary<Guid, ListDefinition?>();
+        var linksByListId = new Dictionary<Guid, IReadOnlyList<ListSourceLink>>();
+        var recordsById = new Dictionary<Guid, DynamicFormRecord?>();
+        var synchronizedListIds = new HashSet<Guid>();
+
         foreach (var field in AllFields.Where(field => field.IsDropdown && field.IsListBackedDropdown))
         {
             var configuration = field.ListDropdownConfiguration;
             if (configuration is null)
                 continue;
-            var list = await ResolveDropdownListAsync(configuration, cancellationToken);
+
+            var configurationKey = configuration.ListTemplateId != Guid.Empty
+                ? configuration.ListTemplateId
+                : configuration.ListDefinitionId;
+            if (!resolvedLists.TryGetValue(configurationKey, out var list))
+            {
+                list = await ResolveDropdownListAsync(configuration, cancellationToken);
+                resolvedLists[configurationKey] = list;
+            }
+
             if (list is null || !list.IsEnabled)
             {
                 field.SetListDropdownOptions([]);
                 continue;
             }
 
-            if (_listSynchronizationService is not null && !string.IsNullOrWhiteSpace(list.DataSourceKey))
+            if (synchronizedListIds.Add(list.Id) &&
+                _listSynchronizationService is not null &&
+                !string.IsNullOrWhiteSpace(list.DataSourceKey))
             {
                 var syncResult = await _listSynchronizationService.SynchronizeAsync(
                     list.Id, _externalEntityId, "Client", cancellationToken);
@@ -358,11 +377,21 @@ public sealed class ClientDynamicRecordViewModel(
                     await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
             }
 
-            var links = await _listRepository.GetSourceLinksAsync(list.Id, cancellationToken);
+            if (!linksByListId.TryGetValue(list.Id, out var links))
+            {
+                links = await _listRepository.GetSourceLinksAsync(list.Id, cancellationToken);
+                linksByListId[list.Id] = links;
+            }
+
             var options = new List<DropdownListOption>();
             foreach (var link in links.Where(link => link.IsInCriteria && !link.SourceMissing))
             {
-                var record = await _listRecordRepository.GetRecordAsync(link.EntityRecordId, cancellationToken);
+                if (!recordsById.TryGetValue(link.EntityRecordId, out var record))
+                {
+                    record = await _listRecordRepository.GetRecordAsync(link.EntityRecordId, cancellationToken);
+                    recordsById[link.EntityRecordId] = record;
+                }
+
                 if (record is null || record.TemplateId != list.RecordTemplateId)
                     continue;
 
