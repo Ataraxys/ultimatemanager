@@ -140,13 +140,7 @@
                                 <Border.GestureRecognizers>
                                     <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" DragOver="OnInsertionZoneDragOver" DragLeave="OnInsertionZoneDragLeave" Drop="OnBlockDrop" />
                                 </Border.GestureRecognizers>
-                                <Border.Triggers>
-                                    <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EditPage}, Path=IsBlockDragActive}" Value="True">
-                                        <Setter Property="BackgroundColor" Value="#DCEBFF" />
-                                        <Setter Property="Stroke" Value="#2563EB" />
-                                        <Setter Property="StrokeThickness" Value="2" />
-                                    </DataTrigger>
-                                </Border.Triggers>
+                                
                                 <Button Text="Coller avant" Clicked="OnPasteBeforeInsertionClicked"
                                         IsVisible="{Binding Source={x:Reference EditPage}, Path=IsCopyModeActive}"
                                         HorizontalOptions="Center" VerticalOptions="Center" Padding="12,3"
@@ -272,13 +266,7 @@
                                                         <Border.GestureRecognizers>
                                                             <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" DragOver="OnInsertionZoneDragOver" DragLeave="OnInsertionZoneDragLeave" Drop="OnFieldDrop" />
                                                         </Border.GestureRecognizers>
-                                                        <Border.Triggers>
-                                                            <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EditPage}, Path=IsFieldDragActive}" Value="True">
-                                                                <Setter Property="BackgroundColor" Value="#DCEBFF" />
-                                                                <Setter Property="Stroke" Value="#2563EB" />
-                                                                <Setter Property="StrokeThickness" Value="2" />
-                                                            </DataTrigger>
-                                                        </Border.Triggers>
+                                                        
                                                         <Button Text="Coller avant" Clicked="OnPasteBeforeInsertionClicked"
                                                                 IsVisible="{Binding Source={x:Reference EditPage}, Path=IsCopyModeActive}"
                                                                 HorizontalOptions="Center" VerticalOptions="Center" Padding="10,2"
