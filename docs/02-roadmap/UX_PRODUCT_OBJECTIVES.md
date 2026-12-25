@@ -147,7 +147,7 @@ Lorsqu'un audit est validé par le propriétaire :
 
 ## Décision complémentaire validée — refonte de l'éditeur tactile (19 décembre 2026)
 
-Le propriétaire a validé le nouvel audit UX après constat que le drag-and-drop de l'éditeur ne fonctionne pas sur l'émulateur et que la palette horizontale placée en haut de la fiche est mal positionnée. Cette décision précise et remplace les critères d'interaction du Lot 4 qui reposaient sur le drag-and-drop obligatoire ; les anciens critères restent conservés dans l'historique Git.
+Le propriétaire a validé le nouvel audit UX après constat que le drag-and-drop de l'éditeur ne fonctionne pas sur l'émulateur et que la palette horizontale placée en haut de la fiche est mal positionnée. Cette décision précise et remplace les critères d'interaction du Lot 4 qui reposaient sur le drag-and-drop obligatoire ; les anciens critères restent conservés dans l'historique Git. La décision complémentaire du 25 décembre 2026 privilégie le modèle « lift → hover → place » décrit dans le référentiel officiel, sans obligation de grandes zones d'insertion visibles.
 
 ### Objectifs complémentaires obligatoires
 
@@ -169,7 +169,7 @@ Ces recommandations complètent les lots précédents. Elles s'appliquent à l'e
 
 ### Interaction et réorganisation
 
-- [ ] Le drag-and-drop tactile reste une interaction directe importante, avec aperçu de la carte entière, indicateur d'insertion unique, zones valides uniquement, auto-scroll maîtrisé et annulation sans mutation.
+- [ ] Privilégier un réordonnancement moderne « lift → hover → place » : carte entière soulevée et flottante, espace/placeholder dynamique, voisins animés, hit targets discrètes, auto-scroll maîtrisé et retour animé sans mutation en cas d'annulation. Ne pas imposer de grandes zones d'insertion visibles si un feedback spatial plus naturel est plus clair.
 - [ ] Fournir une alternative accessible « Déplacer vers… » avec choix de page et position. Le drag-and-drop n'est pas l'unique moyen d'effectuer une opération structurelle.
 - [ ] Le dépôt est une opération atomique ; la structure et les valeurs restent intactes en cas d'échec.
 - [ ] Valider les interactions natives sur appareils Android réels ; ne pas conclure sur la seule compilation.
