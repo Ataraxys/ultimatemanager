@@ -21,6 +21,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         private bool _activeDropInsertAfter;
     private Border? _activeTailDropZone;
     private Grid? _activeInsertionZone;
+    private VisualElement? _draggedSourceVisual;
     private bool _isReorderDragActive;
     private bool _isBlockDragActive;
     private bool _isFieldDragActive;
@@ -2013,11 +2014,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void ConfigureNativeDragPreview(object? sender, DragStartingEventArgs e, object draggedItem)
     {
-#if ANDROID
         if (sender is not Element source) return;
-        // Walk to the outermost visual element still bound to the dragged item.
-        // For fields this is the complete field row; for blocks it is the full block
-        // container, not the small grip or an inner control.
+
+        // Resolve the complete bound card, not the grip or an inner control.
         VisualElement? dragVisual = null;
         for (Element? parent = source.Parent;
              parent is not null && ReferenceEquals(parent.BindingContext, draggedItem);
@@ -2027,6 +2026,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 dragVisual = visual;
         }
 
+        _draggedSourceVisual = dragVisual;
+        if (dragVisual is not null)
+        {
+            dragVisual.Opacity = 0.62;
+            dragVisual.Scale = 0.985;
+            dragVisual.TranslationY = -2;
+        }
+
+#if ANDROID
         if (dragVisual?.Handler?.PlatformView is Android.Views.View nativeCard &&
             nativeCard.Width > 0 && nativeCard.Height > 0)
         {
@@ -2053,6 +2061,13 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void EndReorderDrag()
     {
         StopDragAutoScroll();
+        if (_draggedSourceVisual is not null)
+        {
+            _draggedSourceVisual.Opacity = 1;
+            _draggedSourceVisual.Scale = 1;
+            _draggedSourceVisual.TranslationY = 0;
+            _draggedSourceVisual = null;
+        }
         ResetDropTargetVisual();
         ResetInsertionZoneVisual();
         ResetTailDropZoneVisual();
