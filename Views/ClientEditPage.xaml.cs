@@ -1611,12 +1611,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
             }
 
-            var fieldParentBlock = _viewModel.FindBlock(targetField);
-            var sameInsertionLevel = fieldParentBlock is not null &&
-                (_draggedFieldParentBlockId == Guid.Empty
-                    ? fieldParentBlock.IsStandaloneGroup
-                    : !fieldParentBlock.IsStandaloneGroup &&
-                      fieldParentBlock.BlockDefinitionId == _draggedFieldParentBlockId);
+            // The definition already carries its parent ID; avoid scanning every
+            // block and field for every native DragOver callback.
+            var sameInsertionLevel = targetField.Definition.BlockDefinitionId == _draggedFieldParentBlockId;
             if (!sameInsertionLevel)
             {
                 e.AcceptedOperation = DataPackageOperation.None;
@@ -1677,12 +1674,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
             }
 
-            var targetBlock = _viewModel.FindBlock(targetField);
-            var sameInsertionLevel = targetBlock is not null &&
-                (_draggedFieldParentBlockId == Guid.Empty
-                    ? targetBlock.IsStandaloneGroup
-                    : !targetBlock.IsStandaloneGroup &&
-                      targetBlock.BlockDefinitionId == _draggedFieldParentBlockId);
+            var sameInsertionLevel = targetField.Definition.BlockDefinitionId == _draggedFieldParentBlockId;
             if (!sameInsertionLevel)
             {
                 e.AcceptedOperation = DataPackageOperation.None;
