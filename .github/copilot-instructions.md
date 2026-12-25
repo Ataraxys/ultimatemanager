@@ -53,24 +53,34 @@ Examiner le code existant, ses appels et ses tests avant de modifier un contrat,
 - Les commandes de verrouillage doivent être discrètes et épurées : petite icône monochrome intégrée à l'en-tête, sans gros cadenas, gros bouton ni libellé encombrant. Garder une zone tactile confortable sur mobile et un état compréhensible.
 - Ne pas ajouter de boutons redondants « Modifier », de commandes globales inutiles ou surcharger l'écran d'accueil.
 
-## 5. Règles impératives du drag-and-drop et de la réorganisation
+## 5. Règles impératives de réorganisation et d'interactions modernes
 
-Un élément qu'on peut saisir mais qu'on ne sait pas où déposer n'est pas une fonctionnalité terminée.
+Le résultat attendu est une interaction de réorganisation moderne de type **lift → hover → place**, pas une interface construite autour de grandes bandes de dépôt visibles en permanence. Les zones de détection peuvent être invisibles ; le feedback visuel doit montrer le résultat anticipé de façon naturelle.
 
-- Pendant le glissement, montrer des zones de dépôt explicites, visibles et suffisamment grandes pour une interaction au doigt.
-- Montrer clairement les positions d'insertion avant/après les éléments pertinents et une zone de dépôt à la fin de la page.
-- Indiquer précisément où l'élément sera inséré avant le relâchement.
-- Gérer la réorganisation des blocs, des champs autonomes et des champs au sein des blocs.
-- Les champs appartenant à un bloc ne sortent pas de leur bloc dans le fonctionnement produit actuel. Ne pas implémenter de déplacement inter-blocs sans nouvelle décision explicite du propriétaire produit.
-- Préserver la distinction entre un champ appartenant à un bloc et un champ autonome ; ne jamais perdre ou dupliquer de données lors d'un déplacement.
-- Nettoyer les indicateurs visuels lors d'un dépôt, d'une annulation ou d'un échec.
-- La solution doit fonctionner sur Android tactile, pas seulement à la souris ou dans le designer. Vérifier les limites réelles des API MAUI sur Android ; si le mécanisme natif ne fournit pas une interaction fiable, choisir une interaction tactile adaptée sans contourner MVVM ni introduire une architecture parallèle.
-- Le drag-and-drop tactile reste un moyen direct et important de réorganiser les éléments, mais ne doit pas être le seul moyen : proposer une action accessible « Déplacer vers… » avec choix de page et position. Ne pas remplacer le drag-and-drop par des flèches haut/bas.
-- L'aperçu du déplacement doit représenter la carte entière, être distinct du contenu de fond et rester visuellement lisible. Sur Android, privilégier le drag shadow natif MAUI/Android (par exemple `SetDragShadowBuilder` sur la vue de carte complète) lorsque cela fonctionne sur appareil.
-- Ne mettre en évidence qu'une seule destination valide à la fois ; afficher un indicateur d'insertion explicite, assez grand pour le tactile. Les destinations invalides ne doivent pas sembler acceptables.
-- Le déplacement doit être annulable sans mutation, et le dépôt doit constituer une seule opération structurelle atomique. En cas d'échec de persistance, conserver/rétablir l'ordre précédent et signaler l'erreur.
-- L'auto-scroll doit être progressif, borné et ne pas provoquer de sauts de cible. Mesurer les saccades sur appareil réel.
-- **Valider fonctionnellement le drag-and-drop tactile.** Ne pas se contenter d'un build réussi ; s'assurer que l'interaction fonctionne comme prévu sur les appareils tactiles.
+- Au début du geste, la carte entière se soulève visuellement (élévation/ombre, légère réduction ou inclinaison sobre si pertinente) et devient un aperçu flottant/ghost qui suit le doigt ou le pointeur. Ne déplacer pas uniquement la poignée.
+- Pendant le déplacement, la liste réagit en temps réel : les éléments voisins s'écartent et un espace/placeholder animé indique la position d'insertion prévue. Préférer un gap/placeholder dynamique ou un indicateur fin animé à de larges rectangles/bandes de dépôt.
+- La position anticipée doit être compréhensible avant le relâchement. Le calcul de cible doit utiliser les intervalles avant/après les éléments, avec des hit targets tactiles suffisamment larges mais visuellement discrètes.
+- N'animer que les changements utiles ; mouvements courts, cohérents, sans saccades. Respecter les préférences de réduction des animations lorsqu'elles sont disponibles.
+- Un seul emplacement valide est actif à la fois. Une cible invalide ne doit jamais être présentée comme valide.
+- À la fin du geste, animer la carte vers sa position finale. En cas d'annulation ou de dépôt invalide, la ramener à sa position initiale sans mutation.
+- L'auto-scroll doit être progressif, déclenché par proximité des bords, borné et ne pas faire sauter les cibles.
+- Le dépôt accepté constitue une seule opération structurelle atomique. La persistance doit être confirmée avant le feedback de succès ; en cas d'échec, conserver/restaurer l'ordre précédent et signaler clairement l'erreur.
+- Utiliser les API natives MAUI/Android lorsqu'elles donnent un comportement fiable ; évaluer aussi une implémentation de réordonnancement visuel pilotée par la liste si elle offre une meilleure fluidité et un meilleur contrôle. Ne pas s'enfermer dans les DropGestureRecognizer et les bandes de dépôt actuelles par simple continuité technique.
+- Le drag-and-drop ne doit pas être le seul moyen : fournir une action accessible « Déplacer vers… » avec choix de page et position. Cette alternative doit respecter exactement les mêmes règles métier.
+- Tester sur appareil tactile réel. Un build réussi ne valide pas l'interaction.
+
+### Règles produit actuelles des destinations
+
+- Bloc : déplacement au niveau page, entre blocs.
+- Champ autonome : déplacement au niveau page, entre éléments autonomes.
+- Champ appartenant à un bloc : déplacement dans son bloc uniquement.
+- Aucun dépôt sur le corps d'une carte.
+- Aucun déplacement inter-blocs sans nouvelle décision explicite.
+- Pendant la réorganisation, les contrôles d'édition ne doivent pas intercepter le geste.
+
+### Garde-fou de conception
+
+Ne pas présumer que des zones d'insertion visibles sont la meilleure solution. Les zones de hit-testing peuvent rester invisibles ; le feedback doit être assuré par l'élévation de la carte, le placeholder, l'espacement animé des voisins et l'aperçu du résultat. Garder une solution de repli plus explicite uniquement si les tests d'utilisabilité montrent que le modèle spatial est ambigu.
 
 ## 6. Persistance, formulaires dynamiques et cartes
 
