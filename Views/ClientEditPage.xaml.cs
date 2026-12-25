@@ -1697,7 +1697,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         var isPageEnd = target is Border { AutomationId: "PageEndInsertion" } && IsBlockDragActive;
         var isBlockEnd = IsFieldDragActive &&
             GetDropTargetBindingContext(sender) is DynamicRecordBlockItem targetBlock &&
-            targetBlock.IsFieldEndDropTarget;
+            targetBlock.IsFieldEndDropTarget &&
+            _dragCoordinator.CanTargetBlockEnd(targetBlock.BlockDefinitionId);
         if (!isPageEnd && !isBlockEnd)
         {
             e.AcceptedOperation = DataPackageOperation.None;
