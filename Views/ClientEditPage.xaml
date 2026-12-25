@@ -426,15 +426,12 @@
                                                 BackgroundColor="Transparent" Opacity="0.35" />
                                     </Border>
                                 </VerticalStackLayout>
-                                <Button Text="Ajouter un champ" ImageSource="plus.svg" Clicked="OnAddFieldClicked"
+                                <Button Text=" " ImageSource="plus.svg" Clicked="OnInsertAfterBlockClicked"
                                         InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}"
-                                        HorizontalOptions="Start" Padding="10,5"
-                                        IsVisible="{Binding CanEditBlockStructure}"
-                                        IsEnabled="{Binding IsUnlocked}" />
-                                <Button Text="Ajouter ici" ImageSource="plus.svg" Clicked="OnInsertAfterBlockClicked"
-                                        InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}"
-                                        HorizontalOptions="Fill" Padding="12,7"
-                                        BackgroundColor="{DynamicResource Secondary}" TextColor="{DynamicResource Primary}"
+                                        HorizontalOptions="Start" WidthRequest="38" HeightRequest="38"
+                                        Padding="8" CornerRadius="12" BackgroundColor="{DynamicResource Secondary}"
+                                        TextColor="{DynamicResource Primary}"
+                                        SemanticProperties.Description="Ajouter un bloc, un champ ou une liste après cet élément"
                                         IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                             </VerticalStackLayout>
                         </Border>
