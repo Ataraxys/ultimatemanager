@@ -1656,7 +1656,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (IsBlockDragActive &&
             (targetContext is not DynamicRecordBlockItem targetBlock ||
              !targetBlock.IsReorderTarget ||
-             !_dragCoordinator.CanTargetBlock(targetBlock.BlockDefinitionId, targetBlock.IsStandaloneGroup)))
+             !_dragCoordinator.CanTargetBlock(targetBlock.BlockDefinitionId, targetBlock.Fields.FirstOrDefault()?.Id ?? Guid.Empty, targetBlock.IsStandaloneGroup)))
         {
             e.AcceptedOperation = DataPackageOperation.None;
             return;
