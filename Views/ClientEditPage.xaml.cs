@@ -511,7 +511,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         if (block.IsStandaloneGroup)
             return;
-        var actions = new[] { "Réorganiser dans la page", "Copier", "Enregistrer comme modèle", "Supprimer le bloc" };
+        var actions = new[] { "Déplacer vers…", "Copier", "Enregistrer comme modèle", "Supprimer le bloc" };
         var selected = await DisplayActionSheetAsync(
             block.IsStandaloneGroup ? "Champ autonome" : $"Bloc « {block.Name} »",
             "Annuler",
@@ -524,7 +524,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             _clipboardField = null;
             IsCopyModeActive = true;
         }
-        else if (selected == "Réorganiser dans la page")
+        else if (selected == "Déplacer vers…")
         {
             var others = _viewModel.EditableDynamicBlocks
                 .Where(item => !item.IsStandaloneGroup && item.BlockDefinitionId != block.BlockDefinitionId)
@@ -557,12 +557,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 $"Champ autonome « {field.Label} »",
                 "Annuler",
                 null,
-                "Réorganiser dans la page",
+                "Déplacer vers…",
                 "Copier",
                 "Supprimer le champ");
             if (standaloneChoice == "Copier")
                 ActivateFieldClipboard(field);
-            else if (standaloneChoice == "Réorganiser dans la page")
+            else if (standaloneChoice == "Déplacer vers…")
                 await MovePageItemAsync("Field", field.Id, field.Label);
             else if (standaloneChoice == "Supprimer le champ")
                 OnDeleteFieldClicked(sender, e);
@@ -1598,6 +1598,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         {
             ResetInsertionZoneVisual();
             _activeInsertionZone = zone;
+            AnimateInsertionPlaceholder(zone, 34);
             if (GetInsertionIndicator(zone) is Border indicator)
             {
                 indicator.BackgroundColor = Color.FromArgb("#2563EB");
@@ -1611,7 +1612,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void OnInsertionZoneDragLeave(object? sender, DragEventArgs e)
     {
         UpdateDragAutoScroll(e);
-        if (GetDropTargetElement(sender) is Border zone &&
+        if (GetDropTargetElement(sender) is Grid zone &&
             ReferenceEquals(_activeInsertionZone, zone))
             ResetInsertionZoneVisual();
     }
@@ -1619,13 +1620,24 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void ResetInsertionZoneVisual()
     {
         if (_activeInsertionZone is null) return;
-        if (GetInsertionIndicator(_activeInsertionZone) is Border indicator)
+        var zone = _activeInsertionZone;
+        _activeInsertionZone = null;
+        AnimateInsertionPlaceholder(zone, 10);
+        if (GetInsertionIndicator(zone) is Border indicator)
         {
             indicator.BackgroundColor = Colors.Transparent;
             indicator.Opacity = 0.35;
             indicator.ScaleY = 0.7;
         }
-        _activeInsertionZone = null;
+    }
+
+    private void AnimateInsertionPlaceholder(Grid zone, double targetHeight)
+    {
+        const string animationName = "InsertionPlaceholder";
+        zone.AbortAnimation(animationName);
+        var startHeight = Math.Max(0, zone.HeightRequest);
+        var animation = new Animation(value => zone.HeightRequest = value, startHeight, targetHeight);
+        animation.Commit(zone, animationName, rate: 16, length: 130, easing: Easing.CubicOut);
     }
 
     private static Border? GetInsertionIndicator(Grid zone) =>
@@ -1817,7 +1829,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return false;
 
         // Dedicated insertion slots always mean "before this item".
-        if (target is Border { AutomationId: "InsertionBefore" })
+        if (target is VisualElement { AutomationId: "InsertionBefore" })
             return true;
 
         var position = e.GetPosition(target);
