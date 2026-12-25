@@ -232,40 +232,47 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
 
         var visibleClients = query.ToList();
 
-        // Keep the existing CollectionView items when possible. Clearing and
-        // repopulating the whole collection on every search keystroke forces MAUI
-        // to tear down and recreate every visible contact row.
-        for (var targetIndex = 0; targetIndex < visibleClients.Count; targetIndex++)
+        // Search and tag filtering preserve the current sort order. Remove only
+        // contacts that no longer match, then insert newly visible contacts in order.
+        // If the requested order genuinely changed (sort selection), rebuild once.
+        var targetIds = visibleClients.Select(client => client.Id).ToHashSet();
+        var currentIndex = 0;
+        var orderStillMatches = true;
+        foreach (var client in Clients)
         {
-            var targetClient = visibleClients[targetIndex];
-            if (targetIndex < Clients.Count && Clients[targetIndex].Id == targetClient.Id)
-            {
-                if (!ReferenceEquals(Clients[targetIndex], targetClient))
-                    Clients[targetIndex] = targetClient;
+            if (!targetIds.Contains(client.Id))
                 continue;
-            }
-
-            var existingIndex = -1;
-            for (var searchIndex = targetIndex + 1; searchIndex < Clients.Count; searchIndex++)
+            if (currentIndex >= visibleClients.Count ||
+                visibleClients[currentIndex].Id != client.Id)
             {
-                if (Clients[searchIndex].Id == targetClient.Id)
-                {
-                    existingIndex = searchIndex;
-                    break;
-                }
+                orderStillMatches = false;
+                break;
             }
-
-            if (existingIndex >= 0)
-                Clients.Move(existingIndex, targetIndex);
-            else
-                Clients.Insert(targetIndex, targetClient);
-
-            if (!ReferenceEquals(Clients[targetIndex], targetClient))
-                Clients[targetIndex] = targetClient;
+            currentIndex++;
         }
+        orderStillMatches &= currentIndex == visibleClients.Count;
 
-        while (Clients.Count > visibleClients.Count)
-            Clients.RemoveAt(Clients.Count - 1);
+        if (orderStillMatches)
+        {
+            for (var index = Clients.Count - 1; index >= 0; index--)
+                if (!targetIds.Contains(Clients[index].Id))
+                    Clients.RemoveAt(index);
+
+            var existingIds = Clients.Select(client => client.Id).ToHashSet();
+            foreach (var client in visibleClients)
+                if (existingIds.Add(client.Id))
+                    Clients.Add(client);
+
+            for (var index = 0; index < visibleClients.Count; index++)
+                if (!ReferenceEquals(Clients[index], visibleClients[index]))
+                    Clients[index] = visibleClients[index];
+        }
+        else
+        {
+            Clients.Clear();
+            foreach (var client in visibleClients)
+                Clients.Add(client);
+        }
 
         FilteredCount = visibleClients.Count;
         OnPropertyChanged(nameof(HasNoClients));
