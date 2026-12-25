@@ -26,8 +26,9 @@ internal sealed class DragCoordinator
         ParentBlockId = parentBlockId;
     }
 
-    public bool CanTargetBlock(Guid targetBlockId, bool isStandaloneGroup) =>
-        IsBlockDrag && (isStandaloneGroup || targetBlockId != SourceId);
+    public bool CanTargetBlock(Guid targetBlockId, Guid targetStandaloneFieldId, bool isStandaloneGroup) =>
+        IsBlockDrag &&
+        (isStandaloneGroup ? targetStandaloneFieldId != SourceId : targetBlockId != SourceId);
 
     public bool CanTargetField(Guid targetFieldId, Guid targetParentBlockId) =>
         IsFieldDrag &&
