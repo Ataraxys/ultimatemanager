@@ -161,3 +161,52 @@ Le propriétaire a validé le nouvel audit UX après constat que le drag-and-dro
 - [ ] Vérifier sur Android tactile l'ajout au milieu et en fin de fiche, l'ajout de champ dans un bloc, le déplacement intra-page et inter-pages, puis la conservation des données après fermeture/réouverture.
 
 **Priorité : P0.** Cette refonte est prioritaire sur les finitions visuelles. Les opérations de structure doivent rester compatibles avec les transactions SQLite, les IDs existants, les valeurs dynamiques, les sauvegardes et les templates privés par contact.
+
+
+## Recommandations officielles transversales — validées le 25 décembre 2026
+
+Ces recommandations complètent les lots précédents. Elles s'appliquent à l'ensemble des écrans et parcours, sans dénaturer le positionnement d'UltimateManager comme espace de travail professionnel personnalisable.
+
+### Interaction et réorganisation
+
+- [ ] Le drag-and-drop tactile reste une interaction directe importante, avec aperçu de la carte entière, indicateur d'insertion unique, zones valides uniquement, auto-scroll maîtrisé et annulation sans mutation.
+- [ ] Fournir une alternative accessible « Déplacer vers… » avec choix de page et position. Le drag-and-drop n'est pas l'unique moyen d'effectuer une opération structurelle.
+- [ ] Le dépôt est une opération atomique ; la structure et les valeurs restent intactes en cas d'échec.
+- [ ] Valider les interactions natives sur appareils Android réels ; ne pas conclure sur la seule compilation.
+
+### Éditeur et templates
+
+- [ ] L'ajout passe par trois catégories explicites : Bloc, Champ autonome, Liste. Agenda est un type de Liste, jamais un champ non éditable.
+- [ ] Les propriétés sont contextuelles à l'élément sélectionné ; l'aperçu reflète le rendu réel.
+- [ ] L'historique Annuler/Rétablir couvre toutes les mutations structurelles importantes.
+- [ ] Avant application d'un template, présenter un aperçu des changements structurels et des règles de conservation des valeurs. Ne jamais apparier des champs uniquement sur leur libellé.
+
+### Adaptation multi-écrans
+
+- [ ] Adapter la présentation aux classes de largeur disponibles : navigation compacte sur téléphone, vues plus denses et éventuellement liste/détail côte à côte sur grand écran.
+- [ ] Garder une seule logique métier multiplateforme et adapter uniquement la présentation et les interactions propres à la plateforme.
+- [ ] Vérifier redimensionnement Windows, orientations, densités et tailles de texte.
+
+### Formulaires, feedback et accessibilité
+
+- [ ] Adapter le clavier et la validation au type de champ ; éviter les validations prématurées et conserver les brouillons lors des navigations vers cartes ou sélecteurs.
+- [ ] Afficher des états de chargement, sauvegarde, succès et erreur exacts. Aucun faux succès si la persistance n'est pas confirmée.
+- [ ] Fournir descriptions sémantiques, navigation clavier/focus, compatibilité TalkBack, contrastes et zones tactiles confortables.
+- [ ] Les gestes cachés ne doivent jamais être le seul moyen d'accéder à une action essentielle.
+
+### Performance et qualité
+
+- [ ] Utiliser CollectionView pour les collections longues qui nécessitent virtualisation ; réserver BindableLayout aux petites collections adaptées.
+- [ ] Activer les bindings compilés là où ils sont compatibles.
+- [ ] Mesurer démarrage, ouverture de fiche, recherche, autosave, mémoire et fluidité du drag sur appareil réel avant de déclarer un gain.
+- [ ] Préserver le fonctionnement local-first hors ligne pour les opérations essentielles.
+
+### Évolutions produit proposées, non bloquantes pour la première livraison
+
+- [ ] Détection et rapprochement assisté des contacts en doublon.
+- [ ] Timeline d'activité du contact, sans dupliquer les données sources des rendez-vous et autres modules.
+- [ ] Actions en masse avec aperçu, confirmation et tests d'isolation Workspace.
+- [ ] Recherche globale indexée dans les données locales.
+- [ ] Accueil personnalisable et bibliothèque de templates enrichie.
+
+**Règle de priorité :** ces évolutions ne doivent pas retarder la stabilisation, les tests et la livraison de la version Android initiale. Elles sont planifiées après fiabilité de l'éditeur, autosave, persistance, agenda et communication.
