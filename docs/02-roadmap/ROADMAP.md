@@ -113,7 +113,7 @@ L'audit UX validé est suivi dans [Objectifs produit — Audit UX validé](UX_PR
 
 Le détail et les références sont maintenus dans [Recommandations officielles UX et ingénierie](OFFICIAL_UX_ENGINEERING_RECOMMENDATIONS.md). L'ordre ci-dessous est une feuille de route, pas une affirmation d'implémentation.
 
-1. **Stabilisation des interactions de l'éditeur (P0)** : drag shadow de carte entière, zone d'insertion unique, validation stricte des cibles, auto-scroll contrôlé, annulation et alternative accessible « Déplacer vers… ».
+1. **Stabilisation des interactions de l'éditeur (P0)** : interaction moderne « lift → hover → place », carte entière flottante, placeholder/gap animé, validation stricte des cibles, auto-scroll contrôlé, retour animé en cas d'annulation et alternative accessible « Déplacer vers… ».
 2. **Fiabilité des données et feedback (P0)** : autosave confirmé, reprise après échec, conservation des brouillons, aperçu de propagation des templates et tests de non-régression.
 3. **Simplification de l'éditeur (P0)** : ajout Bloc / Champ / Liste, Agenda comme liste, propriétés contextuelles, aperçu fidèle et historique Annuler/Rétablir complet.
 4. **Adaptation responsive et accessibilité (P1)** : classes de largeur, liste/détail sur grands écrans si utile, navigation clavier, sémantique TalkBack, contraste et tailles tactiles.
