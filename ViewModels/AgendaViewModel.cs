@@ -30,6 +30,12 @@ public partial class AgendaViewModel(
     [ObservableProperty]
     private string monthTitle = string.Empty;
 
+    public async Task RefreshAsync(CancellationToken cancellationToken = default)
+    {
+        _loadedMonthStart = null;
+        await LoadAsync(cancellationToken);
+    }
+
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
         await _loadGate.WaitAsync(cancellationToken);
