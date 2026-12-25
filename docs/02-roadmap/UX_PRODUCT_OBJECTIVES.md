@@ -1,7 +1,7 @@
 # Objectifs produit — Audit UX validé
 
 **Statut :** cahier des charges validé par le propriétaire, implémentation en cours.  
-**Branche de référence :** `feature/ux-experience`.  
+**Branche de référence :** la branche de travail explicitement autorisée dans la session Git en cours ; ne pas inscrire un nom de branche permanent ici.  
 **Règle :** aucune recommandation de cet audit ne peut être considérée comme terminée sur la seule base d'un commit. Elle doit satisfaire ses critères d'acceptation et être vérifiée sur l'application.
 
 Ce document transforme l'audit UX validé le 19 décembre 2026 en objectifs persistants du projet. Il complète la roadmap technique ; il ne la remplace pas.
