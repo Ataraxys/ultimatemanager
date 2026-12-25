@@ -139,7 +139,7 @@
                                 <Grid.GestureRecognizers>
                                     <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" DragOver="OnInsertionZoneDragOver" DragLeave="OnInsertionZoneDragLeave" Drop="OnBlockDrop" />
                                 </Grid.GestureRecognizers>
-                                <Border x:Name="InsertionIndicator" HeightRequest="3" Margin="14,0"
+                                <Border x:Name="InsertionIndicator" AutomationId="InsertionIndicator" HeightRequest="3" Margin="14,0"
                                         VerticalOptions="Center" StrokeThickness="0" StrokeShape="RoundRectangle 2"
                                         BackgroundColor="Transparent" Opacity="0.35" ScaleY="0.7" />
                                 <Button Text="Coller avant" Clicked="OnPasteBeforeInsertionClicked"
