@@ -341,7 +341,7 @@ public sealed class ClientDynamicRecordViewModel(
         // synchronize each list once, load its links once, and reuse each linked
         // record across all dropdowns during this refresh.
         var resolvedLists = new Dictionary<Guid, ListDefinition?>();
-        var linksByListId = new Dictionary<Guid, IReadOnlyList<ListSourceLink>>();
+        var linksByListId = new Dictionary<Guid, IReadOnlyList<ListRecordSourceLink>>();
         var recordsById = new Dictionary<Guid, DynamicFormRecord?>();
         var synchronizedListIds = new HashSet<Guid>();
 
