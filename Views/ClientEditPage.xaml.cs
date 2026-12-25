@@ -1373,7 +1373,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         var parentBlockId = block.IsStandaloneGroup ? Guid.Empty : block.BlockDefinitionId;
-        ConfigureNativeDragPreview(sender, e, field);
+        ConfigureNativeDragPreview(sender, e, block.IsStandaloneGroup ? block : field);
         _draggedFieldParentBlockId = parentBlockId;
         if (block.IsStandaloneGroup)
         {
