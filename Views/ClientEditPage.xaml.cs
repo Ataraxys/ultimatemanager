@@ -2024,20 +2024,23 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
 #if ANDROID
         if (sender is not Element source) return;
-        Border? card = null;
-        for (var parent = source.Parent; parent is not null; parent = parent.Parent)
+        // Walk to the outermost visual element still bound to the dragged item.
+        // For fields this is the complete field row; for blocks it is the full block
+        // container, not the small grip or an inner control.
+        VisualElement? dragVisual = null;
+        for (Element? parent = source.Parent;
+             parent is not null && ReferenceEquals(parent.BindingContext, draggedItem);
+             parent = parent.Parent)
         {
-            if (parent is Border candidate &&
-                ReferenceEquals(candidate.BindingContext, draggedItem) &&
-                candidate.Padding != Thickness.Zero)
-            {
-                card = candidate;
-                break;
-            }
+            if (parent is VisualElement visual)
+                dragVisual = visual;
         }
 
-        if (card?.Handler?.PlatformView is Android.Views.View nativeCard)
+        if (dragVisual?.Handler?.PlatformView is Android.Views.View nativeCard &&
+            nativeCard.Width > 0 && nativeCard.Height > 0)
+        {
             e.PlatformArgs?.SetDragShadowBuilder(new Android.Views.View.DragShadowBuilder(nativeCard));
+        }
 #endif
     }
 
