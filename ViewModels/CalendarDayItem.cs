@@ -12,6 +12,15 @@ public sealed partial class CalendarDayItem : ObservableObject
     [ObservableProperty]
     private bool isSelected;
 
+    public string AccessibilityDescription =>
+        $"{Date.ToString("dddd d MMMM", System.Globalization.CultureInfo.CurrentCulture)}, " +
+        (string.IsNullOrWhiteSpace(MeetingCountText) ? "aucun rendez-vous" :
+            $"{MeetingCountText} rendez-vous") +
+        (IsSelected ? ", jour sélectionné" : string.Empty);
+
+    partial void OnIsSelectedChanged(bool value) =>
+        OnPropertyChanged(nameof(AccessibilityDescription));
+
     public bool IsCurrentMonth { get; init; }
     public bool IsToday { get; init; }
 }
