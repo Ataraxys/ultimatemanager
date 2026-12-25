@@ -274,7 +274,7 @@ public sealed class SqliteDynamicFormRecordRepository : IDynamicFormRecordReposi
             var fieldsByBlockId = fieldDefinitions
                 .Where(field => field.BlockDefinitionId != null)
                 .GroupBy(field => field.BlockDefinitionId!.Value)
-                .ToDictionary(group => group.Key, group => group.Select(field => field.Id).ToHashSet());
+                .ToDictionary(group => group.Key, group => group.Select(field => field.Id).ToArray());
 
             var resultBlocks = new List<DynamicFormRecordBlock>(blocks.Count);
             foreach (var block in blocks)
@@ -287,8 +287,10 @@ public sealed class SqliteDynamicFormRecordRepository : IDynamicFormRecordReposi
                     block.DisplayOrder,
                     fieldIds is null
                         ? []
-                        : values.Where(value => fieldIds.Contains(value.FieldDefinitionId))
-                            .Select(ToApplicationValue).ToArray()));
+                        : fieldIds
+                            .Where(valuesByFieldId.ContainsKey)
+                            .Select(fieldId => ToApplicationValue(valuesByFieldId[fieldId]))
+                            .ToArray()));
             }
 
             var resultStandaloneFields = fieldDefinitions
