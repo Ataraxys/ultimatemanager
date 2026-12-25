@@ -16,6 +16,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("DRAG_02_FIELD_SIBLING_RULES", TestDragFieldSiblingRules),
     ("DRAG_03_BLOCK_END_RULES", TestDragBlockEndRules),
     ("DRAG_04_END_RESETS_SESSION", TestDragEndResetsSession),
+    ("AGENDA_01_DAY_SELECTION_NOTIFIES_ACCESSIBILITY", TestAgendaDaySelectionNotifiesAccessibility),
     ("01_INIT_CONCURRENT", TestConcurrentInitializationAsync),
     ("02_CONCURRENT_WRITES", TestConcurrentWritesAsync),
     ("03_TRANSACTION_ROLLBACK", TestTransactionRollbackAsync),
@@ -179,6 +180,37 @@ foreach (var (name, test) in tests)
 
 Console.WriteLine($"RESULT failed={failed}");
 return failed == 0 ? 0 : 1;
+
+static Task TestAgendaDaySelectionNotifiesAccessibility()
+{
+    var day = new CalendarDayItem
+    {
+        Date = new DateTime(2026, 12, 25),
+        DayNumber = "25",
+        MeetingCountText = "2",
+        IsSelected = false,
+        IsCurrentMonth = true,
+        IsToday = true
+    };
+    var notifications = new List<string>();
+    day.PropertyChanged += (_, args) =>
+    {
+        if (args.PropertyName is not null)
+            notifications.Add(args.PropertyName);
+    };
+
+    var description = day.AccessibilityDescription;
+    if (!description.Contains("2 rendez-vous", StringComparison.Ordinal) ||
+        !description.Contains("vendredi 25 décembre", StringComparison.CurrentCultureIgnoreCase))
+        throw new InvalidOperationException("The agenda day accessibility description must include its date and meeting count.");
+
+    day.IsSelected = true;
+    if (!notifications.Contains(nameof(CalendarDayItem.AccessibilityDescription)) ||
+        !day.AccessibilityDescription.Contains("jour sélectionné", StringComparison.Ordinal))
+        throw new InvalidOperationException("Selecting an agenda day must notify screen readers about the updated selection.");
+
+    return Task.CompletedTask;
+}
 
 static Task TestDragBlockTargetRules()
 {
