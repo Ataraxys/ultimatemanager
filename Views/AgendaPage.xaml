@@ -49,7 +49,8 @@
                 <DataTemplate x:DataType="viewModels:CalendarDayItem">
                     <Border HeightRequest="40" Padding="2" StrokeThickness="1"
                             BackgroundColor="{DynamicResource Surface}"
-                            Stroke="{DynamicResource Border}">
+                            Stroke="{DynamicResource Border}"
+                            SemanticProperties.Description="{Binding AccessibilityDescription}">
                         <Border.GestureRecognizers>
                             <TapGestureRecognizer Tapped="OnCalendarDayTapped" />
                         </Border.GestureRecognizers>
