@@ -1373,7 +1373,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         var parentBlockId = block.IsStandaloneGroup ? Guid.Empty : block.BlockDefinitionId;
-        ConfigureNativeDragPreview(sender, e, item);
+        ConfigureNativeDragPreview(sender, e, field);
         _draggedFieldParentBlockId = parentBlockId;
         if (block.IsStandaloneGroup)
         {
@@ -1410,7 +1410,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         var field = item.Fields[0];
-        ConfigureNativeDragPreview(sender, e, field);
+        ConfigureNativeDragPreview(sender, e, item);
         BeginReorderDrag("block");
         ClearTrackedReorderTargets();
         foreach (var target in _viewModel.EditableDynamicBlocks)
@@ -2061,6 +2061,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         StopDragAutoScroll();
         ResetDropTargetVisual();
+        ResetInsertionZoneVisual();
         ResetTailDropZoneVisual();
         ClearTrackedReorderTargets();
         IsReorderDragActive = false;
