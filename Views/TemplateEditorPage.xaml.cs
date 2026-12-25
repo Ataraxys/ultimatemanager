@@ -16,7 +16,6 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         ["Date"] = FieldType.Date,
         ["Téléphone"] = FieldType.Phone,
         ["Adresse"] = FieldType.Address,
-        ["Coordonnées GPS"] = FieldType.GeoPoint,
         ["Email"] = FieldType.Email,
         ["URL"] = FieldType.Url,
         ["Case à cocher"] = FieldType.Checkbox,
