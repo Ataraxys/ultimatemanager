@@ -12,6 +12,10 @@ raw.SetProvider(new SQLite3Provider_e_sqlite3());
 
 var tests = new (string Name, Func<Task> Test)[]
 {
+    ("DRAG_01_BLOCK_TARGET_RULES", TestDragBlockTargetRules),
+    ("DRAG_02_FIELD_SIBLING_RULES", TestDragFieldSiblingRules),
+    ("DRAG_03_BLOCK_END_RULES", TestDragBlockEndRules),
+    ("DRAG_04_END_RESETS_SESSION", TestDragEndResetsSession),
     ("01_INIT_CONCURRENT", TestConcurrentInitializationAsync),
     ("02_CONCURRENT_WRITES", TestConcurrentWritesAsync),
     ("03_TRANSACTION_ROLLBACK", TestTransactionRollbackAsync),
@@ -175,6 +179,58 @@ foreach (var (name, test) in tests)
 
 Console.WriteLine($"RESULT failed={failed}");
 return failed == 0 ? 0 : 1;
+
+static Task TestDragBlockTargetRules()
+{
+    var source = Guid.NewGuid();
+    var target = Guid.NewGuid();
+    var coordinator = new UltimateManager.Views.DragCoordinator();
+    coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.Block, source);
+    Assert(!coordinator.CanTargetBlock(source, Guid.Empty, false), "Un bloc ne peut pas être sa propre cible.");
+    Assert(coordinator.CanTargetBlock(target, Guid.Empty, false), "Un autre bloc doit être une cible valide.");
+    Assert(coordinator.CanTargetBlock(Guid.Empty, Guid.NewGuid(), true), "Un champ autonome distinct doit être une cible de placement valide.");
+    Assert(!coordinator.CanTargetBlock(Guid.Empty, source, true), "Un champ autonome ne peut pas être sa propre cible.");
+    return Task.CompletedTask;
+}
+
+static Task TestDragFieldSiblingRules()
+{
+    var source = Guid.NewGuid();
+    var sibling = Guid.NewGuid();
+    var parent = Guid.NewGuid();
+    var otherParent = Guid.NewGuid();
+    var coordinator = new UltimateManager.Views.DragCoordinator();
+    coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.Field, source, parent);
+    Assert(!coordinator.CanTargetField(source, parent), "Un champ ne peut pas se cibler lui-même.");
+    Assert(coordinator.CanTargetField(sibling, parent), "Un champ frère doit être une cible valide.");
+    Assert(!coordinator.CanTargetField(Guid.NewGuid(), otherParent), "Un champ d'un autre bloc doit être refusé.");
+    Assert(!coordinator.CanTargetField(Guid.NewGuid(), Guid.Empty), "Un champ autonome ne peut pas entrer dans un bloc.");
+    return Task.CompletedTask;
+}
+
+static Task TestDragBlockEndRules()
+{
+    var parent = Guid.NewGuid();
+    var coordinator = new UltimateManager.Views.DragCoordinator();
+    coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.Field, Guid.NewGuid(), parent);
+    Assert(coordinator.CanTargetBlockEnd(parent), "La fin du bloc parent doit être valide.");
+    Assert(!coordinator.CanTargetBlockEnd(Guid.NewGuid()), "La fin d'un autre bloc doit être refusée.");
+    coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.Field, Guid.NewGuid(), Guid.Empty);
+    Assert(!coordinator.CanTargetBlockEnd(parent), "Un champ autonome ne peut pas être déposé dans une fin de bloc.");
+    return Task.CompletedTask;
+}
+
+static Task TestDragEndResetsSession()
+{
+    var coordinator = new UltimateManager.Views.DragCoordinator();
+    coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.Block, Guid.NewGuid());
+    coordinator.End();
+    Assert(!coordinator.IsActive && coordinator.Kind == UltimateManager.Views.DragCoordinator.DragKind.None,
+        "La fin du drag doit réinitialiser complètement la session.");
+    Assert(!coordinator.CanTargetBlock(Guid.NewGuid(), Guid.NewGuid(), true),
+        "Aucune destination ne doit être acceptée après la fin du drag.");
+    return Task.CompletedTask;
+}
 
 static Task TestRecordFieldBlockOwnershipIsTemplateScopedAsync() =>
     WithDynamicServiceAndDatabaseAsync(async (service, database) =>
