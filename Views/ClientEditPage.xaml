@@ -516,7 +516,7 @@
             <Border VerticalOptions="End" Margin="10,0,10,10" Padding="18" MaximumHeightRequest="640" BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Gray200}" StrokeShape="RoundRectangle 24">
                 <ScrollView><VerticalStackLayout Spacing="12">
                     <Grid ColumnDefinitions="*,Auto"><Label Text="Quel type d’élément ajouter ?" FontSize="19" FontFamily="OpenSansSemibold" VerticalOptions="Center" /><Button Grid.Column="1" Text=" " ImageSource="x.svg" Clicked="OnCloseAddSheetClicked" Padding="8,4" BackgroundColor="Transparent" TextColor="{DynamicResource Gray500}" /></Grid>
-                    <Button Text="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}, ConverterParameter=Champ}" ImageSource="file_text.svg"
+                    <Button Text="Champ" ImageSource="file_text.svg"
                             Clicked="OnAddStandaloneFieldFromSheetClicked"
                             HorizontalOptions="Fill"
                             Padding="14,12" />
