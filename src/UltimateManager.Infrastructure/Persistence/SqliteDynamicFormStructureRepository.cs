@@ -567,6 +567,40 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
         }, cancellationToken);
     }
 
+    public async Task MoveFieldToIndexAsync(Guid blockId, Guid fieldId, int targetIndex, CancellationToken cancellationToken = default)
+    {
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+        await _database.ExecuteTransactionAsync(transaction =>
+        {
+            var block = GetEditableBlock(transaction, blockId, workspaceId);
+            var fields = transaction.Table<FieldDefinitionRow>()
+                .Where(item => item.BlockDefinitionId == blockId)
+                .OrderBy(item => item.DisplayOrder)
+                .ToList();
+            var sourceIndex = fields.FindIndex(item => item.Id == fieldId);
+            if (sourceIndex < 0 || fields.Count <= 1)
+                return;
+
+            var destinationIndex = Math.Clamp(targetIndex, 0, fields.Count - 1);
+            if (sourceIndex == destinationIndex)
+                return;
+
+            var moving = fields[sourceIndex];
+            fields.RemoveAt(sourceIndex);
+            fields.Insert(destinationIndex, moving);
+            for (var index = 0; index < fields.Count; index++)
+            {
+                if (fields[index].DisplayOrder == index)
+                    continue;
+                fields[index].DisplayOrder = index;
+                transaction.Update(fields[index]);
+            }
+
+            TouchTemplate(transaction, block.TemplateId, workspaceId);
+        }, cancellationToken);
+    }
+
     public async Task MoveFieldToBlockAsync(
         Guid sourceBlockId,
         Guid targetBlockId,
