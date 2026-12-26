@@ -246,7 +246,7 @@
                                         <Border.GestureRecognizers>
                                             <DragGestureRecognizer BindingContext="{Binding .}" DragStarting="OnBlockDragStarting" DropCompleted="OnReorderDropCompleted" />
                                         </Border.GestureRecognizers>
-                                        <Label Text="⠿" FontSize="22" TextColor="{DynamicResource Primary}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                        <Image Source="grip_vertical.svg" WidthRequest="18" HeightRequest="22" HorizontalOptions="Center" VerticalOptions="Center" />
                                     </Border>
                                     <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnBlockOptionsClicked" Padding="8,2" FontSize="20" BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                 </Grid>
@@ -283,7 +283,7 @@
                                                           <Border.GestureRecognizers>
                                                               <DragGestureRecognizer BindingContext="{Binding .}" DragStarting="OnFieldDragStarting" DropCompleted="OnReorderDropCompleted" />
                                                           </Border.GestureRecognizers>
-                                                          <Label Text="⠿" FontSize="20" TextColor="{DynamicResource Primary}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                                          <Image Source="grip_vertical.svg" WidthRequest="18" HeightRequest="22" HorizontalOptions="Center" VerticalOptions="Center" />
                                                       </Border>
                                                      
                                                      <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnFieldOptionsClicked" Padding="8,2" FontSize="20" BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
@@ -550,7 +550,7 @@
                     Stroke="{DynamicResource Gray200}" StrokeShape="RoundRectangle 24">
                 <VerticalStackLayout Spacing="12">
                     <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="Choisir un champ individuel" FontSize="18" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                        <Label Text="Ajouter un champ" FontSize="18" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
                         <Button Grid.Column="1" Text=" " ImageSource="x.svg" Clicked="OnCloseObjectPickerSheetsClicked"
                                 Padding="8,4" BackgroundColor="Transparent" />
                     </Grid>
