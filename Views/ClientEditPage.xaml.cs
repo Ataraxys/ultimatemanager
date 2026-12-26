@@ -1794,20 +1794,20 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         _activeDropTarget = target;
         _activeDropInsertAfter = insertAfter;
         if (_activeDropTargetOriginalMargin is null)
-        {
             _activeDropTargetOriginalMargin = target.Margin;
-            target.Margin = new Thickness(
-                target.Margin.Left,
-                target.Margin.Top + 10,
-                target.Margin.Right,
-                target.Margin.Bottom + 10);
-        }
 
-        // BindableLayout owns the children collection of its host layout.
-        // Never inject temporary children into that collection: doing so can
-        // invalidate the generated item tree and break Android drop hit-testing.
-        target.Opacity = 0.92;
-        target.TranslationY = insertAfter ? 5 : -5;
+        // Open a real animated gap on the selected side. MAUI's layout engine
+        // reflows the neighbouring cards, making the destination obvious
+        // without inserting temporary children into BindableLayout.
+        var originalMargin = _activeDropTargetOriginalMargin.Value;
+        const double insertionGap = 30;
+        target.Margin = new Thickness(
+            originalMargin.Left,
+            originalMargin.Top + (insertAfter ? 0 : insertionGap),
+            originalMargin.Right,
+            originalMargin.Bottom + (insertAfter ? insertionGap : 0));
+        target.Opacity = 1;
+        target.TranslationY = insertAfter ? 2 : -2;
         if (target is Border border)
         {
             border.StrokeThickness = 2;
@@ -1855,23 +1855,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (GetDropTargetElement(sender) is not VisualElement target || target.Height <= 0)
             return false;
 
-        // Dedicated insertion slots always mean "before this item".
-        if (target is VisualElement { AutomationId: "InsertionBefore" })
+        // Spatial reordering: the upper half means "before", the lower half
+        // means "after". The whole card is a forgiving hit target; users do not
+        // need to aim at a thin insertion strip.
+        if (target.AutomationId == "InsertionBefore")
             return true;
 
         var position = e.GetPosition(target);
         if (!position.HasValue)
             return false;
 
-        var edge = Math.Min(28d, target.Height * 0.22d);
-        if (position.Value.Y <= edge)
-            return true;
-        if (position.Value.Y >= target.Height - edge)
-        {
-            insertAfter = true;
-            return true;
-        }
-        return false;
+        insertAfter = position.Value.Y >= target.Height / 2d;
+        return true;
     }
 
     private bool ResolveDropInsertAfter(object? sender, DragEventArgs e)
@@ -2040,18 +2035,31 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void ConfigureNativeDragPreview(object? sender, DragStartingEventArgs e, object draggedItem)
     {
-        if (sender is not Element source) return;
-
-        // Resolve the complete bound card, not the grip or an inner control.
+        // The recognizer lives on the small grip, but the native drag shadow
+        // must be rendered from the largest ancestor representing the complete
+        // bound card/field row.
+        var source = sender as Element;
+        var current = source?.Parent ?? (sender as GestureRecognizer)?.Parent;
         VisualElement? dragVisual = null;
-        for (Element? parent = source.Parent;
-             parent is not null && ReferenceEquals(parent.BindingContext, draggedItem);
-             parent = parent.Parent)
+        double largestArea = 0;
+
+        for (var parent = current; parent is not null; parent = parent.Parent)
         {
-            if (parent is VisualElement visual)
+            if (parent is not VisualElement visual ||
+                !ReferenceEquals(visual.BindingContext, draggedItem))
+                continue;
+
+            var area = Math.Max(0, visual.Width) * Math.Max(0, visual.Height);
+            if (area >= largestArea)
+            {
+                largestArea = area;
                 dragVisual = visual;
+            }
         }
 
+        // If a gesture recognizer's Parent chain is incomplete on a platform,
+        // fall back to the attached visual rather than showing no preview.
+        dragVisual ??= current as VisualElement;
         _draggedSourceVisual = dragVisual;
         if (dragVisual is not null)
         {
