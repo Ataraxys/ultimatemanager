@@ -1230,7 +1230,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         ConfigureNativeDragPreview(sender, e, block);
         BeginReorderDrag("block", block.BlockDefinitionId);
         ClearTrackedReorderTargets();
-        foreach (var item in _viewModel.EditableDynamicBlocks)
+        foreach (var item in _viewModel.EditableBlocksOnSelectedPage)
             if (!ReferenceEquals(item, block))
                 SetBlockReorderTarget(item, true);
         e.Data.Text = $"UltimateManager|block|{block.BlockDefinitionId}";
@@ -1354,7 +1354,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             // Standalone fields participate in page-level ordering, exactly like blocks.
             BeginReorderDrag("block", field.Id);
             ClearTrackedReorderTargets();
-            foreach (var item in _viewModel.EditableDynamicBlocks)
+            foreach (var item in _viewModel.EditableBlocksOnSelectedPage)
                 if (!ReferenceEquals(item, block))
                     SetBlockReorderTarget(item, true);
             e.Data.Text = $"UltimateManager|field|{field.Id}|{Guid.Empty}";
@@ -1387,7 +1387,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         ConfigureNativeDragPreview(sender, e, item);
         BeginReorderDrag("block", field.Id);
         ClearTrackedReorderTargets();
-        foreach (var target in _viewModel.EditableDynamicBlocks)
+        foreach (var target in _viewModel.EditableBlocksOnSelectedPage)
             if (!ReferenceEquals(target, item))
                 SetBlockReorderTarget(target, true);
         _draggedFieldParentBlockId = Guid.Empty;
