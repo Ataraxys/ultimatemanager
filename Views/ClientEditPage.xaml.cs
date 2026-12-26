@@ -1723,7 +1723,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         {
             indicator.BackgroundColor = Color.FromArgb("#2563EB");
             indicator.Opacity = 1;
-            _ = indicator.ScaleYTo(1.35, 110, Easing.CubicOut);
+            _ = indicator.ScaleYToAsync(1.35, 110, Easing.CubicOut);
         }
     }
 
