@@ -241,11 +241,9 @@
                                                                         StrokeThickness="0" StrokeShape="RoundRectangle 10"
                                                                         BackgroundColor="{DynamicResource Secondary}"
                                                                         HorizontalOptions="Center">
-                                                                    <Label Text="{Binding Icon}" FontSize="17"
-                                                                           FontAttributes="Bold"
-                                                                           TextColor="{DynamicResource Primary}"
-                                                                           HorizontalTextAlignment="Center"
-                                                                           VerticalTextAlignment="Center" />
+                                                                    <Image Source="{Binding Icon}" WidthRequest="20" HeightRequest="20"
+                                                                           HorizontalOptions="Center" VerticalOptions="Center"
+                                                                           Aspect="AspectFit" />
                                                                 </Border>
                                                                 <Label Text="{Binding Label}" FontSize="11"
                                                                        TextColor="{DynamicResource Gray900}"
