@@ -1590,7 +1590,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 indicator.BackgroundColor = Color.FromArgb("#2563EB");
                 indicator.Opacity = 1;
                 indicator.ScaleY = 1;
-                _ = indicator.ScaleYTo(1.35, 110, Easing.CubicOut);
+                indicator.ScaleY = 1.2;
             }
         }
     }
@@ -1791,15 +1791,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             originalMargin.Right,
             originalMargin.Bottom + (insertAfter ? insertionGap : 0));
         target.AbortAnimation("ReorderGap");
-        var startMargin = target.Margin;
-        var marginAnimation = new Animation(value =>
-            target.Margin = new Thickness(
-                startMargin.Left,
-                startMargin.Top + (targetMargin.Top - startMargin.Top) * value,
-                startMargin.Right,
-                startMargin.Bottom + (targetMargin.Bottom - startMargin.Bottom) * value),
-            0, 1);
-        marginAnimation.Commit(target, "ReorderGap", rate: 16, length: 160, easing: Easing.CubicOut);
+        // One layout pass avoids repeated full-stack measure/layout while Android
+        // dispatches high-frequency drag events over a deeply nested BindableLayout.
+        target.Margin = targetMargin;
         target.Opacity = 1;
         target.TranslationY = insertAfter ? 2 : -2;
         if (target is Border border)
