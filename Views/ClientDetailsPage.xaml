@@ -74,7 +74,6 @@
             </ScrollView>
 
             <VerticalStackLayout Spacing="14" IsVisible="{Binding HasDynamicBlocks}">
-                <Label Text="Informations" Style="{StaticResource SectionTitle}" />
                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding EditableDynamicBlocks}" Spacing="12">
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="viewModels:DynamicRecordBlockItem">
