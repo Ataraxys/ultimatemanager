@@ -130,14 +130,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 targetBlock.BlockDefinitionId != _draggedFieldParentBlockId)
                 return;
 
-            // A multi-position drag is one user action and must be undone atomically.
-            using var structureChange = _viewModel.BeginStructureChange();
-            var currentIndex = targetBlock.Fields.IndexOf(source);
-            while (currentIndex >= 0 && currentIndex < targetBlock.Fields.Count - 1)
-            {
-                await _viewModel.MoveFieldAsync(targetBlock, source, 1);
-                currentIndex = targetBlock.Fields.IndexOf(source);
-            }
+            // A drag to the block tail is persisted as one atomic reorder.
+            await _viewModel.MoveFieldToIndexAsync(
+                targetBlock, source, targetBlock.Fields.Count - 1);
         }
         catch (Exception exception)
         {
@@ -1468,28 +1463,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             if (sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId)
                 return;
 
-            var fields = sourceBlock.Fields.ToList();
-            var from = fields.IndexOf(source);
-            var targetIndexInCurrent = fields.IndexOf(target);
-            if (from < 0 || targetIndexInCurrent < 0)
+            var sourceIndex = sourceBlock.Fields.IndexOf(source);
+            var targetIndexInCurrent = sourceBlock.Fields.IndexOf(target);
+            if (sourceIndex < 0 || targetIndexInCurrent < 0)
                 return;
 
             var desiredIndex = targetIndexInCurrent + (insertAfter ? 1 : 0);
-            if (from < desiredIndex)
+            if (sourceIndex < desiredIndex)
                 desiredIndex--;
 
-            desiredIndex = Math.Clamp(desiredIndex, 0, fields.Count - 1);
-            // Several adjacent moves implement one drag gesture: keep a single Undo entry.
-            using var structureChange = _viewModel.BeginStructureChange();
-            while (from != desiredIndex)
-            {
-                var direction = from < desiredIndex ? 1 : -1;
-                await _viewModel.MoveFieldAsync(sourceBlock, source, direction);
-                fields = _viewModel.FindBlock(source)?.Fields.ToList() ?? [];
-                from = fields.IndexOf(source);
-                if (from < 0)
-                    return;
-            }
+            desiredIndex = Math.Clamp(desiredIndex, 0, sourceBlock.Fields.Count - 1);
+            // One drag gesture is one SQLite transaction and one backup operation.
+            await _viewModel.MoveFieldToIndexAsync(sourceBlock, source, desiredIndex);
         }
         catch (Exception exception)
         {
