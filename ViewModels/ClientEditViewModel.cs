@@ -179,6 +179,29 @@ public partial class ClientEditViewModel(
         new("Commentaire", FieldType.Comment), new("Document", FieldType.Document)
     ];
 
+    public IReadOnlyList<DynamicRecordBlockItem> EditableBlocksOnSelectedPage
+    {
+        get
+        {
+            var page = Pages.FirstOrDefault(item => item.Id == SelectedPageId);
+            if (page is null)
+                return [];
+
+            var blockIds = page.Items
+                .Where(item => string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase))
+                .Select(item => item.BlockId)
+                .ToHashSet();
+            var standaloneFieldIds = page.Items
+                .Where(item => string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase))
+                .Select(item => item.FieldId)
+                .ToHashSet();
+
+            return EditableDynamicBlocks.Where(block =>
+                block.IsStandaloneGroup
+                    ? block.Fields.Any(field => standaloneFieldIds.Contains(field.Id))
+                    : blockIds.Contains(block.BlockDefinitionId)).ToArray();
+        }
+    }
     public IReadOnlyList<DynamicFormTemplatePage> Pages => _dynamicRecordViewModel.Pages;
 
     public bool CanUndoStructure => _dynamicRecordViewModel.CanUndoStructure;
