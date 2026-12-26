@@ -823,9 +823,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         {
             if (_insertTargetBlock is { IsStandaloneGroup: false } targetBlock)
             {
-                if (!targetBlock.IsUnlocked)
-                    return;
-
+                // Structure editing is independent from the block content lock.
+                // A locked block must still accept structural changes here.
                 await _viewModel.AddFieldAsync(targetBlock, paletteItem.Type, label.Trim());
             }
             else
