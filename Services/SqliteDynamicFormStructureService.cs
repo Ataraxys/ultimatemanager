@@ -126,6 +126,12 @@ internal sealed class SqliteDynamicFormStructureService
         await _structureRepository.MoveFieldAsync(blockId, fieldId, offset, cancellationToken);
     }
 
+    internal async Task MoveFieldToIndexAsync(Guid blockId, Guid fieldId, int targetIndex, CancellationToken cancellationToken = default)
+    {
+        await _ensureInitialized(cancellationToken);
+        await _structureRepository.MoveFieldToIndexAsync(blockId, fieldId, targetIndex, cancellationToken);
+    }
+
     internal async Task MoveFieldToBlockAsync(Guid sourceBlockId, Guid targetBlockId, Guid fieldId, int targetIndex, CancellationToken cancellationToken = default)
     {
         await _ensureInitialized(cancellationToken);
