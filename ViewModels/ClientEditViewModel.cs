@@ -198,7 +198,7 @@ public partial class ClientEditViewModel(
 
             return EditableDynamicBlocks.Where(block =>
                 block.IsStandaloneGroup
-                    ? block.Fields.Any(field => standaloneFieldIds.Contains(field.Id))
+                    ? block.Fields.Any(candidateField => standaloneFieldIds.Contains(candidateField.Id))
                     : blockIds.Contains(block.BlockDefinitionId)).ToArray();
         }
     }
