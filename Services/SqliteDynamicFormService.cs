@@ -98,6 +98,9 @@ public sealed class SqliteDynamicFormService : IDynamicFormStructureEditingServi
     public Task MoveFieldAsync(Guid blockId, Guid fieldId, int offset, CancellationToken cancellationToken = default) =>
         _structureService.MoveFieldAsync(blockId, fieldId, offset, cancellationToken);
 
+    public Task MoveFieldToIndexAsync(Guid blockId, Guid fieldId, int targetIndex, CancellationToken cancellationToken = default) =>
+        _structureService.MoveFieldToIndexAsync(blockId, fieldId, targetIndex, cancellationToken);
+
     public Task MoveFieldToBlockAsync(Guid sourceBlockId, Guid targetBlockId, Guid fieldId, int targetIndex, CancellationToken cancellationToken = default) =>
         _structureService.MoveFieldToBlockAsync(sourceBlockId, targetBlockId, fieldId, targetIndex, cancellationToken);
 
