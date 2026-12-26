@@ -1796,16 +1796,26 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (_activeDropTargetOriginalMargin is null)
             _activeDropTargetOriginalMargin = target.Margin;
 
-        // Open a real animated gap on the selected side. MAUI's layout engine
-        // reflows the neighbouring cards, making the destination obvious
-        // without inserting temporary children into BindableLayout.
+        // Open a full insertion gap on the chosen side. Animating the margin
+        // lets MAUI reflow every neighbouring item rather than moving only
+        // the dragged card or displaying a static line.
         var originalMargin = _activeDropTargetOriginalMargin.Value;
-        const double insertionGap = 30;
-        target.Margin = new Thickness(
+        const double insertionGap = 38;
+        var targetMargin = new Thickness(
             originalMargin.Left,
             originalMargin.Top + (insertAfter ? 0 : insertionGap),
             originalMargin.Right,
             originalMargin.Bottom + (insertAfter ? insertionGap : 0));
+        target.AbortAnimation("ReorderGap");
+        var startMargin = target.Margin;
+        var marginAnimation = new Animation(value =>
+            target.Margin = new Thickness(
+                startMargin.Left,
+                startMargin.Top + (targetMargin.Top - startMargin.Top) * value,
+                startMargin.Right,
+                startMargin.Bottom + (targetMargin.Bottom - startMargin.Bottom) * value),
+            0, 1);
+        marginAnimation.Commit(target, "ReorderGap", rate: 16, length: 160, easing: Easing.CubicOut);
         target.Opacity = 1;
         target.TranslationY = insertAfter ? 2 : -2;
         if (target is Border border)
@@ -1834,6 +1844,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         if (_activeDropTarget is not null)
         {
+            _activeDropTarget.AbortAnimation("ReorderGap");
             if (_activeDropTargetOriginalMargin is Thickness originalMargin)
                 _activeDropTarget.Margin = originalMargin;
             _activeDropTarget.TranslationY = 0;
