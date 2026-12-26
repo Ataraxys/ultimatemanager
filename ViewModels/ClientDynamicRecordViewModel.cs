@@ -1251,6 +1251,37 @@ public sealed class ClientDynamicRecordViewModel(
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
+    public async Task MoveFieldToIndexAsync(
+        DynamicRecordBlockItem block,
+        DynamicRecordFieldItem field,
+        int targetIndex,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+        ArgumentNullException.ThrowIfNull(field);
+        if (block.IsStandaloneGroup || !block.Fields.Contains(field))
+            return;
+
+        var destinationIndex = Math.Clamp(targetIndex, 0, block.Fields.Count - 1);
+        var sourceIndex = block.Fields.IndexOf(field);
+        if (sourceIndex < 0 || sourceIndex == destinationIndex)
+            return;
+
+        if (_isDraft)
+            PushStructureUndo();
+        else
+            await _formService.MoveFieldToIndexAsync(
+                block.BlockDefinitionId, field.Id, destinationIndex, cancellationToken);
+
+        block.Fields.RemoveAt(sourceIndex);
+        block.Fields.Insert(destinationIndex, field);
+        for (var index = 0; index < block.Fields.Count; index++)
+            block.Fields[index].Definition.DisplayOrder = index;
+
+        if (!_isDraft)
+            await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
+
     public async Task MoveFieldToBlockAsync(
         DynamicRecordBlockItem sourceBlock,
         DynamicRecordBlockItem targetBlock,
