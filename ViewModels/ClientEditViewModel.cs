@@ -1034,6 +1034,13 @@ public partial class ClientEditViewModel(
         await SavePageLayoutAsync(updatedPages, targetPageId, cancellationToken);
     }
 
+    public Task MoveFieldToIndexAsync(
+        DynamicRecordBlockItem block,
+        DynamicRecordFieldItem field,
+        int targetIndex,
+        CancellationToken cancellationToken = default) =>
+        _dynamicRecordViewModel.MoveFieldToIndexAsync(block, field, targetIndex, cancellationToken);
+
     public async Task MoveStandaloneFieldAsync(
         DynamicRecordFieldItem field,
         int offset,
