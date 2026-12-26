@@ -151,6 +151,9 @@ public sealed class SqliteClientDynamicFormService :
     public Task MoveFieldAsync(Guid blockId, Guid fieldId, int offset, CancellationToken cancellationToken = default) =>
         _generic.MoveFieldAsync(blockId, fieldId, offset, cancellationToken);
 
+    public Task MoveFieldToIndexAsync(Guid blockId, Guid fieldId, int targetIndex, CancellationToken cancellationToken = default) =>
+        _generic.MoveFieldToIndexAsync(blockId, fieldId, targetIndex, cancellationToken);
+
     public Task MoveFieldToBlockAsync(Guid sourceBlockId, Guid targetBlockId, Guid fieldId, int targetIndex, CancellationToken cancellationToken = default) =>
         _generic.MoveFieldToBlockAsync(sourceBlockId, targetBlockId, fieldId, targetIndex, cancellationToken);
 
