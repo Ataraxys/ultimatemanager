@@ -82,7 +82,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         ResetDropTargetVisual();
         ResetInsertionZoneVisual();
         ResetTailDropZoneVisual();
-        var dragText = await e.Data.GetTextAsync();
+        var dragText = await GetDragTextSafelyAsync(e);
         if (!_viewModel.IsStructureEditing)
         {
             EndReorderDrag();
@@ -103,7 +103,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 e.Handled = true;
                 var paletteItem = _viewModel.FieldPaletteItems.First(item => item.Type == paletteType);
                 var label = await DisplayPromptAsync("Nouveau champ dans le bloc", "Nom du champ", "Ajouter", "Annuler", paletteItem.Label);
-                if (!string.IsNullOrWhiteSpace(label))
+                if (label is not null)
                     await _viewModel.AddFieldAsync(targetBlock, paletteType, label.Trim());
 
                 return;
@@ -811,7 +811,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             "Ajouter",
             "Annuler",
             initialValue: paletteItem.Label);
-        if (string.IsNullOrWhiteSpace(label))
+        if (label is null)
             return;
 
         try
@@ -1134,7 +1134,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             "Ce nom sera affiché sur la fiche",
             "Ajouter",
             "Annuler");
-        if (string.IsNullOrWhiteSpace(label))
+        if (label is null)
             return;
 
         await _viewModel.AddStandaloneFieldAsync(fieldType, label.Trim());
@@ -1261,7 +1261,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 e.Handled = true;
                 var paletteItem = _viewModel.FieldPaletteItems.First(item => item.Type == paletteType);
                 var label = await DisplayPromptAsync("Nouveau champ dans le bloc", "Nom du champ", "Ajouter", "Annuler", paletteItem.Label);
-                if (!string.IsNullOrWhiteSpace(label) && !target.IsStandaloneGroup)
+                if (label is not null && !target.IsStandaloneGroup)
                     await _viewModel.AddFieldAsync(target, paletteType, label.Trim());
                 return;
             }
@@ -1483,6 +1483,21 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         finally
         {
             EndReorderDrag();
+        }
+    }
+
+    private static async Task<string> GetDragTextSafelyAsync(DropEventArgs e)
+    {
+        try
+        {
+            return await e.Data.GetTextAsync() ?? string.Empty;
+        }
+        catch (Exception)
+        {
+            // Android may invalidate the native drag payload when a gesture is
+            // cancelled or the target view is recycled. Treat it as a cancelled
+            // drop instead of allowing an async-void event to crash the app.
+            return string.Empty;
         }
     }
 
