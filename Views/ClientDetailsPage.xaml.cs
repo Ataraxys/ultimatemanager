@@ -117,6 +117,12 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
                     await _viewModel.CancelEditingAsync();
                 }
             }
+            else if (_viewModel.IsEditing)
+            {
+                // Leaving an untouched edit session should still close it and
+                // restore every block to its locked/read-only state.
+                await _viewModel.CancelEditingAsync();
+            }
         }
         catch (Exception exception)
         {
