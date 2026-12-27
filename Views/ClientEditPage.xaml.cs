@@ -1233,7 +1233,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         block.IsDragSource = true;
-        ConfigureNativeDragPreview(sender, e, block);
         BeginReorderDrag("block", block.BlockDefinitionId);
         ClearTrackedReorderTargets();
         foreach (var item in _viewModel.EditableBlocksOnSelectedPage)
@@ -1356,7 +1355,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         field.IsDragSource = true;
         if (block.IsStandaloneGroup)
             block.IsDragSource = true;
-        ConfigureNativeDragPreview(sender, e, block.IsStandaloneGroup ? block : field);
         _draggedFieldParentBlockId = parentBlockId;
         if (block.IsStandaloneGroup)
         {
@@ -1395,7 +1393,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         var field = item.Fields[0];
         item.IsDragSource = true;
         field.IsDragSource = true;
-        ConfigureNativeDragPreview(sender, e, item);
         BeginReorderDrag("block", field.Id);
         ClearTrackedReorderTargets();
         foreach (var target in _viewModel.EditableBlocksOnSelectedPage)
@@ -2101,64 +2098,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         _trackedFieldEndBlocks.Clear();
     }
 
-    private void ConfigureNativeDragPreview(object? sender, DragStartingEventArgs e, object draggedItem)
-    {
-        // The recognizer lives on the small grip, but the native drag shadow
-        // must be rendered from the largest ancestor representing the complete
-        // bound card/field row.
-        var source = sender as Element;
-        var current = source?.Parent ?? (sender as GestureRecognizer)?.Parent;
-        VisualElement? dragVisual = null;
-        double largestArea = 0;
-
-        for (var parent = current; parent is not null; parent = parent.Parent)
-        {
-            if (parent is not VisualElement visual ||
-                !ReferenceEquals(visual.BindingContext, draggedItem))
-                continue;
-
-            var area = Math.Max(0, visual.Width) * Math.Max(0, visual.Height);
-            if (area >= largestArea)
-            {
-                largestArea = area;
-                dragVisual = visual;
-            }
-        }
-
-        // If a gesture recognizer's Parent chain is incomplete on a platform,
-        // fall back to the attached visual rather than showing no preview.
-        dragVisual ??= current as VisualElement;
-        _draggedSourceVisual = dragVisual;
-        try
-        {
-            // The XAML drag-source state now provides the outline. Avoid
-            // changing opacity/scale on this full nested card during drag start.
-
-#if ANDROID
-            if (dragVisual?.Handler?.PlatformView is Android.Views.View nativeCard &&
-                nativeCard.Width > 0 && nativeCard.Height > 0)
-            {
-                // A custom Android shadow is an enhancement, never a prerequisite
-                // for dragging. Fall back to the platform shadow if the native
-                // view is detached/recycled while the gesture is starting.
-                try
-                {
-                    e.PlatformArgs?.SetDragShadowBuilder(new Android.Views.View.DragShadowBuilder(nativeCard));
-                }
-                catch (Java.Lang.Exception)
-                {
-                    // Keep the native default drag shadow.
-                }
-            }
-#endif
-        }
-        catch (Exception)
-        {
-            // Do not cancel a valid drag because preview decoration failed.
-            _draggedSourceVisual = null;
-        }
-    }
-
+    // Keep Android's native drag-shadow implementation. Rendering an entire nested
+    // MAUI card through a custom View.DragShadowBuilder on the UI thread can stall
+    // the Android drag-start handshake and trigger an Application Not Responding dialog.
+    // The native default shadow is intentionally preferred until a lightweight,
+    // independently rendered preview can be supplied.
+    
     private void BeginReorderDrag(string? dragKind = null, Guid sourceId = default, Guid parentBlockId = default)
     {
         if (dragKind is not null)
