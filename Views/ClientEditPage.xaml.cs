@@ -1552,7 +1552,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         e.AcceptedOperation = DataPackageOperation.Copy;
     }
 
-    private void OnReorderSurfaceDragLeave(object? sender, DragEventArgs e) =>
+    private void OnReorderSurfaceDragLeave(object? sender, DragEventArgs e) { }
 
     private void OnReorderSurfaceDrop(object? sender, DropEventArgs e)
     {
