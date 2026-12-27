@@ -243,6 +243,7 @@ public partial class ClientDetailsViewModel(
         foreach (var block in EditableDynamicBlocks)
             block.IsUnlocked = true;
         IsEditing = true;
+        HasPendingChanges = false;
         ObserveDynamicFields();
         AutoSaveStatus = HasPendingChanges ? "Modifications non enregistrées" : string.Empty;
         OnPropertyChanged(nameof(AutoSaveStatus));
