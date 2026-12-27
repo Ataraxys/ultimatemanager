@@ -2060,7 +2060,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void SetBlockReorderTarget(DynamicRecordBlockItem block, bool value)
     {
-        if (block.IsReorderTarget == value) return;
+        if (block.IsDropTargetEnabled == value) return;
         block.IsDropTargetEnabled = value;
         block.IsReorderTarget = false;
         if (value) _trackedReorderBlocks.Add(block);
@@ -2069,7 +2069,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void SetFieldReorderTarget(DynamicRecordFieldItem field, bool value)
     {
-        if (field.IsReorderTarget == value) return;
+        if (field.IsDropTargetEnabled == value) return;
         field.IsDropTargetEnabled = value;
         field.IsReorderTarget = false;
         if (value) _trackedReorderFields.Add(field);
