@@ -81,3 +81,38 @@ Scénarios minimum : 5 blocs / 20 champs, 15 blocs / 75 champs, 30 blocs / 150 c
 - Cibles de dépôt distinguées de la cible visuellement active.
 - Mise en évidence du champ source ajoutée ; elle reste à vérifier visuellement sur Android.
 - Build Android Release et harness de régression du commit `5ef48b4` réussis. Les modifications ultérieures de feedback de champ nécessitent une nouvelle CI.
+
+## 8. Découverte supplémentaire : réorganisation native intégrée à CollectionView
+
+La revue des API .NET MAUI 10 a révélé une capacité importante qui n'avait pas été prise en compte dans la première comparaison : `CollectionView` hérite de `ReorderableItemsView` et expose `CanReorderItems`, `CanMixGroups` et `ReorderCompleted`.
+
+Références :
+- API CollectionView et hiérarchie d'héritage : https://learn.microsoft.com/dotnet/api/microsoft.maui.controls.collectionview?view=net-maui-10.0
+- API ReorderableItemsView : https://learn.microsoft.com/dotnet/api/microsoft.maui.controls.reorderableitemsview?view=net-maui-10.0
+- Implémentation Android MAUI (source) : https://github.com/dotnet/maui/blob/main/src/Controls/src/Core/Handlers/Items/Android/MauiRecyclerView.cs
+- Callback Android natif MAUI : https://github.com/dotnet/maui/blob/main/src/Controls/src/Core/Handlers/Items/Android/SimpleItemTouchHelperCallback.cs
+- Adaptateur qui déplace les éléments de la source : https://github.com/dotnet/maui/blob/main/src/Controls/src/Core/Handlers/Items/Android/Adapters/ReorderableItemsViewAdapter.cs
+- Exemple officiel MAUI : https://github.com/dotnet/maui/blob/main/src/Controls/samples/Controls.Sample/Pages/Controls/CollectionViewGalleries/ReorderingGalleries/UngroupedReorderingGallery.cs
+
+### Ce que fait réellement l'implémentation Android
+
+Le handler Android utilise RecyclerView et AndroidX `ItemTouchHelper`. Le geste de réorganisation démarre par un appui long ; le callback calcule les déplacements et l'adaptateur déplace l'élément dans la source `IList`, puis déclenche `ReorderCompleted`. Le mécanisme natif est donc susceptible de fournir un scroll automatique et une animation de déplacement plus fiables que notre boucle manuelle de DragOver + timer + ScrollToAsync.
+
+### Compatibilité avec les règles UltimateManager
+
+Cette piste est particulièrement intéressante pour la liste page-level : elle contient déjà les blocs et les champs autonomes représentés comme éléments de page. La réorganisation native d'une collection unique peut potentiellement remplacer une partie du drag custom des blocs et champs autonomes.
+
+Mais il y a deux contraintes bloquantes à résoudre avant adoption :
+1. `DisplayBlocks` est aujourd'hui une projection `IReadOnlyList` recréée par le ViewModel ; son résultat concret est une `List`. Le handler Android exige une source `IList` pour muter l'ordre. Il faut relier cette mutation à l'ordre de page persistant, sans prendre la liste d'affichage temporaire pour la source de vérité.
+2. Les champs internes sont dans une collection imbriquée par bloc. Utiliser un CollectionView vertical dans chaque bloc risque de créer des scrolls imbriqués et une hauteur non bornée. Ne pas faire cela sans prototype isolé et preuve que le scroll racine reste correct.
+
+### Prototype recommandé
+
+1. Tester d'abord un CollectionView racine, dans le Grid de page, à la place du ScrollView vertical + BindableLayout de blocs.
+2. Conserver temporairement les champs internes en BindableLayout ; la virtualisation des blocs limite déjà le nombre de formulaires complets construits à l'écran.
+3. Alimenter le CollectionView avec une source stable et modifiable ; au ReorderCompleted, réconcilier l'ordre de présentation avec les items de page via les opérations Application existantes, puis recharger la projection.
+4. Vérifier comment MAUI traite le long press sur un enfant (poignée, Entry, bouton) et si le geste peut être restreint à la poignée sans casser l'édition.
+5. Mesurer le scroll automatique et la fluidité sur Android ; supprimer l'auto-scroll manuel uniquement si le mécanisme natif couvre bien les besoins.
+6. Prototyper séparément le déplacement des champs internes. Ne pas imbriquer deux CollectionView verticaux par défaut.
+
+**Décision à ce stade :** le prototype natif CollectionView devient la piste prioritaire à comparer au drag custom, mais pas encore la solution adoptée. Il faut préserver les règles de déplacement et vérifier les interactions réelles avant de remplacer le moteur actuel.
