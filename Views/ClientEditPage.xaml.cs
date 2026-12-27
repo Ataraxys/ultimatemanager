@@ -2089,8 +2089,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 {
                     // Keep the native default drag shadow.
                 }
-#endif
             }
+#endif
         }
         catch (Exception)
         {
