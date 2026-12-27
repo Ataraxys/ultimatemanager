@@ -302,7 +302,6 @@ public partial class ClientDetailsViewModel(
 
         if (block.IsUnlocked)
         {
-            await FlushAutoSaveAsync(cancellationToken);
             foreach (var field in block.Fields)
             {
                 field.IsEditing = false;
@@ -310,8 +309,6 @@ public partial class ClientDetailsViewModel(
             }
             block.IsUnlocked = false;
 
-            if (!EditableDynamicBlocks.Any(item => item.IsUnlocked))
-                await FinishEditingAsync(cancellationToken);
             return;
         }
 
@@ -398,11 +395,13 @@ public partial class ClientDetailsViewModel(
 
     public async Task FinishEditingAsync(CancellationToken cancellationToken = default)
     {
-        await FlushAutoSaveAsync(cancellationToken);
+        if (HasPendingChanges)
+            await SavePendingChangesAsync(cancellationToken);
         _dynamicRecordViewModel.EndEditing();
         foreach (var block in EditableDynamicBlocks)
             block.IsUnlocked = false;
         IsEditing = false;
+        HasPendingChanges = false;
         ClearEditingSnapshot();
         NotifyComputedProperties();
     }
@@ -428,11 +427,13 @@ public partial class ClientDetailsViewModel(
         IsSaving = true;
         try
         {
-            await FlushAutoSaveAsync(cancellationToken);
+            if (HasPendingChanges)
+                await SavePendingChangesAsync(cancellationToken);
             _dynamicRecordViewModel.EndEditing();
             foreach (var block in EditableDynamicBlocks)
                 block.IsUnlocked = false;
             IsEditing = false;
+            HasPendingChanges = false;
             ClearEditingSnapshot();
             NotifyComputedProperties();
             return true;
