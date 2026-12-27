@@ -306,9 +306,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         foreach (var block in _viewModel.EditableDynamicBlocks)
         {
             block.IsReorderTarget = active && _clipboardBlock is not null && !block.IsStandaloneGroup;
+            block.IsDropTargetEnabled = block.IsReorderTarget;
             block.IsFieldEndDropTarget = false;
             foreach (var field in block.Fields)
                 field.IsReorderTarget = active && _clipboardField is not null;
+                field.IsDropTargetEnabled = field.IsReorderTarget;
         }
     }
 
@@ -1245,7 +1247,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         ResetTailDropZoneVisual();
         var dragText = await GetDragTextSafelyAsync(e);
         if (!_viewModel.IsStructureEditing) { EndReorderDrag(); return; }
-        if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem target || !target.IsReorderTarget)        {
+        if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem target || !target.IsDropTargetEnabled)        {
             EndReorderDrag();
             return;
         }
@@ -1685,7 +1687,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         var targetContext = GetDropTargetBindingContext(sender);
         if (IsBlockDragActive &&
             (targetContext is not DynamicRecordBlockItem targetBlock ||
-             !targetBlock.IsReorderTarget ||
+             !targetBlock.IsDropTargetEnabled ||
              !_dragCoordinator.CanTargetBlock(targetBlock.BlockDefinitionId, targetBlock.Fields.FirstOrDefault()?.Id ?? Guid.Empty, targetBlock.IsStandaloneGroup)))
         {
             e.AcceptedOperation = DataPackageOperation.None;
@@ -1694,7 +1696,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         if (IsFieldDragActive &&
             (targetContext is not DynamicRecordFieldItem targetField ||
-             !targetField.IsReorderTarget ||
+             !targetField.IsDropTargetEnabled ||
              !_dragCoordinator.CanTargetField(targetField.Id, targetField.Definition.BlockDefinitionId)))
         {
             e.AcceptedOperation = DataPackageOperation.None;
@@ -1702,6 +1704,25 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         e.AcceptedOperation = DataPackageOperation.Copy;
+        if (targetContext is DynamicRecordBlockItem activeBlock)
+        {
+            if (!ReferenceEquals(_activeBlockInsertionTarget, activeBlock))
+            {
+                if (_activeBlockInsertionTarget is not null) _activeBlockInsertionTarget.IsReorderTarget = false;
+                _activeBlockInsertionTarget = activeBlock;
+                activeBlock.IsReorderTarget = true;
+            }
+        }
+        else if (targetContext is DynamicRecordFieldItem activeField)
+        {
+            if (!ReferenceEquals(_activeFieldInsertionTarget, activeField))
+            {
+                if (_activeFieldInsertionTarget is not null) _activeFieldInsertionTarget.IsReorderTarget = false;
+                _activeFieldInsertionTarget = activeField;
+                activeField.IsReorderTarget = true;
+            }
+        }
+        SetDropTargetVisual(sender, true, ResolveDropInsertAfter(sender, e));
         if (GetDropTargetElement(sender) is Grid zone &&
             !ReferenceEquals(_activeInsertionZone, zone))
         {
@@ -1719,6 +1740,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnInsertionZoneDragLeave(object? sender, DragEventArgs e)
     {
+        var context = GetDropTargetBindingContext(sender);
+        if (context is DynamicRecordBlockItem block && ReferenceEquals(_activeBlockInsertionTarget, block))
+        {
+            block.IsReorderTarget = false;
+            _activeBlockInsertionTarget = null;
+        }
+        else if (context is DynamicRecordFieldItem field && ReferenceEquals(_activeFieldInsertionTarget, field))
+        {
+            field.IsReorderTarget = false;
+            _activeFieldInsertionTarget = null;
+        }
+        SetDropTargetVisual(sender, false, false);
         if (GetDropTargetElement(sender) is Grid zone &&
             ReferenceEquals(_activeInsertionZone, zone))
             ResetInsertionZoneVisual();
@@ -1900,7 +1933,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         // lets MAUI reflow every neighbouring item rather than moving only
         // the dragged card or displaying a static line.
         var originalMargin = _activeDropTargetOriginalMargin.Value;
-        const double insertionGap = 38;
+        const double insertionGap = 18;
         var targetMargin = new Thickness(
             originalMargin.Left,
             originalMargin.Top + (insertAfter ? 0 : insertionGap),
@@ -2017,6 +2050,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             _ => null
         };
 
+    private DynamicRecordBlockItem? _activeBlockInsertionTarget;
+    private DynamicRecordFieldItem? _activeFieldInsertionTarget;
     private readonly List<DynamicRecordBlockItem> _trackedReorderBlocks = [];
     private readonly List<DynamicRecordFieldItem> _trackedReorderFields = [];
     private readonly List<DynamicRecordBlockItem> _trackedFieldEndBlocks = [];
@@ -2024,7 +2059,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void SetBlockReorderTarget(DynamicRecordBlockItem block, bool value)
     {
         if (block.IsReorderTarget == value) return;
-        block.IsReorderTarget = value;
+        block.IsDropTargetEnabled = value;
+        block.IsReorderTarget = false;
         if (value) _trackedReorderBlocks.Add(block);
         else _trackedReorderBlocks.Remove(block);
     }
@@ -2032,7 +2068,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void SetFieldReorderTarget(DynamicRecordFieldItem field, bool value)
     {
         if (field.IsReorderTarget == value) return;
-        field.IsReorderTarget = value;
+        field.IsDropTargetEnabled = value;
+        field.IsReorderTarget = false;
         if (value) _trackedReorderFields.Add(field);
         else _trackedReorderFields.Remove(field);
     }
@@ -2047,8 +2084,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void ClearTrackedReorderTargets()
     {
-        foreach (var block in _trackedReorderBlocks) block.IsReorderTarget = false;
-        foreach (var field in _trackedReorderFields) field.IsReorderTarget = false;
+        foreach (var block in _trackedReorderBlocks) { block.IsDropTargetEnabled = false; block.IsReorderTarget = false; }
+        _activeBlockInsertionTarget = null;
+        _activeFieldInsertionTarget = null;
+        foreach (var field in _trackedReorderFields) { field.IsDropTargetEnabled = false; field.IsReorderTarget = false; }
         foreach (var block in _trackedFieldEndBlocks) block.IsFieldEndDropTarget = false;
         _trackedReorderBlocks.Clear();
         _trackedReorderFields.Clear();
