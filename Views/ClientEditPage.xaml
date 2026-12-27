@@ -59,7 +59,7 @@
                     Stroke="{DynamicResource Gray200}"
                     StrokeShape="RoundRectangle 12"
                     IsVisible="{Binding SelectedTemplatePreview, Converter={StaticResource StringNotEmptyConverter}}">
-                <VerticalStackLayout Spacing="4" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}">
+                <VerticalStackLayout Spacing="4">
                                                         <VerticalStackLayout.Triggers>
                                                             <DataTrigger TargetType="VerticalStackLayout" Binding="{Binding Source={x:Reference EditPage}, Path=IsFieldDragActive}" Value="True">
                                                                 <Setter Property="Opacity" Value="0.32" />
@@ -158,7 +158,7 @@
                                         <Setter Property="Opacity" Value="0.62" />
                                     </DataTrigger>
                                 </Border.Triggers>
-                            <VerticalStackLayout Spacing="8" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsBlockDragActive}">
+                            <VerticalStackLayout Spacing="8">
                                 <HorizontalStackLayout Spacing="4" IsVisible="{Binding IsStandaloneGroup}" HorizontalOptions="End"
                                                        >
                                     <HorizontalStackLayout.Triggers>
@@ -265,7 +265,7 @@
                                                                 HorizontalOptions="Center" VerticalOptions="Center" Padding="10,2"
                                                                 BackgroundColor="#2563EB" TextColor="White" FontSize="10" />
                                                     </Grid>
-                                                    <VerticalStackLayout Spacing="4" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}">
+                                                    <VerticalStackLayout Spacing="4">
                                                         
                                                 <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
                                                      <Image Source="{Binding Icon}" WidthRequest="16" HeightRequest="16" VerticalOptions="Center" />
