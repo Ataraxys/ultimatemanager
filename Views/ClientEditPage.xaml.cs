@@ -1567,7 +1567,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnInsertionZoneDragOver(object? sender, DragEventArgs e)
     {
-        UpdateDragAutoScroll(e);
         if (!_viewModel.IsStructureEditing)
         {
             e.AcceptedOperation = DataPackageOperation.None;
@@ -1599,7 +1598,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         {
             ResetInsertionZoneVisual();
             _activeInsertionZone = zone;
-            AnimateInsertionPlaceholder(zone, 34);
+            zone.HeightRequest = 44;
             if (GetInsertionIndicator(zone) is Border indicator)
             {
                 indicator.BackgroundColor = Color.FromArgb("#2563EB");
@@ -1612,7 +1611,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnInsertionZoneDragLeave(object? sender, DragEventArgs e)
     {
-        UpdateDragAutoScroll(e);
         if (GetDropTargetElement(sender) is Grid zone &&
             ReferenceEquals(_activeInsertionZone, zone))
             ResetInsertionZoneVisual();
@@ -1623,7 +1621,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (_activeInsertionZone is null) return;
         var zone = _activeInsertionZone;
         _activeInsertionZone = null;
-        AnimateInsertionPlaceholder(zone, 10);
+        zone.HeightRequest = 44;
         if (GetInsertionIndicator(zone) is Border indicator)
         {
             indicator.BackgroundColor = Colors.Transparent;
@@ -1733,7 +1731,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         ResetTailDropZoneVisual();
         _activeTailDropZone = target;
-        AnimateTailPlaceholder(target, 34);
+        target.HeightRequest = 44;
         if (GetTailInsertionIndicator(target) is Border indicator)
         {
             indicator.BackgroundColor = Color.FromArgb("#2563EB");
@@ -1749,7 +1747,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         var target = _activeTailDropZone;
         _activeTailDropZone = null;
-        AnimateTailPlaceholder(target, 10);
+        target.HeightRequest = 10;
         if (GetTailInsertionIndicator(target) is Border indicator)
         {
             indicator.BackgroundColor = Colors.Transparent;
@@ -1956,36 +1954,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         _dragAutoScrollTimer.Start();
     }
 
-    private async void OnDragAutoScrollTick(object? sender, EventArgs e)
+    private void OnDragAutoScrollTick(object? sender, EventArgs e)
     {
-        if (_dragAutoScrollDirection == 0 || !IsReorderDragActive ||
-            _isAutoScrolling || ClientEditScrollView.Height <= 0)
-        {
-            if (_dragAutoScrollDirection == 0 || !IsReorderDragActive)
-                StopDragAutoScroll();
-            return;
-        }
-
-        var maxScroll = Math.Max(0, ClientEditScrollView.ContentSize.Height - ClientEditScrollView.Height);
-        var targetY = Math.Clamp(
-            ClientEditScrollView.ScrollY + (_dragAutoScrollDirection * 14),
-            0,
-            maxScroll);
-        if (Math.Abs(targetY - ClientEditScrollView.ScrollY) < 0.5)
-        {
-            StopDragAutoScroll();
-            return;
-        }
-
-        _isAutoScrolling = true;
-        try
-        {
-            await ClientEditScrollView.ScrollToAsync(0, targetY, false);
-        }
-        finally
-        {
-            _isAutoScrolling = false;
-        }
+        // Temporarily disabled while isolating Android drag ANRs. The insertion
+        // zones remain usable; native auto-scroll will return after device profiling.
+        StopDragAutoScroll();
     }
 
     private void StopDragAutoScroll()
