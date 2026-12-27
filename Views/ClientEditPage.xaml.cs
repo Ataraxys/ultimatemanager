@@ -1234,10 +1234,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         block.IsDragSource = true;
         BeginReorderDrag("block", block.BlockDefinitionId);
-        ClearTrackedReorderTargets();
-        foreach (var item in _viewModel.EditableBlocksOnSelectedPage)
-            if (!ReferenceEquals(item, block))
-                SetBlockReorderTarget(item, true);
+        // Drop targets are validated lazily by the coordinator in DragOver.
+        // Avoid toggling every page item and invalidating the MAUI visual tree.
         e.Data.Text = $"UltimateManager|block|{block.BlockDefinitionId}";
         e.Data.Properties["client-block-id"] = block.BlockDefinitionId.ToString();
     }
@@ -1248,7 +1246,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         ResetTailDropZoneVisual();
         var dragText = await GetDragTextSafelyAsync(e);
         if (!_viewModel.IsStructureEditing) { EndReorderDrag(); return; }
-        if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem target || !target.IsDropTargetEnabled)        {
+        if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem target ||
+            (!_dragCoordinator.IsActive && !target.IsDropTargetEnabled) ||
+            (_dragCoordinator.IsActive && !_dragCoordinator.CanTargetBlock(
+                target.BlockDefinitionId, target.Fields.FirstOrDefault()?.Id ?? Guid.Empty, target.IsStandaloneGroup)))        {
             EndReorderDrag();
             return;
         }
@@ -1360,10 +1361,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         {
             // Standalone fields participate in page-level ordering, exactly like blocks.
             BeginReorderDrag("block", field.Id);
-            ClearTrackedReorderTargets();
-            foreach (var item in _viewModel.EditableBlocksOnSelectedPage)
-                if (!ReferenceEquals(item, block))
-                    SetBlockReorderTarget(item, true);
+            // Standalone page targets are validated lazily during DragOver.
             e.Data.Text = $"UltimateManager|field|{field.Id}|{Guid.Empty}";
             e.Data.Properties["client-field-id"] = field.Id.ToString();
             e.Data.Properties["client-field-block-id"] = Guid.Empty.ToString();
@@ -1373,9 +1371,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         BeginReorderDrag("field", field.Id, parentBlockId);
         ClearTrackedReorderTargets();
         SetBlockFieldEndDropTarget(block, true);
-        foreach (var sibling in block.Fields)
-            if (!ReferenceEquals(sibling, field))
-                SetFieldReorderTarget(sibling, true);
+        // Sibling eligibility is checked per target; do not mutate every sibling.
         e.Data.Text = $"UltimateManager|field|{field.Id}|{parentBlockId}";
         e.Data.Properties["client-field-id"] = field.Id.ToString();
         e.Data.Properties["client-field-block-id"] = parentBlockId.ToString();
@@ -1394,10 +1390,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         item.IsDragSource = true;
         field.IsDragSource = true;
         BeginReorderDrag("block", field.Id);
-        ClearTrackedReorderTargets();
-        foreach (var target in _viewModel.EditableBlocksOnSelectedPage)
-            if (!ReferenceEquals(target, item))
-                SetBlockReorderTarget(target, true);
+        // Standalone page targets are validated lazily during DragOver.
         _draggedFieldParentBlockId = Guid.Empty;
         e.Data.Text = $"UltimateManager|field|{field.Id}|{Guid.Empty}";
         e.Data.Properties["client-field-id"] = field.Id.ToString();
@@ -1413,7 +1406,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         ResetTailDropZoneVisual();
         var dragText = await GetDragTextSafelyAsync(e);
         if (!_viewModel.IsStructureEditing) { EndReorderDrag(); return; }
-        if (GetDropTargetBindingContext(sender) is not DynamicRecordFieldItem target || !target.IsDropTargetEnabled)
+        if (GetDropTargetBindingContext(sender) is not DynamicRecordFieldItem target ||
+            (!_dragCoordinator.IsActive && !target.IsDropTargetEnabled) ||
+            (_dragCoordinator.IsActive && !_dragCoordinator.CanTargetField(
+                target.Id, target.Definition.BlockDefinitionId)))
         {
             EndReorderDrag();
             return;
@@ -1691,7 +1687,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         var targetContext = GetDropTargetBindingContext(sender);
         if (IsBlockDragActive &&
             (targetContext is not DynamicRecordBlockItem targetBlock ||
-             !targetBlock.IsDropTargetEnabled ||
+             (!_dragCoordinator.IsActive && !targetBlock.IsDropTargetEnabled) ||
              !_dragCoordinator.CanTargetBlock(targetBlock.BlockDefinitionId, targetBlock.Fields.FirstOrDefault()?.Id ?? Guid.Empty, targetBlock.IsStandaloneGroup)))
         {
             e.AcceptedOperation = DataPackageOperation.None;
@@ -1700,7 +1696,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         if (IsFieldDragActive &&
             (targetContext is not DynamicRecordFieldItem targetField ||
-             !targetField.IsDropTargetEnabled ||
+             (!_dragCoordinator.IsActive && !targetField.IsDropTargetEnabled) ||
              !_dragCoordinator.CanTargetField(targetField.Id, targetField.Definition.BlockDefinitionId)))
         {
             e.AcceptedOperation = DataPackageOperation.None;
@@ -1798,7 +1794,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         var targetContext = GetDropTargetBindingContext(sender);
         if (IsBlockDragActive &&
             (targetContext is not DynamicRecordBlockItem targetBlock ||
-             !targetBlock.IsDropTargetEnabled ||
+             (!_dragCoordinator.IsActive && !targetBlock.IsDropTargetEnabled) ||
              !_dragCoordinator.CanTargetBlock(targetBlock.BlockDefinitionId, targetBlock.Fields.FirstOrDefault()?.Id ?? Guid.Empty, targetBlock.IsStandaloneGroup)))
         {
             e.AcceptedOperation = DataPackageOperation.None;
@@ -1807,7 +1803,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         if (IsFieldDragActive &&
             (targetContext is not DynamicRecordFieldItem targetField ||
-             !targetField.IsDropTargetEnabled ||
+             (!_dragCoordinator.IsActive && !targetField.IsDropTargetEnabled) ||
              !_dragCoordinator.CanTargetField(targetField.Id, targetField.Definition.BlockDefinitionId)))
         {
             e.AcceptedOperation = DataPackageOperation.None;
