@@ -453,16 +453,11 @@ public partial class ClientDetailsViewModel(
 
         var clientSnapshot = _editingClientSnapshot
             ?? throw new InvalidOperationException("L’état initial de la session d’édition est indisponible.");
-        var recordId = _dynamicRecordViewModel.RecordId;
-        if (recordId == Guid.Empty)
-            throw new InvalidOperationException("La fiche dynamique n’est pas persistée.");
-
         await _saveGate.WaitAsync(cancellationToken);
         _isRestoringSession = true;
         try
         {
-            // Les autosauvegardes peuvent déjà avoir écrit les changements : on réécrit
-            // explicitement l’instantané de début de session, pas une simple relecture SQLite.
+            // No content autosave occurs in this session; restore the original in-memory values.
             var restoredClient = CloneClient(clientSnapshot);
             CurrentClient = restoredClient;
             LoadEditableClientFields();
@@ -471,6 +466,7 @@ public partial class ClientDetailsViewModel(
             foreach (var block in EditableDynamicBlocks)
                 block.IsUnlocked = false;
             IsEditing = false;
+            HasPendingChanges = false;
             ClearEditingSnapshot();
             AutoSaveStatus = "Modifications annulées";
             OnPropertyChanged(nameof(AutoSaveStatus));
