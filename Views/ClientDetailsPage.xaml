@@ -499,8 +499,8 @@
                     IsEnabled="{Binding IsSaving, Converter={StaticResource InverseBooleanConverter}}" />
             <Button Grid.Column="2" Text="Enregistrer" ImageSource="save.svg"
                     Clicked="OnSaveEditClicked" Padding="14,8" FontSize="13"
-                    IsEnabled="{Binding HasPendingChanges}"
-                    SemanticProperties.Description="Enregistrer les modifications de la fiche" />
+                    IsEnabled="{Binding IsSaving, Converter={StaticResource InverseBooleanConverter}}"
+                    SemanticProperties.Description="Enregistrer et terminer la modification de la fiche" />
         </Grid>
     </Border>
     </Grid>
