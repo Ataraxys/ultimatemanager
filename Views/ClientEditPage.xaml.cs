@@ -1228,6 +1228,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
+        block.IsDragSource = true;
         ConfigureNativeDragPreview(sender, e, block);
         BeginReorderDrag("block", block.BlockDefinitionId);
         ClearTrackedReorderTargets();
@@ -1572,7 +1573,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (_dragAutoScrollTimer is null)
         {
             _dragAutoScrollTimer = Dispatcher.CreateTimer();
-            _dragAutoScrollTimer.Interval = TimeSpan.FromMilliseconds(50);
+            _dragAutoScrollTimer.Interval = TimeSpan.FromMilliseconds(80);
             _dragAutoScrollTimer.Tick += OnDragAutoScrollTick;
         }
 
@@ -1594,7 +1595,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         var viewportHeight = ClientEditScrollView.Height;
-        var edgeSize = Math.Min(112d, Math.Max(64d, viewportHeight * 0.16d));
+        var edgeSize = Math.Min(96d, Math.Max(56d, viewportHeight * 0.14d));
         var distanceIntoEdge = pointerY < edgeSize
             ? edgeSize - pointerY
             : pointerY > viewportHeight - edgeSize
@@ -1619,7 +1620,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
 
         var normalized = Math.Clamp(distanceIntoEdge / edgeSize, 0d, 1d);
-        var velocity = 2d + (normalized * normalized * 14d);
+        var velocity = 1.5d + (normalized * normalized * 9d);
         var direction = pointerY < edgeSize ? -1d : 1d;
         var maxScroll = Math.Max(0d, ClientEditScrollView.ContentSize.Height - viewportHeight);
         var targetY = Math.Clamp(
@@ -1633,7 +1634,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         _isDragScrollTickRunning = true;
         try
         {
-            // One non-animated scroll request every 50 ms, never overlapping.
+            // One non-animated scroll request every 80 ms, never overlapping.
             await ClientEditScrollView.ScrollToAsync(0, targetY, false);
         }
         catch (Exception)
@@ -2152,6 +2153,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             ResetInsertionZoneVisual();
             ResetTailDropZoneVisual();
             ClearTrackedReorderTargets();
+            foreach (var block in _viewModel.EditableDynamicBlocks)
+                block.IsDragSource = false;
         }
         finally
         {
