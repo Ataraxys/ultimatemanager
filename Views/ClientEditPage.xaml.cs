@@ -148,7 +148,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         ResetDropTargetVisual();
         ResetTailDropZoneVisual();
-        var dragText = await e.Data.GetTextAsync();
+        var dragText = await GetDragTextSafelyAsync(e);
         if (!_viewModel.IsStructureEditing)
         {
             EndReorderDrag();
@@ -1427,7 +1427,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 e.Handled = true;
                 var paletteItem = _viewModel.FieldPaletteItems.First(item => item.Type == paletteType);
                 var label = await DisplayPromptAsync("Nouveau champ dans le bloc", "Nom du champ", "Ajouter", "Annuler", paletteItem.Label);
-                if (!string.IsNullOrWhiteSpace(label))
+                if (label is not null)
                     await _viewModel.AddFieldAsync(targetBlock, paletteType, label.Trim());
                 return;
             }
@@ -2065,20 +2065,38 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         // fall back to the attached visual rather than showing no preview.
         dragVisual ??= current as VisualElement;
         _draggedSourceVisual = dragVisual;
-        if (dragVisual is not null)
+        try
         {
-            dragVisual.Opacity = 0.62;
-            dragVisual.Scale = 0.985;
-            dragVisual.TranslationY = -2;
-        }
+            if (dragVisual is not null)
+            {
+                dragVisual.Opacity = 0.62;
+                dragVisual.Scale = 0.985;
+                dragVisual.TranslationY = -2;
+            }
 
 #if ANDROID
-        if (dragVisual?.Handler?.PlatformView is Android.Views.View nativeCard &&
-            nativeCard.Width > 0 && nativeCard.Height > 0)
-        {
-            e.PlatformArgs?.SetDragShadowBuilder(new Android.Views.View.DragShadowBuilder(nativeCard));
-        }
+            if (dragVisual?.Handler?.PlatformView is Android.Views.View nativeCard &&
+                nativeCard.Width > 0 && nativeCard.Height > 0)
+            {
+                // A custom Android shadow is an enhancement, never a prerequisite
+                // for dragging. Fall back to the platform shadow if the native
+                // view is detached/recycled while the gesture is starting.
+                try
+                {
+                    e.PlatformArgs?.SetDragShadowBuilder(new Android.Views.View.DragShadowBuilder(nativeCard));
+                }
+                catch (Java.Lang.Exception)
+                {
+                    // Keep the native default drag shadow.
+                }
 #endif
+            }
+        }
+        catch (Exception)
+        {
+            // Do not cancel a valid drag because preview decoration failed.
+            _draggedSourceVisual = null;
+        }
     }
 
     private void BeginReorderDrag(string? dragKind = null, Guid sourceId = default, Guid parentBlockId = default)
