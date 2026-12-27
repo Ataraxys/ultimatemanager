@@ -76,6 +76,9 @@ Ne pas imposer une navigation latérale ni une vue en deux panneaux sur tous les
 
 ## 5. Performance
 
+Audit détaillé de l'éditeur et des options de virtualisation : `docs/02-roadmap/EDITOR_PERFORMANCE_AUDIT.md`. Ce document décrit l'arbre visuel actuel, les références Microsoft, les options de migration et le protocole de mesure. Le diagnostic reste une hypothèse tant qu'il n'a pas été mesuré sur Android.
+
+
 - Utiliser `CollectionView` pour les collections longues qui nécessitent défilement/virtualisation.
 - Réserver `BindableLayout` aux petites collections adaptées et non virtualisées.
 - Ne pas remplacer aveuglément les collections de l'éditeur : les cibles de drag doivent rester stables.
