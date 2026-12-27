@@ -462,12 +462,6 @@ public partial class ClientDetailsViewModel(
             CurrentClient = restoredClient;
             LoadEditableClientFields();
             _dynamicRecordViewModel.RestoreFieldValues(_editingFieldSnapshot);
-            await _detailsPersistenceService.SaveAsync(
-                restoredClient,
-                recordId,
-                _dynamicRecordViewModel.CaptureFieldValues(),
-                cancellationToken);
-
             _dynamicRecordViewModel.EndEditing();
             foreach (var block in EditableDynamicBlocks)
                 block.IsUnlocked = false;
