@@ -131,6 +131,17 @@ Ne pas inventer de pourcentage d'avancement. Si un pourcentage est demandé, le 
 Privilégier la fiabilité, la simplicité d'utilisation, la préservation des données et les fonctionnalités réellement livrables. Une architecture suffisamment propre, testée et évolutive vaut mieux qu'un refactoring perpétuel visant une perfection théorique. Ne pas retarder indéfiniment les fonctionnalités par des nettoyages non essentiels.
 
 
+## 12. Protocole permanent de travail approfondi
+
+Appliquer obligatoirement `docs/02-roadmap/ENGINEERING_WORK_PROTOCOL.md` à chaque passe, comme défini dans `AGENTS.md`. Ne pas attendre que l'utilisateur demande une recherche, une revue UX, une comparaison de solutions ou un contrôle d'architecture.
+
+- Rechercher les sources officielles et exemples de code pertinents avant les décisions techniques/UX non triviales ; citer ce qui a réellement été consulté.
+- Vérifier le parcours utilisateur complet et anticiper les problèmes adjacents, sans élargir gratuitement le périmètre.
+- Examiner les causes structurelles de performance et mesurer avant/après lorsque possible ; ne pas présenter une hypothèse comme un diagnostic confirmé.
+- Comparer les options et recommander la meilleure au regard de la vision produit, de l'architecture, de l'accessibilité, des performances et de la maintenabilité.
+- À chaque passe, rapporter séparément l'avancement du code, des tests automatisés et de la validation runtime pour chaque partie, sur la base de critères d'acceptation explicites.
+- Continuer les lots cohérents jusqu'au prochain blocage réel ; ne pas attendre un nouveau « continue » si le travail peut avancer en sécurité.
+
 ## 11. Recommandations officielles de qualité UX et d'ingénierie
 
 Appliquer les recommandations détaillées dans `docs/02-roadmap/OFFICIAL_UX_ENGINEERING_RECOMMENDATIONS.md`. Ce document complète les règles produit sans les remplacer.
