@@ -239,8 +239,7 @@
                                             IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
                                             SemanticProperties.Description="Maintenir pour déplacer le bloc">
                                         <Border.GestureRecognizers>
-                                            <DragGestureRecognizer CanDrag="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
-                                                                   BindingContext="{Binding .}" DragStarting="OnBlockDragStarting"
+                                            <DragGestureRecognizer BindingContext="{Binding .}" DragStarting="OnBlockDragStarting"
                                                                    DropCompleted="OnReorderDropCompleted" />
                                         </Border.GestureRecognizers>
                                         <Image Source="grip_vertical.svg" WidthRequest="24" HeightRequest="28"
@@ -275,8 +274,7 @@
                                                       <Border Grid.Column="2" Padding="0" BackgroundColor="{DynamicResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 10" WidthRequest="48" HeightRequest="48"
                                                               IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" SemanticProperties.Description="Maintenir pour déplacer le champ">
                                                           <Border.GestureRecognizers>
-                                                              <DragGestureRecognizer CanDrag="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
-                                                                                     BindingContext="{Binding .}" DragStarting="OnFieldDragStarting"
+                                                              <DragGestureRecognizer                   BindingContext="{Binding .}" DragStarting="OnFieldDragStarting"
                                                                                      DropCompleted="OnReorderDropCompleted" />
                                                           </Border.GestureRecognizers>
                                                           <Image Source="grip_vertical.svg" WidthRequest="24" HeightRequest="28"
