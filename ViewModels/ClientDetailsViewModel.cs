@@ -244,7 +244,7 @@ public partial class ClientDetailsViewModel(
             block.IsUnlocked = true;
         IsEditing = true;
         ObserveDynamicFields();
-        AutoSaveStatus = "Modifications en cours…";
+        AutoSaveStatus = HasPendingChanges ? "Modifications non enregistrées" : string.Empty;
         OnPropertyChanged(nameof(AutoSaveStatus));
         OnPropertyChanged(nameof(HasAutoSaveError));
         return Task.CompletedTask;
@@ -382,6 +382,10 @@ public partial class ClientDetailsViewModel(
             ApplyEditableClientFields(CurrentClient);
             var values = _dynamicRecordViewModel.CaptureFieldValues();
             await _detailsPersistenceService.SaveAsync(CurrentClient, recordId, values, cancellationToken);
+            HasPendingChanges = false;
+            AutoSaveStatus = "Enregistré";
+            OnPropertyChanged(nameof(AutoSaveStatus));
+            OnPropertyChanged(nameof(HasAutoSaveError));
             NotifyComputedProperties();
         }
         finally
