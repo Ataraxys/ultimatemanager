@@ -26,6 +26,15 @@ En cas de contradiction, préserver les données et le comportement existants, p
 - Garder les changements ciblés sur le besoin. Éviter les refactorings opportunistes sans lien avec le lot.
 - Ne pas masquer une erreur, supprimer un test ou assouplir une validation simplement pour obtenir une compilation verte.
 
+## 3. Protocole de recherche, UX et qualité de décision
+
+Avant chaque intervention non triviale, appliquer obligatoirement `docs/02-roadmap/ENGINEERING_WORK_PROTOCOL.md`. Ce protocole est commun à Codex, Copilot et aux agents : il exige recherche de sources officielles et d'exemples de référence lorsque pertinente, revue UX du parcours complet, vérification de l'architecture et des décisions produit, analyse des causes structurelles de performance, validation par preuves et suivi chiffré par partie.
+
+- Ne pas attendre que le propriétaire demande explicitement de consulter les bonnes pratiques, de vérifier l'UX, d'anticiper les régressions ou de comparer les options.
+- Si une meilleure solution existe que celle suggérée dans la demande, la présenter et la recommander avec ses compromis avant de modifier une règle produit validée.
+- Pour chaque passe, rapporter les pourcentages séparés du code, des tests automatisés et de la validation runtime ; les relier aux critères d'acceptation stables.
+- Ne pas déclarer un gain de performance sans mesure comparable, ni un drag-and-drop fonctionnel sur la seule base d'un build vert.
+
 ## 3. Façon de travailler
 
 - Traiter une demande comme un lot cohérent : analyser le périmètre, identifier les impacts, modifier tous les éléments nécessaires, puis vérifier l'ensemble.
@@ -84,7 +93,7 @@ Un harness n'est pas une preuve que le comportement de l'application réelle ou 
 - **Risques / points bloquants** : limites restantes, migrations ou vérifications manuelles nécessaires.
 - **Prochaines étapes** : uniquement les actions utiles pour poursuivre.
 
-Être pédagogique : expliquer brièvement ce qui a changé, pourquoi cela compte et comment les éléments techniques s'articulent. Ne pas inventer de pourcentage d'avancement ; si un pourcentage est demandé, le rattacher à des critères de livraison explicites.
+Être pédagogique : expliquer brièvement ce qui a changé, pourquoi cela compte et comment les éléments techniques s'articulent. Fournir à chaque passe un tableau d'avancement par partie (code, tests automatisés, validation runtime), calculé selon des critères d'acceptation explicites et stables. Ne jamais confondre code terminé et fonctionnalité validée.
 
 ## 7. Priorités produit
 
