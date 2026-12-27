@@ -26,6 +26,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private bool _isBlockDragActive;
     private bool _isFieldDragActive;
     private Guid _draggedFieldParentBlockId;
+    private IDispatcherTimer? _dragAutoScrollTimer;
+    private double? _lastDragPointerY;
+    private DateTime _dragEdgeEnteredAt;
+    private bool _isDragScrollTickRunning;
     private Thickness? _activeDropTargetOriginalMargin;
     private ClipboardBlockSnapshot? _clipboardBlock;
     private ClipboardFieldSnapshot? _clipboardField;
@@ -1547,12 +1551,107 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        // The scroll surface only keeps tracking the pointer; actual drops are
-        // handled exclusively by the explicit insertion zones and page/block tails.
+        // The scroll surface tracks the pointer even between insertion targets.
+        // Edge auto-scroll is driven by a throttled timer, not by every DragOver event.
+        TrackDragPointer(e);
         e.AcceptedOperation = DataPackageOperation.Copy;
     }
 
     private void OnReorderSurfaceDragLeave(object? sender, DragEventArgs e) { }
+
+    private void TrackDragPointer(DragEventArgs e)
+    {
+        if (!IsReorderDragActive || !_viewModel.IsStructureEditing)
+            return;
+
+        var position = e.GetPosition(ClientEditScrollView);
+        if (position is null)
+            return;
+
+        _lastDragPointerY = position.Value.Y;
+        if (_dragAutoScrollTimer is null)
+        {
+            _dragAutoScrollTimer = Dispatcher.CreateTimer();
+            _dragAutoScrollTimer.Interval = TimeSpan.FromMilliseconds(50);
+            _dragAutoScrollTimer.Tick += OnDragAutoScrollTick;
+        }
+
+        if (!_dragAutoScrollTimer.IsRunning)
+            _dragAutoScrollTimer.Start();
+    }
+
+    private async void OnDragAutoScrollTick(object? sender, EventArgs e)
+    {
+        if (_isDragScrollTickRunning)
+            return;
+
+        if (!IsReorderDragActive || !_viewModel.IsStructureEditing ||
+            _lastDragPointerY is not double pointerY ||
+            ClientEditScrollView.Height <= 0)
+        {
+            StopDragAutoScroll();
+            return;
+        }
+
+        var viewportHeight = ClientEditScrollView.Height;
+        var edgeSize = Math.Min(112d, Math.Max(64d, viewportHeight * 0.16d));
+        var distanceIntoEdge = pointerY < edgeSize
+            ? edgeSize - pointerY
+            : pointerY > viewportHeight - edgeSize
+                ? pointerY - (viewportHeight - edgeSize)
+                : 0d;
+
+        if (distanceIntoEdge <= 0)
+        {
+            _dragEdgeEnteredAt = DateTime.MinValue;
+            return;
+        }
+
+        if (_dragEdgeEnteredAt == DateTime.MinValue)
+        {
+            _dragEdgeEnteredAt = DateTime.UtcNow;
+            return;
+        }
+
+        // A short dwell prevents accidental scrolling when the pointer merely
+        // passes through an edge. Velocity ramps with penetration into the edge.
+        if ((DateTime.UtcNow - _dragEdgeEnteredAt).TotalMilliseconds < 140)
+            return;
+
+        var normalized = Math.Clamp(distanceIntoEdge / edgeSize, 0d, 1d);
+        var velocity = 2d + (normalized * normalized * 14d);
+        var direction = pointerY < edgeSize ? -1d : 1d;
+        var maxScroll = Math.Max(0d, ClientEditScrollView.ContentSize.Height - viewportHeight);
+        var targetY = Math.Clamp(
+            ClientEditScrollView.ScrollY + (direction * velocity),
+            0d,
+            maxScroll);
+
+        if (Math.Abs(targetY - ClientEditScrollView.ScrollY) < 0.5d)
+            return;
+
+        _isDragScrollTickRunning = true;
+        try
+        {
+            // One non-animated scroll request every 50 ms, never overlapping.
+            await ClientEditScrollView.ScrollToAsync(0, targetY, false);
+        }
+        catch (Exception)
+        {
+            StopDragAutoScroll();
+        }
+        finally
+        {
+            _isDragScrollTickRunning = false;
+        }
+    }
+
+    private void StopDragAutoScroll()
+    {
+        _dragAutoScrollTimer?.Stop();
+        _lastDragPointerY = null;
+        _dragEdgeEnteredAt = DateTime.MinValue;
+    }
 
     private void OnReorderSurfaceDrop(object? sender, DropEventArgs e)
     {
@@ -1587,6 +1686,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
+        TrackDragPointer(e);
         e.AcceptedOperation = DataPackageOperation.Copy;
         if (GetDropTargetElement(sender) is Grid zone &&
             !ReferenceEquals(_activeInsertionZone, zone))
@@ -1666,6 +1766,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         // MAUI exposes Copy/Link/None; the app performs the structural move itself on drop.
+        TrackDragPointer(e);
         e.AcceptedOperation = DataPackageOperation.Copy;
         BeginReorderDrag();
         SetDropTargetVisual(sender, true, ResolveDropInsertAfter(sender, e));
@@ -1696,6 +1797,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
+        TrackDragPointer(e);
         e.AcceptedOperation = DataPackageOperation.Copy;
         SetTailDropZoneVisual(sender, true);
     }
@@ -2025,6 +2127,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         // Always release the logical session even if Android has already detached
         // a native view while cancelling a drag. Cleanup must never leave the
         // editor stuck in reorder mode or throw from DropCompleted (async-void).
+        StopDragAutoScroll();
         try
         {
             if (_draggedSourceVisual is not null)
