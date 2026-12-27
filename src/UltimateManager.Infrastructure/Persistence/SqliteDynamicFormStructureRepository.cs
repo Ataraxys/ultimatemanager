@@ -88,10 +88,9 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
         Guid templateId, Guid pageId, string label, FieldType fieldType,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(label))
-            throw new ArgumentException("Le nom du champ est obligatoire.", nameof(label));
-
-        var fieldName = label.Trim();
+        // Field labels are intentionally optional: users can add a field first
+        // and name it later from the structure editor.
+        var fieldName = label?.Trim() ?? string.Empty;
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
         var workspaceId = _workspaceContext.WorkspaceId;
         DynamicFormStructureField? created = null;
