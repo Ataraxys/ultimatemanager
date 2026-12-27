@@ -91,8 +91,38 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
 
     protected override async void OnDisappearing()
     {
-        try { await _viewModel.FlushAutoSaveAsync(); }
-        catch (Exception exception) { await DisplayAlertAsync("Sauvegarde impossible", exception.Message, "OK"); }
+        try
+        {
+            if (_viewModel.IsEditing && _viewModel.HasPendingChanges)
+            {
+                var save = await DisplayAlertAsync(
+                    "Modifications non enregistrées",
+                    "Tu as des modifications en attente. Veux-tu les enregistrer avant de quitter cette fiche ?",
+                    "Enregistrer",
+                    "Abandonner");
+
+                if (save)
+                {
+                    var saved = await _viewModel.SaveEditingAsync();
+                    if (!saved)
+                        await DisplayAlertAsync(
+                            "Enregistrement impossible",
+                            string.IsNullOrWhiteSpace(_viewModel.ValidationError)
+                                ? "Les modifications n’ont pas pu être enregistrées."
+                                : _viewModel.ValidationError,
+                            "OK");
+                }
+                else
+                {
+                    await _viewModel.CancelEditingAsync();
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Opération impossible", exception.Message, "OK");
+        }
+
         base.OnDisappearing();
     }
 
@@ -176,7 +206,25 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
 
     private async void OnCancelEditClicked(object? sender, EventArgs e)
     {
-        await _viewModel.CancelEditingAsync();
+        try
+        {
+            if (_viewModel.HasPendingChanges)
+            {
+                var discard = await DisplayAlertAsync(
+                    "Annuler les modifications",
+                    "Toutes les valeurs modifiées depuis l’ouverture des cadenas seront restaurées.",
+                    "Abandonner",
+                    "Continuer la modification");
+                if (!discard)
+                    return;
+            }
+
+            await _viewModel.CancelEditingAsync();
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Annulation impossible", exception.Message, "OK");
+        }
     }
 
     private async void OnSaveEditClicked(object? sender, EventArgs e)
