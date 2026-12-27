@@ -137,7 +137,7 @@
                     <DataTemplate x:DataType="viewModels:DynamicRecordBlockItem">
                         <VerticalStackLayout Spacing="0"
                                              IsVisible="{Binding IsLegacyAgendaHistoryOnly, Converter={StaticResource InverseBooleanConverter}}">
-                            <Grid AutomationId="InsertionBefore" HeightRequest="10" Margin="0" IsVisible="{Binding IsReorderTarget}">
+                            <Grid AutomationId="InsertionBefore" HeightRequest="44" Margin="0" IsVisible="{Binding IsReorderTarget}">
                                 <Grid.GestureRecognizers>
                                     <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" DragOver="OnInsertionZoneDragOver" DragLeave="OnInsertionZoneDragLeave" Drop="OnBlockDrop" />
                                 </Grid.GestureRecognizers>
@@ -151,12 +151,7 @@
                             </Grid>
                             <Border Padding="14" Stroke="{DynamicResource Gray200}" StrokeShape="RoundRectangle 16"
                                     BackgroundColor="Transparent">
-                                <Border.GestureRecognizers>
-                                    <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True"
-                                                           DragOver="OnDropTargetDragOver" DragLeave="OnDropTargetDragLeave"
-                                                           Drop="OnBlockDrop" />
-                                </Border.GestureRecognizers>
-                                <Border.Triggers>
+<Border.Triggers>
                                     <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EditPage}, Path=IsCopyModeActive}" Value="True">
                                         <Setter Property="BackgroundColor" Value="#E5E7EB" />
                                         <Setter Property="Stroke" Value="#9CA3AF" />
@@ -255,12 +250,7 @@
                                         <DataTemplate x:DataType="viewModels:DynamicRecordFieldItem">
                                             <VerticalStackLayout Spacing="0"
                                                                  IsVisible="{Binding IsAgendaHistory, Converter={StaticResource InverseBooleanConverter}}">
-                                                <VerticalStackLayout.GestureRecognizers>
-                                                    <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True"
-                                                                           DragOver="OnDropTargetDragOver" DragLeave="OnDropTargetDragLeave"
-                                                                           Drop="OnFieldDrop" />
-                                                </VerticalStackLayout.GestureRecognizers>
-                                                    <Grid AutomationId="InsertionBefore" HeightRequest="10" Margin="0" IsVisible="{Binding IsReorderTarget}">
+<Grid AutomationId="InsertionBefore" HeightRequest="44" Margin="0" IsVisible="{Binding IsReorderTarget}">
                                                         <Grid.GestureRecognizers>
                                                             <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" DragOver="OnInsertionZoneDragOver" DragLeave="OnInsertionZoneDragLeave" Drop="OnFieldDrop" />
                                                         </Grid.GestureRecognizers>
