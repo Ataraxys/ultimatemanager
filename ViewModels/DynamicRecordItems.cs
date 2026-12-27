@@ -121,8 +121,14 @@ public sealed partial class DynamicRecordFieldItem : ObservableObject
     private bool isBlockEditing;
     private bool isReorderTarget;
     private bool isDropTargetEnabled;
+    private bool isDragSource;
     private bool hasSavedValue;
 
+    public bool IsDragSource
+    {
+        get => isDragSource;
+        set => SetProperty(ref isDragSource, value);
+    }
     public bool IsReorderTarget
     {
         get => isReorderTarget;
