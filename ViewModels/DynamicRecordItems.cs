@@ -45,6 +45,12 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
         get => isReorderTarget;
         set => SetProperty(ref isReorderTarget, value);
     }
+    private bool isDropTargetEnabled;
+    public bool IsDropTargetEnabled
+    {
+        get => isDropTargetEnabled;
+        set => SetProperty(ref isDropTargetEnabled, value);
+    }
     private bool isFieldEndDropTarget;
     public bool IsFieldEndDropTarget
     {
@@ -114,12 +120,18 @@ public sealed partial class DynamicRecordFieldItem : ObservableObject
     private bool isEditing;
     private bool isBlockEditing;
     private bool isReorderTarget;
+    private bool isDropTargetEnabled;
     private bool hasSavedValue;
 
     public bool IsReorderTarget
     {
         get => isReorderTarget;
         set => SetProperty(ref isReorderTarget, value);
+    }
+    public bool IsDropTargetEnabled
+    {
+        get => isDropTargetEnabled;
+        set => SetProperty(ref isDropTargetEnabled, value);
     }
 
     public DynamicRecordFieldItem(FieldDefinition definition, FieldValue? savedValue, DynamicFieldValueSerializer serializer)
