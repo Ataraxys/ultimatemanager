@@ -1,0 +1,83 @@
+# Audit de performance — éditeur de fiche dynamique
+
+**État :** diagnostic structurel en cours ; aucun gain runtime revendiqué.  
+**Périmètre observé :** `Views/ClientEditPage.xaml`, `Views/ClientEditPage.xaml.cs`, `ViewModels/ClientEditViewModel.cs`, `ViewModels/ClientDynamicRecordViewModel.cs`.  
+**Branche :** branche de travail autorisée au moment de l'audit ; ce document ne fige pas son nom.
+
+## 1. Constat vérifié dans le XAML
+
+La zone principale de l'éditeur utilise :
+- un `ScrollView` vertical racine ;
+- une `VerticalStackLayout` liée à `EditableDynamicBlocks` via `BindableLayout` ;
+- dans chaque bloc, une autre `VerticalStackLayout` liée à `Fields` via `BindableLayout` ;
+- des listes `Meetings` rendues par BindableLayout dans certains templates ;
+- un `ScrollView` horizontal séparé pour les onglets de pages ;
+- un `ScrollView` dans le panneau/palette secondaire.
+
+Les collections de blocs et de champs sont donc matérialisées en vues MAUI, sans virtualisation. Le nombre de vues créées croît avec le nombre de blocs et de champs présents sur la page, et chaque champ peut lui-même contenir plusieurs contrôles, bindings et recognizers.
+
+## 2. Référence officielle et interprétation
+
+Microsoft indique que BindableLayout doit être réservé aux petites collections qui ne nécessitent ni défilement ni sélection. L'envelopper dans un ScrollView n'est pas recommandé car il n'y a pas de virtualisation et cela peut entraîner des problèmes de performances.
+
+Référence .NET MAUI 10 :
+https://learn.microsoft.com/dotnet/maui/user-interface/layouts/bindablelayout?view=net-maui-10.0
+
+Microsoft recommande CollectionView pour les listes qui nécessitent défilement ou sélection ; CollectionView utilise la virtualisation des contrôles natifs :
+https://learn.microsoft.com/dotnet/maui/user-interface/controls/collectionview/?view=net-maui-10.0
+
+Attention : CollectionView ne doit pas être placé dans un ScrollView ou un conteneur qui lui donne une hauteur infinie, car cela peut neutraliser la virtualisation. Référence de performance .NET :
+https://devblogs.microsoft.com/dotnet/dotnet-7-performance-improvements-in-dotnet-maui/
+
+## 3. Hypothèse à vérifier
+
+**Hypothèse forte, mais non encore mesurée :** le coût de création et de mesure de l'arbre visuel complet de la fiche contribue à la latence et aux ANR, particulièrement lorsque le drag modifie marges, placeholders, états visuels ou positions des éléments.
+
+Ce constat est structurel et documenté ; il ne prouve pas à lui seul qu'il est la cause unique des crashs observés. Il faut encore mesurer les performances sur un même scénario et collecter Logcat/ANR.
+
+## 4. Options évaluées
+
+### Option A — conserver ScrollView + BindableLayout
+- Avantage : stabilité actuelle des éléments, cibles de drag permanentes, faible risque de régression.
+- Inconvénient : aucun recyclage/virtualisation ; le coût croît avec la taille de la fiche.
+- Conclusion : acceptable temporairement pour des fiches petites, insuffisant comme stratégie de performance si les fiches professionnelles peuvent devenir volumineuses.
+
+### Option B — remplacer le ScrollView racine par un CollectionView avec Header/Footer
+- Avantage : virtualisation des blocs et défilement natif ; potentiellement moins de vues réalisées.
+- Risques : recyclage des cellules pendant le drag, cibles hors écran non matérialisées, hauteur variable des blocs, champs imbriqués, header/footer, auto-scroll et gestion du hit-testing. Un CollectionView imbriqué dans le ScrollView actuel serait une mauvaise migration et pourrait neutraliser la virtualisation.
+- Conclusion : option à prototyper isolément, pas à appliquer aveuglément. Il faut démontrer que les recognizers, le scroll et les destinations restent fiables pendant une réorganisation.
+
+### Option C — liste virtuelle spécialisée avec modèle de disposition
+- Avantage : contrôle plus fin de la virtualisation et du modèle lift/hover/place.
+- Risques : coût d'implémentation et de maintenance nettement supérieur ; réécriture plus importante du moteur de présentation.
+- Conclusion : à considérer uniquement si CollectionView ne permet pas de satisfaire les critères de drag et de virtualisation.
+
+## 5. Règles d'architecture à préserver pendant un prototype
+
+- Ne pas modifier les entités métier, les contrats SQLite ou les valeurs de champs pour une optimisation purement visuelle.
+- Garder les règles de déplacement dans le coordinateur / opérations de disposition : blocs au niveau page, champs autonomes au niveau page, champs internes dans leur bloc.
+- Ne pas dépendre de l'existence permanente de toutes les vues comme identité métier ; utiliser des identifiants stables.
+- Ne pas accepter un dépôt sur une cible invalide ou non matérialisée.
+- Conserver une alternative accessible « Déplacer vers… » même si le drag est indisponible.
+- Comparer les résultats sur des fiches synthétiques petites, moyennes et grandes.
+
+## 6. Protocole de mesure à exécuter
+
+Pour les mêmes fiches et le même appareil/émulateur :
+1. démarrage de l'éditeur et ouverture d'une fiche ;
+2. temps d'affichage complet et mémoire/allocations ;
+3. nombre de blocs/champs et nombre de vues matérialisées ;
+4. fréquence et durée des mesures/layout pendant drag ;
+5. fluidité et latence lors du déplacement, y compris auto-scroll ;
+6. nombre d'événements DragOver/DragLeave et opérations UI par seconde ;
+7. trace Logcat/ANR en cas de blocage.
+
+Scénarios minimum : 5 blocs / 20 champs, 15 blocs / 75 champs, 30 blocs / 150 champs. Ce sont des jeux de test, pas une affirmation sur les limites métier.
+
+## 7. Modifications récentes liées au drag
+
+- Suivi du pointeur centralisé sur le ScrollView racine.
+- Auto-scroll conditionnel aux zones périphériques, timer ralenti et non chevauchant.
+- Cibles de dépôt distinguées de la cible visuellement active.
+- Mise en évidence du champ source ajoutée ; elle reste à vérifier visuellement sur Android.
+- Build Android Release et harness de régression du commit `5ef48b4` réussis. Les modifications ultérieures de feedback de champ nécessitent une nouvelle CI.
