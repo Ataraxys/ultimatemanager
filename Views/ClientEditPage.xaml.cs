@@ -707,7 +707,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         ResetDropTargetVisual();
         ResetTailDropZoneVisual();
-        var dragText = await e.Data.GetTextAsync();
+        var dragText = await GetDragTextSafelyAsync(e);
         if (!_viewModel.IsStructureEditing ||
             GetDropTargetBindingContext(sender) is not DynamicFormTemplatePage target)
             return;
@@ -1241,7 +1241,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         ResetDropTargetVisual();
         ResetTailDropZoneVisual();
-        var dragText = await e.Data.GetTextAsync();
+        var dragText = await GetDragTextSafelyAsync(e);
         if (!_viewModel.IsStructureEditing) { EndReorderDrag(); return; }
         if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem target || !target.IsReorderTarget)        {
             EndReorderDrag();
@@ -1403,7 +1403,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         ResetDropTargetVisual();
         ResetTailDropZoneVisual();
-        var dragText = await e.Data.GetTextAsync();
+        var dragText = await GetDragTextSafelyAsync(e);
         if (!_viewModel.IsStructureEditing) { EndReorderDrag(); return; }
         if (GetDropTargetBindingContext(sender) is not DynamicRecordFieldItem target || !target.IsReorderTarget)
         {
