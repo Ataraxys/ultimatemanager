@@ -2116,23 +2116,43 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void EndReorderDrag()
     {
-        StopDragAutoScroll();
-        if (_draggedSourceVisual is not null)
+        // Always release the logical session even if Android has already detached
+        // a native view while cancelling a drag. Cleanup must never leave the
+        // editor stuck in reorder mode or throw from DropCompleted (async-void).
+        try
         {
-            _draggedSourceVisual.Opacity = 1;
-            _draggedSourceVisual.Scale = 1;
-            _draggedSourceVisual.TranslationY = 0;
-            _draggedSourceVisual = null;
+            StopDragAutoScroll();
+            if (_draggedSourceVisual is not null)
+            {
+                try
+                {
+                    _draggedSourceVisual.Opacity = 1;
+                    _draggedSourceVisual.Scale = 1;
+                    _draggedSourceVisual.TranslationY = 0;
+                }
+                catch (Exception)
+                {
+                    // The native visual may have been detached during cancellation.
+                }
+                finally
+                {
+                    _draggedSourceVisual = null;
+                }
+            }
+
+            ResetDropTargetVisual();
+            ResetInsertionZoneVisual();
+            ResetTailDropZoneVisual();
+            ClearTrackedReorderTargets();
         }
-        ResetDropTargetVisual();
-        ResetInsertionZoneVisual();
-        ResetTailDropZoneVisual();
-        ClearTrackedReorderTargets();
-        _dragCoordinator.End();
-        IsReorderDragActive = false;
-        IsBlockDragActive = false;
-        IsFieldDragActive = false;
-        _draggedFieldParentBlockId = Guid.Empty;
+        finally
+        {
+            _dragCoordinator.End();
+            IsReorderDragActive = false;
+            IsBlockDragActive = false;
+            IsFieldDragActive = false;
+            _draggedFieldParentBlockId = Guid.Empty;
+        }
     }
 
     private async void OnCallDynamicFieldClicked(object? sender, EventArgs e)
