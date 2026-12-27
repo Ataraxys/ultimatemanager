@@ -10,7 +10,8 @@
              x:Name="DetailsPage"
              x:DataType="viewModels:ClientDetailsViewModel"
              Title="Fiche client">
-    <ScrollView>
+    <Grid RowDefinitions="*,Auto">
+    <ScrollView Grid.Row="0">
         <VerticalStackLayout Padding="20,16,20,28"
                              Spacing="20"
                              IsEnabled="{Binding IsLoading, Converter={StaticResource InverseBooleanConverter}}">
@@ -152,13 +153,15 @@
                                                     Padding="8,3" FontSize="11" Style="{StaticResource QuietButton}" />
                                         </Grid>
                                     </VerticalStackLayout>
-                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6"
+                                    <Grid RowDefinitions="Auto,Auto" RowSpacing="6"
                                           IsVisible="{Binding IsListObject, Converter={StaticResource InverseBooleanConverter}}">
-                                        <Entry Text="{Binding Name}"
+                                        <Entry Grid.Row="0" Grid.ColumnSpan="3"
+                                               Text="{Binding Name}"
                                                FontAttributes="Bold"
                                                IsReadOnly="True"
                                                IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}" />
-                                        <Border Grid.Column="1" WidthRequest="36" HeightRequest="36"
+                                        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                        <Border Grid.Column="1" WidthRequest="44" HeightRequest="44"
                                                 Stroke="{DynamicResource Gray200}" StrokeThickness="1"
                                                 StrokeShape="RoundRectangle 12"
                                                 BackgroundColor="{DynamicResource Secondary}"
@@ -208,6 +211,7 @@
                                                     </Ellipse.Triggers>
                                                 </Ellipse>
                                             </Grid>
+                                        </Grid>
                                         </Grid>
                                     </Grid>
                                     <Border IsVisible="{Binding IsFieldPaletteVisible}"
@@ -476,4 +480,28 @@
             <Label Text="{Binding AutoSaveStatus}" FontSize="12" TextColor="{DynamicResource Gray500}" HorizontalOptions="End" />
         </VerticalStackLayout>
     </ScrollView>
+    <Border Grid.Row="1"
+            IsVisible="{Binding IsEditing}"
+            BackgroundColor="{DynamicResource Secondary}"
+            Stroke="{DynamicResource Gray200}"
+            StrokeThickness="1"
+            Padding="14,10">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+            <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                <Label Text="{Binding AutoSaveStatus}" FontSize="12"
+                       TextColor="{DynamicResource Gray700}" />
+                <Label Text="Pensez à enregistrer vos modifications"
+                       FontSize="10" TextColor="{DynamicResource Gray500}"
+                       IsVisible="{Binding HasPendingChanges}" />
+            </VerticalStackLayout>
+            <Button Grid.Column="1" Text="Annuler" Clicked="OnCancelEditClicked"
+                    Padding="12,8" FontSize="13" Style="{StaticResource QuietButton}"
+                    IsEnabled="{Binding IsSaving, Converter={StaticResource InverseBooleanConverter}}" />
+            <Button Grid.Column="2" Text="Enregistrer" ImageSource="save.svg"
+                    Clicked="OnSaveEditClicked" Padding="14,8" FontSize="13"
+                    IsEnabled="{Binding HasPendingChanges}"
+                    SemanticProperties.Description="Enregistrer les modifications de la fiche" />
+        </Grid>
+    </Border>
+    </Grid>
 </ContentPage>
