@@ -21,7 +21,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         private bool _activeDropInsertAfter;
     private Border? _activeTailDropZone;
     private Grid? _activeInsertionZone;
-    private VisualElement? _draggedSourceVisual;
+    private DynamicRecordBlockItem? _draggedSourceBlock;
+    private DynamicRecordFieldItem? _draggedSourceField;
     private bool _isReorderDragActive;
     private bool _isBlockDragActive;
     private bool _isFieldDragActive;
@@ -1232,6 +1233,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
+        _draggedSourceBlock = block;
         block.IsDragSource = true;
         BeginReorderDrag("block", block.BlockDefinitionId);
         // Drop targets are validated lazily by the coordinator in DragOver.
@@ -1353,9 +1355,13 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         var parentBlockId = block.IsStandaloneGroup ? Guid.Empty : block.BlockDefinitionId;
+        _draggedSourceField = field;
         field.IsDragSource = true;
         if (block.IsStandaloneGroup)
+        {
+            _draggedSourceBlock = block;
             block.IsDragSource = true;
+        }
         _draggedFieldParentBlockId = parentBlockId;
         if (block.IsStandaloneGroup)
         {
@@ -1387,6 +1393,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         var field = item.Fields[0];
+        _draggedSourceBlock = item;
+        _draggedSourceField = field;
         item.IsDragSource = true;
         field.IsDragSource = true;
         BeginReorderDrag("block", field.Id);
@@ -2123,34 +2131,20 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         StopDragAutoScroll();
         try
         {
-            if (_draggedSourceVisual is not null)
-            {
-                try
-                {
-                    _draggedSourceVisual.Opacity = 1;
-                    _draggedSourceVisual.Scale = 1;
-                    _draggedSourceVisual.TranslationY = 0;
-                }
-                catch (Exception)
-                {
-                    // The native visual may have been detached during cancellation.
-                }
-                finally
-                {
-                    _draggedSourceVisual = null;
-                }
-            }
+            // Only the source items can carry drag-source visuals. Reset those
+            // references directly instead of walking every block and field on
+            // every drop/cancel, which would add an O(n) UI-thread pass.
+            if (_draggedSourceField is not null)
+                _draggedSourceField.IsDragSource = false;
+            if (_draggedSourceBlock is not null)
+                _draggedSourceBlock.IsDragSource = false;
+            _draggedSourceField = null;
+            _draggedSourceBlock = null;
 
             ResetDropTargetVisual();
             ResetInsertionZoneVisual();
             ResetTailDropZoneVisual();
             ClearTrackedReorderTargets();
-            foreach (var block in _viewModel.EditableDynamicBlocks)
-            {
-                block.IsDragSource = false;
-                foreach (var field in block.Fields)
-                    field.IsDragSource = false;
-            }
         }
         finally
         {
