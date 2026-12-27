@@ -26,9 +26,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private bool _isBlockDragActive;
     private bool _isFieldDragActive;
     private Guid _draggedFieldParentBlockId;
-    private IDispatcherTimer? _dragAutoScrollTimer;
-    private int _dragAutoScrollDirection;
-    private bool _isAutoScrolling;
     private Thickness? _activeDropTargetOriginalMargin;
     private ClipboardBlockSnapshot? _clipboardBlock;
     private ClipboardFieldSnapshot? _clipboardField;
@@ -1550,14 +1547,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        UpdateDragAutoScroll(e);
         // The scroll surface only keeps tracking the pointer; actual drops are
         // handled exclusively by the explicit insertion zones and page/block tails.
         e.AcceptedOperation = DataPackageOperation.Copy;
     }
 
     private void OnReorderSurfaceDragLeave(object? sender, DragEventArgs e) =>
-        UpdateDragAutoScroll(e);
 
     private void OnReorderSurfaceDrop(object? sender, DropEventArgs e)
     {
@@ -1645,7 +1640,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnDropTargetDragOver(object? sender, DragEventArgs e)
     {
-        UpdateDragAutoScroll(e);
         if (!_viewModel.IsStructureEditing)
         {
             e.AcceptedOperation = DataPackageOperation.None;
@@ -1680,12 +1674,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void OnDropTargetDragLeave(object? sender, DragEventArgs e)
     {
         SetDropTargetVisual(sender, false, false);
-        UpdateDragAutoScroll(e);
     }
 
     private void OnTailDropTargetDragOver(object? sender, DragEventArgs e)
     {
-        UpdateDragAutoScroll(e);
         if (!_viewModel.IsStructureEditing)
         {
             e.AcceptedOperation = DataPackageOperation.None;
@@ -1711,7 +1703,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void OnTailDropTargetDragLeave(object? sender, DragEventArgs e)
     {
         SetTailDropZoneVisual(sender, false);
-        UpdateDragAutoScroll(e);
     }
 
     private void SetTailDropZoneVisual(object? sender, bool isTarget)
@@ -1914,64 +1905,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             _ => null
         };
 
-    private void UpdateDragAutoScroll(DragEventArgs e)
-    {
-        if (!IsReorderDragActive)
-        {
-            StopDragAutoScroll();
-            return;
-        }
-
-        var position = e.GetPosition(ClientEditScrollView);
-        if (position is null)
-        {
-            StopDragAutoScroll();
-            return;
-        }
-
-        const double edgeThreshold = 120;
-        var direction = position.Value.Y < edgeThreshold
-            ? -1
-            : position.Value.Y > ClientEditScrollView.Height - edgeThreshold
-                ? 1
-                : 0;
-
-        _dragAutoScrollDirection = direction;
-        if (direction == 0)
-        {
-            StopDragAutoScroll();
-            return;
-        }
-
-        if (_dragAutoScrollTimer is not null)
-            return;
-
-        _dragAutoScrollTimer = Dispatcher.CreateTimer();
-        // Keep scroll work below the native drag event frequency to avoid queuing
-        // repeated ScrollToAsync calls on the UI thread.
-        _dragAutoScrollTimer.Interval = TimeSpan.FromMilliseconds(60);
-        _dragAutoScrollTimer.Tick += OnDragAutoScrollTick;
-        _dragAutoScrollTimer.Start();
-    }
-
-    private void OnDragAutoScrollTick(object? sender, EventArgs e)
-    {
-        // Temporarily disabled while isolating Android drag ANRs. The insertion
-        // zones remain usable; native auto-scroll will return after device profiling.
-        StopDragAutoScroll();
-    }
-
-    private void StopDragAutoScroll()
-    {
-        _dragAutoScrollDirection = 0;
-        if (_dragAutoScrollTimer is null)
-            return;
-
-        _dragAutoScrollTimer.Stop();
-        _dragAutoScrollTimer.Tick -= OnDragAutoScrollTick;
-        _dragAutoScrollTimer = null;
-    }
-
     private readonly List<DynamicRecordBlockItem> _trackedReorderBlocks = [];
     private readonly List<DynamicRecordFieldItem> _trackedReorderFields = [];
     private readonly List<DynamicRecordBlockItem> _trackedFieldEndBlocks = [];
@@ -2094,7 +2027,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         // editor stuck in reorder mode or throw from DropCompleted (async-void).
         try
         {
-            StopDragAutoScroll();
             if (_draggedSourceVisual is not null)
             {
                 try
