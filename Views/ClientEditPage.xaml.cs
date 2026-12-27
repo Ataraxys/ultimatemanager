@@ -309,8 +309,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             block.IsDropTargetEnabled = block.IsReorderTarget;
             block.IsFieldEndDropTarget = false;
             foreach (var field in block.Fields)
+            {
                 field.IsReorderTarget = active && _clipboardField is not null;
                 field.IsDropTargetEnabled = field.IsReorderTarget;
+            }
         }
     }
 
