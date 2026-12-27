@@ -266,6 +266,12 @@
                                         <DataTemplate x:DataType="viewModels:DynamicRecordFieldItem">
                                             <VerticalStackLayout Spacing="0"
                                                                  IsVisible="{Binding IsAgendaHistory, Converter={StaticResource InverseBooleanConverter}}">
+                                                <VerticalStackLayout.Triggers>
+                                                    <DataTrigger TargetType="VerticalStackLayout" Binding="{Binding IsDragSource}" Value="True">
+                                                        <Setter Property="BackgroundColor" Value="#F8FAFC" />
+                                                        <Setter Property="Opacity" Value="0.96" />
+                                                    </DataTrigger>
+                                                </VerticalStackLayout.Triggers>
 <Grid AutomationId="InsertionBefore" HeightRequest="8" Margin="0" IsVisible="{Binding IsReorderTarget}">
                                                         <Border x:Name="InsertionIndicator" HeightRequest="3" Margin="14,0"
                                                                 VerticalOptions="Center" StrokeThickness="0" StrokeShape="RoundRectangle 2"
