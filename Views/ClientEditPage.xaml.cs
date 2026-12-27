@@ -1701,14 +1701,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        TrackDragPointer(e);
         e.AcceptedOperation = DataPackageOperation.Copy;
         if (GetDropTargetElement(sender) is Grid zone &&
             !ReferenceEquals(_activeInsertionZone, zone))
         {
             ResetInsertionZoneVisual();
             _activeInsertionZone = zone;
-            zone.HeightRequest = 44;
             if (GetInsertionIndicator(zone) is Border indicator)
             {
                 indicator.BackgroundColor = Color.FromArgb("#2563EB");
@@ -1731,7 +1729,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (_activeInsertionZone is null) return;
         var zone = _activeInsertionZone;
         _activeInsertionZone = null;
-        zone.HeightRequest = 44;
         if (GetInsertionIndicator(zone) is Border indicator)
         {
             indicator.BackgroundColor = Colors.Transparent;
@@ -1781,7 +1778,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         // MAUI exposes Copy/Link/None; the app performs the structural move itself on drop.
-        TrackDragPointer(e);
         e.AcceptedOperation = DataPackageOperation.Copy;
         BeginReorderDrag();
         SetDropTargetVisual(sender, true, ResolveDropInsertAfter(sender, e));
@@ -1812,7 +1808,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        TrackDragPointer(e);
         e.AcceptedOperation = DataPackageOperation.Copy;
         SetTailDropZoneVisual(sender, true);
     }
