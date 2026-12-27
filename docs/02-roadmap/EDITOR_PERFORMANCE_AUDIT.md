@@ -116,3 +116,28 @@ Mais il y a deux contraintes bloquantes à résoudre avant adoption :
 6. Prototyper séparément le déplacement des champs internes. Ne pas imbriquer deux CollectionView verticaux par défaut.
 
 **Décision à ce stade :** le prototype natif CollectionView devient la piste prioritaire à comparer au drag custom, mais pas encore la solution adoptée. Il faut préserver les règles de déplacement et vérifier les interactions réelles avant de remplacer le moteur actuel.
+
+## 9. Détail du prototype natif : source de vérité et limites
+
+L'exemple officiel Android MAUI confirme que le callback natif utilise `IItemTouchHelperAdapter.OnItemMove(fromPosition, toPosition)`. L'adaptateur MAUI récupère la source comme `IList`, retire puis réinsère l'élément, notifie le déplacement et déclenche `ReorderCompleted`. Le handler Android s'appuie sur AndroidX RecyclerView `ItemTouchHelper` et active le démarrage du déplacement par appui long.
+
+Dans UltimateManager :
+- `Blocks` et `StandaloneFields` sont des ObservableCollection métier/présentation distinctes ;
+- `DisplayBlocks` fabrique une nouvelle `List<DynamicRecordBlockItem>` en projetant les éléments de la page sélectionnée ;
+- l'ordre faisant autorité est `DynamicFormTemplatePage.Items`, modifié par `DynamicFormPageLayoutOperations` via `MovePageItemOnSelectedPageAsync` ;
+- le déplacement d'un champ interne passe par `MoveFieldToIndexAsync`.
+
+Le prototype doit donc conserver une copie observable de l'ordre page-level pour l'UI, puis traduire le déplacement natif en opération métier avant de recharger la projection. Il ne faut pas persister directement l'ordre de la List d'affichage.
+
+**Autre risque UX :** le handler Android démarre le reorder sur appui long sur l'item ou ses enfants. Cela peut entrer en concurrence avec les champs éditables et les boutons de la fiche. Il faudra tester le comportement réel et éventuellement conserver une poignée dédiée avec un mécanisme de drag natif personnalisé si le long press global perturbe les interactions.
+
+Critères d'acceptation du prototype :
+- réorganiser un bloc parmi les blocs sans changer les IDs ni les données ;
+- réorganiser un champ autonome au niveau page ;
+- interdire le déplacement d'un champ interne hors de son bloc ;
+- ne pas permettre à une liste agenda d'être déplacée si elle est verrouillée par une règle produit ;
+- persister une seule opération métier cohérente et maintenir Undo/Redo pour les templates en brouillon ;
+- annuler proprement une réorganisation invalide ;
+- auto-scroll fluide vers le haut et le bas ;
+- ne pas lancer de drag lors d'une interaction normale avec Entry, bouton, switch ou menu ;
+- vérifier le comportement Android avant de retirer le drag custom.
