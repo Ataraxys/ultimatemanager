@@ -138,9 +138,6 @@
                         <VerticalStackLayout Spacing="0"
                                              IsVisible="{Binding IsLegacyAgendaHistoryOnly, Converter={StaticResource InverseBooleanConverter}}">
                             <Grid AutomationId="InsertionBefore" HeightRequest="8" Margin="0" IsVisible="{Binding IsReorderTarget}">
-                                <Grid.GestureRecognizers>
-                                    <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" DragOver="OnInsertionZoneDragOver" DragLeave="OnInsertionZoneDragLeave" Drop="OnBlockDrop" />
-                                </Grid.GestureRecognizers>
                                 <Border x:Name="InsertionIndicator" AutomationId="InsertionIndicator" HeightRequest="3" Margin="14,0"
                                         VerticalOptions="Center" StrokeThickness="0" StrokeShape="RoundRectangle 2"
                                         BackgroundColor="Transparent" Opacity="0.35" ScaleY="0.7" />
@@ -270,9 +267,6 @@
                                             <VerticalStackLayout Spacing="0"
                                                                  IsVisible="{Binding IsAgendaHistory, Converter={StaticResource InverseBooleanConverter}}">
 <Grid AutomationId="InsertionBefore" HeightRequest="8" Margin="0" IsVisible="{Binding IsReorderTarget}">
-                                                        <Grid.GestureRecognizers>
-                                                            <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" DragOver="OnInsertionZoneDragOver" DragLeave="OnInsertionZoneDragLeave" Drop="OnFieldDrop" />
-                                                        </Grid.GestureRecognizers>
                                                         <Border x:Name="InsertionIndicator" HeightRequest="3" Margin="14,0"
                                                                 VerticalOptions="Center" StrokeThickness="0" StrokeShape="RoundRectangle 2"
                                                                 BackgroundColor="Transparent" Opacity="0.35" ScaleY="0.7" />
