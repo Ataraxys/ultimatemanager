@@ -1409,7 +1409,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         ResetTailDropZoneVisual();
         var dragText = await GetDragTextSafelyAsync(e);
         if (!_viewModel.IsStructureEditing) { EndReorderDrag(); return; }
-        if (GetDropTargetBindingContext(sender) is not DynamicRecordFieldItem target || !target.IsReorderTarget)
+        if (GetDropTargetBindingContext(sender) is not DynamicRecordFieldItem target || !target.IsDropTargetEnabled)
         {
             EndReorderDrag();
             return;
@@ -1794,7 +1794,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         var targetContext = GetDropTargetBindingContext(sender);
         if (IsBlockDragActive &&
             (targetContext is not DynamicRecordBlockItem targetBlock ||
-             !targetBlock.IsReorderTarget ||
+             !targetBlock.IsDropTargetEnabled ||
              !_dragCoordinator.CanTargetBlock(targetBlock.BlockDefinitionId, targetBlock.Fields.FirstOrDefault()?.Id ?? Guid.Empty, targetBlock.IsStandaloneGroup)))
         {
             e.AcceptedOperation = DataPackageOperation.None;
@@ -1803,7 +1803,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         if (IsFieldDragActive &&
             (targetContext is not DynamicRecordFieldItem targetField ||
-             !targetField.IsReorderTarget ||
+             !targetField.IsDropTargetEnabled ||
              !_dragCoordinator.CanTargetField(targetField.Id, targetField.Definition.BlockDefinitionId)))
         {
             e.AcceptedOperation = DataPackageOperation.None;
