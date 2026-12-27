@@ -33,6 +33,12 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
         set => SetProperty(ref isFieldPaletteVisible, value);
     }
     public bool IsStructureEditing { get; set; }
+    private bool isDragSource;
+    public bool IsDragSource
+    {
+        get => isDragSource;
+        set => SetProperty(ref isDragSource, value);
+    }
     private bool isReorderTarget;
     public bool IsReorderTarget
     {
