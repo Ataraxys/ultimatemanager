@@ -1570,10 +1570,24 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
 
         _lastDragPointerY = position.Value.Y;
+        var viewportHeight = ClientEditScrollView.Height;
+        var edgeSize = Math.Min(96d, Math.Max(56d, viewportHeight * 0.14d));
+        var isInsideEdgeZone = position.Value.Y < edgeSize ||
+                               position.Value.Y > viewportHeight - edgeSize;
+
+        // Do not keep a timer alive for the entire drag. Auto-scroll only runs
+        // while the pointer is actually held in an edge activation zone.
+        if (!isInsideEdgeZone)
+        {
+            _dragAutoScrollTimer?.Stop();
+            _dragEdgeEnteredAt = DateTime.MinValue;
+            return;
+        }
+
         if (_dragAutoScrollTimer is null)
         {
             _dragAutoScrollTimer = Dispatcher.CreateTimer();
-            _dragAutoScrollTimer.Interval = TimeSpan.FromMilliseconds(80);
+            _dragAutoScrollTimer.Interval = TimeSpan.FromMilliseconds(100);
             _dragAutoScrollTimer.Tick += OnDragAutoScrollTick;
         }
 
@@ -1620,7 +1634,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
 
         var normalized = Math.Clamp(distanceIntoEdge / edgeSize, 0d, 1d);
-        var velocity = 1.5d + (normalized * normalized * 9d);
+        var velocity = 1d + (normalized * normalized * 7d);
         var direction = pointerY < edgeSize ? -1d : 1d;
         var maxScroll = Math.Max(0d, ClientEditScrollView.ContentSize.Height - viewportHeight);
         var targetY = Math.Clamp(
@@ -1634,7 +1648,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         _isDragScrollTickRunning = true;
         try
         {
-            // One non-animated scroll request every 80 ms, never overlapping.
+            // One non-animated scroll request every 100 ms, never overlapping.
             await ClientEditScrollView.ScrollToAsync(0, targetY, false);
         }
         catch (Exception)
@@ -2076,12 +2090,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         _draggedSourceVisual = dragVisual;
         try
         {
-            if (dragVisual is not null)
-            {
-                dragVisual.Opacity = 0.62;
-                dragVisual.Scale = 0.985;
-                dragVisual.TranslationY = -2;
-            }
+            // The XAML drag-source state now provides the outline. Avoid
+            // changing opacity/scale on this full nested card during drag start.
 
 #if ANDROID
             if (dragVisual?.Handler?.PlatformView is Android.Views.View nativeCard &&
