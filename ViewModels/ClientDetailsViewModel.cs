@@ -24,8 +24,7 @@ public partial class ClientDetailsViewModel(
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IClientDetailsPersistenceService _detailsPersistenceService = detailsPersistenceService;
     private readonly IAgendaHistoryPreviewService? _agendaHistoryPreviewService = agendaHistoryPreviewService;
-    private readonly SemaphoreSlim _autoSaveGate = new(1, 1);
-    private CancellationTokenSource? _autoSaveCts;
+    private readonly SemaphoreSlim _saveGate = new(1, 1);
     private Client? _editingClientSnapshot;
     private IReadOnlyDictionary<Guid, string> _editingFieldSnapshot = new Dictionary<Guid, string>();
     private bool _isRestoringSession;
@@ -43,6 +42,9 @@ public partial class ClientDetailsViewModel(
     public string AutoSaveStatus { get; private set; } = string.Empty;
 
     public bool HasAutoSaveError => AutoSaveStatus.StartsWith("Échec", StringComparison.Ordinal);
+
+    [ObservableProperty]
+    private bool hasPendingChanges;
 
     public IReadOnlyList<DynamicRecordBlockItem> EditableDynamicBlocks => _dynamicRecordViewModel.DisplayBlocks;
 
@@ -324,17 +326,17 @@ public partial class ClientDetailsViewModel(
         OnPropertyChanged(nameof(HasAutoSaveError));
     }
 
-    partial void OnIdentityChanged(string value) => ScheduleAutoSave();
-    partial void OnTagsTextChanged(string value) => ScheduleAutoSave();
-    partial void OnPhoneNumberChanged(string value) => ScheduleAutoSave();
-    partial void OnEmailChanged(string value) => ScheduleAutoSave();
-    partial void OnAddressChanged(string value) => ScheduleAutoSave();
-    partial void OnPostalCodeChanged(string value) => ScheduleAutoSave();
-    partial void OnCityChanged(string value) => ScheduleAutoSave();
-    partial void OnCountryChanged(string value) => ScheduleAutoSave();
-    partial void OnCommentChanged(string value) => ScheduleAutoSave();
-    partial void OnLatitudeChanged(string value) => ScheduleAutoSave();
-    partial void OnLongitudeChanged(string value) => ScheduleAutoSave();
+    partial void OnIdentityChanged(string value) => MarkPendingChanges();
+    partial void OnTagsTextChanged(string value) => MarkPendingChanges();
+    partial void OnPhoneNumberChanged(string value) => MarkPendingChanges();
+    partial void OnEmailChanged(string value) => MarkPendingChanges();
+    partial void OnAddressChanged(string value) => MarkPendingChanges();
+    partial void OnPostalCodeChanged(string value) => MarkPendingChanges();
+    partial void OnCityChanged(string value) => MarkPendingChanges();
+    partial void OnCountryChanged(string value) => MarkPendingChanges();
+    partial void OnCommentChanged(string value) => MarkPendingChanges();
+    partial void OnLatitudeChanged(string value) => MarkPendingChanges();
+    partial void OnLongitudeChanged(string value) => MarkPendingChanges();
 
     private void ObserveDynamicFields()
     {
@@ -356,50 +358,22 @@ public partial class ClientDetailsViewModel(
     {
         if (IsEditing && sender is DynamicRecordFieldItem field && field.IsEditing &&
             e.PropertyName is not null && AutoSaveProperties.Contains(e.PropertyName))
-            ScheduleAutoSave();
+            MarkPendingChanges();
     }
 
-    private void ScheduleAutoSave()
+    private void MarkPendingChanges()
     {
         if (!IsEditing || CurrentClient is null || _isRestoringSession) return;
-        _autoSaveCts?.Cancel();
-        var cts = new CancellationTokenSource();
-        _autoSaveCts = cts;
-        AutoSaveStatus = "Modifications en cours…";
+        HasPendingChanges = true;
+        AutoSaveStatus = "Modifications non enregistrées";
         OnPropertyChanged(nameof(AutoSaveStatus));
         OnPropertyChanged(nameof(HasAutoSaveError));
-        _ = SaveAfterPauseAsync(cts);
-    }
-
-    private async Task SaveAfterPauseAsync(CancellationTokenSource cts)
-    {
-        try
-        {
-            await Task.Delay(800, cts.Token);
-            IsSaving = true;
-            await SavePendingChangesAsync(cts.Token);
-            AutoSaveStatus = "Enregistré automatiquement";
-        }
-        catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
-        catch
-        {
-            AutoSaveStatus = "Échec de sauvegarde — réessayez";
-        }
-        finally
-        {
-            IsSaving = false;
-            OnPropertyChanged(nameof(IsSaving));
-            OnPropertyChanged(nameof(AutoSaveStatus));
-        OnPropertyChanged(nameof(HasAutoSaveError));
-            if (ReferenceEquals(_autoSaveCts, cts)) _autoSaveCts = null;
-            cts.Dispose();
-        }
     }
 
     private async Task SavePendingChangesAsync(CancellationToken cancellationToken)
     {
         if (CurrentClient is null || !IsEditing) return;
-        await _autoSaveGate.WaitAsync(cancellationToken);
+        await _saveGate.WaitAsync(cancellationToken);
         try
         {
             ValidationError = _dynamicRecordViewModel.ValidateFieldValues();
@@ -415,21 +389,12 @@ public partial class ClientDetailsViewModel(
         }
         finally
         {
-            _autoSaveGate.Release();
+            _saveGate.Release();
         }
     }
 
-    public async Task FlushAutoSaveAsync(CancellationToken cancellationToken = default)
-    {
-        _autoSaveCts?.Cancel();
-        if (IsEditing)
-        {
-            await SavePendingChangesAsync(cancellationToken);
-            AutoSaveStatus = "Enregistré automatiquement";
-            OnPropertyChanged(nameof(AutoSaveStatus));
-        OnPropertyChanged(nameof(HasAutoSaveError));
-        }
-    }
+    // Never persist an edit session implicitly on page navigation.
+    public Task FlushAutoSaveAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     public async Task FinishEditingAsync(CancellationToken cancellationToken = default)
     {
@@ -486,8 +451,7 @@ public partial class ClientDetailsViewModel(
         if (recordId == Guid.Empty)
             throw new InvalidOperationException("La fiche dynamique n’est pas persistée.");
 
-        _autoSaveCts?.Cancel();
-        await _autoSaveGate.WaitAsync(cancellationToken);
+        await _saveGate.WaitAsync(cancellationToken);
         _isRestoringSession = true;
         try
         {
@@ -525,7 +489,7 @@ public partial class ClientDetailsViewModel(
         finally
         {
             _isRestoringSession = false;
-            _autoSaveGate.Release();
+            _saveGate.Release();
         }
     }
 
