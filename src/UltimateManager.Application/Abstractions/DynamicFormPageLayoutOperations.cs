@@ -117,11 +117,14 @@ public static class DynamicFormPageLayoutOperations
         Guid sourceId,
         string targetType,
         Guid targetId,
-        bool placeAfter = false)
+        bool placeAfter = false,
+        string? sourceObjectKey = null,
+        string? targetObjectKey = null)
     {
         ArgumentNullException.ThrowIfNull(pages);
-        if (!IsValidItem(sourceType, sourceId) || !IsValidItem(targetType, targetId) ||
-            pageId == Guid.Empty || (SameType(sourceType, targetType) && sourceId == targetId))
+        if (!IsValidItem(sourceType, sourceId, sourceObjectKey) ||
+            !IsValidItem(targetType, targetId, targetObjectKey) ||
+            pageId == Guid.Empty || SameItem(sourceType, sourceId, sourceObjectKey, targetType, targetId, targetObjectKey))
             return null;
 
         var pageIndex = pages.ToList().FindIndex(page => page.Id == pageId);
@@ -129,8 +132,8 @@ public static class DynamicFormPageLayoutOperations
 
         var page = pages[pageIndex];
         var items = page.Items.OrderBy(item => item.DisplayOrder).ToList();
-        var sourceIndex = items.FindIndex(item => Matches(item, sourceType, sourceId));
-        var targetIndex = items.FindIndex(item => Matches(item, targetType, targetId));
+        var sourceIndex = items.FindIndex(item => Matches(item, sourceType, sourceId, sourceObjectKey));
+        var targetIndex = items.FindIndex(item => Matches(item, targetType, targetId, targetObjectKey));
         if (sourceIndex < 0 || targetIndex < 0 || sourceIndex == targetIndex)
             return null;
 
@@ -151,17 +154,18 @@ public static class DynamicFormPageLayoutOperations
     public static IReadOnlyList<DynamicFormTemplatePage>? MoveItemToEnd(
         IReadOnlyList<DynamicFormTemplatePage> pages,
         string itemType,
-        Guid itemId)
+        Guid itemId,
+        string? objectKey = null)
     {
         ArgumentNullException.ThrowIfNull(pages);
-        if (!IsValidItem(itemType, itemId)) return null;
+        if (!IsValidItem(itemType, itemId, objectKey)) return null;
 
-        var pageIndex = pages.ToList().FindIndex(page => page.Items.Any(item => Matches(item, itemType, itemId)));
+        var pageIndex = pages.ToList().FindIndex(page => page.Items.Any(item => Matches(item, itemType, itemId, objectKey)));
         if (pageIndex < 0) return null;
 
         var page = pages[pageIndex];
         var items = page.Items.OrderBy(item => item.DisplayOrder).ToList();
-        var sourceIndex = items.FindIndex(item => Matches(item, itemType, itemId));
+        var sourceIndex = items.FindIndex(item => Matches(item, itemType, itemId, objectKey));
         if (sourceIndex < 0 || sourceIndex == items.Count - 1) return null;
 
         var moving = items[sourceIndex];
@@ -210,14 +214,15 @@ public static class DynamicFormPageLayoutOperations
         IReadOnlyList<DynamicFormTemplatePage> pages,
         string itemType,
         Guid itemId,
-        Guid targetPageId)
+        Guid targetPageId,
+        string? objectKey = null)
     {
         ArgumentNullException.ThrowIfNull(pages);
-        if (!IsValidItem(itemType, itemId) || targetPageId == Guid.Empty)
+        if (!IsValidItem(itemType, itemId, objectKey) || targetPageId == Guid.Empty)
             return null;
 
         var orderedPages = pages.OrderBy(page => page.DisplayOrder).ToList();
-        var sourceIndex = orderedPages.FindIndex(page => page.Items.Any(item => Matches(item, itemType, itemId)));
+        var sourceIndex = orderedPages.FindIndex(page => page.Items.Any(item => Matches(item, itemType, itemId, objectKey)));
         var targetIndex = orderedPages.FindIndex(page => page.Id == targetPageId);
         if (sourceIndex < 0 || targetIndex < 0 || sourceIndex == targetIndex)
             return null;
@@ -225,8 +230,8 @@ public static class DynamicFormPageLayoutOperations
         var sourcePage = orderedPages[sourceIndex];
         var targetPage = orderedPages[targetIndex];
         var sourceItems = sourcePage.Items.OrderBy(item => item.DisplayOrder).ToList();
-        var itemIndex = sourceItems.FindIndex(item => Matches(item, itemType, itemId));
-        if (itemIndex < 0 || targetPage.Items.Any(item => Matches(item, itemType, itemId)))
+        var itemIndex = sourceItems.FindIndex(item => Matches(item, itemType, itemId, objectKey));
+        if (itemIndex < 0 || targetPage.Items.Any(item => Matches(item, itemType, itemId, objectKey)))
             return null;
 
         var moving = sourceItems[itemIndex];
@@ -294,10 +299,34 @@ public static class DynamicFormPageLayoutOperations
     private static bool IsValidItem(string type, Guid id) =>
         id != Guid.Empty && (SameType(type, "Block") || SameType(type, "Field"));
 
+    private static bool IsValidItem(string type, Guid id, string? objectKey) =>
+        SameType(type, "List")
+            ? id == Guid.Empty && !string.IsNullOrWhiteSpace(objectKey)
+            : IsValidItem(type, id) && string.IsNullOrWhiteSpace(objectKey);
+
+    private static bool SameItem(
+        string sourceType,
+        Guid sourceId,
+        string? sourceObjectKey,
+        string targetType,
+        Guid targetId,
+        string? targetObjectKey) =>
+        SameType(sourceType, targetType) &&
+        (SameType(sourceType, "List")
+            ? string.Equals(sourceObjectKey, targetObjectKey, StringComparison.OrdinalIgnoreCase)
+            : sourceId == targetId);
+
     private static bool SameType(string left, string right) =>
         string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
 
     private static bool Matches(DynamicFormTemplatePageItem item, string type, Guid id) =>
         SameType(item.Type, type) &&
         (SameType(type, "Block") ? item.BlockId == id : item.FieldId == id);
+
+    private static bool Matches(DynamicFormTemplatePageItem item, string type, Guid id, string? objectKey) =>
+        SameType(type, "List")
+            ? SameType(item.Type, "List") &&
+              !string.IsNullOrWhiteSpace(objectKey) &&
+              string.Equals(item.ObjectKey, objectKey, StringComparison.OrdinalIgnoreCase)
+            : Matches(item, type, id);
 }
