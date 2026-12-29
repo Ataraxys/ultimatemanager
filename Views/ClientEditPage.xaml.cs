@@ -2161,7 +2161,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             if (kind == "block")
                 return true;
 
-            if (!Enum.TryParse(payloadType, ignoreCase: true, out type))
+            if (!Enum.TryParse(payloadType, ignoreCase: true, out type) ||
+                !Enum.IsDefined(typeof(FieldType), type))
             {
                 kind = string.Empty;
                 return false;
@@ -2189,7 +2190,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         var hasType = e.Data.Properties.TryGetValue("palette-field-type", out var rawType) &&
-                      Enum.TryParse(rawType?.ToString(), ignoreCase: true, out type);
+                      Enum.TryParse(rawType?.ToString(), ignoreCase: true, out type) &&
+                      Enum.IsDefined(typeof(FieldType), type);
         var hasLabel = e.Data.Properties.TryGetValue("palette-field-label", out var rawLabel);
         if (!hasType || !hasLabel)
         {
