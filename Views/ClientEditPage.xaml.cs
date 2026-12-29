@@ -213,6 +213,33 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         try
         {
+            if (TryGetListKey(e, dragText, out var sourceListKey))
+            {
+                if (!_dragCoordinator.IsListDrag ||
+                    !string.Equals(sourceListKey, _dragCoordinator.SourceKey, StringComparison.OrdinalIgnoreCase))
+                {
+                    LogDrag("Page.Drop.Rejected", sender, "List source does not match the active drag session");
+                    return;
+                }
+
+                e.Handled = true;
+                await _viewModel.MovePageItemToPageAsync(
+                    "List", Guid.Empty, target.Id, objectKey: sourceListKey);
+                return;
+            }
+
+            if (TryGetListKey(e, dragText, out var sourceListKey))
+            {
+                if (!_dragCoordinator.IsListDrag ||
+                    !string.Equals(sourceListKey, _dragCoordinator.SourceKey, StringComparison.OrdinalIgnoreCase))
+                    return;
+
+                e.Handled = true;
+                await _viewModel.MovePageItemToEndAsync(
+                    "List", Guid.Empty, objectKey: sourceListKey);
+                return;
+            }
+
             if (TryGetGuid(e, dragText, "client-block-id", out var sourceBlockId))
             {
                 e.Handled = true;
@@ -837,14 +864,16 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 e.Data.Properties.TryGetValue("palette-item-kind", out var paletteKind) &&
                 string.Equals(paletteKind?.ToString(), "block", StringComparison.Ordinal);
             var canMovePage = _dragCoordinator.CanTargetPage(targetPage.Id);
-            var sourceIsBlock = _draggedSourceBlock is { IsStandaloneGroup: false } sourceBlock &&
+            var sourceIsBlock = _draggedSourceBlock is { IsStandaloneGroup: false, IsListObject: false } sourceBlock &&
                                 sourceBlock.BlockDefinitionId == _dragCoordinator.SourceId;
             var sourceIsStandaloneField = _draggedSourceBlock is { IsStandaloneGroup: true } &&
                                           _draggedSourceField?.Id == _dragCoordinator.SourceId &&
                                           _draggedFieldParentBlockId == Guid.Empty;
-            var canMovePageItem = _dragCoordinator.IsBlockDrag &&
-                                  targetPage.Id != _viewModel.SelectedPageId &&
-                                  (sourceIsBlock || sourceIsStandaloneField);
+            var sourceIsList = _draggedSourceBlock is { IsListObject: true } sourceList &&
+                               string.Equals(sourceList.ListKey, _dragCoordinator.SourceKey, StringComparison.OrdinalIgnoreCase);
+            var canMovePageItem = targetPage.Id != _viewModel.SelectedPageId &&
+                                  ((_dragCoordinator.IsBlockDrag && (sourceIsBlock || sourceIsStandaloneField)) ||
+                                   (_dragCoordinator.IsListDrag && sourceIsList));
 
             if (!isPaletteBlock && !canMovePage && !canMovePageItem)
             {
@@ -1536,6 +1565,50 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
+    private void OnListDragStarting(object? sender, DragStartingEventArgs e)
+    {
+        LogDrag("List.Start", sender);
+        try
+        {
+            if (!_viewModel.IsStructureEditing || _dragCoordinator.IsActive ||
+                GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem { IsListObject: true, ListKey: not null } item)
+            {
+                e.Cancel = true;
+                LogDrag("List.Cancelled", sender, "Structure editing disabled, drag already active, or list binding missing");
+                return;
+            }
+
+            _draggedSourceBlock = item;
+            _draggedSourceField = null;
+            _draggedFieldParentBlockId = Guid.Empty;
+            _dragCoordinator.Begin(DragCoordinator.DragKind.List, Guid.Empty, sourceKey: item.ListKey);
+            e.Data.Text = $"UltimateManager|list|{item.ListKey}";
+            e.Data.Properties["client-list-key"] = item.ListKey;
+            LogDrag("List.Prepared", sender, e.Data.Text);
+
+            var sourceKey = item.ListKey;
+            Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(120), () =>
+            {
+                if (!_dragCoordinator.IsListDrag ||
+                    !string.Equals(_dragCoordinator.SourceKey, sourceKey, StringComparison.OrdinalIgnoreCase))
+                    return;
+
+                item.IsDragSource = true;
+                IsBlockDragActive = true;
+                IsFieldDragActive = false;
+                IsReorderDragActive = true;
+                LogDrag("Session.Begin.ListVisualsActivated", sender);
+            });
+        }
+        catch (Exception exception)
+        {
+            e.Cancel = true;
+            LogDragException("List.Start", exception, sender);
+            try { EndReorderDrag(); }
+            catch (Exception cleanupException) { LogDragException("List.Start.Cleanup", cleanupException, sender); }
+        }
+    }
+
     private async void OnBlockDrop(object? sender, DropEventArgs e)
     {
         LogDrag("Block.Drop.Enter", sender);
@@ -1546,8 +1619,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (!_viewModel.IsStructureEditing) { LogDrag("Block.Drop.Rejected", sender, "Structure editing disabled"); EndReorderDrag(); return; }
         if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem target ||
             (!_dragCoordinator.IsActive && !target.IsDropTargetEnabled) ||
-            (_dragCoordinator.IsActive && !_dragCoordinator.CanTargetBlock(
-                target.BlockDefinitionId, target.Fields.FirstOrDefault()?.Id ?? Guid.Empty, target.IsStandaloneGroup)))        {
+            (_dragCoordinator.IsActive &&
+             !(target.IsListObject
+                 ? _dragCoordinator.CanTargetList(target.ListKey)
+                 : _dragCoordinator.CanTargetBlock(
+                     target.BlockDefinitionId,
+                     target.Fields.FirstOrDefault()?.Id ?? Guid.Empty,
+                     target.IsStandaloneGroup))))
+        {
             EndReorderDrag();
             return;
         }
@@ -1568,6 +1647,36 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
             }
 
+            if (TryGetListKey(e, dragText, out var sourceListKey))
+            {
+                if (!_dragCoordinator.IsListDrag ||
+                    !string.Equals(sourceListKey, _dragCoordinator.SourceKey, StringComparison.Ordinal))
+                    return;
+
+                e.Handled = true;
+                if (target.IsListObject)
+                {
+                    await _viewModel.MovePageItemOnSelectedPageAsync(
+                        "List", Guid.Empty, "List", Guid.Empty, placeAfter: insertAfter,
+                        sourceObjectKey: sourceListKey, targetObjectKey: target.ListKey);
+                }
+                else if (target.IsStandaloneGroup)
+                {
+                    var anchorField = target.Fields.FirstOrDefault();
+                    if (anchorField is not null)
+                        await _viewModel.MovePageItemOnSelectedPageAsync(
+                            "List", Guid.Empty, "Field", anchorField.Id, placeAfter: insertAfter,
+                            sourceObjectKey: sourceListKey);
+                }
+                else
+                {
+                    await _viewModel.MovePageItemOnSelectedPageAsync(
+                        "List", Guid.Empty, "Block", target.BlockDefinitionId, placeAfter: insertAfter,
+                        sourceObjectKey: sourceListKey);
+                }
+                return;
+            }
+
             // A standalone field is a page-level item and is moved like a block.
             if (TryGetGuid(e, dragText, "client-field-id", out var sourceFieldId) &&
                 TryGetGuid(e, dragText, "client-field-block-id", out var sourceParentId))
@@ -1583,7 +1692,13 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                     return;
 
                 e.Handled = true;
-                if (target.IsStandaloneGroup)
+                if (target.IsListObject)
+                {
+                    await _viewModel.MovePageItemOnSelectedPageAsync(
+                        "Field", sourceField.Id, "List", Guid.Empty, placeAfter: insertAfter,
+                        targetObjectKey: target.ListKey);
+                }
+                else if (target.IsStandaloneGroup)
                 {
                     var targetField = target.Fields.FirstOrDefault();
                     if (targetField is not null && targetField.Id != sourceField.Id)
@@ -1607,7 +1722,13 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             if (source is null || source == target)
                 return;
 
-            if (target.IsStandaloneGroup)
+            if (target.IsListObject)
+            {
+                await _viewModel.MovePageItemOnSelectedPageAsync(
+                    "Block", source.BlockDefinitionId, "List", Guid.Empty, placeAfter: insertAfter,
+                    targetObjectKey: target.ListKey);
+            }
+            else if (target.IsStandaloneGroup)
             {
                 var anchorField = target.Fields.FirstOrDefault();
                 if (anchorField is null) return;
