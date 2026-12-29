@@ -137,7 +137,7 @@ public sealed class TagSelectionPage : ContentPage
             Margin = new Thickness(12)
         };
         card.SetDynamicResource(Border.BackgroundColorProperty, "Surface");
-        card.SetDynamicResource(Border.StrokeProperty, "Border");
+        card.SetDynamicResource(Border.StrokeProperty, "BorderBrush");
 
         var backdrop = new Grid { BackgroundColor = Color.FromArgb("#66000000"), Children = { card } };
         Content = backdrop;
