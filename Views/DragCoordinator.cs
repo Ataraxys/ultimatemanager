@@ -21,6 +21,8 @@ internal sealed class DragCoordinator
     {
         if (kind == DragKind.None)
             throw new ArgumentOutOfRangeException(nameof(kind));
+        if (sourceId == Guid.Empty)
+            throw new ArgumentException("La source du glisser-déposer doit avoir un identifiant valide.", nameof(sourceId));
         if (IsActive)
             throw new InvalidOperationException("Une session de glisser-déposer est déjà active.");
 
@@ -31,10 +33,13 @@ internal sealed class DragCoordinator
 
     public bool CanTargetBlock(Guid targetBlockId, Guid targetStandaloneFieldId, bool isStandaloneGroup) =>
         IsBlockDrag &&
-        (isStandaloneGroup ? targetStandaloneFieldId != SourceId : targetBlockId != SourceId);
+        (isStandaloneGroup
+            ? targetStandaloneFieldId != Guid.Empty && targetStandaloneFieldId != SourceId
+            : targetBlockId != Guid.Empty && targetBlockId != SourceId);
 
     public bool CanTargetField(Guid targetFieldId, Guid targetParentBlockId) =>
         IsFieldDrag &&
+        targetFieldId != Guid.Empty &&
         targetFieldId != SourceId &&
         targetParentBlockId == ParentBlockId &&
         ParentBlockId != Guid.Empty;
@@ -43,7 +48,7 @@ internal sealed class DragCoordinator
         IsPageDrag && targetPageId != Guid.Empty && targetPageId != SourceId;
 
     public bool CanTargetBlockEnd(Guid targetBlockId) =>
-        IsFieldDrag && ParentBlockId != Guid.Empty && targetBlockId == ParentBlockId;
+        IsFieldDrag && ParentBlockId != Guid.Empty && targetBlockId != Guid.Empty && targetBlockId == ParentBlockId;
 
     public void End()
     {
@@ -78,9 +83,12 @@ internal static class DragPayloadParser
             _ => (string.Empty, -1)
         };
 
-        return index >= 0 &&
-               string.Equals(parts[1], expectedKind, StringComparison.Ordinal) &&
-               index < parts.Length &&
-               Guid.TryParse(parts[index], out value);
+        if (index < 0 ||
+            !string.Equals(parts[1], expectedKind, StringComparison.Ordinal) ||
+            index >= parts.Length ||
+            !Guid.TryParse(parts[index], out value))
+            return false;
+
+        return key == "client-field-block-id" || value != Guid.Empty;
     }
 }
