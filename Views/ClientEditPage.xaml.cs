@@ -15,6 +15,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private readonly ILogger<ClientEditPage> _logger;
     private object? _lastLoggedDragOverTarget;
     private readonly DragCoordinator _dragCoordinator = new();
+    private int _dropHandlerDepth;
     private readonly UltimateManager.Services.IClientService _clientService;
     private readonly UltimateManager.Services.IAutomaticBackupService _automaticBackupService;
     private readonly MeetingEditorPageFactory _meetingEditorPageFactory;
@@ -135,6 +136,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnBlockFieldsEndDrop(object? sender, DropEventArgs e)
     {
+        BeginDropHandler();
+        try
+        {
         LogDrag("BlockTail.Drop.Enter", sender);
         ResetDropTargetVisual();
         ResetInsertionZoneVisual();
@@ -203,10 +207,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             LogDrag("BlockTail.Drop.Finally", sender);
             EndReorderDrag();
         }
-    }
+            }
+        finally
+        {
+            CompleteDropHandler();
+        }
+}
 
     private async void OnPageEndDrop(object? sender, DropEventArgs e)
     {
+        BeginDropHandler();
+        try
+        {
         LogDrag("PageTail.Drop.Enter", sender);
         ResetDropTargetVisual();
         ResetTailDropZoneVisual();
@@ -264,7 +276,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             LogDrag("PageTail.Drop.Finally", sender);
             EndReorderDrag();
         }
-    }
+            }
+        finally
+        {
+            CompleteDropHandler();
+        }
+}
 
     public ClientEditPage(
         ClientEditViewModel viewModel,
@@ -1109,6 +1126,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnPageDrop(object? sender, DropEventArgs e)
     {
+        BeginDropHandler();
+        try
+        {
         LogDrag("Page.Drop.Enter", sender);
         ResetPageDropTargetVisual();
         ResetDropTargetVisual();
@@ -1200,7 +1220,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         {
             EndReorderDrag();
         }
-    }
+            }
+        finally
+        {
+            CompleteDropHandler();
+        }
+}
 
     private void ShowAddElementSheet(DynamicRecordBlockItem? targetBlock)
     {
@@ -1794,6 +1819,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnBlockDrop(object? sender, DropEventArgs e)
     {
+        BeginDropHandler();
+        try
+        {
         LogDrag("Block.Drop.Enter", sender);
         ResetDropTargetVisual();
         ResetTailDropZoneVisual();
@@ -1938,10 +1966,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             LogDrag("Block.Drop.Finally", sender);
             EndReorderDrag();
         }
-    }
+            }
+        finally
+        {
+            CompleteDropHandler();
+        }
+}
 
     private async void OnFieldDrop(object? sender, DropEventArgs e)
     {
+        BeginDropHandler();
+        try
+        {
         LogDrag("Field.Drop.Enter", sender);
         ResetDropTargetVisual();
         ResetInsertionZoneVisual();
@@ -2020,7 +2056,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             LogDrag("Field.Drop.Finally", sender);
             EndReorderDrag();
         }
-    }
+            }
+        finally
+        {
+            CompleteDropHandler();
+        }
+}
 
     private void OnFieldDragStarting(object? sender, DragStartingEventArgs e)
     {
@@ -2128,8 +2169,25 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void OnReorderDropCompleted(object? sender, DropCompletedEventArgs e)
     {
         LogDrag("DropCompleted", sender);
+        if (_dropHandlerDepth > 0)
+        {
+            LogDrag("DropCompleted.Deferred", sender, $"ActiveDropHandlers={_dropHandlerDepth}");
+            return;
+        }
+
         try { EndReorderDrag(); }
         catch (Exception exception) { LogDragException("DropCompleted.Cleanup", exception, sender); }
+    }
+
+    private void BeginDropHandler() => _dropHandlerDepth++;
+
+    private void CompleteDropHandler()
+    {
+        if (_dropHandlerDepth > 0)
+            _dropHandlerDepth--;
+
+        if (_dropHandlerDepth == 0)
+            EndReorderDragCore();
     }
 
     private async Task<string> GetDragTextSafelyAsync(DropEventArgs e)
@@ -2769,6 +2827,17 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     }
 
     private void EndReorderDrag()
+    {
+        if (_dropHandlerDepth > 0)
+        {
+            LogDrag("Session.End.Deferred", details: $"ActiveDropHandlers={_dropHandlerDepth}");
+            return;
+        }
+
+        EndReorderDragCore();
+    }
+
+    private void EndReorderDragCore()
     {
         StopDragAutoScroll();
         LogDrag("Session.End.Start");
