@@ -901,10 +901,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnAddBlockFromSheetClicked(object? sender, EventArgs e)
     {
-        var name = await DisplayPromptAsync("Nouveau bloc", "Nom du bloc", "Créer", "Annuler", initialValue: "Nouveau bloc");
-        if (string.IsNullOrWhiteSpace(name)) return;
+        if (_isAddingStructureItem) return;
+        _isAddingStructureItem = true;
         try
         {
+            var name = await DisplayPromptAsync(
+                "Nouveau bloc", "Nom du bloc", "Créer", "Annuler", initialValue: "Nouveau bloc");
+            if (string.IsNullOrWhiteSpace(name))
+                return;
+
             string? anchorType = null;
             Guid? anchorId = null;
             if (_insertTargetBlock is { IsStandaloneGroup: false } targetBlock)
@@ -918,10 +923,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 anchorType = "Field";
                 anchorId = lastStandaloneField.Id;
             }
+
             await _viewModel.AddBlockAfterAsync(name.Trim(), anchorType, anchorId);
-            OnCloseAddSheetClicked(this, EventArgs.Empty);
         }
-        catch (Exception exception) { await DisplayAlertAsync("Ajout impossible", exception.Message, "OK"); }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Ajout impossible", exception.Message, "OK");
+        }
+        finally
+        {
+            _isAddingStructureItem = false;
+            OnCloseObjectPickerSheetsClicked(this, EventArgs.Empty);
+        }
     }
     private async void OnMoveBlockClicked(object? sender, EventArgs e)
     {
