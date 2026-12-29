@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using UltimateManager.Models;
 using UltimateManager.Models.DynamicForms;
@@ -31,8 +32,27 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
         _excludedClientId = excludedClientId;
         Title = "Choisir les contacts";
 
-        var search = new SearchBar { Placeholder = "Rechercher un contact", Margin = new Thickness(16, 8) };
-        search.TextChanged += (_, args) => Filter(args.NewTextValue);
+        var searchEntry = new Entry
+        {
+            Placeholder = "Rechercher un contact, une ville ou un tag",
+            Margin = new Thickness(12, 4),
+            HeightRequest = 46,
+            ClearButtonVisibility = ClearButtonVisibility.WhileEditing
+        };
+        searchEntry.SetDynamicResource(Entry.TextColorProperty, "TextPrimary");
+        searchEntry.SetDynamicResource(Entry.PlaceholderColorProperty, "TextSecondary");
+        searchEntry.SetDynamicResource(Entry.BackgroundColorProperty, "Surface");
+        searchEntry.TextChanged += (_, args) => Filter(args.NewTextValue);
+
+        var searchCard = new Border
+        {
+            Margin = new Thickness(16, 8),
+            Padding = new Thickness(8, 0),
+            StrokeThickness = 1,
+            Content = searchEntry
+        };
+        searchCard.SetDynamicResource(Border.BackgroundColorProperty, "Surface");
+        searchCard.SetDynamicResource(Border.StrokeProperty, "Border");
 
         var list = new CollectionView
         {
@@ -41,18 +61,54 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
             ItemTemplate = new DataTemplate(() =>
             {
                 var checkBox = new CheckBox { VerticalOptions = LayoutOptions.Center };
+                checkBox.SetDynamicResource(CheckBox.ColorProperty, "Accent");
                 checkBox.SetBinding(CheckBox.IsCheckedProperty, nameof(SelectableClient.IsSelected), BindingMode.TwoWay);
                 var name = new Label { VerticalOptions = LayoutOptions.Center, FontAttributes = FontAttributes.Bold };
                 name.SetBinding(Label.TextProperty, "Client.FullName");
-                var city = new Label { FontSize = 12, TextColor = Colors.Gray };
+                name.SetDynamicResource(Label.TextColorProperty, "TextPrimary");
+                var tags = new Label { FontSize = 11, LineBreakMode = LineBreakMode.TailTruncation };
+                tags.SetBinding(Label.TextProperty, "Client.TagsDisplay");
+                tags.SetDynamicResource(Label.TextColorProperty, "Accent");
+                var city = new Label { FontSize = 12 };
                 city.SetBinding(Label.TextProperty, "Client.City");
-                var text = new VerticalStackLayout { Spacing = 2, Children = { name, city } };
-                return new Grid
+                city.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+                var text = new VerticalStackLayout { Spacing = 2, Children = { name, tags, city } };
+                var editTags = new ImageButton
                 {
-                    Padding = new Thickness(14, 8),
-                    ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) },
-                    Children = { checkBox, text }
-                }.WithColumn(text, 1);
+                    Source = "tag.svg",
+                    WidthRequest = 40,
+                    HeightRequest = 40,
+                    Padding = 10,
+                    CornerRadius = 12,
+                    BackgroundColor = Colors.Transparent
+                };
+                editTags.SetDynamicResource(ImageButton.TintColorProperty, "Accent");
+                editTags.Clicked += OnClientTagsClicked;
+                var row = new Grid
+                {
+                    Padding = new Thickness(12, 8),
+                    ColumnDefinitions =
+                    {
+                        new ColumnDefinition(GridLength.Auto),
+                        new ColumnDefinition(GridLength.Star),
+                        new ColumnDefinition(GridLength.Auto)
+                    },
+                    ColumnSpacing = 10,
+                    Children = { checkBox, text, editTags }
+                };
+                Grid.SetColumn(text, 1);
+                Grid.SetColumn(editTags, 2);
+                return new Border
+                {
+                    Margin = new Thickness(12, 4),
+                    Padding = 0,
+                    StrokeThickness = 1,
+                    Content = row
+                }.Also(border =>
+                {
+                    border.SetDynamicResource(Border.BackgroundColorProperty, "Surface");
+                    border.SetDynamicResource(Border.StrokeProperty, "Border");
+                });
             })
         };
 
@@ -61,8 +117,9 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
 
         Content = new Grid
         {
+            BackgroundColor = Colors.Transparent,
             RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto) },
-            Children = { search, list, apply }
+            Children = { searchCard, list, apply }
         };
         Grid.SetRow(list, 1);
         Grid.SetRow(apply, 2);
@@ -102,6 +159,66 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
                      item.Client.City.Contains(normalized, StringComparison.OrdinalIgnoreCase) ||
                      item.Client.TagsDisplay.Contains(normalized, StringComparison.OrdinalIgnoreCase)))
             _visibleClients.Add(item);
+    }
+
+    private async void OnClientTagsClicked(object? sender, EventArgs e)
+    {
+        if (sender is not BindableObject { BindingContext: SelectableClient selectable })
+            return;
+
+        var client = selectable.Client;
+        var availableTags = _allClients
+            .SelectMany(item => ParseTags(item.Client.TagsJson))
+            .Distinct(StringComparer.CurrentCultureIgnoreCase)
+            .OrderBy(tag => tag, StringComparer.CurrentCultureIgnoreCase)
+            .ToArray();
+
+        var picker = new TagSelectionPage(
+            $"Tags de {client.FullName}",
+            availableTags,
+            ParseTags(client.TagsJson),
+            allowMultiple: true,
+            onSave: async tags =>
+            {
+                var previousTags = client.TagsJson;
+                var previousUpdatedAt = client.UpdatedAt;
+                client.TagsJson = JsonSerializer.Serialize(tags);
+                client.UpdatedAt = DateTime.UtcNow;
+                try
+                {
+                    var updated = await _clientService.UpdateAsync(client);
+                    client.TagsJson = updated.TagsJson;
+                    client.UpdatedAt = updated.UpdatedAt;
+                    Filter(null);
+                }
+                catch
+                {
+                    client.TagsJson = previousTags;
+                    client.UpdatedAt = previousUpdatedAt;
+                    throw;
+                }
+            });
+
+        var navigation = new NavigationPage(picker);
+        navigation.SetDynamicResource(NavigationPage.BarBackgroundColorProperty, "Surface");
+        navigation.SetDynamicResource(NavigationPage.BarTextColorProperty, "TextPrimary");
+        await Navigation.PushModalAsync(navigation);
+    }
+
+    private static IReadOnlyList<string> ParseTags(string? tagsJson)
+    {
+        try
+        {
+            return (JsonSerializer.Deserialize<List<string>>(tagsJson ?? "[]") ?? [])
+                .Where(tag => !string.IsNullOrWhiteSpace(tag))
+                .Select(tag => tag.Trim())
+                .Distinct(StringComparer.CurrentCultureIgnoreCase)
+                .ToArray();
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
     }
 
     private async void OnApplyClicked(object? sender, EventArgs e)
