@@ -23,6 +23,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private Grid? _activeInsertionZone;
     private DynamicRecordBlockItem? _draggedSourceBlock;
     private DynamicRecordFieldItem? _draggedSourceField;
+    private DynamicRecordBlockItem? _draggedFieldScopeBlock;
     private bool _isReorderDragActive;
     private bool _isBlockDragActive;
     private bool _isFieldDragActive;
@@ -1363,6 +1364,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             block.IsDragSource = true;
         }
         _draggedFieldParentBlockId = parentBlockId;
+        if (!block.IsStandaloneGroup)
+        {
+            _draggedFieldScopeBlock = block;
+            block.IsFieldDropScopeActive = true;
+        }
         if (block.IsStandaloneGroup)
         {
             // Standalone fields participate in page-level ordering, exactly like blocks.
@@ -2140,6 +2146,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 _draggedSourceBlock.IsDragSource = false;
             _draggedSourceField = null;
             _draggedSourceBlock = null;
+            if (_draggedFieldScopeBlock is not null)
+                _draggedFieldScopeBlock.IsFieldDropScopeActive = false;
+            _draggedFieldScopeBlock = null;
 
             ResetDropTargetVisual();
             ResetInsertionZoneVisual();
