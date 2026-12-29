@@ -23,6 +23,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private DynamicRecordBlockItem? _insertTargetBlock;
     private View? _activeDropTarget;
     private Border? _activePageDropTarget;
+    private ScrollView? _dragAutoScrollView;
+    private double _dragAutoScrollDeltaX;
+    private double _dragAutoScrollDeltaY;
+    private bool _dragAutoScrollScheduled;
+    private bool _dragAutoScrollTickInFlight;
         private bool _activeDropInsertAfter;
     private Border? _activeTailDropZone;
     private Grid? _activeInsertionZone;
@@ -842,8 +847,143 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
+    private void OnReorderSurfaceDragOver(object? sender, DragEventArgs e)
+    {
+        if (!_viewModel.IsStructureEditing || !_dragCoordinator.IsActive || _dragCoordinator.IsPageDrag)
+        {
+            StopDragAutoScroll(ClientEditScrollView);
+            return;
+        }
+
+        UpdateDragAutoScroll(e, ClientEditScrollView, horizontal: false);
+    }
+
+    private void OnReorderSurfaceDragLeave(object? sender, DragEventArgs e) =>
+        StopDragAutoScroll(ClientEditScrollView);
+
+    private void OnPageTabsSurfaceDragOver(object? sender, DragEventArgs e)
+    {
+        if (!_viewModel.IsStructureEditing || !_dragCoordinator.IsActive)
+        {
+            StopDragAutoScroll(PageTabsScrollView);
+            return;
+        }
+
+        UpdateDragAutoScroll(e, PageTabsScrollView, horizontal: true);
+    }
+
+    private void OnPageTabsSurfaceDragLeave(object? sender, DragEventArgs e) =>
+        StopDragAutoScroll(PageTabsScrollView);
+
+    private void UpdateDragAutoScroll(DragEventArgs e, ScrollView scrollView, bool horizontal)
+    {
+        if (!_dragCoordinator.IsActive || scrollView.Width <= 0 || scrollView.Height <= 0)
+        {
+            StopDragAutoScroll(scrollView);
+            return;
+        }
+
+        try
+        {
+            var position = e.GetPosition(scrollView);
+            if (position is null)
+            {
+                StopDragAutoScroll(scrollView);
+                return;
+            }
+
+            _dragAutoScrollView = scrollView;
+            _dragAutoScrollDeltaX = horizontal
+                ? DragCoordinator.GetEdgeScrollDelta(position.Value.X, scrollView.Width)
+                : 0;
+            _dragAutoScrollDeltaY = horizontal
+                ? 0
+                : DragCoordinator.GetEdgeScrollDelta(position.Value.Y, scrollView.Height);
+
+            if (Math.Abs(_dragAutoScrollDeltaX) < 0.1 &&
+                Math.Abs(_dragAutoScrollDeltaY) < 0.1)
+            {
+                StopDragAutoScroll(scrollView);
+                return;
+            }
+
+            ScheduleDragAutoScroll();
+        }
+        catch (Exception exception)
+        {
+            StopDragAutoScroll(scrollView);
+            LogDragException("AutoScroll.Position", exception, scrollView);
+        }
+    }
+
+    private void ScheduleDragAutoScroll()
+    {
+        if (_dragAutoScrollScheduled || _dragAutoScrollTickInFlight)
+            return;
+
+        _dragAutoScrollScheduled = true;
+        Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(32), () =>
+        {
+            _dragAutoScrollScheduled = false;
+            _ = RunDragAutoScrollTickAsync();
+        });
+    }
+
+    private async Task RunDragAutoScrollTickAsync()
+    {
+        var scrollView = _dragAutoScrollView;
+        if (!_dragCoordinator.IsActive || scrollView is null ||
+            (Math.Abs(_dragAutoScrollDeltaX) < 0.1 && Math.Abs(_dragAutoScrollDeltaY) < 0.1))
+        {
+            StopDragAutoScroll();
+            return;
+        }
+
+        var currentX = scrollView.ScrollX;
+        var currentY = scrollView.ScrollY;
+        var maximumX = Math.Max(0, scrollView.ContentSize.Width - scrollView.Width);
+        var maximumY = Math.Max(0, scrollView.ContentSize.Height - scrollView.Height);
+        var targetX = Math.Clamp(currentX + _dragAutoScrollDeltaX, 0, maximumX);
+        var targetY = Math.Clamp(currentY + _dragAutoScrollDeltaY, 0, maximumY);
+
+        if (Math.Abs(targetX - currentX) < 0.1 && Math.Abs(targetY - currentY) < 0.1)
+        {
+            StopDragAutoScroll();
+            return;
+        }
+
+        _dragAutoScrollTickInFlight = true;
+        try
+        {
+            await scrollView.ScrollToAsync(targetX, targetY, animated: false);
+        }
+        catch (Exception exception)
+        {
+            StopDragAutoScroll();
+            LogDragException("AutoScroll.Tick", exception, scrollView);
+        }
+        finally
+        {
+            _dragAutoScrollTickInFlight = false;
+            if (_dragCoordinator.IsActive && _dragAutoScrollView is not null &&
+                (Math.Abs(_dragAutoScrollDeltaX) >= 0.1 || Math.Abs(_dragAutoScrollDeltaY) >= 0.1))
+                ScheduleDragAutoScroll();
+        }
+    }
+
+    private void StopDragAutoScroll(ScrollView? expectedView = null)
+    {
+        if (expectedView is not null && !ReferenceEquals(_dragAutoScrollView, expectedView))
+            return;
+
+        _dragAutoScrollView = null;
+        _dragAutoScrollDeltaX = 0;
+        _dragAutoScrollDeltaY = 0;
+    }
+
     private void OnPageTabDragOver(object? sender, DragEventArgs e)
     {
+        UpdateDragAutoScroll(e, PageTabsScrollView, horizontal: true);
         try
         {
             if (!_viewModel.IsStructureEditing ||
@@ -889,6 +1029,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnPageTabDragLeave(object? sender, DragEventArgs e)
     {
+        StopDragAutoScroll(PageTabsScrollView);
         try
         {
             SetPageDropTargetVisual(sender, false);
@@ -2046,6 +2187,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnInsertionZoneDragOver(object? sender, DragEventArgs e)
     {
+        UpdateDragAutoScroll(e, ClientEditScrollView, horizontal: false);
         try
         {
             if (!_viewModel.IsStructureEditing)
@@ -2129,6 +2271,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnInsertionZoneDragLeave(object? sender, DragEventArgs e)
     {
+        StopDragAutoScroll(ClientEditScrollView);
         try
         {
             LogDragOverTarget("Insertion.DragLeave", sender);
@@ -2189,6 +2332,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnDropTargetDragOver(object? sender, DragEventArgs e)
     {
+        UpdateDragAutoScroll(e, ClientEditScrollView, horizontal: false);
         try
         {
             if (!_viewModel.IsStructureEditing)
@@ -2236,6 +2380,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnDropTargetDragLeave(object? sender, DragEventArgs e)
     {
+        StopDragAutoScroll(ClientEditScrollView);
         try
         {
             LogDragOverTarget("Target.DragLeave", sender);
@@ -2249,6 +2394,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnTailDropTargetDragOver(object? sender, DragEventArgs e)
     {
+        UpdateDragAutoScroll(e, ClientEditScrollView, horizontal: false);
         try
         {
             if (!_viewModel.IsStructureEditing)
@@ -2282,6 +2428,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnTailDropTargetDragLeave(object? sender, DragEventArgs e)
     {
+        StopDragAutoScroll(ClientEditScrollView);
         try
         {
             LogDragOverTarget("Tail.DragLeave", sender);
@@ -2572,6 +2719,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void EndReorderDrag()
     {
+        StopDragAutoScroll();
         LogDrag("Session.End.Start");
         // Always release the logical session even if Android has already detached
         // a native view while cancelling a drag. Cleanup must never leave the
