@@ -54,7 +54,7 @@ internal sealed class DragCoordinator
         double position,
         double extent,
         double edgeThreshold = 72,
-        double maxSpeed = 12)
+        double maxSpeed = 8)
     {
         if (!double.IsFinite(position) || !double.IsFinite(extent) ||
             !double.IsFinite(edgeThreshold) || !double.IsFinite(maxSpeed) ||
