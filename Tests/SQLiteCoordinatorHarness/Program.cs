@@ -21,6 +21,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("DRAG_07_PAGE_LAYOUT_MOVE_ORDER", TestDragPageLayoutMoveOrder),
     ("DRAG_08_PAGE_ITEM_INSERTION_ORDER", TestDragPageItemInsertionOrder),
     ("DRAG_09_PAYLOAD_KIND_GUARD", TestDragPayloadKindGuard),
+    ("DRAG_10_EMPTY_SOURCE_REJECTED", TestDragEmptySourceRejected),
     ("AGENDA_01_DAY_SELECTION_NOTIFIES_ACCESSIBILITY", TestAgendaDaySelectionNotifiesAccessibility),
     ("01_INIT_CONCURRENT", TestConcurrentInitializationAsync),
     ("02_CONCURRENT_WRITES", TestConcurrentWritesAsync),
@@ -227,6 +228,8 @@ static Task TestDragBlockTargetRules()
     Assert(coordinator.CanTargetBlock(target, Guid.Empty, false), "Un autre bloc doit être une cible valide.");
     Assert(coordinator.CanTargetBlock(Guid.Empty, Guid.NewGuid(), true), "Un champ autonome distinct doit être une cible de placement valide.");
     Assert(!coordinator.CanTargetBlock(Guid.Empty, source, true), "Un champ autonome ne peut pas être sa propre cible.");
+    Assert(!coordinator.CanTargetBlock(Guid.Empty, Guid.Empty, false), "Un bloc sans identifiant ne peut pas être une cible.");
+    Assert(!coordinator.CanTargetBlock(Guid.Empty, Guid.Empty, true), "Un champ autonome sans identifiant ne peut pas être une cible.");
     return Task.CompletedTask;
 }
 
@@ -242,6 +245,7 @@ static Task TestDragFieldSiblingRules()
     Assert(coordinator.CanTargetField(sibling, parent), "Un champ frère doit être une cible valide.");
     Assert(!coordinator.CanTargetField(Guid.NewGuid(), otherParent), "Un champ d'un autre bloc doit être refusé.");
     Assert(!coordinator.CanTargetField(Guid.NewGuid(), Guid.Empty), "Un champ autonome ne peut pas entrer dans un bloc.");
+    Assert(!coordinator.CanTargetField(Guid.Empty, parent), "Un champ sans identifiant ne peut pas être une cible.");
     return Task.CompletedTask;
 }
 
@@ -327,6 +331,24 @@ static Task TestDragPageLayoutMoveOrder()
         "Déposer la première page sur la troisième doit la placer à la position de la cible.");
     Assert(movedPages.OrderBy(page => page.DisplayOrder).Select(page => page.DisplayOrder).SequenceEqual([0, 1, 2]),
         "Les DisplayOrder des pages doivent être renumérotés sans trou.");
+    return Task.CompletedTask;
+}
+
+static Task TestDragEmptySourceRejected()
+{
+    var coordinator = new UltimateManager.Views.DragCoordinator();
+    var rejected = false;
+    try
+    {
+        coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.Block, Guid.Empty);
+    }
+    catch (ArgumentException)
+    {
+        rejected = true;
+    }
+
+    Assert(rejected, "Une session ne peut pas démarrer avec une source sans identifiant.");
+    Assert(!coordinator.IsActive, "Un démarrage invalide ne doit pas laisser une session active.");
     return Task.CompletedTask;
 }
 
