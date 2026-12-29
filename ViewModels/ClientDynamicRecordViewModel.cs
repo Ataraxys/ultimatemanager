@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using Microsoft.Extensions.Logging;
 using System.Globalization;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -19,8 +18,7 @@ public sealed class ClientDynamicRecordViewModel(
     IMeetingService? meetingService = null,
     IListRepository? listRepository = null,
     IDynamicFormRecordRepository? listRecordRepository = null,
-    IListSynchronizationService? listSynchronizationService = null,
-    ILogger<ClientDynamicRecordViewModel>? logger = null) : ObservableObject
+    IListSynchronizationService? listSynchronizationService = null) : ObservableObject
 {
     private readonly IClientDynamicRecordEditingService _formService = formService;
     private readonly DynamicFieldValueSerializer _serializer = serializer;
@@ -30,7 +28,6 @@ public sealed class ClientDynamicRecordViewModel(
     private readonly IListRepository? _listRepository = listRepository;
     private readonly IDynamicFormRecordRepository? _listRecordRepository = listRecordRepository;
     private readonly IListSynchronizationService? _listSynchronizationService = listSynchronizationService;
-    private readonly ILogger<ClientDynamicRecordViewModel>? _logger = logger;
     private Guid _recordId;
     private Guid _templateId;
     private Guid _externalEntityId;
@@ -69,6 +66,8 @@ public sealed class ClientDynamicRecordViewModel(
     }
 
     public event EventHandler? StructureHistoryChanged;
+
+    public Action<string>? DiagnosticSink { get; set; }
 
     public bool CanUndoStructure => _isDraft && _structureHistory.CanUndo;
     public bool CanRedoStructure => _isDraft && _structureHistory.CanRedo;
@@ -536,9 +535,8 @@ public sealed class ClientDynamicRecordViewModel(
                 template.Blocks.Select(block => block.Block.Id),
                 template.StandaloneFields.Select(field => field.Id),
                 Guid.NewGuid()).ToList();
-            _logger?.LogInformation(
-                "ClientDynamicRecord.Load.LayoutCompleted; ElapsedMs={ElapsedMs}; Pages={PageCount}; Blocks={BlockCount}; StandaloneFields={StandaloneFieldCount}",
-                stageTimer.ElapsedMilliseconds, _pages.Count, template.Blocks.Count, template.StandaloneFields.Count);
+            DiagnosticSink?.Invoke(
+                $"ClientDynamicRecord.Load.LayoutCompleted; ElapsedMs={stageTimer.ElapsedMilliseconds}; Pages={_pages.Count}; Blocks={template.Blocks.Count}; StandaloneFields={template.StandaloneFields.Count}");
             stageTimer.Restart();
             SelectedPageId = _pages.FirstOrDefault()?.Id ?? Guid.Empty;
             OnPropertyChanged(nameof(Pages));
@@ -591,22 +589,18 @@ public sealed class ClientDynamicRecordViewModel(
                 _initialFieldValues[field.Id] = field.SerializeValue();
             }
 
-            _logger?.LogInformation(
-                "ClientDynamicRecord.Load.MaterializationCompleted; ElapsedMs={ElapsedMs}; Blocks={BlockCount}; Fields={FieldCount}; StandaloneFields={StandaloneFieldCount}",
-                stageTimer.ElapsedMilliseconds, Blocks.Count, Blocks.Sum(block => block.Fields.Count), StandaloneFields.Count);
+            DiagnosticSink?.Invoke(
+                $"ClientDynamicRecord.Load.MaterializationCompleted; ElapsedMs={stageTimer.ElapsedMilliseconds}; Blocks={Blocks.Count}; Fields={Blocks.Sum(block => block.Fields.Count)}; StandaloneFields={StandaloneFields.Count}");
             stageTimer.Restart();
             await RefreshMeetingsAsync(record.Record.ExternalEntityId, cancellationToken);
-            _logger?.LogInformation(
-                "ClientDynamicRecord.Load.MeetingsCompleted; ElapsedMs={ElapsedMs}",
-                stageTimer.ElapsedMilliseconds);
+            DiagnosticSink?.Invoke(
+                $"ClientDynamicRecord.Load.MeetingsCompleted; ElapsedMs={stageTimer.ElapsedMilliseconds}");
             stageTimer.Restart();
             await RefreshListDropdownsAsync(cancellationToken);
-            _logger?.LogInformation(
-                "ClientDynamicRecord.Load.ListsCompleted; ElapsedMs={ElapsedMs}",
-                stageTimer.ElapsedMilliseconds);
-            _logger?.LogInformation(
-                "ClientDynamicRecord.Load.Completed; TotalElapsedMs={ElapsedMs}; Blocks={BlockCount}; Fields={FieldCount}; StandaloneFields={StandaloneFieldCount}",
-                loadTimer.ElapsedMilliseconds, Blocks.Count, Blocks.Sum(block => block.Fields.Count), StandaloneFields.Count);
+            DiagnosticSink?.Invoke(
+                $"ClientDynamicRecord.Load.ListsCompleted; ElapsedMs={stageTimer.ElapsedMilliseconds}");
+            DiagnosticSink?.Invoke(
+                $"ClientDynamicRecord.Load.Completed; TotalElapsedMs={loadTimer.ElapsedMilliseconds}; Blocks={Blocks.Count}; Fields={Blocks.Sum(block => block.Fields.Count)}; StandaloneFields={StandaloneFields.Count}");
         }
         finally
         {
