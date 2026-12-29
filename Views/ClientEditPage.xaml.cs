@@ -1745,21 +1745,29 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnInsertionZoneDragLeave(object? sender, DragEventArgs e)
     {
-        var context = GetDropTargetBindingContext(sender);
-        if (context is DynamicRecordBlockItem block && ReferenceEquals(_activeBlockInsertionTarget, block))
+        try
         {
-            block.IsReorderTarget = false;
-            _activeBlockInsertionTarget = null;
+            LogDragOverTarget("Insertion.DragLeave", sender);
+            var context = GetDropTargetBindingContext(sender);
+            if (context is DynamicRecordBlockItem block && ReferenceEquals(_activeBlockInsertionTarget, block))
+            {
+                block.IsReorderTarget = false;
+                _activeBlockInsertionTarget = null;
+            }
+            else if (context is DynamicRecordFieldItem field && ReferenceEquals(_activeFieldInsertionTarget, field))
+            {
+                field.IsReorderTarget = false;
+                _activeFieldInsertionTarget = null;
+            }
+            SetDropTargetVisual(sender, false, false);
+            if (GetDropTargetElement(sender) is Grid zone &&
+                ReferenceEquals(_activeInsertionZone, zone))
+                ResetInsertionZoneVisual();
         }
-        else if (context is DynamicRecordFieldItem field && ReferenceEquals(_activeFieldInsertionTarget, field))
+        catch (Exception exception)
         {
-            field.IsReorderTarget = false;
-            _activeFieldInsertionTarget = null;
+            LogDragException("Insertion.DragLeave", exception, sender);
         }
-        SetDropTargetVisual(sender, false, false);
-        if (GetDropTargetElement(sender) is Grid zone &&
-            ReferenceEquals(_activeInsertionZone, zone))
-            ResetInsertionZoneVisual();
     }
 
     private void ResetInsertionZoneVisual()
@@ -1838,7 +1846,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnDropTargetDragLeave(object? sender, DragEventArgs e)
     {
-        SetDropTargetVisual(sender, false, false);
+        try
+        {
+            LogDragOverTarget("Target.DragLeave", sender);
+            SetDropTargetVisual(sender, false, false);
+        }
+        catch (Exception exception)
+        {
+            LogDragException("Target.DragLeave", exception, sender);
+        }
     }
 
     private void OnTailDropTargetDragOver(object? sender, DragEventArgs e)
@@ -1876,7 +1892,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnTailDropTargetDragLeave(object? sender, DragEventArgs e)
     {
-        SetTailDropZoneVisual(sender, false);
+        try
+        {
+            LogDragOverTarget("Tail.DragLeave", sender);
+            SetTailDropZoneVisual(sender, false);
+        }
+        catch (Exception exception)
+        {
+            LogDragException("Tail.DragLeave", exception, sender);
+        }
     }
 
     private void SetTailDropZoneVisual(object? sender, bool isTarget)
