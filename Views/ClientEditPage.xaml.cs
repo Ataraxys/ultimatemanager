@@ -2098,10 +2098,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private static Color GetThemeColor(string key, string fallback)
     {
-        var resources = Application.Current?.Resources;
-        return resources is not null && resources.TryGetValue(key, out var value) && value is Color color
-            ? color
-            : Color.FromArgb(fallback);
+        var resources = Microsoft.Maui.Controls.Application.Current?.Resources;
+        if (resources is not null && resources.TryGetValue(key, out var value) && value is Color color)
+            return color;
+
+        return Color.FromArgb(fallback);
     }
 
     private async void OnCallDynamicFieldClicked(object? sender, EventArgs e)
