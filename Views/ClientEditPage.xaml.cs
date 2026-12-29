@@ -157,7 +157,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         try
         {
-            if (TryGetPaletteItem(e, out var paletteKind, out var paletteType, out _) && paletteKind == "field")
+            if (TryGetPaletteItem(e, dragText, out var paletteKind, out var paletteType, out _) && paletteKind == "field")
             {
                 e.Handled = true;
                 await _viewModel.AddFieldAsync(targetBlock, paletteType, string.Empty);
@@ -1110,7 +1110,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
             }
 
-            if (TryGetPaletteItem(e, out var paletteKind, out var paletteType, out _) &&
+            if (TryGetPaletteItem(e, dragText, out var paletteKind, out var paletteType, out _) &&
                 string.Equals(paletteKind, "block", StringComparison.Ordinal))
             {
                 e.Handled = true;
@@ -1807,7 +1807,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         try
         {
-            if (TryGetPaletteItem(e, out var paletteKind, out var paletteType, out _) && paletteKind == "field")
+            if (TryGetPaletteItem(e, dragText, out var paletteKind, out var paletteType, out _) && paletteKind == "field")
             {
                 e.Handled = true;
                 if (!target.IsStandaloneGroup)
@@ -2133,26 +2133,77 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
-    private static bool TryGetPaletteItem(DropEventArgs e, out string kind, out FieldType type, out string label)
+    private static bool TryGetPaletteItem(
+        DropEventArgs e,
+        string? dragText,
+        out string kind,
+        out FieldType type,
+        out string label)
     {
         kind = string.Empty;
         type = default;
         label = string.Empty;
-        if (!e.Data.Properties.TryGetValue("palette-item-kind", out var rawKind))
-            return false;
+
+        var hasPayload = DragPayloadParser.TryGetPalette(
+            dragText, out var payloadKind, out var payloadType, out var payloadLabel);
+        var hasProperties = e.Data.Properties.TryGetValue("palette-item-kind", out var rawKind);
+
+        if (!hasProperties)
+        {
+            if (!hasPayload)
+                return false;
+
+            kind = payloadKind;
+            if (kind == "block")
+                return true;
+
+            if (!Enum.TryParse(payloadType, ignoreCase: true, out type))
+            {
+                kind = string.Empty;
+                return false;
+            }
+
+            // Empty labels are valid; they can be filled in after insertion.
+            label = payloadLabel;
+            return true;
+        }
 
         kind = rawKind?.ToString() ?? string.Empty;
-        if (kind == "block")
-            return true;
-
-        if (kind != "field" ||
-            !e.Data.Properties.TryGetValue("palette-field-type", out var rawType) ||
-            !Enum.TryParse(rawType?.ToString(), out type) ||
-            !e.Data.Properties.TryGetValue("palette-field-label", out var rawLabel))
+        if (hasPayload && !string.Equals(kind, payloadKind, StringComparison.Ordinal))
+        {
+            kind = string.Empty;
             return false;
+        }
 
-        // An empty label is valid: users can name the field later in the editor.
+        if (kind == "block")
+            return !hasPayload || payloadType.Length == 0;
+
+        if (kind != "field")
+        {
+            kind = string.Empty;
+            return false;
+        }
+
+        var hasType = e.Data.Properties.TryGetValue("palette-field-type", out var rawType) &&
+                      Enum.TryParse(rawType?.ToString(), ignoreCase: true, out type);
+        var hasLabel = e.Data.Properties.TryGetValue("palette-field-label", out var rawLabel);
+        if (!hasType || !hasLabel)
+        {
+            kind = string.Empty;
+            return false;
+        }
+
         label = rawLabel?.ToString() ?? string.Empty;
+        if (hasPayload &&
+            (!string.Equals(type.ToString(), payloadType, StringComparison.OrdinalIgnoreCase) ||
+             !string.Equals(label, payloadLabel, StringComparison.Ordinal)))
+        {
+            kind = string.Empty;
+            type = default;
+            label = string.Empty;
+            return false;
+        }
+
         return true;
     }
 
