@@ -250,6 +250,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         InitializeComponent();
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _viewModel.DiagnosticSink = message => _logger.LogInformation("{LoadDiagnostic}", message);
         _clientService = clientService ?? throw new ArgumentNullException(nameof(clientService));
         _automaticBackupService = automaticBackupService ?? throw new ArgumentNullException(nameof(automaticBackupService));
         _meetingEditorPageFactory = meetingEditorPageFactory ?? throw new ArgumentNullException(nameof(meetingEditorPageFactory));
