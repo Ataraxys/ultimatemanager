@@ -25,6 +25,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("DRAG_11_LIST_TARGET_RULES", TestDragListTargetRules),
     ("DRAG_12_LIST_PAGE_ITEM_ORDER", TestDragListPageItemOrder),
     ("DRAG_13_LIST_PAYLOAD_PARSER", TestDragListPayloadParser),
+    ("DRAG_14_LIST_EMPTY_KEY_REJECTED", TestDragListEmptyKeyRejected),
     ("AGENDA_01_DAY_SELECTION_NOTIFIES_ACCESSIBILITY", TestAgendaDaySelectionNotifiesAccessibility),
     ("01_INIT_CONCURRENT", TestConcurrentInitializationAsync),
     ("02_CONCURRENT_WRITES", TestConcurrentWritesAsync),
@@ -334,6 +335,28 @@ static Task TestDragPageLayoutMoveOrder()
         "Déposer la première page sur la troisième doit la placer à la position de la cible.");
     Assert(movedPages.OrderBy(page => page.DisplayOrder).Select(page => page.DisplayOrder).SequenceEqual([0, 1, 2]),
         "Les DisplayOrder des pages doivent être renumérotés sans trou.");
+    return Task.CompletedTask;
+}
+
+static Task TestDragListEmptyKeyRejected()
+{
+    var coordinator = new UltimateManager.Views.DragCoordinator();
+    var rejected = false;
+    try
+    {
+        coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.List, Guid.Empty);
+    }
+    catch (ArgumentException)
+    {
+        rejected = true;
+    }
+
+    Assert(rejected && !coordinator.IsActive,
+        "Une liste sans clé stable ne peut pas démarrer une session de déplacement.");
+    coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.List, Guid.Empty, sourceKey: "agenda");
+    Assert(coordinator.IsListDrag && coordinator.SourceKey == "agenda",
+        "Une liste doit pouvoir démarrer avec une clé stable et sans identifiant GUID artificiel.");
+    coordinator.End();
     return Task.CompletedTask;
 }
 
