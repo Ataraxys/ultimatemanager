@@ -487,8 +487,6 @@ public sealed class TemplateEditorViewModel(
     {
         if (SelectedPageId == Guid.Empty)
             throw new InvalidOperationException("Le modèle ne contient aucune page.");
-        if (string.IsNullOrWhiteSpace(label))
-            throw new ArgumentException("Le nom du champ est obligatoire.", nameof(label));
 
         var field = await _formService.AddStandaloneFieldAsync(
             TemplateId, SelectedPageId, label.Trim(), fieldType, cancellationToken);
@@ -504,7 +502,7 @@ public sealed class TemplateEditorViewModel(
 
     public async Task AddFieldAsync(TemplateBlockEditorItem block, string label, FieldType fieldType, CancellationToken cancellationToken = default)
     {
-        var field = await _formService.AddFieldAsync(block.Id, string.IsNullOrWhiteSpace(label) ? GetDefaultLabel(fieldType) : label, fieldType, cancellationToken);
+        var field = await _formService.AddFieldAsync(block.Id, label?.Trim() ?? string.Empty, fieldType, cancellationToken);
         if (fieldType == FieldType.Dropdown)
         {
             field.OptionsJson = JsonSerializer.Serialize(new[] { "Option 1", "Option 2" });
