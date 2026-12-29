@@ -1062,7 +1062,7 @@ public sealed class ClientDynamicRecordViewModel(
             {
                 Id = Guid.NewGuid(),
                 TemplateId = _templateId,
-                Name = string.IsNullOrWhiteSpace(name) ? "Nouveau bloc" : name.Trim(),
+                Name = name?.Trim() ?? string.Empty,
                 DisplayOrder = Blocks.Count
             };
             var draftItem = new DynamicRecordBlockItem(draftBlock.Id, draftBlock.Name, []);
@@ -1083,7 +1083,7 @@ public sealed class ClientDynamicRecordViewModel(
 
         var block = await _formService.AddBlockAsync(
             _templateId,
-            string.IsNullOrWhiteSpace(name) ? "Nouveau bloc" : name.Trim(),
+            name?.Trim() ?? string.Empty,
             cancellationToken);
         var item = new DynamicRecordBlockItem(block.Id, block.Name, []);
         Blocks.Add(item);
