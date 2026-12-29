@@ -69,7 +69,9 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<MauiXaml Update="Views\ClientEditPage.xaml" Inflator="SourceGen" />
+		<MauiXaml Update="Views\ClientEditPage.xaml">
+			<Generator>MSBuild:Compile</Generator>
+		</MauiXaml>
 		<MauiXaml Update="Views\ContactImportPage.xaml" Inflator="SourceGen" />
 		<MauiXaml Update="Views\TemplateEditorPage.xaml">
 			<Generator>MSBuild:Compile</Generator>
