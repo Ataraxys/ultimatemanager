@@ -16,6 +16,10 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
 
     public ObservableCollection<Client> Clients { get; } = [];
     public ObservableCollection<TagFilterOption> TagOptions { get; } = [new TagFilterOption(AllTagsOption)];
+    public IReadOnlyList<string> AvailableTags => TagOptions
+        .Where(option => option.Name != AllTagsOption)
+        .Select(option => option.Name)
+        .ToArray();
     public IReadOnlyList<string> SortOptions { get; } =
         ["Nom (A à Z)", "Plus récemment modifiés", "Moins récemment modifiés"];
 
@@ -175,6 +179,46 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
         // et les tags, sans requête SQLite à chaque caractère.
         ApplyDirectoryView();
         return Task.CompletedTask;
+    }
+
+    public async Task UpdateClientTagsAsync(Client client, IReadOnlyList<string> tags, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(tags);
+
+        var normalizedTags = tags
+            .Select(tag => tag?.Trim() ?? string.Empty)
+            .Where(tag => tag.Length > 0)
+            .Distinct(StringComparer.CurrentCultureIgnoreCase)
+            .ToArray();
+
+        var previousTagsJson = client.TagsJson;
+        client.TagsJson = JsonSerializer.Serialize(normalizedTags);
+        client.UpdatedAt = DateTime.UtcNow;
+        try
+        {
+            var updated = await _clientService.UpdateAsync(client, cancellationToken);
+            var index = _sourceClients.ToList().FindIndex(item => item.Id == updated.Id);
+            if (index >= 0)
+            {
+                var source = _sourceClients.ToList();
+                source[index] = updated;
+                _sourceClients = source;
+            }
+            _tagsByClientId[updated.Id] = normalizedTags;
+            RefreshTagOptions();
+            ApplyDirectoryView();
+        }
+        catch
+        {
+            client.TagsJson = previousTagsJson;
+            throw;
+        }
+    }
+
+    public void SetTagFilter(string? tag)
+    {
+        SelectedTag = string.IsNullOrWhiteSpace(tag) ? AllTagsOption : tag.Trim();
     }
 
     private void RebuildTagCache()
