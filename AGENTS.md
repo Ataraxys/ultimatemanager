@@ -16,6 +16,19 @@ Ce fichier est le point d'entrée commun pour les agents de développement trava
 
 En cas de contradiction, préserver les données et le comportement existants, puis signaler explicitement le conflit au lieu de choisir silencieusement une règle.
 
+## Priorité des retours utilisateur et règles consolidées
+Avant chaque intervention, relire les retours les plus récents concernant le même parcours ou composant. En cas de contradiction sur un même sujet, la dernière consigne explicite de l'utilisateur prime ; conserver les décisions antérieures compatibles. Ne jamais réactiver une ancienne solution simplement parce qu'elle figure déjà dans un fichier d'instructions : la corriger ou la marquer comme obsolète dans le même lot.
+
+Toute correction ou remarque qui exprime une attente durable (fonctionnelle, UX, données, qualité ou méthode) doit être reportée dans les consignes canoniques et les agents spécialisés concernés, y compris QA. Ne pas laisser la règle uniquement dans l'historique de conversation. Distinguer une règle produit durable d'un incident ponctuel. ChatGPT, Copilot, Codex et les autres agents appliquent le même ensemble consolidé.
+
+Règles produit récemment confirmées à préserver :
+- Un champ dynamique ne doit jamais être créé, sauvegardé ou rendu durablement sans libellé. Le libellé doit être non vide, compréhensible, modifiable et conservé après sauvegarde/rechargement. Fournir un libellé par défaut explicite ou demander un nom ; refuser une validation vide. Ne jamais considérer un libellé vide comme un état normal à compléter « plus tard ».
+- Dans l'éditeur de fiche, l'utilisateur choisit explicitement d'ajouter un **Bloc**, un **Champ** ou une **Liste**. Agenda est un type de **Liste** sélectionnable dans l'éditeur, pas un champ imposé ni un composant injecté automatiquement dans les pages.
+- L'ajout depuis une fiche dont un bloc est déverrouillé doit réutiliser exactement le même menu, les mêmes objets métier et les mêmes types que l'éditeur de structure ; ne pas créer un deuxième système d'objets ou un parcours parallèle.
+- Le menu de personnalisation doit rester simple, compréhensible et contextuel ; ne pas exposer toutes les propriétés simultanément ni multiplier les commandes.
+- Pour un crash de drag-and-drop, instrumenter d'abord le cycle complet et récupérer les exceptions/stack traces ; diagnostiquer la cause avant de réécrire le mécanisme. Une CI verte est requise avant de demander une nouvelle session de test manuel.
+- Pour les lenteurs de chargement des contacts, mesurer séparément l'accès SQLite, l'initialisation, le mapping, le filtrage/tri et le rendu UI ; ne pas accuser la recherche locale sans preuve.
+
 ## 2. Architecture et qualité
 
 - Projet .NET MAUI, cible principale Android sur .NET 10 ; vérifier les frameworks réellement déclarés dans le projet avant toute commande.
