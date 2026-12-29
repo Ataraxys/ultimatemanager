@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Maui.Graphics;
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
@@ -262,12 +263,17 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         base.OnAppearing();
         if (!_hasClientQuery && !_viewModel.IsTemplateSelectionLoaded)
         {
+            var loadTimer = Stopwatch.StartNew();
             await _viewModel.LoadTemplateSelectionAsync(Guid.Empty);
+            _logger.LogInformation(
+                "ClientEditPage.Load.NewContactCompleted; TotalElapsedMs={ElapsedMs}",
+                loadTimer.ElapsedMilliseconds);
         }
     }
 
     public async void ApplyQueryAttributes(IDictionary<string, object> query)
     {
+        var navigationTimer = Stopwatch.StartNew();
         try
         {
             _hasClientQuery = false;
@@ -286,12 +292,25 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
             }
 
+            var clientTimer = Stopwatch.StartNew();
             var client = await _clientService.GetByIdAsync(id);
+            _logger.LogInformation(
+                "ClientEditPage.Load.ClientLookupCompleted; ElapsedMs={ElapsedMs}; ClientFound={ClientFound}",
+                clientTimer.ElapsedMilliseconds, client is not null);
             _viewModel.Load(client, structureEditing);
+            _logger.LogInformation(
+                "ClientEditPage.Load.CoreViewModelCompleted; ElapsedMs={ElapsedMs}",
+                clientTimer.ElapsedMilliseconds);
             await _viewModel.LoadTemplateSelectionAsync(id);
+            _logger.LogInformation(
+                "ClientEditPage.Load.NavigationCompleted; TotalElapsedMs={ElapsedMs}",
+                navigationTimer.ElapsedMilliseconds);
         }
         catch (Exception exception)
         {
+            _logger.LogError(exception,
+                "ClientEditPage.Load.Failed; ElapsedMs={ElapsedMs}",
+                navigationTimer.ElapsedMilliseconds);
             await DisplayAlertAsync("Chargement impossible", exception.Message, "OK");
         }
     }
