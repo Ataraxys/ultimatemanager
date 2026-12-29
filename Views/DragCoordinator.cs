@@ -50,6 +50,30 @@ internal sealed class DragCoordinator
         SourceKey = sourceKey;
     }
 
+    public static double GetEdgeScrollDelta(
+        double position,
+        double extent,
+        double edgeThreshold = 72,
+        double maxSpeed = 12)
+    {
+        if (!double.IsFinite(position) || !double.IsFinite(extent) ||
+            !double.IsFinite(edgeThreshold) || !double.IsFinite(maxSpeed) ||
+            extent <= 0 || edgeThreshold <= 0 || maxSpeed <= 0)
+            return 0;
+
+        if (position <= 0) return -maxSpeed;
+        if (position >= extent) return maxSpeed;
+
+        var distanceToStart = position;
+        var distanceToEnd = extent - position;
+        if (distanceToStart < edgeThreshold && distanceToStart <= distanceToEnd)
+            return -maxSpeed * (1 - Math.Clamp(distanceToStart / edgeThreshold, 0, 1));
+        if (distanceToEnd < edgeThreshold)
+            return maxSpeed * (1 - Math.Clamp(distanceToEnd / edgeThreshold, 0, 1));
+
+        return 0;
+    }
+
     public bool CanTargetBlock(Guid targetBlockId, Guid targetStandaloneFieldId, bool isStandaloneGroup) =>
         (IsBlockDrag || IsListDrag) &&
         (isStandaloneGroup
