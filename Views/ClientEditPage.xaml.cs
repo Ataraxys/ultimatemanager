@@ -28,11 +28,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private bool _isBlockDragActive;
     private bool _isFieldDragActive;
     private Guid _draggedFieldParentBlockId;
-    private IDispatcherTimer? _dragAutoScrollTimer;
-    private double? _lastDragPointerY;
-    private DateTime _dragEdgeEnteredAt;
-    private bool _isDragScrollTickRunning;
-    private Thickness? _activeDropTargetOriginalMargin;
     private ClipboardBlockSnapshot? _clipboardBlock;
     private ClipboardFieldSnapshot? _clipboardField;
     private bool _isCopyModeActive;
@@ -1579,130 +1574,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         return index >= 0 && index < parts.Length && Guid.TryParse(parts[index], out value);
     }
 
-    private void OnReorderSurfaceDragOver(object? sender, DragEventArgs e)
-    {
-        if (!IsReorderDragActive || !_viewModel.IsStructureEditing)
-        {
-            e.AcceptedOperation = DataPackageOperation.None;
-            return;
-        }
-
-        // The scroll surface tracks the pointer even between insertion targets.
-        // Edge auto-scroll is driven by a throttled timer, not by every DragOver event.
-        TrackDragPointer(e);
-        e.AcceptedOperation = DataPackageOperation.Copy;
-    }
-
-    private void OnReorderSurfaceDragLeave(object? sender, DragEventArgs e) { }
-
-    private void TrackDragPointer(DragEventArgs e)
-    {
-        if (!IsReorderDragActive || !_viewModel.IsStructureEditing)
-            return;
-
-        var position = e.GetPosition(ClientEditScrollView);
-        if (position is null)
-            return;
-
-        _lastDragPointerY = position.Value.Y;
-        var viewportHeight = ClientEditScrollView.Height;
-        var edgeSize = Math.Min(96d, Math.Max(56d, viewportHeight * 0.14d));
-        var isInsideEdgeZone = position.Value.Y < edgeSize ||
-                               position.Value.Y > viewportHeight - edgeSize;
-
-        // Do not keep a timer alive for the entire drag. Auto-scroll only runs
-        // while the pointer is actually held in an edge activation zone.
-        if (!isInsideEdgeZone)
-        {
-            _dragAutoScrollTimer?.Stop();
-            _dragEdgeEnteredAt = DateTime.MinValue;
-            return;
-        }
-
-        if (_dragAutoScrollTimer is null)
-        {
-            _dragAutoScrollTimer = Dispatcher.CreateTimer();
-            _dragAutoScrollTimer.Interval = TimeSpan.FromMilliseconds(100);
-            _dragAutoScrollTimer.Tick += OnDragAutoScrollTick;
-        }
-
-        if (!_dragAutoScrollTimer.IsRunning)
-            _dragAutoScrollTimer.Start();
-    }
-
-    private async void OnDragAutoScrollTick(object? sender, EventArgs e)
-    {
-        if (_isDragScrollTickRunning)
-            return;
-
-        if (!IsReorderDragActive || !_viewModel.IsStructureEditing ||
-            _lastDragPointerY is not double pointerY ||
-            ClientEditScrollView.Height <= 0)
-        {
-            StopDragAutoScroll();
-            return;
-        }
-
-        var viewportHeight = ClientEditScrollView.Height;
-        var edgeSize = Math.Min(96d, Math.Max(56d, viewportHeight * 0.14d));
-        var distanceIntoEdge = pointerY < edgeSize
-            ? edgeSize - pointerY
-            : pointerY > viewportHeight - edgeSize
-                ? pointerY - (viewportHeight - edgeSize)
-                : 0d;
-
-        if (distanceIntoEdge <= 0)
-        {
-            _dragEdgeEnteredAt = DateTime.MinValue;
-            return;
-        }
-
-        if (_dragEdgeEnteredAt == DateTime.MinValue)
-        {
-            _dragEdgeEnteredAt = DateTime.UtcNow;
-            return;
-        }
-
-        // A short dwell prevents accidental scrolling when the pointer merely
-        // passes through an edge. Velocity ramps with penetration into the edge.
-        if ((DateTime.UtcNow - _dragEdgeEnteredAt).TotalMilliseconds < 140)
-            return;
-
-        var normalized = Math.Clamp(distanceIntoEdge / edgeSize, 0d, 1d);
-        var velocity = 1d + (normalized * normalized * 7d);
-        var direction = pointerY < edgeSize ? -1d : 1d;
-        var maxScroll = Math.Max(0d, ClientEditScrollView.ContentSize.Height - viewportHeight);
-        var targetY = Math.Clamp(
-            ClientEditScrollView.ScrollY + (direction * velocity),
-            0d,
-            maxScroll);
-
-        if (Math.Abs(targetY - ClientEditScrollView.ScrollY) < 0.5d)
-            return;
-
-        _isDragScrollTickRunning = true;
-        try
-        {
-            // One non-animated scroll request every 100 ms, never overlapping.
-            await ClientEditScrollView.ScrollToAsync(0, targetY, false);
-        }
-        catch (Exception)
-        {
-            StopDragAutoScroll();
-        }
-        finally
-        {
-            _isDragScrollTickRunning = false;
-        }
-    }
-
-    private void StopDragAutoScroll()
-    {
-        _dragAutoScrollTimer?.Stop();
-        _lastDragPointerY = null;
-        _dragEdgeEnteredAt = DateTime.MinValue;
-    }
-
     private void OnReorderSurfaceDrop(object? sender, DropEventArgs e)
     {
         // Dropping on a card body or blank surface is intentionally a no-op.
@@ -1987,42 +1858,28 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         ResetDropTargetVisual();
         _activeDropTarget = target;
         _activeDropInsertAfter = insertAfter;
-        if (_activeDropTargetOriginalMargin is null)
-            _activeDropTargetOriginalMargin = target.Margin;
 
-        // Open a full insertion gap on the chosen side. Animating the margin
-        // lets MAUI reflow every neighbouring item rather than moving only
-        // the dragged card or displaying a static line.
-        var originalMargin = _activeDropTargetOriginalMargin.Value;
-        const double insertionGap = 18;
-        var targetMargin = new Thickness(
-            originalMargin.Left,
-            originalMargin.Top + (insertAfter ? 0 : insertionGap),
-            originalMargin.Right,
-            originalMargin.Bottom + (insertAfter ? insertionGap : 0));
-        target.AbortAnimation("ReorderGap");
-        // One layout pass avoids repeated full-stack measure/layout while Android
-        // dispatches high-frequency drag events over a deeply nested BindableLayout.
-        target.Margin = targetMargin;
+        // DragOver can fire many times per second. Only update paint properties:
+        // no margins, animations, scaling or layout re-measure during a native drag.
         target.Opacity = 1;
-        target.TranslationY = insertAfter ? 2 : -2;
         if (target is Border border)
         {
-            border.StrokeThickness = 2;
-            border.Stroke = new SolidColorBrush(Color.FromArgb("#2563EB"));
-            border.BackgroundColor = Color.FromArgb("#EAF2FF");
+            border.StrokeThickness = 2.5;
+            border.Stroke = new SolidColorBrush(Color.FromArgb("#1D4ED8"));
+            border.BackgroundColor = Color.FromArgb("#DBEAFE");
         }
         else
         {
-            target.BackgroundColor = Color.FromArgb("#EAF2FF");
+            target.BackgroundColor = Color.FromArgb("#DBEAFE");
         }
     }
 
     private void ResetDropTargetVisual()
-    {        if (_activeDropTarget is Border border)
+    {
+        if (_activeDropTarget is Border border)
         {
             border.StrokeThickness = 1;
-            border.Stroke = new SolidColorBrush(Color.FromArgb("#E5E7EB"));
+            border.Stroke = new SolidColorBrush(Color.FromArgb("#CBD5E1"));
             border.BackgroundColor = Colors.Transparent;
         }
         else if (_activeDropTarget is not null)
@@ -2031,16 +1888,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         if (_activeDropTarget is not null)
-        {
-            _activeDropTarget.AbortAnimation("ReorderGap");
-            if (_activeDropTargetOriginalMargin is Thickness originalMargin)
-                _activeDropTarget.Margin = originalMargin;
-            _activeDropTarget.TranslationY = 0;
-            _activeDropTarget.Scale = 1;
             _activeDropTarget.Opacity = 1;
-        }
 
-        _activeDropTargetOriginalMargin = null;
         _activeDropTarget = null;
         _activeDropInsertAfter = false;
     }
