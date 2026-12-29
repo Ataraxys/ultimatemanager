@@ -169,7 +169,7 @@
                                         <Label.Triggers>
                                             <DataTrigger TargetType="Label" Binding="{Binding IsReorderTarget}" Value="True">
                                                 <Setter Property="Text" Value="✓" />
-                                                <Setter Property="TextColor" Value="White" />
+                                                <Setter Property="TextColor" Value="{DynamicResource OnAccent}" />
                                             </DataTrigger>
                                         </Label.Triggers>
                                     </Label>
@@ -338,7 +338,7 @@
                                                                 <Label.Triggers>
                                                                     <DataTrigger TargetType="Label" Binding="{Binding IsReorderTarget}" Value="True">
                                                                         <Setter Property="Text" Value="✓" />
-                                                                        <Setter Property="TextColor" Value="White" />
+                                                                        <Setter Property="TextColor" Value="{DynamicResource OnAccent}" />
                                                                     </DataTrigger>
                                                                 </Label.Triggers>
                                                             </Label>
