@@ -16,6 +16,10 @@ var tests = new (string Name, Func<Task> Test)[]
     ("DRAG_02_FIELD_SIBLING_RULES", TestDragFieldSiblingRules),
     ("DRAG_03_BLOCK_END_RULES", TestDragBlockEndRules),
     ("DRAG_04_END_RESETS_SESSION", TestDragEndResetsSession),
+    ("DRAG_05_PAGE_TARGET_RULES", TestDragPageTargetRules),
+    ("DRAG_06_CONCURRENT_SESSION_REJECTED", TestDragConcurrentSessionRejected),
+    ("DRAG_07_PAGE_LAYOUT_MOVE_ORDER", TestDragPageLayoutMoveOrder),
+    ("DRAG_08_PAGE_ITEM_INSERTION_ORDER", TestDragPageItemInsertionOrder),
     ("AGENDA_01_DAY_SELECTION_NOTIFIES_ACCESSIBILITY", TestAgendaDaySelectionNotifiesAccessibility),
     ("01_INIT_CONCURRENT", TestConcurrentInitializationAsync),
     ("02_CONCURRENT_WRITES", TestConcurrentWritesAsync),
@@ -247,6 +251,7 @@ static Task TestDragBlockEndRules()
     coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.Field, Guid.NewGuid(), parent);
     Assert(coordinator.CanTargetBlockEnd(parent), "La fin du bloc parent doit être valide.");
     Assert(!coordinator.CanTargetBlockEnd(Guid.NewGuid()), "La fin d'un autre bloc doit être refusée.");
+    coordinator.End();
     coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.Field, Guid.NewGuid(), Guid.Empty);
     Assert(!coordinator.CanTargetBlockEnd(parent), "Un champ autonome ne peut pas être déposé dans une fin de bloc.");
     return Task.CompletedTask;
@@ -261,6 +266,92 @@ static Task TestDragEndResetsSession()
         "La fin du drag doit réinitialiser complètement la session.");
     Assert(!coordinator.CanTargetBlock(Guid.NewGuid(), Guid.NewGuid(), true),
         "Aucune destination ne doit être acceptée après la fin du drag.");
+    return Task.CompletedTask;
+}
+
+static Task TestDragPageTargetRules()
+{
+    var source = Guid.NewGuid();
+    var target = Guid.NewGuid();
+    var coordinator = new UltimateManager.Views.DragCoordinator();
+    coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.Page, source);
+    Assert(coordinator.IsPageDrag && coordinator.CanTargetPage(target),
+        "Un autre onglet doit être une cible valide pour déplacer une page.");
+    Assert(!coordinator.CanTargetPage(source),
+        "Une page ne peut pas être déposée sur son propre onglet.");
+    Assert(!coordinator.CanTargetPage(Guid.Empty),
+        "Une cible de page vide doit être refusée.");
+    Assert(!coordinator.CanTargetBlock(Guid.NewGuid(), Guid.Empty, false),
+        "Un déplacement de page ne doit pas accepter une cible de bloc.");
+    return Task.CompletedTask;
+}
+
+static Task TestDragConcurrentSessionRejected()
+{
+    var coordinator = new UltimateManager.Views.DragCoordinator();
+    coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.Block, Guid.NewGuid());
+    var rejected = false;
+    try
+    {
+        coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.Field, Guid.NewGuid(), Guid.NewGuid());
+    }
+    catch (InvalidOperationException)
+    {
+        rejected = true;
+    }
+
+    Assert(rejected, "Une seconde session ne doit pas écraser la source du glisser-déposer en cours.");
+    Assert(coordinator.IsBlockDrag, "La session initiale doit rester intacte après le rejet.");
+    coordinator.End();
+    return Task.CompletedTask;
+}
+
+static Task TestDragPageLayoutMoveOrder()
+{
+    var firstId = Guid.NewGuid();
+    var secondId = Guid.NewGuid();
+    var thirdId = Guid.NewGuid();
+    var pages = new[]
+    {
+        new DynamicFormTemplatePage(firstId, "A", 0, []),
+        new DynamicFormTemplatePage(secondId, "B", 1, []),
+        new DynamicFormTemplatePage(thirdId, "C", 2, [])
+    };
+
+    var moved = DynamicFormPageLayoutOperations.MovePage(pages, firstId, thirdId);
+    Assert(moved is not null, "Le déplacement vers un autre onglet doit produire une disposition.");
+    var orderedIds = moved!.OrderBy(page => page.DisplayOrder).Select(page => page.Id).ToArray();
+    Assert(orderedIds.SequenceEqual([secondId, thirdId, firstId]),
+        "Déposer la première page sur la troisième doit la placer à la position de la cible.");
+    Assert(moved.OrderBy(page => page.DisplayOrder).Select(page => page.DisplayOrder).SequenceEqual([0, 1, 2]),
+        "Les DisplayOrder des pages doivent être renumérotés sans trou.");
+    return Task.CompletedTask;
+}
+
+static Task TestDragPageItemInsertionOrder()
+{
+    var pageId = Guid.NewGuid();
+    var first = Guid.NewGuid();
+    var second = Guid.NewGuid();
+    var third = Guid.NewGuid();
+    var page = new DynamicFormTemplatePage(pageId, "Général", 0,
+    [
+        new DynamicFormTemplatePageItem("Block", first, null, 0),
+        new DynamicFormTemplatePageItem("Block", second, null, 1),
+        new DynamicFormTemplatePageItem("Block", third, null, 2)
+    ]);
+
+    var before = DynamicFormPageLayoutOperations.MoveItemWithinPage(
+        [page], pageId, "Block", first, "Block", third);
+    Assert(before is not null, "Un déplacement avant une cible valide doit être accepté.");
+    Assert(before![0].Items.Select(item => item.BlockId).SequenceEqual([second, first, third]),
+        "Un dépôt avant la troisième carte doit insérer la source juste avant celle-ci.");
+
+    var after = DynamicFormPageLayoutOperations.MoveItemWithinPage(
+        [page], pageId, "Block", first, "Block", third, placeAfter: true);
+    Assert(after is not null, "Un déplacement après une cible valide doit être accepté.");
+    Assert(after![0].Items.Select(item => item.BlockId).SequenceEqual([second, third, first]),
+        "Un dépôt après la troisième carte doit insérer la source juste après celle-ci.");
     return Task.CompletedTask;
 }
 
