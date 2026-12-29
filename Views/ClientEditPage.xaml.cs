@@ -228,21 +228,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
             }
 
-            if (TryGetListKey(e, dragText, out var sourceListKey))
-            {
-                if (!_dragCoordinator.IsListDrag ||
-                    !string.Equals(sourceListKey, _dragCoordinator.SourceKey, StringComparison.OrdinalIgnoreCase))
-                {
-                    LogDrag("Page.Drop.Rejected", sender, "List source does not match the active drag session");
-                    return;
-                }
-
-                e.Handled = true;
-                await _viewModel.MovePageItemToPageAsync(
-                    "List", Guid.Empty, target.Id, objectKey: sourceListKey);
-                return;
-            }
-
             if (TryGetGuid(e, dragText, "client-block-id", out var sourceBlockId))
             {
                 if (!_dragCoordinator.IsBlockDrag || sourceBlockId != _dragCoordinator.SourceId)
@@ -987,6 +972,21 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
                 e.Handled = true;
                 await _viewModel.MovePageToTargetAsync(sourcePageId, target.Id);
+                return;
+            }
+
+            if (TryGetListKey(e, dragText, out var sourceListKey))
+            {
+                if (!_dragCoordinator.IsListDrag ||
+                    !string.Equals(sourceListKey, _dragCoordinator.SourceKey, StringComparison.OrdinalIgnoreCase))
+                {
+                    LogDrag("Page.Drop.Rejected", sender, "List source does not match the active drag session");
+                    return;
+                }
+
+                e.Handled = true;
+                await _viewModel.MovePageItemToPageAsync(
+                    "List", Guid.Empty, target.Id, objectKey: sourceListKey);
                 return;
             }
 
