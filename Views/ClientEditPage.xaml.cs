@@ -855,6 +855,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
+        var pageTabsPosition = e.GetPosition(PageTabsScrollView);
+        if (pageTabsPosition is { } tabPoint &&
+            tabPoint.X >= 0 && tabPoint.X <= PageTabsScrollView.Width &&
+            tabPoint.Y >= 0 && tabPoint.Y <= PageTabsScrollView.Height)
+        {
+            StopDragAutoScroll(ClientEditScrollView);
+            return;
+        }
+
         UpdateDragAutoScroll(e, ClientEditScrollView, horizontal: false);
     }
 
