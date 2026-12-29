@@ -154,4 +154,46 @@ internal static class DragPayloadParser
 
         return key == "client-field-block-id" || value != Guid.Empty;
     }
+    public static bool TryGetPalette(
+        string? dragText,
+        out string kind,
+        out string fieldType,
+        out string label)
+    {
+        kind = string.Empty;
+        fieldType = string.Empty;
+        label = string.Empty;
+
+        var parts = (dragText ?? string.Empty).Split('|');
+        if (parts.Length < 3 ||
+            !string.Equals(parts[0], "UltimateManager", StringComparison.Ordinal) ||
+            !string.Equals(parts[1], "palette", StringComparison.Ordinal))
+            return false;
+
+        kind = parts[2];
+        if (string.Equals(kind, "block", StringComparison.Ordinal))
+            return parts.Length == 3;
+
+        if (!string.Equals(kind, "field", StringComparison.Ordinal) || parts.Length != 5 ||
+            string.IsNullOrWhiteSpace(parts[3]))
+        {
+            kind = string.Empty;
+            return false;
+        }
+
+        fieldType = parts[3];
+        try
+        {
+            label = Uri.UnescapeDataString(parts[4]);
+            return true;
+        }
+        catch (UriFormatException)
+        {
+            kind = string.Empty;
+            fieldType = string.Empty;
+            label = string.Empty;
+            return false;
+        }
+    }
+
 }
