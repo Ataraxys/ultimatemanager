@@ -767,15 +767,26 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnPageDragStarting(object? sender, DragStartingEventArgs e)
     {
-        if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
-        if (GetDropTargetBindingContext(sender) is DynamicFormTemplatePage page)
+        LogDrag("Page.Start", sender);
+        try
         {
-            e.Data.Text = $"UltimateManager|page|{page.Id}";
-            e.Data.Properties["client-page-id"] = page.Id.ToString();
+            if (!_viewModel.IsStructureEditing) { e.Cancel = true; LogDrag("Page.Cancelled", sender, "Structure editing disabled"); return; }
+            if (GetDropTargetBindingContext(sender) is DynamicFormTemplatePage page)
+            {
+                e.Data.Text = $"UltimateManager|page|{page.Id}";
+                e.Data.Properties["client-page-id"] = page.Id.ToString();
+                LogDrag("Page.Prepared", sender, e.Data.Text);
+            }
+            else
+            {
+                e.Cancel = true;
+                LogDrag("Page.Cancelled", sender, "Page binding missing");
+            }
         }
-        else
+        catch (Exception exception)
         {
             e.Cancel = true;
+            LogDragException("Page.Start", exception, sender);
         }
     }
 
@@ -1633,76 +1644,85 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnReorderSurfaceDrop(object? sender, DropEventArgs e)
     {
-        // Dropping on a card body or blank surface is intentionally a no-op.
-        EndReorderDrag();
+        LogDrag("Surface.Drop", sender, "No-op surface drop");
+        try { EndReorderDrag(); }
+        catch (Exception exception) { LogDragException("Surface.Drop.Cleanup", exception, sender); }
     }
 
     private void OnInsertionZoneDragOver(object? sender, DragEventArgs e)
     {
-        if (!_viewModel.IsStructureEditing)
+        try
         {
-            e.AcceptedOperation = DataPackageOperation.None;
-            return;
-        }
-
-        var targetContext = GetDropTargetBindingContext(sender);
-        if (IsBlockDragActive &&
-            (targetContext is not DynamicRecordBlockItem targetBlock ||
-             (!_dragCoordinator.IsActive && !targetBlock.IsDropTargetEnabled) ||
-             !_dragCoordinator.CanTargetBlock(targetBlock.BlockDefinitionId, targetBlock.Fields.FirstOrDefault()?.Id ?? Guid.Empty, targetBlock.IsStandaloneGroup)))
-        {
-            e.AcceptedOperation = DataPackageOperation.None;
-            return;
-        }
-
-        if (IsFieldDragActive &&
-            (targetContext is not DynamicRecordFieldItem targetField ||
-             (!_dragCoordinator.IsActive && !targetField.IsDropTargetEnabled) ||
-             !_dragCoordinator.CanTargetField(targetField.Id, targetField.Definition.BlockDefinitionId)))
-        {
-            e.AcceptedOperation = DataPackageOperation.None;
-            return;
-        }
-
-        e.AcceptedOperation = DataPackageOperation.Copy;
-        if (targetContext is DynamicRecordBlockItem activeBlock)
-        {
-            if (!ReferenceEquals(_activeBlockInsertionTarget, activeBlock))
+            if (!_viewModel.IsStructureEditing)
             {
-                if (_activeBlockInsertionTarget is not null) _activeBlockInsertionTarget.IsReorderTarget = false;
-                _activeBlockInsertionTarget = activeBlock;
-                activeBlock.IsReorderTarget = true;
+                e.AcceptedOperation = DataPackageOperation.None;
+                return;
             }
-        }
-        else if (targetContext is DynamicRecordFieldItem activeField)
-        {
-            if (!ReferenceEquals(_activeFieldInsertionTarget, activeField))
+
+            var targetContext = GetDropTargetBindingContext(sender);
+            LogDragOverTarget("Insertion.DragOver", sender);
+            if (IsBlockDragActive &&
+                (targetContext is not DynamicRecordBlockItem targetBlock ||
+                 (!_dragCoordinator.IsActive && !targetBlock.IsDropTargetEnabled) ||
+                 !_dragCoordinator.CanTargetBlock(targetBlock.BlockDefinitionId, targetBlock.Fields.FirstOrDefault()?.Id ?? Guid.Empty, targetBlock.IsStandaloneGroup)))
             {
-                if (_activeFieldInsertionTarget is not null) _activeFieldInsertionTarget.IsReorderTarget = false;
-                _activeFieldInsertionTarget = activeField;
-                activeField.IsReorderTarget = true;
+                e.AcceptedOperation = DataPackageOperation.None;
+                return;
             }
-        }
-        // Keep DragOver lightweight: only update the currently active insertion
-        // indicator. Avoid per-event layout/paint mutations on Android's UI thread.
-        if (GetDropTargetElement(sender) is Grid zone &&
-            !ReferenceEquals(_activeInsertionZone, zone))
-        {
-            ResetInsertionZoneVisual();
-            _activeInsertionZone = zone;
-            if (GetInsertionIndicator(zone) is Border indicator)
+
+            if (IsFieldDragActive &&
+                (targetContext is not DynamicRecordFieldItem targetField ||
+                 (!_dragCoordinator.IsActive && !targetField.IsDropTargetEnabled) ||
+                 !_dragCoordinator.CanTargetField(targetField.Id, targetField.Definition.BlockDefinitionId)))
             {
-                indicator.BackgroundColor = GetThemeColor("Accent", "#176B57");
-                indicator.Stroke = new SolidColorBrush(GetThemeColor("DragTargetBorder", "#176B57"));
-                indicator.StrokeThickness = 2;
-                indicator.Opacity = 1;
-                indicator.ScaleY = 1;
-                if (indicator.Content is Label label)
+                e.AcceptedOperation = DataPackageOperation.None;
+                return;
+            }
+
+            e.AcceptedOperation = DataPackageOperation.Copy;
+            if (targetContext is DynamicRecordBlockItem activeBlock)
+            {
+                if (!ReferenceEquals(_activeBlockInsertionTarget, activeBlock))
                 {
-                    label.Text = "✓";
-                    label.TextColor = GetThemeColor("OnAccent", "#FFFFFF");
+                    if (_activeBlockInsertionTarget is not null) _activeBlockInsertionTarget.IsReorderTarget = false;
+                    _activeBlockInsertionTarget = activeBlock;
+                    activeBlock.IsReorderTarget = true;
                 }
             }
+            else if (targetContext is DynamicRecordFieldItem activeField)
+            {
+                if (!ReferenceEquals(_activeFieldInsertionTarget, activeField))
+                {
+                    if (_activeFieldInsertionTarget is not null) _activeFieldInsertionTarget.IsReorderTarget = false;
+                    _activeFieldInsertionTarget = activeField;
+                    activeField.IsReorderTarget = true;
+                }
+            }
+
+            if (GetDropTargetElement(sender) is Grid zone &&
+                !ReferenceEquals(_activeInsertionZone, zone))
+            {
+                ResetInsertionZoneVisual();
+                _activeInsertionZone = zone;
+                if (GetInsertionIndicator(zone) is Border indicator)
+                {
+                    indicator.BackgroundColor = GetThemeColor("Accent", "#176B57");
+                    indicator.Stroke = new SolidColorBrush(GetThemeColor("DragTargetBorder", "#176B57"));
+                    indicator.StrokeThickness = 2;
+                    indicator.Opacity = 1;
+                    indicator.ScaleY = 1;
+                    if (indicator.Content is Label label)
+                    {
+                        label.Text = "✓";
+                        label.TextColor = GetThemeColor("OnAccent", "#FFFFFF");
+                    }
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            LogDragException("Insertion.DragOver", exception, sender);
         }
     }
 
@@ -1760,35 +1780,43 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnDropTargetDragOver(object? sender, DragEventArgs e)
     {
-        if (!_viewModel.IsStructureEditing)
+        try
+        {
+            if (!_viewModel.IsStructureEditing)
+            {
+                e.AcceptedOperation = DataPackageOperation.None;
+                return;
+            }
+
+            var targetContext = GetDropTargetBindingContext(sender);
+            LogDragOverTarget("Target.DragOver", sender);
+            if (IsBlockDragActive &&
+                (targetContext is not DynamicRecordBlockItem targetBlock ||
+                 (!_dragCoordinator.IsActive && !targetBlock.IsDropTargetEnabled) ||
+                 !_dragCoordinator.CanTargetBlock(targetBlock.BlockDefinitionId, targetBlock.Fields.FirstOrDefault()?.Id ?? Guid.Empty, targetBlock.IsStandaloneGroup)))
+            {
+                e.AcceptedOperation = DataPackageOperation.None;
+                return;
+            }
+
+            if (IsFieldDragActive &&
+                (targetContext is not DynamicRecordFieldItem targetField ||
+                 (!_dragCoordinator.IsActive && !targetField.IsDropTargetEnabled) ||
+                 !_dragCoordinator.CanTargetField(targetField.Id, targetField.Definition.BlockDefinitionId)))
+            {
+                e.AcceptedOperation = DataPackageOperation.None;
+                return;
+            }
+
+            e.AcceptedOperation = DataPackageOperation.Copy;
+            BeginReorderDrag();
+            SetDropTargetVisual(sender, true, ResolveDropInsertAfter(sender, e));
+        }
+        catch (Exception exception)
         {
             e.AcceptedOperation = DataPackageOperation.None;
-            return;
+            LogDragException("Target.DragOver", exception, sender);
         }
-
-        var targetContext = GetDropTargetBindingContext(sender);
-        if (IsBlockDragActive &&
-            (targetContext is not DynamicRecordBlockItem targetBlock ||
-             (!_dragCoordinator.IsActive && !targetBlock.IsDropTargetEnabled) ||
-             !_dragCoordinator.CanTargetBlock(targetBlock.BlockDefinitionId, targetBlock.Fields.FirstOrDefault()?.Id ?? Guid.Empty, targetBlock.IsStandaloneGroup)))
-        {
-            e.AcceptedOperation = DataPackageOperation.None;
-            return;
-        }
-
-        if (IsFieldDragActive &&
-            (targetContext is not DynamicRecordFieldItem targetField ||
-             (!_dragCoordinator.IsActive && !targetField.IsDropTargetEnabled) ||
-             !_dragCoordinator.CanTargetField(targetField.Id, targetField.Definition.BlockDefinitionId)))
-        {
-            e.AcceptedOperation = DataPackageOperation.None;
-            return;
-        }
-
-        // MAUI exposes Copy/Link/None; the app performs the structural move itself on drop.
-        e.AcceptedOperation = DataPackageOperation.Copy;
-        BeginReorderDrag();
-        SetDropTargetVisual(sender, true, ResolveDropInsertAfter(sender, e));
     }
 
     private void OnDropTargetDragLeave(object? sender, DragEventArgs e)
@@ -1798,26 +1826,35 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnTailDropTargetDragOver(object? sender, DragEventArgs e)
     {
-        if (!_viewModel.IsStructureEditing)
+        try
+        {
+            if (!_viewModel.IsStructureEditing)
+            {
+                e.AcceptedOperation = DataPackageOperation.None;
+                return;
+            }
+
+            var target = GetDropTargetElement(sender);
+            var isPageEnd = target is Border { AutomationId: "PageEndInsertion" } && IsBlockDragActive;
+            var isBlockEnd = IsFieldDragActive &&
+                GetDropTargetBindingContext(sender) is DynamicRecordBlockItem targetBlock &&
+                targetBlock.IsFieldEndDropTarget &&
+                _dragCoordinator.CanTargetBlockEnd(targetBlock.BlockDefinitionId);
+            if (!isPageEnd && !isBlockEnd)
+            {
+                e.AcceptedOperation = DataPackageOperation.None;
+                return;
+            }
+
+            LogDragOverTarget("Tail.DragOver", sender);
+            e.AcceptedOperation = DataPackageOperation.Copy;
+            SetTailDropZoneVisual(sender, true);
+        }
+        catch (Exception exception)
         {
             e.AcceptedOperation = DataPackageOperation.None;
-            return;
+            LogDragException("Tail.DragOver", exception, sender);
         }
-
-        var target = GetDropTargetElement(sender);
-        var isPageEnd = target is Border { AutomationId: "PageEndInsertion" } && IsBlockDragActive;
-        var isBlockEnd = IsFieldDragActive &&
-            GetDropTargetBindingContext(sender) is DynamicRecordBlockItem targetBlock &&
-            targetBlock.IsFieldEndDropTarget &&
-            _dragCoordinator.CanTargetBlockEnd(targetBlock.BlockDefinitionId);
-        if (!isPageEnd && !isBlockEnd)
-        {
-            e.AcceptedOperation = DataPackageOperation.None;
-            return;
-        }
-
-        e.AcceptedOperation = DataPackageOperation.Copy;
-        SetTailDropZoneVisual(sender, true);
     }
 
     private void OnTailDropTargetDragLeave(object? sender, DragEventArgs e)
@@ -2079,6 +2116,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     
     private void BeginReorderDrag(string? dragKind = null, Guid sourceId = default, Guid parentBlockId = default)
     {
+        LogDrag("Session.Begin.Request", detail: $"RequestedKind={dragKind}; RequestedSource={sourceId}; RequestedParent={parentBlockId}");
         if (dragKind is not null)
         {
             var kind = string.Equals(dragKind, "block", StringComparison.Ordinal)
@@ -2090,10 +2128,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
 
         IsReorderDragActive = _dragCoordinator.IsActive;
+        LogDrag("Session.Begin.Completed");
     }
 
     private void EndReorderDrag()
     {
+        LogDrag("Session.End.Start");
         // Always release the logical session even if Android has already detached
         // a native view while cancelling a drag. Cleanup must never leave the
         // editor stuck in reorder mode or throw from DropCompleted (async-void).
@@ -2124,6 +2164,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             IsBlockDragActive = false;
             IsFieldDragActive = false;
             _draggedFieldParentBlockId = Guid.Empty;
+            _lastLoggedDragOverTarget = null;
+            LogDrag("Session.End.Completed");
         }
     }
 
