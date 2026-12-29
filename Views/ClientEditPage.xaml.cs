@@ -286,6 +286,23 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         _viewModel.Load(null);
     }
 
+    protected override void OnDisappearing()
+    {
+        if (_dragCoordinator.IsActive || IsReorderDragActive)
+        {
+            try
+            {
+                EndReorderDrag();
+            }
+            catch (Exception exception)
+            {
+                LogDragException("Page.Disappearing.Cleanup", exception);
+            }
+        }
+
+        base.OnDisappearing();
+    }
+
     protected override async void OnAppearing()
     {
         base.OnAppearing();
