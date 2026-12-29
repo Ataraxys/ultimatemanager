@@ -2146,7 +2146,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         var hasPayload = DragPayloadParser.TryGetPalette(
             dragText, out var payloadKind, out var payloadType, out var payloadLabel);
+        var hasText = !string.IsNullOrWhiteSpace(dragText);
         var hasProperties = e.Data.Properties.TryGetValue("palette-item-kind", out var rawKind);
+
+        if (hasText && !hasPayload)
+            return false;
 
         if (!hasProperties)
         {
@@ -2209,42 +2213,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private static bool TryGetGuid(DropEventArgs e, string? dragText, string key, out Guid value)
     {
-        value = Guid.Empty;
-        if (e.Data.Properties.TryGetValue(key, out var raw) &&
-            Guid.TryParse(raw?.ToString(), out value))
-        {
-            if (key != "client-field-block-id" && value == Guid.Empty)
-                return false;
-
-            if (!string.IsNullOrWhiteSpace(dragText))
-                return DragPayloadParser.TryGetGuid(dragText, key, out var payloadId) && payloadId == value;
-
-            return true;
-        }
-
-        // Android can omit custom properties; validate the payload kind before
-        // accepting the portable text fallback.
-        return DragPayloadParser.TryGetGuid(dragText, key, out value);
+        var hasProperty = e.Data.Properties.TryGetValue(key, out var raw);
+        // When Android omits custom properties, use the typed portable payload.
+        // If both representations exist, reject malformed or conflicting values.
+        return DragPayloadParser.TryGetGuid(
+            dragText, key, hasProperty, raw?.ToString(), out value);
     }
 
     private static bool TryGetListKey(DropEventArgs e, string? dragText, out string listKey)
     {
-        listKey = string.Empty;
-        if (e.Data.Properties.TryGetValue("client-list-key", out var raw) &&
-            !string.IsNullOrWhiteSpace(raw?.ToString()))
-        {
-            listKey = raw!.ToString()!;
-            if (!string.IsNullOrWhiteSpace(dragText) &&
-                (!DragPayloadParser.TryGetString(dragText, "client-list-key", out var payloadKey) ||
-                 !string.Equals(listKey, payloadKey, StringComparison.OrdinalIgnoreCase)))
-            {
-                listKey = string.Empty;
-                return false;
-            }
-            return true;
-        }
-
-        return DragPayloadParser.TryGetString(dragText, "client-list-key", out listKey);
+        var hasProperty = e.Data.Properties.TryGetValue("client-list-key", out var raw);
+        return DragPayloadParser.TryGetString(
+            dragText, "client-list-key", hasProperty, raw?.ToString(), out listKey);
     }
 
     private void OnReorderSurfaceDrop(object? sender, DropEventArgs e)
