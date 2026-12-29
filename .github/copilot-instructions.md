@@ -85,12 +85,14 @@ Le résultat attendu est une interaction de réorganisation moderne de type **li
 
 Ne pas présumer que des zones d'insertion visibles sont la meilleure solution. Les zones de hit-testing peuvent rester invisibles ; le feedback doit être assuré par l'élévation de la carte, le placeholder, l'espacement animé des voisins et l'aperçu du résultat. Garder une solution de repli plus explicite uniquement si les tests d'utilisabilité montrent que le modèle spatial est ambigu.
 
-### Invariants obligatoires des libellés de champs
-- Tout champ dynamique possède un libellé non nul, non vide et non composé uniquement d'espaces. Il s'agit de sa désignation fonctionnelle, distincte de sa valeur utilisateur.
-- À la création depuis la palette, utiliser le libellé fourni par le type d'objet comme valeur initiale, ou demander explicitement un nom avant création. Ne jamais créer un champ avec un libellé vide en supposant qu'il sera complété plus tard.
-- Toute édition, réorganisation, duplication, copie de template, sauvegarde automatique, sérialisation/désérialisation ou restauration doit conserver le libellé exact. Ne jamais le recalculer à partir de la valeur, du type ou de l'ordre si un libellé existe déjà.
-- Valider le libellé à la frontière applicative/persistance, pas uniquement dans l'interface. Pour les anciennes données qui contiennent déjà un libellé vide, préserver la donnée et appliquer un fallback d'affichage déterministe sans écraser silencieusement l'enregistrement ; proposer une correction explicite plutôt qu'une migration destructive.
-- Ajouter des tests de non-régression couvrant création, renommage, autosauvegarde, fermeture/réouverture, réorganisation, copie/application de template et sauvegarde/restauration.
+### Identité et libellés des champs/blocs dynamiques
+- L'identité et le référencement d'un champ ou d'un bloc reposent exclusivement sur son ID stable (Guid). Ne jamais utiliser son libellé/nom comme clé, identifiant, relation, critère d'unicité ou condition d'existence.
+- Le libellé d'un champ et le nom d'un bloc sont des métadonnées de présentation facultatives. Une chaîne vide ou composée d'espaces est valide et doit être conservée comme telle ; des libellés identiques sont autorisés.
+- La création, le déplacement, la sauvegarde, le rechargement, la duplication, l'application d'un template et la restauration doivent fonctionner même si le libellé est vide. Ne jamais substituer silencieusement un nom générique au libellé vide.
+- Distinguer strictement Annuler (valeur null) de Confirmer avec texte vide : seul Annuler interrompt la création.
+- View déverrouillé et Edit doivent proposer les mêmes types, objets et comportements d'ajout. Aucun prompt de nom obligatoire et aucun contrôle de validation ne doit bloquer une création sur libellé vide.
+- Les valeurs des contacts sont référencées par FieldId ; la structure par BlockId/FieldId. Ne jamais faire dépendre la persistance ou l'affectation de valeurs du texte du libellé.
+- Ajouter des tests couvrant IDs distincts avec libellés vides/dupliqués, conservation après round-trip, déplacement, autosauvegarde, duplication et application de template.
 
 ### Règles actuelles de l'éditeur
 - L'éditeur présente trois choix explicites et distincts : **Bloc**, **Champ**, **Liste**. Agenda est une option de type Liste que l'utilisateur ajoute depuis cet éditeur ; il ne doit jamais être injecté automatiquement dans les pages comme un champ ou un bloc imposé.
