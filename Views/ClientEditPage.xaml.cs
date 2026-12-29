@@ -137,6 +137,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private async void OnBlockFieldsEndDrop(object? sender, DropEventArgs e)
     {
         BeginDropHandler();
+        e.Handled = true;
         try
         {
             LogDrag("BlockTail.Drop.Enter", sender);
@@ -217,6 +218,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private async void OnPageEndDrop(object? sender, DropEventArgs e)
     {
         BeginDropHandler();
+        e.Handled = true;
         try
         {
             LogDrag("PageTail.Drop.Enter", sender);
@@ -1127,6 +1129,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private async void OnPageDrop(object? sender, DropEventArgs e)
     {
         BeginDropHandler();
+        e.Handled = true;
         try
         {
             LogDrag("Page.Drop.Enter", sender);
@@ -1820,6 +1823,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private async void OnBlockDrop(object? sender, DropEventArgs e)
     {
         BeginDropHandler();
+        e.Handled = true;
         try
         {
             LogDrag("Block.Drop.Enter", sender);
@@ -1976,6 +1980,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private async void OnFieldDrop(object? sender, DropEventArgs e)
     {
         BeginDropHandler();
+        e.Handled = true;
         try
         {
             LogDrag("Field.Drop.Enter", sender);
