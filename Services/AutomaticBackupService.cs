@@ -21,7 +21,7 @@ public sealed class AutomaticBackupService(
             {
                 await _completeBackupService.CreateAsync(cancellationToken);
             }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            catch (OperationCanceledException)
             {
                 throw;
             }
