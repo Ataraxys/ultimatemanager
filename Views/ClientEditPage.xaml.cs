@@ -217,6 +217,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             {
                 if (!_dragCoordinator.IsListDrag ||
                     !string.Equals(sourceListKey, _dragCoordinator.SourceKey, StringComparison.OrdinalIgnoreCase))
+                    return;
+
+                e.Handled = true;
+                await _viewModel.MovePageItemToEndAsync(
+                    "List", Guid.Empty, objectKey: sourceListKey);
+                return;
+            }
+
+            if (TryGetListKey(e, dragText, out var sourceListKey))
+            {
+                if (!_dragCoordinator.IsListDrag ||
+                    !string.Equals(sourceListKey, _dragCoordinator.SourceKey, StringComparison.OrdinalIgnoreCase))
                 {
                     LogDrag("Page.Drop.Rejected", sender, "List source does not match the active drag session");
                     return;
@@ -228,20 +240,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
             }
 
-            if (TryGetListKey(e, dragText, out var sourceListKey))
-            {
-                if (!_dragCoordinator.IsListDrag ||
-                    !string.Equals(sourceListKey, _dragCoordinator.SourceKey, StringComparison.OrdinalIgnoreCase))
-                    return;
-
-                e.Handled = true;
-                await _viewModel.MovePageItemToEndAsync(
-                    "List", Guid.Empty, objectKey: sourceListKey);
-                return;
-            }
-
             if (TryGetGuid(e, dragText, "client-block-id", out var sourceBlockId))
             {
+                if (!_dragCoordinator.IsBlockDrag || sourceBlockId != _dragCoordinator.SourceId)
+                    return;
+
                 e.Handled = true;
                 await _viewModel.MovePageItemToEndAsync("Block", sourceBlockId);
                 return;
@@ -251,6 +254,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 TryGetGuid(e, dragText, "client-field-block-id", out var sourceParentBlockId) &&
                 sourceParentBlockId == Guid.Empty)
             {
+                if (!_dragCoordinator.IsBlockDrag || sourceFieldId != _dragCoordinator.SourceId)
+                    return;
+
                 e.Handled = true;
                 await _viewModel.MovePageItemToEndAsync("Field", sourceFieldId);
             }
