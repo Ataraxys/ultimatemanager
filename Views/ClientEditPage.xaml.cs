@@ -153,10 +153,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             if (TryGetPaletteItem(e, out var paletteKind, out var paletteType, out _) && paletteKind == "field")
             {
                 e.Handled = true;
-                var paletteItem = _viewModel.FieldPaletteItems.First(item => item.Type == paletteType);
-                var label = await DisplayPromptAsync("Nouveau champ dans le bloc", "Nom du champ", "Ajouter", "Annuler", paletteItem.Label);
-                if (label is not null)
-                    await _viewModel.AddFieldAsync(targetBlock, paletteType, label.Trim());
+                await _viewModel.AddFieldAsync(targetBlock, paletteType, string.Empty);
 
                 return;
             }
@@ -1013,8 +1010,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         try
         {
             var name = await DisplayPromptAsync(
-                "Nouveau bloc", "Nom du bloc", "Créer", "Annuler", initialValue: "Nouveau bloc");
-            if (string.IsNullOrWhiteSpace(name))
+                "Nouveau bloc", "Nom du bloc (facultatif)", "Créer", "Annuler", initialValue: string.Empty);
+            if (name is null)
                 return;
 
             string? anchorType = null;
@@ -1415,10 +1412,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             if (TryGetPaletteItem(e, out var paletteKind, out var paletteType, out _) && paletteKind == "field")
             {
                 e.Handled = true;
-                var paletteItem = _viewModel.FieldPaletteItems.First(item => item.Type == paletteType);
-                var label = await DisplayPromptAsync("Nouveau champ dans le bloc", "Nom du champ", "Ajouter", "Annuler", paletteItem.Label);
-                if (label is not null && !target.IsStandaloneGroup)
-                    await _viewModel.AddFieldAsync(target, paletteType, label.Trim());
+                if (!target.IsStandaloneGroup)
+                    await _viewModel.AddFieldAsync(target, paletteType, string.Empty);
                 return;
             }
 
