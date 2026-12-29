@@ -18,7 +18,7 @@ public partial class ClientsPage : ContentPage
 
     private async void OnEditTagsClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: Client client })
+        if (sender is not BindableObject { BindingContext: Client client })
             return;
 
         var picker = new TagSelectionPage(
