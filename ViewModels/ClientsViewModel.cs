@@ -193,6 +193,7 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
             .ToArray();
 
         var previousTagsJson = client.TagsJson;
+        var previousUpdatedAt = client.UpdatedAt;
         client.TagsJson = JsonSerializer.Serialize(normalizedTags);
         client.UpdatedAt = DateTime.UtcNow;
         try
@@ -212,6 +213,7 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
         catch
         {
             client.TagsJson = previousTagsJson;
+            client.UpdatedAt = previousUpdatedAt;
             throw;
         }
     }
