@@ -23,7 +23,7 @@
             <Border Padding="12,9" StrokeThickness="0" StrokeShape="RoundRectangle 12"
                     BackgroundColor="{DynamicResource Secondary}"
                     IsVisible="{Binding IsExistingStructureEditing}">
-                <Label Text="MODE STRUCTURE  ·  Déverrouillez un bloc pour ajouter ses champs. Maintenez ⠿ pour déplacer."
+                <Label Text="MODE STRUCTURE  ·  Déverrouillez un bloc pour ajouter ses champs. Maintenez les poignées pour déplacer les éléments ; glissez un onglet pour réordonner les pages."
                        FontSize="12" TextColor="{DynamicResource Primary}" />
             </Border>
             <Border Padding="12,9" StrokeThickness="0" StrokeShape="RoundRectangle 12"
@@ -86,7 +86,7 @@
                     <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Pages}" Spacing="8">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="application:DynamicFormTemplatePage">
-                                <Border Padding="4,2" Stroke="{DynamicResource Gray200}" StrokeShape="RoundRectangle 12"><Button Text="{Binding Title}" Clicked="OnPageSelected" Padding="12,9" CornerRadius="10" FontFamily="OpenSansSemibold">
+                                <Border Padding="4,2" Stroke="{DynamicResource Gray200}" StrokeShape="RoundRectangle 12"><Button Text="{Binding Title}" ImageSource="grip_vertical.svg" ContentLayout="Left,6" Clicked="OnPageSelected" Padding="12,9" CornerRadius="10" FontFamily="OpenSansSemibold" SemanticProperties.Description="Maintenir pour réordonner cette page">
                                     <Button.GestureRecognizers>
                                         <DragGestureRecognizer BindingContext="{Binding .}"
                                                                 DragStarting="OnPageDragStarting"
@@ -130,12 +130,12 @@
                     StrokeShape="RoundRectangle 10"
                     BackgroundColor="{DynamicResource Secondary}"
                     IsVisible="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}">
-                <Label Text="Bloc : haut = avant, bas = après. Les zones bleues montrent les emplacements possibles."
+                <Label Text="Déposez sur une zone bleue entre les éléments, sur un onglet ou en fin de page."
                        FontSize="12" FontAttributes="Bold"
                        TextColor="{DynamicResource Primary}">
                     <Label.Triggers>
                         <DataTrigger TargetType="Label" Binding="{Binding Source={x:Reference EditPage}, Path=IsFieldDragActive}" Value="True">
-                            <Setter Property="Text" Value="Champ : haut = avant, bas = après. Dépôt possible uniquement dans le bloc bleu." />
+                            <Setter Property="Text" Value="Déposez sur une zone bleue entre les champs ou en fin de bloc." />
                         </DataTrigger>
                     </Label.Triggers>
                 </Label>
