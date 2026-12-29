@@ -22,6 +22,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private bool _hasClientQuery;
     private DynamicRecordBlockItem? _insertTargetBlock;
     private View? _activeDropTarget;
+    private Border? _activePageDropTarget;
         private bool _activeDropInsertAfter;
     private Border? _activeTailDropZone;
     private Grid? _activeInsertionZone;
@@ -797,71 +798,164 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         LogDrag("Page.Start", sender);
         try
         {
-            if (!_viewModel.IsStructureEditing) { e.Cancel = true; LogDrag("Page.Cancelled", sender, "Structure editing disabled"); return; }
-            if (GetDropTargetBindingContext(sender) is DynamicFormTemplatePage page)
-            {
-                e.Data.Text = $"UltimateManager|page|{page.Id}";
-                e.Data.Properties["client-page-id"] = page.Id.ToString();
-                LogDrag("Page.Prepared", sender, e.Data.Text);
-            }
-            else
+            if (!_viewModel.IsStructureEditing || _dragCoordinator.IsActive ||
+                GetDropTargetBindingContext(sender) is not DynamicFormTemplatePage page)
             {
                 e.Cancel = true;
-                LogDrag("Page.Cancelled", sender, "Page binding missing");
+                LogDrag("Page.Cancelled", sender, "Structure editing disabled, drag already active, or page binding missing");
+                return;
             }
+
+            _dragCoordinator.Begin(DragCoordinator.DragKind.Page, page.Id);
+            IsReorderDragActive = true;
+            e.Data.Text = $"UltimateManager|page|{page.Id}";
+            e.Data.Properties["client-page-id"] = page.Id.ToString();
+            LogDrag("Page.Prepared", sender, e.Data.Text);
         }
         catch (Exception exception)
         {
             e.Cancel = true;
             LogDragException("Page.Start", exception, sender);
+            try { EndReorderDrag(); }
+            catch (Exception cleanupException) { LogDragException("Page.Start.Cleanup", cleanupException, sender); }
         }
+    }
+
+    private void OnPageTabDragOver(object? sender, DragEventArgs e)
+    {
+        try
+        {
+            if (!_viewModel.IsStructureEditing ||
+                GetDropTargetBindingContext(sender) is not DynamicFormTemplatePage targetPage)
+            {
+                e.AcceptedOperation = DataPackageOperation.None;
+                ResetPageDropTargetVisual();
+                return;
+            }
+
+            var isPaletteBlock =
+                e.Data.Properties.TryGetValue("palette-item-kind", out var paletteKind) &&
+                string.Equals(paletteKind?.ToString(), "block", StringComparison.Ordinal);
+            var canMovePage = _dragCoordinator.CanTargetPage(targetPage.Id);
+            var canMovePageItem = _dragCoordinator.IsBlockDrag &&
+                targetPage.Id != _viewModel.SelectedPageId &&
+                _viewModel.EditableDynamicBlocks.Any(item =>
+                    (!item.IsStandaloneGroup && item.BlockDefinitionId == _dragCoordinator.SourceId) ||
+                    (item.IsStandaloneGroup && item.Fields.Any(field => field.Id == _dragCoordinator.SourceId)));
+
+            if (!isPaletteBlock && !canMovePage && !canMovePageItem)
+            {
+                e.AcceptedOperation = DataPackageOperation.None;
+                ResetPageDropTargetVisual();
+                return;
+            }
+
+            e.AcceptedOperation = DataPackageOperation.Copy;
+            SetPageDropTargetVisual(sender, true);
+        }
+        catch (Exception exception)
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            ResetPageDropTargetVisual();
+            LogDragException("PageTab.DragOver", exception, sender);
+        }
+    }
+
+    private void OnPageTabDragLeave(object? sender, DragEventArgs e)
+    {
+        try
+        {
+            SetPageDropTargetVisual(sender, false);
+        }
+        catch (Exception exception)
+        {
+            LogDragException("PageTab.DragLeave", exception, sender);
+        }
+    }
+
+    private void SetPageDropTargetVisual(object? sender, bool isTarget)
+    {
+        if (GetDropTargetElement(sender) is not Border target)
+            return;
+
+        if (!isTarget)
+        {
+            if (ReferenceEquals(_activePageDropTarget, target))
+                ResetPageDropTargetVisual();
+            return;
+        }
+
+        if (ReferenceEquals(_activePageDropTarget, target))
+            return;
+
+        ResetPageDropTargetVisual();
+        _activePageDropTarget = target;
+        target.StrokeThickness = 2.5;
+        target.Stroke = new SolidColorBrush(GetThemeColor("DragTargetBorder", "#176B57"));
+        target.BackgroundColor = GetThemeColor("DragTargetBackground", "#E4F1EC");
+    }
+
+    private void ResetPageDropTargetVisual()
+    {
+        if (_activePageDropTarget is null)
+            return;
+
+        _activePageDropTarget.StrokeThickness = 1;
+        _activePageDropTarget.Stroke = new SolidColorBrush(GetThemeColor("Gray200", "#E5E7EB"));
+        _activePageDropTarget.BackgroundColor = Colors.Transparent;
+        _activePageDropTarget = null;
     }
 
     private async void OnPageDrop(object? sender, DropEventArgs e)
     {
         LogDrag("Page.Drop.Enter", sender);
+        ResetPageDropTargetVisual();
         ResetDropTargetVisual();
         ResetTailDropZoneVisual();
         var dragText = await GetDragTextSafelyAsync(e);
         LogDrag("Page.Drop.Payload", sender, dragText);
-        if (!_viewModel.IsStructureEditing ||
-            GetDropTargetBindingContext(sender) is not DynamicFormTemplatePage target)
-        {
-            LogDrag("Page.Drop.Rejected", sender, "Structure editing disabled or target page missing");
-            return;
-        }
 
         try
         {
-            if (TryGetPaletteItem(e, out var paletteKind, out var paletteType, out _))
-            {                e.Handled = true;
+            if (!_viewModel.IsStructureEditing ||
+                GetDropTargetBindingContext(sender) is not DynamicFormTemplatePage target)
+            {
+                LogDrag("Page.Drop.Rejected", sender, "Structure editing disabled or target page missing");
+                return;
+            }
+
+            if (TryGetPaletteItem(e, out var paletteKind, out var paletteType, out _) &&
+                string.Equals(paletteKind, "block", StringComparison.Ordinal))
+            {
+                e.Handled = true;
                 _viewModel.SelectPage(target.Id);
-                if (paletteKind == "block")
-                {
-                    var name = await DisplayPromptAsync("Nouveau bloc", "Nom du bloc", "Ajouter", "Annuler", "Nouveau bloc");
-                    if (name is not null)
-                        await _viewModel.AddBlockAsync(name.Trim());
-                }
-                else
-                {
-                    await DisplayAlertAsync(
-                        "Choisir un bloc",
-                        "Pour ajouter un champ, déposez-le directement sur le bloc qui doit le contenir.",
-                        "OK");
-                }
+                var name = await DisplayPromptAsync("Nouveau bloc", "Nom du bloc", "Ajouter", "Annuler", "Nouveau bloc");
+                if (name is not null)
+                    await _viewModel.AddBlockAsync(name.Trim());
                 return;
             }
 
             if (TryGetGuid(e, dragText, "client-page-id", out var sourcePageId))
             {
+                if (!_dragCoordinator.CanTargetPage(target.Id) || sourcePageId != _dragCoordinator.SourceId)
+                {
+                    LogDrag("Page.Drop.Rejected", sender, "Page source or target does not match the active drag session");
+                    return;
+                }
+
                 e.Handled = true;
-                if (sourcePageId != target.Id)
-                    await _viewModel.MovePageToTargetAsync(sourcePageId, target.Id);
+                await _viewModel.MovePageToTargetAsync(sourcePageId, target.Id);
                 return;
             }
 
             if (TryGetGuid(e, dragText, "client-block-id", out var sourceBlockId))
             {
+                if (!_dragCoordinator.IsBlockDrag || sourceBlockId != _dragCoordinator.SourceId)
+                {
+                    LogDrag("Page.Drop.Rejected", sender, "Block source does not match the active drag session");
+                    return;
+                }
+
                 e.Handled = true;
                 await _viewModel.MovePageItemToPageAsync("Block", sourceBlockId, target.Id);
                 return;
@@ -871,6 +965,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 TryGetGuid(e, dragText, "client-field-block-id", out var sourceBlockForField) &&
                 sourceBlockForField == Guid.Empty)
             {
+                if (!_dragCoordinator.IsBlockDrag || sourceFieldId != _dragCoordinator.SourceId)
+                {
+                    LogDrag("Page.Drop.Rejected", sender, "Standalone field source does not match the active drag session");
+                    return;
+                }
+
                 e.Handled = true;
                 await _viewModel.MovePageItemToPageAsync("Field", sourceFieldId, target.Id);
             }
@@ -879,6 +979,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         {
             LogDragException("Page.Drop", exception, sender);
             await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
+        }
+        finally
+        {
+            EndReorderDrag();
         }
     }
 
@@ -1761,19 +1865,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             Guid.TryParse(raw?.ToString(), out value))
             return true;
 
-        // Android can deliver the drag payload text while omitting custom properties.
-        // The text payload is therefore the portable fallback for native drag-and-drop.
-        var parts = (dragText ?? string.Empty).Split('|');
-        if (parts.Length < 3 || !string.Equals(parts[0], "UltimateManager", StringComparison.Ordinal))
-            return false;
-
-        var index = key switch
-        {
-            "client-block-id" or "client-field-id" or "client-page-id" => 2,
-            "client-field-block-id" => 3,
-            _ => -1
-        };
-        return index >= 0 && index < parts.Length && Guid.TryParse(parts[index], out value);
+        // Android can omit custom properties; validate the payload kind before
+        // accepting the portable text fallback.
+        return DragPayloadParser.TryGetGuid(dragText, key, out value);
     }
 
     private void OnReorderSurfaceDrop(object? sender, DropEventArgs e)
@@ -2310,6 +2404,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 _draggedFieldScopeBlock.IsFieldDropScopeActive = false;
             _draggedFieldScopeBlock = null;
 
+            ResetPageDropTargetVisual();
             ResetDropTargetVisual();
             ResetInsertionZoneVisual();
             ResetTailDropZoneVisual();
