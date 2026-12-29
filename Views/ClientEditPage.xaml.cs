@@ -1488,6 +1488,85 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
+    private async void OnFieldDrop(object? sender, DropEventArgs e)
+    {
+        LogDrag("Field.Drop.Enter", sender);
+        ResetDropTargetVisual();
+        ResetInsertionZoneVisual();
+        var dragText = await GetDragTextSafelyAsync(e);
+        LogDrag("Field.Drop.Payload", sender, dragText);
+
+        try
+        {
+            if (!_viewModel.IsStructureEditing ||
+                GetDropTargetBindingContext(sender) is not DynamicRecordFieldItem targetField ||
+                (!_dragCoordinator.IsActive && !targetField.IsDropTargetEnabled) ||
+                !_dragCoordinator.CanTargetField(targetField.Id, targetField.Definition.BlockDefinitionId))
+            {
+                LogDrag("Field.Drop.Rejected", sender, "Structure editing disabled or invalid field target");
+                return;
+            }
+
+            if (!TryGetGuid(e, dragText, "client-field-id", out var sourceId) ||
+                !TryGetGuid(e, dragText, "client-field-block-id", out var sourceBlockId))
+            {
+                LogDrag("Field.Drop.Rejected", sender, "Source field payload missing");
+                return;
+            }
+
+            var sourceField = _viewModel.EditableDynamicBlocks
+                .SelectMany(block => block.Fields)
+                .FirstOrDefault(field => field.Id == sourceId);
+            var sourceBlock = sourceField is null ? null : _viewModel.FindBlock(sourceField);
+            var targetBlock = _viewModel.FindBlock(targetField);
+
+            if (sourceField is null || sourceBlock is null || targetBlock is null ||
+                sourceBlock.IsStandaloneGroup || targetBlock.IsStandaloneGroup ||
+                sourceBlock.BlockDefinitionId != sourceBlockId ||
+                sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId ||
+                sourceBlock.BlockDefinitionId != _draggedFieldParentBlockId ||
+                ReferenceEquals(sourceField, targetField))
+            {
+                LogDrag("Field.Drop.Rejected", sender, "Source and target must belong to the same block");
+                return;
+            }
+
+            var sourceIndex = targetBlock.Fields.IndexOf(sourceField);
+            var targetIndex = targetBlock.Fields.IndexOf(targetField);
+            if (sourceIndex < 0 || targetIndex < 0)
+            {
+                LogDrag("Field.Drop.Rejected", sender, "Source or target index not found");
+                return;
+            }
+
+            // This zone is the insertion point immediately before the target field.
+            // Account for the source being removed when it currently precedes the target.
+            var insertionIndex = sourceIndex < targetIndex ? targetIndex - 1 : targetIndex;
+            if (sourceIndex != insertionIndex)
+            {
+                e.Handled = true;
+                LogDrag("Field.Drop.Move", sender,
+                    $"Source={sourceField.Id}; Target={targetField.Id}; From={sourceIndex}; To={insertionIndex}");
+                await _viewModel.MoveFieldToIndexAsync(targetBlock, sourceField, insertionIndex);
+            }
+            else
+            {
+                e.Handled = true;
+                LogDrag("Field.Drop.NoOp", sender, $"Source={sourceField.Id}; Target={targetField.Id}");
+            }
+        }
+        catch (Exception exception)
+        {
+            LogDragException("Field.Drop", exception, sender);
+            await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
+        }
+        finally
+        {
+            LogDrag("Field.Drop.Finally", sender);
+            EndReorderDrag();
+        }
+    }
+
     private void OnFieldDragStarting(object? sender, DragStartingEventArgs e)
     {
         LogDrag("Field.Start", sender);
