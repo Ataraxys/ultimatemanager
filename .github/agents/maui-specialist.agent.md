@@ -31,7 +31,7 @@ Tu es le développeur principal de l'application .NET MAUI .NET 10. Tu dois livr
 
 ## Règles consolidées issues des retours récents
 - Relire les retours les plus récents sur l'écran ou le parcours avant toute intervention ; une consigne utilisateur plus récente remplace toute règle antérieure contradictoire. Reporter toute attente durable dans les consignes communes et QA.
-- Aucun champ sans libellé : préremplir depuis le type de palette ou demander un nom, bloquer le vide et vérifier la persistance du libellé dans tout le cycle de vie.
+- Les champs/blocs sont référencés exclusivement par ID stable ; leurs libellés/noms sont facultatifs, peuvent être vides ou dupliqués et ne doivent jamais bloquer l'ajout. View déverrouillé et Edit partagent le même flux.
 - L'éditeur propose explicitement Bloc / Champ / Liste ; Agenda est un type de Liste ajouté par l'utilisateur depuis l'éditeur, jamais imposé automatiquement.
 - Depuis un bloc déverrouillé, réutiliser le même menu, les mêmes objets et les mêmes types que l'éditeur de structure.
 - Garder le menu de personnalisation simple, contextuel et compréhensible.
