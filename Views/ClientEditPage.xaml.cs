@@ -833,7 +833,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 "Annuler",
                 initialValue: paletteItem.Label);
 
-            if (string.IsNullOrWhiteSpace(label))
+            if (label is null)
                 return;
 
             if (_insertTargetBlock is { IsStandaloneGroup: false } targetBlock)
