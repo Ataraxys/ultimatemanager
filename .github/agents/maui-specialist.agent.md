@@ -42,7 +42,7 @@ Tu es le développeur principal de l'application .NET MAUI .NET 10. Tu dois livr
 - Les valeurs doivent conserver l'autosauvegarde prévue par le produit.
 - Les blocs restent distincts des champs autonomes. Chaque bloc conserve son propre verrou ; aucun verrou global de remplacement.
 - Les champs autonomes restent des éléments de premier niveau.
-- Pour le drag-and-drop, montrer des zones de dépôt évidentes, des positions d'insertion et une cible de fin de page. Le fonctionnement tactile Android est obligatoire ; si le mécanisme natif est insuffisant, choisir une interaction tactile fiable.
+- Pour le drag-and-drop, suivre la règle canonique la plus récente de `.github/copilot-instructions.md` : interaction lift → hover → place, hit targets suffisamment larges mais visuellement discrètes, placeholder/espacement animé, une seule cible valide. Ne pas réintroduire de grandes zones visibles permanentes. En cas de crash, instrumenter et diagnostiquer le cycle complet avant toute refonte ; le fonctionnement tactile Android doit être validé en runtime.
 - Ne pas ajouter de boutons redondants, de fausses catégories ou de flèches haut/bas comme solution principale de réorganisation.
 
 ## Autonomie et sécurité
