@@ -335,9 +335,6 @@
                                             <VerticalStackLayout Spacing="0"
                                                                  IsVisible="{Binding IsAgendaHistory, Converter={StaticResource InverseBooleanConverter}}">
                                                 <VerticalStackLayout.Triggers>
-                                                    <DataTrigger TargetType="VerticalStackLayout" Binding="{Binding Source={x:Reference EditPage}, Path=IsFieldDragActive}" Value="True">
-                                                        <Setter Property="Opacity" Value="0.28" />
-                                                    </DataTrigger>
                                                     <DataTrigger TargetType="VerticalStackLayout" Binding="{Binding IsDragSource}" Value="True">
                                                         <Setter Property="BackgroundColor" Value="{DynamicResource DragSourceBackground}" />
                                                         <Setter Property="Opacity" Value="1" />
