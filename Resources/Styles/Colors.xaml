@@ -14,6 +14,8 @@
     <Color x:Key="DragTargetBackground">#E4F1EC</Color><Color x:Key="DragTargetBorder">#176B57</Color>
     <Color x:Key="DragSourceBackground">#E4F1EC</Color><Color x:Key="DragInactiveBackground">#E4F1EC</Color>
     <Color x:Key="DragInactiveBorder">#E1E8E4</Color>
+    <SolidColorBrush x:Key="BorderBrush" Color="{DynamicResource Border}"/>
+    <SolidColorBrush x:Key="DragTargetBorderBrush" Color="{DynamicResource DragTargetBorder}"/>
     <SolidColorBrush x:Key="PrimaryBrush" Color="{DynamicResource Primary}"/><SolidColorBrush x:Key="SecondaryBrush" Color="{DynamicResource Secondary}"/>
     <SolidColorBrush x:Key="TertiaryBrush" Color="{DynamicResource Tertiary}"/><SolidColorBrush x:Key="WhiteBrush" Color="{DynamicResource White}"/>
     <SolidColorBrush x:Key="BlackBrush" Color="{DynamicResource Black}"/><SolidColorBrush x:Key="Gray100Brush" Color="{DynamicResource Gray100}"/>
