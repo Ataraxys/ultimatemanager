@@ -22,6 +22,9 @@ var tests = new (string Name, Func<Task> Test)[]
     ("DRAG_08_PAGE_ITEM_INSERTION_ORDER", TestDragPageItemInsertionOrder),
     ("DRAG_09_PAYLOAD_KIND_GUARD", TestDragPayloadKindGuard),
     ("DRAG_10_EMPTY_SOURCE_REJECTED", TestDragEmptySourceRejected),
+    ("DRAG_11_LIST_TARGET_RULES", TestDragListTargetRules),
+    ("DRAG_12_LIST_PAGE_ITEM_ORDER", TestDragListPageItemOrder),
+    ("DRAG_13_LIST_PAYLOAD_PARSER", TestDragListPayloadParser),
     ("AGENDA_01_DAY_SELECTION_NOTIFIES_ACCESSIBILITY", TestAgendaDaySelectionNotifiesAccessibility),
     ("01_INIT_CONCURRENT", TestConcurrentInitializationAsync),
     ("02_CONCURRENT_WRITES", TestConcurrentWritesAsync),
@@ -331,6 +334,88 @@ static Task TestDragPageLayoutMoveOrder()
         "Déposer la première page sur la troisième doit la placer à la position de la cible.");
     Assert(movedPages.OrderBy(page => page.DisplayOrder).Select(page => page.DisplayOrder).SequenceEqual([0, 1, 2]),
         "Les DisplayOrder des pages doivent être renumérotés sans trou.");
+    return Task.CompletedTask;
+}
+
+static Task TestDragListTargetRules()
+{
+    var coordinator = new UltimateManager.Views.DragCoordinator();
+    var blockId = Guid.NewGuid();
+    var standaloneFieldId = Guid.NewGuid();
+    coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.List, Guid.Empty, sourceKey: "agenda-widget");
+
+    Assert(coordinator.IsListDrag, "Une liste doit avoir son propre type de session.");
+    Assert(coordinator.CanTargetBlock(blockId, Guid.Empty, false),
+        "Une liste doit pouvoir être déposée avant ou après un bloc.");
+    Assert(coordinator.CanTargetBlock(Guid.Empty, standaloneFieldId, true),
+        "Une liste doit pouvoir être déposée avant ou après un champ autonome.");
+    Assert(coordinator.CanTargetList("agenda"),
+        "Une liste doit pouvoir être déposée avant ou après une autre liste.");
+    Assert(!coordinator.CanTargetList("agenda-widget"),
+        "Une liste ne peut pas être déposée sur elle-même.");
+    Assert(!coordinator.CanTargetList(" "),
+        "Une clé de liste vide ne peut pas être une cible.");
+    coordinator.End();
+    return Task.CompletedTask;
+}
+
+static Task TestDragListPageItemOrder()
+{
+    var pageId = Guid.NewGuid();
+    var otherPageId = Guid.NewGuid();
+    var firstBlockId = Guid.NewGuid();
+    var lastBlockId = Guid.NewGuid();
+    var page = new DynamicFormTemplatePage(pageId, "Général", 0,
+    [
+        new DynamicFormTemplatePageItem("Block", firstBlockId, null, 0),
+        new DynamicFormTemplatePageItem("List", null, null, 1, null, "agenda-widget"),
+        new DynamicFormTemplatePageItem("Block", lastBlockId, null, 2)
+    ]);
+
+    var listBeforeBlock = DynamicFormPageLayoutOperations.MoveItemWithinPage(
+        [page], pageId, "List", Guid.Empty, "Block", firstBlockId,
+        sourceObjectKey: "agenda-widget");
+    Assert(listBeforeBlock is not null &&
+           listBeforeBlock[0].Items.Select(item => item.ObjectKey ?? item.BlockId?.ToString())
+               .SequenceEqual(["agenda-widget", firstBlockId.ToString(), lastBlockId.ToString()]),
+        "Une liste doit pouvoir être déplacée avant un bloc sans perdre sa clé.");
+
+    var blockAfterList = DynamicFormPageLayoutOperations.MoveItemWithinPage(
+        [page], pageId, "Block", firstBlockId, "List", Guid.Empty,
+        placeAfter: true, targetObjectKey: "agenda-widget");
+    Assert(blockAfterList is not null &&
+           blockAfterList[0].Items.Select(item => item.ObjectKey ?? item.BlockId?.ToString())
+               .SequenceEqual(["agenda-widget", firstBlockId.ToString(), lastBlockId.ToString()]),
+        "Un bloc doit pouvoir être déplacé après une liste.");
+
+    var listAtEnd = DynamicFormPageLayoutOperations.MoveItemToEnd(
+        [page], "List", Guid.Empty, "agenda-widget");
+    Assert(listAtEnd is not null &&
+           listAtEnd[0].Items[^1].ObjectKey == "agenda-widget",
+        "Une liste doit pouvoir être déplacée en fin de page.");
+
+    var otherPage = new DynamicFormTemplatePage(otherPageId, "Autre", 1, []);
+    var movedToPage = DynamicFormPageLayoutOperations.MoveItemToPage(
+        [page, otherPage], "List", Guid.Empty, otherPageId, "agenda-widget");
+    Assert(movedToPage is not null &&
+           movedToPage[0].Items.All(item => item.ObjectKey != "agenda-widget") &&
+           movedToPage[1].Items.Single().ObjectKey == "agenda-widget",
+        "Une liste doit pouvoir être déplacée vers une autre page en conservant sa clé.");
+    return Task.CompletedTask;
+}
+
+static Task TestDragListPayloadParser()
+{
+    Assert(UltimateManager.Views.DragPayloadParser.TryGetString(
+            "UltimateManager|list|agenda-widget", "client-list-key", out var key) &&
+           key == "agenda-widget",
+        "Le payload texte doit restaurer la clé stable d'une liste.");
+    Assert(!UltimateManager.Views.DragPayloadParser.TryGetString(
+            "UltimateManager|block|agenda-widget", "client-list-key", out _),
+        "Un payload de bloc ne doit pas être interprété comme une clé de liste.");
+    Assert(!UltimateManager.Views.DragPayloadParser.TryGetString(
+            "UltimateManager|list| ", "client-list-key", out _),
+        "Une clé de liste vide doit être rejetée.");
     return Task.CompletedTask;
 }
 
