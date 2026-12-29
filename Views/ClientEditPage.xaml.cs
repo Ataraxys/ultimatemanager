@@ -1401,7 +1401,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         {
             _draggedFieldScopeBlock = block;
             block.IsFieldDropScopeActive = true;
-            SetFieldDropScope(block, true);
         }
         if (block.IsStandaloneGroup)
         {
@@ -1416,6 +1415,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         BeginReorderDrag("field", field.Id, parentBlockId);
         ClearTrackedReorderTargets();
+        // ClearTrackedReorderTargets resets stale scopes from a previous drag.
+        // Apply the current source scope only after that cleanup.
+        SetFieldDropScope(block, true);
         SetBlockFieldEndDropTarget(block, true);
         // Sibling eligibility is checked per target; do not mutate every sibling.
         e.Data.Text = $"UltimateManager|field|{field.Id}|{parentBlockId}";
