@@ -2,12 +2,11 @@
 applyTo: "**/Infrastructure/Persistence/**/*,**/Services/Sqlite*.cs,**/Services/*Backup*.cs,**/Services/*Workspace*.cs"
 ---
 
-## Libellés des champs dynamiques
-- Le libellé appartient à la définition du champ (métadonnée de structure), pas à sa valeur utilisateur. Le conserver indépendamment dans la table/entité de définition réellement utilisée.
-- Refuser la création et la mise à jour d'une définition avec un libellé nul, vide ou composé d'espaces ; la valeur initiale doit provenir d'un libellé de palette explicite ou d'un nom validé.
-- Toute opération de sauvegarde, renommage, réorganisation, duplication, application de template, export/import et restauration doit conserver le libellé. Ne jamais remplacer un libellé valide par une valeur par défaut vide ou par une propriété de contenu.
-- Préserver les anciens enregistrements incomplets sans migration destructive ; gérer leur fallback d'affichage séparément et corriger seulement via une action explicite ou une migration documentée/testée.
-- Ajouter des tests round-trip (écriture → lecture) et de non-régression pour les opérations qui touchent à la structure.
+## Identité et persistance des champs/blocs dynamiques
+- Les relations et références utilisent exclusivement les IDs stables des blocs et champs (Guid), jamais les noms/libellés.
+- Les noms/libellés sont des métadonnées de présentation facultatives. Persister fidèlement les chaînes vides et les doublons ; ne pas valider leur non-vacuité et ne pas les remplacer par un fallback générique.
+- Les valeurs personnelles sont associées par FieldId. Les opérations de sauvegarde, réorganisation, duplication, application de template, export/import et restauration ne doivent jamais rechercher ou relier un champ par son libellé.
+- Ajouter des tests round-trip vérifiant IDs distincts, labels vides/dupliqués, relations par ID et conservation des valeurs indépendamment du libellé.
 
 # Règles de persistance
 
