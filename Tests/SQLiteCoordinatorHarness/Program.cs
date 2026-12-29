@@ -20,6 +20,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("DRAG_06_CONCURRENT_SESSION_REJECTED", TestDragConcurrentSessionRejected),
     ("DRAG_07_PAGE_LAYOUT_MOVE_ORDER", TestDragPageLayoutMoveOrder),
     ("DRAG_08_PAGE_ITEM_INSERTION_ORDER", TestDragPageItemInsertionOrder),
+    ("DRAG_09_PAYLOAD_KIND_GUARD", TestDragPayloadKindGuard),
     ("AGENDA_01_DAY_SELECTION_NOTIFIES_ACCESSIBILITY", TestAgendaDaySelectionNotifiesAccessibility),
     ("01_INIT_CONCURRENT", TestConcurrentInitializationAsync),
     ("02_CONCURRENT_WRITES", TestConcurrentWritesAsync),
@@ -325,6 +326,34 @@ static Task TestDragPageLayoutMoveOrder()
         "Déposer la première page sur la troisième doit la placer à la position de la cible.");
     Assert(moved.OrderBy(page => page.DisplayOrder).Select(page => page.DisplayOrder).SequenceEqual([0, 1, 2]),
         "Les DisplayOrder des pages doivent être renumérotés sans trou.");
+    return Task.CompletedTask;
+}
+
+static Task TestDragPayloadKindGuard()
+{
+    var id = Guid.NewGuid();
+    var pagePayload = $"UltimateManager|page|{id}";
+    var blockPayload = $"UltimateManager|block|{id}";
+    var fieldPayload = $"UltimateManager|field|{id}|{Guid.Empty}";
+
+    Assert(UltimateManager.Views.DragPayloadParser.TryGetGuid(pagePayload, "client-page-id", out var parsedPage) &&
+           parsedPage == id,
+        "Le secours texte doit reconnaître un identifiant de page.");
+    Assert(!UltimateManager.Views.DragPayloadParser.TryGetGuid(pagePayload, "client-block-id", out _),
+        "Un identifiant de page ne doit jamais être interprété comme un identifiant de bloc.");
+    Assert(!UltimateManager.Views.DragPayloadParser.TryGetGuid(pagePayload, "client-field-id", out _),
+        "Un identifiant de page ne doit jamais être interprété comme un identifiant de champ.");
+    Assert(UltimateManager.Views.DragPayloadParser.TryGetGuid(blockPayload, "client-block-id", out var parsedBlock) &&
+           parsedBlock == id,
+        "Le secours texte doit reconnaître un identifiant de bloc.");
+    Assert(UltimateManager.Views.DragPayloadParser.TryGetGuid(fieldPayload, "client-field-id", out var parsedField) &&
+           parsedField == id,
+        "Le secours texte doit reconnaître un identifiant de champ.");
+    Assert(UltimateManager.Views.DragPayloadParser.TryGetGuid(fieldPayload, "client-field-block-id", out var parentId) &&
+           parentId == Guid.Empty,
+        "Le secours texte doit préserver le parent vide d'un champ autonome.");
+    Assert(!UltimateManager.Views.DragPayloadParser.TryGetGuid(blockPayload, "client-field-block-id", out _),
+        "Un payload de bloc ne doit pas fournir de parent de champ.");
     return Task.CompletedTask;
 }
 
