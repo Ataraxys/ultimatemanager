@@ -221,6 +221,8 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
         SelectedTag = string.IsNullOrWhiteSpace(tag) ? AllTagsOption : tag.Trim();
     }
 
+    public IReadOnlyList<string> GetClientTags(Client client) => GetTags(client);
+
     private void RebuildTagCache()
     {
         _tagsByClientId.Clear();
