@@ -769,18 +769,28 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
-    private void OnInsertAfterBlockClicked(object? sender, EventArgs e)
+    private void ShowAddElementSheet(DynamicRecordBlockItem? targetBlock)
     {
-        if (sender is not Button { BindingContext: DynamicRecordBlockItem block }) return;
-        _insertTargetBlock = block;
+        if (!_viewModel.IsStructureEditing || IsReorderDragActive || _isAddingStructureItem)
+            return;
+
+        _insertTargetBlock = targetBlock;
+        StandaloneFieldSheet.IsVisible = false;
+        ListObjectSheet.IsVisible = false;
         AddElementSheet.IsVisible = true;
     }
 
-    private void OnInsertAtPageEndClicked(object? sender, EventArgs e)
+    private void OnInsertAfterBlockClicked(object? sender, EventArgs e)
     {
-        _insertTargetBlock = null;
-        AddElementSheet.IsVisible = true;
+        var block = (sender as BindableObject)?.BindingContext as DynamicRecordBlockItem;
+        if (block is null)
+            return;
+        ShowAddElementSheet(block);
     }
+
+    private void OnInsertAtPageEndClicked(object? sender, EventArgs e) =>
+        ShowAddElementSheet(null);
+
     private void OnCloseAddSheetClicked(object? sender, EventArgs e)
     {
         AddElementSheet.IsVisible = false;
@@ -789,13 +799,17 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnAddStandaloneFieldFromSheetClicked(object? sender, EventArgs e)
     {
+        if (_isAddingStructureItem) return;
         AddElementSheet.IsVisible = false;
+        ListObjectSheet.IsVisible = false;
         StandaloneFieldSheet.IsVisible = true;
     }
 
     private void OnAddListFromSheetClicked(object? sender, EventArgs e)
     {
+        if (_isAddingStructureItem) return;
         AddElementSheet.IsVisible = false;
+        StandaloneFieldSheet.IsVisible = false;
         ListObjectSheet.IsVisible = true;
     }
 
