@@ -234,6 +234,8 @@ static Task TestDragBlockTargetRules()
     Assert(!coordinator.CanTargetBlock(Guid.Empty, source, true), "Un champ autonome ne peut pas être sa propre cible.");
     Assert(!coordinator.CanTargetBlock(Guid.Empty, Guid.Empty, false), "Un bloc sans identifiant ne peut pas être une cible.");
     Assert(!coordinator.CanTargetBlock(Guid.Empty, Guid.Empty, true), "Un champ autonome sans identifiant ne peut pas être une cible.");
+    Assert(coordinator.CanTargetList("agenda-widget"),
+        "Un bloc doit pouvoir être déposé avant ou après une liste.");
     return Task.CompletedTask;
 }
 
@@ -395,6 +397,12 @@ static Task TestDragListPageItemOrder()
         new DynamicFormTemplatePageItem("Block", lastBlockId, null, 2)
     ]);
 
+    var unchangedList = DynamicFormPageLayoutOperations.MoveItemWithinPage(
+        [page], pageId, "List", Guid.Empty, "Block", lastBlockId,
+        sourceObjectKey: "agenda-widget");
+    Assert(unchangedList is null,
+        "Déposer une liste juste avant son successeur ne doit pas créer une modification.");
+
     var listBeforeBlock = DynamicFormPageLayoutOperations.MoveItemWithinPage(
         [page], pageId, "List", Guid.Empty, "Block", firstBlockId,
         sourceObjectKey: "agenda-widget");
@@ -500,6 +508,16 @@ static Task TestDragPageItemInsertionOrder()
         new DynamicFormTemplatePageItem("Block", second, null, 1),
         new DynamicFormTemplatePageItem("Block", third, null, 2)
     ]);
+
+    var unchangedBefore = DynamicFormPageLayoutOperations.MoveItemWithinPage(
+        [page], pageId, "Block", first, "Block", second);
+    Assert(unchangedBefore is null,
+        "Déposer un bloc juste avant son successeur ne doit pas créer une modification.");
+
+    var unchangedAfter = DynamicFormPageLayoutOperations.MoveItemWithinPage(
+        [page], pageId, "Block", second, "Block", first, placeAfter: true);
+    Assert(unchangedAfter is null,
+        "Déposer un bloc juste après son prédécesseur ne doit pas créer une modification.");
 
     var before = DynamicFormPageLayoutOperations.MoveItemWithinPage(
         [page], pageId, "Block", first, "Block", third);
