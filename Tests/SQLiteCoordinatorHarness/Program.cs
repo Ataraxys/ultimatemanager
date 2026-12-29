@@ -320,11 +320,12 @@ static Task TestDragPageLayoutMoveOrder()
     };
 
     var moved = DynamicFormPageLayoutOperations.MovePage(pages, firstId, thirdId);
-    Assert(moved is not null, "Le déplacement vers un autre onglet doit produire une disposition.");
-    var orderedIds = moved!.OrderBy(page => page.DisplayOrder).Select(page => page.Id).ToArray();
+    var movedPages = moved ?? throw new InvalidOperationException(
+        "Le déplacement vers un autre onglet doit produire une disposition.");
+    var orderedIds = movedPages.OrderBy(page => page.DisplayOrder).Select(page => page.Id).ToArray();
     Assert(orderedIds.SequenceEqual([secondId, thirdId, firstId]),
         "Déposer la première page sur la troisième doit la placer à la position de la cible.");
-    Assert(moved.OrderBy(page => page.DisplayOrder).Select(page => page.DisplayOrder).SequenceEqual([0, 1, 2]),
+    Assert(movedPages.OrderBy(page => page.DisplayOrder).Select(page => page.DisplayOrder).SequenceEqual([0, 1, 2]),
         "Les DisplayOrder des pages doivent être renumérotés sans trou.");
     return Task.CompletedTask;
 }
