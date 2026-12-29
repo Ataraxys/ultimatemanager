@@ -30,15 +30,15 @@ public sealed class ThemeService
         foreach (var (key, value) in Palettes[theme]) app.Resources[key] = Color.FromArgb(value);
         app.Resources["TagIconSource"] = ImageSource.FromFile(theme switch
         {
-            "neon" => "tag-neon.svg",
-            "atlantic" => "tag-atlantic.svg",
-            _ => "tag-nature.svg"
+            "neon" => "tag_neon.svg",
+            "atlantic" => "tag_atlantic.svg",
+            _ => "tag_nature.svg"
         });
         app.Resources["SearchIconSource"] = ImageSource.FromFile(theme switch
         {
-            "neon" => "search-neon.svg",
-            "atlantic" => "search-atlantic.svg",
-            _ => "search-nature.svg"
+            "neon" => "search_neon.svg",
+            "atlantic" => "search_atlantic.svg",
+            _ => "search_nature.svg"
         });
         CurrentTheme = theme;
         if (persist) Preferences.Default.Set(PreferenceKey, theme);
