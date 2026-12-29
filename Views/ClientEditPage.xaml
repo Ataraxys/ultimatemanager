@@ -10,10 +10,6 @@
              Title="Client">
     <Grid>
     <ScrollView x:Name="ClientEditScrollView">
-        <ScrollView.GestureRecognizers>
-            <DropGestureRecognizer AllowDrop="True" DragOver="OnReorderSurfaceDragOver"
-                                   DragLeave="OnReorderSurfaceDragLeave" />
-        </ScrollView.GestureRecognizers>
         <VerticalStackLayout Padding="20,16,20,28" Spacing="16">
             <VerticalStackLayout.GestureRecognizers>
                 <SwipeGestureRecognizer Direction="Left,Right" Swiped="OnPageSwiped" />
@@ -174,7 +170,7 @@
                                     <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" Value="True">
                                         <Setter Property="BackgroundColor" Value="#F1F5F9" />
                                         <Setter Property="Stroke" Value="#CBD5E1" />
-                                        <Setter Property="Opacity" Value="0.42" />
+                                        <Setter Property="Opacity" Value="0.16" />
                                     </DataTrigger>
                                     <DataTrigger TargetType="Border" Binding="{Binding IsFieldDropScopeActive}" Value="True">
                                         <Setter Property="BackgroundColor" Value="#EFF6FF" />
@@ -290,9 +286,12 @@
                                             <VerticalStackLayout Spacing="0"
                                                                  IsVisible="{Binding IsAgendaHistory, Converter={StaticResource InverseBooleanConverter}}">
                                                 <VerticalStackLayout.Triggers>
+                                                    <DataTrigger TargetType="VerticalStackLayout" Binding="{Binding Source={x:Reference EditPage}, Path=IsFieldDragActive}" Value="True">
+                                                        <Setter Property="Opacity" Value="0.28" />
+                                                    </DataTrigger>
                                                     <DataTrigger TargetType="VerticalStackLayout" Binding="{Binding IsDragSource}" Value="True">
-                                                        <Setter Property="BackgroundColor" Value="#F8FAFC" />
-                                                        <Setter Property="Opacity" Value="0.96" />
+                                                        <Setter Property="BackgroundColor" Value="#DBEAFE" />
+                                                        <Setter Property="Opacity" Value="1" />
                                                     </DataTrigger>
                                                 </VerticalStackLayout.Triggers>
 <Grid AutomationId="InsertionBefore" HeightRequest="34" Margin="0,2" IsVisible="{Binding IsReorderTarget}">
@@ -307,7 +306,7 @@
                                                         <Border x:Name="InsertionIndicator" HeightRequest="28" Margin="8,0" Padding="8,3"
                                                                 VerticalOptions="Center" StrokeThickness="1" Stroke="#BFDBFE" StrokeShape="RoundRectangle 9"
                                                                 BackgroundColor="#EFF6FF">
-                                                            <Label Text="↕  Zone de dépôt" FontSize="10" FontAttributes="Bold"
+                                                            <Label Text="↕" FontSize="18" FontAttributes="Bold"
                                                                    TextColor="#1D4ED8" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
                                                         </Border>
                                                         <Button Text="Coller avant" Clicked="OnPasteBeforeInsertionClicked"
@@ -488,7 +487,7 @@
                                         <Border AutomationId="TailInsertionIndicator" HeightRequest="30" Margin="6,0" Padding="8,3"
                                                 VerticalOptions="Center" Stroke="#BFDBFE" StrokeThickness="1" StrokeShape="RoundRectangle 9"
                                                 BackgroundColor="#EFF6FF">
-                                            <Label Text="↓  Déposer à la fin de ce bloc" FontSize="10" FontAttributes="Bold"
+                                            <Label Text="↓" FontSize="18" FontAttributes="Bold"
                                                    TextColor="#1D4ED8" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
                                         </Border>
                                     </Border>
@@ -517,7 +516,7 @@
                     <Border AutomationId="TailInsertionIndicator" HeightRequest="32" Margin="6,0" Padding="8,3"
                             VerticalOptions="Center" Stroke="#BFDBFE" StrokeThickness="1" StrokeShape="RoundRectangle 9"
                             BackgroundColor="#EFF6FF">
-                        <Label Text="↓  Déposer à la fin de la page" FontSize="11" FontAttributes="Bold"
+                        <Label Text="↓" FontSize="18" FontAttributes="Bold"
                                TextColor="#1D4ED8" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
                     </Border>
                     <Button Text="Coller sur cette page" Clicked="OnPasteAtPageEndClicked"
