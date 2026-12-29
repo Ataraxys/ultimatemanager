@@ -9,14 +9,14 @@
    <Border Style="{StaticResource CardBorder}" Padding="0" Stroke="{DynamicResource Border}" BackgroundColor="{DynamicResource Surface}">
     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Padding="14,0" HeightRequest="50">
      <ImageButton Source="search.svg" WidthRequest="20" HeightRequest="20" Padding="0" IsEnabled="False"
-                  BackgroundColor="Transparent" TintColor="{DynamicResource TextSecondary}" VerticalOptions="Center" />
+                  BackgroundColor="Transparent" VerticalOptions="Center" />
      <Entry Grid.Column="1" Placeholder="Rechercher un contact ou un tag…" Text="{Binding SearchText, Mode=TwoWay}"
             ClearButtonVisibility="WhileEditing" BackgroundColor="Transparent" HeightRequest="48"
             FontSize="15" TextColor="{DynamicResource TextPrimary}" PlaceholderColor="{DynamicResource TextSecondary}"
             VerticalOptions="Center" />
     </Grid>
    </Border>
-   <ImageButton Grid.Column="1" Source="tag.svg" WidthRequest="48" HeightRequest="48" Padding="12"
+   <ImageButton Grid.Column="1" Source="{DynamicResource TagIconSource}" WidthRequest="48" HeightRequest="48" Padding="12"
                 BackgroundColor="{DynamicResource Surface}" BorderColor="{DynamicResource Border}" BorderWidth="1"
                 CornerRadius="14" Clicked="OnTagFilterClicked"
                 SemanticProperties.Description="Filtrer les contacts par tag">
@@ -59,7 +59,7 @@
         <Label Grid.Column="1" Grid.Row="1" Text="{Binding TagsDisplay}" FontSize="12" TextColor="{DynamicResource Primary}" VerticalOptions="Start" IsVisible="{Binding TagsDisplay, Converter={StaticResource StringNotEmptyConverter}}"/>
         <Label Grid.Column="1" Grid.Row="2" Text="{Binding City}" FontSize="13" TextColor="{DynamicResource Gray500}" VerticalOptions="Start"/>
         <ImageButton Grid.Column="2" Grid.RowSpan="3" Source="tag.svg" WidthRequest="38" HeightRequest="38" Padding="9"
-                     BackgroundColor="{DynamicResource SurfaceAlt}" TintColor="{DynamicResource Accent}"
+                     BackgroundColor="{DynamicResource SurfaceAlt}"
                      CornerRadius="12" Clicked="OnEditTagsClicked"
                      SemanticProperties.Description="Modifier les tags du contact" />
         <Label Grid.Column="3" Grid.RowSpan="3" Text="›" FontSize="28" TextColor="{DynamicResource Gray400}" VerticalOptions="Center"/>
