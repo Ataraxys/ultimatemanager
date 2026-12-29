@@ -1,6 +1,5 @@
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
-using Microsoft.Extensions.Logging;
 using System.ComponentModel;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -17,15 +16,13 @@ public partial class ClientEditViewModel(
     IMapProvider mapProvider,
     IClientDynamicFormEditingService dynamicFormService,
     IClientTemplateAssignmentService templateAssignmentService,
-    ClientDynamicRecordViewModel dynamicRecordViewModel,
-    ILogger<ClientEditViewModel>? logger = null) : ObservableValidator
+    ClientDynamicRecordViewModel dynamicRecordViewModel) : ObservableValidator
 {
     private readonly IClientService _clientService = clientService;
     private readonly IMapProvider _mapProvider = mapProvider;
     private readonly IClientDynamicFormEditingService _dynamicFormService = dynamicFormService;
     private readonly IClientTemplateAssignmentService _templateAssignmentService = templateAssignmentService;
     private readonly ClientDynamicRecordViewModel _dynamicRecordViewModel = dynamicRecordViewModel;
-    private readonly ILogger<ClientEditViewModel>? _logger = logger;
     private Guid _clientId;
     private DateTime _createdAt;
     private bool _isExistingClient;
@@ -207,6 +204,8 @@ public partial class ClientEditViewModel(
         }
     }
     public IReadOnlyList<DynamicFormTemplatePage> Pages => _dynamicRecordViewModel.Pages;
+
+    public Action<string>? DiagnosticSink { get; set; }
 
     public bool CanUndoStructure => _dynamicRecordViewModel.CanUndoStructure;
     public bool CanRedoStructure => _dynamicRecordViewModel.CanRedoStructure;
@@ -391,9 +390,8 @@ public partial class ClientEditViewModel(
         var templates = _structureEditing || !_isExistingClient
             ? await _dynamicFormService.GetTemplatesAsync(cancellationToken)
             : Array.Empty<TemplateDefinition>();
-        _logger?.LogInformation(
-            "ClientEdit.Load.TemplatesCompleted; ElapsedMs={ElapsedMs}; Templates={TemplateCount}; ExistingClient={ExistingClient}; StructureEditing={StructureEditing}",
-            stageTimer.ElapsedMilliseconds, templates.Count, _isExistingClient, _structureEditing);
+        DiagnosticSink?.Invoke(
+            $"ClientEdit.Load.TemplatesCompleted; ElapsedMs={stageTimer.ElapsedMilliseconds}; Templates={templates.Count}; ExistingClient={_isExistingClient}; StructureEditing={_structureEditing}");
         stageTimer.Restart();
         Templates.Clear();
         if (!_isExistingClient)
@@ -413,9 +411,8 @@ public partial class ClientEditViewModel(
         if (_isExistingClient)
         {
             existingRecord = await _dynamicFormService.GetRecordForExternalEntityAsync(clientId, cancellationToken);
-            _logger?.LogInformation(
-                "ClientEdit.Load.RecordLookupCompleted; ElapsedMs={ElapsedMs}; RecordFound={RecordFound}",
-                stageTimer.ElapsedMilliseconds, existingRecord is not null);
+            DiagnosticSink?.Invoke(
+                $"ClientEdit.Load.RecordLookupCompleted; ElapsedMs={stageTimer.ElapsedMilliseconds}; RecordFound={existingRecord is not null}");
             stageTimer.Restart();
             if (existingRecord is null)
             {
@@ -423,14 +420,12 @@ public partial class ClientEditViewModel(
                     clientId,
                     Guid.Empty,
                     cancellationToken);
-                _logger?.LogInformation(
-                    "ClientEdit.Load.EnsureTemplateCompleted; ElapsedMs={ElapsedMs}",
-                    stageTimer.ElapsedMilliseconds);
+                DiagnosticSink?.Invoke(
+                    $"ClientEdit.Load.EnsureTemplateCompleted; ElapsedMs={stageTimer.ElapsedMilliseconds}");
                 stageTimer.Restart();
                 existingRecord = await _dynamicFormService.GetRecordForExternalEntityAsync(clientId, cancellationToken);
-                _logger?.LogInformation(
-                    "ClientEdit.Load.RecordReloadCompleted; ElapsedMs={ElapsedMs}; RecordFound={RecordFound}",
-                    stageTimer.ElapsedMilliseconds, existingRecord is not null);
+                DiagnosticSink?.Invoke(
+                    $"ClientEdit.Load.RecordReloadCompleted; ElapsedMs={stageTimer.ElapsedMilliseconds}; RecordFound={existingRecord is not null}");
                 stageTimer.Restart();
             }
 
@@ -451,19 +446,16 @@ public partial class ClientEditViewModel(
             var selectedDefinition = templates.FirstOrDefault(item => item.Template.Id == existingRecord.Record.TemplateId)
                 ?? await _dynamicFormService.GetTemplateAsync(existingRecord.Record.TemplateId, cancellationToken)
                 ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
-            _logger?.LogInformation(
-                "ClientEdit.Load.TemplateDefinitionReady; ElapsedMs={ElapsedMs}; Blocks={BlockCount}; Fields={FieldCount}; Pages={PageCount}",
-                stageTimer.ElapsedMilliseconds, selectedDefinition.Blocks.Count,
-                selectedDefinition.Blocks.Sum(block => block.Fields.Count) + selectedDefinition.StandaloneFields.Count,
-                selectedDefinition.Pages.Count);
+            DiagnosticSink?.Invoke(
+                $"ClientEdit.Load.TemplateDefinitionReady; ElapsedMs={stageTimer.ElapsedMilliseconds}; Blocks={selectedDefinition.Blocks.Count}; Fields={selectedDefinition.Blocks.Sum(block => block.Fields.Count) + selectedDefinition.StandaloneFields.Count}; Pages={selectedDefinition.Pages.Count}");
             stageTimer.Restart();
+            _dynamicRecordViewModel.DiagnosticSink = DiagnosticSink;
             if (_structureEditing)
                 await _dynamicRecordViewModel.LoadStructureDraftAsync(existingRecord, selectedDefinition, cancellationToken);
             else
                 await _dynamicRecordViewModel.LoadAsync(existingRecord, selectedDefinition, cancellationToken);
-            _logger?.LogInformation(
-                "ClientEdit.Load.DynamicRecordCompleted; ElapsedMs={ElapsedMs}",
-                stageTimer.ElapsedMilliseconds);
+            DiagnosticSink?.Invoke(
+                $"ClientEdit.Load.DynamicRecordCompleted; ElapsedMs={stageTimer.ElapsedMilliseconds}");
             stageTimer.Restart();
             SelectedTemplate = selected;
         }
@@ -478,9 +470,8 @@ public partial class ClientEditViewModel(
         OnPropertyChanged(nameof(SelectedPageId));
         OnPropertyChanged(nameof(EditableDynamicBlocks));
         ObserveDynamicFields();
-        _logger?.LogInformation(
-            "ClientEdit.Load.FieldObservationCompleted; ElapsedMs={ElapsedMs}; TotalElapsedMs={TotalElapsedMs}; DisplayBlocks={DisplayBlockCount}",
-            stageTimer.ElapsedMilliseconds, loadTimer.ElapsedMilliseconds, EditableDynamicBlocks.Count);
+        DiagnosticSink?.Invoke(
+            $"ClientEdit.Load.FieldObservationCompleted; ElapsedMs={stageTimer.ElapsedMilliseconds}; TotalElapsedMs={loadTimer.ElapsedMilliseconds}; DisplayBlocks={EditableDynamicBlocks.Count}");
         _templateSelectionLoaded = true;
         OnPropertyChanged(nameof(IsTemplateSelectionLoaded));
     }
