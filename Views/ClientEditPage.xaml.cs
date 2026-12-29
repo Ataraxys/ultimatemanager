@@ -161,7 +161,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             }
 
             if (!TryGetGuid(e, dragText, "client-field-id", out var sourceId) ||
-                !TryGetGuid(e, dragText, "client-field-block-id", out var sourceBlockId))
+                !TryGetGuid(e, dragText, "client-field-block-id", out var sourceBlockId) ||
+                !_dragCoordinator.IsFieldDrag ||
+                sourceId != _dragCoordinator.SourceId ||
+                sourceBlockId != _dragCoordinator.ParentBlockId)
                 return;
 
             e.Handled = true;
@@ -1687,7 +1690,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             if (TryGetGuid(e, dragText, "client-field-id", out var sourceFieldId) &&
                 TryGetGuid(e, dragText, "client-field-block-id", out var sourceParentId))
             {
-                if (sourceParentId != Guid.Empty)
+                if (sourceParentId != Guid.Empty || !_dragCoordinator.IsBlockDrag ||
+                    sourceFieldId != _dragCoordinator.SourceId)
                     return;
 
                 var sourceField = _viewModel.EditableDynamicBlocks
@@ -1719,7 +1723,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
             }
 
-            if (!TryGetGuid(e, dragText, "client-block-id", out var sourceId))
+            if (!TryGetGuid(e, dragText, "client-block-id", out var sourceId) ||
+                !_dragCoordinator.IsBlockDrag || sourceId != _dragCoordinator.SourceId)
                 return;
 
             e.Handled = true;
@@ -1781,9 +1786,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             }
 
             if (!TryGetGuid(e, dragText, "client-field-id", out var sourceId) ||
-                !TryGetGuid(e, dragText, "client-field-block-id", out var sourceBlockId))
+                !TryGetGuid(e, dragText, "client-field-block-id", out var sourceBlockId) ||
+                !_dragCoordinator.IsFieldDrag ||
+                sourceId != _dragCoordinator.SourceId ||
+                sourceBlockId != _dragCoordinator.ParentBlockId)
             {
-                LogDrag("Field.Drop.Rejected", sender, "Source field payload missing");
+                LogDrag("Field.Drop.Rejected", sender, "Source field payload does not match the active drag session");
                 return;
             }
 
@@ -2001,6 +2009,25 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         return DragPayloadParser.TryGetGuid(dragText, key, out value);
     }
 
+    private static bool TryGetListKey(DropEventArgs e, string? dragText, out string listKey)
+    {
+        listKey = string.Empty;
+        if (e.Data.Properties.TryGetValue("client-list-key", out var raw) &&
+            !string.IsNullOrWhiteSpace(raw?.ToString()))
+        {
+            listKey = raw!.ToString()!;
+            if (DragPayloadParser.TryGetString(dragText, "client-list-key", out var payloadKey) &&
+                !string.Equals(listKey, payloadKey, StringComparison.OrdinalIgnoreCase))
+            {
+                listKey = string.Empty;
+                return false;
+            }
+            return true;
+        }
+
+        return DragPayloadParser.TryGetString(dragText, "client-list-key", out listKey);
+    }
+
     private void OnReorderSurfaceDrop(object? sender, DropEventArgs e)
     {
         LogDrag("Surface.Drop", sender, "No-op surface drop");
@@ -2023,7 +2050,13 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             if (IsBlockDragActive &&
                 (targetContext is not DynamicRecordBlockItem targetBlock ||
                  (!_dragCoordinator.IsActive && !targetBlock.IsDropTargetEnabled) ||
-                 !_dragCoordinator.CanTargetBlock(targetBlock.BlockDefinitionId, targetBlock.Fields.FirstOrDefault()?.Id ?? Guid.Empty, targetBlock.IsStandaloneGroup)))
+                 (_dragCoordinator.IsActive &&
+                  !(targetBlock.IsListObject
+                      ? _dragCoordinator.CanTargetList(targetBlock.ListKey)
+                      : _dragCoordinator.CanTargetBlock(
+                          targetBlock.BlockDefinitionId,
+                          targetBlock.Fields.FirstOrDefault()?.Id ?? Guid.Empty,
+                          targetBlock.IsStandaloneGroup)))))
             {
                 e.AcceptedOperation = DataPackageOperation.None;
                 return;
@@ -2160,7 +2193,13 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             if (IsBlockDragActive &&
                 (targetContext is not DynamicRecordBlockItem targetBlock ||
                  (!_dragCoordinator.IsActive && !targetBlock.IsDropTargetEnabled) ||
-                 !_dragCoordinator.CanTargetBlock(targetBlock.BlockDefinitionId, targetBlock.Fields.FirstOrDefault()?.Id ?? Guid.Empty, targetBlock.IsStandaloneGroup)))
+                 (_dragCoordinator.IsActive &&
+                  !(targetBlock.IsListObject
+                      ? _dragCoordinator.CanTargetList(targetBlock.ListKey)
+                      : _dragCoordinator.CanTargetBlock(
+                          targetBlock.BlockDefinitionId,
+                          targetBlock.Fields.FirstOrDefault()?.Id ?? Guid.Empty,
+                          targetBlock.IsStandaloneGroup)))))
             {
                 e.AcceptedOperation = DataPackageOperation.None;
                 return;
