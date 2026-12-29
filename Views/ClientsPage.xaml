@@ -14,9 +14,21 @@
    <ImageButton Grid.Column="1" Source="tag.svg" WidthRequest="48" HeightRequest="48" Padding="12"
                 BackgroundColor="{DynamicResource Surface}" BorderColor="{DynamicResource Border}" BorderWidth="1"
                 CornerRadius="14" Clicked="OnTagFilterClicked"
-                SemanticProperties.Description="Filtrer les contacts par tag" />
+                SemanticProperties.Description="Filtrer les contacts par tag">
+    <ImageButton.Triggers>
+     <DataTrigger TargetType="ImageButton" Binding="{Binding HasSelectedTag}" Value="True">
+      <Setter Property="BackgroundColor" Value="{DynamicResource AccentSoft}" />
+      <Setter Property="BorderColor" Value="{DynamicResource Accent}" />
+     </DataTrigger>
+    </ImageButton.Triggers>
+   </ImageButton>
   </Grid>
-  <Grid Grid.Row="2" ColumnDefinitions="*,Auto" VerticalOptions="Center"><Label Text="RÉPERTOIRE" Style="{StaticResource Eyebrow}" VerticalOptions="Center"/><Label Grid.Column="1" Text="{Binding FilteredCount, StringFormat='{0} contacts'}" Style="{StaticResource MutedText}" VerticalOptions="Center"/></Grid>
+  <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" VerticalOptions="Center">
+   <Label Text="RÉPERTOIRE" Style="{StaticResource Eyebrow}" VerticalOptions="Center"/>
+   <Label Grid.Column="1" Text="{Binding SelectedTag, StringFormat='Tag : {0}'}" FontSize="11"
+          TextColor="{DynamicResource Accent}" VerticalOptions="Center" IsVisible="{Binding HasSelectedTag}" />
+   <Label Grid.Column="2" Text="{Binding FilteredCount, StringFormat='{0} contacts'}" Style="{StaticResource MutedText}" VerticalOptions="Center"/>
+  </Grid>
   <Grid Grid.Row="3">
    <CollectionView ItemsSource="{Binding Clients}" SelectionMode="None" Margin="0,2,0,76" IsVisible="{Binding HasError, Converter={StaticResource InverseBooleanConverter}}">
     <CollectionView.EmptyView><VerticalStackLayout Spacing="10" HorizontalOptions="Center" VerticalOptions="Center">
