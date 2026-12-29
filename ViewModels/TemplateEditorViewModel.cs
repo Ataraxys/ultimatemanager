@@ -454,7 +454,7 @@ public sealed class TemplateEditorViewModel(
 
     public async Task AddBlockAsync(string name, CancellationToken cancellationToken = default)
     {
-        var block = await _formService.AddBlockAsync(TemplateId, string.IsNullOrWhiteSpace(name) ? "Nouveau bloc" : name, cancellationToken);
+        var block = await _formService.AddBlockAsync(TemplateId, name?.Trim() ?? string.Empty, cancellationToken);
         Blocks.Add(new TemplateBlockEditorItem(new BlockDefinitionModel { Block = block }));
         RefreshBlockOrders();
         await PlaceBlockOnSelectedPageAsync(block.Id, cancellationToken);
