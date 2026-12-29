@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Microsoft.Maui.Controls.Shapes;
 
 namespace UltimateManager.Views;
 
@@ -125,7 +126,8 @@ public sealed partial class TagSelectionPage : ContentPage
                 footer
             }
         };
-        content.Children[0].SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+        if (content.Children[0] is Label intro)
+            intro.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
 
         var card = new Border
         {
