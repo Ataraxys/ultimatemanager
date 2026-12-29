@@ -1401,6 +1401,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         {
             _draggedFieldScopeBlock = block;
             block.IsFieldDropScopeActive = true;
+            SetFieldDropScope(block, true);
         }
         if (block.IsStandaloneGroup)
         {
@@ -1979,6 +1980,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private DynamicRecordFieldItem? _activeFieldInsertionTarget;
     private readonly List<DynamicRecordBlockItem> _trackedReorderBlocks = [];
     private readonly List<DynamicRecordFieldItem> _trackedReorderFields = [];
+    private readonly List<DynamicRecordFieldItem> _trackedFieldDropScopeItems = [];
     private readonly List<DynamicRecordBlockItem> _trackedFieldEndBlocks = [];
 
     private void SetBlockReorderTarget(DynamicRecordBlockItem block, bool value)
@@ -2006,6 +2008,16 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (value) _trackedFieldEndBlocks.Add(block);
         else _trackedFieldEndBlocks.Remove(block);
     }
+    private void SetFieldDropScope(DynamicRecordBlockItem block, bool value)
+    {
+        foreach (var field in block.Fields)
+        {
+            if (field.IsDropScopeActive == value) continue;
+            field.IsDropScopeActive = value;
+            if (value) _trackedFieldDropScopeItems.Add(field);
+            else _trackedFieldDropScopeItems.Remove(field);
+        }
+    }
 
     private void ClearTrackedReorderTargets()
     {
@@ -2013,9 +2025,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         _activeBlockInsertionTarget = null;
         _activeFieldInsertionTarget = null;
         foreach (var field in _trackedReorderFields) { field.IsDropTargetEnabled = false; field.IsReorderTarget = false; }
+        foreach (var field in _trackedFieldDropScopeItems) field.IsDropScopeActive = false;
         foreach (var block in _trackedFieldEndBlocks) block.IsFieldEndDropTarget = false;
         _trackedReorderBlocks.Clear();
         _trackedReorderFields.Clear();
+        _trackedFieldDropScopeItems.Clear();
         _trackedFieldEndBlocks.Clear();
     }
 
