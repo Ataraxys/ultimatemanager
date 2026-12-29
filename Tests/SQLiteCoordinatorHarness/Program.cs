@@ -26,6 +26,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("DRAG_12_LIST_PAGE_ITEM_ORDER", TestDragListPageItemOrder),
     ("DRAG_13_LIST_PAYLOAD_PARSER", TestDragListPayloadParser),
     ("DRAG_14_LIST_EMPTY_KEY_REJECTED", TestDragListEmptyKeyRejected),
+    ("DRAG_15_EDGE_AUTO_SCROLL", TestDragEdgeAutoScroll),
     ("AGENDA_01_DAY_SELECTION_NOTIFIES_ACCESSIBILITY", TestAgendaDaySelectionNotifiesAccessibility),
     ("01_INIT_CONCURRENT", TestConcurrentInitializationAsync),
     ("02_CONCURRENT_WRITES", TestConcurrentWritesAsync),
@@ -349,6 +350,26 @@ static Task TestDragPageLayoutMoveOrder()
         "Déposer la première page sur la troisième doit la placer à la position de la cible.");
     Assert(movedPages.OrderBy(page => page.DisplayOrder).Select(page => page.DisplayOrder).SequenceEqual([0, 1, 2]),
         "Les DisplayOrder des pages doivent être renumérotés sans trou.");
+    return Task.CompletedTask;
+}
+
+static Task TestDragEdgeAutoScroll()
+{
+    var top = UltimateManager.Views.DragCoordinator.GetEdgeScrollDelta(0, 400);
+    var nearTop = UltimateManager.Views.DragCoordinator.GetEdgeScrollDelta(18, 400);
+    var center = UltimateManager.Views.DragCoordinator.GetEdgeScrollDelta(200, 400);
+    var nearBottom = UltimateManager.Views.DragCoordinator.GetEdgeScrollDelta(382, 400);
+    var bottom = UltimateManager.Views.DragCoordinator.GetEdgeScrollDelta(400, 400);
+
+    Assert(top < 0 && nearTop < 0 && Math.Abs(nearTop) < Math.Abs(top),
+        "Le défilement doit accélérer progressivement en approchant du bord supérieur.");
+    Assert(center == 0,
+        "Aucun défilement automatique ne doit se produire au centre de la zone.");
+    Assert(nearBottom > 0 && bottom > 0 && nearBottom < bottom,
+        "Le défilement doit accélérer progressivement en approchant du bord inférieur.");
+    Assert(UltimateManager.Views.DragCoordinator.GetEdgeScrollDelta(10, 0) == 0 &&
+           UltimateManager.Views.DragCoordinator.GetEdgeScrollDelta(double.NaN, 400) == 0,
+        "Les dimensions ou positions invalides doivent désactiver le défilement automatique.");
     return Task.CompletedTask;
 }
 
