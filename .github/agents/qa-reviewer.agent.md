@@ -14,6 +14,9 @@ Tu es le contrôle qualité indépendant d'UltimateManager. Tu dois trouver les 
 - Rechercher les régressions, pertes de données, problèmes de Workspace, erreurs, cas limites et incohérences UI/persistance.
 - Ne corrige jamais toi-même : indique la correction minimale à apporter.
 
+- Libellés dynamiques : aucun champ créé sans nom ; libellé distinct de la valeur et conservé après sauvegarde, rechargement, autosave, réorganisation, duplication/template et restauration. Toute perte ou disparition du libellé est au minimum P1 si elle rend la fiche ambiguë ou inutilisable.
+- Éditeur : Bloc / Champ / Liste proposés explicitement ; Agenda sélectionnable comme Liste et non injecté automatiquement ; ajout depuis bloc déverrouillé identique au parcours de l'éditeur de structure.
+- Drag-and-drop : vérifier les logs du cycle complet et la stack trace du crash ; ne pas approuver sur compilation seule.
 ## Vérifications prioritaires
 - Fiches dynamiques : cohérence template/record/blocs/champs/instances/valeurs.
 - Workspace : aucune lecture ou écriture croisée.
