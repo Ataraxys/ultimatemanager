@@ -874,6 +874,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async Task AddListObjectFromSheetAsync(string objectKey)
     {
+        if (_isAddingStructureItem) return;
+        _isAddingStructureItem = true;
         try
         {
             string? anchorType = null;
@@ -891,11 +893,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             }
 
             await _viewModel.AddListObjectAfterAsync(objectKey, anchorType, anchorId);
-            OnCloseObjectPickerSheetsClicked(this, EventArgs.Empty);
         }
         catch (Exception exception)
         {
             await DisplayAlertAsync("Ajout impossible", exception.Message, "OK");
+        }
+        finally
+        {
+            _isAddingStructureItem = false;
+            OnCloseObjectPickerSheetsClicked(this, EventArgs.Empty);
         }
     }
 
