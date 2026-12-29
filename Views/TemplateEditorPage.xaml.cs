@@ -51,7 +51,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         if (type is null) return;
 
         var label = await DisplayPromptAsync("Nom du champ", "Ce nom sera affiché sur la fiche.", "Ajouter", "Annuler");
-        if (string.IsNullOrWhiteSpace(label)) return;
+        if (label is null) return;
 
         await _viewModel.AddFieldAsync(block, label.Trim(), type.Value);
     }
@@ -68,7 +68,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         if (type is null) return;
 
         var label = await DisplayPromptAsync("Nom du champ", "Ce nom sera affiché sur la fiche.", "Ajouter", "Annuler");
-        if (string.IsNullOrWhiteSpace(label)) return;
+        if (label is null) return;
 
         try
         {
@@ -293,7 +293,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         if (type is null) return;
         var defaultLabel = FieldTypes.FirstOrDefault(pair => pair.Value == type.Value).Key ?? "Nouveau champ";
         var label = await DisplayPromptAsync("Nom du champ", "Ce nom sera affiché sur la fiche.", "Ajouter", "Annuler", initialValue: defaultLabel);
-        if (string.IsNullOrWhiteSpace(label)) return;
+        if (label is null) return;
         await AddSelectedFieldAsync(label.Trim(), type.Value);
     }
 
