@@ -151,7 +151,7 @@
                                 <Border x:Name="InsertionIndicator" AutomationId="InsertionIndicator" HeightRequest="30" Margin="8,0" Padding="8,3"
                                         VerticalOptions="Center" StrokeThickness="1" Stroke="#BFDBFE" StrokeShape="RoundRectangle 10"
                                         BackgroundColor="#EFF6FF">
-                                    <Label Text="↕  Zone de dépôt" FontSize="11" FontAttributes="Bold"
+                                    <Label Text="↕" FontSize="11" FontAttributes="Bold"
                                            TextColor="#1D4ED8" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
                                 </Border>
                                 <Button Text="Coller avant" Clicked="OnPasteBeforeInsertionClicked"
