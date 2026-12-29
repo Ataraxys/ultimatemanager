@@ -125,9 +125,15 @@
                     StrokeShape="RoundRectangle 10"
                     BackgroundColor="{DynamicResource Secondary}"
                     IsVisible="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}">
-                <Label Text="Réorganisation active : faites glisser vers l’emplacement souhaité."
-                       FontSize="12"
-                       TextColor="{DynamicResource Primary}" />
+                <Label Text="Déplacement actif : choisissez une zone bleue entre les blocs."
+                       FontSize="12" FontAttributes="Bold"
+                       TextColor="{DynamicResource Primary}">
+                    <Label.Triggers>
+                        <DataTrigger TargetType="Label" Binding="{Binding Source={x:Reference EditPage}, Path=IsFieldDragActive}" Value="True">
+                            <Setter Property="Text" Value="Déplacement d’un champ : choisissez une zone bleue dans son bloc uniquement." />
+                        </DataTrigger>
+                    </Label.Triggers>
+                </Label>
             </Border>
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding EditableDynamicBlocks}" Spacing="12">
                 <VerticalStackLayout.GestureRecognizers>
@@ -472,15 +478,19 @@
                                             Padding="10,4" Style="{StaticResource QuietButton}" />
                                 </VerticalStackLayout>
                                 <VerticalStackLayout IsVisible="{Binding IsFieldEndDropTarget}">
-                                    <Border HeightRequest="10" Padding="0" Margin="0,2"
-                                            StrokeThickness="0" BackgroundColor="Transparent"
+                                    <Border HeightRequest="38" Padding="4,2" Margin="0,4"
+                                            Stroke="#BFDBFE" StrokeThickness="1" StrokeShape="RoundRectangle 10"
+                                            BackgroundColor="#EFF6FF"
                                             IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}">
                                         <Border.GestureRecognizers>
                                             <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" DragOver="OnTailDropTargetDragOver" DragLeave="OnTailDropTargetDragLeave" Drop="OnBlockFieldsEndDrop" />
                                         </Border.GestureRecognizers>
-                                        <Border AutomationId="TailInsertionIndicator" HeightRequest="3" Margin="14,0"
-                                                VerticalOptions="Center" StrokeThickness="0" StrokeShape="RoundRectangle 2"
-                                                BackgroundColor="Transparent" Opacity="0.35" />
+                                        <Border AutomationId="TailInsertionIndicator" HeightRequest="30" Margin="6,0" Padding="8,3"
+                                                VerticalOptions="Center" Stroke="#BFDBFE" StrokeThickness="1" StrokeShape="RoundRectangle 9"
+                                                BackgroundColor="#EFF6FF">
+                                            <Label Text="↓  Déposer à la fin de ce bloc" FontSize="10" FontAttributes="Bold"
+                                                   TextColor="#1D4ED8" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                        </Border>
                                     </Border>
                                 </VerticalStackLayout>
                                 <Button Text=" " ImageSource="plus.svg" Clicked="OnInsertAfterBlockClicked"
@@ -497,16 +507,19 @@
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
             <Border x:Name="PageEndDropZone" AutomationId="PageEndInsertion"
-                    HeightRequest="10" Padding="0" StrokeThickness="0"
-                    BackgroundColor="Transparent"
+                    HeightRequest="42" Padding="4,2" Stroke="#BFDBFE" StrokeThickness="1"
+                    StrokeShape="RoundRectangle 10" BackgroundColor="#EFF6FF"
                     IsVisible="{Binding Source={x:Reference EditPage}, Path=IsPageEndDropZoneVisible}" >
                 <Border.GestureRecognizers>
                     <DropGestureRecognizer AllowDrop="True" DragOver="OnTailDropTargetDragOver" DragLeave="OnTailDropTargetDragLeave" Drop="OnPageEndDrop" />
                 </Border.GestureRecognizers>
                 <Grid>
-                    <Border AutomationId="TailInsertionIndicator" HeightRequest="3" Margin="14,0"
-                            VerticalOptions="Center" StrokeThickness="0" StrokeShape="RoundRectangle 2"
-                            BackgroundColor="Transparent" Opacity="0.35" />
+                    <Border AutomationId="TailInsertionIndicator" HeightRequest="32" Margin="6,0" Padding="8,3"
+                            VerticalOptions="Center" Stroke="#BFDBFE" StrokeThickness="1" StrokeShape="RoundRectangle 9"
+                            BackgroundColor="#EFF6FF">
+                        <Label Text="↓  Déposer à la fin de la page" FontSize="11" FontAttributes="Bold"
+                               TextColor="#1D4ED8" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                    </Border>
                     <Button Text="Coller sur cette page" Clicked="OnPasteAtPageEndClicked"
                             IsVisible="{Binding Source={x:Reference EditPage}, Path=IsCopyModeActive}"
                             HorizontalOptions="Center" VerticalOptions="Center" Padding="16,7" />
