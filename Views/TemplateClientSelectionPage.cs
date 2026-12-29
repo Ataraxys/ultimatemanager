@@ -17,6 +17,7 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
     private readonly ObservableCollection<SelectableClient> _allClients = [];
     private readonly ObservableCollection<SelectableClient> _visibleClients = [];
     private bool _isLoading;
+    private string _searchQuery = string.Empty;
 
     public TemplateClientSelectionPage(
         EntityTemplate template,
@@ -150,7 +151,8 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
 
     private void Filter(string? query)
     {
-        var normalized = query?.Trim() ?? string.Empty;
+        _searchQuery = query?.Trim() ?? string.Empty;
+        var normalized = _searchQuery;
         _visibleClients.Clear();
         foreach (var item in _allClients.Where(item =>
                      string.IsNullOrWhiteSpace(normalized) ||
@@ -188,7 +190,7 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
                     var updated = await _clientService.UpdateAsync(client);
                     client.TagsJson = updated.TagsJson;
                     client.UpdatedAt = updated.UpdatedAt;
-                    Filter(null);
+                    Filter(_searchQuery);
                 }
                 catch
                 {
