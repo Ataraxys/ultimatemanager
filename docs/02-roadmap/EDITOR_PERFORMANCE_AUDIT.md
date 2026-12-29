@@ -135,7 +135,7 @@ Critères d'acceptation du prototype :
 - réorganiser un bloc parmi les blocs sans changer les IDs ni les données ;
 - réorganiser un champ autonome au niveau page ;
 - interdire le déplacement d'un champ interne hors de son bloc ;
-- ne pas permettre à une liste agenda d'être déplacée si elle est verrouillée par une règle produit ;
+- déplacer une liste agenda uniquement au niveau page, par sa clé ObjectKey stable ; ne jamais l'imbriquer dans un bloc ;
 - persister une seule opération métier cohérente et maintenir Undo/Redo pour les templates en brouillon ;
 - annuler proprement une réorganisation invalide ;
 - auto-scroll fluide vers le haut et le bas ;
@@ -164,3 +164,60 @@ La CI ne publie pas d'APK en artifact sur ce workflow : la compilation réussie 
 **Limite actuelle :** ces mesures identifient les phases coûteuses du chargement des données, mais ne mesurent pas encore le temps de création/mesure de l'arbre visuel, les allocations UI, le nombre de vues matérialisées, la fluidité du drag ou les ANR. Aucun gain de performance runtime n'est revendiqué à ce stade.
 
 **Étape suivante :** comparer sur Android le rendu actuel à un prototype isolé `CollectionView` page-level, avec les jeux de données 5/20, 15/75 et 30/150 blocs/champs. La source de vérité doit rester `DynamicFormTemplatePage.Items` et les règles de déplacement existantes. Le prototype ne sera adopté que si l'édition des champs, la poignée de drag, le scroll, l'auto-scroll, Undo/Redo et les dépôts invalides restent conformes.
+
+## 11. Audit et durcissement du glisser-déposer — 29 décembre 2026
+
+### Défauts confirmés dans l'implémentation précédente
+
+- Les gestionnaires de déplacement des onglets de page existaient, mais les onglets n'étaient pas réellement raccordés aux gestes de drag/drop.
+- Les objets de liste ('agenda-widget', 'agenda') étaient présents dans l'ordre des éléments de page, mais ne disposaient ni d'une poignée dédiée ni d'opérations de réorganisation.
+- Le secours Android lisait un GUID à une position fixe du payload sans vérifier s'il s'agissait d'un bloc, d'un champ ou d'une page.
+- Une nouvelle session pouvait écraser une session active ; certains gestionnaires de dépôt ne vérifiaient pas systématiquement que la source du payload correspondait à la session active.
+- Des identifiants vides pouvaient être considérés comme des cibles ; une session de champ pouvait démarrer sans bloc parent.
+- Un dépôt à la position exacte déjà occupée pouvait produire une modification de structure inutile, donc une entrée Undo et une sauvegarde superflues.
+- Les indications visuelles décrivaient un dépôt sur le haut/bas des cartes alors que le mécanisme utilise des zones d'insertion dédiées.
+
+### Corrections apportées
+
+- Les onglets de page disposent maintenant d'une poignée visible et de cibles de dépôt ; le déplacement conserve la page sélectionnée et l'ordre est persisté.
+- Les blocs, champs autonomes et listes sont réorganisables au niveau page : avant/après un autre élément, vers une autre page et en fin de page.
+- Les listes sont identifiées par leur clé ObjectKey stable ; aucun GUID artificiel n'est inventé. Elles ne peuvent pas être déplacées à l'intérieur d'un bloc.
+- Les champs internes restent limités à leur bloc parent ; un champ interne ne peut pas être déposé sur une page, un bloc différent ou une liste.
+- Le coordinateur n'autorise qu'une seule session à la fois, valide le type et l'identité de la source, impose un parent aux champs internes et rejette les identifiants/cibles invalides.
+- Le payload texte de secours Android vérifie le type avant d'interpréter un identifiant. Lorsqu'une propriété personnalisée et le payload texte sont tous deux présents, leurs valeurs doivent correspondre.
+- Les dépôts qui ne changent pas réellement l'ordre sont des no-op : ils ne sauvegardent pas et ne créent pas d'entrée Undo.
+- Les zones d'insertion et la fin de page déclenchent un défilement automatique progressif au bord vertical de la fiche ; les onglets défilent horizontalement lorsque le pointeur approche de leurs bords. Le défilement s'arrête à la sortie de la zone, à la fin de la session ou à la limite du contenu.
+- Les sessions se terminent aussi lors d'une annulation ou d'un dépôt invalide ; les surbrillances et états d'édition sont nettoyés.
+- Les contrôles et libellés de mode structure ont été clarifiés pour décrire les vraies zones de dépôt.
+
+### Tests automatisés
+
+Le harness comporte maintenant **151 assertions PASS, 0 échec**, dont 15 tests de glisser-déposer couvrant notamment :
+
+- règles de cibles bloc/champ/liste ;
+- fin de bloc et fin de page ;
+- réorganisation des pages et des éléments page-level ;
+- déplacement de listes avec conservation de leur clé ;
+- payload Android et rejet des types/identifiants invalides ;
+- sessions concurrentes et remise à zéro ;
+- no-op pour les dépôts à la position courante ;
+- calcul du défilement automatique progressif.
+
+La compilation Android Release a réussi sur le commit précédent 55955e1713e6525e427b6171ef826bc06293897e, avec les contrôles de configuration et sécurité Release au vert. La validation CI du présent commit doit confirmer l'ensemble des derniers ajustements.
+
+### Validation manuelle encore nécessaire sur Android
+
+La compilation ne prouve pas à elle seule que les gestes sont parfaits sur appareil. Il reste à vérifier :
+
+1. déplacer un onglet vers un autre, puis confirmer l'ordre après fermeture/réouverture ;
+2. déplacer un bloc, un champ autonome et une liste entre les autres éléments page-level ;
+3. déplacer une liste vers une autre page et en fin de page ;
+4. déplacer un champ interne avant/après un autre champ du même bloc, puis en fin de bloc ;
+5. vérifier qu'un champ interne ne sort jamais de son bloc ;
+6. annuler un drag, déposer hors cible et déposer sur une cible invalide : aucun état visuel ne doit rester bloqué ;
+7. déplacer un élément dans une fiche longue en vérifiant l'auto-scroll vertical et horizontal ;
+8. vérifier que les interactions normales avec Entry, boutons, menus et onglets ne déclenchent pas un drag involontaire ;
+9. vérifier Undo/Redo et la conservation des valeurs après chaque famille de déplacement.
+
+**Limite à conserver explicitement :** aucune validation tactile sur appareil n'a encore été effectuée dans cette passe. Le glisser-déposer est mieux couvert et compilé, mais il ne doit pas être qualifié de « parfait » avant ces essais. Le risque de virtualisation et de coût du ScrollView + BindableLayout reste également distinct : le prototype CollectionView n'a pas été adopté et aucun gain de performance runtime n'est revendiqué.
+
