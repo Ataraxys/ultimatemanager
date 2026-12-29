@@ -1797,7 +1797,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         ResetTailDropZoneVisual();
         _activeTailDropZone = target;
-        target.HeightRequest = 44;
         if (GetTailInsertionIndicator(target) is Border indicator)
         {
             indicator.BackgroundColor = Color.FromArgb("#2563EB");
@@ -1806,7 +1805,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             indicator.Opacity = 1;
             if (indicator.Content is Label label)
             {
-                label.Text = "✓  Relâcher pour déposer";
+                label.Text = "✓";
                 label.TextColor = Colors.White;
             }
         }
@@ -1819,7 +1818,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
         var target = _activeTailDropZone;
         _activeTailDropZone = null;
-        target.HeightRequest = 10;
         if (GetTailInsertionIndicator(target) is Border indicator)
         {
             indicator.BackgroundColor = Color.FromArgb("#EFF6FF");
