@@ -155,17 +155,17 @@
                                     </DataTrigger>
                                 </Grid.Triggers>
                                 <Border x:Name="InsertionIndicator" AutomationId="InsertionIndicator" HeightRequest="30" Margin="8,0" Padding="8,3"
-                                        VerticalOptions="Center" StrokeThickness="1" Stroke="#BFDBFE" StrokeShape="RoundRectangle 10"
-                                        BackgroundColor="#EFF6FF">
+                                        VerticalOptions="Center" StrokeThickness="1" Stroke="{DynamicResource DragTargetBorder}" StrokeShape="RoundRectangle 10"
+                                        BackgroundColor="{DynamicResource DragTargetBackground}">
                                     <Border.Triggers>
                                         <DataTrigger TargetType="Border" Binding="{Binding IsReorderTarget}" Value="True">
-                                            <Setter Property="BackgroundColor" Value="#2563EB" />
-                                            <Setter Property="Stroke" Value="#1D4ED8" />
+                                            <Setter Property="BackgroundColor" Value="{DynamicResource Accent}" />
+                                            <Setter Property="Stroke" Value="{DynamicResource Accent}" />
                                             <Setter Property="StrokeThickness" Value="2" />
                                         </DataTrigger>
                                     </Border.Triggers>
                                     <Label Text="↕" FontSize="18" FontAttributes="Bold"
-                                           TextColor="#1D4ED8" HorizontalTextAlignment="Center" VerticalTextAlignment="Center">
+                                           TextColor="{DynamicResource Accent}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center">
                                         <Label.Triggers>
                                             <DataTrigger TargetType="Label" Binding="{Binding IsReorderTarget}" Value="True">
                                                 <Setter Property="Text" Value="✓" />
@@ -177,31 +177,31 @@
                                 <Button Text="Coller avant" Clicked="OnPasteBeforeInsertionClicked"
                                         IsVisible="{Binding Source={x:Reference EditPage}, Path=IsCopyModeActive}"
                                         HorizontalOptions="Center" VerticalOptions="Center" Padding="12,3"
-                                        BackgroundColor="#2563EB" TextColor="White" FontSize="11" />
+                                        BackgroundColor="{DynamicResource Accent}" TextColor="{DynamicResource OnAccent}" FontSize="11" />
                             </Grid>
                             <Border Padding="14" Stroke="{DynamicResource Gray200}" StrokeShape="RoundRectangle 16"
                                     BackgroundColor="Transparent">
                                 <Border.Triggers>
                                     <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" Value="True">
-                                        <Setter Property="BackgroundColor" Value="#F1F5F9" />
-                                        <Setter Property="Stroke" Value="#CBD5E1" />
+                                        <Setter Property="BackgroundColor" Value="{DynamicResource DragInactiveBackground}" />
+                                        <Setter Property="Stroke" Value="{DynamicResource DragInactiveBorder}" />
                                         <Setter Property="Opacity" Value="0.16" />
                                     </DataTrigger>
                                     <DataTrigger TargetType="Border" Binding="{Binding IsFieldDropScopeActive}" Value="True">
-                                        <Setter Property="BackgroundColor" Value="#EFF6FF" />
-                                        <Setter Property="Stroke" Value="#93C5FD" />
+                                        <Setter Property="BackgroundColor" Value="{DynamicResource DragTargetBackground}" />
+                                        <Setter Property="Stroke" Value="{DynamicResource DragTargetBorder}" />
                                         <Setter Property="StrokeThickness" Value="2" />
                                         <Setter Property="Opacity" Value="1" />
                                     </DataTrigger>
                                     <DataTrigger TargetType="Border" Binding="{Binding IsDragSource}" Value="True">
-                                        <Setter Property="BackgroundColor" Value="#DBEAFE" />
-                                        <Setter Property="Stroke" Value="#2563EB" />
+                                        <Setter Property="BackgroundColor" Value="{DynamicResource DragSourceBackground}" />
+                                        <Setter Property="Stroke" Value="{DynamicResource Accent}" />
                                         <Setter Property="StrokeThickness" Value="2.5" />
                                         <Setter Property="Opacity" Value="1" />
                                     </DataTrigger>
                                     <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EditPage}, Path=IsCopyModeActive}" Value="True">
-                                        <Setter Property="BackgroundColor" Value="#E5E7EB" />
-                                        <Setter Property="Stroke" Value="#9CA3AF" />
+                                        <Setter Property="BackgroundColor" Value="{DynamicResource DragInactiveBackground}" />
+                                        <Setter Property="Stroke" Value="{DynamicResource DragInactiveBorder}" />
                                         <Setter Property="Opacity" Value="0.62" />
                                     </DataTrigger>
                                 </Border.Triggers>
@@ -305,7 +305,7 @@
                                                         <Setter Property="Opacity" Value="0.28" />
                                                     </DataTrigger>
                                                     <DataTrigger TargetType="VerticalStackLayout" Binding="{Binding IsDragSource}" Value="True">
-                                                        <Setter Property="BackgroundColor" Value="#DBEAFE" />
+                                                        <Setter Property="BackgroundColor" Value="{DynamicResource DragSourceBackground}" />
                                                         <Setter Property="Opacity" Value="1" />
                                                     </DataTrigger>
                                                 </VerticalStackLayout.Triggers>
@@ -324,17 +324,17 @@
                                                             </DataTrigger>
                                                         </Grid.Triggers>
                                                         <Border x:Name="InsertionIndicator" HeightRequest="28" Margin="8,0" Padding="8,3"
-                                                                VerticalOptions="Center" StrokeThickness="1" Stroke="#BFDBFE" StrokeShape="RoundRectangle 9"
-                                                                BackgroundColor="#EFF6FF">
+                                                                VerticalOptions="Center" StrokeThickness="1" Stroke="{DynamicResource DragTargetBorder}" StrokeShape="RoundRectangle 9"
+                                                                BackgroundColor="{DynamicResource DragTargetBackground}">
                                                             <Border.Triggers>
                                                                 <DataTrigger TargetType="Border" Binding="{Binding IsReorderTarget}" Value="True">
-                                                                    <Setter Property="BackgroundColor" Value="#2563EB" />
-                                                                    <Setter Property="Stroke" Value="#1D4ED8" />
+                                                                    <Setter Property="BackgroundColor" Value="{DynamicResource Accent}" />
+                                                                    <Setter Property="Stroke" Value="{DynamicResource Accent}" />
                                                                     <Setter Property="StrokeThickness" Value="2" />
                                                                 </DataTrigger>
                                                             </Border.Triggers>
                                                             <Label Text="↕" FontSize="18" FontAttributes="Bold"
-                                                                   TextColor="#1D4ED8" HorizontalTextAlignment="Center" VerticalTextAlignment="Center">
+                                                                   TextColor="{DynamicResource Accent}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center">
                                                                 <Label.Triggers>
                                                                     <DataTrigger TargetType="Label" Binding="{Binding IsReorderTarget}" Value="True">
                                                                         <Setter Property="Text" Value="✓" />
@@ -346,7 +346,7 @@
                                                         <Button Text="Coller avant" Clicked="OnPasteBeforeInsertionClicked"
                                                                 IsVisible="{Binding Source={x:Reference EditPage}, Path=IsCopyModeActive}"
                                                                 HorizontalOptions="Center" VerticalOptions="Center" Padding="10,2"
-                                                                BackgroundColor="#2563EB" TextColor="White" FontSize="10" />
+                                                                BackgroundColor="{DynamicResource Accent}" TextColor="{DynamicResource OnAccent}" FontSize="10" />
                                                     </Grid>
                                                     <VerticalStackLayout Spacing="4">
                                                         
@@ -507,17 +507,17 @@
                                 </VerticalStackLayout>
                                 <VerticalStackLayout IsVisible="{Binding IsFieldEndDropTarget}">
                                     <Border HeightRequest="38" Padding="4,2" Margin="0,4"
-                                            Stroke="#BFDBFE" StrokeThickness="1" StrokeShape="RoundRectangle 10"
-                                            BackgroundColor="#EFF6FF"
+                                            Stroke="{DynamicResource DragTargetBorder}" StrokeThickness="1" StrokeShape="RoundRectangle 10"
+                                            BackgroundColor="{DynamicResource DragTargetBackground}"
                                             IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}">
                                         <Border.GestureRecognizers>
                                             <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" DragOver="OnTailDropTargetDragOver" DragLeave="OnTailDropTargetDragLeave" Drop="OnBlockFieldsEndDrop" />
                                         </Border.GestureRecognizers>
                                         <Border AutomationId="TailInsertionIndicator" HeightRequest="30" Margin="6,0" Padding="8,3"
-                                                VerticalOptions="Center" Stroke="#BFDBFE" StrokeThickness="1" StrokeShape="RoundRectangle 9"
-                                                BackgroundColor="#EFF6FF">
+                                                VerticalOptions="Center" Stroke="{DynamicResource DragTargetBorder}" StrokeThickness="1" StrokeShape="RoundRectangle 9"
+                                                BackgroundColor="{DynamicResource DragTargetBackground}">
                                             <Label Text="↓" FontSize="18" FontAttributes="Bold"
-                                                   TextColor="#1D4ED8" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                                   TextColor="{DynamicResource Accent}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
                                         </Border>
                                     </Border>
                                 </VerticalStackLayout>
@@ -535,18 +535,18 @@
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
             <Border x:Name="PageEndDropZone" AutomationId="PageEndInsertion"
-                    HeightRequest="42" Padding="4,2" Stroke="#BFDBFE" StrokeThickness="1"
-                    StrokeShape="RoundRectangle 10" BackgroundColor="#EFF6FF"
+                    HeightRequest="42" Padding="4,2" Stroke="{DynamicResource DragTargetBorder}" StrokeThickness="1"
+                    StrokeShape="RoundRectangle 10" BackgroundColor="{DynamicResource DragTargetBackground}"
                     IsVisible="{Binding Source={x:Reference EditPage}, Path=IsPageEndDropZoneVisible}" >
                 <Border.GestureRecognizers>
                     <DropGestureRecognizer AllowDrop="True" DragOver="OnTailDropTargetDragOver" DragLeave="OnTailDropTargetDragLeave" Drop="OnPageEndDrop" />
                 </Border.GestureRecognizers>
                 <Grid>
                     <Border AutomationId="TailInsertionIndicator" HeightRequest="32" Margin="6,0" Padding="8,3"
-                            VerticalOptions="Center" Stroke="#BFDBFE" StrokeThickness="1" StrokeShape="RoundRectangle 9"
-                            BackgroundColor="#EFF6FF">
+                            VerticalOptions="Center" Stroke="{DynamicResource DragTargetBorder}" StrokeThickness="1" StrokeShape="RoundRectangle 9"
+                            BackgroundColor="{DynamicResource DragTargetBackground}">
                         <Label Text="↓" FontSize="18" FontAttributes="Bold"
-                               TextColor="#1D4ED8" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                               TextColor="{DynamicResource Accent}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
                     </Border>
                     <Button Text="Coller sur cette page" Clicked="OnPasteAtPageEndClicked"
                             IsVisible="{Binding Source={x:Reference EditPage}, Path=IsCopyModeActive}"
