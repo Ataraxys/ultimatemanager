@@ -2140,69 +2140,34 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         out FieldType type,
         out string label)
     {
-        kind = string.Empty;
-        type = default;
-        label = string.Empty;
+        var hasKind = e.Data.Properties.TryGetValue("palette-item-kind", out var rawKind);
+        var hasType = e.Data.Properties.TryGetValue("palette-field-type", out var rawType);
+        var hasLabel = e.Data.Properties.TryGetValue("palette-field-label", out var rawLabel);
 
-        var hasPayload = DragPayloadParser.TryGetPalette(
-            dragText, out var payloadKind, out var payloadType, out var payloadLabel);
-        var hasText = !string.IsNullOrWhiteSpace(dragText);
-        var hasProperties = e.Data.Properties.TryGetValue("palette-item-kind", out var rawKind);
-
-        if (hasText && !hasPayload)
-            return false;
-
-        if (!hasProperties)
+        if (!DragPayloadParser.TryGetPalette(
+                dragText,
+                hasKind,
+                rawKind?.ToString(),
+                hasType,
+                rawType?.ToString(),
+                hasLabel,
+                rawLabel?.ToString(),
+                out kind,
+                out var fieldType,
+                out label))
         {
-            if (!hasPayload)
-                return false;
-
-            kind = payloadKind;
-            if (kind == "block")
-                return true;
-
-            if (!Enum.TryParse(payloadType, ignoreCase: true, out type) ||
-                !Enum.IsDefined(typeof(FieldType), type))
-            {
-                kind = string.Empty;
-                return false;
-            }
-
-            // Empty labels are valid; they can be filled in after insertion.
-            label = payloadLabel;
-            return true;
-        }
-
-        kind = rawKind?.ToString() ?? string.Empty;
-        if (hasPayload && !string.Equals(kind, payloadKind, StringComparison.Ordinal))
-        {
-            kind = string.Empty;
+            type = default;
             return false;
         }
 
         if (kind == "block")
-            return !hasPayload || payloadType.Length == 0;
-
-        if (kind != "field")
         {
-            kind = string.Empty;
-            return false;
+            type = default;
+            return true;
         }
 
-        var hasType = e.Data.Properties.TryGetValue("palette-field-type", out var rawType) &&
-                      Enum.TryParse(rawType?.ToString(), ignoreCase: true, out type) &&
-                      Enum.IsDefined(typeof(FieldType), type);
-        var hasLabel = e.Data.Properties.TryGetValue("palette-field-label", out var rawLabel);
-        if (!hasType || !hasLabel)
-        {
-            kind = string.Empty;
-            return false;
-        }
-
-        label = rawLabel?.ToString() ?? string.Empty;
-        if (hasPayload &&
-            (!string.Equals(type.ToString(), payloadType, StringComparison.OrdinalIgnoreCase) ||
-             !string.Equals(label, payloadLabel, StringComparison.Ordinal)))
+        if (!Enum.TryParse(fieldType, ignoreCase: true, out type) ||
+            !Enum.IsDefined(typeof(FieldType), type))
         {
             kind = string.Empty;
             type = default;
