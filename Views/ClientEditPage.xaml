@@ -12,8 +12,7 @@
     <ScrollView x:Name="ClientEditScrollView">
         <VerticalStackLayout Padding="20,16,20,28" Spacing="16">
             <VerticalStackLayout.GestureRecognizers>
-                <SwipeGestureRecognizer Direction="Left,Right" Swiped="OnPageSwiped"
-                                             IsEnabled="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
+                
             </VerticalStackLayout.GestureRecognizers>
             <Border Padding="12,9" StrokeThickness="0" StrokeShape="RoundRectangle 12"
                     BackgroundColor="{DynamicResource Secondary}"
@@ -134,7 +133,7 @@
             </Border>
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding EditableDynamicBlocks}" Spacing="12">
                 <VerticalStackLayout.GestureRecognizers>
-                    <SwipeGestureRecognizer Direction="Left,Right" Swiped="OnPageSwiped" />
+
                 </VerticalStackLayout.GestureRecognizers>
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="viewModels:DynamicRecordBlockItem">
