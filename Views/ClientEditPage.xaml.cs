@@ -1669,7 +1669,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 if (indicator.Content is Label label)
                 {
                     label.Text = "✓";
-                    label.TextColor = Colors.White;
+                    label.TextColor = GetThemeColor("OnAccent", "#FFFFFF");
                 }
             }
         }
@@ -1820,7 +1820,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             if (indicator.Content is Label label)
             {
                 label.Text = "✓";
-                label.TextColor = Colors.White;
+                label.TextColor = GetThemeColor("OnAccent", "#FFFFFF");
             }
         }
     }
