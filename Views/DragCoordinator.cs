@@ -39,6 +39,11 @@ internal sealed class DragCoordinator
             throw new ArgumentException("La source du glisser-déposer doit avoir un identifiant valide.", nameof(sourceId));
         }
 
+        if (kind == DragKind.Field && parentBlockId == Guid.Empty)
+            throw new ArgumentException("Un champ déplaçable doit appartenir à un bloc.", nameof(parentBlockId));
+        if (kind != DragKind.Field && parentBlockId != Guid.Empty)
+            throw new ArgumentException("Seul un champ possède un bloc parent.", nameof(parentBlockId));
+
         Kind = kind;
         SourceId = sourceId;
         ParentBlockId = parentBlockId;
