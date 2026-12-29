@@ -214,6 +214,22 @@
                                     </DataTrigger>
                                 </Border.Triggers>
                             <VerticalStackLayout Spacing="8">
+                                <HorizontalStackLayout IsVisible="{Binding IsListObject}" HorizontalOptions="End">
+                                    <Border WidthRequest="44" HeightRequest="44" Padding="0"
+                                            BackgroundColor="{DynamicResource Secondary}" StrokeThickness="0"
+                                            StrokeShape="RoundRectangle 10"
+                                            IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
+                                            SemanticProperties.Description="Maintenir pour déplacer la liste">
+                                        <Border.GestureRecognizers>
+                                            <DragGestureRecognizer BindingContext="{Binding .}"
+                                                                    DragStarting="OnListDragStarting"
+                                                                    DropCompleted="OnReorderDropCompleted" />
+                                        </Border.GestureRecognizers>
+                                        <Image Source="grip_vertical.svg" WidthRequest="24" HeightRequest="28"
+                                               HorizontalOptions="Center" VerticalOptions="Center"
+                                               InputTransparent="True" />
+                                    </Border>
+                                </HorizontalStackLayout>
                                 <HorizontalStackLayout Spacing="4" IsVisible="{Binding IsStandaloneGroup}" HorizontalOptions="End"
                                                        >
                                     <HorizontalStackLayout.Triggers>
