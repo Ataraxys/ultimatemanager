@@ -558,7 +558,7 @@ public sealed class ClientDynamicRecordViewModel(
             Blocks.Clear();
             StandaloneFields.Clear();
             _standaloneDisplayItems.Clear();
-        _listDisplayItems.Clear();
+            _listDisplayItems.Clear();
             _initialFieldValues.Clear();
             foreach (var block in template.Blocks)
             {
