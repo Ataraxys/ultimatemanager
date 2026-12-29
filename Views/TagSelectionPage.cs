@@ -5,6 +5,7 @@ namespace UltimateManager.Views;
 
 public sealed class TagSelectionPage : ContentPage
 {
+    private const string AllContactsOption = "Tous les contacts";
     private readonly ObservableCollection<TagSelectionOption> _options = [];
     private readonly bool _allowMultiple;
     private readonly Func<IReadOnlyList<string>, Task> _onSave;
@@ -22,6 +23,13 @@ public sealed class TagSelectionPage : ContentPage
         Title = title;
 
         var selected = new HashSet<string>(selectedTags ?? [], StringComparer.CurrentCultureIgnoreCase);
+        if (!allowMultiple)
+        {
+            var allOption = new TagSelectionOption(AllContactsOption, selected.Count == 0);
+            allOption.PropertyChanged += OnOptionPropertyChanged;
+            _options.Add(allOption);
+        }
+
         foreach (var tag in availableTags
                      .Where(tag => !string.IsNullOrWhiteSpace(tag))
                      .Select(tag => tag.Trim())
@@ -170,7 +178,10 @@ public sealed class TagSelectionPage : ContentPage
 
     private async void OnSaveClicked(object? sender, EventArgs e)
     {
-        var selected = _options.Where(option => option.IsSelected).Select(option => option.Name).ToArray();
+        var selected = _options
+            .Where(option => option.IsSelected && option.Name != AllContactsOption)
+            .Select(option => option.Name)
+            .ToArray();
         try
         {
             await _onSave(selected);
