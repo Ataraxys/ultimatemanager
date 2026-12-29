@@ -1745,9 +1745,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             if (GetInsertionIndicator(zone) is Border indicator)
             {
                 indicator.BackgroundColor = Color.FromArgb("#2563EB");
+                indicator.Stroke = new SolidColorBrush(Color.FromArgb("#1D4ED8"));
+                indicator.StrokeThickness = 2;
                 indicator.Opacity = 1;
                 indicator.ScaleY = 1;
-                indicator.ScaleY = 1.2;
+                if (indicator.Content is Label label)
+                {
+                    label.Text = "✓  Relâcher pour déposer";
+                    label.TextColor = Colors.White;
+                }
             }
         }
     }
@@ -1778,9 +1784,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         _activeInsertionZone = null;
         if (GetInsertionIndicator(zone) is Border indicator)
         {
-            indicator.BackgroundColor = Colors.Transparent;
-            indicator.Opacity = 0.35;
-            indicator.ScaleY = 0.7;
+            indicator.BackgroundColor = Color.FromArgb("#EFF6FF");
+            indicator.Stroke = new SolidColorBrush(Color.FromArgb("#BFDBFE"));
+            indicator.StrokeThickness = 1;
+            indicator.Opacity = 1;
+            indicator.ScaleY = 1;
+            if (indicator.Content is Label label)
+            {
+                label.Text = zone.BindingContext is DynamicRecordBlockItem
+                    ? "↓  Déposer avant ce bloc"
+                    : "↓  Déposer ici";
+                label.TextColor = Color.FromArgb("#1D4ED8");
+            }
         }
     }
 
@@ -1885,8 +1900,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (GetTailInsertionIndicator(target) is Border indicator)
         {
             indicator.BackgroundColor = Color.FromArgb("#2563EB");
+            indicator.Stroke = new SolidColorBrush(Color.FromArgb("#1D4ED8"));
+            indicator.StrokeThickness = 2;
             indicator.Opacity = 1;
-            _ = indicator.ScaleYToAsync(1.35, 110, Easing.CubicOut);
+            if (indicator.Content is Label label)
+            {
+                label.Text = "✓  Relâcher pour déposer";
+                label.TextColor = Colors.White;
+            }
         }
     }
 
@@ -1900,9 +1921,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         target.HeightRequest = 10;
         if (GetTailInsertionIndicator(target) is Border indicator)
         {
-            indicator.BackgroundColor = Colors.Transparent;
-            indicator.Opacity = 0.35;
+            indicator.BackgroundColor = Color.FromArgb("#EFF6FF");
+            indicator.Stroke = new SolidColorBrush(Color.FromArgb("#BFDBFE"));
+            indicator.StrokeThickness = 1;
+            indicator.Opacity = 1;
             indicator.ScaleY = 1;
+            if (indicator.Content is Label label)
+            {
+                label.Text = target.AutomationId == "PageEndInsertion"
+                    ? "↓  Déposer à la fin de la page"
+                    : "↓  Déposer à la fin de ce bloc";
+                label.TextColor = Color.FromArgb("#1D4ED8");
+            }
         }
     }
 
