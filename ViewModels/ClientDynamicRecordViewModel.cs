@@ -357,6 +357,10 @@ public sealed class ClientDynamicRecordViewModel(
             var configurationKey = configuration.ListTemplateId != Guid.Empty
                 ? configuration.ListTemplateId
                 : configuration.ListDefinitionId;
+            var listTimer = Stopwatch.StartNew();
+            var synchronizationElapsedMs = 0L;
+            var linksElapsedMs = 0L;
+            var recordsElapsedMs = 0L;
             if (!resolvedLists.TryGetValue(configurationKey, out var list))
             {
                 list = await ResolveDropdownListAsync(configuration, cancellationToken);
@@ -373,20 +377,25 @@ public sealed class ClientDynamicRecordViewModel(
                 _listSynchronizationService is not null &&
                 !string.IsNullOrWhiteSpace(list.DataSourceKey))
             {
+                var syncTimer = Stopwatch.StartNew();
                 var syncResult = await _listSynchronizationService.SynchronizeAsync(
                     list.Id, _externalEntityId, "Client", cancellationToken);
                 if (syncResult.CreatedRecords > 0 || syncResult.UpdatedRecords > 0 ||
                     syncResult.MarkedOutOfCriteria > 0)
                     await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+                synchronizationElapsedMs = syncTimer.ElapsedMilliseconds;
             }
 
             if (!linksByListId.TryGetValue(list.Id, out var links))
             {
+                var linksTimer = Stopwatch.StartNew();
                 links = await _listRepository.GetSourceLinksAsync(list.Id, cancellationToken);
+                linksElapsedMs = linksTimer.ElapsedMilliseconds;
                 linksByListId[list.Id] = links;
             }
 
             var options = new List<DropdownListOption>();
+            var recordsTimer = Stopwatch.StartNew();
             foreach (var link in links.Where(link => link.IsInCriteria && !link.SourceMissing))
             {
                 if (!recordsById.TryGetValue(link.EntityRecordId, out var record))
@@ -411,11 +420,14 @@ public sealed class ClientDynamicRecordViewModel(
                     options.Add(new DropdownListOption(record.Id.ToString("D"), label));
             }
 
+            recordsElapsedMs = recordsTimer.ElapsedMilliseconds;
             field.SetListDropdownOptions(options
                 .GroupBy(option => option.Value, StringComparer.OrdinalIgnoreCase)
                 .Select(group => group.First())
                 .OrderBy(option => option.Label, StringComparer.CurrentCultureIgnoreCase)
                 .ToArray());
+            DiagnosticSink?.Invoke(
+                $"ClientDynamicRecord.ListDropdown.Completed; ListId={list.Id}; TotalElapsedMs={listTimer.ElapsedMilliseconds}; SynchronizationElapsedMs={synchronizationElapsedMs}; LinksElapsedMs={linksElapsedMs}; RecordsElapsedMs={recordsElapsedMs}; Links={links.Count}; Options={options.Count}");
         }
     }
 
