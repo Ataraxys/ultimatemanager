@@ -65,6 +65,7 @@ public sealed class TagSelectionPage : ContentPage
             ItemTemplate = new DataTemplate(() =>
             {
                 var checkBox = new CheckBox { VerticalOptions = LayoutOptions.Center };
+                checkBox.SetDynamicResource(CheckBox.ColorProperty, "Accent");
                 checkBox.SetBinding(CheckBox.IsCheckedProperty, nameof(TagSelectionOption.IsSelected), BindingMode.TwoWay);
                 var label = new Label { VerticalOptions = LayoutOptions.Center, FontSize = 15 };
                 label.SetBinding(Label.TextProperty, nameof(TagSelectionOption.Name));
