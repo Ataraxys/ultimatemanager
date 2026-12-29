@@ -822,7 +822,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 if (paletteKind == "block")
                 {
                     var name = await DisplayPromptAsync("Nouveau bloc", "Nom du bloc", "Ajouter", "Annuler", "Nouveau bloc");
-                    if (!string.IsNullOrWhiteSpace(name))
+                    if (name is not null)
                         await _viewModel.AddBlockAsync(name.Trim());
                 }
                 else
@@ -1153,8 +1153,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (action == "Créer de zéro")
         {
             var name = await DisplayPromptAsync("Nouveau bloc", "Nom du bloc", "Ajouter", "Annuler");
-            if (!string.IsNullOrWhiteSpace(name))
-                await _viewModel.AddBlockAsync(name);
+            if (name is not null)
+                await _viewModel.AddBlockAsync(name.Trim());
             return;
         }
 
