@@ -52,20 +52,11 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         if (block is null || !block.CanAddField)
             return;
 
-        var label = await DisplayPromptAsync(
-            "Nouveau champ",
-            "Nom du champ",
-            "Ajouter",
-            "Annuler",
-            item.Label,
-            maxLength: 80);
-
-        if (string.IsNullOrWhiteSpace(label))
-            return;
-
+        // Field identity is the stable Guid, never the display label.
+        // View mode must allow anonymous fields just like the structure editor.
         try
         {
-            await _viewModel.AddFieldToBlockAsync(block, item.Type, label.Trim());
+            await _viewModel.AddFieldToBlockAsync(block, item.Type, string.Empty);
             block.IsFieldPaletteVisible = false;
         }
         catch (Exception exception)
