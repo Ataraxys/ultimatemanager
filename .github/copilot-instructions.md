@@ -85,6 +85,19 @@ Le résultat attendu est une interaction de réorganisation moderne de type **li
 
 Ne pas présumer que des zones d'insertion visibles sont la meilleure solution. Les zones de hit-testing peuvent rester invisibles ; le feedback doit être assuré par l'élévation de la carte, le placeholder, l'espacement animé des voisins et l'aperçu du résultat. Garder une solution de repli plus explicite uniquement si les tests d'utilisabilité montrent que le modèle spatial est ambigu.
 
+### Invariants obligatoires des libellés de champs
+- Tout champ dynamique possède un libellé non nul, non vide et non composé uniquement d'espaces. Il s'agit de sa désignation fonctionnelle, distincte de sa valeur utilisateur.
+- À la création depuis la palette, utiliser le libellé fourni par le type d'objet comme valeur initiale, ou demander explicitement un nom avant création. Ne jamais créer un champ avec un libellé vide en supposant qu'il sera complété plus tard.
+- Toute édition, réorganisation, duplication, copie de template, sauvegarde automatique, sérialisation/désérialisation ou restauration doit conserver le libellé exact. Ne jamais le recalculer à partir de la valeur, du type ou de l'ordre si un libellé existe déjà.
+- Valider le libellé à la frontière applicative/persistance, pas uniquement dans l'interface. Pour les anciennes données qui contiennent déjà un libellé vide, préserver la donnée et appliquer un fallback d'affichage déterministe sans écraser silencieusement l'enregistrement ; proposer une correction explicite plutôt qu'une migration destructive.
+- Ajouter des tests de non-régression couvrant création, renommage, autosauvegarde, fermeture/réouverture, réorganisation, copie/application de template et sauvegarde/restauration.
+
+### Règles actuelles de l'éditeur
+- L'éditeur présente trois choix explicites et distincts : **Bloc**, **Champ**, **Liste**. Agenda est une option de type Liste que l'utilisateur ajoute depuis cet éditeur ; il ne doit jamais être injecté automatiquement dans les pages comme un champ ou un bloc imposé.
+- Le rendu de la liste Agenda doit rester cohérent et stable quel que soit le contact ; ses données restent propres au contact.
+- L'ajout de contenu depuis un bloc déverrouillé doit réutiliser le même menu, les mêmes types et les mêmes objets métier que l'éditeur de structure. Aucun système parallèle d'objets ou de types.
+- Le menu de personnalisation doit être évident, court et contextuel. Les options avancées apparaissent selon l'élément sélectionné ; pas de panneau confus exposant toute la configuration d'un coup.
+
 ## 6. Persistance, formulaires dynamiques et cartes
 
 - Pour les fiches dynamiques, préserver la persistance SQLite relationnelle : entités/lignes distinctes pour clients, blocs, champs et templates ; valeurs personnelles en `ValueJson`, configuration en `ConfigJson` ; pas de fiche entière dans un JSON unique ni de colonne par champ personnalisé.
