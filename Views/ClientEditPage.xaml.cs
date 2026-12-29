@@ -1641,7 +1641,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 indicator.ScaleY = 1;
                 if (indicator.Content is Label label)
                 {
-                    label.Text = "✓  Relâcher pour déposer";
+                    label.Text = "✓";
                     label.TextColor = Colors.White;
                 }
             }
@@ -1681,7 +1681,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             indicator.ScaleY = 1;
             if (indicator.Content is Label label)
             {
-                label.Text = "↕  Zone de dépôt";
+                label.Text = "↕";
                 label.TextColor = Color.FromArgb("#1D4ED8");
             }
         }
@@ -1816,9 +1816,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             indicator.ScaleY = 1;
             if (indicator.Content is Label label)
             {
-                label.Text = target.AutomationId == "PageEndInsertion"
-                    ? "↓  Déposer à la fin de la page"
-                    : "↓  Déposer à la fin de ce bloc";
+                label.Text = "↓";
                 label.TextColor = Color.FromArgb("#1D4ED8");
             }
         }
@@ -2030,7 +2028,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         // Always release the logical session even if Android has already detached
         // a native view while cancelling a drag. Cleanup must never leave the
         // editor stuck in reorder mode or throw from DropCompleted (async-void).
-        StopDragAutoScroll();
         try
         {
             // Only the source items can carry drag-source visuals. Reset those
