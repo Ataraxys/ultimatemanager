@@ -5,7 +5,17 @@
  BackgroundColor="{DynamicResource PageBackground}">
   <Grid Padding="22,18,22,24" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="16">
   <VerticalStackLayout Spacing="6"><Label Text="ULTIMATEMANAGER" Style="{StaticResource Eyebrow}"/><Label Text="Vos contacts" Style="{StaticResource PageTitle}"/><Label Text="Toutes vos relations professionnelles, au même endroit." Style="{StaticResource MutedText}"/></VerticalStackLayout>
-  <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="4"><SearchBar Placeholder="Rechercher un contact ou un tag…" Text="{Binding SearchText}" SearchCommand="{Binding SearchCommand}" CancelButtonColor="{DynamicResource Primary}" BackgroundColor="Transparent"/></Border>
+  <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+   <Border Style="{StaticResource CardBorder}" Padding="4" Stroke="{DynamicResource Border}" BackgroundColor="{DynamicResource Surface}">
+    <SearchBar Placeholder="Rechercher un contact ou un tag…" Text="{Binding SearchText}" SearchCommand="{Binding SearchCommand}"
+               CancelButtonColor="{DynamicResource Accent}" BackgroundColor="{DynamicResource Surface}"
+               TextColor="{DynamicResource TextPrimary}" PlaceholderColor="{DynamicResource TextSecondary}" />
+   </Border>
+   <ImageButton Grid.Column="1" Source="tag.svg" WidthRequest="48" HeightRequest="48" Padding="12"
+                BackgroundColor="{DynamicResource Surface}" BorderColor="{DynamicResource Border}" BorderWidth="1"
+                CornerRadius="14" TintColor="{DynamicResource Accent}" Clicked="OnTagFilterClicked"
+                SemanticProperties.Description="Filtrer les contacts par tag" />
+  </Grid>
   <Grid Grid.Row="2" ColumnDefinitions="*,Auto" VerticalOptions="Center"><Label Text="RÉPERTOIRE" Style="{StaticResource Eyebrow}" VerticalOptions="Center"/><Label Grid.Column="1" Text="{Binding FilteredCount, StringFormat='{0} contacts'}" Style="{StaticResource MutedText}" VerticalOptions="Center"/></Grid>
   <Grid Grid.Row="3">
    <CollectionView ItemsSource="{Binding Clients}" SelectionMode="None" Margin="0,2,0,76" IsVisible="{Binding HasError, Converter={StaticResource InverseBooleanConverter}}">
@@ -24,14 +34,18 @@
       </SwipeView.LeftItems>
       <SwipeView.RightItems><SwipeItems><SwipeItem Text="Supprimer" BackgroundColor="#B84C4C" Invoked="OnDeleteInvoked"/></SwipeItems></SwipeView.RightItems>
       <Border Style="{StaticResource CardBorder}" Padding="15"><Border.GestureRecognizers><TapGestureRecognizer Tapped="OnClientTapped"/></Border.GestureRecognizers>
-       <Grid ColumnDefinitions="46,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="13" RowSpacing="4">
+       <Grid ColumnDefinitions="46,*,Auto,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="9" RowSpacing="4">
         <Border Grid.RowSpan="3" WidthRequest="46" HeightRequest="46" BackgroundColor="{DynamicResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 16" VerticalOptions="Center">
          <Label Text="{Binding FullName, Converter={StaticResource ContactInitialsConverter}}" FontFamily="OpenSansSemibold" FontSize="13" TextColor="{DynamicResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/>
         </Border>
         <Label Grid.Column="1" Text="{Binding FullName}" FontFamily="OpenSansSemibold" FontSize="16" TextColor="{DynamicResource TextPrimary}" VerticalOptions="End"/>
         <Label Grid.Column="1" Grid.Row="1" Text="{Binding TagsDisplay}" FontSize="12" TextColor="{DynamicResource Primary}" VerticalOptions="Start" IsVisible="{Binding TagsDisplay, Converter={StaticResource StringNotEmptyConverter}}"/>
         <Label Grid.Column="1" Grid.Row="2" Text="{Binding City}" FontSize="13" TextColor="{DynamicResource Gray500}" VerticalOptions="Start"/>
-        <Label Grid.Column="2" Grid.RowSpan="3" Text="›" FontSize="28" TextColor="{DynamicResource Gray400}" VerticalOptions="Center"/>
+        <ImageButton Grid.Column="2" Grid.RowSpan="3" Source="tag.svg" WidthRequest="38" HeightRequest="38" Padding="9"
+                     BackgroundColor="{DynamicResource SurfaceAlt}" TintColor="{DynamicResource Accent}"
+                     CornerRadius="12" Clicked="OnEditTagsClicked"
+                     SemanticProperties.Description="Modifier les tags du contact" />
+        <Label Grid.Column="3" Grid.RowSpan="3" Text="›" FontSize="28" TextColor="{DynamicResource Gray400}" VerticalOptions="Center"/>
        </Grid>
       </Border>
      </SwipeView>
