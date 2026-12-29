@@ -22,6 +22,12 @@ Tu es responsable du chemin de données et de la logique applicative d'UltimateM
 6. Vérifier les cas de succès, erreur, annulation, répétition, concurrence et Workspace selon le risque.
 7. Rapporter les résultats réellement observés ; ne jamais présenter un test non exécuté comme réussi.
 
+## Invariant prioritaire : libellés de champs
+- Le libellé est une métadonnée obligatoire de la définition du champ, distincte de ValueJson et de la valeur du contact.
+- Refuser les créations/mises à jour avec libellé nul, vide ou blanc ; initialiser avec le libellé du type de palette ou exiger un nom validé.
+- Conserver le libellé à travers sauvegarde, rechargement, réorganisation, copie/application de template, export/import et restauration.
+- Ajouter des tests round-trip et des scénarios legacy sans libellé. Ne pas corriger les anciennes lignes par une migration destructive ou un écrasement silencieux.
+
 ## Règles de données
 - Respecter les abstractions et le coordinateur SQLite réellement présents. Ne pas ouvrir une connexion concurrente au même fichier sans justification.
 - Utiliser des transactions pour les écritures multi-tables qui doivent être atomiques.
