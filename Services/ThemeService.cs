@@ -1,4 +1,5 @@
 using Microsoft.Maui.Graphics;
+using Microsoft.Maui.Controls;
 using Microsoft.Maui.Storage;
 
 namespace UltimateManager.Services;
@@ -32,6 +33,12 @@ public sealed class ThemeService
             "neon" => "tag-neon.svg",
             "atlantic" => "tag-atlantic.svg",
             _ => "tag-nature.svg"
+        });
+        app.Resources["SearchIconSource"] = ImageSource.FromFile(theme switch
+        {
+            "neon" => "search-neon.svg",
+            "atlantic" => "search-atlantic.svg",
+            _ => "search-nature.svg"
         });
         CurrentTheme = theme;
         if (persist) Preferences.Default.Set(PreferenceKey, theme);
