@@ -1370,11 +1370,34 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             }
 
             _draggedSourceBlock = block;
-            block.IsDragSource = true;
-            BeginReorderDrag("block", block.BlockDefinitionId);
+
+            // Keep the native Android DragStarting callback lightweight. Activating
+            // every insertion zone and making every editor control input-transparent
+            // here forces a full dynamic-page re-layout before StartDragAndDrop returns.
+            // Prepare the payload first and defer those visual changes until the native
+            // drag-start handshake has had time to complete.
+            _dragCoordinator.Begin(DragCoordinator.DragKind.Block, block.BlockDefinitionId);
+            LogDrag("Session.Begin.NativeReady", sender, $"Kind=Block; Source={block.BlockDefinitionId}");
+
             e.Data.Text = $"UltimateManager|block|{block.BlockDefinitionId}";
             e.Data.Properties["client-block-id"] = block.BlockDefinitionId.ToString();
             LogDrag("Block.Prepared", sender, e.Data.Text);
+
+            var sourceId = block.BlockDefinitionId;
+            Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(120), () =>
+            {
+                // Do not reactivate stale visuals if Android cancelled the drag.
+                if (!_dragCoordinator.IsActive ||
+                    !_dragCoordinator.IsBlockDrag ||
+                    _dragCoordinator.SourceId != sourceId)
+                    return;
+
+                block.IsDragSource = true;
+                IsBlockDragActive = true;
+                IsFieldDragActive = false;
+                IsReorderDragActive = true;
+                LogDrag("Session.Begin.VisualsActivated", sender);
+            });
         }
         catch (Exception exception)
         {
