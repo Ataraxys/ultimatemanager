@@ -1041,10 +1041,13 @@ public partial class ClientEditViewModel(
         Guid targetId,
         bool placeAfter = false,
         CancellationToken cancellationToken = default,
-        bool recordHistory = true)
+        bool recordHistory = true,
+        string? sourceObjectKey = null,
+        string? targetObjectKey = null)
     {
         var updatedPages = DynamicFormPageLayoutOperations.MoveItemWithinPage(
-            Pages, SelectedPageId, sourceType, sourceId, targetType, targetId, placeAfter);
+            Pages, SelectedPageId, sourceType, sourceId, targetType, targetId,
+            placeAfter, sourceObjectKey, targetObjectKey);
         if (updatedPages is null) return;
 
         await SavePageLayoutAsync(updatedPages, SelectedPageId, cancellationToken, recordHistory);
@@ -1057,27 +1060,34 @@ public partial class ClientEditViewModel(
         CancellationToken cancellationToken = default) =>
         MovePageItemOnSelectedPageAsync("Block", sourceBlockId, "Block", targetBlockId, placeAfter, cancellationToken);
 
-    public async Task MovePageItemToEndAsync(string itemType, Guid itemId, CancellationToken cancellationToken = default)
+    public async Task MovePageItemToEndAsync(
+        string itemType,
+        Guid itemId,
+        CancellationToken cancellationToken = default,
+        string? objectKey = null)
     {
-        var updatedPages = DynamicFormPageLayoutOperations.MoveItemToEnd(Pages, itemType, itemId);
+        var updatedPages = DynamicFormPageLayoutOperations.MoveItemToEnd(Pages, itemType, itemId, objectKey);
         if (updatedPages is null) return;
 
         var affectedPageId = updatedPages
             .First(page => page.Items.Any(item =>
                 string.Equals(item.Type, itemType, StringComparison.OrdinalIgnoreCase) &&
-                (string.Equals(itemType, "Block", StringComparison.OrdinalIgnoreCase)
-                    ? item.BlockId == itemId
-                    : item.FieldId == itemId))).Id;
+                (string.Equals(itemType, "List", StringComparison.OrdinalIgnoreCase)
+                    ? string.Equals(item.ObjectKey, objectKey, StringComparison.OrdinalIgnoreCase)
+                    : string.Equals(itemType, "Block", StringComparison.OrdinalIgnoreCase)
+                        ? item.BlockId == itemId
+                        : item.FieldId == itemId))).Id;
         await SavePageLayoutAsync(updatedPages, affectedPageId, cancellationToken);
     }
     public async Task MovePageItemToPageAsync(
         string itemType,
         Guid itemId,
         Guid targetPageId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? objectKey = null)
     {
         var updatedPages = DynamicFormPageLayoutOperations.MoveItemToPage(
-            Pages, itemType, itemId, targetPageId);
+            Pages, itemType, itemId, targetPageId, objectKey);
         if (updatedPages is null) return;
 
         await SavePageLayoutAsync(updatedPages, targetPageId, cancellationToken);
