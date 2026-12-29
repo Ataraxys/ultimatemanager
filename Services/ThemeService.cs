@@ -27,6 +27,12 @@ public sealed class ThemeService
         if (global::Microsoft.Maui.Controls.Application.Current is not { } app) return;
         app.UserAppTheme = AppTheme.Light;
         foreach (var (key, value) in Palettes[theme]) app.Resources[key] = Color.FromArgb(value);
+        app.Resources["TagIconSource"] = ImageSource.FromFile(theme switch
+        {
+            "neon" => "tag-neon.svg",
+            "atlantic" => "tag-atlantic.svg",
+            _ => "tag-nature.svg"
+        });
         CurrentTheme = theme;
         if (persist) Preferences.Default.Set(PreferenceKey, theme);
         if (notify) ThemeChanged?.Invoke(this, EventArgs.Empty);
