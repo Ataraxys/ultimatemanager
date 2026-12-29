@@ -1661,8 +1661,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             _activeInsertionZone = zone;
             if (GetInsertionIndicator(zone) is Border indicator)
             {
-                indicator.BackgroundColor = Color.FromArgb("#2563EB");
-                indicator.Stroke = new SolidColorBrush(Color.FromArgb("#1D4ED8"));
+                indicator.BackgroundColor = GetThemeColor("Accent", "#176B57");
+                indicator.Stroke = new SolidColorBrush(GetThemeColor("DragTargetBorder", "#176B57"));
                 indicator.StrokeThickness = 2;
                 indicator.Opacity = 1;
                 indicator.ScaleY = 1;
@@ -1701,15 +1701,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         _activeInsertionZone = null;
         if (GetInsertionIndicator(zone) is Border indicator)
         {
-            indicator.BackgroundColor = Color.FromArgb("#EFF6FF");
-            indicator.Stroke = new SolidColorBrush(Color.FromArgb("#BFDBFE"));
+            indicator.BackgroundColor = GetThemeColor("DragTargetBackground", "#E4F1EC");
+            indicator.Stroke = new SolidColorBrush(GetThemeColor("DragTargetBorder", "#176B57"));
             indicator.StrokeThickness = 1;
             indicator.Opacity = 1;
             indicator.ScaleY = 1;
             if (indicator.Content is Label label)
             {
                 label.Text = "↕";
-                label.TextColor = Color.FromArgb("#1D4ED8");
+                label.TextColor = GetThemeColor("DragTargetBorder", "#176B57");
             }
         }
     }
@@ -1813,8 +1813,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         _activeTailDropZone = target;
         if (GetTailInsertionIndicator(target) is Border indicator)
         {
-            indicator.BackgroundColor = Color.FromArgb("#2563EB");
-            indicator.Stroke = new SolidColorBrush(Color.FromArgb("#1D4ED8"));
+            indicator.BackgroundColor = GetThemeColor("Accent", "#176B57");
+            indicator.Stroke = new SolidColorBrush(GetThemeColor("DragTargetBorder", "#176B57"));
             indicator.StrokeThickness = 2;
             indicator.Opacity = 1;
             if (indicator.Content is Label label)
@@ -1834,15 +1834,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         _activeTailDropZone = null;
         if (GetTailInsertionIndicator(target) is Border indicator)
         {
-            indicator.BackgroundColor = Color.FromArgb("#EFF6FF");
-            indicator.Stroke = new SolidColorBrush(Color.FromArgb("#BFDBFE"));
+            indicator.BackgroundColor = GetThemeColor("DragTargetBackground", "#E4F1EC");
+            indicator.Stroke = new SolidColorBrush(GetThemeColor("DragTargetBorder", "#176B57"));
             indicator.StrokeThickness = 1;
             indicator.Opacity = 1;
             indicator.ScaleY = 1;
             if (indicator.Content is Label label)
             {
                 label.Text = "↓";
-                label.TextColor = Color.FromArgb("#1D4ED8");
+                label.TextColor = GetThemeColor("DragTargetBorder", "#176B57");
             }
         }
     }
@@ -1888,12 +1888,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (target is Border border)
         {
             border.StrokeThickness = 2.5;
-            border.Stroke = new SolidColorBrush(Color.FromArgb("#1D4ED8"));
-            border.BackgroundColor = Color.FromArgb("#DBEAFE");
+            border.Stroke = new SolidColorBrush(GetThemeColor("DragTargetBorder", "#176B57"));
+            border.BackgroundColor = GetThemeColor("DragSourceBackground", "#E4F1EC");
         }
         else
         {
-            target.BackgroundColor = Color.FromArgb("#DBEAFE");
+            target.BackgroundColor = GetThemeColor("DragSourceBackground", "#E4F1EC");
         }
     }
 
@@ -1902,7 +1902,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (_activeDropTarget is Border border)
         {
             border.StrokeThickness = 1;
-            border.Stroke = new SolidColorBrush(Color.FromArgb("#CBD5E1"));
+            border.Stroke = new SolidColorBrush(GetThemeColor("DragInactiveBorder", "#E1E8E4"));
             border.BackgroundColor = Colors.Transparent;
         }
         else if (_activeDropTarget is not null)
@@ -2094,6 +2094,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             IsFieldDragActive = false;
             _draggedFieldParentBlockId = Guid.Empty;
         }
+    }
+
+    private static Color GetThemeColor(string key, string fallback)
+    {
+        var resources = Application.Current?.Resources;
+        return resources is not null && resources.TryGetValue(key, out var value) && value is Color color
+            ? color
+            : Color.FromArgb(fallback);
     }
 
     private async void OnCallDynamicFieldClicked(object? sender, EventArgs e)
