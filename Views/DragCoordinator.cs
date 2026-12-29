@@ -211,6 +211,82 @@ internal static class DragPayloadParser
 
     public static bool TryGetPalette(
         string? dragText,
+        bool hasKindProperty,
+        string? kindProperty,
+        bool hasFieldTypeProperty,
+        string? fieldTypeProperty,
+        bool hasLabelProperty,
+        string? labelProperty,
+        out string kind,
+        out string fieldType,
+        out string label)
+    {
+        kind = string.Empty;
+        fieldType = string.Empty;
+        label = string.Empty;
+
+        var hasText = !string.IsNullOrWhiteSpace(dragText);
+        var hasPayload = TryGetPalette(dragText, out var payloadKind, out var payloadType, out var payloadLabel);
+        if (hasText && !hasPayload)
+            return false;
+
+        if (hasKindProperty)
+        {
+            kind = kindProperty ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(kind) ||
+                (hasPayload && !string.Equals(kind, payloadKind, StringComparison.Ordinal)))
+            {
+                kind = string.Empty;
+                return false;
+            }
+        }
+        else if (hasPayload)
+        {
+            kind = payloadKind;
+        }
+        else
+        {
+            return false;
+        }
+
+        if (string.Equals(kind, "block", StringComparison.Ordinal))
+        {
+            if ((hasFieldTypeProperty && !string.IsNullOrWhiteSpace(fieldTypeProperty)) ||
+                (hasLabelProperty && !string.IsNullOrEmpty(labelProperty)) ||
+                (hasPayload && payloadKind != "block"))
+            {
+                kind = string.Empty;
+                return false;
+            }
+
+            return true;
+        }
+
+        if (!string.Equals(kind, "field", StringComparison.Ordinal))
+        {
+            kind = string.Empty;
+            return false;
+        }
+
+        fieldType = hasFieldTypeProperty ? fieldTypeProperty ?? string.Empty : payloadType;
+        label = hasLabelProperty ? labelProperty ?? string.Empty : payloadLabel;
+        if (string.IsNullOrWhiteSpace(fieldType) ||
+            (!hasPayload && (!hasFieldTypeProperty || !hasLabelProperty)) ||
+            (hasPayload &&
+             (!string.Equals(fieldType, payloadType, StringComparison.OrdinalIgnoreCase) ||
+              !string.Equals(label, payloadLabel, StringComparison.Ordinal))))
+        {
+            kind = string.Empty;
+            fieldType = string.Empty;
+            label = string.Empty;
+            return false;
+        }
+
+        return true;
+    }
+
+    public static bool TryGetPalette(
+        string? dragText,
         out string kind,
         out string fieldType,
         out string label)
