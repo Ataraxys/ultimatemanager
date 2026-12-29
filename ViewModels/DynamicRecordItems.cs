@@ -51,6 +51,12 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
         get => isDropTargetEnabled;
         set => SetProperty(ref isDropTargetEnabled, value);
     }
+    private bool isDropScopeActive;
+    public bool IsDropScopeActive
+    {
+        get => isDropScopeActive;
+        set => SetProperty(ref isDropScopeActive, value);
+    }
     private bool isFieldEndDropTarget;
     public bool IsFieldEndDropTarget
     {
