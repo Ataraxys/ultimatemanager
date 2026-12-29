@@ -286,23 +286,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         _viewModel.Load(null);
     }
 
-    protected override void OnDisappearing()
-    {
-        if (_dragCoordinator.IsActive || IsReorderDragActive)
-        {
-            try
-            {
-                EndReorderDrag();
-            }
-            catch (Exception exception)
-            {
-                LogDragException("Page.Disappearing.Cleanup", exception);
-            }
-        }
-
-        base.OnDisappearing();
-    }
-
     protected override async void OnAppearing()
     {
         base.OnAppearing();
@@ -362,13 +345,28 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     protected override async void OnDisappearing()
     {
-        try { await _viewModel.FlushAutoSaveAsync(); }
+        try
+        {
+            await _viewModel.FlushAutoSaveAsync();
+        }
         catch (Exception exception)
         {
             await DisplayAlertAsync("Modifications non sauvegardées", exception.Message, "OK");
         }
-        EndReorderDrag();
-        base.OnDisappearing();
+        finally
+        {
+            try
+            {
+                if (_dragCoordinator.IsActive || IsReorderDragActive)
+                    EndReorderDrag();
+            }
+            catch (Exception exception)
+            {
+                LogDragException("Page.Disappearing.Cleanup", exception);
+            }
+
+            base.OnDisappearing();
+        }
     }
 
     private async void OnTemplateChanged(object? sender, EventArgs e)
