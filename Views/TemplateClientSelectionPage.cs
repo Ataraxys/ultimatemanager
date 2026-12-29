@@ -98,17 +98,16 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
                 };
                 Grid.SetColumn(text, 1);
                 Grid.SetColumn(editTags, 2);
-                return new Border
+                var card = new Border
                 {
                     Margin = new Thickness(12, 4),
                     Padding = 0,
                     StrokeThickness = 1,
                     Content = row
-                }.Also(border =>
-                {
-                    border.SetDynamicResource(Border.BackgroundColorProperty, "Surface");
-                    border.SetDynamicResource(Border.StrokeProperty, "Border");
-                });
+                };
+                card.SetDynamicResource(Border.BackgroundColorProperty, "Surface");
+                card.SetDynamicResource(Border.StrokeProperty, "Border");
+                return card;
             })
         };
 
