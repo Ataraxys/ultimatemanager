@@ -875,7 +875,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void SetPageDropTargetVisual(object? sender, bool isTarget)
     {
-        if (GetDropTargetElement(sender) is not Border target)
+        var target = GetPageTabBorder(sender);
+        if (target is null)
             return;
 
         if (!isTarget)
@@ -2292,6 +2293,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         {
             VisualElement visual => visual,
             GestureRecognizer recognizer when recognizer.Parent is VisualElement parent => parent,
+            _ => null
+        };
+
+    private static Border? GetPageTabBorder(object? sender) =>
+        GetDropTargetElement(sender) switch
+        {
+            Border border => border,
+            Button button when button.Parent is Border border => border,
             _ => null
         };
 
