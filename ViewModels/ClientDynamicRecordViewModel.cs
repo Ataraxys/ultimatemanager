@@ -541,7 +541,6 @@ public sealed class ClientDynamicRecordViewModel(
             SelectedPageId = _pages.FirstOrDefault()?.Id ?? Guid.Empty;
             OnPropertyChanged(nameof(Pages));
             OnPropertyChanged(nameof(SelectedPageId));
-            OnPropertyChanged(nameof(DisplayBlocks));
             TemplateName = template.Template.Name;
             OnPropertyChanged(nameof(TemplateName));
             Blocks.Clear();
@@ -589,6 +588,9 @@ public sealed class ClientDynamicRecordViewModel(
                 _initialFieldValues[field.Id] = field.SerializeValue();
             }
 
+            // Notify only after the backing collections are fully materialized.
+            // This avoids refreshing the UI against stale/empty collections.
+            OnPropertyChanged(nameof(DisplayBlocks));
             DiagnosticSink?.Invoke(
                 $"ClientDynamicRecord.Load.MaterializationCompleted; ElapsedMs={stageTimer.ElapsedMilliseconds}; Blocks={Blocks.Count}; Fields={Blocks.Sum(block => block.Fields.Count)}; StandaloneFields={StandaloneFields.Count}");
             stageTimer.Restart();
@@ -1358,12 +1360,12 @@ public sealed class ClientDynamicRecordViewModel(
         var blocks = Blocks.Select((block, blockOrder) =>
             new DynamicFormTemplateBlock(
                 block.BlockDefinitionId,
-                block.Name.Trim(),
+                block.Name?.Trim() ?? string.Empty,
                 blockOrder,
                 block.Fields.Select((field, fieldOrder) =>
                     new DynamicFormTemplateField(
                         field.Id,
-                        field.Label.Trim(),
+                        field.Label?.Trim() ?? string.Empty,
                         field.FieldType,
                         fieldOrder,
                         field.Definition.OptionsJson)).ToArray()))
@@ -1371,7 +1373,7 @@ public sealed class ClientDynamicRecordViewModel(
         var standaloneFields = StandaloneFields.Select((field, index) =>
             new DynamicFormTemplateField(
                 field.Id,
-                field.Label.Trim(),
+                field.Label?.Trim() ?? string.Empty,
                 field.FieldType,
                 index,
                 field.Definition.OptionsJson))
