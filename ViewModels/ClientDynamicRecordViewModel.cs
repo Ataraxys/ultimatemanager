@@ -671,7 +671,6 @@ public sealed class ClientDynamicRecordViewModel(
             SelectedPageId = _pages[0].Id;
             OnPropertyChanged(nameof(Pages));
             OnPropertyChanged(nameof(SelectedPageId));
-            OnPropertyChanged(nameof(DisplayBlocks));
             TemplateName = template.Template.Name;
             OnPropertyChanged(nameof(TemplateName));
             Blocks.Clear();
@@ -723,6 +722,9 @@ public sealed class ClientDynamicRecordViewModel(
                 StandaloneFields.Add(field);
                 _initialFieldValues[field.Id] = field.SerializeValue();
             }
+
+            // Notify only after the draft collections are fully materialized.
+            OnPropertyChanged(nameof(DisplayBlocks));
             await RefreshListDropdownsAsync(cancellationToken);
         }
         finally
