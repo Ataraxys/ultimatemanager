@@ -8,7 +8,7 @@
   <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
    <Border Style="{StaticResource CardBorder}" Padding="0" Stroke="{DynamicResource Border}" BackgroundColor="{DynamicResource Surface}">
     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Padding="14,0" HeightRequest="50">
-     <Image Source="search.svg" WidthRequest="19" HeightRequest="19" VerticalOptions="Center" />
+     <Image Source="search.svg" WidthRequest="19" HeightRequest="19" TintColor="{DynamicResource TextSecondary}" VerticalOptions="Center" />
      <Entry Grid.Column="1" Placeholder="Rechercher un contact ou un tag…" Text="{Binding SearchText, Mode=TwoWay}"
             ClearButtonVisibility="WhileEditing" BackgroundColor="Transparent" HeightRequest="48"
             FontSize="15" TextColor="{DynamicResource TextPrimary}" PlaceholderColor="{DynamicResource TextSecondary}"
