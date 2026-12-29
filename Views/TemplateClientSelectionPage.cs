@@ -112,7 +112,7 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
             BackgroundColor = Colors.Transparent
         };
         SemanticProperties.SetDescription(bulkTagsButton, "Ajouter des tags aux contacts sélectionnés");
-        bulkTagsButton.SetDynamicResource(ImageButton.TintColorProperty, "Accent");
+        bulkTagsButton.SetDynamicResource(ImageButton.SourceProperty, "TagIconSource");
         bulkTagsButton.SetDynamicResource(ImageButton.BackgroundColorProperty, "SurfaceAlt");
         bulkTagsButton.Clicked += OnBulkAddTagsClicked;
 
