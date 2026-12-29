@@ -263,8 +263,20 @@ static Task TestDragBlockEndRules()
     Assert(coordinator.CanTargetBlockEnd(parent), "La fin du bloc parent doit être valide.");
     Assert(!coordinator.CanTargetBlockEnd(Guid.NewGuid()), "La fin d'un autre bloc doit être refusée.");
     coordinator.End();
-    coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.Field, Guid.NewGuid(), Guid.Empty);
-    Assert(!coordinator.CanTargetBlockEnd(parent), "Un champ autonome ne peut pas être déposé dans une fin de bloc.");
+    var invalidParentRejected = false;
+    try
+    {
+        coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.Field, Guid.NewGuid(), Guid.Empty);
+    }
+    catch (ArgumentException)
+    {
+        invalidParentRejected = true;
+    }
+
+    Assert(invalidParentRejected && !coordinator.IsActive,
+        "Un champ sans bloc parent ne peut pas démarrer une session de déplacement.");
+    Assert(!coordinator.CanTargetBlockEnd(parent),
+        "Une cible de fin de bloc doit être refusée après la fin de la session.");
     return Task.CompletedTask;
 }
 
