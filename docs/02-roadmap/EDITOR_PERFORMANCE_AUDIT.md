@@ -141,3 +141,26 @@ Critères d'acceptation du prototype :
 - auto-scroll fluide vers le haut et le bas ;
 - ne pas lancer de drag lors d'une interaction normale avec Entry, bouton, switch ou menu ;
 - vérifier le comportement Android avant de retirer le drag custom.
+
+## 10. Instrumentation et validation — 29 décembre 2026
+
+Les mesures de diagnostic ont été ajoutées sans modifier le comportement du chargement :
+
+- `ClientEditPage` journalise les étapes de navigation et de chargement du contact.
+- `ClientEditViewModel` sépare le chargement du catalogue, la résolution du record, la sélection du template, le chargement du record dynamique et l'observation des champs.
+- `ClientDynamicRecordViewModel` sépare la matérialisation des blocs/champs, le rafraîchissement de l'agenda et le chargement des listes.
+- Chaque liste journalise séparément la synchronisation, la lecture des liens et la récupération des fiches/options, avec le nombre d'éléments.
+- Les diagnostics sont transmis via un `Action<string>` facultatif ; les ViewModels ne dépendent pas du framework de logging.
+
+Une correction supplémentaire a déplacé la notification `DisplayBlocks` dans `LoadDraftAsync` après la matérialisation complète des collections. Le chargement normal avait déjà reçu la même correction. L'objectif est d'éviter une reconstruction de l'interface sur un état transitoire incomplet.
+
+Validation CI du commit `e69028bb1c104a8f2575ff0db07b8a53113dd660` :
+- harness SQLite / Dynamic Forms : **140 assertions PASS, 0 échec** ;
+- compilation Android Release : **succès** ;
+- contrôles de configuration et sécurité Android Release : **succès**.
+
+La CI ne publie pas d'APK en artifact sur ce workflow : la compilation réussie ne signifie donc pas qu'un APK installable est disponible au téléchargement.
+
+**Limite actuelle :** ces mesures identifient les phases coûteuses du chargement des données, mais ne mesurent pas encore le temps de création/mesure de l'arbre visuel, les allocations UI, le nombre de vues matérialisées, la fluidité du drag ou les ANR. Aucun gain de performance runtime n'est revendiqué à ce stade.
+
+**Étape suivante :** comparer sur Android le rendu actuel à un prototype isolé `CollectionView` page-level, avec les jeux de données 5/20, 15/75 et 30/150 blocs/champs. La source de vérité doit rester `DynamicFormTemplatePage.Items` et les règles de déplacement existantes. Le prototype ne sera adopté que si l'édition des champs, la poignée de drag, le scroll, l'auto-scroll, Undo/Redo et les dépôts invalides restent conformes.
