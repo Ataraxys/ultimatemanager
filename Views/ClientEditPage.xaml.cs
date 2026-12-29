@@ -1565,11 +1565,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (kind == "block")
             return true;
 
-        return kind == "field" &&
-            e.Data.Properties.TryGetValue("palette-field-type", out var rawType) &&
-            Enum.TryParse(rawType?.ToString(), out type) &&
-            e.Data.Properties.TryGetValue("palette-field-label", out var rawLabel) &&
-            (label = rawLabel?.ToString() ?? string.Empty) is not null;
+        if (kind != "field" ||
+            !e.Data.Properties.TryGetValue("palette-field-type", out var rawType) ||
+            !Enum.TryParse(rawType?.ToString(), out type) ||
+            !e.Data.Properties.TryGetValue("palette-field-label", out var rawLabel))
+            return false;
+
+        // An empty label is valid: users can name the field later in the editor.
+        label = rawLabel?.ToString() ?? string.Empty;
+        return true;
     }
 
     private static bool TryGetGuid(DropEventArgs e, string? dragText, string key, out Guid value)
