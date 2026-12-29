@@ -849,22 +849,30 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnReorderSurfaceDragOver(object? sender, DragEventArgs e)
     {
-        if (!_viewModel.IsStructureEditing || !_dragCoordinator.IsActive || _dragCoordinator.IsPageDrag)
+        try
+        {
+            if (!_viewModel.IsStructureEditing || !_dragCoordinator.IsActive || _dragCoordinator.IsPageDrag)
+            {
+                StopDragAutoScroll(ClientEditScrollView);
+                return;
+            }
+
+            var pageTabsPosition = e.GetPosition(PageTabsScrollView);
+            if (pageTabsPosition is { } tabPoint &&
+                tabPoint.X >= 0 && tabPoint.X <= PageTabsScrollView.Width &&
+                tabPoint.Y >= 0 && tabPoint.Y <= PageTabsScrollView.Height)
+            {
+                StopDragAutoScroll(ClientEditScrollView);
+                return;
+            }
+
+            UpdateDragAutoScroll(e, ClientEditScrollView, horizontal: false);
+        }
+        catch (Exception exception)
         {
             StopDragAutoScroll(ClientEditScrollView);
-            return;
+            LogDragException("AutoScroll.Surface", exception, sender);
         }
-
-        var pageTabsPosition = e.GetPosition(PageTabsScrollView);
-        if (pageTabsPosition is { } tabPoint &&
-            tabPoint.X >= 0 && tabPoint.X <= PageTabsScrollView.Width &&
-            tabPoint.Y >= 0 && tabPoint.Y <= PageTabsScrollView.Height)
-        {
-            StopDragAutoScroll(ClientEditScrollView);
-            return;
-        }
-
-        UpdateDragAutoScroll(e, ClientEditScrollView, horizontal: false);
     }
 
     private void OnReorderSurfaceDragLeave(object? sender, DragEventArgs e) =>
