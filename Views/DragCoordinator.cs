@@ -115,6 +115,34 @@ internal sealed class DragCoordinator
 /// </summary>
 internal static class DragPayloadParser
 {
+    public static bool TryGetGuid(
+        string? dragText,
+        string key,
+        bool hasCustomProperty,
+        string? customPropertyValue,
+        out Guid value)
+    {
+        value = Guid.Empty;
+        var hasPayload = TryGetGuid(dragText, key, out var payloadValue);
+
+        if (!hasCustomProperty)
+        {
+            value = payloadValue;
+            return hasPayload;
+        }
+
+        if (!Guid.TryParse(customPropertyValue, out var propertyValue) ||
+            (key != "client-field-block-id" && propertyValue == Guid.Empty))
+            return false;
+
+        if (!string.IsNullOrWhiteSpace(dragText) &&
+            (!hasPayload || payloadValue != propertyValue))
+            return false;
+
+        value = propertyValue;
+        return true;
+    }
+
     public static bool TryGetString(string? dragText, string key, out string value)
     {
         value = string.Empty;
@@ -154,6 +182,33 @@ internal static class DragPayloadParser
 
         return key == "client-field-block-id" || value != Guid.Empty;
     }
+    public static bool TryGetString(
+        string? dragText,
+        string key,
+        bool hasCustomProperty,
+        string? customPropertyValue,
+        out string value)
+    {
+        value = string.Empty;
+        var hasPayload = TryGetString(dragText, key, out var payloadValue);
+
+        if (!hasCustomProperty)
+        {
+            value = payloadValue;
+            return hasPayload;
+        }
+
+        if (key != "client-list-key" || string.IsNullOrWhiteSpace(customPropertyValue))
+            return false;
+
+        if (!string.IsNullOrWhiteSpace(dragText) &&
+            (!hasPayload || !string.Equals(payloadValue, customPropertyValue, StringComparison.OrdinalIgnoreCase)))
+            return false;
+
+        value = customPropertyValue;
+        return true;
+    }
+
     public static bool TryGetPalette(
         string? dragText,
         out string kind,
