@@ -1659,7 +1659,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             if (TryGetListKey(e, dragText, out var sourceListKey))
             {
                 if (!_dragCoordinator.IsListDrag ||
-                    !string.Equals(sourceListKey, _dragCoordinator.SourceKey, StringComparison.Ordinal))
+                    !string.Equals(sourceListKey, _dragCoordinator.SourceKey, StringComparison.OrdinalIgnoreCase))
                     return;
 
                 e.Handled = true;
@@ -2002,7 +2002,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         value = Guid.Empty;
         if (e.Data.Properties.TryGetValue(key, out var raw) &&
             Guid.TryParse(raw?.ToString(), out value))
+        {
+            if (key != "client-field-block-id" && value == Guid.Empty)
+                return false;
+
+            if (!string.IsNullOrWhiteSpace(dragText))
+                return DragPayloadParser.TryGetGuid(dragText, key, out var payloadId) && payloadId == value;
+
             return true;
+        }
 
         // Android can omit custom properties; validate the payload kind before
         // accepting the portable text fallback.
@@ -2016,8 +2024,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             !string.IsNullOrWhiteSpace(raw?.ToString()))
         {
             listKey = raw!.ToString()!;
-            if (DragPayloadParser.TryGetString(dragText, "client-list-key", out var payloadKey) &&
-                !string.Equals(listKey, payloadKey, StringComparison.OrdinalIgnoreCase))
+            if (!string.IsNullOrWhiteSpace(dragText) &&
+                (!DragPayloadParser.TryGetString(dragText, "client-list-key", out var payloadKey) ||
+                 !string.Equals(listKey, payloadKey, StringComparison.OrdinalIgnoreCase)))
             {
                 listKey = string.Empty;
                 return false;
