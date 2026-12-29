@@ -1791,9 +1791,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             indicator.ScaleY = 1;
             if (indicator.Content is Label label)
             {
-                label.Text = zone.BindingContext is DynamicRecordBlockItem
-                    ? "↓  Déposer avant ce bloc"
-                    : "↓  Déposer ici";
+                label.Text = "↕  Zone de dépôt";
                 label.TextColor = Color.FromArgb("#1D4ED8");
             }
         }
