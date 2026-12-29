@@ -141,7 +141,12 @@ public static class DynamicFormPageLayoutOperations
         items.RemoveAt(sourceIndex);
         if (sourceIndex < targetIndex) targetIndex--;
         if (placeAfter) targetIndex++;
-        items.Insert(Math.Clamp(targetIndex, 0, items.Count), moving);
+
+        var insertionIndex = Math.Clamp(targetIndex, 0, items.Count);
+        if (insertionIndex == sourceIndex)
+            return null;
+
+        items.Insert(insertionIndex, moving);
 
         var result = pages.ToList();
         result[pageIndex] = page with
