@@ -128,12 +128,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnBlockFieldsEndDrop(object? sender, DropEventArgs e)
     {
+        LogDrag("BlockTail.Drop.Enter", sender);
         ResetDropTargetVisual();
         ResetInsertionZoneVisual();
         ResetTailDropZoneVisual();
         var dragText = await GetDragTextSafelyAsync(e);
+        LogDrag("BlockTail.Drop.Payload", sender, dragText);
         if (!_viewModel.IsStructureEditing)
         {
+            LogDrag("BlockTail.Drop.Rejected", sender, "Structure editing disabled");
             EndReorderDrag();
             return;
         }
@@ -185,21 +188,26 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
         catch (Exception exception)
         {
+            LogDragException("BlockTail.Drop", exception, sender);
             await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
         }
         finally
         {
+            LogDrag("BlockTail.Drop.Finally", sender);
             EndReorderDrag();
         }
     }
 
     private async void OnPageEndDrop(object? sender, DropEventArgs e)
     {
+        LogDrag("PageTail.Drop.Enter", sender);
         ResetDropTargetVisual();
         ResetTailDropZoneVisual();
         var dragText = await GetDragTextSafelyAsync(e);
+        LogDrag("PageTail.Drop.Payload", sender, dragText);
         if (!_viewModel.IsStructureEditing)
         {
+            LogDrag("PageTail.Drop.Rejected", sender, "Structure editing disabled");
             EndReorderDrag();
             return;
         }
@@ -223,10 +231,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
         catch (Exception exception)
         {
+            LogDragException("PageTail.Drop", exception, sender);
             await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
         }
         finally
         {
+            LogDrag("PageTail.Drop.Finally", sender);
             EndReorderDrag();
         }
     }
@@ -792,12 +802,17 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnPageDrop(object? sender, DropEventArgs e)
     {
+        LogDrag("Page.Drop.Enter", sender);
         ResetDropTargetVisual();
         ResetTailDropZoneVisual();
         var dragText = await GetDragTextSafelyAsync(e);
+        LogDrag("Page.Drop.Payload", sender, dragText);
         if (!_viewModel.IsStructureEditing ||
             GetDropTargetBindingContext(sender) is not DynamicFormTemplatePage target)
+        {
+            LogDrag("Page.Drop.Rejected", sender, "Structure editing disabled or target page missing");
             return;
+        }
 
         try
         {
@@ -845,6 +860,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
         catch (Exception exception)
         {
+            LogDragException("Page.Drop", exception, sender);
             await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
         }
     }
@@ -1582,14 +1598,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         catch (Exception exception) { LogDragException("DropCompleted.Cleanup", exception, sender); }
     }
 
-    private static async Task<string> GetDragTextSafelyAsync(DropEventArgs e)
+    private async Task<string> GetDragTextSafelyAsync(DropEventArgs e)
     {
         try
         {
             return await e.Data.GetTextAsync() ?? string.Empty;
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            LogDragException("Payload.GetTextAsync", exception);
             // Android may invalidate the native drag payload when a gesture is
             // cancelled or the target view is recycled. Treat it as a cancelled
             // drop instead of allowing an async-void event to crash the app.
