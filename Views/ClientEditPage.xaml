@@ -137,10 +137,21 @@
                     <DataTemplate x:DataType="viewModels:DynamicRecordBlockItem">
                         <VerticalStackLayout Spacing="0"
                                              IsVisible="{Binding IsLegacyAgendaHistoryOnly, Converter={StaticResource InverseBooleanConverter}}">
-                            <Grid AutomationId="InsertionBefore" HeightRequest="8" Margin="0" IsVisible="{Binding IsReorderTarget}">
-                                <Border x:Name="InsertionIndicator" AutomationId="InsertionIndicator" HeightRequest="3" Margin="14,0"
-                                        VerticalOptions="Center" StrokeThickness="0" StrokeShape="RoundRectangle 2"
-                                        BackgroundColor="Transparent" Opacity="0.35" ScaleY="0.7" />
+                            <Grid AutomationId="InsertionBefore" HeightRequest="36" Margin="0,3" IsVisible="{Binding IsReorderTarget}">
+                                <Grid.Triggers>
+                                    <DataTrigger TargetType="Grid" Binding="{Binding Source={x:Reference EditPage}, Path=IsBlockDragActive}" Value="True">
+                                        <Setter Property="IsVisible" Value="True" />
+                                    </DataTrigger>
+                                    <DataTrigger TargetType="Grid" Binding="{Binding IsDragSource}" Value="True">
+                                        <Setter Property="IsVisible" Value="False" />
+                                    </DataTrigger>
+                                </Grid.Triggers>
+                                <Border x:Name="InsertionIndicator" AutomationId="InsertionIndicator" HeightRequest="30" Margin="8,0" Padding="8,3"
+                                        VerticalOptions="Center" StrokeThickness="1" Stroke="#BFDBFE" StrokeShape="RoundRectangle 10"
+                                        BackgroundColor="#EFF6FF">
+                                    <Label Text="↓  Déposer avant ce bloc" FontSize="11" FontAttributes="Bold"
+                                           TextColor="#1D4ED8" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                </Border>
                                 <Button Text="Coller avant" Clicked="OnPasteBeforeInsertionClicked"
                                         IsVisible="{Binding Source={x:Reference EditPage}, Path=IsCopyModeActive}"
                                         HorizontalOptions="Center" VerticalOptions="Center" Padding="12,3"
@@ -155,15 +166,21 @@
                                 </Border.GestureRecognizers>
                                 <Border.Triggers>
                                     <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" Value="True">
-                                        <Setter Property="BackgroundColor" Value="#E5E7EB" />
+                                        <Setter Property="BackgroundColor" Value="#F1F5F9" />
                                         <Setter Property="Stroke" Value="#CBD5E1" />
-                                        <Setter Property="Opacity" Value="0.58" />
+                                        <Setter Property="Opacity" Value="0.42" />
+                                    </DataTrigger>
+                                    <DataTrigger TargetType="Border" Binding="{Binding IsFieldDropScopeActive}" Value="True">
+                                        <Setter Property="BackgroundColor" Value="#EFF6FF" />
+                                        <Setter Property="Stroke" Value="#93C5FD" />
+                                        <Setter Property="StrokeThickness" Value="2" />
+                                        <Setter Property="Opacity" Value="1" />
                                     </DataTrigger>
                                     <DataTrigger TargetType="Border" Binding="{Binding IsDragSource}" Value="True">
-                                        <Setter Property="BackgroundColor" Value="#F8FAFC" />
+                                        <Setter Property="BackgroundColor" Value="#DBEAFE" />
                                         <Setter Property="Stroke" Value="#2563EB" />
                                         <Setter Property="StrokeThickness" Value="2.5" />
-                                        <Setter Property="Opacity" Value="0.96" />
+                                        <Setter Property="Opacity" Value="1" />
                                     </DataTrigger>
                                     <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EditPage}, Path=IsCopyModeActive}" Value="True">
                                         <Setter Property="BackgroundColor" Value="#E5E7EB" />
@@ -261,7 +278,7 @@
                                     </Border>
                                     <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnBlockOptionsClicked" Padding="8,2" FontSize="20" BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                 </Grid>
-                                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
+                                <VerticalStackLayout x:Name="BlockFieldsList" BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
                                     <BindableLayout.ItemTemplate>
                                         <DataTemplate x:DataType="viewModels:DynamicRecordFieldItem">
                                             <VerticalStackLayout Spacing="0"
@@ -272,10 +289,21 @@
                                                         <Setter Property="Opacity" Value="0.96" />
                                                     </DataTrigger>
                                                 </VerticalStackLayout.Triggers>
-<Grid AutomationId="InsertionBefore" HeightRequest="8" Margin="0" IsVisible="{Binding IsReorderTarget}">
-                                                        <Border x:Name="InsertionIndicator" HeightRequest="3" Margin="14,0"
-                                                                VerticalOptions="Center" StrokeThickness="0" StrokeShape="RoundRectangle 2"
-                                                                BackgroundColor="Transparent" Opacity="0.35" ScaleY="0.7" />
+<Grid AutomationId="InsertionBefore" HeightRequest="34" Margin="0,2" IsVisible="{Binding IsReorderTarget}">
+                                                        <Grid.Triggers>
+                                                            <DataTrigger TargetType="Grid" Binding="{Binding Source={x:Reference BlockFieldsList}, Path=BindingContext.IsFieldDropScopeActive}" Value="True">
+                                                                <Setter Property="IsVisible" Value="True" />
+                                                            </DataTrigger>
+                                                            <DataTrigger TargetType="Grid" Binding="{Binding IsDragSource}" Value="True">
+                                                                <Setter Property="IsVisible" Value="False" />
+                                                            </DataTrigger>
+                                                        </Grid.Triggers>
+                                                        <Border x:Name="InsertionIndicator" HeightRequest="28" Margin="8,0" Padding="8,3"
+                                                                VerticalOptions="Center" StrokeThickness="1" Stroke="#BFDBFE" StrokeShape="RoundRectangle 9"
+                                                                BackgroundColor="#EFF6FF">
+                                                            <Label Text="↓  Déposer ici" FontSize="10" FontAttributes="Bold"
+                                                                   TextColor="#1D4ED8" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                                                        </Border>
                                                         <Button Text="Coller avant" Clicked="OnPasteBeforeInsertionClicked"
                                                                 IsVisible="{Binding Source={x:Reference EditPage}, Path=IsCopyModeActive}"
                                                                 HorizontalOptions="Center" VerticalOptions="Center" Padding="10,2"
