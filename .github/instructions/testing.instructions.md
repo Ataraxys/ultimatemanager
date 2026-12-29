@@ -2,11 +2,12 @@
 applyTo: "**/*Tests/**/*.cs,**/*.Tests.cs,**/test/**/*.cs"
 ---
 
-## Tests de conservation des libellés dynamiques
-- Toute modification des champs dynamiques doit vérifier qu'aucun champ ne perd son libellé et qu'aucun champ vide n'est créé silencieusement.
-- Couvrir au minimum : création depuis palette, validation du nom, renommage, autosauvegarde, fermeture/réouverture, réorganisation, duplication/copie, application d'un template et sauvegarde/restauration lorsque ces parcours sont concernés.
-- Tester séparément le libellé (métadonnée de définition) et la valeur du champ (donnée du contact).
-- Ajouter un scénario pour une ancienne définition au libellé vide : fallback d'affichage déterministe, absence de perte de données et correction explicite.
+## Tests d'identité et de libellés dynamiques
+- Vérifier que chaque bloc/champ est relié par son ID stable, jamais par son nom/libellé.
+- Couvrir les libellés vides, composés d'espaces et dupliqués ; aucun ne doit empêcher la création ni provoquer de collision.
+- Tester View déverrouillé et Edit avec les mêmes types et objets : ajout sans saisie de libellé, sauvegarde, navigation/rechargement et conservation de la valeur par FieldId.
+- Couvrir réorganisation, duplication/copie, application de template et sauvegarde/restauration en vérifiant les relations par ID.
+- Tester séparément le libellé (métadonnée facultative) et la valeur du champ (donnée du contact).
 - Pour les crashes tactiles, les tests automatisés et la compilation ne remplacent pas la validation Android runtime ; attendre une CI verte avant de solliciter un test manuel utilisateur.
 
 # Règles de test
