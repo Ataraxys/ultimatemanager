@@ -2,11 +2,13 @@
 applyTo: "**/*.xaml,**/Views/**/*.cs,**/ViewModels/**/*.cs,**/MauiProgram.cs"
 ---
 
-## Libellés et éditeur de formulaires dynamiques
-- Un champ dynamique affiché à l'utilisateur doit toujours avoir un libellé non vide et stable. Ne jamais présenter un champ anonyme ou créer un champ sans nom en comptant sur une édition ultérieure.
-- À la création, préremplir le libellé depuis le type choisi ou demander un nom ; empêcher la validation si le libellé est vide/blanc.
-- Ne pas confondre le libellé du champ (métadonnée de structure) et sa valeur (contenu propre au contact). Le rendu et les bindings doivent lire la bonne propriété.
-- Vérifier que le libellé reste visible et identique en consultation, édition, après autosauvegarde, navigation, rechargement, réorganisation et changement de template.
+## Identité et libellés des formulaires dynamiques
+- Référencer chaque bloc et champ exclusivement par son ID stable (Guid), jamais par son nom/libellé.
+- Les noms/libellés sont des métadonnées d'affichage facultatives : chaîne vide, espaces ou doublons sont autorisés. Ne pas forcer de nom, bloquer l'ajout ou injecter un fallback générique.
+- Distinguer Annuler (null) de Confirmer avec une chaîne vide ; seul null annule l'ajout.
+- View déverrouillé et Edit doivent utiliser les mêmes types, objets et règles d'ajout ; tester les deux parcours.
+- Ne pas confondre le libellé du champ (métadonnée de structure) et sa valeur (contenu propre au contact). Les valeurs sont liées par FieldId, pas par libellé.
+- Vérifier la conservation des IDs et des libellés, y compris vides/dupliqués, après autosauvegarde, navigation, rechargement, réorganisation et changement de template.
 - L'éditeur doit proposer explicitement Bloc / Champ / Liste. Agenda est un type de Liste sélectionnable par l'utilisateur, jamais un champ ajouté automatiquement.
 - L'ajout depuis un bloc déverrouillé réutilise exactement les mêmes menus, modèles et types que l'éditeur de structure ; pas de parcours ou modèle d'objet parallèle.
 - Garder le menu de personnalisation simple et contextuel ; les options doivent être compréhensibles au moment où elles sont utiles.
