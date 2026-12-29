@@ -393,7 +393,7 @@ public partial class ClientEditViewModel(
             : Array.Empty<TemplateDefinition>();
         _logger?.LogInformation(
             "ClientEdit.Load.TemplatesCompleted; ElapsedMs={ElapsedMs}; Templates={TemplateCount}; ExistingClient={ExistingClient}; StructureEditing={StructureEditing}",
-            stageTimer.ElapsedMilliseconds, templates.Length, _isExistingClient, _structureEditing);
+            stageTimer.ElapsedMilliseconds, templates.Count, _isExistingClient, _structureEditing);
         stageTimer.Restart();
         Templates.Clear();
         if (!_isExistingClient)
