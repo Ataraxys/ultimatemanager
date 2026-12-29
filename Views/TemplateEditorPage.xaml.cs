@@ -356,8 +356,8 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
 
     private async void OnAddBlockFromSheetClicked(object? sender, EventArgs e)
     {
-        var name = await DisplayPromptAsync("Nouveau bloc", "Nom du bloc", "Créer", "Annuler", initialValue: "Nouveau bloc");
-        if (string.IsNullOrWhiteSpace(name)) return;
+        var name = await DisplayPromptAsync("Nouveau bloc", "Nom du bloc (facultatif)", "Créer", "Annuler", initialValue: string.Empty);
+        if (name is null) return;
         try
         {
             var anchorIndex = _insertAnchor is null ? -1 : _viewModel.PageItems.IndexOf(_insertAnchor);
@@ -433,7 +433,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
         if (action == "Créer un bloc vide")
         {
             var name = await DisplayPromptAsync("Nom du bloc", "Ex. Informations générales", "Créer", "Annuler");
-            if (!string.IsNullOrWhiteSpace(name))
+            if (name is not null)
                 await _viewModel.AddBlockAsync(name.Trim());
             return;
         }
