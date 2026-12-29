@@ -515,6 +515,28 @@ static Task TestDragPalettePayloadFallback()
             "OtherApp|palette|block", out _, out _, out _),
         "Un payload provenant d'une autre application doit être rejeté.");
 
+    var partialPayload = $"UltimateManager|palette|field|Phone|{encodedLabel}";
+    Assert(UltimateManager.Views.DragPayloadParser.TryGetPalette(
+            partialPayload, true, "field", false, null, false, null,
+            out var partialKind, out var partialType, out var partialLabel) &&
+           partialKind == "field" && partialType == "Phone" &&
+           partialLabel == "Téléphone | professionnel",
+        "Les propriétés absentes doivent être complétées par le payload texte validé.");
+    Assert(UltimateManager.Views.DragPayloadParser.TryGetPalette(
+            partialPayload, true, "field", true, "Phone", false, null,
+            out _, out var typeFallback, out var labelFallback) &&
+           typeFallback == "Phone" && labelFallback == "Téléphone | professionnel",
+        "Un libellé absent doit être restauré sans perdre les autres propriétés présentes.");
+    Assert(!UltimateManager.Views.DragPayloadParser.TryGetPalette(
+            partialPayload, true, "field", true, "Email", true, "Autre",
+            out _, out _, out _),
+        "Des propriétés de palette contradictoires avec le payload doivent être rejetées.");
+    Assert(UltimateManager.Views.DragPayloadParser.TryGetPalette(
+            null, true, "field", true, "Text", true, string.Empty,
+            out _, out var propertyOnlyType, out var propertyOnlyLabel) &&
+           propertyOnlyType == "Text" && propertyOnlyLabel.Length == 0,
+        "Les propriétés seules doivent rester valides, y compris avec un libellé vide.");
+
     return Task.CompletedTask;
 }
 
