@@ -16,6 +16,9 @@ Lire intégralement :
 
 Examiner le code existant, ses appels et ses tests avant de modifier un contrat, une abstraction ou un comportement. En cas de contradiction entre documents, préserver les données et le comportement existants puis signaler le conflit explicitement.
 
+## 1 bis. Historique des retours et priorité des consignes
+À chaque correction, retour négatif ou clarification de l'utilisateur, examiner les commentaires les plus récents sur le même sujet. La dernière consigne explicite prime sur les anciennes consignes contradictoires ; les anciennes règles compatibles restent valides. Mettre à jour dans le même lot les instructions canoniques et celles des agents spécialisés/QA lorsqu'un retour exprime une règle durable. Ne pas laisser les corrections uniquement dans le chat et ne pas recopier des règles contradictoires dans plusieurs fichiers.
+
 ## 2. Architecture et règles de développement non négociables
 
 - Respecter la Clean Architecture modulaire et les frontières réellement présentes : Domain indépendant des frameworks et de l'infrastructure ; Application porte les cas d'utilisation et abstractions ; Infrastructure implémente la persistance et les intégrations ; MAUI compose les dépendances et présente l'interface.
