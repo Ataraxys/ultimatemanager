@@ -139,149 +139,149 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         BeginDropHandler();
         try
         {
-        LogDrag("BlockTail.Drop.Enter", sender);
-        ResetDropTargetVisual();
-        ResetInsertionZoneVisual();
-        ResetTailDropZoneVisual();
-        var dragText = await GetDragTextSafelyAsync(e);
-        LogDrag("BlockTail.Drop.Payload", sender, dragText);
-        if (!_viewModel.IsStructureEditing)
-        {
-            LogDrag("BlockTail.Drop.Rejected", sender, "Structure editing disabled");
-            EndReorderDrag();
-            return;
-        }
-
-        if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem targetBlock ||
-            targetBlock.IsStandaloneGroup || !targetBlock.IsFieldEndDropTarget)
-        {
-            EndReorderDrag();
-            return;
-        }
-
-        try
-        {
-            if (TryGetPaletteItem(e, dragText, out var paletteKind, out var paletteType, out _) && paletteKind == "field")
+            LogDrag("BlockTail.Drop.Enter", sender);
+            ResetDropTargetVisual();
+            ResetInsertionZoneVisual();
+            ResetTailDropZoneVisual();
+            var dragText = await GetDragTextSafelyAsync(e);
+            LogDrag("BlockTail.Drop.Payload", sender, dragText);
+            if (!_viewModel.IsStructureEditing)
             {
+                LogDrag("BlockTail.Drop.Rejected", sender, "Structure editing disabled");
+                EndReorderDrag();
+                return;
+            }
+
+            if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem targetBlock ||
+                targetBlock.IsStandaloneGroup || !targetBlock.IsFieldEndDropTarget)
+            {
+                EndReorderDrag();
+                return;
+            }
+
+            try
+            {
+                if (TryGetPaletteItem(e, dragText, out var paletteKind, out var paletteType, out _) && paletteKind == "field")
+                {
+                    e.Handled = true;
+                    await _viewModel.AddFieldAsync(targetBlock, paletteType, string.Empty);
+
+                    return;
+                }
+
+                if (!TryGetGuid(e, dragText, "client-field-id", out var sourceId) ||
+                    !TryGetGuid(e, dragText, "client-field-block-id", out var sourceBlockId) ||
+                    !_dragCoordinator.IsFieldDrag ||
+                    sourceId != _dragCoordinator.SourceId ||
+                    sourceBlockId != _dragCoordinator.ParentBlockId)
+                    return;
+
                 e.Handled = true;
-                await _viewModel.AddFieldAsync(targetBlock, paletteType, string.Empty);
 
-                return;
+                var source = _viewModel.EditableDynamicBlocks
+                    .SelectMany(block => block.Fields)
+                    .FirstOrDefault(field => field.Id == sourceId);
+                var sourceBlock = source is null ? null : _viewModel.FindBlock(source);
+                if (source is null || sourceBlock is null || sourceBlock.IsStandaloneGroup)
+                    return;
+
+                if (sourceBlock.BlockDefinitionId != sourceBlockId)
+                    return;
+
+                // Intra-block fields can only be reordered inside their original block.
+                if (sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId ||
+                    targetBlock.BlockDefinitionId != _draggedFieldParentBlockId)
+                    return;
+
+                // A drag to the block tail is persisted as one atomic reorder.
+                await _viewModel.MoveFieldToIndexAsync(
+                    targetBlock, source, targetBlock.Fields.Count - 1);
             }
-
-            if (!TryGetGuid(e, dragText, "client-field-id", out var sourceId) ||
-                !TryGetGuid(e, dragText, "client-field-block-id", out var sourceBlockId) ||
-                !_dragCoordinator.IsFieldDrag ||
-                sourceId != _dragCoordinator.SourceId ||
-                sourceBlockId != _dragCoordinator.ParentBlockId)
-                return;
-
-            e.Handled = true;
-
-            var source = _viewModel.EditableDynamicBlocks
-                .SelectMany(block => block.Fields)
-                .FirstOrDefault(field => field.Id == sourceId);
-            var sourceBlock = source is null ? null : _viewModel.FindBlock(source);
-            if (source is null || sourceBlock is null || sourceBlock.IsStandaloneGroup)
-                return;
-
-            if (sourceBlock.BlockDefinitionId != sourceBlockId)
-                return;
-
-            // Intra-block fields can only be reordered inside their original block.
-            if (sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId ||
-                targetBlock.BlockDefinitionId != _draggedFieldParentBlockId)
-                return;
-
-            // A drag to the block tail is persisted as one atomic reorder.
-            await _viewModel.MoveFieldToIndexAsync(
-                targetBlock, source, targetBlock.Fields.Count - 1);
-        }
-        catch (Exception exception)
-        {
-            LogDragException("BlockTail.Drop", exception, sender);
-            await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
-        }
-        finally
-        {
-            LogDrag("BlockTail.Drop.Finally", sender);
-            EndReorderDrag();
-        }
+            catch (Exception exception)
+            {
+                LogDragException("BlockTail.Drop", exception, sender);
+                await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
             }
+            finally
+            {
+                LogDrag("BlockTail.Drop.Finally", sender);
+                EndReorderDrag();
+            }
+                }
         finally
         {
             CompleteDropHandler();
         }
-}
+    }
 
     private async void OnPageEndDrop(object? sender, DropEventArgs e)
     {
         BeginDropHandler();
         try
         {
-        LogDrag("PageTail.Drop.Enter", sender);
-        ResetDropTargetVisual();
-        ResetTailDropZoneVisual();
-        var dragText = await GetDragTextSafelyAsync(e);
-        LogDrag("PageTail.Drop.Payload", sender, dragText);
-        if (!_viewModel.IsStructureEditing)
-        {
-            LogDrag("PageTail.Drop.Rejected", sender, "Structure editing disabled");
-            EndReorderDrag();
-            return;
-        }
-
-        try
-        {
-            if (TryGetListKey(e, dragText, out var sourceListKey))
+            LogDrag("PageTail.Drop.Enter", sender);
+            ResetDropTargetVisual();
+            ResetTailDropZoneVisual();
+            var dragText = await GetDragTextSafelyAsync(e);
+            LogDrag("PageTail.Drop.Payload", sender, dragText);
+            if (!_viewModel.IsStructureEditing)
             {
-                if (!_dragCoordinator.IsListDrag ||
-                    !string.Equals(sourceListKey, _dragCoordinator.SourceKey, StringComparison.OrdinalIgnoreCase))
-                    return;
-
-                e.Handled = true;
-                await _viewModel.MovePageItemToEndAsync(
-                    "List", Guid.Empty, objectKey: sourceListKey);
+                LogDrag("PageTail.Drop.Rejected", sender, "Structure editing disabled");
+                EndReorderDrag();
                 return;
             }
 
-            if (TryGetGuid(e, dragText, "client-block-id", out var sourceBlockId))
+            try
             {
-                if (!_dragCoordinator.IsBlockDrag || sourceBlockId != _dragCoordinator.SourceId)
+                if (TryGetListKey(e, dragText, out var sourceListKey))
+                {
+                    if (!_dragCoordinator.IsListDrag ||
+                        !string.Equals(sourceListKey, _dragCoordinator.SourceKey, StringComparison.OrdinalIgnoreCase))
+                        return;
+
+                    e.Handled = true;
+                    await _viewModel.MovePageItemToEndAsync(
+                        "List", Guid.Empty, objectKey: sourceListKey);
                     return;
+                }
 
-                e.Handled = true;
-                await _viewModel.MovePageItemToEndAsync("Block", sourceBlockId);
-                return;
+                if (TryGetGuid(e, dragText, "client-block-id", out var sourceBlockId))
+                {
+                    if (!_dragCoordinator.IsBlockDrag || sourceBlockId != _dragCoordinator.SourceId)
+                        return;
+
+                    e.Handled = true;
+                    await _viewModel.MovePageItemToEndAsync("Block", sourceBlockId);
+                    return;
+                }
+
+                if (TryGetGuid(e, dragText, "client-field-id", out var sourceFieldId) &&
+                    TryGetGuid(e, dragText, "client-field-block-id", out var sourceParentBlockId) &&
+                    sourceParentBlockId == Guid.Empty)
+                {
+                    if (!_dragCoordinator.IsBlockDrag || sourceFieldId != _dragCoordinator.SourceId)
+                        return;
+
+                    e.Handled = true;
+                    await _viewModel.MovePageItemToEndAsync("Field", sourceFieldId);
+                }
             }
-
-            if (TryGetGuid(e, dragText, "client-field-id", out var sourceFieldId) &&
-                TryGetGuid(e, dragText, "client-field-block-id", out var sourceParentBlockId) &&
-                sourceParentBlockId == Guid.Empty)
+            catch (Exception exception)
             {
-                if (!_dragCoordinator.IsBlockDrag || sourceFieldId != _dragCoordinator.SourceId)
-                    return;
-
-                e.Handled = true;
-                await _viewModel.MovePageItemToEndAsync("Field", sourceFieldId);
+                LogDragException("PageTail.Drop", exception, sender);
+                await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
             }
-        }
-        catch (Exception exception)
-        {
-            LogDragException("PageTail.Drop", exception, sender);
-            await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
-        }
-        finally
-        {
-            LogDrag("PageTail.Drop.Finally", sender);
-            EndReorderDrag();
-        }
+            finally
+            {
+                LogDrag("PageTail.Drop.Finally", sender);
+                EndReorderDrag();
             }
+                }
         finally
         {
             CompleteDropHandler();
         }
-}
+    }
 
     public ClientEditPage(
         ClientEditViewModel viewModel,
@@ -1129,103 +1129,103 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         BeginDropHandler();
         try
         {
-        LogDrag("Page.Drop.Enter", sender);
-        ResetPageDropTargetVisual();
-        ResetDropTargetVisual();
-        ResetTailDropZoneVisual();
-        var dragText = await GetDragTextSafelyAsync(e);
-        LogDrag("Page.Drop.Payload", sender, dragText);
+            LogDrag("Page.Drop.Enter", sender);
+            ResetPageDropTargetVisual();
+            ResetDropTargetVisual();
+            ResetTailDropZoneVisual();
+            var dragText = await GetDragTextSafelyAsync(e);
+            LogDrag("Page.Drop.Payload", sender, dragText);
 
-        try
-        {
-            if (!_viewModel.IsStructureEditing ||
-                GetDropTargetBindingContext(sender) is not DynamicFormTemplatePage target)
+            try
             {
-                LogDrag("Page.Drop.Rejected", sender, "Structure editing disabled or target page missing");
-                return;
-            }
-
-            if (TryGetPaletteItem(e, dragText, out var paletteKind, out var paletteType, out _) &&
-                string.Equals(paletteKind, "block", StringComparison.Ordinal))
-            {
-                e.Handled = true;
-                _viewModel.SelectPage(target.Id);
-                var name = await DisplayPromptAsync("Nouveau bloc", "Nom du bloc", "Ajouter", "Annuler", "Nouveau bloc");
-                if (name is not null)
-                    await _viewModel.AddBlockAsync(name.Trim());
-                return;
-            }
-
-            if (TryGetGuid(e, dragText, "client-page-id", out var sourcePageId))
-            {
-                if (!_dragCoordinator.CanTargetPage(target.Id) || sourcePageId != _dragCoordinator.SourceId)
+                if (!_viewModel.IsStructureEditing ||
+                    GetDropTargetBindingContext(sender) is not DynamicFormTemplatePage target)
                 {
-                    LogDrag("Page.Drop.Rejected", sender, "Page source or target does not match the active drag session");
+                    LogDrag("Page.Drop.Rejected", sender, "Structure editing disabled or target page missing");
                     return;
                 }
 
-                e.Handled = true;
-                await _viewModel.MovePageToTargetAsync(sourcePageId, target.Id);
-                return;
-            }
-
-            if (TryGetListKey(e, dragText, out var sourceListKey))
-            {
-                if (!_dragCoordinator.IsListDrag ||
-                    !string.Equals(sourceListKey, _dragCoordinator.SourceKey, StringComparison.OrdinalIgnoreCase))
+                if (TryGetPaletteItem(e, dragText, out var paletteKind, out var paletteType, out _) &&
+                    string.Equals(paletteKind, "block", StringComparison.Ordinal))
                 {
-                    LogDrag("Page.Drop.Rejected", sender, "List source does not match the active drag session");
+                    e.Handled = true;
+                    _viewModel.SelectPage(target.Id);
+                    var name = await DisplayPromptAsync("Nouveau bloc", "Nom du bloc", "Ajouter", "Annuler", "Nouveau bloc");
+                    if (name is not null)
+                        await _viewModel.AddBlockAsync(name.Trim());
                     return;
                 }
 
-                e.Handled = true;
-                await _viewModel.MovePageItemToPageAsync(
-                    "List", Guid.Empty, target.Id, objectKey: sourceListKey);
-                return;
-            }
-
-            if (TryGetGuid(e, dragText, "client-block-id", out var sourceBlockId))
-            {
-                if (!_dragCoordinator.IsBlockDrag || sourceBlockId != _dragCoordinator.SourceId)
+                if (TryGetGuid(e, dragText, "client-page-id", out var sourcePageId))
                 {
-                    LogDrag("Page.Drop.Rejected", sender, "Block source does not match the active drag session");
+                    if (!_dragCoordinator.CanTargetPage(target.Id) || sourcePageId != _dragCoordinator.SourceId)
+                    {
+                        LogDrag("Page.Drop.Rejected", sender, "Page source or target does not match the active drag session");
+                        return;
+                    }
+
+                    e.Handled = true;
+                    await _viewModel.MovePageToTargetAsync(sourcePageId, target.Id);
                     return;
                 }
 
-                e.Handled = true;
-                await _viewModel.MovePageItemToPageAsync("Block", sourceBlockId, target.Id);
-                return;
-            }
-
-            if (TryGetGuid(e, dragText, "client-field-id", out var sourceFieldId) &&
-                TryGetGuid(e, dragText, "client-field-block-id", out var sourceBlockForField) &&
-                sourceBlockForField == Guid.Empty)
-            {
-                if (!_dragCoordinator.IsBlockDrag || sourceFieldId != _dragCoordinator.SourceId)
+                if (TryGetListKey(e, dragText, out var sourceListKey))
                 {
-                    LogDrag("Page.Drop.Rejected", sender, "Standalone field source does not match the active drag session");
+                    if (!_dragCoordinator.IsListDrag ||
+                        !string.Equals(sourceListKey, _dragCoordinator.SourceKey, StringComparison.OrdinalIgnoreCase))
+                    {
+                        LogDrag("Page.Drop.Rejected", sender, "List source does not match the active drag session");
+                        return;
+                    }
+
+                    e.Handled = true;
+                    await _viewModel.MovePageItemToPageAsync(
+                        "List", Guid.Empty, target.Id, objectKey: sourceListKey);
                     return;
                 }
 
-                e.Handled = true;
-                await _viewModel.MovePageItemToPageAsync("Field", sourceFieldId, target.Id);
+                if (TryGetGuid(e, dragText, "client-block-id", out var sourceBlockId))
+                {
+                    if (!_dragCoordinator.IsBlockDrag || sourceBlockId != _dragCoordinator.SourceId)
+                    {
+                        LogDrag("Page.Drop.Rejected", sender, "Block source does not match the active drag session");
+                        return;
+                    }
+
+                    e.Handled = true;
+                    await _viewModel.MovePageItemToPageAsync("Block", sourceBlockId, target.Id);
+                    return;
+                }
+
+                if (TryGetGuid(e, dragText, "client-field-id", out var sourceFieldId) &&
+                    TryGetGuid(e, dragText, "client-field-block-id", out var sourceBlockForField) &&
+                    sourceBlockForField == Guid.Empty)
+                {
+                    if (!_dragCoordinator.IsBlockDrag || sourceFieldId != _dragCoordinator.SourceId)
+                    {
+                        LogDrag("Page.Drop.Rejected", sender, "Standalone field source does not match the active drag session");
+                        return;
+                    }
+
+                    e.Handled = true;
+                    await _viewModel.MovePageItemToPageAsync("Field", sourceFieldId, target.Id);
+                }
             }
-        }
-        catch (Exception exception)
-        {
-            LogDragException("Page.Drop", exception, sender);
-            await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
-        }
-        finally
-        {
-            EndReorderDrag();
-        }
+            catch (Exception exception)
+            {
+                LogDragException("Page.Drop", exception, sender);
+                await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
             }
+            finally
+            {
+                EndReorderDrag();
+            }
+                }
         finally
         {
             CompleteDropHandler();
         }
-}
+    }
 
     private void ShowAddElementSheet(DynamicRecordBlockItem? targetBlock)
     {
@@ -1822,246 +1822,246 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         BeginDropHandler();
         try
         {
-        LogDrag("Block.Drop.Enter", sender);
-        ResetDropTargetVisual();
-        ResetTailDropZoneVisual();
-        var dragText = await GetDragTextSafelyAsync(e);
-        LogDrag("Block.Drop.Payload", sender, dragText);
-        if (!_viewModel.IsStructureEditing) { LogDrag("Block.Drop.Rejected", sender, "Structure editing disabled"); EndReorderDrag(); return; }
-        if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem target ||
-            (!_dragCoordinator.IsActive && !target.IsDropTargetEnabled) ||
-            (_dragCoordinator.IsActive &&
-             !(target.IsListObject
-                 ? _dragCoordinator.CanTargetList(target.ListKey)
-                 : _dragCoordinator.CanTargetBlock(
-                     target.BlockDefinitionId,
-                     target.Fields.FirstOrDefault()?.Id ?? Guid.Empty,
-                     target.IsStandaloneGroup))))
-        {
-            EndReorderDrag();
-            return;
-        }
-
-        if (!TryResolveInsertionEdge(sender, e, out var insertAfter))
-        {
-            EndReorderDrag();
-            return;
-        }
-
-        try
-        {
-            if (TryGetPaletteItem(e, dragText, out var paletteKind, out var paletteType, out _) && paletteKind == "field")
+            LogDrag("Block.Drop.Enter", sender);
+            ResetDropTargetVisual();
+            ResetTailDropZoneVisual();
+            var dragText = await GetDragTextSafelyAsync(e);
+            LogDrag("Block.Drop.Payload", sender, dragText);
+            if (!_viewModel.IsStructureEditing) { LogDrag("Block.Drop.Rejected", sender, "Structure editing disabled"); EndReorderDrag(); return; }
+            if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem target ||
+                (!_dragCoordinator.IsActive && !target.IsDropTargetEnabled) ||
+                (_dragCoordinator.IsActive &&
+                 !(target.IsListObject
+                     ? _dragCoordinator.CanTargetList(target.ListKey)
+                     : _dragCoordinator.CanTargetBlock(
+                         target.BlockDefinitionId,
+                         target.Fields.FirstOrDefault()?.Id ?? Guid.Empty,
+                         target.IsStandaloneGroup))))
             {
-                e.Handled = true;
-                if (!target.IsStandaloneGroup)
-                    await _viewModel.AddFieldAsync(target, paletteType, string.Empty);
+                EndReorderDrag();
                 return;
             }
 
-            if (TryGetListKey(e, dragText, out var sourceListKey))
+            if (!TryResolveInsertionEdge(sender, e, out var insertAfter))
             {
-                if (!_dragCoordinator.IsListDrag ||
-                    !string.Equals(sourceListKey, _dragCoordinator.SourceKey, StringComparison.OrdinalIgnoreCase))
-                    return;
+                EndReorderDrag();
+                return;
+            }
 
-                e.Handled = true;
-                if (target.IsListObject)
+            try
+            {
+                if (TryGetPaletteItem(e, dragText, out var paletteKind, out var paletteType, out _) && paletteKind == "field")
                 {
-                    await _viewModel.MovePageItemOnSelectedPageAsync(
-                        "List", Guid.Empty, "List", Guid.Empty, placeAfter: insertAfter,
-                        sourceObjectKey: sourceListKey, targetObjectKey: target.ListKey);
+                    e.Handled = true;
+                    if (!target.IsStandaloneGroup)
+                        await _viewModel.AddFieldAsync(target, paletteType, string.Empty);
+                    return;
                 }
-                else if (target.IsStandaloneGroup)
+
+                if (TryGetListKey(e, dragText, out var sourceListKey))
                 {
-                    var anchorField = target.Fields.FirstOrDefault();
-                    if (anchorField is not null)
+                    if (!_dragCoordinator.IsListDrag ||
+                        !string.Equals(sourceListKey, _dragCoordinator.SourceKey, StringComparison.OrdinalIgnoreCase))
+                        return;
+
+                    e.Handled = true;
+                    if (target.IsListObject)
+                    {
                         await _viewModel.MovePageItemOnSelectedPageAsync(
-                            "List", Guid.Empty, "Field", anchorField.Id, placeAfter: insertAfter,
+                            "List", Guid.Empty, "List", Guid.Empty, placeAfter: insertAfter,
+                            sourceObjectKey: sourceListKey, targetObjectKey: target.ListKey);
+                    }
+                    else if (target.IsStandaloneGroup)
+                    {
+                        var anchorField = target.Fields.FirstOrDefault();
+                        if (anchorField is not null)
+                            await _viewModel.MovePageItemOnSelectedPageAsync(
+                                "List", Guid.Empty, "Field", anchorField.Id, placeAfter: insertAfter,
+                                sourceObjectKey: sourceListKey);
+                    }
+                    else
+                    {
+                        await _viewModel.MovePageItemOnSelectedPageAsync(
+                            "List", Guid.Empty, "Block", target.BlockDefinitionId, placeAfter: insertAfter,
                             sourceObjectKey: sourceListKey);
-                }
-                else
-                {
-                    await _viewModel.MovePageItemOnSelectedPageAsync(
-                        "List", Guid.Empty, "Block", target.BlockDefinitionId, placeAfter: insertAfter,
-                        sourceObjectKey: sourceListKey);
-                }
-                return;
-            }
-
-            // A standalone field is a page-level item and is moved like a block.
-            if (TryGetGuid(e, dragText, "client-field-id", out var sourceFieldId) &&
-                TryGetGuid(e, dragText, "client-field-block-id", out var sourceParentId))
-            {
-                if (sourceParentId != Guid.Empty || !_dragCoordinator.IsBlockDrag ||
-                    sourceFieldId != _dragCoordinator.SourceId)
+                    }
                     return;
+                }
 
-                var sourceField = _viewModel.EditableDynamicBlocks
-                    .Where(block => block.IsStandaloneGroup)
-                    .SelectMany(block => block.Fields)
-                    .FirstOrDefault(field => field.Id == sourceFieldId);
-                if (sourceField is null)
+                // A standalone field is a page-level item and is moved like a block.
+                if (TryGetGuid(e, dragText, "client-field-id", out var sourceFieldId) &&
+                    TryGetGuid(e, dragText, "client-field-block-id", out var sourceParentId))
+                {
+                    if (sourceParentId != Guid.Empty || !_dragCoordinator.IsBlockDrag ||
+                        sourceFieldId != _dragCoordinator.SourceId)
+                        return;
+
+                    var sourceField = _viewModel.EditableDynamicBlocks
+                        .Where(block => block.IsStandaloneGroup)
+                        .SelectMany(block => block.Fields)
+                        .FirstOrDefault(field => field.Id == sourceFieldId);
+                    if (sourceField is null)
+                        return;
+
+                    e.Handled = true;
+                    if (target.IsListObject)
+                    {
+                        await _viewModel.MovePageItemOnSelectedPageAsync(
+                            "Field", sourceField.Id, "List", Guid.Empty, placeAfter: insertAfter,
+                            targetObjectKey: target.ListKey);
+                    }
+                    else if (target.IsStandaloneGroup)
+                    {
+                        var targetField = target.Fields.FirstOrDefault();
+                        if (targetField is not null && targetField.Id != sourceField.Id)
+                            await _viewModel.MovePageItemOnSelectedPageAsync(
+                                "Field", sourceField.Id, "Field", targetField.Id, placeAfter: insertAfter);
+                    }
+                    else
+                    {
+                        await _viewModel.MovePageItemOnSelectedPageAsync(
+                            "Field", sourceField.Id, "Block", target.BlockDefinitionId, placeAfter: insertAfter);
+                    }
+                    return;
+                }
+
+                if (!TryGetGuid(e, dragText, "client-block-id", out var sourceId) ||
+                    !_dragCoordinator.IsBlockDrag || sourceId != _dragCoordinator.SourceId)
                     return;
 
                 e.Handled = true;
+                var source = _viewModel.EditableDynamicBlocks
+                    .FirstOrDefault(block => !block.IsStandaloneGroup && block.BlockDefinitionId == sourceId);
+                if (source is null || source == target)
+                    return;
+
                 if (target.IsListObject)
                 {
                     await _viewModel.MovePageItemOnSelectedPageAsync(
-                        "Field", sourceField.Id, "List", Guid.Empty, placeAfter: insertAfter,
+                        "Block", source.BlockDefinitionId, "List", Guid.Empty, placeAfter: insertAfter,
                         targetObjectKey: target.ListKey);
                 }
                 else if (target.IsStandaloneGroup)
                 {
-                    var targetField = target.Fields.FirstOrDefault();
-                    if (targetField is not null && targetField.Id != sourceField.Id)
-                        await _viewModel.MovePageItemOnSelectedPageAsync(
-                            "Field", sourceField.Id, "Field", targetField.Id, placeAfter: insertAfter);
+                    var anchorField = target.Fields.FirstOrDefault();
+                    if (anchorField is null) return;
+                    await _viewModel.MovePageItemOnSelectedPageAsync(
+                        "Block", source.BlockDefinitionId, "Field", anchorField.Id, placeAfter: insertAfter);
                 }
                 else
                 {
-                    await _viewModel.MovePageItemOnSelectedPageAsync(
-                        "Field", sourceField.Id, "Block", target.BlockDefinitionId, placeAfter: insertAfter);
+                    await _viewModel.MoveBlockOnSelectedPageAsync(
+                        source.BlockDefinitionId,
+                        target.BlockDefinitionId,
+                        placeAfter: insertAfter);
                 }
-                return;
             }
-
-            if (!TryGetGuid(e, dragText, "client-block-id", out var sourceId) ||
-                !_dragCoordinator.IsBlockDrag || sourceId != _dragCoordinator.SourceId)
-                return;
-
-            e.Handled = true;
-            var source = _viewModel.EditableDynamicBlocks
-                .FirstOrDefault(block => !block.IsStandaloneGroup && block.BlockDefinitionId == sourceId);
-            if (source is null || source == target)
-                return;
-
-            if (target.IsListObject)
+            catch (Exception exception)
             {
-                await _viewModel.MovePageItemOnSelectedPageAsync(
-                    "Block", source.BlockDefinitionId, "List", Guid.Empty, placeAfter: insertAfter,
-                    targetObjectKey: target.ListKey);
+                LogDragException("Block.Drop", exception, sender);
+                await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
             }
-            else if (target.IsStandaloneGroup)
+            finally
             {
-                var anchorField = target.Fields.FirstOrDefault();
-                if (anchorField is null) return;
-                await _viewModel.MovePageItemOnSelectedPageAsync(
-                    "Block", source.BlockDefinitionId, "Field", anchorField.Id, placeAfter: insertAfter);
+                LogDrag("Block.Drop.Finally", sender);
+                EndReorderDrag();
             }
-            else
-            {
-                await _viewModel.MoveBlockOnSelectedPageAsync(
-                    source.BlockDefinitionId,
-                    target.BlockDefinitionId,
-                    placeAfter: insertAfter);
-            }
-        }
-        catch (Exception exception)
-        {
-            LogDragException("Block.Drop", exception, sender);
-            await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
-        }
-        finally
-        {
-            LogDrag("Block.Drop.Finally", sender);
-            EndReorderDrag();
-        }
-            }
+                }
         finally
         {
             CompleteDropHandler();
         }
-}
+    }
 
     private async void OnFieldDrop(object? sender, DropEventArgs e)
     {
         BeginDropHandler();
         try
         {
-        LogDrag("Field.Drop.Enter", sender);
-        ResetDropTargetVisual();
-        ResetInsertionZoneVisual();
-        var dragText = await GetDragTextSafelyAsync(e);
-        LogDrag("Field.Drop.Payload", sender, dragText);
+            LogDrag("Field.Drop.Enter", sender);
+            ResetDropTargetVisual();
+            ResetInsertionZoneVisual();
+            var dragText = await GetDragTextSafelyAsync(e);
+            LogDrag("Field.Drop.Payload", sender, dragText);
 
-        try
-        {
-            if (!_viewModel.IsStructureEditing ||
-                GetDropTargetBindingContext(sender) is not DynamicRecordFieldItem targetField ||
-                (!_dragCoordinator.IsActive && !targetField.IsDropTargetEnabled) ||
-                !_dragCoordinator.CanTargetField(targetField.Id, targetField.Definition.BlockDefinitionId))
+            try
             {
-                LogDrag("Field.Drop.Rejected", sender, "Structure editing disabled or invalid field target");
-                return;
-            }
+                if (!_viewModel.IsStructureEditing ||
+                    GetDropTargetBindingContext(sender) is not DynamicRecordFieldItem targetField ||
+                    (!_dragCoordinator.IsActive && !targetField.IsDropTargetEnabled) ||
+                    !_dragCoordinator.CanTargetField(targetField.Id, targetField.Definition.BlockDefinitionId))
+                {
+                    LogDrag("Field.Drop.Rejected", sender, "Structure editing disabled or invalid field target");
+                    return;
+                }
 
-            if (!TryGetGuid(e, dragText, "client-field-id", out var sourceId) ||
-                !TryGetGuid(e, dragText, "client-field-block-id", out var sourceBlockId) ||
-                !_dragCoordinator.IsFieldDrag ||
-                sourceId != _dragCoordinator.SourceId ||
-                sourceBlockId != _dragCoordinator.ParentBlockId)
-            {
-                LogDrag("Field.Drop.Rejected", sender, "Source field payload does not match the active drag session");
-                return;
-            }
+                if (!TryGetGuid(e, dragText, "client-field-id", out var sourceId) ||
+                    !TryGetGuid(e, dragText, "client-field-block-id", out var sourceBlockId) ||
+                    !_dragCoordinator.IsFieldDrag ||
+                    sourceId != _dragCoordinator.SourceId ||
+                    sourceBlockId != _dragCoordinator.ParentBlockId)
+                {
+                    LogDrag("Field.Drop.Rejected", sender, "Source field payload does not match the active drag session");
+                    return;
+                }
 
-            var sourceField = _viewModel.EditableDynamicBlocks
-                .SelectMany(block => block.Fields)
-                .FirstOrDefault(field => field.Id == sourceId);
-            var sourceBlock = sourceField is null ? null : _viewModel.FindBlock(sourceField);
-            var targetBlock = _viewModel.FindBlock(targetField);
+                var sourceField = _viewModel.EditableDynamicBlocks
+                    .SelectMany(block => block.Fields)
+                    .FirstOrDefault(field => field.Id == sourceId);
+                var sourceBlock = sourceField is null ? null : _viewModel.FindBlock(sourceField);
+                var targetBlock = _viewModel.FindBlock(targetField);
 
-            if (sourceField is null || sourceBlock is null || targetBlock is null ||
-                sourceBlock.IsStandaloneGroup || targetBlock.IsStandaloneGroup ||
-                sourceBlock.BlockDefinitionId != sourceBlockId ||
-                sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId ||
-                sourceBlock.BlockDefinitionId != _draggedFieldParentBlockId ||
-                ReferenceEquals(sourceField, targetField))
-            {
-                LogDrag("Field.Drop.Rejected", sender, "Source and target must belong to the same block");
-                return;
-            }
+                if (sourceField is null || sourceBlock is null || targetBlock is null ||
+                    sourceBlock.IsStandaloneGroup || targetBlock.IsStandaloneGroup ||
+                    sourceBlock.BlockDefinitionId != sourceBlockId ||
+                    sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId ||
+                    sourceBlock.BlockDefinitionId != _draggedFieldParentBlockId ||
+                    ReferenceEquals(sourceField, targetField))
+                {
+                    LogDrag("Field.Drop.Rejected", sender, "Source and target must belong to the same block");
+                    return;
+                }
 
-            var sourceIndex = targetBlock.Fields.IndexOf(sourceField);
-            var targetIndex = targetBlock.Fields.IndexOf(targetField);
-            if (sourceIndex < 0 || targetIndex < 0)
-            {
-                LogDrag("Field.Drop.Rejected", sender, "Source or target index not found");
-                return;
-            }
+                var sourceIndex = targetBlock.Fields.IndexOf(sourceField);
+                var targetIndex = targetBlock.Fields.IndexOf(targetField);
+                if (sourceIndex < 0 || targetIndex < 0)
+                {
+                    LogDrag("Field.Drop.Rejected", sender, "Source or target index not found");
+                    return;
+                }
 
-            // This zone is the insertion point immediately before the target field.
-            // Account for the source being removed when it currently precedes the target.
-            var insertionIndex = sourceIndex < targetIndex ? targetIndex - 1 : targetIndex;
-            if (sourceIndex != insertionIndex)
+                // This zone is the insertion point immediately before the target field.
+                // Account for the source being removed when it currently precedes the target.
+                var insertionIndex = sourceIndex < targetIndex ? targetIndex - 1 : targetIndex;
+                if (sourceIndex != insertionIndex)
+                {
+                    e.Handled = true;
+                    LogDrag("Field.Drop.Move", sender,
+                        $"Source={sourceField.Id}; Target={targetField.Id}; From={sourceIndex}; To={insertionIndex}");
+                    await _viewModel.MoveFieldToIndexAsync(targetBlock, sourceField, insertionIndex);
+                }
+                else
+                {
+                    e.Handled = true;
+                    LogDrag("Field.Drop.NoOp", sender, $"Source={sourceField.Id}; Target={targetField.Id}");
+                }
+            }
+            catch (Exception exception)
             {
-                e.Handled = true;
-                LogDrag("Field.Drop.Move", sender,
-                    $"Source={sourceField.Id}; Target={targetField.Id}; From={sourceIndex}; To={insertionIndex}");
-                await _viewModel.MoveFieldToIndexAsync(targetBlock, sourceField, insertionIndex);
+                LogDragException("Field.Drop", exception, sender);
+                await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
             }
-            else
+            finally
             {
-                e.Handled = true;
-                LogDrag("Field.Drop.NoOp", sender, $"Source={sourceField.Id}; Target={targetField.Id}");
+                LogDrag("Field.Drop.Finally", sender);
+                EndReorderDrag();
             }
-        }
-        catch (Exception exception)
-        {
-            LogDragException("Field.Drop", exception, sender);
-            await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
-        }
-        finally
-        {
-            LogDrag("Field.Drop.Finally", sender);
-            EndReorderDrag();
-        }
-            }
+                }
         finally
         {
             CompleteDropHandler();
         }
-}
+    }
 
     private void OnFieldDragStarting(object? sender, DragStartingEventArgs e)
     {
@@ -2830,7 +2830,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         if (_dropHandlerDepth > 0)
         {
-            LogDrag("Session.End.Deferred", details: $"ActiveDropHandlers={_dropHandlerDepth}");
+            LogDrag("Session.End.Deferred", detail: $"ActiveDropHandlers={_dropHandlerDepth}");
             return;
         }
 
