@@ -807,26 +807,28 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         _insertTargetBlock = null;
     }
 
+    private bool _isAddingStructureItem;
+
     private async void OnStandaloneFieldSelectedClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: FieldPaletteItem paletteItem })
+        if (_isAddingStructureItem || sender is not Button { BindingContext: FieldPaletteItem paletteItem })
             return;
 
-        var label = await DisplayPromptAsync(
-            "Nouveau champ autonome",
-            "Nom affiché sur la fiche",
-            "Ajouter",
-            "Annuler",
-            initialValue: paletteItem.Label);
-        if (label is null)
-            return;
-
+        _isAddingStructureItem = true;
         try
         {
+            var label = await DisplayPromptAsync(
+                "Nouveau champ",
+                "Nom affiché sur la fiche",
+                "Ajouter",
+                "Annuler",
+                initialValue: paletteItem.Label);
+
+            if (string.IsNullOrWhiteSpace(label))
+                return;
+
             if (_insertTargetBlock is { IsStandaloneGroup: false } targetBlock)
             {
-                // Structure editing is independent from the block content lock.
-                // A locked block must still accept structural changes here.
                 await _viewModel.AddFieldAsync(targetBlock, paletteItem.Type, label.Trim());
             }
             else
@@ -843,12 +845,15 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 await _viewModel.AddStandaloneFieldAfterAsync(
                     paletteItem.Type, label.Trim(), anchorType, anchorId);
             }
-
-            OnCloseObjectPickerSheetsClicked(this, EventArgs.Empty);
         }
         catch (Exception exception)
         {
             await DisplayAlertAsync("Ajout impossible", exception.Message, "OK");
+        }
+        finally
+        {
+            _isAddingStructureItem = false;
+            OnCloseObjectPickerSheetsClicked(this, EventArgs.Empty);
         }
     }
 
