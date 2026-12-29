@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace UltimateManager.Views;
 
-public sealed class TagSelectionPage : ContentPage
+public sealed partial class TagSelectionPage : ContentPage
 {
     private const string AllContactsOption = "Tous les contacts";
     private readonly ObservableCollection<TagSelectionOption> _options = [];
