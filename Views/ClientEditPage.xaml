@@ -125,12 +125,12 @@
                     StrokeShape="RoundRectangle 10"
                     BackgroundColor="{DynamicResource Secondary}"
                     IsVisible="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}">
-                <Label Text="Déplacement actif : choisissez une zone bleue entre les blocs."
+                <Label Text="Bloc : haut = avant, bas = après. Les zones bleues montrent les emplacements possibles."
                        FontSize="12" FontAttributes="Bold"
                        TextColor="{DynamicResource Primary}">
                     <Label.Triggers>
                         <DataTrigger TargetType="Label" Binding="{Binding Source={x:Reference EditPage}, Path=IsFieldDragActive}" Value="True">
-                            <Setter Property="Text" Value="Déplacement d’un champ : choisissez une zone bleue dans son bloc uniquement." />
+                            <Setter Property="Text" Value="Champ : haut = avant, bas = après. Dépôt possible uniquement dans le bloc bleu." />
                         </DataTrigger>
                     </Label.Triggers>
                 </Label>
@@ -155,7 +155,7 @@
                                 <Border x:Name="InsertionIndicator" AutomationId="InsertionIndicator" HeightRequest="30" Margin="8,0" Padding="8,3"
                                         VerticalOptions="Center" StrokeThickness="1" Stroke="#BFDBFE" StrokeShape="RoundRectangle 10"
                                         BackgroundColor="#EFF6FF">
-                                    <Label Text="↓  Déposer avant ce bloc" FontSize="11" FontAttributes="Bold"
+                                    <Label Text="↕  Zone de dépôt" FontSize="11" FontAttributes="Bold"
                                            TextColor="#1D4ED8" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
                                 </Border>
                                 <Button Text="Coller avant" Clicked="OnPasteBeforeInsertionClicked"
@@ -307,7 +307,7 @@
                                                         <Border x:Name="InsertionIndicator" HeightRequest="28" Margin="8,0" Padding="8,3"
                                                                 VerticalOptions="Center" StrokeThickness="1" Stroke="#BFDBFE" StrokeShape="RoundRectangle 9"
                                                                 BackgroundColor="#EFF6FF">
-                                                            <Label Text="↓  Déposer ici" FontSize="10" FontAttributes="Bold"
+                                                            <Label Text="↕  Zone de dépôt" FontSize="10" FontAttributes="Bold"
                                                                    TextColor="#1D4ED8" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
                                                         </Border>
                                                         <Button Text="Coller avant" Clicked="OnPasteBeforeInsertionClicked"
