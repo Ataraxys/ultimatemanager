@@ -2192,7 +2192,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             e.Data.Properties["client-field-block-id"] = Guid.Empty.ToString();
             LogDrag("StandaloneField.Prepared", sender, e.Data.Text);
 
-            ScheduleFieldDragVisualActivation(field, item, isStandalone: true, Guid.Empty, sender);
+            ScheduleFieldDragVisualActivation(field, item, isStandalone: true, parentBlockId: Guid.Empty, sender: sender);
         }
         catch (Exception exception)
         {
