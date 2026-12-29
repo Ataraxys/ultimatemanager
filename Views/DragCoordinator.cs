@@ -7,35 +7,54 @@ namespace UltimateManager.Views;
 /// </summary>
 internal sealed class DragCoordinator
 {
-    public enum DragKind { None, Block, Field, Page }
+    public enum DragKind { None, Block, Field, Page, List }
 
     public DragKind Kind { get; private set; }
     public Guid SourceId { get; private set; }
     public Guid ParentBlockId { get; private set; }
+    public string? SourceKey { get; private set; }
     public bool IsActive => Kind != DragKind.None;
     public bool IsBlockDrag => Kind == DragKind.Block;
     public bool IsFieldDrag => Kind == DragKind.Field;
     public bool IsPageDrag => Kind == DragKind.Page;
+    public bool IsListDrag => Kind == DragKind.List;
 
-    public void Begin(DragKind kind, Guid sourceId, Guid parentBlockId = default)
+    public void Begin(
+        DragKind kind,
+        Guid sourceId,
+        Guid parentBlockId = default,
+        string? sourceKey = null)
     {
         if (kind == DragKind.None)
             throw new ArgumentOutOfRangeException(nameof(kind));
-        if (sourceId == Guid.Empty)
-            throw new ArgumentException("La source du glisser-déposer doit avoir un identifiant valide.", nameof(sourceId));
         if (IsActive)
             throw new InvalidOperationException("Une session de glisser-déposer est déjà active.");
+        if (kind == DragKind.List)
+        {
+            if (sourceId != Guid.Empty || string.IsNullOrWhiteSpace(sourceKey))
+                throw new ArgumentException("Une liste doit être identifiée par une clé non vide.", nameof(sourceKey));
+        }
+        else if (sourceId == Guid.Empty || !string.IsNullOrWhiteSpace(sourceKey))
+        {
+            throw new ArgumentException("La source du glisser-déposer doit avoir un identifiant valide.", nameof(sourceId));
+        }
 
         Kind = kind;
         SourceId = sourceId;
         ParentBlockId = parentBlockId;
+        SourceKey = sourceKey;
     }
 
     public bool CanTargetBlock(Guid targetBlockId, Guid targetStandaloneFieldId, bool isStandaloneGroup) =>
-        IsBlockDrag &&
+        (IsBlockDrag || IsListDrag) &&
         (isStandaloneGroup
-            ? targetStandaloneFieldId != Guid.Empty && targetStandaloneFieldId != SourceId
-            : targetBlockId != Guid.Empty && targetBlockId != SourceId);
+            ? targetStandaloneFieldId != Guid.Empty && (!IsBlockDrag || targetStandaloneFieldId != SourceId)
+            : targetBlockId != Guid.Empty && (!IsBlockDrag || targetBlockId != SourceId));
+
+    public bool CanTargetList(string? targetListKey) =>
+        !string.IsNullOrWhiteSpace(targetListKey) &&
+        (IsBlockDrag ||
+         (IsListDrag && !string.Equals(targetListKey, SourceKey, StringComparison.OrdinalIgnoreCase)));
 
     public bool CanTargetField(Guid targetFieldId, Guid targetParentBlockId) =>
         IsFieldDrag &&
@@ -55,6 +74,7 @@ internal sealed class DragCoordinator
         Kind = DragKind.None;
         SourceId = Guid.Empty;
         ParentBlockId = Guid.Empty;
+        SourceKey = null;
     }
 
 }
@@ -66,6 +86,20 @@ internal sealed class DragCoordinator
 /// </summary>
 internal static class DragPayloadParser
 {
+    public static bool TryGetString(string? dragText, string key, out string value)
+    {
+        value = string.Empty;
+        var parts = (dragText ?? string.Empty).Split('|');
+        if (key != "client-list-key" ||
+            parts.Length < 3 ||
+            !string.Equals(parts[0], "UltimateManager", StringComparison.Ordinal) ||
+            !string.Equals(parts[1], "list", StringComparison.Ordinal))
+            return false;
+
+        value = string.Join("|", parts.Skip(2));
+        return !string.IsNullOrWhiteSpace(value);
+    }
+
     public static bool TryGetGuid(string? dragText, string key, out Guid value)
     {
         value = Guid.Empty;
