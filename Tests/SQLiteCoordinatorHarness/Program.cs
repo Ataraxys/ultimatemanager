@@ -28,6 +28,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("DRAG_14_LIST_EMPTY_KEY_REJECTED", TestDragListEmptyKeyRejected),
     ("DRAG_15_EDGE_AUTO_SCROLL", TestDragEdgeAutoScroll),
     ("DRAG_16_PALETTE_PAYLOAD_FALLBACK", TestDragPalettePayloadFallback),
+    ("DRAG_17_METADATA_CONSISTENCY", TestDragMetadataConsistency),
     ("AGENDA_01_DAY_SELECTION_NOTIFIES_ACCESSIBILITY", TestAgendaDaySelectionNotifiesAccessibility),
     ("01_INIT_CONCURRENT", TestConcurrentInitializationAsync),
     ("02_CONCURRENT_WRITES", TestConcurrentWritesAsync),
@@ -513,6 +514,41 @@ static Task TestDragPalettePayloadFallback()
     Assert(!UltimateManager.Views.DragPayloadParser.TryGetPalette(
             "OtherApp|palette|block", out _, out _, out _),
         "Un payload provenant d'une autre application doit être rejeté.");
+
+    return Task.CompletedTask;
+}
+
+static Task TestDragMetadataConsistency()
+{
+    var blockId = Guid.NewGuid();
+    var blockPayload = $"UltimateManager|block|{blockId}";
+
+    Assert(UltimateManager.Views.DragPayloadParser.TryGetGuid(
+            blockPayload, "client-block-id", true, blockId.ToString(), out var parsedBlock) &&
+           parsedBlock == blockId,
+        "Les propriétés et le payload texte cohérents doivent être acceptés.");
+    Assert(!UltimateManager.Views.DragPayloadParser.TryGetGuid(
+            blockPayload, "client-block-id", true, Guid.NewGuid().ToString(), out _),
+        "Un identifiant de propriété différent du payload doit être rejeté.");
+    Assert(!UltimateManager.Views.DragPayloadParser.TryGetGuid(
+            blockPayload, "client-block-id", true, "not-a-guid", out _),
+        "Une propriété d'identifiant mal formée ne doit pas être ignorée au profit du texte.");
+    Assert(UltimateManager.Views.DragPayloadParser.TryGetGuid(
+            null, "client-block-id", true, blockId.ToString(), out var propertyOnly) &&
+           propertyOnly == blockId,
+        "Une propriété valide doit rester utilisable lorsque la plateforme omet le texte.");
+
+    const string listPayload = "UltimateManager|list|agenda-widget";
+    Assert(UltimateManager.Views.DragPayloadParser.TryGetString(
+            listPayload, "client-list-key", true, "agenda-widget", out var listKey) &&
+           listKey == "agenda-widget",
+        "Une clé de liste identique dans les deux représentations doit être acceptée.");
+    Assert(!UltimateManager.Views.DragPayloadParser.TryGetString(
+            listPayload, "client-list-key", true, "agenda", out _),
+        "Une clé de liste contradictoire doit être rejetée.");
+    Assert(!UltimateManager.Views.DragPayloadParser.TryGetString(
+            listPayload, "client-list-key", true, " ", out _),
+        "Une propriété de clé vide ne doit pas être remplacée silencieusement par le payload.");
 
     return Task.CompletedTask;
 }
