@@ -880,7 +880,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnPageTabsSurfaceDragOver(object? sender, DragEventArgs e)
     {
-        if (!_viewModel.IsStructureEditing || !_dragCoordinator.IsActive)
+        if (!_viewModel.IsStructureEditing || !_dragCoordinator.IsActive || _dragCoordinator.IsFieldDrag)
         {
             StopDragAutoScroll(PageTabsScrollView);
             return;
@@ -1000,7 +1000,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnPageTabDragOver(object? sender, DragEventArgs e)
     {
-        UpdateDragAutoScroll(e, PageTabsScrollView, horizontal: true);
+        if (!_dragCoordinator.IsFieldDrag)
+            UpdateDragAutoScroll(e, PageTabsScrollView, horizontal: true);
         try
         {
             if (!_viewModel.IsStructureEditing ||
