@@ -74,31 +74,18 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
                 city.SetBinding(Label.TextProperty, "Client.City");
                 city.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
                 var text = new VerticalStackLayout { Spacing = 2, Children = { name, tags, city } };
-                var editTags = new ImageButton
-                {
-                    Source = "tag.svg",
-                    WidthRequest = 40,
-                    HeightRequest = 40,
-                    Padding = 10,
-                    CornerRadius = 12,
-                    BackgroundColor = Colors.Transparent
-                };
-                editTags.SetDynamicResource(ImageButton.TintColorProperty, "Accent");
-                editTags.Clicked += OnClientTagsClicked;
                 var row = new Grid
                 {
                     Padding = new Thickness(12, 8),
                     ColumnDefinitions =
                     {
                         new ColumnDefinition(GridLength.Auto),
-                        new ColumnDefinition(GridLength.Star),
-                        new ColumnDefinition(GridLength.Auto)
+                        new ColumnDefinition(GridLength.Star)
                     },
                     ColumnSpacing = 10,
-                    Children = { checkBox, text, editTags }
+                    Children = { checkBox, text }
                 };
                 Grid.SetColumn(text, 1);
-                Grid.SetColumn(editTags, 2);
                 var card = new Border
                 {
                     Margin = new Thickness(12, 4),
@@ -115,11 +102,32 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
         var apply = new Button { Text = "Appliquer le modèle aux contacts sélectionnés", Margin = new Thickness(16) };
         apply.Clicked += OnApplyClicked;
 
+        var bulkTagsButton = new ImageButton
+        {
+            Source = "tag.svg",
+            WidthRequest = 48,
+            HeightRequest = 48,
+            Padding = 12,
+            CornerRadius = 14,
+            BackgroundColor = Colors.Transparent,
+            SemanticDescription = "Ajouter des tags aux contacts sélectionnés"
+        };
+        bulkTagsButton.SetDynamicResource(ImageButton.TintColorProperty, "Accent");
+        bulkTagsButton.SetDynamicResource(ImageButton.BackgroundColorProperty, "SurfaceAlt");
+        bulkTagsButton.Clicked += OnBulkAddTagsClicked;
+
+        var searchAndTags = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
+            Children = { searchCard, bulkTagsButton }
+        };
+        Grid.SetColumn(bulkTagsButton, 1);
+
         Content = new Grid
         {
             BackgroundColor = Colors.Transparent,
             RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto) },
-            Children = { searchCard, list, apply }
+            Children = { searchAndTags, list, apply }
         };
         Grid.SetRow(list, 1);
         Grid.SetRow(apply, 2);
@@ -162,12 +170,18 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
             _visibleClients.Add(item);
     }
 
-    private async void OnClientTagsClicked(object? sender, EventArgs e)
+    private async void OnBulkAddTagsClicked(object? sender, EventArgs e)
     {
-        if (sender is not BindableObject { BindingContext: SelectableClient selectable })
+        var selectedClients = _allClients.Where(item => item.IsSelected).ToArray();
+        if (selectedClients.Length == 0)
+        {
+            await DisplayAlertAsync(
+                "Aucun contact sélectionné",
+                "Cochez d’abord les contacts auxquels vous souhaitez ajouter un tag.",
+                "OK");
             return;
+        }
 
-        var client = selectable.Client;
         var availableTags = _allClients
             .SelectMany(item => ParseTags(item.Client.TagsJson))
             .Distinct(StringComparer.CurrentCultureIgnoreCase)
@@ -175,29 +189,51 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
             .ToArray();
 
         var picker = new TagSelectionPage(
-            $"Tags de {client.FullName}",
+            $"Ajouter des tags · {selectedClients.Length} contact(s)",
             availableTags,
-            ParseTags(client.TagsJson),
+            Array.Empty<string>(),
             allowMultiple: true,
             onSave: async tags =>
             {
-                var previousTags = client.TagsJson;
-                var previousUpdatedAt = client.UpdatedAt;
-                client.TagsJson = JsonSerializer.Serialize(tags);
-                client.UpdatedAt = DateTime.UtcNow;
-                try
+                if (tags.Count == 0)
+                    return;
+
+                var updatedCount = 0;
+                foreach (var item in selectedClients)
                 {
-                    var updated = await _clientService.UpdateAsync(client);
-                    client.TagsJson = updated.TagsJson;
-                    client.UpdatedAt = updated.UpdatedAt;
-                    Filter(_searchQuery);
+                    var client = item.Client;
+                    var previousTags = client.TagsJson;
+                    var previousUpdatedAt = client.UpdatedAt;
+                    var mergedTags = ParseTags(previousTags)
+                        .Concat(tags)
+                        .Distinct(StringComparer.CurrentCultureIgnoreCase)
+                        .ToArray();
+
+                    if (mergedTags.SequenceEqual(ParseTags(previousTags), StringComparer.CurrentCultureIgnoreCase))
+                        continue;
+
+                    client.TagsJson = JsonSerializer.Serialize(mergedTags);
+                    client.UpdatedAt = DateTime.UtcNow;
+                    try
+                    {
+                        var updated = await _clientService.UpdateAsync(client);
+                        client.TagsJson = updated.TagsJson;
+                        client.UpdatedAt = updated.UpdatedAt;
+                        updatedCount++;
+                    }
+                    catch
+                    {
+                        client.TagsJson = previousTags;
+                        client.UpdatedAt = previousUpdatedAt;
+                        throw new InvalidOperationException(
+                            $"Les tags ont été ajoutés à {updatedCount} contact(s) avant l’échec. Vous pouvez relancer l’opération sans créer de doublons.");
+                    }
                 }
-                catch
-                {
-                    client.TagsJson = previousTags;
-                    client.UpdatedAt = previousUpdatedAt;
-                    throw;
-                }
+
+                if (updatedCount > 0)
+                    await _backupService.SaveAfterChangeAsync();
+
+                Filter(_searchQuery);
             });
 
         var navigation = new NavigationPage(picker);
