@@ -2715,12 +2715,32 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void ClearTrackedReorderTargets()
     {
-        foreach (var block in _trackedReorderBlocks) { block.IsDropTargetEnabled = false; block.IsReorderTarget = false; }
+        foreach (var block in _trackedReorderBlocks)
+        {
+            block.IsDropTargetEnabled = false;
+            block.IsReorderTarget = false;
+        }
+
+        // DragLeave is not guaranteed to run before DropCompleted. Clear the
+        // currently highlighted data item explicitly so no target stays lit
+        // after a successful drop or cancellation.
+        if (_activeBlockInsertionTarget is not null)
+            _activeBlockInsertionTarget.IsReorderTarget = false;
+        if (_activeFieldInsertionTarget is not null)
+            _activeFieldInsertionTarget.IsReorderTarget = false;
         _activeBlockInsertionTarget = null;
         _activeFieldInsertionTarget = null;
-        foreach (var field in _trackedReorderFields) { field.IsDropTargetEnabled = false; field.IsReorderTarget = false; }
-        foreach (var field in _trackedFieldDropScopeItems) field.IsDropScopeActive = false;
-        foreach (var block in _trackedFieldEndBlocks) block.IsFieldEndDropTarget = false;
+
+        foreach (var field in _trackedReorderFields)
+        {
+            field.IsDropTargetEnabled = false;
+            field.IsReorderTarget = false;
+        }
+        foreach (var field in _trackedFieldDropScopeItems)
+            field.IsDropScopeActive = false;
+        foreach (var block in _trackedFieldEndBlocks)
+            block.IsFieldEndDropTarget = false;
+
         _trackedReorderBlocks.Clear();
         _trackedReorderFields.Clear();
         _trackedFieldDropScopeItems.Clear();
