@@ -51,4 +51,36 @@ internal sealed class DragCoordinator
         SourceId = Guid.Empty;
         ParentBlockId = Guid.Empty;
     }
+
+}
+
+/// <summary>
+/// Parses the portable text payload used when a platform omits custom drag properties.
+/// The payload kind is validated before reading its identifier, preventing a page ID
+/// from being mistaken for a block or field ID.
+/// </summary>
+internal static class DragPayloadParser
+{
+    public static bool TryGetGuid(string? dragText, string key, out Guid value)
+    {
+        value = Guid.Empty;
+        var parts = (dragText ?? string.Empty).Split('|');
+        if (parts.Length < 3 ||
+            !string.Equals(parts[0], "UltimateManager", StringComparison.Ordinal))
+            return false;
+
+        var (expectedKind, index) = key switch
+        {
+            "client-block-id" => ("block", 2),
+            "client-field-id" => ("field", 2),
+            "client-page-id" => ("page", 2),
+            "client-field-block-id" => ("field", 3),
+            _ => (string.Empty, -1)
+        };
+
+        return index >= 0 &&
+               string.Equals(parts[1], expectedKind, StringComparison.Ordinal) &&
+               index < parts.Length &&
+               Guid.TryParse(parts[index], out value);
+    }
 }
