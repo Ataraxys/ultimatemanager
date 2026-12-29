@@ -251,7 +251,7 @@ public partial class ClientDetailsViewModel(
         return Task.CompletedTask;
     }
 
-    public async Task AddFieldToBlockAsync(DynamicRecordBlockItem block, FieldType fieldType, string label, CancellationToken cancellationToken = default)
+    public async Task AddFieldToBlockAsync(DynamicRecordBlockItem block, FieldType fieldType, string? label, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(block);
         if (!block.IsUnlocked || block.IsStandaloneGroup)
