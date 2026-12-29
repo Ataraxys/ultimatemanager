@@ -1,4 +1,5 @@
 using Microsoft.Maui.Graphics;
+using Microsoft.Extensions.Logging;
 using System.Text.Json;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Models;
@@ -10,6 +11,8 @@ namespace UltimateManager.Views;
 public partial class ClientEditPage : ContentPage, IQueryAttributable
 {
     private readonly ClientEditViewModel _viewModel;
+    private readonly ILogger<ClientEditPage> _logger;
+    private object? _lastLoggedDragOverTarget;
     private readonly DragCoordinator _dragCoordinator = new();
     private readonly UltimateManager.Services.IClientService _clientService;
     private readonly UltimateManager.Services.IAutomaticBackupService _automaticBackupService;
@@ -73,6 +76,54 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         get => _isFieldDragActive;
         private set { if (_isFieldDragActive == value) return; _isFieldDragActive = value; OnPropertyChanged(); }
+    }
+
+    private void LogDrag(string stage, object? sender = null, string? detail = null)
+    {
+        var context = GetDropTargetBindingContext(sender);
+        var contextDescription = context switch
+        {
+            DynamicRecordBlockItem block =>
+                $"Block:{block.BlockDefinitionId};Standalone:{block.IsStandaloneGroup};Fields:{block.Fields.Count}",
+            DynamicRecordFieldItem field =>
+                $"Field:{field.Id};Block:{field.Definition.BlockDefinitionId};Type:{field.FieldType};Label:{field.Label}",
+            _ => context?.GetType().Name ?? "none"
+        };
+
+        _logger.LogInformation(
+            "DragDrop {Stage}; Sender={Sender}; Context={Context}; Kind={Kind}; SourceId={SourceId}; ParentBlockId={ParentBlockId}; StructureEditing={StructureEditing}; Detail={Detail}",
+            stage,
+            sender?.GetType().Name ?? "none",
+            contextDescription,
+            _dragCoordinator.Kind,
+            _dragCoordinator.SourceId,
+            _dragCoordinator.ParentBlockId,
+            _viewModel.IsStructureEditing,
+            detail ?? string.Empty);
+    }
+
+    private void LogDragException(string stage, Exception exception, object? sender = null)
+    {
+        var context = GetDropTargetBindingContext(sender);
+        _logger.LogError(
+            exception,
+            "DragDrop CRASH/ERROR at {Stage}; Sender={Sender}; ContextType={ContextType}; Kind={Kind}; SourceId={SourceId}; ParentBlockId={ParentBlockId}",
+            stage,
+            sender?.GetType().Name ?? "none",
+            context?.GetType().Name ?? "none",
+            _dragCoordinator.Kind,
+            _dragCoordinator.SourceId,
+            _dragCoordinator.ParentBlockId);
+    }
+
+    private void LogDragOverTarget(string stage, object? sender)
+    {
+        var context = GetDropTargetBindingContext(sender);
+        if (ReferenceEquals(context, _lastLoggedDragOverTarget))
+            return;
+
+        _lastLoggedDragOverTarget = context;
+        LogDrag(stage, sender, "Target changed");
     }
 
     private async void OnBlockFieldsEndDrop(object? sender, DropEventArgs e)
@@ -185,10 +236,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         UltimateManager.Services.IClientService clientService,
         UltimateManager.Services.IAutomaticBackupService automaticBackupService,
         MeetingEditorPageFactory meetingEditorPageFactory,
-        TemplateClientSelectionPageFactory selectionPageFactory)
+        TemplateClientSelectionPageFactory selectionPageFactory,
+        ILogger<ClientEditPage> logger)
     {
         InitializeComponent();
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _clientService = clientService ?? throw new ArgumentNullException(nameof(clientService));
         _automaticBackupService = automaticBackupService ?? throw new ArgumentNullException(nameof(automaticBackupService));
         _meetingEditorPageFactory = meetingEditorPageFactory ?? throw new ArgumentNullException(nameof(meetingEditorPageFactory));
@@ -671,24 +724,45 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnPaletteBlockDragStarting(object? sender, DragStartingEventArgs e)
     {
-        if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
-        e.Data.Text = "UltimateManager|palette|block";
-        e.Data.Properties["palette-item-kind"] = "block";
+        LogDrag("PaletteBlock.Start", sender);
+        try
+        {
+            if (!_viewModel.IsStructureEditing) { e.Cancel = true; LogDrag("PaletteBlock.Cancelled", sender, "Structure editing disabled"); return; }
+            e.Data.Text = "UltimateManager|palette|block";
+            e.Data.Properties["palette-item-kind"] = "block";
+            LogDrag("PaletteBlock.Prepared", sender, e.Data.Text);
+        }
+        catch (Exception exception)
+        {
+            e.Cancel = true;
+            LogDragException("PaletteBlock.Start", exception, sender);
+        }
     }
 
     private void OnPaletteFieldDragStarting(object? sender, DragStartingEventArgs e)
     {
-        if (!_viewModel.IsStructureEditing ||
-            GetDropTargetBindingContext(sender) is not FieldPaletteItem item)
+        LogDrag("PaletteField.Start", sender);
+        try
+        {
+            if (!_viewModel.IsStructureEditing ||
+                GetDropTargetBindingContext(sender) is not FieldPaletteItem item)
+            {
+                e.Cancel = true;
+                LogDrag("PaletteField.Cancelled", sender, "Structure editing disabled or palette binding missing");
+                return;
+            }
+
+            e.Data.Text = $"UltimateManager|palette|field|{item.Type}|{Uri.EscapeDataString(item.Label)}";
+            e.Data.Properties["palette-item-kind"] = "field";
+            e.Data.Properties["palette-field-type"] = item.Type.ToString();
+            e.Data.Properties["palette-field-label"] = item.Label;
+            LogDrag("PaletteField.Prepared", sender, $"Type={item.Type}; Label={item.Label}");
+        }
+        catch (Exception exception)
         {
             e.Cancel = true;
-            return;
+            LogDragException("PaletteField.Start", exception, sender);
         }
-
-        e.Data.Text = $"UltimateManager|palette|field|{item.Type}|{Uri.EscapeDataString(item.Label)}";
-        e.Data.Properties["palette-item-kind"] = "field";
-        e.Data.Properties["palette-field-type"] = item.Type.ToString();
-        e.Data.Properties["palette-field-label"] = item.Label;
     }
 
     private void OnPageDragStarting(object? sender, DragStartingEventArgs e)
@@ -1253,35 +1327,48 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnBlockDragStarting(object? sender, DragStartingEventArgs e)
     {
-        if (!_viewModel.IsStructureEditing ||
-            sender is not BindableObject { BindingContext: DynamicRecordBlockItem block })
+        LogDrag("Block.Start", sender);
+        try
+        {
+            if (!_viewModel.IsStructureEditing ||
+                GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem block)
+            {
+                e.Cancel = true;
+                LogDrag("Block.Cancelled", sender, "Structure editing disabled or block binding missing");
+                return;
+            }
+
+            if (block.IsStandaloneGroup)
+            {
+                e.Cancel = true;
+                LogDrag("Block.Cancelled", sender, "Standalone fields use their own drag handler");
+                return;
+            }
+
+            _draggedSourceBlock = block;
+            block.IsDragSource = true;
+            BeginReorderDrag("block", block.BlockDefinitionId);
+            e.Data.Text = $"UltimateManager|block|{block.BlockDefinitionId}";
+            e.Data.Properties["client-block-id"] = block.BlockDefinitionId.ToString();
+            LogDrag("Block.Prepared", sender, e.Data.Text);
+        }
+        catch (Exception exception)
         {
             e.Cancel = true;
-            return;
+            LogDragException("Block.Start", exception, sender);
+            try { EndReorderDrag(); }
+            catch (Exception cleanupException) { LogDragException("Block.Start.Cleanup", cleanupException, sender); }
         }
-
-        if (block.IsStandaloneGroup)
-        {
-            // Standalone fields are page-level items; their own field row handles the drag.
-            e.Cancel = true;
-            return;
-        }
-
-        _draggedSourceBlock = block;
-        block.IsDragSource = true;
-        BeginReorderDrag("block", block.BlockDefinitionId);
-        // Drop targets are validated lazily by the coordinator in DragOver.
-        // Avoid toggling every page item and invalidating the MAUI visual tree.
-        e.Data.Text = $"UltimateManager|block|{block.BlockDefinitionId}";
-        e.Data.Properties["client-block-id"] = block.BlockDefinitionId.ToString();
     }
 
     private async void OnBlockDrop(object? sender, DropEventArgs e)
     {
+        LogDrag("Block.Drop.Enter", sender);
         ResetDropTargetVisual();
         ResetTailDropZoneVisual();
         var dragText = await GetDragTextSafelyAsync(e);
-        if (!_viewModel.IsStructureEditing) { EndReorderDrag(); return; }
+        LogDrag("Block.Drop.Payload", sender, dragText);
+        if (!_viewModel.IsStructureEditing) { LogDrag("Block.Drop.Rejected", sender, "Structure editing disabled"); EndReorderDrag(); return; }
         if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem target ||
             (!_dragCoordinator.IsActive && !target.IsDropTargetEnabled) ||
             (_dragCoordinator.IsActive && !_dragCoordinator.CanTargetBlock(
@@ -1364,180 +1451,124 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
         catch (Exception exception)
         {
+            LogDragException("Block.Drop", exception, sender);
             await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
         }
         finally
         {
+            LogDrag("Block.Drop.Finally", sender);
             EndReorderDrag();
         }
     }
 
     private void OnFieldDragStarting(object? sender, DragStartingEventArgs e)
     {
-        if (!_viewModel.IsStructureEditing) { e.Cancel = true; return; }
-        if (GetDropTargetBindingContext(sender) is not DynamicRecordFieldItem field)
+        LogDrag("Field.Start", sender);
+        try
         {
-            EndReorderDrag();
-            e.Cancel = true;
-            return;
-        }
-        var block = _viewModel.FindBlock(field);
-        if (block is null)
-        {
-            EndReorderDrag();
-            return;
-        }
+            if (!_viewModel.IsStructureEditing)
+            {
+                e.Cancel = true;
+                LogDrag("Field.Cancelled", sender, "Structure editing disabled");
+                return;
+            }
+            if (GetDropTargetBindingContext(sender) is not DynamicRecordFieldItem field)
+            {
+                EndReorderDrag();
+                e.Cancel = true;
+                LogDrag("Field.Cancelled", sender, "Field binding missing");
+                return;
+            }
+            var block = _viewModel.FindBlock(field);
+            if (block is null)
+            {
+                EndReorderDrag();
+                e.Cancel = true;
+                LogDrag("Field.Cancelled", sender, $"Parent block not found for field {field.Id}");
+                return;
+            }
 
-        var parentBlockId = block.IsStandaloneGroup ? Guid.Empty : block.BlockDefinitionId;
-        _draggedSourceField = field;
-        field.IsDragSource = true;
-        if (block.IsStandaloneGroup)
-        {
-            _draggedSourceBlock = block;
-            block.IsDragSource = true;
-        }
-        _draggedFieldParentBlockId = parentBlockId;
-        if (!block.IsStandaloneGroup)
-        {
-            _draggedFieldScopeBlock = block;
-            block.IsFieldDropScopeActive = true;
-        }
-        if (block.IsStandaloneGroup)
-        {
-            // Standalone fields participate in page-level ordering, exactly like blocks.
-            BeginReorderDrag("block", field.Id);
-            // Standalone page targets are validated lazily during DragOver.
-            e.Data.Text = $"UltimateManager|field|{field.Id}|{Guid.Empty}";
+            var parentBlockId = block.IsStandaloneGroup ? Guid.Empty : block.BlockDefinitionId;
+            _draggedSourceField = field;
+            field.IsDragSource = true;
+            if (block.IsStandaloneGroup)
+            {
+                _draggedSourceBlock = block;
+                block.IsDragSource = true;
+            }
+            _draggedFieldParentBlockId = parentBlockId;
+            if (!block.IsStandaloneGroup)
+            {
+                _draggedFieldScopeBlock = block;
+                block.IsFieldDropScopeActive = true;
+            }
+            if (block.IsStandaloneGroup)
+            {
+                BeginReorderDrag("block", field.Id);
+                e.Data.Text = $"UltimateManager|field|{field.Id}|{Guid.Empty}";
+                e.Data.Properties["client-field-id"] = field.Id.ToString();
+                e.Data.Properties["client-field-block-id"] = Guid.Empty.ToString();
+                LogDrag("StandaloneField.Prepared", sender, e.Data.Text);
+                return;
+            }
+
+            BeginReorderDrag("field", field.Id, parentBlockId);
+            ClearTrackedReorderTargets();
+            SetFieldDropScope(block, true);
+            SetBlockFieldEndDropTarget(block, true);
+            e.Data.Text = $"UltimateManager|field|{field.Id}|{parentBlockId}";
             e.Data.Properties["client-field-id"] = field.Id.ToString();
-            e.Data.Properties["client-field-block-id"] = Guid.Empty.ToString();
-            return;
+            e.Data.Properties["client-field-block-id"] = parentBlockId.ToString();
+            LogDrag("Field.Prepared", sender, e.Data.Text);
         }
-
-        BeginReorderDrag("field", field.Id, parentBlockId);
-        ClearTrackedReorderTargets();
-        // ClearTrackedReorderTargets resets stale scopes from a previous drag.
-        // Apply the current source scope only after that cleanup.
-        SetFieldDropScope(block, true);
-        SetBlockFieldEndDropTarget(block, true);
-        // Sibling eligibility is checked per target; do not mutate every sibling.
-        e.Data.Text = $"UltimateManager|field|{field.Id}|{parentBlockId}";
-        e.Data.Properties["client-field-id"] = field.Id.ToString();
-        e.Data.Properties["client-field-block-id"] = parentBlockId.ToString();
+        catch (Exception exception)
+        {
+            e.Cancel = true;
+            LogDragException("Field.Start", exception, sender);
+            try { EndReorderDrag(); }
+            catch (Exception cleanupException) { LogDragException("Field.Start.Cleanup", cleanupException, sender); }
+        }
     }
 
     private void OnStandaloneFieldDragStarting(object? sender, DragStartingEventArgs e)
     {
-        if (!_viewModel.IsStructureEditing ||
-            GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem { IsStandaloneGroup: true, Fields.Count: > 0 } item)
-        {
-            e.Cancel = true;
-            return;
-        }
-
-        var field = item.Fields[0];
-        _draggedSourceBlock = item;
-        _draggedSourceField = field;
-        item.IsDragSource = true;
-        field.IsDragSource = true;
-        BeginReorderDrag("block", field.Id);
-        // Standalone page targets are validated lazily during DragOver.
-        _draggedFieldParentBlockId = Guid.Empty;
-        e.Data.Text = $"UltimateManager|field|{field.Id}|{Guid.Empty}";
-        e.Data.Properties["client-field-id"] = field.Id.ToString();
-        e.Data.Properties["client-field-block-id"] = Guid.Empty.ToString();
-    }
-
-    private void OnReorderDropCompleted(object? sender, DropCompletedEventArgs e) =>
-        EndReorderDrag();
-
-    private async void OnFieldDrop(object? sender, DropEventArgs e)
-    {
-        ResetDropTargetVisual();
-        ResetTailDropZoneVisual();
-        var dragText = await GetDragTextSafelyAsync(e);
-        if (!_viewModel.IsStructureEditing) { EndReorderDrag(); return; }
-        if (GetDropTargetBindingContext(sender) is not DynamicRecordFieldItem target ||
-            (!_dragCoordinator.IsActive && !target.IsDropTargetEnabled) ||
-            (_dragCoordinator.IsActive && !_dragCoordinator.CanTargetField(
-                target.Id, target.Definition.BlockDefinitionId)))
-        {
-            EndReorderDrag();
-            return;
-        }
-
-        var targetBlock = _viewModel.FindBlock(target);
-        if (targetBlock is null) { EndReorderDrag(); return; }
-
-        if (!TryResolveInsertionEdge(sender, e, out var insertAfter))
-        {
-            EndReorderDrag();
-            return;
-        }
-
+        LogDrag("StandaloneField.Start", sender);
         try
         {
-            if (TryGetPaletteItem(e, out var paletteKind, out var paletteType, out _) && paletteKind == "field")
+            if (!_viewModel.IsStructureEditing ||
+                GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem { IsStandaloneGroup: true, Fields.Count: > 0 } item)
             {
-                e.Handled = true;
-                var paletteItem = _viewModel.FieldPaletteItems.First(item => item.Type == paletteType);
-                var label = await DisplayPromptAsync("Nouveau champ dans le bloc", "Nom du champ", "Ajouter", "Annuler", paletteItem.Label);
-                if (label is not null)
-                    await _viewModel.AddFieldAsync(targetBlock, paletteType, label.Trim());
+                e.Cancel = true;
+                LogDrag("StandaloneField.Cancelled", sender, "Structure editing disabled or standalone field missing");
                 return;
             }
 
-            if (!TryGetGuid(e, dragText, "client-field-id", out var sourceId) ||
-                !TryGetGuid(e, dragText, "client-field-block-id", out var sourceBlockId))
-                return;
-
-            e.Handled = true;
-
-            var source = _viewModel.EditableDynamicBlocks
-                .SelectMany(block => block.Fields)
-                .FirstOrDefault(field => field.Id == sourceId);
-            var sourceBlock = source is null ? null : _viewModel.FindBlock(source);
-            if (source is null || source == target || sourceBlock is null)
-                return;
-
-            if (sourceBlock.BlockDefinitionId != sourceBlockId)
-                return;
-
-            // Standalone fields are page-level items: they can be reordered only
-            // against other standalone fields. Nested fields remain inside their
-            // own block and can only be reordered with siblings in that block.
-            if (sourceBlock.IsStandaloneGroup || targetBlock.IsStandaloneGroup)
-            {
-                if (!sourceBlock.IsStandaloneGroup || !targetBlock.IsStandaloneGroup)
-                    return;
-                await _viewModel.MovePageItemOnSelectedPageAsync(
-                    "Field", source.Id, "Field", target.Id, placeAfter: insertAfter);
-                return;
-            }
-
-            if (sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId)
-                return;
-
-            var sourceIndex = sourceBlock.Fields.IndexOf(source);
-            var targetIndexInCurrent = sourceBlock.Fields.IndexOf(target);
-            if (sourceIndex < 0 || targetIndexInCurrent < 0)
-                return;
-
-            var desiredIndex = targetIndexInCurrent + (insertAfter ? 1 : 0);
-            if (sourceIndex < desiredIndex)
-                desiredIndex--;
-
-            desiredIndex = Math.Clamp(desiredIndex, 0, sourceBlock.Fields.Count - 1);
-            // One drag gesture is one SQLite transaction and one backup operation.
-            await _viewModel.MoveFieldToIndexAsync(sourceBlock, source, desiredIndex);
+            var field = item.Fields[0];
+            _draggedSourceBlock = item;
+            _draggedSourceField = field;
+            item.IsDragSource = true;
+            field.IsDragSource = true;
+            BeginReorderDrag("block", field.Id);
+            _draggedFieldParentBlockId = Guid.Empty;
+            e.Data.Text = $"UltimateManager|field|{field.Id}|{Guid.Empty}";
+            e.Data.Properties["client-field-id"] = field.Id.ToString();
+            e.Data.Properties["client-field-block-id"] = Guid.Empty.ToString();
+            LogDrag("StandaloneField.Prepared", sender, e.Data.Text);
         }
         catch (Exception exception)
         {
-            await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
+            e.Cancel = true;
+            LogDragException("StandaloneField.Start", exception, sender);
+            try { EndReorderDrag(); }
+            catch (Exception cleanupException) { LogDragException("StandaloneField.Start.Cleanup", cleanupException, sender); }
         }
-        finally
-        {
-            EndReorderDrag();
-        }
+    }
+
+    private void OnReorderDropCompleted(object? sender, DropCompletedEventArgs e)
+    {
+        LogDrag("DropCompleted", sender);
+        try { EndReorderDrag(); }
+        catch (Exception exception) { LogDragException("DropCompleted.Cleanup", exception, sender); }
     }
 
     private static async Task<string> GetDragTextSafelyAsync(DropEventArgs e)
