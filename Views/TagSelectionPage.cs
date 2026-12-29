@@ -45,6 +45,8 @@ public sealed class TagSelectionPage : ContentPage
         var list = new CollectionView
         {
             ItemsSource = _options,
+            HeightRequest = 300,
+            MinimumHeightRequest = 160,
             SelectionMode = SelectionMode.None,
             EmptyView = new Label
             {
