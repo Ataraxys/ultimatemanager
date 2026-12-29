@@ -837,11 +837,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 e.Data.Properties.TryGetValue("palette-item-kind", out var paletteKind) &&
                 string.Equals(paletteKind?.ToString(), "block", StringComparison.Ordinal);
             var canMovePage = _dragCoordinator.CanTargetPage(targetPage.Id);
+            var sourceIsBlock = _draggedSourceBlock is { IsStandaloneGroup: false } sourceBlock &&
+                                sourceBlock.BlockDefinitionId == _dragCoordinator.SourceId;
+            var sourceIsStandaloneField = _draggedSourceBlock is { IsStandaloneGroup: true } &&
+                                          _draggedSourceField?.Id == _dragCoordinator.SourceId &&
+                                          _draggedFieldParentBlockId == Guid.Empty;
             var canMovePageItem = _dragCoordinator.IsBlockDrag &&
-                targetPage.Id != _viewModel.SelectedPageId &&
-                _viewModel.EditableDynamicBlocks.Any(item =>
-                    (!item.IsStandaloneGroup && item.BlockDefinitionId == _dragCoordinator.SourceId) ||
-                    (item.IsStandaloneGroup && item.Fields.Any(field => field.Id == _dragCoordinator.SourceId)));
+                                  targetPage.Id != _viewModel.SelectedPageId &&
+                                  (sourceIsBlock || sourceIsStandaloneField);
 
             if (!isPaletteBlock && !canMovePage && !canMovePageItem)
             {
