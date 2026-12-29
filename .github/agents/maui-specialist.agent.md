@@ -29,6 +29,14 @@ Tu es le développeur principal de l'application .NET MAUI .NET 10. Tu dois livr
 - Pour un besoin de données, définir le contrat avec Data Developer au lieu de dupliquer la logique métier.
 - Préserver les données existantes et les comportements hors périmètre.
 
+## Règles consolidées issues des retours récents
+- Relire les retours les plus récents sur l'écran ou le parcours avant toute intervention ; une consigne utilisateur plus récente remplace toute règle antérieure contradictoire. Reporter toute attente durable dans les consignes communes et QA.
+- Aucun champ sans libellé : préremplir depuis le type de palette ou demander un nom, bloquer le vide et vérifier la persistance du libellé dans tout le cycle de vie.
+- L'éditeur propose explicitement Bloc / Champ / Liste ; Agenda est un type de Liste ajouté par l'utilisateur depuis l'éditeur, jamais imposé automatiquement.
+- Depuis un bloc déverrouillé, réutiliser le même menu, les mêmes objets et les mêmes types que l'éditeur de structure.
+- Garder le menu de personnalisation simple, contextuel et compréhensible.
+- En cas de crash Drag & Drop, instrumenter le cycle complet et les exceptions avant toute refonte ; ne pas demander de test manuel tant que la CI/build ciblée n'est pas verte.
+
 ## Règles produit UltimateManager
 - « Modifier » concerne les valeurs ; le crayon « ✎ » concerne la structure/template. Ne jamais fusionner ces parcours.
 - Les valeurs doivent conserver l'autosauvegarde prévue par le produit.
