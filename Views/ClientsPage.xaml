@@ -13,7 +13,7 @@
    </Border>
    <ImageButton Grid.Column="1" Source="tag.svg" WidthRequest="48" HeightRequest="48" Padding="12"
                 BackgroundColor="{DynamicResource Surface}" BorderColor="{DynamicResource Border}" BorderWidth="1"
-                CornerRadius="14" TintColor="{DynamicResource Accent}" Clicked="OnTagFilterClicked"
+                CornerRadius="14" Clicked="OnTagFilterClicked"
                 SemanticProperties.Description="Filtrer les contacts par tag" />
   </Grid>
   <Grid Grid.Row="2" ColumnDefinitions="*,Auto" VerticalOptions="Center"><Label Text="RÉPERTOIRE" Style="{StaticResource Eyebrow}" VerticalOptions="Center"/><Label Grid.Column="1" Text="{Binding FilteredCount, StringFormat='{0} contacts'}" Style="{StaticResource MutedText}" VerticalOptions="Center"/></Grid>
