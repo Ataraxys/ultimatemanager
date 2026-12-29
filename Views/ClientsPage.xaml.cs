@@ -16,6 +16,48 @@ public partial class ClientsPage : ContentPage
         _viewModel.AddRequested += OnAddRequested;
     }
 
+    private async void OnEditTagsClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: Client client })
+            return;
+
+        var picker = new TagSelectionPage(
+            $"Tags de {client.FullName}",
+            _viewModel.AvailableTags,
+            _viewModel.GetClientTags(client),
+            allowMultiple: true,
+            onSave: tags => _viewModel.UpdateClientTagsAsync(client, tags));
+        await Navigation.PushModalAsync(CreateTagNavigation(picker));
+    }
+
+    private async void OnTagFilterClicked(object? sender, EventArgs e)
+    {
+        var selected = string.IsNullOrWhiteSpace(_viewModel.SelectedTag) ||
+                       _viewModel.SelectedTag == "Tous les tags"
+            ? Array.Empty<string>()
+            : new[] { _viewModel.SelectedTag };
+
+        var picker = new TagSelectionPage(
+            "Filtrer par tag",
+            _viewModel.AvailableTags,
+            selected,
+            allowMultiple: false,
+            onSave: tags =>
+            {
+                _viewModel.SetTagFilter(tags.FirstOrDefault());
+                return Task.CompletedTask;
+            });
+        await Navigation.PushModalAsync(CreateTagNavigation(picker));
+    }
+
+    private static NavigationPage CreateTagNavigation(Page page)
+    {
+        var navigation = new NavigationPage(page);
+        navigation.SetDynamicResource(NavigationPage.BarBackgroundColorProperty, "Accent");
+        navigation.SetDynamicResource(NavigationPage.BarTextColorProperty, "OnAccent");
+        return navigation;
+    }
+
     private async void OnToolsClicked(object? sender, EventArgs e) =>
         await Shell.Current.GoToAsync("ToolsPage");
 
