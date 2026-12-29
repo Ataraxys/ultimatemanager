@@ -27,6 +27,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("DRAG_13_LIST_PAYLOAD_PARSER", TestDragListPayloadParser),
     ("DRAG_14_LIST_EMPTY_KEY_REJECTED", TestDragListEmptyKeyRejected),
     ("DRAG_15_EDGE_AUTO_SCROLL", TestDragEdgeAutoScroll),
+    ("DRAG_16_PALETTE_PAYLOAD_FALLBACK", TestDragPalettePayloadFallback),
     ("AGENDA_01_DAY_SELECTION_NOTIFIES_ACCESSIBILITY", TestAgendaDaySelectionNotifiesAccessibility),
     ("01_INIT_CONCURRENT", TestConcurrentInitializationAsync),
     ("02_CONCURRENT_WRITES", TestConcurrentWritesAsync),
@@ -480,6 +481,39 @@ static Task TestDragListPayloadParser()
     Assert(!UltimateManager.Views.DragPayloadParser.TryGetString(
             "UltimateManager|list| ", "client-list-key", out _),
         "Une clé de liste vide doit être rejetée.");
+    return Task.CompletedTask;
+}
+
+static Task TestDragPalettePayloadFallback()
+{
+    Assert(UltimateManager.Views.DragPayloadParser.TryGetPalette(
+            "UltimateManager|palette|block", out var blockKind, out var blockType, out var blockLabel) &&
+           blockKind == "block" && blockType.Length == 0 && blockLabel.Length == 0,
+        "Le payload texte doit permettre d'ajouter un bloc sans propriétés personnalisées.");
+
+    var encodedLabel = Uri.EscapeDataString("Téléphone | professionnel");
+    Assert(UltimateManager.Views.DragPayloadParser.TryGetPalette(
+            $"UltimateManager|palette|field|Phone|{encodedLabel}",
+            out var fieldKind, out var fieldType, out var fieldLabel) &&
+           fieldKind == "field" && fieldType == "Phone" &&
+           fieldLabel == "Téléphone | professionnel",
+        "Le payload texte doit préserver le type et le libellé Unicode contenant un séparateur.");
+
+    Assert(UltimateManager.Views.DragPayloadParser.TryGetPalette(
+            "UltimateManager|palette|field|Text|", out _, out var emptyLabelType, out var emptyLabel) &&
+           emptyLabelType == "Text" && emptyLabel.Length == 0,
+        "Un champ de palette doit pouvoir être inséré avec un libellé vide.");
+
+    Assert(!UltimateManager.Views.DragPayloadParser.TryGetPalette(
+            "UltimateManager|block|not-a-palette", out _, out _, out _),
+        "Un payload de bloc existant ne doit pas être interprété comme un élément de palette.");
+    Assert(!UltimateManager.Views.DragPayloadParser.TryGetPalette(
+            "UltimateManager|palette|field|", out _, out _, out _),
+        "Un payload de champ incomplet doit être rejeté.");
+    Assert(!UltimateManager.Views.DragPayloadParser.TryGetPalette(
+            "OtherApp|palette|block", out _, out _, out _),
+        "Un payload provenant d'une autre application doit être rejeté.");
+
     return Task.CompletedTask;
 }
 
