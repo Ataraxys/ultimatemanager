@@ -10,6 +10,11 @@
              Title="Client">
     <Grid>
     <ScrollView x:Name="ClientEditScrollView">
+        <ScrollView.GestureRecognizers>
+            <DropGestureRecognizer AllowDrop="True"
+                                   DragOver="OnReorderSurfaceDragOver"
+                                   DragLeave="OnReorderSurfaceDragLeave" />
+        </ScrollView.GestureRecognizers>
         <VerticalStackLayout Padding="20,16,20,28" Spacing="16">
             <VerticalStackLayout.GestureRecognizers>
                 
@@ -82,7 +87,12 @@
                         TextColor="{DynamicResource Primary}" />
             </HorizontalStackLayout>
             <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
-                <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never" HorizontalOptions="Fill">
+                <ScrollView x:Name="PageTabsScrollView" Orientation="Horizontal" HorizontalScrollBarVisibility="Never" HorizontalOptions="Fill">
+                    <ScrollView.GestureRecognizers>
+                        <DropGestureRecognizer AllowDrop="True"
+                                               DragOver="OnPageTabsSurfaceDragOver"
+                                               DragLeave="OnPageTabsSurfaceDragLeave" />
+                    </ScrollView.GestureRecognizers>
                     <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Pages}" Spacing="8">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="application:DynamicFormTemplatePage">
