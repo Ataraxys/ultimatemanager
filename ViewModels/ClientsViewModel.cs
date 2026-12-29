@@ -38,6 +38,7 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
     private string? errorMessage;
 
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
+    public bool HasSelectedTag => SelectedTag != AllTagsOption;
     public bool HasActiveFilters => !string.IsNullOrWhiteSpace(SearchText) ||
         SelectedTag != AllTagsOption || SelectedSortOption != "Nom (A à Z)";
     public string EmptyTitle => !string.IsNullOrWhiteSpace(SearchText)
@@ -77,6 +78,7 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
         OnPropertyChanged(nameof(EmptyTitle));
         OnPropertyChanged(nameof(EmptyDescription));
         OnPropertyChanged(nameof(HasActiveFilters));
+        OnPropertyChanged(nameof(HasSelectedTag));
         RefreshTagSelection();
         ApplyDirectoryView();
     }
