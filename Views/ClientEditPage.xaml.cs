@@ -1569,7 +1569,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             e.Data.Properties.TryGetValue("palette-field-type", out var rawType) &&
             Enum.TryParse(rawType?.ToString(), out type) &&
             e.Data.Properties.TryGetValue("palette-field-label", out var rawLabel) &&
-            (label = rawLabel?.ToString() ?? string.Empty).Length > 0;
+            (label = rawLabel?.ToString() ?? string.Empty) is not null;
     }
 
     private static bool TryGetGuid(DropEventArgs e, string? dragText, string key, out Guid value)
@@ -1646,7 +1646,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 activeField.IsReorderTarget = true;
             }
         }
-        SetDropTargetVisual(sender, true, ResolveDropInsertAfter(sender, e));
+        // Keep DragOver lightweight: only update the currently active insertion
+        // indicator. Avoid per-event layout/paint mutations on Android's UI thread.
         if (GetDropTargetElement(sender) is Grid zone &&
             !ReferenceEquals(_activeInsertionZone, zone))
         {
