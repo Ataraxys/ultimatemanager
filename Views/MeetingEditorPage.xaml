@@ -2,10 +2,12 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:viewModels="clr-namespace:UltimateManager.ViewModels"
+             xmlns:views="clr-namespace:UltimateManager.Views"
              x:Class="UltimateManager.Views.MeetingEditorPage"
              x:DataType="viewModels:MeetingEditorViewModel"
              Title="Rendez-vous">
-    <ScrollView>
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView Grid.Row="0">
         <VerticalStackLayout Padding="20" Spacing="14">
             <Label Text="RENDEZ-VOUS" Style="{StaticResource SectionTitle}" />
             <Entry Text="{Binding Title}" Placeholder="Objet du rendez-vous" FontSize="20" />
@@ -79,13 +81,12 @@
             <Picker Title="Statut" ItemsSource="{Binding StatusOptions}" SelectedItem="{Binding StatusLabel}" />
             <Label Text="{Binding ErrorMessage}" TextColor="#C62828" IsVisible="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyConverter}}" />
             <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                <Button Text="Annuler" Clicked="OnCancelClicked" BackgroundColor="{DynamicResource Gray200}"
-                        TextColor="{DynamicResource Gray900}" />
-                <Button Grid.Column="1" Text="Enregistrer" Clicked="OnSaveClicked" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}" />
-            </Grid>
             <Button Text="Supprimer le rendez-vous" Clicked="OnDeleteClicked" TextColor="#C62828"
                     BackgroundColor="Transparent" IsVisible="{Binding IsExistingMeeting}" />
         </VerticalStackLayout>
-    </ScrollView>
+        </ScrollView>
+        <views:EditActionBar Grid.Row="1" ShowStatus="False"
+                             IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}"
+                             CancelClicked="OnCancelClicked" SaveClicked="OnSaveClicked" />
+    </Grid>
 </ContentPage>
