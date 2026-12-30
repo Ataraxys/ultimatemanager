@@ -285,6 +285,12 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
         if (values.Count > 0)
         {
             await _recordRepository.SaveFieldValuesAsync(item.RecordId, values, cancellationToken);
+            var savedComment = editableCells.FirstOrDefault(cell =>
+                cell.FieldDefinitionId == item.CommentsFieldId ||
+                string.Equals(cell.Label, "Commentaires", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(cell.Label, "Commentaire", StringComparison.OrdinalIgnoreCase));
+            if (savedComment is not null)
+                item.Comments = savedComment.Value;
             await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
         }
     }
