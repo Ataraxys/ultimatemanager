@@ -1,16 +1,34 @@
 namespace UltimateManager.Services;
 
-public sealed record AgendaHistoryPreviewField(
-    string Label,
-    string Value);
-
 public sealed record AgendaHistoryPreviewItem(
     Guid RecordId,
     string DateText,
     string TimeText,
     string Subject,
     string Status,
-    IReadOnlyList<AgendaHistoryPreviewField> Fields);
+    string Client,
+    string Location,
+    string Summary,
+    bool IsDateVisible,
+    bool IsTimeVisible,
+    bool IsSubjectVisible,
+    bool IsStatusVisible,
+    bool IsClientVisible,
+    bool IsLocationVisible,
+    bool IsSummaryVisible)
+{
+    public string DateDayText =>
+        DateTime.TryParse(DateText, System.Globalization.CultureInfo.CurrentCulture,
+            System.Globalization.DateTimeStyles.None, out var date)
+            ? date.ToString("dd", System.Globalization.CultureInfo.CurrentCulture)
+            : DateText;
+    public string DateMonthText =>
+        DateTime.TryParse(DateText, System.Globalization.CultureInfo.CurrentCulture,
+            System.Globalization.DateTimeStyles.None, out var date)
+            ? date.ToString("MMM", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")).ToUpperInvariant()
+            : string.Empty;
+    public bool IsDateTileVisible => IsDateVisible || IsTimeVisible;
+}
 
 public sealed record AgendaHistoryPreviewResult(
     IReadOnlyList<AgendaHistoryPreviewItem> Items,
