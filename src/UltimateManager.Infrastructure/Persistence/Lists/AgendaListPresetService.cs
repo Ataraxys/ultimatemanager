@@ -93,13 +93,17 @@ public sealed class AgendaListPresetService : IListPresetService
                     var index = columns.FindIndex(column => column.FieldDefinitionId == field.Id);
                     var shouldBeVisible = label is "Client" or "Date rendez-vous" or "Heure début" or
                         "Objet" or "Statut" or "Lieu" or "Summary";
-                    if (index >= 0)
+                    if (index >= 0 && shouldBeVisible)
                     {
-                        columns[index] = columns[index] with { Label = label, Required = shouldBeVisible };
+                        columns[index] = columns[index] with { Label = label };
                     }
-                    else if (shouldBeVisible)
+                    else if (index < 0 && shouldBeVisible)
                     {
                         columns.Add(new ListDisplayColumn(field.Id, label, columns.Count, false));
+                    }
+                    else if (index >= 0 && !shouldBeVisible)
+                    {
+                        columns.RemoveAt(index);
                     }
                 }
 
@@ -186,8 +190,8 @@ public sealed class AgendaListPresetService : IListPresetService
                 new ListDisplayColumn(startTimeField.Id, "Heure", 2, true),
                 new ListDisplayColumn(subjectField.Id, "Objet", 3, true),
                 new ListDisplayColumn(statusField.Id, "Statut", 4, true),
-                new ListDisplayColumn(locationField.Id, "Lieu", 5, true),
-                new ListDisplayColumn(summaryField.Id, "Summary", 6, true)
+                new ListDisplayColumn(locationField.Id, "Lieu", 5, false),
+                new ListDisplayColumn(summaryField.Id, "Summary", 6, false)
             ],
             "agenda.startAt",
             true);
