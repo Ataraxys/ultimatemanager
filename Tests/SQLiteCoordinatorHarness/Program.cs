@@ -4666,25 +4666,28 @@ static Task TestClientStarterTemplateAddressAndDeleteAsync() => WithDynamicServi
            record.Record.TemplateId == starterTemplate.Template.Id,
         "La structure de départ doit être privée au contact et référencée par son record.");
 
-    var informationBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Informations");
     var contactBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Coordonnées");
     var addressBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Adresse");
     var commentsBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Commentaires");
-    Assert(informationBlock.Fields.Select(field => field.Label).SequenceEqual(["Nom", "Prénom", "Société"]) &&
-           contactBlock.Fields.Select(field => field.Label).SequenceEqual(["Téléphone", "E-mail"]) &&
+    var documentsBlock = starterTemplate.Blocks.Single(block => block.Block.Name == "Documents");
+    Assert(contactBlock.Fields.Select(field => field.Label).SequenceEqual(["Téléphone", "E-mail"]) &&
            addressBlock.Fields.Single(field => field.FieldType == FieldType.Address).Label == "Adresse" &&
-           commentsBlock.Fields.Select(field => field.Label).SequenceEqual(["Commentaire", "Notes complémentaires"]) &&
+           commentsBlock.Fields.Select(field => field.Label).SequenceEqual(["Commentaire"]) &&
            commentsBlock.Fields[0].FieldType == FieldType.Comment &&
-           commentsBlock.Fields[1].FieldType == FieldType.LongText &&
+           documentsBlock.Fields.Select(field => field.Label).SequenceEqual(["Document"]) &&
+           documentsBlock.Fields[0].FieldType == FieldType.Document &&
            starterTemplate.StandaloneFields.Count == 0,
-        "Le template de départ doit proposer un véritable bloc Commentaires avec un champ Commentaire et un champ Texte long, pas un champ autonome.");
+        "Le template de départ doit séparer Coordonnées, Adresse, Commentaires et Documents, sans champ autonome.");
 
     var contactPage = starterTemplate.Pages.Single(page => page.DisplayOrder == 0);
     var historyPage = starterTemplate.Pages.Single(page => page.DisplayOrder == 1);
     Assert(contactPage.Title == "Contact" &&
            contactPage.Items.Count == 5 &&
-           contactPage.Items.Take(4).All(item => item.Type == "Block") &&
-           contactPage.Items[4].Type == "List" && contactPage.Items[4].ObjectKey == "agenda-widget" &&
+           contactPage.Items[0].Type == "Block" && contactPage.Items[0].BlockId == contactBlock.Block.Id &&
+           contactPage.Items[1].Type == "Block" && contactPage.Items[1].BlockId == addressBlock.Block.Id &&
+           contactPage.Items[2].Type == "List" && contactPage.Items[2].ObjectKey == "agenda-widget" &&
+           contactPage.Items[3].Type == "Block" && contactPage.Items[3].BlockId == commentsBlock.Block.Id &&
+           contactPage.Items[4].Type == "Block" && contactPage.Items[4].BlockId == documentsBlock.Block.Id &&
            historyPage.Title == "Historique agenda" &&
            historyPage.Items.Count == 1 &&
            historyPage.Items[0].Type == "List" && historyPage.Items[0].ObjectKey == "agenda" &&
@@ -5787,14 +5790,16 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAnd
            orderedPages.Length == 2 &&
            orderedPages[0].Title == "Contact" &&
            orderedPages[1].Title == "Historique agenda" &&
-           pageOneItems.Length == 4 &&
+           pageOneItems.Length == 5 &&
            visibleFields.Any(field => field.FieldType == FieldType.Phone) &&
            visibleFields.Any(field => field.FieldType == FieldType.Email) &&
            visibleFields.Any(field => field.FieldType == FieldType.Address) &&
            visibleFields.Any(field => field.FieldType == FieldType.Comment) &&
+           visibleFields.Any(field => field.FieldType == FieldType.Document) &&
            pageOneItems[2].Type == "List" &&
            pageOneItems[2].ObjectKey == "agenda-widget" &&
            pageOneItems[3].BlockId == system.Blocks.Single(block => block.Block.Name == "Commentaires").Block.Id &&
+           pageOneItems[4].BlockId == system.Blocks.Single(block => block.Block.Name == "Documents").Block.Id &&
            pageTwoItems.Length == 1 &&
            pageTwoItems[0].Type == "List" &&
            pageTwoItems[0].ObjectKey == "agenda" &&
