@@ -142,6 +142,12 @@ public sealed partial class DynamicRecordFieldItem : ObservableObject
         get => isStructureProtected;
         set => SetProperty(ref isStructureProtected, value);
     }
+    private bool canEditStructure;
+    public bool CanEditStructure
+    {
+        get => canEditStructure;
+        set => SetProperty(ref canEditStructure, value);
+    }
     private bool isBlockEditing;
     private bool isReorderTarget;
     private bool isDropTargetEnabled;
