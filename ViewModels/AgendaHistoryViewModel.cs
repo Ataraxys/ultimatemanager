@@ -44,7 +44,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
 
     public Guid RecordTemplateId => _recordTemplateId;
 
-    public async Task<(EntityRecordModel Record, TemplateDefinition Template)> GetRecordEditorContextAsync(
+    public async Task<(EntityRecordModel Record, TemplateDefinition Template, Guid RequiredBlockId)> GetRecordEditorContextAsync(
         Guid recordId,
         CancellationToken cancellationToken = default)
     {
@@ -107,7 +107,12 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                     OptionsJson = field.OptionsJson
                 }).ToList()
         };
-        return (record, template);
+        var requiredBlockId = catalogTemplate.Blocks
+            .OrderBy(block => block.DisplayOrder)
+            .FirstOrDefault()?.Id ?? Guid.Empty;
+        if (requiredBlockId == Guid.Empty)
+            throw new InvalidOperationException("La section obligatoire du rendez-vous est introuvable.");
+        return (record, template, requiredBlockId);
     }
 
     [ObservableProperty]
