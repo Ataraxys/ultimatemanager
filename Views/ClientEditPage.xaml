@@ -80,19 +80,7 @@
             </VerticalStackLayout>
 
             <Label Text="Pages de la fiche" Style="{StaticResource SectionTitle}" />
-            <HorizontalStackLayout Spacing="6" HorizontalOptions="End"
-                                    IsVisible="{Binding IsStructureEditing}">
-                <Button Text=" " ImageSource="undo.svg" Clicked="OnUndoStructureClicked"
-                        IsEnabled="{Binding CanUndoStructure}"
-                        ToolTipProperties.Text="Annuler la dernière modification"
-                        Padding="9,4" FontSize="20" BackgroundColor="Transparent"
-                        TextColor="{DynamicResource Primary}" />
-                <Button Text=" " ImageSource="redo.svg" Clicked="OnRedoStructureClicked"
-                        IsEnabled="{Binding CanRedoStructure}"
-                        ToolTipProperties.Text="Rétablir la modification"
-                        Padding="9,4" FontSize="20" BackgroundColor="Transparent"
-                        TextColor="{DynamicResource Primary}" />
-            </HorizontalStackLayout>
+
             <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
                 <ScrollView x:Name="PageTabsScrollView" Orientation="Horizontal" HorizontalScrollBarVisibility="Never" HorizontalOptions="Fill">
                     <ScrollView.GestureRecognizers>
