@@ -3,9 +3,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="UltimateManager.Views.EditActionBar"
              x:Name="Root">
-    <Border Padding="12,10" BackgroundColor="{DynamicResource Secondary}"
+    <Border Padding="12,9" BackgroundColor="{DynamicResource Surface}"
             Stroke="{DynamicResource Border}" StrokeThickness="1"
-            StrokeShape="RoundRectangle 18">
+            StrokeShape="RoundRectangle 20">
         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
             <VerticalStackLayout Spacing="2" VerticalOptions="Center"
                                  IsVisible="{Binding Source={x:Reference Root}, Path=ShowStatus}">
@@ -15,15 +15,14 @@
                        FontSize="10" TextColor="{DynamicResource TextSecondary}"
                        IsVisible="{Binding Source={x:Reference Root}, Path=ShowPendingHint}" />
             </VerticalStackLayout>
-            <Button Grid.Column="1" Text="Annuler" Clicked="OnCancelClicked"
-                    Padding="14,10" FontSize="13"
-                    BackgroundColor="Transparent" TextColor="{DynamicResource Primary}"
-                    IsEnabled="{Binding Source={x:Reference Root}, Path=IsEnabled}" />
-            <Button Grid.Column="2" Text="Enregistrer" Clicked="OnSaveClicked"
-                    Padding="16,10" FontSize="13"
-                    BackgroundColor="{DynamicResource Primary}" TextColor="{DynamicResource OnAccent}"
-                    IsVisible="{Binding Source={x:Reference Root}, Path=IsSaveVisible}"
-                    IsEnabled="{Binding Source={x:Reference Root}, Path=IsEnabled}" />
+            <ImageButton Grid.Column="1" Source="close.svg" Clicked="OnCancelClicked"
+                         BackgroundColor="Transparent" WidthRequest="46" HeightRequest="46" Padding="12"
+                         SemanticProperties.Description="Annuler les modifications" />
+            <ImageButton Grid.Column="2" Source="save.svg" Clicked="OnSaveClicked"
+                         BackgroundColor="{DynamicResource Accent}" CornerRadius="14"
+                         WidthRequest="46" HeightRequest="46" Padding="12"
+                         IsVisible="{Binding Source={x:Reference Root}, Path=IsSaveVisible}"
+                         SemanticProperties.Description="Enregistrer les modifications" />
         </Grid>
     </Border>
 </ContentView>
