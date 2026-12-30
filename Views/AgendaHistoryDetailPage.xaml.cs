@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using UltimateManager.ViewModels;
 
 namespace UltimateManager.Views;
