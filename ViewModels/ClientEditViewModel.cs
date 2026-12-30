@@ -26,6 +26,7 @@ public partial class ClientEditViewModel(
     private Guid _clientId;
     private DateTime _createdAt;
     private bool _isExistingClient;
+    private bool _isExternalRecord;
     private Guid _workingTemplateId;
     private Guid _sourceTemplateId;
     private bool _templateSelectionLoaded;
@@ -75,18 +76,22 @@ public partial class ClientEditViewModel(
     // Expose le regroupement d'opérations structurelles au code-behind de la page.
     public IDisposable BeginStructureChange() => _dynamicRecordViewModel.BeginStructureChange();
 
-    public bool IsEditing => _isExistingClient;
+    public bool IsEditing => _isExistingClient || _isExternalRecord;
 
-    public bool IsNewClient => !_isExistingClient;
+    public bool IsNewClient => !_isExistingClient && !_isExternalRecord;
 
-    public bool IsStructureEditing => !_isExistingClient || _structureEditing;
+    public bool IsExternalRecord => _isExternalRecord;
+
+    public bool IsContactContext => !_isExternalRecord;
+
+    public bool IsStructureEditing => IsNewClient || _structureEditing;
 
     // New contacts must be buildable and fillable in one pass. Existing contacts keep
     // structure editing separate from value editing.
     public bool CanEditFieldValues =>
         !_isExistingClient || !_structureEditing || EditableDynamicBlocks.Any(block => block.IsUnlocked);
 
-    public bool IsExistingStructureEditing => _isExistingClient && _structureEditing;
+    public bool IsExistingStructureEditing => (_isExistingClient || _isExternalRecord) && _structureEditing;
 
     public bool IsIdentityEditable => !_isExistingClient || !_structureEditing;
 
@@ -121,7 +126,7 @@ public partial class ClientEditViewModel(
 
     public async Task CancelStructureEditingAsync(CancellationToken cancellationToken = default)
     {
-        if (!_isExistingClient || !_structureEditing)
+        if ((!_isExistingClient && !_isExternalRecord) || !_structureEditing)
             return;
 
         await _dynamicRecordViewModel.CancelStructureDraftAsync(cancellationToken);
@@ -287,6 +292,7 @@ public partial class ClientEditViewModel(
     public void Load(Client? client, bool structureEditing = false)
     {
         _isLoadingClient = true;
+        _isExternalRecord = false;
         _isExistingClient = client is not null;
         _structureEditing = structureEditing;
         _clientId = client?.Id ?? Guid.NewGuid();
@@ -385,6 +391,62 @@ public partial class ClientEditViewModel(
             OnPropertyChanged(nameof(AutoSaveStatus));
             OnPropertyChanged(nameof(HasAutoSaveError));
         }
+    }
+
+    /// <summary>
+    /// Loads a non-contact dynamic record in the exact same structure editor used by contact sheets.
+    /// Appointment records use this path so drag/drop, insertion zones, locks and undo/redo stay shared.
+    /// </summary>
+    public async Task LoadExternalRecordAsync(
+        EntityRecordModel record,
+        TemplateDefinition template,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        ArgumentNullException.ThrowIfNull(template);
+        if (record.Record.TemplateId != template.Template.Id)
+            throw new InvalidOperationException("Le modèle fourni ne correspond pas à la fiche.");
+
+        _isLoadingClient = true;
+        _isExistingClient = false;
+        _isExternalRecord = true;
+        _structureEditing = true;
+        _clientId = Guid.Empty;
+        _workingTemplateId = template.Template.Id;
+        _sourceTemplateId = template.Template.Id;
+        _templateSelectionLoaded = true;
+        Identity = string.Empty;
+        TagsText = string.Empty;
+        PhoneNumber = string.Empty;
+        Email = string.Empty;
+        Address = string.Empty;
+        PostalCode = string.Empty;
+        City = string.Empty;
+        Country = string.Empty;
+        Latitude = string.Empty;
+        Longitude = string.Empty;
+        Comment = string.Empty;
+
+        EnsureStructureHistorySubscription();
+        _dynamicRecordViewModel.DiagnosticSink = DiagnosticSink;
+        await _dynamicRecordViewModel.LoadStructureDraftAsync(record, template, cancellationToken);
+        SelectedTemplate = template.Template;
+        ObserveDynamicFields();
+        _isLoadingClient = false;
+
+        OnPropertyChanged(nameof(IsEditing));
+        OnPropertyChanged(nameof(IsNewClient));
+        OnPropertyChanged(nameof(IsExternalRecord));
+        OnPropertyChanged(nameof(IsContactContext));
+        OnPropertyChanged(nameof(IsStructureEditing));
+        OnPropertyChanged(nameof(IsExistingStructureEditing));
+        OnPropertyChanged(nameof(CanEditFieldValues));
+        OnPropertyChanged(nameof(IsIdentityEditable));
+        OnPropertyChanged(nameof(SelectedTemplateId));
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(SelectedPageId));
+        OnPropertyChanged(nameof(EditableDynamicBlocks));
+        OnPropertyChanged(nameof(IsTemplateSelectionLoaded));
     }
 
     public async Task LoadTemplateSelectionAsync(Guid clientId, CancellationToken cancellationToken = default)
@@ -1195,6 +1257,9 @@ public partial class ClientEditViewModel(
         ValidateAllProperties();
         OnPropertyChanged(nameof(IdentityError));
         ValidationError = _dynamicRecordViewModel.ValidateFieldValues();
+        if (_isExternalRecord)
+            return string.IsNullOrWhiteSpace(ValidationError);
+
         return !HasErrors &&
                string.IsNullOrWhiteSpace(ValidationError) &&
                ClientLocationInputOperations.TryParseLatitude(Latitude, out _) &&
@@ -1233,6 +1298,9 @@ public partial class ClientEditViewModel(
     [RelayCommand]
     public async Task<bool> SaveAsync()
     {
+        if (_isExternalRecord)
+            return await SaveDynamicAsync();
+
         if (!ValidateForSave() || IsBusy ||
             !ClientLocationInputOperations.TryParseLatitude(Latitude, out var latitudeValue) ||
             !ClientLocationInputOperations.TryParseLongitude(Longitude, out var longitudeValue))
