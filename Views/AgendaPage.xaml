@@ -55,10 +55,22 @@
                             <VerticalStackLayout Spacing="3" VerticalOptions="Center">
                                 <Label Text="{Binding DayLabel}" FontSize="10"
                                        HorizontalTextAlignment="Center"
-                                       TextColor="{DynamicResource TextSecondary}" />
+                                       TextColor="{DynamicResource TextSecondary}">
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsSelected}" Value="True">
+                                            <Setter Property="TextColor" Value="White" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
                                 <Label Text="{Binding DayNumber}" FontSize="16"
                                        FontAttributes="Bold" HorizontalTextAlignment="Center"
-                                       TextColor="{DynamicResource TextPrimary}" />
+                                       TextColor="{DynamicResource TextPrimary}">
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsSelected}" Value="True">
+                                            <Setter Property="TextColor" Value="White" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
                                 <BoxView HeightRequest="4" WidthRequest="4"
                                          CornerRadius="2" HorizontalOptions="Center"
                                          Color="{DynamicResource Accent}"
