@@ -38,10 +38,8 @@
   <Grid Grid.Row="3">
    <CollectionView ItemsSource="{Binding Clients}" SelectionMode="None" Margin="0,2,0,76" IsVisible="{Binding HasError, Converter={StaticResource InverseBooleanConverter}}">
     <CollectionView.EmptyView><VerticalStackLayout Spacing="10" HorizontalOptions="Center" VerticalOptions="Center">
-     <Button Text="＋" Command="{Binding AddCommand}" FontSize="32" FontFamily="OpenSansSemibold"
-             WidthRequest="68" HeightRequest="68" CornerRadius="22" Padding="0"
-             BackgroundColor="{DynamicResource Secondary}" TextColor="{DynamicResource Primary}"
-             SemanticProperties.Description="Créer ou importer un contact" />
+     <views:FloatingStructureAddButton Command="{Binding AddCommand}"
+                                             Description="Créer ou importer un contact" />
      <Label Text="{Binding EmptyTitle}" FontFamily="OpenSansSemibold" FontSize="17" HorizontalTextAlignment="Center"/>
      <Label Text="{Binding EmptyDescription}" Style="{StaticResource MutedText}" HorizontalTextAlignment="Center"/>
      <Button Text="Créer ou importer" Command="{Binding AddCommand}" FontSize="13"
@@ -86,7 +84,10 @@
     </VerticalStackLayout>
    </Border>
    <ActivityIndicator IsRunning="{Binding IsLoading}" IsVisible="{Binding IsLoading}" Color="{DynamicResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/>
-   <Button Text="+" Command="{Binding AddCommand}" FontFamily="OpenSansSemibold" FontSize="28" CornerRadius="22" WidthRequest="58" HeightRequest="58" Padding="0" HorizontalOptions="End" VerticalOptions="End" Margin="0,0,2,4" SemanticProperties.Description="Ajouter un contact"/>
+   <views:FloatingStructureAddButton Command="{Binding AddCommand}"
+                                      HorizontalOptions="End" VerticalOptions="End"
+                                      Margin="0,0,2,4"
+                                      Description="Ajouter un contact" />
   </Grid>
  </Grid>
 </ContentPage>
