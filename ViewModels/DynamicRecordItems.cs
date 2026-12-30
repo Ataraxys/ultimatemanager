@@ -136,6 +136,12 @@ public sealed partial class DynamicRecordFieldItem : ObservableObject
     private Guid meetingsContactId;
     private string label;
     private bool isEditing;
+    private bool isStructureProtected;
+    public bool IsStructureProtected
+    {
+        get => isStructureProtected;
+        set => SetProperty(ref isStructureProtected, value);
+    }
     private bool isBlockEditing;
     private bool isReorderTarget;
     private bool isDropTargetEnabled;
