@@ -438,7 +438,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         try
         {
             await Shell.Current.GoToAsync(
-                $"{nameof(AgendaHistoryPage)}?contactId={_clientId}&recordId={item.RecordId}");
+                $"{nameof(AgendaHistoryDetailPage)}?contactId={_clientId}&recordId={item.RecordId}");
         }
         catch
         {
