@@ -723,6 +723,8 @@ public sealed class TemplateBlockEditorItem : ObservableObject
     public ObservableCollection<TemplateFieldEditorItem> Fields { get; }
     public Guid Id => Model.Id;
     public bool IsLegacyAgendaHistoryOnly => Fields.Count > 0 && Fields.All(templateField => templateField.IsLegacyAgendaHistory);
+    public bool IsRequiredSection =>
+        string.Equals(Model.Name, "Informations obligatoires", StringComparison.OrdinalIgnoreCase);
 
     public string Name
     {
