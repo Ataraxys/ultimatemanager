@@ -5,6 +5,37 @@ namespace UltimateManager.Views;
 
 public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 {
+    private bool _isEditing = true;
+    private string _statusText = "Modifications en cours…";
+
+    public bool IsEditing
+    {
+        get => _isEditing;
+        private set
+        {
+            if (_isEditing == value) return;
+            _isEditing = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string StatusText
+    {
+        get => _statusText;
+        private set
+        {
+            if (_statusText == value) return;
+            _statusText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private void OnEditModeClicked(object? sender, EventArgs e)
+    {
+        IsEditing = true;
+        StatusText = "Modifications en cours…";
+    }
+
     private readonly AgendaHistoryViewModel _viewModel;
     private AgendaHistoryRecordItem? _item;
     private Guid _contactId;
@@ -102,7 +133,8 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         {
             if (_item is null) return;
             await _viewModel.SaveDetailsAsync(_item);
-            await DisplayAlertAsync("Enregistré", "Les modifications du rendez-vous ont été enregistrées.", "OK");
+            StatusText = "Enregistré";
+            IsEditing = false;
         }
         catch (Exception exception)
         {
