@@ -135,16 +135,50 @@
                                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding Source={x:Reference DetailsPage}, Path=BindingContext.AgendaHistoryPreviewRecords}" Spacing="0">
                                             <BindableLayout.ItemTemplate>
                                                 <DataTemplate x:DataType="services:AgendaHistoryPreviewItem">
-                                                    <Grid ColumnDefinitions="72,*" ColumnSpacing="10" Padding="0,5">
-                                                        <VerticalStackLayout Spacing="0">
-                                                            <Label Text="{Binding DateText}" FontSize="10" TextColor="{DynamicResource Gray600}" />
-                                                            <Label Text="{Binding TimeText}" FontSize="10" TextColor="{DynamicResource Gray500}" />
+                                                    <Border Padding="10" Margin="0,3"
+                                                            Stroke="{DynamicResource Gray200}"
+                                                            StrokeShape="RoundRectangle 10"
+                                                            BackgroundColor="{DynamicResource Surface}">
+                                                        <Border.GestureRecognizers>
+                                                            <TapGestureRecognizer Tapped="OnAgendaHistoryPreviewRecordTapped" />
+                                                        </Border.GestureRecognizers>
+                                                        <VerticalStackLayout Spacing="6">
+                                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                                <Label Text="{Binding Subject}" FontSize="13"
+                                                                       FontAttributes="Bold"
+                                                                       TextColor="{DynamicResource Gray900}"
+                                                                       LineBreakMode="TailTruncation" />
+                                                                <VerticalStackLayout Grid.Column="1" Spacing="0" HorizontalOptions="End">
+                                                                    <Label Text="{Binding DateText}" FontSize="10"
+                                                                           TextColor="{DynamicResource Gray600}"
+                                                                           HorizontalTextAlignment="End" />
+                                                                    <Label Text="{Binding TimeText}" FontSize="10"
+                                                                           TextColor="{DynamicResource Primary}"
+                                                                           HorizontalTextAlignment="End" />
+                                                                </VerticalStackLayout>
+                                                            </Grid>
+                                                            <Label Text="{Binding Status}" FontSize="10"
+                                                                   TextColor="{DynamicResource Gray500}"
+                                                                   IsVisible="{Binding Status, Converter={StaticResource StringNotEmptyConverter}}" />
+                                                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="4">
+                                                                <BindableLayout.ItemTemplate>
+                                                                    <DataTemplate x:DataType="services:AgendaHistoryPreviewField">
+                                                                        <VerticalStackLayout Spacing="0">
+                                                                            <Label Text="{Binding Label}" FontSize="10"
+                                                                                   FontAttributes="Bold"
+                                                                                   TextColor="{DynamicResource Gray600}" />
+                                                                            <Label Text="{Binding Value}" FontSize="12"
+                                                                                   TextColor="{DynamicResource Gray900}"
+                                                                                   MaxLines="3" LineBreakMode="TailTruncation" />
+                                                                        </VerticalStackLayout>
+                                                                    </DataTemplate>
+                                                                </BindableLayout.ItemTemplate>
+                                                            </VerticalStackLayout>
+                                                            <Label Text="Ouvrir le rendez-vous  ›" FontSize="10"
+                                                                   TextColor="{DynamicResource Primary}"
+                                                                   HorizontalOptions="End" />
                                                         </VerticalStackLayout>
-                                                        <VerticalStackLayout Grid.Column="1" Spacing="0">
-                                                            <Label Text="{Binding Subject}" FontSize="12" TextColor="{DynamicResource Gray900}" LineBreakMode="TailTruncation" />
-                                                            <Label Text="{Binding Status}" FontSize="10" TextColor="{DynamicResource Gray500}" />
-                                                        </VerticalStackLayout>
-                                                    </Grid>
+                                                    </Border>
                                                 </DataTemplate>
                                             </BindableLayout.ItemTemplate>
                                         </VerticalStackLayout>
