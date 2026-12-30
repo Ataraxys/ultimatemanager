@@ -9,16 +9,17 @@
              Title="Détail du rendez-vous">
     <Grid RowDefinitions="Auto,*,Auto" Padding="16" RowSpacing="12"
           BackgroundColor="{DynamicResource PageBackground}">
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
 
-            <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
+            <VerticalStackLayout Grid.Column="0" Spacing="3" VerticalOptions="Center">
                 <Label Text="RENDEZ-VOUS" FontSize="10" CharacterSpacing="1.2"
                        FontAttributes="Bold" TextColor="{DynamicResource TextSecondary}" />
                 <Label Text="{Binding Subject}" FontSize="22" FontAttributes="Bold"
                        TextColor="{DynamicResource TextPrimary}" />
             </VerticalStackLayout>
-            <ImageButton Grid.Column="2" Source="edit.svg" Clicked="OnEditModeClicked"
+            <ImageButton Grid.Column="1" Source="edit.svg" Clicked="OnEditModeClicked"
                          BackgroundColor="Transparent" WidthRequest="42" HeightRequest="42" Padding="10"
+                         IsVisible="{Binding Source={x:Reference PageRoot}, Path=IsEditing, Converter={StaticResource InverseBooleanConverter}}"
                          SemanticProperties.Description="Modifier le rendez-vous" />
         </Grid>
         <ScrollView Grid.Row="1">
