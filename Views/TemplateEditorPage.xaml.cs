@@ -526,6 +526,11 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
     private void OnPageItemDragStarting(object? sender, DragStartingEventArgs e)
     {
         if (sender is not DragGestureRecognizer { BindingContext: TemplatePageEditorItem item }) return;
+        if (item.Block?.IsRequiredSection == true)
+        {
+            e.Cancel = true;
+            return;
+        }
         if (item.Block is not null)
         {
             e.Data.Properties["template-page-item-kind"] = "Block";
