@@ -9,6 +9,8 @@
             <converters:NullToFalseConverter x:Key="NullToFalseConverter" />
             <converters:StringNotEmptyConverter x:Key="StringNotEmptyConverter" />
             <converters:ContactInitialsConverter x:Key="ContactInitialsConverter" />
+            <converters:TagBubbleBackgroundConverter x:Key="TagBubbleBackgroundConverter" />
+            <converters:TagBubbleTextConverter x:Key="TagBubbleTextConverter" />
             <converters:PageTabBackgroundConverter x:Key="PageTabBackgroundConverter" />
             <converters:PageTabTextColorConverter x:Key="PageTabTextColorConverter" />
             <converters:InverseBooleanConverter x:Key="InverseBooleanConverter" />
