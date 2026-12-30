@@ -7,6 +7,23 @@
              x:DataType="viewModels:TemplateEditorViewModel"
              Title="Construire mon modèle">
     <ContentPage.Resources>
+        <Style TargetType="Label">
+            <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
+        </Style>
+        <Style TargetType="Entry">
+            <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="PlaceholderColor" Value="{DynamicResource TextSecondary}" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource SurfaceAlt}" />
+        </Style>
+        <Style TargetType="Editor">
+            <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="PlaceholderColor" Value="{DynamicResource TextSecondary}" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource SurfaceAlt}" />
+        </Style>
+        <Style TargetType="Picker">
+            <Setter Property="TextColor" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource SurfaceAlt}" />
+        </Style>
         <viewModels:TemplatePageItemTemplateSelector x:Key="TemplatePageItemTemplateSelector">
             <viewModels:TemplatePageItemTemplateSelector.BlockTemplate>
                 <DataTemplate x:DataType="viewModels:TemplatePageEditorItem">
