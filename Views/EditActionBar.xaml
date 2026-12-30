@@ -3,25 +3,59 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="UltimateManager.Views.EditActionBar"
              x:Name="Root">
-    <Border Padding="12,9" BackgroundColor="{DynamicResource Surface}"
-            Stroke="{DynamicResource Border}" StrokeThickness="1"
-            StrokeShape="RoundRectangle 20">
-        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
-            <VerticalStackLayout Spacing="2" VerticalOptions="Center"
+    <Border Padding="10,8"
+            BackgroundColor="{DynamicResource Surface}"
+            Stroke="{DynamicResource Border}"
+            StrokeThickness="1"
+            StrokeShape="RoundRectangle 22">
+        <Border.Shadow>
+            <Shadow Brush="#40000000" Offset="0,3" Radius="12" Opacity="0.16" />
+        </Border.Shadow>
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+            <Border Grid.Column="0"
+                    WidthRequest="8" HeightRequest="8"
+                    BackgroundColor="{DynamicResource Accent}"
+                    StrokeThickness="0"
+                    StrokeShape="RoundRectangle 4"
+                    VerticalOptions="Center"
+                    IsVisible="{Binding Source={x:Reference Root}, Path=ShowStatus}" />
+            <VerticalStackLayout Grid.Column="1"
+                                 Spacing="1"
+                                 VerticalOptions="Center"
                                  IsVisible="{Binding Source={x:Reference Root}, Path=ShowStatus}">
                 <Label Text="{Binding Source={x:Reference Root}, Path=StatusText}"
-                       FontSize="12" TextColor="{DynamicResource TextSecondary}" />
-                <Label Text="Pensez à enregistrer vos modifications"
-                       FontSize="10" TextColor="{DynamicResource TextSecondary}"
+                       FontSize="12"
+                       FontFamily="OpenSansSemibold"
+                       TextColor="{DynamicResource TextPrimary}"
+                       LineBreakMode="TailTruncation" />
+                <Label Text="Vos changements ne sont pas encore enregistrés"
+                       FontSize="10"
+                       TextColor="{DynamicResource TextSecondary}"
                        IsVisible="{Binding Source={x:Reference Root}, Path=ShowPendingHint}" />
             </VerticalStackLayout>
-            <ImageButton Grid.Column="1" Source="cancel.svg" Clicked="OnCancelClicked"
-                         BackgroundColor="Transparent" WidthRequest="46" HeightRequest="46" Padding="12"
-                         SemanticProperties.Description="Annuler les modifications" />
-            <ImageButton Grid.Column="2" Source="save.svg" Clicked="OnSaveClicked"
-                         BackgroundColor="Transparent" WidthRequest="46" HeightRequest="46" Padding="12"
-                         IsVisible="{Binding Source={x:Reference Root}, Path=IsSaveVisible}"
-                         SemanticProperties.Description="Enregistrer les modifications" />
+            <Button Grid.Column="2"
+                    Text="×"
+                    Clicked="OnCancelClicked"
+                    WidthRequest="42" HeightRequest="42"
+                    Padding="0"
+                    FontSize="25"
+                    FontFamily="OpenSansRegular"
+                    CornerRadius="21"
+                    BackgroundColor="{DynamicResource AccentSoft}"
+                    TextColor="{DynamicResource Accent}"
+                    SemanticProperties.Description="Annuler les modifications" />
+            <Button Grid.Column="3"
+                    Text="✓"
+                    Clicked="OnSaveClicked"
+                    WidthRequest="42" HeightRequest="42"
+                    Padding="0"
+                    FontSize="20"
+                    FontFamily="OpenSansSemibold"
+                    CornerRadius="21"
+                    BackgroundColor="{DynamicResource Accent}"
+                    TextColor="{DynamicResource OnAccent}"
+                    IsVisible="{Binding Source={x:Reference Root}, Path=IsSaveVisible}"
+                    SemanticProperties.Description="Enregistrer les modifications" />
         </Grid>
     </Border>
 </ContentView>
