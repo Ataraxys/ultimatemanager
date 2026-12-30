@@ -17,8 +17,8 @@
                             <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
                                 <Image Source="layers.svg" WidthRequest="20" HeightRequest="20" VerticalOptions="Center" />
                                 <Label Grid.Column="1" Text="{Binding Block.Name}" FontFamily="OpenSansSemibold" FontSize="17" VerticalOptions="Center" />
-                                <Button Grid.Column="2" BindingContext="{Binding Block}" Text=" " ImageSource="edit.svg" FontSize="18" Padding="8,2" Clicked="OnEditBlockClicked" />
-                                <Button Grid.Column="3" BindingContext="{Binding Block}" Text=" " ImageSource="trash.svg" FontSize="22" Padding="8,2" TextColor="#C62828" Clicked="OnDeleteBlockClicked" />
+                                <Button Grid.Column="2" BindingContext="{Binding Block}" Text=" " ImageSource="edit.svg" FontSize="18" Padding="8,2" Clicked="OnEditBlockClicked" IsVisible="{Binding IsRequiredSection, Converter={StaticResource InverseBooleanConverter}}" />
+                                <Button Grid.Column="3" BindingContext="{Binding Block}" Text=" " ImageSource="trash.svg" FontSize="22" Padding="8,2" TextColor="{DynamicResource Danger}" Clicked="OnDeleteBlockClicked" IsVisible="{Binding IsRequiredSection, Converter={StaticResource InverseBooleanConverter}}" />
                             </Grid>
 
                             <VerticalStackLayout BindableLayout.ItemsSource="{Binding Block.Fields}" Spacing="7">
@@ -44,11 +44,14 @@
                                 </BindableLayout.ItemTemplate>
                             </VerticalStackLayout>
 
-                            <Button Text="Déplacer cet élément" ImageSource="move.svg" Clicked="OnMovePageItemClicked" Padding="10,5" BackgroundColor="Transparent" TextColor="{DynamicResource Gray500}" HorizontalOptions="Start" />
+                            <Label Text="Section système · toujours affichée" FontSize="11" TextColor="{DynamicResource Accent}" IsVisible="{Binding Block.IsRequiredSection}" />
+                            <Button Text="Déplacer cet élément" ImageSource="move.svg" Clicked="OnMovePageItemClicked" Padding="10,5" BackgroundColor="Transparent" TextColor="{DynamicResource Gray500}" HorizontalOptions="Start" IsVisible="{Binding Block.IsRequiredSection, Converter={StaticResource InverseBooleanConverter}}" />
                             <Button Text="Ajouter ici" ImageSource="plus.svg" Clicked="OnInsertAfterItemClicked" Padding="12,7"
-                                    BackgroundColor="{DynamicResource Secondary}" TextColor="{DynamicResource Primary}" />
+                                    BackgroundColor="{DynamicResource Secondary}" TextColor="{DynamicResource Primary}"
+                                    IsVisible="{Binding Block.IsRequiredSection, Converter={StaticResource InverseBooleanConverter}}" />
                             <Button BindingContext="{Binding Block}" Text="Enregistrer ce bloc" Clicked="OnSaveBlockAsTemplateClicked"
-                                    HorizontalOptions="Start" Padding="10,5" FontSize="12" TextColor="{DynamicResource Gray500}" />
+                                    HorizontalOptions="Start" Padding="10,5" FontSize="12" TextColor="{DynamicResource Gray500}"
+                                    IsVisible="{Binding IsRequiredSection, Converter={StaticResource InverseBooleanConverter}}" />
                         </VerticalStackLayout>
                     </Border>
                 </DataTemplate>
