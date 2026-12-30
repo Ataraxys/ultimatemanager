@@ -511,6 +511,9 @@ public partial class AgendaHistoryRecordItem : ObservableObject
     public string DateText { get; init; } = string.Empty;
     public string TimeText { get; init; } = string.Empty;
     public string EndTimeText { get; init; } = string.Empty;
+    public string TimeRangeText => string.IsNullOrWhiteSpace(EndTimeText)
+        ? TimeText
+        : string.IsNullOrWhiteSpace(TimeText) ? EndTimeText : $"{TimeText} – {EndTimeText}";
     public string DateDayText => TryGetDate(DateText, out var date) ? date.ToString("dd") : DateText;
     public string DateMonthText => TryGetDate(DateText, out var date)
         ? date.ToString("MMM", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")).ToUpperInvariant()
