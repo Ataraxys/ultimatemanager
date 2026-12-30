@@ -182,6 +182,12 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                         };
                     }).ToArray();
 
+                var commentPreview = recordBlocks.SelectMany(block => block.Fields)
+                    .FirstOrDefault(cell =>
+                        string.Equals(cell.Label, "Commentaires", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(cell.Label, "Commentaire", StringComparison.OrdinalIgnoreCase))?.Value
+                    ?? string.Empty;
+
                 records.Add(new AgendaHistoryRecordItem
                 {
                     RecordId = record.Id,
@@ -193,7 +199,9 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                     Location = Read("Lieu"),
                     SourceMissing = link.SourceMissing,
                     Report = reportField is not null && values.TryGetValue(reportField.Id, out var report) ? _serializer.DeserializeTextValue(report) : string.Empty,
-                    Comments = commentsField is not null && values.TryGetValue(commentsField.Id, out var comments) ? _serializer.DeserializeTextValue(comments) : string.Empty,
+                    Comments = commentsField is not null && values.TryGetValue(commentsField.Id, out var comments)
+                        ? _serializer.DeserializeTextValue(comments)
+                        : commentPreview,
                     Url = urlField is not null && values.TryGetValue(urlField.Id, out var url) ? _serializer.DeserializeTextValue(url) : string.Empty,
                     DocumentFileName = document?.FileName ?? string.Empty,
                     DocumentPath = document?.FilePath ?? string.Empty,
@@ -470,10 +478,12 @@ public partial class AgendaHistoryRecordItem : ObservableObject
     public bool CanAttachDocument => DocumentFieldId != Guid.Empty;
     public bool HasReportField => ReportFieldId != Guid.Empty;
     public bool HasCommentsField => CommentsFieldId != Guid.Empty;
+    public bool HasCommentsPreview => !string.IsNullOrWhiteSpace(Comments);
     public bool HasUrlField => UrlFieldId != Guid.Empty;
     public bool HasUrl => Uri.TryCreate(Url, UriKind.Absolute, out var uri) &&
                           (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
 
     partial void OnDocumentPathChanged(string value) => OnPropertyChanged(nameof(HasDocument));
     partial void OnUrlChanged(string value) => OnPropertyChanged(nameof(HasUrl));
+    partial void OnCommentsChanged(string value) => OnPropertyChanged(nameof(HasCommentsPreview));
 }
