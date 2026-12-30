@@ -51,9 +51,7 @@
                 <FlexLayout BindableLayout.ItemsSource="{Binding TagPreviewItems}" Direction="Row"
                             Wrap="Wrap" AlignItems="Start" AlignContent="Start">
                     <BindableLayout.ItemTemplate>
-                        <DataTemplate x:DataType="x:String">
-                            <Border Padding="9,4" Margin="<views:TagChip Tag="{Binding .}" />
-                        </DataTemplate>
+                        <DataTemplate x:DataType="x:String"><views:TagChip Tag="{Binding .}" /></DataTemplate>
                     </BindableLayout.ItemTemplate>
                 </FlexLayout>
             </VerticalStackLayout>
