@@ -55,7 +55,7 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
     public bool IsReorderTarget
     {
         get => isReorderTarget;
-        set { if (SetProperty(ref isReorderTarget, value)) OnPropertyChanged(nameof(CanReceiveReorder)); }
+        set => SetProperty(ref isReorderTarget, value);
     }
     private bool isDropTargetEnabled;
     public bool IsDropTargetEnabled
@@ -163,7 +163,7 @@ public sealed partial class DynamicRecordFieldItem : ObservableObject
     public bool IsReorderTarget
     {
         get => isReorderTarget;
-        set => SetProperty(ref isReorderTarget, value);
+        set { if (SetProperty(ref isReorderTarget, value)) OnPropertyChanged(nameof(CanReceiveReorder)); }
     }
     public bool IsDropTargetEnabled
     {
