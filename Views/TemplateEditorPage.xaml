@@ -116,7 +116,7 @@
                             <DragGestureRecognizer BindingContext="{Binding .}" DragStarting="OnPageItemDragStarting" />
                             <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True" Drop="OnPageItemDrop" />
                         </Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
                             <Image Source="{Binding Icon}" WidthRequest="22" HeightRequest="22" VerticalOptions="Center" />
                             <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
                                 <Label Text="LISTE" FontSize="10" FontFamily="OpenSansSemibold"
@@ -128,7 +128,7 @@
                                     Padding="8,3" FontSize="11" />
                             <Button Grid.Column="3" Text=" " ImageSource="trash.svg" Clicked="OnDeleteListItemClicked"
                                     Padding="8,3" TextColor="#C62828" />
-                            <Button Text="+" Clicked="OnInsertAfterItemClicked" Padding="8,2"
+                            <Button Grid.Column="4" Text="+" Clicked="OnInsertAfterItemClicked" Padding="8,2"
                                     BackgroundColor="{DynamicResource Secondary}" TextColor="{DynamicResource Primary}"
                                     HorizontalOptions="Start" FontSize="14" />
                         </Grid>
