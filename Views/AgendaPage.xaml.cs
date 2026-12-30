@@ -23,10 +23,10 @@ public partial class AgendaPage : ContentPage
     }
 
     private async void OnPreviousMonthClicked(object? sender, EventArgs e) =>
-        await MoveMonthAsync(-1);
+        await MoveWeekAsync(-1);
 
     private async void OnNextMonthClicked(object? sender, EventArgs e) =>
-        await MoveMonthAsync(1);
+        await MoveWeekAsync(1);
 
     private async void OnTodayClicked(object? sender, EventArgs e)
     {
@@ -46,7 +46,7 @@ public partial class AgendaPage : ContentPage
         catch (Exception exception) { await DisplayAlertAsync("Agenda indisponible", exception.Message, "OK"); }
     }
 
-    private async Task MoveMonthAsync(int offset)
+    private async Task MoveWeekAsync(int offset)
     {
         try { await _viewModel.MoveDayAsync(offset); }
         catch (Exception exception) { await DisplayAlertAsync("Agenda indisponible", exception.Message, "OK"); }
@@ -64,6 +64,12 @@ public partial class AgendaPage : ContentPage
     private async void OnMeetingClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: Meeting meeting })
+            await OpenMeetingEditorAsync(meeting.Id);
+    }
+
+    private async void OnMeetingTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is Border { BindingContext: Meeting meeting })
             await OpenMeetingEditorAsync(meeting.Id);
     }
 
