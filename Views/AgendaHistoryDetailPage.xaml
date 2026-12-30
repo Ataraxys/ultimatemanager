@@ -6,14 +6,16 @@
              x:DataType="viewModels:AgendaHistoryRecordItem"
              Title="Détail du rendez-vous">
     <Grid RowDefinitions="Auto,*" Padding="16" RowSpacing="12">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
             <VerticalStackLayout Spacing="3">
                 <Label Text="{Binding Subject}" FontSize="23" FontAttributes="Bold"
                        TextColor="{DynamicResource TextPrimary}" />
                 <Label Text="{Binding DateText}" FontSize="13"
                        TextColor="{DynamicResource TextSecondary}" />
             </VerticalStackLayout>
-            <Button Grid.Column="1" Text="Fermer" Clicked="OnCloseClicked"
+            <Button Grid.Column="1" Text="Modifier la structure" ImageSource="edit.svg"
+                    Clicked="OnEditStructureClicked" Style="{StaticResource QuietButton}" Padding="10,7" />
+            <Button Grid.Column="2" Text="Fermer" Clicked="OnCloseClicked"
                     Style="{StaticResource QuietButton}" Padding="12,7" />
         </Grid>
         <ScrollView Grid.Row="1">
