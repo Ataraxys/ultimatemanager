@@ -269,7 +269,8 @@ public sealed class ClientDynamicRecordViewModel(
         SelectedPageId = pageId;
         OnPropertyChanged(nameof(SelectedPageId));
         OnPropertyChanged(nameof(DisplayBlocks));
-        _ = RefreshMeetingsAsync();
+        if (!_structureOnlyExternalDraft)
+            _ = RefreshMeetingsAsync();
     }
 
     public string TemplateName { get; private set; } = string.Empty;
