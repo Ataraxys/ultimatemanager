@@ -12,6 +12,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
     private Guid _clientId;
     private Guid _loadedClientId;
     private bool _reloadOnAppearing;
+    private bool _isNavigatingToChildPage;
 
     public ClientDetailsPage(
         ClientDetailsViewModel viewModel,
@@ -82,6 +83,14 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
 
     protected override async void OnDisappearing()
     {
+        // Modal pickers/editors and child Shell pages only cover this page.
+        // Keep the edit session alive; prompt only when the contact page is left.
+        if (_isNavigatingToChildPage || Navigation.ModalStack.Count > 0)
+        {
+            base.OnDisappearing();
+            return;
+        }
+
         try
         {
             if (_viewModel.IsEditing && _viewModel.HasPendingChanges)
@@ -163,6 +172,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        _isNavigatingToChildPage = false;
         if (_clientId != Guid.Empty && (_reloadOnAppearing || _loadedClientId != _clientId))
         {
             if (await LoadAsync())
@@ -198,7 +208,16 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
     private async void OnEditClicked(object? sender, EventArgs e)
     {
         _reloadOnAppearing = true;
-        await Shell.Current.GoToAsync($"ClientEditPage?id={_clientId}&mode=structure");
+        _isNavigatingToChildPage = true;
+        try
+        {
+            await Shell.Current.GoToAsync($"ClientEditPage?id={_clientId}&mode=structure");
+        }
+        catch
+        {
+            _isNavigatingToChildPage = false;
+            throw;
+        }
     }
 
     private async void OnCancelEditClicked(object? sender, EventArgs e)
@@ -406,7 +425,16 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         if (_clientId == Guid.Empty)
             return;
 
-        await Shell.Current.GoToAsync($"{nameof(AgendaHistoryPage)}?contactId={_clientId}");
+        _isNavigatingToChildPage = true;
+        try
+        {
+            await Shell.Current.GoToAsync($"{nameof(AgendaHistoryPage)}?contactId={_clientId}");
+        }
+        catch
+        {
+            _isNavigatingToChildPage = false;
+            throw;
+        }
     }
 
     private async void OnConfigureAgendaListClicked(object? sender, EventArgs e)
@@ -414,7 +442,16 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         if (_clientId == Guid.Empty)
             return;
 
-        await Shell.Current.GoToAsync($"{nameof(ListDisplayEditorPage)}?contactId={_clientId}");
+        _isNavigatingToChildPage = true;
+        try
+        {
+            await Shell.Current.GoToAsync($"{nameof(ListDisplayEditorPage)}?contactId={_clientId}");
+        }
+        catch
+        {
+            _isNavigatingToChildPage = false;
+            throw;
+        }
     }
 
     private async void OnMeetingClicked(object? sender, EventArgs e)
