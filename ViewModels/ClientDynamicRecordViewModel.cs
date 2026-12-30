@@ -531,6 +531,8 @@ public sealed class ClientDynamicRecordViewModel(
     {
         ArgumentNullException.ThrowIfNull(record);
         ArgumentNullException.ThrowIfNull(template);
+        if (loadRelatedData)
+            _structureOnlyExternalDraft = false;
         if (record.Record.TemplateId != template.Template.Id)
             throw new InvalidOperationException("Le modèle fourni ne correspond pas à la fiche.");
         IsBusy = true;
@@ -1414,9 +1416,7 @@ public sealed class ClientDynamicRecordViewModel(
         OnPropertyChanged(nameof(IsDraft));
         foreach (var field in AllFields)
             field.IsEditing = false;
-        if (recordRelatedDataEnabled)
-            if (!_structureOnlyExternalDraft)
-            if (!_structureOnlyExternalDraft)
+        if (!_structureOnlyExternalDraft)
             await RefreshMeetingsAsync(cancellationToken);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
