@@ -173,7 +173,8 @@ public sealed class ClientDynamicRecordViewModel(
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(SelectedPageId));
         OnPropertyChanged(nameof(DisplayBlocks));
-        _ = RefreshMeetingsAsync();
+        if (!_structureOnlyExternalDraft)
+            _ = RefreshMeetingsAsync();
     }
     public ObservableCollection<DynamicRecordBlockItem> Blocks { get; } = [];
 
@@ -658,6 +659,7 @@ public sealed class ClientDynamicRecordViewModel(
     public async Task LoadDraftAsync(TemplateDefinition template, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(template);
+        _structureOnlyExternalDraft = false;
         cancellationToken.ThrowIfCancellationRequested();
         IsBusy = true;
         OnPropertyChanged(nameof(IsBusy));
