@@ -550,8 +550,7 @@
                     BackgroundColor="{DynamicResource Danger}"
                     HorizontalOptions="Fill" />
             <Label Text="{Binding ValidationError}" TextColor="{DynamicResource Danger}" IsVisible="{Binding ValidationError, Converter={StaticResource StringNotEmptyConverter}}" />
-            <Label Text="{Binding AutoSaveStatus}" FontSize="12" TextColor="{DynamicResource Gray500}" HorizontalOptions="End" />
-        </VerticalStackLayout>
+            </VerticalStackLayout>
     </ScrollView>
     <views:EditActionBar Grid.Row="1"
                          IsVisible="{Binding IsEditing}"
