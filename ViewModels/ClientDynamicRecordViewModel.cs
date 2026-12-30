@@ -32,6 +32,7 @@ public sealed class ClientDynamicRecordViewModel(
     private Guid _templateId;
     private Guid _externalEntityId;
     private bool _isDraft;
+    private bool _structureOnlyExternalDraft;
     private List<DynamicFormTemplatePage> _pages = [];
     private readonly Dictionary<Guid, string> _initialFieldValues = [];
     private readonly Dictionary<Guid, DynamicRecordBlockItem> _standaloneDisplayItems = [];
@@ -525,7 +526,8 @@ public sealed class ClientDynamicRecordViewModel(
     public async Task LoadAsync(
         EntityRecordModel record,
         TemplateDefinition template,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool loadRelatedData = true)
     {
         ArgumentNullException.ThrowIfNull(record);
         ArgumentNullException.ThrowIfNull(template);
@@ -605,14 +607,21 @@ public sealed class ClientDynamicRecordViewModel(
             OnPropertyChanged(nameof(DisplayBlocks));
             DiagnosticSink?.Invoke(
                 $"ClientDynamicRecord.Load.MaterializationCompleted; ElapsedMs={stageTimer.ElapsedMilliseconds}; Blocks={Blocks.Count}; Fields={Blocks.Sum(block => block.Fields.Count)}; StandaloneFields={StandaloneFields.Count}");
-            stageTimer.Restart();
-            await RefreshMeetingsAsync(record.Record.ExternalEntityId, cancellationToken);
-            DiagnosticSink?.Invoke(
-                $"ClientDynamicRecord.Load.MeetingsCompleted; ElapsedMs={stageTimer.ElapsedMilliseconds}");
-            stageTimer.Restart();
-            await RefreshListDropdownsAsync(cancellationToken);
-            DiagnosticSink?.Invoke(
-                $"ClientDynamicRecord.Load.ListsCompleted; ElapsedMs={stageTimer.ElapsedMilliseconds}");
+            if (loadRelatedData)
+            {
+                stageTimer.Restart();
+                await RefreshMeetingsAsync(record.Record.ExternalEntityId, cancellationToken);
+                DiagnosticSink?.Invoke(
+                    $"ClientDynamicRecord.Load.MeetingsCompleted; ElapsedMs={stageTimer.ElapsedMilliseconds}");
+                stageTimer.Restart();
+                await RefreshListDropdownsAsync(cancellationToken);
+                DiagnosticSink?.Invoke(
+                    $"ClientDynamicRecord.Load.ListsCompleted; ElapsedMs={stageTimer.ElapsedMilliseconds}");
+            }
+            else
+            {
+                DiagnosticSink?.Invoke("ClientDynamicRecord.Load.RelatedDataSkipped; StructureEditor=true");
+            }
             DiagnosticSink?.Invoke(
                 $"ClientDynamicRecord.Load.Completed; TotalElapsedMs={loadTimer.ElapsedMilliseconds}; Blocks={Blocks.Count}; Fields={Blocks.Sum(block => block.Fields.Count)}; StandaloneFields={StandaloneFields.Count}");
         }
@@ -634,7 +643,8 @@ public sealed class ClientDynamicRecordViewModel(
         TemplateDefinition template,
         CancellationToken cancellationToken = default)
     {
-        await LoadAsync(record, template, cancellationToken);
+        _structureOnlyExternalDraft = true;
+        await LoadAsync(record, template, cancellationToken, loadRelatedData: false);
         _isDraft = true;
         _structureHistory.Clear();
         NotifyStructureHistoryChanged();
@@ -1404,7 +1414,10 @@ public sealed class ClientDynamicRecordViewModel(
         OnPropertyChanged(nameof(IsDraft));
         foreach (var field in AllFields)
             field.IsEditing = false;
-        await RefreshMeetingsAsync(cancellationToken);
+        if (recordRelatedDataEnabled)
+            if (!_structureOnlyExternalDraft)
+            if (!_structureOnlyExternalDraft)
+            await RefreshMeetingsAsync(cancellationToken);
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
