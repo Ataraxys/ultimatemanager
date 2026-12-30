@@ -117,6 +117,7 @@ namespace UltimateManager
             builder.Services.AddTransient<AppearancePage>();
             builder.Services.AddTransient<ClientDetailsPage>();
             builder.Services.AddTransient<AgendaHistoryPage>();
+            builder.Services.AddTransient<AgendaHistoryDetailPage>();
             builder.Services.AddTransient<ListDisplayEditorPage>();
             builder.Services.AddTransient<ClientEditPage>();
             builder.Services.AddTransient<ContactImportPage>();
