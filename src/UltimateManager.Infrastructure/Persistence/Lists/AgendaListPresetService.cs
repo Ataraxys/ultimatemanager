@@ -78,6 +78,33 @@ public sealed class AgendaListPresetService : IListPresetService
             var defaultIds = defaultLabels
                 .Select(label => existingFields.TryGetValue(label, out var field) ? field.Id : Guid.Empty)
                 .ToHashSet();
+            var requiredLabels = new[]
+            {
+                "Client", "Date rendez-vous", "Heure début", "Heure fin", "Objet", "Statut", "Lieu", "Summary"
+            };
+            var requiredIds = requiredLabels
+                .Select(label => existingFields.TryGetValue(label, out var field) ? field.Id : Guid.Empty)
+                .Where(id => id != Guid.Empty)
+                .ToHashSet();
+            if (existingDisplay is not null)
+            {
+                var restrictedColumns = existingDisplay.Columns
+                    .Where(column => requiredIds.Contains(column.FieldDefinitionId))
+                    .OrderBy(column => column.DisplayOrder)
+                    .Select((column, index) => column with { DisplayOrder = index })
+                    .ToArray();
+                if (restrictedColumns.Length != existingDisplay.Columns.Count)
+                {
+                    existingDisplay = new ListDisplayDefinition(
+                        existingDisplay.Version,
+                        restrictedColumns,
+                        existingDisplay.SortFieldKey,
+                        existingDisplay.SortDescending)
+                    {
+                        MaxVisibleOccurrences = existingDisplay.MaxVisibleOccurrences
+                    };
+                }
+            }
             var isKnownDefaultLayout = existingDisplay is not null &&
                 (existingDisplay.Columns.Count == 5 || existingDisplay.Columns.Count == 8) &&
                 existingDisplay.Columns.All(column => defaultIds.Contains(column.FieldDefinitionId)) &&
