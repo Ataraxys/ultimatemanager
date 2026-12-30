@@ -14,7 +14,7 @@
                        FontSize="12" TextColor="{DynamicResource TextSecondary}" />
             </VerticalStackLayout>
             <HorizontalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
-                <Button Text=" " ImageSource="refresh.svg" Clicked="OnRefreshClicked"
+                <Button Text=" " ImageSource="calendar_days.svg" Clicked="OnRefreshClicked"
                         Style="{StaticResource QuietButton}" Padding="8"
                         SemanticProperties.Description="Actualiser l’historique" />
                 <Button Text=" " ImageSource="settings.svg" Clicked="OnConfigureClicked"
