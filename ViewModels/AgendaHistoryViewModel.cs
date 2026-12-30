@@ -244,10 +244,16 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
         var items = Records
             .Take(isExpanded ? Records.Count : _maxVisibleOccurrences)
             .Select(item => new AgendaHistoryPreviewItem(
+                item.RecordId,
                 item.DateText,
                 item.TimeText,
                 item.Subject,
-                item.Status))
+                item.Status,
+                item.DisplayCells
+                    .Where(cell => !string.IsNullOrWhiteSpace(cell.Label) &&
+                                   !string.IsNullOrWhiteSpace(cell.Value))
+                    .Select(cell => new AgendaHistoryPreviewField(cell.Label, cell.Value))
+                    .ToArray()))
             .ToArray();
         return new AgendaHistoryPreviewResult(items, Records.Count, _maxVisibleOccurrences);
     }
