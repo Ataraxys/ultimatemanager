@@ -65,6 +65,49 @@ public sealed class AgendaListPresetService : IListPresetService
                 .Concat(existingTemplate.StandaloneFields ?? [])
                 .GroupBy(field => field.Label, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+
+            // Upgrade only the untouched built-in five-column layout. A user's custom
+            // visibility choices must never be overwritten when opening the list later.
+            var existingDisplay = JsonSerializer.Deserialize<ListDisplayDefinition>(
+                existing.DisplayDefinitionJson, JsonOptions);
+            var legacyDefaultLabels = new[] { "Client", "Date rendez-vous", "Heure début", "Objet", "Statut" };
+            var legacyDefaultIds = legacyDefaultLabels
+                .Select(label => existingFields.TryGetValue(label, out var field) ? field.Id : Guid.Empty)
+                .ToHashSet();
+            if (existingDisplay is not null &&
+                existingDisplay.Columns.Count == legacyDefaultIds.Count &&
+                legacyDefaultIds.All(id => id != Guid.Empty &&
+                    existingDisplay.Columns.Any(column => column.FieldDefinitionId == id)))
+            {
+                var upgradedColumns = existingDisplay.Columns.ToList();
+                var optionalDefaults = new[] { "Lieu", "Compte rendu", "Commentaires" };
+                foreach (var label in optionalDefaults)
+                {
+                    if (!existingFields.TryGetValue(label, out var field) ||
+                        upgradedColumns.Any(column => column.FieldDefinitionId == field.Id))
+                        continue;
+                    upgradedColumns.Add(new ListDisplayColumn(
+                        field.Id, label, upgradedColumns.Count, false));
+                }
+
+                if (upgradedColumns.Count != existingDisplay.Columns.Count)
+                {
+                    var upgradedDisplay = new ListDisplayDefinition(
+                        existingDisplay.Version,
+                        upgradedColumns,
+                        existingDisplay.SortFieldKey,
+                        existingDisplay.SortDescending)
+                    {
+                        MaxVisibleOccurrences = existingDisplay.MaxVisibleOccurrences
+                    };
+                    existing = await _listRepository.SaveAsync(existing with
+                    {
+                        DisplayDefinitionJson = JsonSerializer.Serialize(upgradedDisplay, JsonOptions),
+                        UpdatedAt = DateTime.UtcNow
+                    }, cancellationToken);
+                }
+            }
+
             if (existingFields.TryGetValue("Heure fin", out var existingEndTimeField))
             {
                 var existingMappings = DeserializeFieldMappings(existing.FieldMappingsJson);
@@ -108,6 +151,8 @@ public sealed class AgendaListPresetService : IListPresetService
         var subjectField = RequiredField("Objet");
         var statusField = RequiredField("Statut");
         var locationField = RequiredField("Lieu");
+        var reportField = RequiredField("Compte rendu");
+        var commentsField = RequiredField("Commentaires");
 
         var display = new ListDisplayDefinition(
             1,
@@ -116,7 +161,10 @@ public sealed class AgendaListPresetService : IListPresetService
                 new ListDisplayColumn(dateField.Id, "Date", 1, true),
                 new ListDisplayColumn(startTimeField.Id, "Heure", 2, true),
                 new ListDisplayColumn(subjectField.Id, "Objet", 3, true),
-                new ListDisplayColumn(statusField.Id, "Statut", 4, true)
+                new ListDisplayColumn(statusField.Id, "Statut", 4, true),
+                new ListDisplayColumn(locationField.Id, "Lieu", 5, false),
+                new ListDisplayColumn(reportField.Id, "Compte rendu", 6, false),
+                new ListDisplayColumn(commentsField.Id, "Commentaires", 7, false)
             ],
             "agenda.startAt",
             true);
