@@ -21,7 +21,7 @@
                     IsEnabled="{Binding Source={x:Reference Root}, Path=IsEnabled}" />
             <Button Grid.Column="2" Text="Enregistrer" Clicked="OnSaveClicked"
                     Padding="16,10" FontSize="13"
-                    BackgroundColor="{DynamicResource Primary}" TextColor="{DynamicResource OnPrimary}"
+                    BackgroundColor="{DynamicResource Primary}" TextColor="{DynamicResource OnAccent}"
                     IsVisible="{Binding Source={x:Reference Root}, Path=IsSaveVisible}"
                     IsEnabled="{Binding Source={x:Reference Root}, Path=IsEnabled}" />
         </Grid>
