@@ -165,7 +165,7 @@
                     <DataTemplate x:DataType="viewModels:DynamicRecordBlockItem">
                         <VerticalStackLayout Spacing="0"
                                              IsVisible="{Binding IsLegacyAgendaHistoryOnly, Converter={StaticResource InverseBooleanConverter}}">
-                            <Grid AutomationId="InsertionBefore" HeightRequest="36" Margin="0,3" IsVisible="{Binding IsReorderTarget}">
+                            <Grid AutomationId="InsertionBefore" HeightRequest="36" Margin="0,3" IsVisible="{Binding CanEditStructure}">
                                 <Grid.GestureRecognizers>
                                     <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True"
                                                             DragOver="OnInsertionZoneDragOver"
@@ -326,10 +326,8 @@
                                         </Grid>
                                     </Grid>
                                     <Border Grid.Column="2" Padding="0" BackgroundColor="{DynamicResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 10" WidthRequest="48" HeightRequest="48"
-                                            IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
-                                            IsVisible="{Binding IsStructureProtected, Converter={StaticResource InverseBooleanConverter}}"
-                                                                 SemanticProperties.Description="Maintenir pour déplacer le bloc"
-                                            IsVisible="{Binding IsSystemRequired, Converter={StaticResource InverseBooleanConverter}}">
+                                            IsVisible="{Binding CanEditBlockStructure}"
+                                            SemanticProperties.Description="Maintenir pour déplacer le bloc">
                                         <Border.GestureRecognizers>
                                             <DragGestureRecognizer BindingContext="{Binding .}" DragStarting="OnBlockDragStarting"
                                                                    DropCompleted="OnReorderDropCompleted" />
@@ -338,7 +336,7 @@
                                                HorizontalOptions="Center" VerticalOptions="Center"
                                                InputTransparent="True" />
                                     </Border>
-                                    <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnBlockOptionsClicked" Padding="8,2" FontSize="20" BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding IsSystemRequired, Converter={StaticResource InverseBooleanConverter}}" />
+                                    <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnBlockOptionsClicked" Padding="8,2" FontSize="20" BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding CanEditBlockStructure}" />
                                 </Grid>
                                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
                                     <BindableLayout.ItemTemplate>
@@ -399,7 +397,7 @@
                                                       <Entry Grid.Column="1" Text="{Binding Label}" Placeholder="Nom du champ" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" Unfocused="OnFieldNameUnfocused" />
                                                       <Border Grid.Column="2" Padding="0" BackgroundColor="{DynamicResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 10" WidthRequest="48" HeightRequest="48"
                                                               IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" SemanticProperties.Description="Maintenir pour déplacer le champ">
-                                                          <Border.GestureRecognizers>
+                                                          <Border.GestureRecognizers IsVisible="{Binding CanEditStructure}">
                                                               <DragGestureRecognizer                   BindingContext="{Binding .}" DragStarting="OnFieldDragStarting"
                                                                                      DropCompleted="OnReorderDropCompleted" />
                                                           </Border.GestureRecognizers>
@@ -408,7 +406,7 @@
                                                                  InputTransparent="True" />
                                                       </Border>
                                                      
-                                                     <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnFieldOptionsClicked" Padding="8,2" FontSize="20" BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" IsVisible="{Binding IsStructureProtected, Converter={StaticResource InverseBooleanConverter}}" />
+                                                     <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnFieldOptionsClicked" Padding="8,2" FontSize="20" BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding CanEditStructure}" />
                                                 </Grid>
                                                 <VerticalStackLayout IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
                                                                      InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}"
@@ -570,7 +568,7 @@
                                         Padding="8" CornerRadius="12" BackgroundColor="{DynamicResource Secondary}"
                                         TextColor="{DynamicResource Primary}"
                                         SemanticProperties.Description="Ajouter un bloc, un champ ou une liste après cet élément"
-                                        IsVisible="{Binding IsSystemRequired, Converter={StaticResource InverseBooleanConverter}}" />
+                                        IsVisible="{Binding CanEditBlockStructure}" />
                             </VerticalStackLayout>
                         </Border>
                         </VerticalStackLayout>
