@@ -39,7 +39,7 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
                 {
                     Id = Guid.NewGuid(),
                     WorkspaceId = workspaceId,
-                    Name = "Contact téléphone",
+                    Name = "Contact",
                     EntityType = "Client",
                     IsReusable = true,
                     IsSystem = true,
@@ -48,6 +48,10 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
                 };
                 connection.Insert(systemTemplate);
             }
+
+            var nameChanged = !string.Equals(systemTemplate.Name, "Contact", StringComparison.Ordinal);
+            if (nameChanged)
+                systemTemplate.Name = "Contact";
 
             // Reuse existing definition IDs when upgrading older installations.
             var blocks = connection.Table<BlockDefinitionRow>()
@@ -73,10 +77,11 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
                 return block;
             }
 
-            var informationBlock = EnsureBlock("Informations", 0);
-            var contactBlock = EnsureBlock("Coordonnées", 1);
-            var addressBlock = EnsureBlock("Adresse", 2);
-            var commentsBlock = EnsureBlock("Commentaires", 3);
+            // Identity (full name) is stored on the Contact itself and populated by
+            // phone-contact import. Do not duplicate it as dynamic fields in the template.
+            var contactBlock = EnsureBlock("Coordonnées", 0);
+            var addressBlock = EnsureBlock("Adresse", 1);
+            var commentsBlock = EnsureBlock("Commentaires", 2);
 
             var fields = connection.Table<FieldDefinitionRow>()
                 .Where(field => field.TemplateId == systemTemplate.Id)
@@ -118,14 +123,10 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
                 return field;
             }
 
-            EnsureField("Nom", FieldType.ShortText, informationBlock.Id, 0);
-            EnsureField("Prénom", FieldType.ShortText, informationBlock.Id, 1);
-            EnsureField("Société", FieldType.ShortText, informationBlock.Id, 2);
             EnsureField("Téléphone", FieldType.Phone, contactBlock.Id, 0);
             EnsureField("E-mail", FieldType.Email, contactBlock.Id, 1, "Email");
             EnsureField("Adresse", FieldType.Address, addressBlock.Id, 0);
             EnsureField("Commentaire", FieldType.Comment, commentsBlock.Id, 0);
-            EnsureField("Notes complémentaires", FieldType.LongText, commentsBlock.Id, 1);
 
             // Remove legacy agenda fields from the system template; agenda is represented only by Lists.
             foreach (var legacyAgendaField in fields.Where(field =>
@@ -139,10 +140,9 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
             // The former starter template placed Commentaire inside a Notes block.
             // Remove only now-empty legacy blocks; private contact templates are untouched.
             foreach (var legacyBlock in blocks.Where(block =>
-                         block.Id != informationBlock.Id &&
                          block.Id != contactBlock.Id &&
                          block.Id != addressBlock.Id &&
-                          block.Id != commentsBlock.Id).ToList())
+                         block.Id != commentsBlock.Id).ToList())
             {
                 var stillHasFields = fields.Any(field => field.BlockDefinitionId == legacyBlock.Id);
                 if (!stillHasFields)
@@ -154,11 +154,10 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
                 "Contact",
                 0,
                 [
-                    new DynamicFormTemplatePageItem("Block", informationBlock.Id, null, 0),
-                    new DynamicFormTemplatePageItem("Block", contactBlock.Id, null, 1),
-                    new DynamicFormTemplatePageItem("Block", addressBlock.Id, null, 2),
-                    new DynamicFormTemplatePageItem("Block", commentsBlock.Id, null, 3),
-                    new DynamicFormTemplatePageItem("List", null, null, 4, null, "agenda-widget")
+                    new DynamicFormTemplatePageItem("Block", contactBlock.Id, null, 0),
+                    new DynamicFormTemplatePageItem("Block", addressBlock.Id, null, 1),
+                    new DynamicFormTemplatePageItem("List", null, null, 2, null, "agenda-widget"),
+                    new DynamicFormTemplatePageItem("Block", commentsBlock.Id, null, 3)
                 ]);
             var historyPage = new DynamicFormTemplatePage(
                 StablePageId(systemTemplate.Id, "agenda-history"),
@@ -169,7 +168,7 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
                 ]);
             var pageLayoutJson = JsonSerializer.Serialize(
                 new DynamicFormTemplatePageLayout([contactPage, historyPage]));
-            if (!string.Equals(systemTemplate.PageLayoutJson, pageLayoutJson, StringComparison.Ordinal))
+            if (nameChanged || !string.Equals(systemTemplate.PageLayoutJson, pageLayoutJson, StringComparison.Ordinal))
             {
                 systemTemplate.PageLayoutJson = pageLayoutJson;
                 systemTemplate.UpdatedAt = now;
