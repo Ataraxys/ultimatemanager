@@ -1331,7 +1331,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             }
 
             var labels = eligibleBlocks.Select((block, index) => $"{index + 1}. {block.Name}").ToArray();
-            var choice = await DisplayActionSheet("Dans quel bloc ajouter le champ ?", "Annuler", null, labels);
+            var choice = await DisplayActionSheetAsync("Dans quel bloc ajouter le champ ?", "Annuler", null, labels);
             var selectedIndex = Array.FindIndex(labels, label => string.Equals(label, choice, StringComparison.Ordinal));
             if (selectedIndex < 0)
                 return;
