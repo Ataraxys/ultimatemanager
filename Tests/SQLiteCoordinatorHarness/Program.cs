@@ -5771,11 +5771,36 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAnd
 {
     var catalog = await service.GetTemplatesAsync();
     var system = catalog.Single(item => item.Template.IsSystem);
-    Assert(system.Template.Name == "Contact téléphone" &&
-           system.Blocks.SelectMany(block => block.Fields).Any(field => field.FieldType == FieldType.Phone) &&
+    var orderedPages = system.Pages.OrderBy(page => page.DisplayOrder).ToArray();
+    var pageOneItems = orderedPages[0].Items.OrderBy(item => item.DisplayOrder).ToArray();
+    var pageTwoItems = orderedPages[1].Items.OrderBy(item => item.DisplayOrder).ToArray();
+    var visibleBlockIds = pageOneItems
+        .Where(item => string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase))
+        .Select(item => item.BlockId)
+        .ToHashSet();
+    var visibleFields = system.Blocks
+        .Where(block => visibleBlockIds.Contains(block.Block.Id))
+        .SelectMany(block => block.Fields)
+        .ToArray();
+
+    Assert(system.Template.Name == "Contact" &&
+           orderedPages.Length == 2 &&
+           orderedPages[0].Title == "Contact" &&
+           orderedPages[1].Title == "Historique agenda" &&
+           pageOneItems.Length == 4 &&
+           visibleFields.Any(field => field.FieldType == FieldType.Phone) &&
+           visibleFields.Any(field => field.FieldType == FieldType.Email) &&
+           visibleFields.Any(field => field.FieldType == FieldType.Address) &&
+           visibleFields.Any(field => field.FieldType == FieldType.Comment) &&
+           pageOneItems[2].Type == "List" &&
+           pageOneItems[2].ObjectKey == "agenda-widget" &&
+           pageOneItems[3].BlockId == system.Blocks.Single(block => block.Block.Name == "Commentaires").Block.Id &&
+           pageTwoItems.Length == 1 &&
+           pageTwoItems[0].Type == "List" &&
+           pageTwoItems[0].ObjectKey == "agenda" &&
            !system.Blocks.SelectMany(block => block.Fields)
                .Any(field => field.FieldType is FieldType.Meetings or FieldType.AgendaHistory),
-        "Le modèle système de contact doit contenir les champs de contact, sans faux champ Agenda.");
+        "Le template par défaut doit rester minimal : identité native du contact, coordonnées, adresse/GPS, Agenda en page 1, commentaires en bas et historique en page 2.");
     await AssertThrowsAsync<InvalidOperationException>(() => service.DeleteTemplateAsync(system.Template.Id));
     await AssertThrowsAsync<InvalidOperationException>(() => service.AddBlockAsync(system.Template.Id, "Interdit"));
 
