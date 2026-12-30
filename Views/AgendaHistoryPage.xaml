@@ -15,7 +15,7 @@
             </VerticalStackLayout>
             <Button Grid.Column="2" Text="Actualiser" ImageSource="calendar_days.svg"
                     Clicked="OnRefreshClicked" Padding="10,6" Style="{StaticResource QuietButton}" />
-            <Button Grid.Column="3" Text="Configurer" ImageSource="settings.svg"
+            <Button Grid.Column="3" Text="Colonnes" ImageSource="settings.svg"
                     Clicked="OnConfigureClicked" Padding="10,6" Style="{StaticResource QuietButton}" />
         </Grid>
         <ActivityIndicator Grid.Row="1" IsRunning="{Binding IsLoading}"
