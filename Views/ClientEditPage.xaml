@@ -44,7 +44,7 @@
                        IsReadOnly="{Binding IsIdentityEditable, Converter={StaticResource InverseBooleanConverter}}" />
                 <Label Text="{Binding IdentityError}"
                        IsVisible="{Binding IdentityError, Converter={StaticResource StringNotEmptyConverter}}"
-                       TextColor="#C62828"
+                       TextColor="{DynamicResource Danger}"
                        FontSize="12" />
                 <Entry Text="{Binding TagsText}" Placeholder="Tags (séparés par des virgules)" ReturnType="Done"
                        IsReadOnly="{Binding IsIdentityEditable, Converter={StaticResource InverseBooleanConverter}}" />
