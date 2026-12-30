@@ -63,19 +63,23 @@
                 </VerticalStackLayout>
                 <Border Padding="14" BackgroundColor="{DynamicResource Surface}"
                         Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 14">
-                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                        <Image Source="file_text.svg" WidthRequest="18" HeightRequest="18"
-                               VerticalOptions="Center" />
-                        <Label Grid.Column="1" Text="{Binding DocumentFileName}"
-                               VerticalOptions="Center" FontSize="12"
-                               TextColor="{DynamicResource TextSecondary}" />
-                        <Button Grid.Column="2" Text="Joindre" Clicked="OnAttachDocumentClicked"
-                                Style="{StaticResource QuietButton}" Padding="10,5"
-                                IsVisible="{Binding CanAttachDocument}" />
-                        <Button Grid.Column="2" Text="Ouvrir" Clicked="OnOpenDocumentClicked"
-                                Style="{StaticResource QuietButton}" Padding="10,5"
-                                IsVisible="{Binding HasDocument}" />
-                    </Grid>
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="Documents / PJ" FontSize="16" FontAttributes="Bold"
+                               TextColor="{DynamicResource TextPrimary}" />
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                            <Image Source="file_text.svg" WidthRequest="18" HeightRequest="18"
+                                   VerticalOptions="Center" />
+                            <Label Grid.Column="1" Text="{Binding DocumentFileName}"
+                                   VerticalOptions="Center" FontSize="12"
+                                   TextColor="{DynamicResource TextSecondary}" />
+                            <Button Grid.Column="2" Text="Joindre" Clicked="OnAttachDocumentClicked"
+                                    Style="{StaticResource QuietButton}" Padding="10,5"
+                                    IsVisible="{Binding CanAttachDocument}" />
+                            <Button Grid.Column="2" Text="Ouvrir" Clicked="OnOpenDocumentClicked"
+                                    Style="{StaticResource QuietButton}" Padding="10,5"
+                                    IsVisible="{Binding HasDocument}" />
+                        </Grid>
+                    </VerticalStackLayout>
                 </Border>
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <Button Text="Enregistrer les modifications" ImageSource="save.svg"
