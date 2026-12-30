@@ -2,6 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:viewModels="clr-namespace:UltimateManager.ViewModels"
+             xmlns:views="clr-namespace:UltimateManager.Views"
              xmlns:models="clr-namespace:UltimateManager.Models"
              x:Class="UltimateManager.Views.AgendaPage"
              x:DataType="viewModels:AgendaViewModel"
@@ -15,10 +16,10 @@
                 <Label Text="Retrouvez votre planning en un coup d’œil."
                        Style="{StaticResource MutedText}" />
             </VerticalStackLayout>
-            <Button Grid.Column="1" Text="＋" FontSize="24" Padding="0"
-                    WidthRequest="48" HeightRequest="48" CornerRadius="16"
-                    VerticalOptions="Center" Clicked="OnAddMeetingClicked"
-                    SemanticProperties.Description="Ajouter un rendez-vous" />
+            <views:FloatingStructureAddButton Grid.Column="1"
+                                              VerticalOptions="Center"
+                                              Description="Ajouter un rendez-vous"
+                                              Clicked="OnAddMeetingClicked" />
         </Grid>
 
         <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
