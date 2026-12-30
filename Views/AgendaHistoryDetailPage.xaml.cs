@@ -77,10 +77,14 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         {
             // Reuse the exact ClientEditPage interaction surface: same drag coordinator,
             // insertion zones, block locks, page tabs, undo/redo and persistence pipeline.
-            var context = await _viewModel.GetRecordEditorContextAsync(_item.RecordId);
             var editorPage = _services.GetRequiredService<ClientEditPage>();
-            await editorPage.LoadExternalRecordAsync(context.Record, context.Template, context.RequiredBlockId);
+            editorPage.PrepareExternalRecordLoad();
             await Navigation.PushAsync(editorPage);
+
+            // Show the shared editor immediately; resolve and materialize the record
+            // after navigation so database work cannot leave the detail screen frozen.
+            var context = await _viewModel.GetRecordEditorContextAsync(_item.RecordId);
+            await editorPage.LoadExternalRecordAsync(context.Record, context.Template, context.RequiredBlockId);
         }
         catch (Exception exception)
         {
