@@ -29,7 +29,7 @@ public partial class AgendaHistoryDetailPage : ContentPage
     }
 
     private async void OnCloseClicked(object? sender, EventArgs e) =>
-        await Navigation.PopAsync();
+        await Shell.Current.Navigation.PopModalAsync();
 
     private async void OnAttachDocumentClicked(object? sender, EventArgs e)
     {
