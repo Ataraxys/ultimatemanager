@@ -23,10 +23,10 @@ public partial class AgendaPage : ContentPage
     }
 
     private async void OnPreviousMonthClicked(object? sender, EventArgs e) =>
-        await MoveWeekAsync(-1);
+        await MoveMonthAsync(-1);
 
     private async void OnNextMonthClicked(object? sender, EventArgs e) =>
-        await MoveWeekAsync(1);
+        await MoveMonthAsync(1);
 
     private async void OnTodayClicked(object? sender, EventArgs e)
     {
@@ -42,20 +42,27 @@ public partial class AgendaPage : ContentPage
 
     private async Task RefreshAgendaAsync()
     {
-        try { await _viewModel.RefreshAsync(); }
+        try { await _viewModel.RefreshAsync(); ScrollDateIntoView(); }
         catch (Exception exception) { await DisplayAlertAsync("Agenda indisponible", exception.Message, "OK"); }
     }
 
-    private async Task MoveWeekAsync(int offset)
+    private async Task MoveMonthAsync(int offset)
     {
-        try { await _viewModel.MoveDayAsync(offset); }
+        try { await _viewModel.MoveDayAsync(offset); ScrollDateIntoView(); }
         catch (Exception exception) { await DisplayAlertAsync("Agenda indisponible", exception.Message, "OK"); }
     }
 
     private async Task SelectDateAsync(DateTime date)
     {
-        try { await _viewModel.SelectDateAsync(date); }
+        try { await _viewModel.SelectDateAsync(date); ScrollDateIntoView(); }
         catch (Exception exception) { await DisplayAlertAsync("Agenda indisponible", exception.Message, "OK"); }
+    }
+
+    private void ScrollDateIntoView()
+    {
+        var selected = _viewModel.MonthDays.FirstOrDefault(day => day.Date.Date == _viewModel.SelectedDate.Date);
+        if (selected is not null)
+            AgendaDateStrip.ScrollTo(selected, ScrollToPosition.Center, animate: false);
     }
 
     private async void OnAddMeetingClicked(object? sender, EventArgs e) =>
