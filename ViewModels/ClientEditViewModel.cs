@@ -1249,8 +1249,18 @@ public partial class ClientEditViewModel(
         OnPropertyChanged(nameof(EditableDynamicBlocks));
     }
 
-    public Task SaveStructureAsync(CancellationToken cancellationToken = default) =>
-        IsStructureEditing ? _dynamicRecordViewModel.SaveTemplateChangesAsync(cancellationToken) : Task.CompletedTask;
+    public async Task SaveStructureAsync(CancellationToken cancellationToken = default)
+    {
+        if (!IsStructureEditing)
+            return;
+
+        await _dynamicRecordViewModel.SaveTemplateChangesAsync(cancellationToken);
+        AutoSaveStatus = "Modification sauvegardée";
+        OnPropertyChanged(nameof(AutoSaveStatus));
+        OnPropertyChanged(nameof(HasAutoSaveError));
+        OnPropertyChanged(nameof(CanUndoStructure));
+        OnPropertyChanged(nameof(CanRedoStructure));
+    }
 
     public Task<TemplateDefinition> SaveCurrentStructureAsTemplateAsync(
         string name,
