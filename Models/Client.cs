@@ -27,21 +27,27 @@ public sealed class Client
         : $"{FirstName} {LastName}".Trim();
 
     [Ignore]
-    public string TagsDisplay
+    public IReadOnlyList<string> Tags
     {
         get
         {
             try
             {
-                var tags = JsonSerializer.Deserialize<List<string>>(TagsJson) ?? [];
-                return string.Join(" · ", tags.Where(tag => !string.IsNullOrWhiteSpace(tag)));
+                return (JsonSerializer.Deserialize<List<string>>(TagsJson) ?? [])
+                    .Select(tag => tag?.Trim() ?? string.Empty)
+                    .Where(tag => !string.IsNullOrWhiteSpace(tag))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
             }
             catch (JsonException)
             {
-                return string.Empty;
+                return [];
             }
         }
     }
+
+    [Ignore]
+    public string TagsDisplay => string.Join(" · ", Tags);
 
     public string PhoneNumber { get; set; } = string.Empty;
 
