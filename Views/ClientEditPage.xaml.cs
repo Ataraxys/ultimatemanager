@@ -647,7 +647,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnBlockLockIconClicked(object? sender, EventArgs e)
     {
-        if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem block)
+        if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem block ||
+            block.IsSystemRequired)
             return;
 
         try
@@ -662,10 +663,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnBlockOptionsClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: DynamicRecordBlockItem block })
-            return;
-
-        if (block.IsStandaloneGroup)
+        if (sender is not Button { BindingContext: DynamicRecordBlockItem block } ||
+            block.IsStandaloneGroup || block.IsSystemRequired)
             return;
         var actions = new[] { "Déplacer vers…", "Copier", "Enregistrer comme modèle", "Supprimer le bloc" };
         var selected = await DisplayActionSheetAsync(
@@ -704,7 +703,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnFieldOptionsClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
+        if (sender is not Button { BindingContext: DynamicRecordFieldItem field } ||
+            field.IsStructureProtected)
             return;
 
         var sourceBlock = _viewModel.FindBlock(field);
@@ -1261,7 +1261,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private void OnInsertAfterBlockClicked(object? sender, EventArgs e)
     {
         var block = (sender as BindableObject)?.BindingContext as DynamicRecordBlockItem;
-        if (block is null)
+        if (block is null || block.IsSystemRequired)
             return;
         ShowAddElementSheet(block);
     }
@@ -1747,7 +1747,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
             }
 
-            if (block.IsStandaloneGroup)
+            if (block.IsStandaloneGroup || block.IsSystemRequired)
             {
                 e.Cancel = true;
                 LogDrag("Block.Cancelled", sender, "Standalone fields use their own drag handler");
@@ -2140,7 +2140,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
             }
 
-            if (GetDropTargetBindingContext(sender) is not DynamicRecordFieldItem field)
+            if (GetDropTargetBindingContext(sender) is not DynamicRecordFieldItem field ||
+                field.IsStructureProtected)
             {
                 e.Cancel = true;
                 LogDrag("Field.Cancelled", sender, "Field binding missing");
