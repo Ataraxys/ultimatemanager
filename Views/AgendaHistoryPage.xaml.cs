@@ -36,7 +36,11 @@ public partial class AgendaHistoryPage : ContentPage, IQueryAttributable
             return;
 
         if (_loadedContactId != _contactId)
+        {
             await LoadAsync();
+            if (_loadedContactId != _contactId)
+                return;
+        }
 
         await OpenPendingRecordAsync();
     }
