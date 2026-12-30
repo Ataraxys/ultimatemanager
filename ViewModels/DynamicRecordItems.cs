@@ -76,6 +76,7 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
         set => SetProperty(ref isFieldDropScopeActive, value);
     }
     public bool CanEditBlockStructure => IsStructureEditing && !IsStandaloneGroup && !IsSystemRequired;
+    public bool CanReceiveReorder => IsReorderTarget && !IsSystemRequired;
     private bool isUnlocked;
     public bool IsUnlocked
     {
