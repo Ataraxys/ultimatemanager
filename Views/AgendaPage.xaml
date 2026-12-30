@@ -38,7 +38,7 @@
                 <Button Grid.Column="1" Text="Aujourd’hui" Clicked="OnTodayClicked"
                         Padding="9,3" FontSize="12" Style="{StaticResource QuietButton}" />
             </Grid>
-            <CollectionView Grid.Row="1" ItemsSource="{Binding WeekDays}"
+            <CollectionView Grid.Row="1" x:Name="AgendaDateStrip" ItemsSource="{Binding MonthDays}"
                             SelectionMode="None" HeightRequest="66">
                 <CollectionView.ItemsLayout>
                     <LinearItemsLayout Orientation="Horizontal" ItemSpacing="7" />
