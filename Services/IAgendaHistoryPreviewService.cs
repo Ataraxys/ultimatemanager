@@ -1,10 +1,16 @@
 namespace UltimateManager.Services;
 
+public sealed record AgendaHistoryPreviewField(
+    string Label,
+    string Value);
+
 public sealed record AgendaHistoryPreviewItem(
+    Guid RecordId,
     string DateText,
     string TimeText,
     string Subject,
-    string Status);
+    string Status,
+    IReadOnlyList<AgendaHistoryPreviewField> Fields);
 
 public sealed record AgendaHistoryPreviewResult(
     IReadOnlyList<AgendaHistoryPreviewItem> Items,
