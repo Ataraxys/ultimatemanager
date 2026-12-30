@@ -15,12 +15,11 @@
                        FontSize="10" TextColor="{DynamicResource TextSecondary}"
                        IsVisible="{Binding Source={x:Reference Root}, Path=ShowPendingHint}" />
             </VerticalStackLayout>
-            <ImageButton Grid.Column="1" Source="close.svg" Clicked="OnCancelClicked"
+            <ImageButton Grid.Column="1" Source="cancel.svg" Clicked="OnCancelClicked"
                          BackgroundColor="Transparent" WidthRequest="46" HeightRequest="46" Padding="12"
                          SemanticProperties.Description="Annuler les modifications" />
             <ImageButton Grid.Column="2" Source="save.svg" Clicked="OnSaveClicked"
-                         BackgroundColor="{DynamicResource Accent}" CornerRadius="14"
-                         WidthRequest="46" HeightRequest="46" Padding="12"
+                         BackgroundColor="Transparent" WidthRequest="46" HeightRequest="46" Padding="12"
                          IsVisible="{Binding Source={x:Reference Root}, Path=IsSaveVisible}"
                          SemanticProperties.Description="Enregistrer les modifications" />
         </Grid>
