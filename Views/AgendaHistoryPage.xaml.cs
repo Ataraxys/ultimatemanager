@@ -102,7 +102,7 @@ public partial class AgendaHistoryPage : ContentPage, IQueryAttributable
     {
         try
         {
-            var detailPage = new AgendaHistoryDetailPage(_viewModel, item, _contactId);
+            var detailPage = new AgendaHistoryDetailPage(_viewModel, item);
             await Navigation.PushModalAsync(new NavigationPage(detailPage));
         }
         catch (Exception exception)
