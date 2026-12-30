@@ -556,7 +556,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
             "Field" => _viewModel.PageItems.FirstOrDefault(item => item.Field?.Id == sourceId),
             _ => null
         };
-        if (source is null || source == target) return;
+        if (source is null || source == target || target.Block?.IsRequiredSection == true) return;
 
         try
         {
@@ -608,8 +608,10 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
             !TryGetGuid(e, "template-field-block-id", out var blockId)) return;
 
         var block = _viewModel.Blocks.FirstOrDefault(item => item.Id == blockId);
+        var targetBlock = FindParentBlock(target);
         var source = block?.Fields.FirstOrDefault(field => field.Id == sourceId);
-        if (block is null || source is null || source == target || !block.Fields.Contains(target)) return;
+        if (block is null || targetBlock is null || targetBlock.IsRequiredSection ||
+            source is null || source == target || !block.Fields.Contains(target)) return;
 
         var sourceIndex = block.Fields.IndexOf(source);
         var targetIndex = block.Fields.IndexOf(target);
