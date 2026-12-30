@@ -21,6 +21,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private readonly MeetingEditorPageFactory _meetingEditorPageFactory;
     private readonly TemplateClientSelectionPageFactory _selectionPageFactory;
     private bool _hasClientQuery;
+    private bool _isOpeningLocationPicker;
     private DynamicRecordBlockItem? _insertTargetBlock;
     private View? _activeDropTarget;
     private Border? _activePageDropTarget;
@@ -370,7 +371,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             // document picker, etc.) temporarily hides this page; it is not leaving
             // the contact editor. Keep the current autosave session alive and avoid
             // presenting a false "unsaved changes" warning.
-            if (Navigation.ModalStack.Count == 0)
+            if (!_isOpeningLocationPicker && Navigation.ModalStack.Count == 0)
                 await _viewModel.FlushAutoSaveAsync();
         }
         catch (Exception exception)
@@ -2944,7 +2945,21 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         if (sender is Button { BindingContext: DynamicRecordFieldItem field })
         {
-            await _viewModel.PickDynamicLocationAsync(field);
+            // Set the guard before MAUI starts modal navigation; OnDisappearing
+            // can run before ModalStack reflects the new picker page.
+            _isOpeningLocationPicker = true;
+            try
+            {
+                await _viewModel.PickDynamicLocationAsync(field);
+            }
+            catch (Exception exception)
+            {
+                await DisplayAlertAsync("Localisation impossible", exception.Message, "OK");
+            }
+            finally
+            {
+                _isOpeningLocationPicker = false;
+            }
         }
     }
 
