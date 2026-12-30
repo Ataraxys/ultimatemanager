@@ -5,14 +5,38 @@ namespace UltimateManager.Views;
 public partial class AgendaHistoryDetailPage : ContentPage
 {
     private readonly AgendaHistoryViewModel _viewModel;
-    private readonly AgendaHistoryRecordItem _item;
+    private AgendaHistoryRecordItem _item;
+    private readonly Guid _contactId;
 
-    public AgendaHistoryDetailPage(AgendaHistoryViewModel viewModel, AgendaHistoryRecordItem item)
+    public AgendaHistoryDetailPage(AgendaHistoryViewModel viewModel, AgendaHistoryRecordItem item, Guid contactId)
     {
         InitializeComponent();
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _item = item ?? throw new ArgumentNullException(nameof(item));
+        _contactId = contactId;
         BindingContext = item;
+    }
+
+    private async void OnEditStructureClicked(object? sender, EventArgs e)
+    {
+        if (_viewModel.RecordTemplateId == Guid.Empty)
+            return;
+
+        try
+        {
+            await Shell.Current.GoToAsync($"{nameof(TemplateEditorPage)}?id={_viewModel.RecordTemplateId}");
+            await _viewModel.LoadAsync(_contactId);
+            var refreshed = _viewModel.Records.FirstOrDefault(record => record.RecordId == _item.RecordId);
+            if (refreshed is not null)
+            {
+                _item = refreshed;
+                BindingContext = _item;
+            }
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Modification de la structure impossible", exception.Message, "OK");
+        }
     }
 
     private async void OnSaveClicked(object? sender, EventArgs e)
