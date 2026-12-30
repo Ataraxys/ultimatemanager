@@ -625,7 +625,11 @@
 
         </VerticalStackLayout>
     </ScrollView>
-    <views:EditActionBar Grid.Row="1" IsSaveVisible="{Binding IsStructureEditing}"
+    <views:EditActionBar Grid.Row="1" IsVisible="{Binding IsStructureEditing}"
+                         IsSaveVisible="True" ShowStatus="True"
+                         StatusText="{Binding AutoSaveStatus}"
+                         ShowPendingHint="{Binding HasAutoSaveError}"
+                         IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}"
                          CancelClicked="OnCancelClicked" SaveClicked="OnSaveClicked" />
     <views:FloatingStructureAddButton Grid.Row="0"
                                       HorizontalOptions="Start" VerticalOptions="Start"
