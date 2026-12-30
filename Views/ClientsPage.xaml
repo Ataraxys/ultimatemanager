@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:views="clr-namespace:UltimateManager.Views"
  xmlns:models="clr-namespace:UltimateManager.Models" xmlns:viewModels="clr-namespace:UltimateManager.ViewModels"
  x:Name="ContactsPage" x:Class="UltimateManager.Views.ClientsPage" x:DataType="viewModels:ClientsViewModel" Title="Contacts"
  BackgroundColor="{DynamicResource PageBackground}">
@@ -59,7 +60,7 @@
         <FlexLayout Grid.Column="1" Grid.Row="1" BindableLayout.ItemsSource="{Binding Tags}" Direction="Row" Wrap="Wrap" AlignItems="Start" AlignContent="Start">
          <BindableLayout.ItemTemplate>
           <DataTemplate x:DataType="x:String">
-           <Border Padding="8,3" Margin="0,1,5,2" StrokeThickness="0" StrokeShape="RoundRectangle 9"
+           <views:TagChip Tag="{Binding .}" />" StrokeThickness="0" StrokeShape="RoundRectangle 9"
                    BackgroundColor="{Binding ., Converter={StaticResource TagBubbleBackgroundConverter}}">
             <Label Text="{Binding .}" FontSize="10" FontAttributes="Bold"
                    TextColor="{Binding ., Converter={StaticResource TagBubbleTextConverter}}" />
