@@ -110,6 +110,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                 var time = Read("Heure début");
                 if (string.IsNullOrWhiteSpace(time))
                     time = Read("Heure");
+                var endTime = Read("Heure fin");
                 var document = documentField is not null && values.TryGetValue(documentField.Id, out var documentJson)
                     ? _serializer.Deserialize<DocumentValue>(documentJson)
                     : null;
@@ -150,7 +151,13 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                     };
                 }
 
-                var recordBlocks = template.Blocks.OrderBy(block => block.DisplayOrder)
+                // The appointment's native data is rendered once in the fixed
+                // read-only header below. Keep mapped core fields out of the
+                // customizable blocks; only Summary remains editable in that header.
+                var coreFieldIds = sourceMappingsByField.Keys.ToHashSet();
+                var recordBlocks = template.Blocks
+                    .Where(block => !block.Fields.Any(field => coreFieldIds.Contains(field.Id)))
+                    .OrderBy(block => block.DisplayOrder)
                     .Select(block => new AgendaHistoryBlockItem(
                         block.Name,
                         block.Fields.Where(field => field.FieldType != FieldType.Document)
@@ -208,6 +215,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                     RecordId = record.Id,
                     DateText = date,
                     TimeText = time,
+                    EndTimeText = endTime,
                     Client = Read("Client"),
                     Subject = Read("Objet"),
                     Status = link.SourceMissing ? "Source supprimée" : Read("Statut"),
@@ -502,6 +510,7 @@ public partial class AgendaHistoryRecordItem : ObservableObject
     public Guid RecordId { get; init; }
     public string DateText { get; init; } = string.Empty;
     public string TimeText { get; init; } = string.Empty;
+    public string EndTimeText { get; init; } = string.Empty;
     public string DateDayText => TryGetDate(DateText, out var date) ? date.ToString("dd") : DateText;
     public string DateMonthText => TryGetDate(DateText, out var date)
         ? date.ToString("MMM", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")).ToUpperInvariant()
