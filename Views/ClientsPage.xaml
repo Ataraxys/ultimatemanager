@@ -59,13 +59,7 @@
         <Label Grid.Column="1" Text="{Binding FullName}" FontFamily="OpenSansSemibold" FontSize="16" TextColor="{DynamicResource TextPrimary}" VerticalOptions="End"/>
         <FlexLayout Grid.Column="1" Grid.Row="1" BindableLayout.ItemsSource="{Binding Tags}" Direction="Row" Wrap="Wrap" AlignItems="Start" AlignContent="Start">
          <BindableLayout.ItemTemplate>
-          <DataTemplate x:DataType="x:String">
-           <views:TagChip Tag="{Binding .}" />" StrokeThickness="0" StrokeShape="RoundRectangle 9"
-                   BackgroundColor="{Binding ., Converter={StaticResource TagBubbleBackgroundConverter}}">
-            <Label Text="{Binding .}" FontSize="10" FontAttributes="Bold"
-                   TextColor="{Binding ., Converter={StaticResource TagBubbleTextConverter}}" />
-           </Border>
-          </DataTemplate>
+          <DataTemplate x:DataType="x:String"><views:TagChip Tag="{Binding .}" /></DataTemplate>
          </BindableLayout.ItemTemplate>
         </FlexLayout>
         <Label Grid.Column="1" Grid.Row="2" Text="{Binding City}" FontSize="13" TextColor="{DynamicResource Gray500}" VerticalOptions="Start"/>
