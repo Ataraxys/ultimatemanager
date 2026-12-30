@@ -80,7 +80,7 @@ public sealed class AgendaListPresetService : IListPresetService
                     existingDisplay.Columns.Any(column => column.FieldDefinitionId == id)))
             {
                 var upgradedColumns = existingDisplay.Columns.ToList();
-                var optionalDefaults = new[] { "Lieu", "Compte rendu", "Commentaires" };
+                var optionalDefaults = new[] { "Lieu", "Summary" };
                 foreach (var label in optionalDefaults)
                 {
                     if (!existingFields.TryGetValue(label, out var field) ||
@@ -151,8 +151,7 @@ public sealed class AgendaListPresetService : IListPresetService
         var subjectField = RequiredField("Objet");
         var statusField = RequiredField("Statut");
         var locationField = RequiredField("Lieu");
-        var reportField = RequiredField("Compte rendu");
-        var commentsField = RequiredField("Commentaires");
+        var summaryField = RequiredField("Summary");
 
         var display = new ListDisplayDefinition(
             1,
@@ -162,9 +161,8 @@ public sealed class AgendaListPresetService : IListPresetService
                 new ListDisplayColumn(startTimeField.Id, "Heure", 2, true),
                 new ListDisplayColumn(subjectField.Id, "Objet", 3, true),
                 new ListDisplayColumn(statusField.Id, "Statut", 4, true),
-                new ListDisplayColumn(locationField.Id, "Lieu", 5, false),
-                new ListDisplayColumn(reportField.Id, "Compte rendu", 6, false),
-                new ListDisplayColumn(commentsField.Id, "Commentaires", 7, false)
+                new ListDisplayColumn(locationField.Id, "Lieu", 5, true),
+                new ListDisplayColumn(summaryField.Id, "Summary", 6, true)
             ],
             "agenda.startAt",
             true);
@@ -177,7 +175,8 @@ public sealed class AgendaListPresetService : IListPresetService
             new(endTimeField.Id, "agenda.endTime", true),
             new(subjectField.Id, "agenda.title", true),
             new(statusField.Id, "agenda.status", true),
-            new(locationField.Id, "agenda.location", false)
+            new(locationField.Id, "agenda.location", false),
+            new(summaryField.Id, "agenda.notes", false)
         };
 
         var now = DateTime.UtcNow;
@@ -229,10 +228,9 @@ public sealed class AgendaListPresetService : IListPresetService
             ("Objet", FieldType.ShortText),
             ("Statut", FieldType.ShortText),
             ("Lieu", FieldType.ShortText),
-            ("Compte rendu", FieldType.LongText),
+            ("Summary", FieldType.LongText),
             ("Commentaires", FieldType.LongText),
-            ("Documents", FieldType.Document),
-            ("URL", FieldType.Url)
+            ("Documents", FieldType.Document)
         };
         var existingLabels = template.Blocks.SelectMany(block => block.Fields)
             .Concat(template.StandaloneFields ?? [])
@@ -242,7 +240,9 @@ public sealed class AgendaListPresetService : IListPresetService
         {
             var hasLegacyStartTime = string.Equals(defaultField.Label, "Heure début", StringComparison.OrdinalIgnoreCase) &&
                                      existingLabels.Contains("Heure");
-            if (existingLabels.Contains(defaultField.Label) || hasLegacyStartTime)
+            var hasLegacySummary = string.Equals(defaultField.Label, "Summary", StringComparison.OrdinalIgnoreCase) &&
+                                   existingLabels.Contains("Compte rendu");
+            if (existingLabels.Contains(defaultField.Label) || hasLegacyStartTime || hasLegacySummary)
                 continue;
             await AddFieldAsync(template.Id, pageId, defaultField.Label, defaultField.Type, cancellationToken);
         }
@@ -250,75 +250,92 @@ public sealed class AgendaListPresetService : IListPresetService
         template = await _templateCatalog.GetByIdAsync(template.Id, cancellationToken)
             ?? throw new InvalidOperationException("Le modèle de fiche rendez-vous est introuvable après initialisation.");
 
-        var sourceLabels = new HashSet<string>(
+        var detailLabels = new HashSet<string>(
             ["Client", "Date rendez-vous", "Heure", "Heure début", "Heure fin", "Objet", "Statut", "Lieu"],
             StringComparer.OrdinalIgnoreCase);
-        var appointmentBlock = template.Blocks.FirstOrDefault(block =>
+        var commentLabels = new HashSet<string>(
+            ["Summary", "Compte rendu", "Commentaires", "Commentaire"],
+            StringComparer.OrdinalIgnoreCase);
+        var documentLabels = new HashSet<string>(["Documents", "Document", "Pièces jointes", "PJ"],
+            StringComparer.OrdinalIgnoreCase);
+
+        var detailBlock = template.Blocks.FirstOrDefault(block =>
+            string.Equals(block.Name, "Détails du rendez-vous", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(block.Name, "Rendez-vous", StringComparison.OrdinalIgnoreCase));
-        var notesBlock = template.Blocks.FirstOrDefault(block =>
+        var commentBlock = template.Blocks.FirstOrDefault(block =>
+            string.Equals(block.Name, "Commentaires", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(block.Name, "Compte rendu", StringComparison.OrdinalIgnoreCase));
-        var appointmentBlockId = appointmentBlock?.Id ?? Guid.NewGuid();
-        var notesBlockId = notesBlock?.Id ?? Guid.NewGuid();
-        var appointmentFields = new List<DynamicFormTemplateField>();
-        var notesFields = new List<DynamicFormTemplateField>();
-        var preservedBlocks = new List<DynamicFormTemplateBlock>();
+        var documentBlock = template.Blocks.FirstOrDefault(block =>
+            string.Equals(block.Name, "Documents / PJ", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(block.Name, "Documents", StringComparison.OrdinalIgnoreCase));
+
+        var detailBlockId = detailBlock?.Id ?? Guid.NewGuid();
+        var commentBlockId = commentBlock?.Id ?? Guid.NewGuid();
+        var documentBlockId = documentBlock?.Id ?? Guid.NewGuid();
+        var details = new List<DynamicFormTemplateField>();
+        var comments = new List<DynamicFormTemplateField>();
+        var documents = new List<DynamicFormTemplateField>();
+        var otherBlocks = new List<DynamicFormTemplateBlock>();
 
         foreach (var block in template.Blocks.OrderBy(block => block.DisplayOrder))
         {
-            if (block.Id == appointmentBlockId || block.Id == notesBlockId)
+            if (block.Id == detailBlockId || block.Id == commentBlockId || block.Id == documentBlockId)
             {
                 foreach (var field in block.Fields)
-                {
-                    var normalizedField = string.Equals(field.Label, "Heure", StringComparison.OrdinalIgnoreCase)
-                        ? field with { Label = "Heure début" }
-                        : field;
-                    if (sourceLabels.Contains(normalizedField.Label))
-                        appointmentFields.Add(normalizedField);
-                    else
-                        notesFields.Add(normalizedField);
-                }
+                    AddToTarget(field);
                 continue;
             }
 
-            var retainedFields = new List<DynamicFormTemplateField>();
+            var retained = new List<DynamicFormTemplateField>();
             foreach (var field in block.Fields)
             {
-                var normalizedField = string.Equals(field.Label, "Heure", StringComparison.OrdinalIgnoreCase)
-                    ? field with { Label = "Heure début" }
-                    : field;
-                if (sourceLabels.Contains(normalizedField.Label))
-                    appointmentFields.Add(normalizedField);
+                if (IsKnownField(field))
+                    AddToTarget(field);
                 else
-                    retainedFields.Add(normalizedField);
+                    retained.Add(field);
             }
-            preservedBlocks.Add(block with { Fields = retainedFields });
+            if (retained.Count > 0)
+                otherBlocks.Add(block with { Fields = retained });
         }
 
         foreach (var field in template.StandaloneFields ?? [])
+            AddToTarget(field);
+
+        void AddToTarget(DynamicFormTemplateField field)
         {
-            var normalizedField = string.Equals(field.Label, "Heure", StringComparison.OrdinalIgnoreCase)
+            var normalized = string.Equals(field.Label, "Heure", StringComparison.OrdinalIgnoreCase)
                 ? field with { Label = "Heure début" }
-                : field;
-            if (sourceLabels.Contains(normalizedField.Label))
-                appointmentFields.Add(normalizedField);
+                : string.Equals(field.Label, "Compte rendu", StringComparison.OrdinalIgnoreCase)
+                    ? field with { Label = "Summary" }
+                    : field;
+            if (detailLabels.Contains(normalized.Label))
+                details.Add(normalized);
+            else if (commentLabels.Contains(normalized.Label))
+                comments.Add(normalized);
+            else if (documentLabels.Contains(normalized.Label) || normalized.FieldType == FieldType.Document)
+                documents.Add(normalized);
             else
-                notesFields.Add(normalizedField);
+                comments.Add(normalized);
         }
 
-        var orderedAppointmentFields = appointmentFields
-            .Select((field, index) => field with { DisplayOrder = index }).ToArray();
-        var orderedNotesFields = notesFields
-            .Select((field, index) => field with { DisplayOrder = index }).ToArray();
+        bool IsKnownField(DynamicFormTemplateField field) =>
+            detailLabels.Contains(field.Label) || commentLabels.Contains(field.Label) ||
+            documentLabels.Contains(field.Label) || field.FieldType == FieldType.Document;
+
         var blocks = new List<DynamicFormTemplateBlock>
         {
-            new(appointmentBlockId, "Rendez-vous", 0, orderedAppointmentFields),
-            new(notesBlockId, "Compte rendu", 1, orderedNotesFields)
+            new(detailBlockId, "Détails du rendez-vous", 0,
+                details.Select((field, index) => field with { DisplayOrder = index }).ToArray()),
+            new(commentBlockId, "Commentaires", 1,
+                comments.Select((field, index) => field with { DisplayOrder = index }).ToArray()),
+            new(documentBlockId, "Documents / PJ", 2,
+                documents.Select((field, index) => field with { DisplayOrder = index }).ToArray())
         };
-        blocks.AddRange(preservedBlocks.OrderBy(block => block.DisplayOrder)
+        blocks.AddRange(otherBlocks.OrderBy(block => block.DisplayOrder)
             .Select(block => block with { DisplayOrder = blocks.Count }));
 
         var pages = (template.Pages ?? []).OrderBy(page => page.DisplayOrder).ToArray();
-        var targetBlockIds = new HashSet<Guid> { appointmentBlockId, notesBlockId };
+        var targetBlockIds = new HashSet<Guid> { detailBlockId, commentBlockId, documentBlockId };
         var normalizedPages = pages.Select((page, index) =>
         {
             var retainedItems = page.Items
@@ -328,8 +345,9 @@ public sealed class AgendaListPresetService : IListPresetService
                 .ToList();
             if (index == 0)
             {
-                retainedItems.Insert(0, new DynamicFormTemplatePageItem("Block", notesBlockId, null, 1));
-                retainedItems.Insert(0, new DynamicFormTemplatePageItem("Block", appointmentBlockId, null, 0));
+                retainedItems.Insert(0, new DynamicFormTemplatePageItem("Block", documentBlockId, null, 2));
+                retainedItems.Insert(0, new DynamicFormTemplatePageItem("Block", commentBlockId, null, 1));
+                retainedItems.Insert(0, new DynamicFormTemplatePageItem("Block", detailBlockId, null, 0));
             }
             return page with
             {
