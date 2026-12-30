@@ -354,7 +354,7 @@ public partial class ClientEditViewModel(
 
     private void ScheduleCoreAutoSave()
     {
-        if (!_isExistingClient || _isLoadingClient)
+        if (!_isExistingClient || _isLoadingClient || IsStructureEditing)
             return;
 
         _coreAutoSavePending = true;
@@ -887,6 +887,7 @@ public partial class ClientEditViewModel(
     private void OnDynamicFieldPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (!_isExistingClient ||
+            IsStructureEditing ||
             sender is not DynamicRecordFieldItem field ||
             !field.IsEditing ||
             e.PropertyName is null ||
