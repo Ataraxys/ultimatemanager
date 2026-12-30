@@ -124,6 +124,9 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                     var isSourceBacked = sourceMappingsByField.TryGetValue(field.Id, out var sourceMapping);
                     var canManuallyFillSourceValue = isSourceBacked && sourceMapping is { Required: false } &&
                         string.IsNullOrWhiteSpace(value);
+                    var isSummaryField =
+                        string.Equals(field.Label, "Summary", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(field.Label, "Compte rendu", StringComparison.OrdinalIgnoreCase);
                     var isCommentField =
                         string.Equals(field.Label, "Commentaires", StringComparison.OrdinalIgnoreCase) ||
                         string.Equals(field.Label, "Commentaire", StringComparison.OrdinalIgnoreCase);
@@ -141,7 +144,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                         IsRequired = sourceMapping?.Required ?? false,
                         // Notes and comments belong to the appointment history itself,
                         // not to the synchronized source contact fields. They must remain editable.
-                        IsEditable = isCommentField || field.FieldType == FieldType.Comment ||
+                        IsEditable = isSummaryField || isCommentField || field.FieldType == FieldType.Comment ||
                             (supportedForEditing && (!isSourceBacked || canManuallyFillSourceValue)),
                         Options = new ObservableCollection<string>(options)
                     };
@@ -310,6 +313,12 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                 string.Equals(cell.Label, "Commentaire", StringComparison.OrdinalIgnoreCase));
             if (savedComment is not null)
                 item.Comments = savedComment.Value;
+            var savedSummary = editableCells.FirstOrDefault(cell =>
+                cell.FieldDefinitionId == item.ReportFieldId ||
+                string.Equals(cell.Label, "Summary", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(cell.Label, "Compte rendu", StringComparison.OrdinalIgnoreCase));
+            if (savedSummary is not null)
+                item.Report = savedSummary.Value;
             await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
         }
     }
