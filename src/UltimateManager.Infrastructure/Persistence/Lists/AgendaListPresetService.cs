@@ -282,13 +282,14 @@ public sealed class AgendaListPresetService : IListPresetService
         var detailLabels = new HashSet<string>(
             ["Client", "Date rendez-vous", "Heure", "Heure début", "Heure fin", "Objet", "Statut", "Lieu"],
             StringComparer.OrdinalIgnoreCase);
-        var commentLabels = new HashSet<string>(
-            ["Summary", "Compte rendu", "Commentaires", "Commentaire"],
+        var summaryLabels = new HashSet<string>(["Summary", "Compte rendu"], StringComparer.OrdinalIgnoreCase);
+        var commentLabels = new HashSet<string>(["Commentaires", "Commentaire"],
             StringComparer.OrdinalIgnoreCase);
         var documentLabels = new HashSet<string>(["Documents", "Document", "Pièces jointes", "PJ"],
             StringComparer.OrdinalIgnoreCase);
 
         var detailBlock = template.Blocks.FirstOrDefault(block =>
+            string.Equals(block.Name, "Informations obligatoires", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(block.Name, "Détails du rendez-vous", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(block.Name, "Rendez-vous", StringComparison.OrdinalIgnoreCase));
         var commentBlock = template.Blocks.FirstOrDefault(block =>
@@ -301,7 +302,7 @@ public sealed class AgendaListPresetService : IListPresetService
         var detailBlockId = detailBlock?.Id ?? Guid.NewGuid();
         var commentBlockId = commentBlock?.Id ?? Guid.NewGuid();
         var documentBlockId = documentBlock?.Id ?? Guid.NewGuid();
-        var details = new List<DynamicFormTemplateField>();
+        var required = new List<DynamicFormTemplateField>();
         var comments = new List<DynamicFormTemplateField>();
         var documents = new List<DynamicFormTemplateField>();
         var otherBlocks = new List<DynamicFormTemplateBlock>();
@@ -337,8 +338,8 @@ public sealed class AgendaListPresetService : IListPresetService
                 : string.Equals(field.Label, "Compte rendu", StringComparison.OrdinalIgnoreCase)
                     ? field with { Label = "Summary" }
                     : field;
-            if (detailLabels.Contains(normalized.Label))
-                details.Add(normalized);
+            if (detailLabels.Contains(normalized.Label) || summaryLabels.Contains(normalized.Label))
+                required.Add(normalized);
             else if (commentLabels.Contains(normalized.Label))
                 comments.Add(normalized);
             else if (documentLabels.Contains(normalized.Label) || normalized.FieldType == FieldType.Document)
@@ -348,13 +349,14 @@ public sealed class AgendaListPresetService : IListPresetService
         }
 
         bool IsKnownField(DynamicFormTemplateField field) =>
-            detailLabels.Contains(field.Label) || commentLabels.Contains(field.Label) ||
-            documentLabels.Contains(field.Label) || field.FieldType == FieldType.Document;
+            detailLabels.Contains(field.Label) || summaryLabels.Contains(field.Label) ||
+            commentLabels.Contains(field.Label) || documentLabels.Contains(field.Label) ||
+            field.FieldType == FieldType.Document;
 
         var blocks = new List<DynamicFormTemplateBlock>
         {
-            new(detailBlockId, "Détails du rendez-vous", 0,
-                details.Select((field, index) => field with { DisplayOrder = index }).ToArray()),
+            new(detailBlockId, "Informations obligatoires", 0,
+                required.Select((field, index) => field with { DisplayOrder = index }).ToArray()),
             new(commentBlockId, "Commentaires", 1,
                 comments.Select((field, index) => field with { DisplayOrder = index }).ToArray()),
             new(documentBlockId, "Documents / PJ", 2,
