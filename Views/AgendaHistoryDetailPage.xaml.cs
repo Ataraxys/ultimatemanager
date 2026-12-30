@@ -5,8 +5,8 @@ namespace UltimateManager.Views;
 
 public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 {
-    private bool _isEditing = true;
-    private string _statusText = "Modifications en cours…";
+    private bool _isEditing = false;
+    private string _statusText = string.Empty;
 
     public bool IsEditing
     {
