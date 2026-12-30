@@ -3139,7 +3139,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
             await _automaticBackupService.SaveAfterChangeAsync();
 
-            await Shell.Current.GoToAsync(isNewClient ? $"../ClientDetailsPage?id={_viewModel.ClientId}" : "..");
+            if (_viewModel.IsExternalRecord)
+                await Navigation.PopAsync();
+            else
+                await Shell.Current.GoToAsync(isNewClient ? $"../ClientDetailsPage?id={_viewModel.ClientId}" : "..");
         }
         catch (Exception exception)
         {
@@ -3161,7 +3164,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             try
             {
                 await _viewModel.CancelStructureEditingAsync();
-                await Shell.Current.GoToAsync("..");
+                if (_viewModel.IsExternalRecord)
+                    await Navigation.PopAsync();
+                else
+                    await Shell.Current.GoToAsync("..");
             }
             catch (Exception exception)
             {
