@@ -9,7 +9,6 @@
             MinimumWidthRequest="56" MinimumHeightRequest="56"
             Padding="0"
             FontSize="34"
-            HorizontalTextAlignment="Center"
             FontFamily="OpenSansRegular"
             CornerRadius="28"
             BackgroundColor="{DynamicResource Accent}"
