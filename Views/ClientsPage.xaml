@@ -56,7 +56,17 @@
          <Label Text="{Binding FullName, Converter={StaticResource ContactInitialsConverter}}" FontFamily="OpenSansSemibold" FontSize="13" TextColor="{DynamicResource Primary}" HorizontalOptions="Center" VerticalOptions="Center"/>
         </Border>
         <Label Grid.Column="1" Text="{Binding FullName}" FontFamily="OpenSansSemibold" FontSize="16" TextColor="{DynamicResource TextPrimary}" VerticalOptions="End"/>
-        <Label Grid.Column="1" Grid.Row="1" Text="{Binding TagsDisplay}" FontSize="12" TextColor="{DynamicResource Primary}" VerticalOptions="Start" IsVisible="{Binding TagsDisplay, Converter={StaticResource StringNotEmptyConverter}}"/>
+        <FlexLayout Grid.Column="1" Grid.Row="1" BindableLayout.ItemsSource="{Binding Tags}" Direction="Row" Wrap="Wrap" AlignItems="Start" AlignContent="Start">
+         <BindableLayout.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+           <Border Padding="8,3" Margin="0,1,5,2" StrokeThickness="0" StrokeShape="RoundRectangle 9"
+                   BackgroundColor="{Binding ., Converter={StaticResource TagBubbleBackgroundConverter}}">
+            <Label Text="{Binding .}" FontSize="10" FontAttributes="Bold"
+                   TextColor="{Binding ., Converter={StaticResource TagBubbleTextConverter}}" />
+           </Border>
+          </DataTemplate>
+         </BindableLayout.ItemTemplate>
+        </FlexLayout>
         <Label Grid.Column="1" Grid.Row="2" Text="{Binding City}" FontSize="13" TextColor="{DynamicResource Gray500}" VerticalOptions="Start"/>
         <ImageButton Grid.Column="2" Grid.RowSpan="3" Source="tag.svg" WidthRequest="38" HeightRequest="38" Padding="9"
                      BackgroundColor="{DynamicResource SurfaceAlt}"
