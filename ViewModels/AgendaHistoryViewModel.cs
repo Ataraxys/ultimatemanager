@@ -522,11 +522,14 @@ public partial class AgendaHistoryRecordItem : ObservableObject
     public bool CanAttachDocument => DocumentFieldId != Guid.Empty;
     public bool HasLocation => !string.IsNullOrWhiteSpace(Location);
     public bool HasSummaryPreview => !string.IsNullOrWhiteSpace(Report);
-    public bool IsClientVisible => IsColumnVisible("Client");
-    public bool IsDateVisible => IsColumnVisible("Date rendez-vous", "Date");
-    public bool IsTimeVisible => IsColumnVisible("Heure début", "Heure");
-    public bool IsSubjectVisible => IsColumnVisible("Objet");
-    public bool IsStatusVisible => IsColumnVisible("Statut");
+    public bool HasSubject => !string.IsNullOrWhiteSpace(Subject);
+    public bool HasStatus => !string.IsNullOrWhiteSpace(Status);
+    public bool HasClient => !string.IsNullOrWhiteSpace(Client);
+    public bool IsClientVisible => IsColumnVisible("Client") && HasClient;
+    public bool IsDateVisible => IsColumnVisible("Date rendez-vous", "Date") && !string.IsNullOrWhiteSpace(DateText);
+    public bool IsTimeVisible => IsColumnVisible("Heure début", "Heure") && !string.IsNullOrWhiteSpace(TimeText);
+    public bool IsSubjectVisible => IsColumnVisible("Objet") && HasSubject;
+    public bool IsStatusVisible => IsColumnVisible("Statut") && HasStatus;
     public bool IsLocationVisible => IsColumnVisible("Lieu") && HasLocation;
     public bool IsSummaryVisible => IsColumnVisible("Summary", "Compte rendu") && HasSummaryPreview;
 
