@@ -310,11 +310,24 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     /// Opens an existing dynamic record in the same editor surface and interaction
     /// pipeline used by contact sheets (drag/drop, insertion zones, locks and history).
     /// </summary>
+    public void PrepareExternalRecordLoad()
+    {
+        _hasClientQuery = true;
+        _viewModel.IsBusy = true;
+    }
+
     public async Task LoadExternalRecordAsync(EntityRecordModel record, TemplateDefinition template, Guid requiredBlockId)
     {
         _hasClientQuery = true;
-        await _viewModel.LoadExternalRecordAsync(record, template, requiredBlockId);
-        Title = template.Template.Name;
+        try
+        {
+            await _viewModel.LoadExternalRecordAsync(record, template, requiredBlockId);
+            Title = template.Template.Name;
+        }
+        finally
+        {
+            _viewModel.IsBusy = false;
+        }
     }
 
     protected override async void OnAppearing()
@@ -1286,9 +1299,43 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         _insertTargetBlock = null;
     }
 
-    private void OnAddStandaloneFieldFromSheetClicked(object? sender, EventArgs e)
+    private async void OnAddStandaloneFieldFromSheetClicked(object? sender, EventArgs e)
     {
         if (_isAddingStructureItem) return;
+
+        if (_insertTargetBlock is null)
+        {
+            var eligibleBlocks = _viewModel.EditableDynamicBlocks
+                .Where(block => !block.IsStandaloneGroup && !block.IsSystemRequired)
+                .ToList();
+            if (eligibleBlocks.Count == 0)
+            {
+                await DisplayAlertAsync("Aucun bloc disponible",
+                    "Ajoutez d’abord un bloc ou choisissez un bloc existant pour y placer le champ.", "OK");
+                return;
+            }
+
+            var labels = eligibleBlocks.Select((block, index) => $"{index + 1}. {block.Name}").ToArray();
+            var choice = await DisplayActionSheet("Dans quel bloc ajouter le champ ?", "Annuler", null, labels);
+            var selectedIndex = Array.FindIndex(labels, label => string.Equals(label, choice, StringComparison.Ordinal));
+            if (selectedIndex < 0)
+                return;
+
+            _insertTargetBlock = eligibleBlocks[selectedIndex];
+            if (!_insertTargetBlock.IsUnlocked)
+            {
+                if (!await DisplayAlertAsync("Déverrouiller le bloc ?",
+                        $"Le bloc « {_insertTargetBlock.Name} » est verrouillé. Le déverrouiller pour ajouter le champ ?",
+                        "Déverrouiller", "Annuler"))
+                {
+                    _insertTargetBlock = null;
+                    return;
+                }
+
+                await _viewModel.ToggleBlockLockAsync(_insertTargetBlock);
+            }
+        }
+
         AddElementSheet.IsVisible = false;
         ListObjectSheet.IsVisible = false;
         StandaloneFieldSheet.IsVisible = true;
