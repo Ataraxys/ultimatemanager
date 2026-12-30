@@ -1,11 +1,21 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="UltimateManager.Views.FloatingStructureAddButton">
-    <ImageButton Source="plus.svg" Clicked="OnClicked"
-                 WidthRequest="58" HeightRequest="58" Padding="16"
-                 CornerRadius="29"
-                 BackgroundColor="{DynamicResource Secondary}"
-                 BorderWidth="0"
-                 SemanticProperties.Description="Ajouter un élément à la fiche" />
+             x:Class="UltimateManager.Views.FloatingStructureAddButton"
+             x:Name="Root">
+    <Button Text="+"
+            Clicked="OnClicked"
+            WidthRequest="56" HeightRequest="56"
+            MinimumWidthRequest="56" MinimumHeightRequest="56"
+            Padding="0"
+            FontSize="32"
+            FontFamily="OpenSansRegular"
+            FontAttributes="Light"
+            CornerRadius="28"
+            BackgroundColor="{DynamicResource Accent}"
+            TextColor="{DynamicResource OnAccent}"
+            BorderWidth="0"
+            HorizontalOptions="Center"
+            VerticalOptions="Center"
+            SemanticProperties.Description="{Binding Source={x:Reference Root}, Path=Description}" />
 </ContentView>
