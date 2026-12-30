@@ -32,7 +32,7 @@ public partial class AgendaHistoryDetailPage : ContentPage
             // insertion zones, block locks, page tabs, undo/redo and persistence pipeline.
             var context = await _viewModel.GetRecordEditorContextAsync(_item.RecordId);
             var editorPage = _services.GetRequiredService<ClientEditPage>();
-            await editorPage.LoadExternalRecordAsync(context.Record, context.Template);
+            await editorPage.LoadExternalRecordAsync(context.Record, context.Template, context.RequiredBlockId);
             await Navigation.PushAsync(editorPage);
         }
         catch (Exception exception)
