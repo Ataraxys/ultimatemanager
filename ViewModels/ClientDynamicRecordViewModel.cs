@@ -815,9 +815,11 @@ public sealed class ClientDynamicRecordViewModel(
         foreach (var listObject in listObjects)
         {
             listObject.Meetings.Clear();
+            // Agenda shows all appointments linked to this contact, not only future ones.
+            // The dedicated history list presents the same records in reverse order.
             var orderedMeetings = listObject.IsAgendaHistoryList
                 ? meetings.OrderByDescending(item => item.StartAt)
-                : meetings.Where(item => item.StartAt >= DateTime.Now).OrderBy(item => item.StartAt);
+                : meetings.OrderBy(item => item.StartAt);
             foreach (var meeting in orderedMeetings)
                 listObject.Meetings.Add(meeting);
             listObject.OnMeetingsChanged();
