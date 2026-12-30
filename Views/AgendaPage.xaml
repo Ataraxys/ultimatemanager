@@ -150,12 +150,30 @@
                                         <Label Text="{Binding StartAt, StringFormat='{0:HH:mm}'}"
                                                FontSize="13" FontAttributes="Bold"
                                                TextColor="{DynamicResource Primary}"
-                                               HorizontalTextAlignment="Center" />
-                                        <BoxView HeightRequest="1" Color="{DynamicResource Primary}"
-                                                 Opacity="0.35" />
+                                               HorizontalTextAlignment="Center">
+                                            <Label.Triggers>
+                                                <DataTrigger TargetType="Label" Binding="{Binding IsAllDay}" Value="True">
+                                                    <Setter Property="Text" Value="Journée" />
+                                                    <Setter Property="FontSize" Value="10" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
+                                        <BoxView HeightRequest="1" Color="{DynamicResource Primary}" Opacity="0.35">
+                                            <BoxView.Triggers>
+                                                <DataTrigger TargetType="BoxView" Binding="{Binding IsAllDay}" Value="True">
+                                                    <Setter Property="IsVisible" Value="False" />
+                                                </DataTrigger>
+                                            </BoxView.Triggers>
+                                        </BoxView>
                                         <Label Text="{Binding EndAt, StringFormat='{0:HH:mm}'}"
                                                FontSize="11" TextColor="{DynamicResource Primary}"
-                                               HorizontalTextAlignment="Center" />
+                                               HorizontalTextAlignment="Center">
+                                            <Label.Triggers>
+                                                <DataTrigger TargetType="Label" Binding="{Binding IsAllDay}" Value="True">
+                                                    <Setter Property="IsVisible" Value="False" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
                                     </VerticalStackLayout>
                                 </Border>
                                 <VerticalStackLayout Grid.Column="1" Spacing="5">
