@@ -127,7 +127,7 @@
                                                     IsVisible="{Binding Source={x:Reference DetailsPage}, Path=BindingContext.HasMoreAgendaHistory}"
                                                     Clicked="OnToggleAgendaHistoryClicked" Padding="8,3" FontSize="11"
                                                     Style="{StaticResource QuietButton}" />
-                                            <Button Grid.Column="2" ImageSource="settings.svg" Clicked="OnConfigureAgendaListClicked"
+                                            <Button Grid.Column="2" Text="Colonnes" ImageSource="settings.svg" Clicked="OnConfigureAgendaListClicked"
                                                     Padding="8,3" FontSize="13" Style="{StaticResource QuietButton}" />
                                         </Grid>
                                         <ActivityIndicator IsRunning="{Binding Source={x:Reference DetailsPage}, Path=BindingContext.IsAgendaHistoryLoading}"
