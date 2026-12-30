@@ -74,7 +74,8 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
             var display = JsonSerializer.Deserialize<ListDisplayDefinition>(list.DisplayDefinitionJson, JsonOptions)
                 ?? new ListDisplayDefinition(1, [], null, true);
             _maxVisibleOccurrences = Math.Clamp(display.MaxVisibleOccurrences, 1, 50);
-            var reportField = FindField(fields.Values, "Compte rendu");
+            var reportField = FindField(fields.Values, "Summary") ??
+                              FindField(fields.Values, "Compte rendu");
             var commentsField = FindField(fields.Values, "Commentaires");
             var urlField = FindField(fields.Values, "URL");
             var documentField = FindField(fields.Values, "Documents");
