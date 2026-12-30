@@ -60,8 +60,28 @@ public sealed class AgendaListPresetService : IListPresetService
             });
         if (existing is not null)
         {
-            var existingTemplate = await EnsureAgendaRecordTemplateStructureAsync(existing.RecordTemplateId, cancellationToken);
-            var existingFields = existingTemplate.Blocks.SelectMany(block => block.Fields)
+            var existingTemplate = await _templateCatalog.GetByIdAsync(existing.RecordTemplateId, cancellationToken)
+                ?? throw new InvalidOperationException("Le modèle de fiche rendez-vous est introuvable.");
+            if (existingTemplate.IsSystem)
+            {
+                // System templates are intentionally read-only in TemplateEditorViewModel.
+                // Move appointment history to one shared, editable workspace template.
+                var editableTemplate = (await _templateCatalog.GetAvailableAsync(cancellationToken))
+                    .FirstOrDefault(template =>
+                        !template.IsSystem &&
+                        string.Equals(template.Name, "Fiche rendez-vous", StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(template.EntityType, "ListItem", StringComparison.OrdinalIgnoreCase));
+                editableTemplate ??= await _templateRepository.CloneAsync(
+                    existingTemplate.Id, "Fiche rendez-vous", cancellationToken);
+                existing = await _listRepository.SaveAsync(existing with
+                {
+                    RecordTemplateId = editableTemplate.Id,
+                    UpdatedAt = DateTime.UtcNow
+                }, cancellationToken);
+            }
+            var existingTemplateReady = await EnsureAgendaRecordTemplateStructureAsync(
+                existing.RecordTemplateId, cancellationToken);
+            var existingFields = existingTemplateReady.Blocks.SelectMany(block => block.Fields)
                 .Concat(existingTemplate.StandaloneFields ?? [])
                 .GroupBy(field => field.Label, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
@@ -196,13 +216,19 @@ public sealed class AgendaListPresetService : IListPresetService
             return new ListPresetResult(existing, false);
         }
 
-        var recordTemplate = (await _templateCatalog.GetAvailableAsync(cancellationToken))
-            .FirstOrDefault(template =>
+        var availableTemplates = await _templateCatalog.GetAvailableAsync(cancellationToken);
+        var recordTemplate = availableTemplates
+            .Where(template =>
                 string.Equals(template.Name, "Fiche rendez-vous", StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(template.EntityType, "ListItem", StringComparison.OrdinalIgnoreCase));
+                string.Equals(template.EntityType, "ListItem", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(template => template.IsSystem)
+            .FirstOrDefault();
 
         if (recordTemplate is null)
             recordTemplate = await _templateRepository.CreateAsync("Fiche rendez-vous", "ListItem", cancellationToken);
+        else if (recordTemplate.IsSystem)
+            recordTemplate = await _templateRepository.CloneAsync(
+                recordTemplate.Id, "Fiche rendez-vous", cancellationToken);
 
         recordTemplate = await EnsureAgendaRecordTemplateStructureAsync(recordTemplate.Id, cancellationToken);
 
