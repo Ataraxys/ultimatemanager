@@ -291,6 +291,7 @@
                                       IsVisible="{Binding ShowBlockHeader}">
                                     
                                     <Entry Text="{Binding Name}" Placeholder="Nom du bloc" FontAttributes="Bold"
+                                           IsEnabled="{Binding IsSystemRequired, Converter={StaticResource InverseBooleanConverter}}"
                                            InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsReadOnly="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" Unfocused="OnBlockNameUnfocused" />
                                     
                                     <Grid Grid.Column="1" WidthRequest="44" HeightRequest="44" BackgroundColor="Transparent"
@@ -349,8 +350,8 @@
                                                         <Setter Property="Opacity" Value="1" />
                                                     </DataTrigger>
                                                 </VerticalStackLayout.Triggers>
-<Grid AutomationId="InsertionBefore" IsVisible="{Binding IsStructureProtected, Converter={StaticResource InverseBooleanConverter}}"
-                                                        HeightRequest="34" Margin="0,2" IsVisible="{Binding IsReorderTarget}">
+<Grid AutomationId="InsertionBefore" IsVisible="{Binding CanReceiveReorder}"
+                                                        HeightRequest="34" Margin="0,2">
                                                         <Grid.GestureRecognizers>
                                                             <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True"
                                                                                     DragOver="OnInsertionZoneDragOver"
@@ -394,7 +395,9 @@
                                                 <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
                                                      <Image Source="{Binding Icon}" WidthRequest="16" HeightRequest="16" VerticalOptions="Center" />
                                                      <Label Grid.Column="1" Text="{Binding Label}" FontSize="13" TextColor="{DynamicResource Gray500}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
-                                                      <Entry Grid.Column="1" Text="{Binding Label}" Placeholder="Nom du champ" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" Unfocused="OnFieldNameUnfocused" />
+                                                      <Entry Grid.Column="1" Text="{Binding Label}" Placeholder="Nom du champ"
+                                                             IsEnabled="{Binding IsStructureProtected, Converter={StaticResource InverseBooleanConverter}}"
+                                                             InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" Unfocused="OnFieldNameUnfocused" />
                                                       <Border Grid.Column="2" Padding="0" BackgroundColor="{DynamicResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 10" WidthRequest="48" HeightRequest="48"
                                                               IsVisible="{Binding CanEditStructure}" SemanticProperties.Description="Maintenir pour déplacer le champ">
                                                           <Border.GestureRecognizers>
