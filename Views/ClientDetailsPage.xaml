@@ -167,7 +167,7 @@
                                         </VerticalStackLayout>
                                         <Grid ColumnDefinitions="*,Auto">
                                             <Label Text="{Binding Source={x:Reference DetailsPage}, Path=BindingContext.AgendaHistoryError}"
-                                                   FontSize="10" TextColor="Tomato"
+                                                   FontSize="10" TextColor="{DynamicResource Danger}"
                                                    IsVisible="{Binding Source={x:Reference DetailsPage}, Path=BindingContext.AgendaHistoryError, Converter={StaticResource StringNotEmptyConverter}}" />
                                             <Button Grid.Column="1" Text="Voir tout" ImageSource="history.svg" Clicked="OnOpenAgendaHistoryClicked"
                                                     Padding="8,3" FontSize="11" Style="{StaticResource QuietButton}" />
@@ -255,7 +255,7 @@
                                                         <Border Margin="0,0,7,7" Padding="9,7"
                                                                 Stroke="{DynamicResource Gray200}" StrokeThickness="1"
                                                                 StrokeShape="RoundRectangle 12"
-                                                                BackgroundColor="#FFFFFF">
+                                                                BackgroundColor="{DynamicResource Surface}">
                                                             <Border.GestureRecognizers>
                                                                 <TapGestureRecognizer Tapped="OnFieldPaletteItemClicked" />
                                                             </Border.GestureRecognizers>
@@ -498,9 +498,9 @@
                     IsVisible="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}"
                     IsEnabled="{Binding IsLoading, Converter={StaticResource InverseBooleanConverter}}"
                     Clicked="OnDeleteClicked"
-                    BackgroundColor="#C62828"
+                    BackgroundColor="{DynamicResource Danger}"
                     HorizontalOptions="Fill" />
-            <Label Text="{Binding ValidationError}" TextColor="#C62828" IsVisible="{Binding ValidationError, Converter={StaticResource StringNotEmptyConverter}}" />
+            <Label Text="{Binding ValidationError}" TextColor="{DynamicResource Danger}" IsVisible="{Binding ValidationError, Converter={StaticResource StringNotEmptyConverter}}" />
             <Label Text="{Binding AutoSaveStatus}" FontSize="12" TextColor="{DynamicResource Gray500}" HorizontalOptions="End" />
         </VerticalStackLayout>
     </ScrollView>
