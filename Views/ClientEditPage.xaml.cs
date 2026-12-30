@@ -471,13 +471,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
-    private async void OnAddPageClicked(object? sender, EventArgs e)
-    {
-        var title = await DisplayPromptAsync("Nouvelle page", "Nom de la page", "Ajouter", "Annuler");
-        if (title is null) return;
-        try { await _viewModel.AddPageAsync(title); }
-        catch (Exception exception) { await DisplayAlertAsync("Ajout impossible", exception.Message, "OK"); }
-    }
+    private async void OnAddPageClicked(object? sender, EventArgs e) => await AddPageAsync();
 
 
     private void SetCopyInsertionTargets(bool active)
@@ -1297,6 +1291,27 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         AddElementSheet.IsVisible = false;
         _insertTargetBlock = null;
+    }
+
+    private async void OnAddPageFromSheetClicked(object? sender, EventArgs e)
+    {
+        if (_isAddingStructureItem) return;
+        AddElementSheet.IsVisible = false;
+        await AddPageAsync();
+    }
+
+    private async Task AddPageAsync()
+    {
+        var title = await DisplayPromptAsync("Nouvelle page", "Nom de la page", "Ajouter", "Annuler");
+        if (title is null) return;
+        try
+        {
+            await _viewModel.AddPageAsync(title);
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Ajout impossible", exception.Message, "OK");
+        }
     }
 
     private async void OnAddStandaloneFieldFromSheetClicked(object? sender, EventArgs e)
