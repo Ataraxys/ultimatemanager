@@ -3,21 +3,27 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="UltimateManager.Views.EditActionBar"
              x:Name="Root">
-    <Border Padding="8,6" BackgroundColor="{DynamicResource Surface}"
+    <Border Padding="12,10" BackgroundColor="{DynamicResource Secondary}"
             Stroke="{DynamicResource Border}" StrokeThickness="1"
             StrokeShape="RoundRectangle 18">
         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
-            <ImageButton Grid.Column="1" Source="close.svg"
-                         Clicked="OnCancelClicked"
-                         BackgroundColor="Transparent"
-                         WidthRequest="46" HeightRequest="46" Padding="12"
-                         SemanticProperties.Description="Annuler" />
-            <ImageButton Grid.Column="2" Source="save.svg"
-                         Clicked="OnSaveClicked"
-                         BackgroundColor="Transparent"
-                         WidthRequest="46" HeightRequest="46" Padding="12"
-                         IsVisible="{Binding Source={x:Reference Root}, Path=IsSaveVisible}"
-                         SemanticProperties.Description="Enregistrer" />
+            <VerticalStackLayout Spacing="2" VerticalOptions="Center"
+                                 IsVisible="{Binding Source={x:Reference Root}, Path=ShowStatus}">
+                <Label Text="{Binding Source={x:Reference Root}, Path=StatusText}"
+                       FontSize="12" TextColor="{DynamicResource TextSecondary}" />
+                <Label Text="Pensez à enregistrer vos modifications"
+                       FontSize="10" TextColor="{DynamicResource TextSecondary}"
+                       IsVisible="{Binding Source={x:Reference Root}, Path=ShowPendingHint}" />
+            </VerticalStackLayout>
+            <Button Grid.Column="1" Text="Annuler" Clicked="OnCancelClicked"
+                    Padding="14,10" FontSize="13"
+                    BackgroundColor="Transparent" TextColor="{DynamicResource Primary}"
+                    IsEnabled="{Binding Source={x:Reference Root}, Path=IsEnabled}" />
+            <Button Grid.Column="2" Text="Enregistrer" Clicked="OnSaveClicked"
+                    Padding="16,10" FontSize="13"
+                    BackgroundColor="{DynamicResource Primary}" TextColor="{DynamicResource OnPrimary}"
+                    IsVisible="{Binding Source={x:Reference Root}, Path=IsSaveVisible}"
+                    IsEnabled="{Binding Source={x:Reference Root}, Path=IsEnabled}" />
         </Grid>
     </Border>
 </ContentView>
