@@ -9,8 +9,8 @@
              x:Name="EditPage"
              x:DataType="viewModels:ClientEditViewModel"
              Title="Client">
-    <Grid>
-    <ScrollView x:Name="ClientEditScrollView">
+    <Grid RowDefinitions="*,Auto">
+    <ScrollView x:Name="ClientEditScrollView" Grid.Row="0">
         <ScrollView.GestureRecognizers>
             <DropGestureRecognizer AllowDrop="True"
                                    DragOver="OnReorderSurfaceDragOver"
@@ -617,30 +617,10 @@
                         IsVisible="{Binding HasAutoSaveError}" />
             </Grid>
 
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                <Button Text="Annuler"
-                        Clicked="OnCancelClicked"
-                        BackgroundColor="{DynamicResource Gray200}"
-                        TextColor="{DynamicResource Gray900}"
-                        IsVisible="{Binding IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
-                <Button Text="Retour"
-                        Clicked="OnCancelClicked"
-                        BackgroundColor="{DynamicResource Gray200}"
-                        TextColor="{DynamicResource Gray900}"
-                        IsVisible="{Binding IsStructureEditing}" />
-                <Button Grid.Column="1"
-                        Text="Créer la fiche"
-                        Clicked="OnSaveClicked"
-                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}"
-                        IsVisible="{Binding IsNewClient}" />
-                <Button Grid.Column="1"
-                        Text="Valider la structure"
-                        Clicked="OnSaveClicked"
-                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}"
-                        IsVisible="{Binding IsExistingStructureEditing}" />
-            </Grid>
         </VerticalStackLayout>
     </ScrollView>
+    <views:EditActionBar Grid.Row="1" IsSaveVisible="{Binding IsStructureEditing}"
+                         CancelClicked="OnCancelClicked" SaveClicked="OnSaveClicked" />
         <Grid x:Name="AddElementSheet" IsVisible="False" ZIndex="20" BackgroundColor="#66000000">
             <BoxView BackgroundColor="Transparent"><BoxView.GestureRecognizers><TapGestureRecognizer Tapped="OnCloseAddSheetClicked" /></BoxView.GestureRecognizers></BoxView>
             <Border VerticalOptions="End" Margin="10,0,10,10" Padding="18" MaximumHeightRequest="640" BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Gray200}" StrokeShape="RoundRectangle 24">
