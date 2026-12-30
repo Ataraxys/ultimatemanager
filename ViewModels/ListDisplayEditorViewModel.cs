@@ -258,8 +258,11 @@ public partial class ListDisplayEditorViewModel : ObservableObject
         var selected = display.Columns.ToDictionary(column => column.FieldDefinitionId);
 
         Fields.Clear();
-        var allFields = template.Blocks.SelectMany(block => block.Fields)
-            .Concat(template.StandaloneFields ?? [])
+        // The list can expose only the protected appointment core. Custom fields
+        // remain available in the record detail and never become list columns.
+        var requiredBlock = template.Blocks.FirstOrDefault(block =>
+            string.Equals(block.Name, "Informations obligatoires", StringComparison.OrdinalIgnoreCase));
+        var allFields = (requiredBlock?.Fields ?? [])
             .OrderBy(field => field.DisplayOrder)
             .ToArray();
         foreach (var field in allFields)
