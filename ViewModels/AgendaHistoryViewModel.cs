@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using UltimateManager.Application.Abstractions;
 using UltimateManager.Domain.Enums;
 using UltimateManager.Domain.ValueObjects;
+using UltimateManager.Models.DynamicForms;
 using UltimateManager.Services;
 
 namespace UltimateManager.ViewModels;
@@ -42,6 +43,23 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
     public ObservableCollection<AgendaHistoryRecordItem> Records { get; } = [];
 
     public Guid RecordTemplateId => _recordTemplateId;
+
+    public async Task<(EntityRecordModel Record, TemplateDefinition Template)> GetRecordEditorContextAsync(
+        Guid recordId,
+        CancellationToken cancellationToken = default)
+    {
+        if (recordId == Guid.Empty)
+            throw new ArgumentException("Le rendez-vous est obligatoire.", nameof(recordId));
+
+        var record = await _recordRepository.GetRecordAsync(recordId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche du rendez-vous est introuvable.");
+        if (record.Record.TemplateId != _recordTemplateId)
+            throw new InvalidOperationException("Le modèle de ce rendez-vous ne correspond plus à l'historique.");
+
+        var template = await _templateCatalog.GetByIdAsync(record.Record.TemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("Le modèle de fiche du rendez-vous est introuvable.");
+        return (record, template);
+    }
 
     [ObservableProperty]
     private bool isLoading;
