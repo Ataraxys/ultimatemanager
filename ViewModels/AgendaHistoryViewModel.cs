@@ -190,7 +190,10 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                                  fieldType is FieldType.ShortText or FieldType.Number or FieldType.Date or
                                      FieldType.Email or FieldType.Url)
                         };
-                    }).ToArray();
+                    })
+                    .Where(cell => !string.IsNullOrWhiteSpace(cell.Label) &&
+                                   !string.IsNullOrWhiteSpace(cell.Value))
+                    .ToArray();
 
                 var commentPreview = recordBlocks.SelectMany(block => block.Fields)
                     .FirstOrDefault(cell =>
