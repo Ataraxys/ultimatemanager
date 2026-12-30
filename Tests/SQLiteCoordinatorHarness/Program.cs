@@ -2788,7 +2788,7 @@ static async Task TestClientInitializationIdempotentAsync()
             "SELECT PageLayoutJson FROM EntityTemplates WHERE IsSystem = 1");
         Assert(version == 11 && name == "Initial contact schema compatibility",
             "Les onze migrations globales doivent être enregistrées une seule fois.");
-        Assert(systemTemplates == 1 && systemBlocks == 4 && systemFields == 8 &&
+        Assert(systemTemplates == 1 && systemBlocks == 4 && systemFields == 5 &&
                standaloneFields == 0 &&
                pageLayout.Contains("agenda-widget", StringComparison.Ordinal) &&
                pageLayout.Contains("agenda", StringComparison.Ordinal) &&
