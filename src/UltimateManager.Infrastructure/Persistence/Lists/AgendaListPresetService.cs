@@ -86,6 +86,7 @@ public sealed class AgendaListPresetService : IListPresetService
                 .Select(label => existingFields.TryGetValue(label, out var field) ? field.Id : Guid.Empty)
                 .Where(id => id != Guid.Empty)
                 .ToHashSet();
+            var hadUnsupportedDisplayColumns = false;
             if (existingDisplay is not null)
             {
                 var restrictedColumns = existingDisplay.Columns
@@ -93,7 +94,8 @@ public sealed class AgendaListPresetService : IListPresetService
                     .OrderBy(column => column.DisplayOrder)
                     .Select((column, index) => column with { DisplayOrder = index })
                     .ToArray();
-                if (restrictedColumns.Length != existingDisplay.Columns.Count)
+                hadUnsupportedDisplayColumns = restrictedColumns.Length != existingDisplay.Columns.Count;
+                if (hadUnsupportedDisplayColumns)
                 {
                     existingDisplay = new ListDisplayDefinition(
                         existingDisplay.Version,
@@ -150,6 +152,19 @@ public sealed class AgendaListPresetService : IListPresetService
                     existing = await _listRepository.SaveAsync(existing with
                     {
                         DisplayDefinitionJson = JsonSerializer.Serialize(upgradedDisplay, JsonOptions),
+                        UpdatedAt = DateTime.UtcNow
+                    }, cancellationToken);
+                }
+            }
+
+            if (hadUnsupportedDisplayColumns && existingDisplay is not null)
+            {
+                var restrictedJson = JsonSerializer.Serialize(existingDisplay, JsonOptions);
+                if (!string.Equals(restrictedJson, existing.DisplayDefinitionJson, StringComparison.Ordinal))
+                {
+                    existing = await _listRepository.SaveAsync(existing with
+                    {
+                        DisplayDefinitionJson = restrictedJson,
                         UpdatedAt = DateTime.UtcNow
                     }, cancellationToken);
                 }
