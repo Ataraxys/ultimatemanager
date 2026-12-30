@@ -4,20 +4,22 @@ public partial class EditActionBar : ContentView
 {
     public static readonly BindableProperty IsSaveVisibleProperty =
         BindableProperty.Create(nameof(IsSaveVisible), typeof(bool), typeof(EditActionBar), true);
+    public static readonly BindableProperty ShowStatusProperty =
+        BindableProperty.Create(nameof(ShowStatus), typeof(bool), typeof(EditActionBar), false);
+    public static readonly BindableProperty ShowPendingHintProperty =
+        BindableProperty.Create(nameof(ShowPendingHint), typeof(bool), typeof(EditActionBar), false);
+    public static readonly BindableProperty StatusTextProperty =
+        BindableProperty.Create(nameof(StatusText), typeof(string), typeof(EditActionBar), string.Empty);
 
-    public bool IsSaveVisible
-    {
-        get => (bool)GetValue(IsSaveVisibleProperty);
-        set => SetValue(IsSaveVisibleProperty, value);
-    }
+    public bool IsSaveVisible { get => (bool)GetValue(IsSaveVisibleProperty); set => SetValue(IsSaveVisibleProperty, value); }
+    public bool ShowStatus { get => (bool)GetValue(ShowStatusProperty); set => SetValue(ShowStatusProperty, value); }
+    public bool ShowPendingHint { get => (bool)GetValue(ShowPendingHintProperty); set => SetValue(ShowPendingHintProperty, value); }
+    public string StatusText { get => (string)GetValue(StatusTextProperty); set => SetValue(StatusTextProperty, value); }
 
     public event EventHandler? CancelClicked;
     public event EventHandler? SaveClicked;
 
-    public EditActionBar()
-    {
-        InitializeComponent();
-    }
+    public EditActionBar() => InitializeComponent();
 
     private void OnCancelClicked(object? sender, EventArgs e) => CancelClicked?.Invoke(this, e);
     private void OnSaveClicked(object? sender, EventArgs e) => SaveClicked?.Invoke(this, e);
