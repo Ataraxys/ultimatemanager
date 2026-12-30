@@ -306,6 +306,17 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         _viewModel.Load(null);
     }
 
+    /// <summary>
+    /// Opens an existing dynamic record in the same editor surface and interaction
+    /// pipeline used by contact sheets (drag/drop, insertion zones, locks and history).
+    /// </summary>
+    public async Task LoadExternalRecordAsync(EntityRecordModel record, TemplateDefinition template)
+    {
+        _hasClientQuery = true;
+        await _viewModel.LoadExternalRecordAsync(record, template);
+        Title = template.Template.Name;
+    }
+
     protected override async void OnAppearing()
     {
         base.OnAppearing();
