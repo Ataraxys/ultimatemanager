@@ -47,10 +47,19 @@
                             <Image Source="tag.svg" WidthRequest="17" HeightRequest="17" VerticalOptions="Center" />
                             <Label Grid.Column="1" Text="Tags" FontAttributes="Bold" FontSize="13" VerticalOptions="Center" />
                         </Grid>
-                        <Label Text="{Binding TagsText}"
-                               FontSize="12"
-                               TextColor="{DynamicResource Primary}"
-                               IsVisible="True" />
+                        <FlexLayout BindableLayout.ItemsSource="{Binding CurrentClient.Tags}" Direction="Row"
+                                    Wrap="Wrap" AlignItems="Start" AlignContent="Start">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <Border Padding="9,4" Margin="0,2,6,2" StrokeThickness="0"
+                                            StrokeShape="RoundRectangle 10"
+                                            BackgroundColor="{Binding ., Converter={StaticResource TagBubbleBackgroundConverter}}">
+                                        <Label Text="{Binding .}" FontSize="11" FontAttributes="Bold"
+                                               TextColor="{Binding ., Converter={StaticResource TagBubbleTextConverter}}" />
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </FlexLayout>
                         <Entry Text="{Binding TagsText, Mode=TwoWay}"
                                FontSize="13"
                                Placeholder="Tags séparés par des virgules"
