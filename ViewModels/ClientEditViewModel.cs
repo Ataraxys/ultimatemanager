@@ -176,10 +176,10 @@ public partial class ClientEditViewModel(
                 block.IsSystemRequired = _isExternalRecord &&
                     _requiredExternalBlockId != Guid.Empty &&
                     block.BlockDefinitionId == _requiredExternalBlockId;
-                foreach (var field in block.Fields)
+                foreach (var fieldItem in block.Fields)
                 {
-                    field.IsStructureProtected = block.IsSystemRequired;
-                    field.CanEditStructure = block.IsStructureEditing && !block.IsSystemRequired;
+                    fieldItem.IsStructureProtected = block.IsSystemRequired;
+                    fieldItem.CanEditStructure = block.IsStructureEditing && !block.IsSystemRequired;
                 }
             }
             return blocks;
