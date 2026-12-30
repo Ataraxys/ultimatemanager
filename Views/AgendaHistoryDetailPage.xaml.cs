@@ -73,21 +73,25 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
             return;
         }
 
+        ClientEditPage? editorPage = null;
+        var editorWasPushed = false;
         try
         {
-            // Reuse the exact ClientEditPage interaction surface: same drag coordinator,
-            // insertion zones, block locks, page tabs, undo/redo and persistence pipeline.
-            var editorPage = _services.GetRequiredService<ClientEditPage>();
+            // Reuse the exact ClientEditPage interaction surface: same floating add,
+            // action bar, page tabs, drag coordinator, locks, undo/redo and save pipeline.
+            editorPage = _services.GetRequiredService<ClientEditPage>();
             editorPage.PrepareExternalRecordLoad();
             await Navigation.PushAsync(editorPage);
+            editorWasPushed = true;
 
-            // Show the shared editor immediately; resolve and materialize the record
-            // after navigation so database work cannot leave the detail screen frozen.
+            // Resolve data only after the editor is visible.
             var context = await _viewModel.GetRecordEditorContextAsync(_item.RecordId);
             await editorPage.LoadExternalRecordAsync(context.Record, context.Template, context.RequiredBlockId);
         }
         catch (Exception exception)
         {
+            if (editorWasPushed)
+                await Navigation.PopAsync();
             await DisplayAlertAsync("Modification de la structure impossible", exception.Message, "OK");
         }
     }
