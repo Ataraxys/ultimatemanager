@@ -47,6 +47,19 @@
                        FontSize="12" />
                 <Entry Text="{Binding TagsText}" Placeholder="Tags (séparés par des virgules)" ReturnType="Done"
                        IsReadOnly="{Binding IsIdentityEditable, Converter={StaticResource InverseBooleanConverter}}" />
+                <FlexLayout BindableLayout.ItemsSource="{Binding TagPreviewItems}" Direction="Row"
+                            Wrap="Wrap" AlignItems="Start" AlignContent="Start">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <Border Padding="9,4" Margin="0,1,6,3" StrokeThickness="0"
+                                    StrokeShape="RoundRectangle 10"
+                                    BackgroundColor="{Binding ., Converter={StaticResource TagBubbleBackgroundConverter}}">
+                                <Label Text="{Binding .}" FontSize="11" FontAttributes="Bold"
+                                       TextColor="{Binding ., Converter={StaticResource TagBubbleTextConverter}}" />
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </FlexLayout>
             </VerticalStackLayout>
 
             <VerticalStackLayout IsVisible="{Binding IsNewClient}" Spacing="8">
