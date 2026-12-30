@@ -614,7 +614,8 @@
                        FontSize="11"
                        TextColor="{DynamicResource Gray500}"
                        VerticalOptions="Center"
-                       HorizontalOptions="End" />
+                       HorizontalOptions="End"
+                       IsVisible="False" />
                 <Button Grid.Column="1"
                         Text="Réessayer"
                         Clicked="OnRetryAutoSaveClicked"
