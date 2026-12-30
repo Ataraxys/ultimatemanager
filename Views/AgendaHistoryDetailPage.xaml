@@ -152,7 +152,9 @@
                         Style="{StaticResource QuietButton}" IsVisible="{Binding HasUrl}" />
             </VerticalStackLayout>
         </ScrollView>
-        <views:EditActionBar Grid.Row="2" IsSaveVisible="True"
+        <views:EditActionBar Grid.Row="2" IsVisible="{Binding IsEditing}"
+                             IsSaveVisible="True" ShowStatus="True"
+                             StatusText="{Binding StatusText}"
                              CancelClicked="OnCancelClicked" SaveClicked="OnSaveClicked" />
     </Grid>
 </ContentPage>
