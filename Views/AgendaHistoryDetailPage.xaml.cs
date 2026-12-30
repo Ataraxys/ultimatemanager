@@ -3,27 +3,65 @@ using UltimateManager.ViewModels;
 
 namespace UltimateManager.Views;
 
-public partial class AgendaHistoryDetailPage : ContentPage
+public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 {
     private readonly AgendaHistoryViewModel _viewModel;
-    private readonly AgendaHistoryRecordItem _item;
+    private AgendaHistoryRecordItem? _item;
+    private Guid _contactId;
+    private Guid _recordId;
+    private bool _isLoaded;
     private readonly IServiceProvider _services;
 
-    public AgendaHistoryDetailPage(
-        AgendaHistoryViewModel viewModel,
-        AgendaHistoryRecordItem item,
-        IServiceProvider services)
+    public AgendaHistoryDetailPage(AgendaHistoryViewModel viewModel, IServiceProvider services)
     {
         InitializeComponent();
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
-        _item = item ?? throw new ArgumentNullException(nameof(item));
         _services = services ?? throw new ArgumentNullException(nameof(services));
+    }
+
+    public AgendaHistoryDetailPage(AgendaHistoryViewModel viewModel, AgendaHistoryRecordItem item,
+        IServiceProvider services) : this(viewModel, services)
+    {
+        _item = item ?? throw new ArgumentNullException(nameof(item));
         BindingContext = item;
+        _isLoaded = true;
+    }
+
+    public void ApplyQueryAttributes(IDictionary<string, object> query)
+    {
+        _contactId = query.TryGetValue("contactId", out var contactValue) &&
+            Guid.TryParse(contactValue?.ToString(), out var contactId) ? contactId : Guid.Empty;
+        _recordId = query.TryGetValue("recordId", out var recordValue) &&
+            Guid.TryParse(recordValue?.ToString(), out var recordId) ? recordId : Guid.Empty;
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        if (_isLoaded || _contactId == Guid.Empty || _recordId == Guid.Empty) return;
+        try
+        {
+            await _viewModel.LoadAsync(_contactId);
+            _item = _viewModel.Records.FirstOrDefault(record => record.RecordId == _recordId);
+            if (_item is null)
+            {
+                await DisplayAlertAsync("Rendez-vous introuvable", "Ce rendez-vous n’est plus disponible.", "OK");
+                await Shell.Current.GoToAsync("..");
+                return;
+            }
+            BindingContext = _item;
+            _isLoaded = true;
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Ouverture impossible", exception.Message, "OK");
+            await Shell.Current.GoToAsync("..");
+        }
     }
 
     private async void OnEditStructureClicked(object? sender, EventArgs e)
     {
-        if (_viewModel.RecordTemplateId == Guid.Empty)
+        if (_item is null || _viewModel.RecordTemplateId == Guid.Empty)
             return;
 
         try
@@ -45,6 +83,7 @@ public partial class AgendaHistoryDetailPage : ContentPage
     {
         try
         {
+            if (_item is null) return;
             await _viewModel.SaveDetailsAsync(_item);
             await DisplayAlertAsync("Enregistré", "Les modifications du rendez-vous ont été enregistrées.", "OK");
         }
@@ -55,12 +94,23 @@ public partial class AgendaHistoryDetailPage : ContentPage
     }
 
     private async void OnCloseClicked(object? sender, EventArgs e) =>
-        await Navigation.PopModalAsync();
+        await Shell.Current.GoToAsync("..");
+
+    private async void OnCancelClicked(object? sender, EventArgs e)
+    {
+        if (_contactId != Guid.Empty)
+        {
+            try { await _viewModel.LoadAsync(_contactId); }
+            catch { /* Keep navigation available if refresh fails. */ }
+        }
+        await Shell.Current.GoToAsync("..");
+    }
 
     private async void OnAttachDocumentClicked(object? sender, EventArgs e)
     {
         try
         {
+            var file = if (_item is null) return;
             var file = await FilePicker.Default.PickAsync(new PickOptions
             {
                 PickerTitle = "Joindre un document au rendez-vous"
@@ -78,7 +128,7 @@ public partial class AgendaHistoryDetailPage : ContentPage
 
     private async void OnOpenDocumentClicked(object? sender, EventArgs e)
     {
-        if (!_item.HasDocument) return;
+        if (_item is null || !_item.HasDocument) return;
         try
         {
             await Launcher.Default.OpenAsync(
@@ -92,7 +142,7 @@ public partial class AgendaHistoryDetailPage : ContentPage
 
     private async void OnOpenUrlClicked(object? sender, EventArgs e)
     {
-        if (!_item.HasUrl) return;
+        if (_item is null || !_item.HasUrl) return;
         try { await Launcher.Default.OpenAsync(_item.Url); }
         catch (Exception exception) { await DisplayAlertAsync("Ouverture impossible", exception.Message, "OK"); }
     }
