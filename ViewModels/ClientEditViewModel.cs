@@ -27,6 +27,7 @@ public partial class ClientEditViewModel(
     private DateTime _createdAt;
     private bool _isExistingClient;
     private bool _isExternalRecord;
+    private Guid _requiredExternalBlockId;
     private Guid _workingTemplateId;
     private Guid _sourceTemplateId;
     private bool _templateSelectionLoaded;
@@ -170,7 +171,12 @@ public partial class ClientEditViewModel(
         {
             var blocks = _dynamicRecordViewModel.DisplayBlocks;
             foreach (var block in blocks)
+            {
                 block.IsStructureEditing = IsStructureEditing;
+                block.IsSystemRequired = _isExternalRecord &&
+                    _requiredExternalBlockId != Guid.Empty &&
+                    block.BlockDefinitionId == _requiredExternalBlockId;
+            }
             return blocks;
         }
     }
@@ -400,6 +406,7 @@ public partial class ClientEditViewModel(
     public async Task LoadExternalRecordAsync(
         EntityRecordModel record,
         TemplateDefinition template,
+        Guid requiredBlockId,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(record);
@@ -414,6 +421,7 @@ public partial class ClientEditViewModel(
         _clientId = Guid.Empty;
         _workingTemplateId = template.Template.Id;
         _sourceTemplateId = template.Template.Id;
+        _requiredExternalBlockId = requiredBlockId;
         _templateSelectionLoaded = true;
         Identity = string.Empty;
         TagsText = string.Empty;
