@@ -420,6 +420,25 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         }
     }
 
+    private async void OnAgendaHistoryPreviewRecordTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is not BindableObject { BindingContext: AgendaHistoryPreviewItem item } ||
+            item.RecordId == Guid.Empty || _clientId == Guid.Empty)
+            return;
+
+        _isNavigatingToChildPage = true;
+        try
+        {
+            await Shell.Current.GoToAsync(
+                $"{nameof(AgendaHistoryPage)}?contactId={_clientId}&recordId={item.RecordId}");
+        }
+        catch
+        {
+            _isNavigatingToChildPage = false;
+            throw;
+        }
+    }
+
     private async void OnOpenAgendaHistoryClicked(object? sender, EventArgs e)
     {
         if (_clientId == Guid.Empty)
