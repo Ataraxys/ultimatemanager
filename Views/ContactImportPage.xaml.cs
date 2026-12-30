@@ -152,7 +152,23 @@ public partial class ContactImportPage : ContentPage
                         .ToList();
                     var addressField = fields.FirstOrDefault(field => field.FieldType == FieldType.Address);
                     if (addressField is not null)
-                        values[addressField.Id] = _serializer.Serialize(new AddressValue { Address = BuildAddress(importedClient) });
+                    {
+                        var addressValue = new AddressValue { Address = BuildAddress(importedClient) };
+                        if (importedClient.Latitude is double latitude &&
+                            importedClient.Longitude is double longitude &&
+                            double.IsFinite(latitude) && double.IsFinite(longitude) &&
+                            latitude is >= -90 and <= 90 &&
+                            longitude is >= -180 and <= 180)
+                        {
+                            addressValue.Location = new GeoPointValue
+                            {
+                                Latitude = latitude,
+                                Longitude = longitude
+                            };
+                        }
+
+                        values[addressField.Id] = _serializer.Serialize(addressValue);
+                    }
                     var phoneField = fields.FirstOrDefault(field => field.FieldType == FieldType.Phone);
                     if (phoneField is not null && !string.IsNullOrWhiteSpace(importedClient.PhoneNumber))
                         values[phoneField.Id] = _serializer.Serialize(new PhoneNumberValue { Number = importedClient.PhoneNumber, IsPrimary = true });
