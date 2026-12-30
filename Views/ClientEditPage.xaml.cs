@@ -427,11 +427,22 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnPageSelected(object? sender, EventArgs e)
     {
-        if (sender is Button { BindingContext: DynamicFormTemplatePage page })
-        {
+        if ((sender as BindableObject)?.BindingContext is not DynamicFormTemplatePage page)
+            return;
+
+        // A structure draft is in-memory only. Flushing field autosave here can
+        // contend with the record load and make page navigation appear frozen.
+        if (!_viewModel.IsStructureEditing)
             await _viewModel.FlushAutoSaveAsync();
-            _viewModel.SelectPage(page.Id);
-        }
+
+        _viewModel.SelectPage(page.Id);
+    }
+
+    private void OnFloatingAddClicked(object? sender, EventArgs e)
+    {
+        if (!_viewModel.IsStructureEditing)
+            return;
+        ShowAddElementSheet(null);
     }
 
     private async void OnBlockLockClicked(object? sender, EventArgs e)
