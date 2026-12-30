@@ -171,7 +171,7 @@
             <VerticalStackLayout IsVisible="{Binding IsStructureEditorVisible}" Spacing="18">
             <Label Text="STRUCTURE DE LA PAGE" FontSize="12" FontFamily="OpenSansSemibold" TextColor="{DynamicResource Gray500}" />
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding PageItems}"
-                                 BindableLayout.ItemTemplate="{StaticResource TemplatePageItemTemplateSelector}"
+                                 BindableLayout.ItemTemplateSelector="{StaticResource TemplatePageItemTemplateSelector}"
                                  Spacing="12">
                 <BindableLayout.EmptyView>
                     <Border Padding="20" Stroke="{DynamicResource Gray200}" StrokeShape="RoundRectangle 16">
