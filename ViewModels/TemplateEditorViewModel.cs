@@ -218,9 +218,15 @@ public sealed class TemplateEditorViewModel(
             StandaloneFields.Add(new TemplateFieldEditorItem(field));
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(SelectedPageId));
+        var isAppointmentRecordTemplate =
+            string.Equals(template.Template.Name, "Fiche rendez-vous", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(template.Template.EntityType, "ListItem", StringComparison.OrdinalIgnoreCase);
+        var requiredBlockId = isAppointmentRecordTemplate
+            ? template.Blocks.OrderBy(block => block.DisplayOrder).FirstOrDefault()?.Id
+            : null;
         foreach (var block in template.Blocks)
         {
-            Blocks.Add(new TemplateBlockEditorItem(block));
+            Blocks.Add(new TemplateBlockEditorItem(block, requiredBlockId == block.Id));
         }
         RefreshPageItems();
         OnPropertyChanged(nameof(TemplateName));
@@ -715,11 +721,12 @@ public sealed class TemplateEditorViewModel(
 
 public sealed class TemplateBlockEditorItem : ObservableObject
 {
-    public TemplateBlockEditorItem(BlockDefinitionModel model)
+    public TemplateBlockEditorItem(BlockDefinitionModel model, bool isRequiredSection = false)
     {
         Model = model.Block;
+        IsRequiredSection = isRequiredSection;
         Fields = new ObservableCollection<TemplateFieldEditorItem>(model.Fields.Select(field => new TemplateFieldEditorItem(field)));
-        if (string.Equals(Model.Name, "Informations obligatoires", StringComparison.OrdinalIgnoreCase))
+        if (IsRequiredSection)
         {
             foreach (var field in Fields)
                 field.IsSystemRequired = true;
@@ -731,8 +738,7 @@ public sealed class TemplateBlockEditorItem : ObservableObject
     public ObservableCollection<TemplateFieldEditorItem> Fields { get; }
     public Guid Id => Model.Id;
     public bool IsLegacyAgendaHistoryOnly => Fields.Count > 0 && Fields.All(templateField => templateField.IsLegacyAgendaHistory);
-    public bool IsRequiredSection =>
-        string.Equals(Model.Name, "Informations obligatoires", StringComparison.OrdinalIgnoreCase);
+    public bool IsRequiredSection { get; }
 
     public string Name
     {
