@@ -5,7 +5,7 @@
     <ImageButton Source="plus.svg" Clicked="OnClicked"
                  WidthRequest="58" HeightRequest="58" Padding="16"
                  CornerRadius="29"
-                 BackgroundColor="{DynamicResource Primary}"
+                 BackgroundColor="{DynamicResource Secondary}"
                  BorderWidth="0"
                  SemanticProperties.Description="Ajouter un élément à la fiche" />
 </ContentView>
