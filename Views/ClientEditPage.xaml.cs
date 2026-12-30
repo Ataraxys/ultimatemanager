@@ -310,10 +310,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     /// Opens an existing dynamic record in the same editor surface and interaction
     /// pipeline used by contact sheets (drag/drop, insertion zones, locks and history).
     /// </summary>
-    public async Task LoadExternalRecordAsync(EntityRecordModel record, TemplateDefinition template)
+    public async Task LoadExternalRecordAsync(EntityRecordModel record, TemplateDefinition template, Guid requiredBlockId)
     {
         _hasClientQuery = true;
-        await _viewModel.LoadExternalRecordAsync(record, template);
+        await _viewModel.LoadExternalRecordAsync(record, template, requiredBlockId);
         Title = template.Template.Name;
     }
 
@@ -3124,7 +3124,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             {
                 await _viewModel.FlushAutoSaveAsync();
                 await _viewModel.SaveStructureAsync();
-                if (!await _viewModel.SaveDynamicAsync())
+                if (!_viewModel.IsExternalRecord && !await _viewModel.SaveDynamicAsync())
                 {
                     await DisplayAlertAsync("Enregistrement impossible", "Les valeurs de la fiche n’ont pas pu être enregistrées.", "OK");
                     return;
