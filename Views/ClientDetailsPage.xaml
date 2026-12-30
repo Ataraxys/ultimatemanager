@@ -337,44 +337,45 @@
                                                         <Label Text="{Binding Value}" VerticalOptions="Center" LineBreakMode="WordWrap" />
                                                         <Button Grid.Column="1" Text="Ouvrir" ImageSource="file_text.svg" Clicked="OnOpenDynamicFieldClicked" Padding="8,3" IsVisible="{Binding HasUrlValue}" />
                                                     </Grid>
-                                                    <Grid IsVisible="{Binding IsPhone}" ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="5">
-                                                        <Entry Text="{Binding CountryCode, Mode=TwoWay}"
-                                                               Keyboard="Telephone"
-                                                               Placeholder="+33"
-                                                               WidthRequest="80"
-                                                               IsVisible="{Binding IsEditing}"
-                                                               IsReadOnly="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
-                                                        <Entry Grid.Column="1"
-                                                               Text="{Binding PhoneNumber, Mode=TwoWay}"
-                                                               Keyboard="Telephone"
-                                                               Placeholder="Téléphone"
-                                                               IsVisible="{Binding IsEditing}"
-                                                               IsReadOnly="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
-                                                        <ImageButton Grid.Column="2"
-                                                                     Source="phone_call.svg"
-                                                                     WidthRequest="40" HeightRequest="40"
-                                                                     Padding="10"
-                                                                     BackgroundColor="Transparent"
-                                                                     Clicked="OnCallDynamicFieldClicked"
-                                                                     IsVisible="{Binding HasPhoneValue}"
-                                                                     SemanticProperties.Description="Appeler ce numéro normalement" />
-                                                        <ImageButton Grid.Column="4"
-                                                                     Source="whatsapp.svg"
-                                                                     WidthRequest="40" HeightRequest="40"
-                                                                     Padding="10"
-                                                                     BackgroundColor="Transparent"
-                                                                     Clicked="OnOpenWhatsAppClicked"
-                                                                     IsVisible="{Binding HasPhoneValue}"
-                                                                     SemanticProperties.Description="Ouvrir la conversation WhatsApp de ce numéro" />
-                                                        <ImageButton Grid.Column="3"
-                                                                     Source="message_square.svg"
-                                                                     WidthRequest="40" HeightRequest="40"
-                                                                     Padding="10"
-                                                                     BackgroundColor="Transparent"
-                                                                     Clicked="OnSendSmsClicked"
-                                                                     IsVisible="{Binding HasPhoneValue}"
-                                                                     SemanticProperties.Description="Envoyer un SMS à ce numéro" />
-                                                    </Grid>
+                                                    <VerticalStackLayout IsVisible="{Binding IsPhone}" Spacing="6">
+                                                        <Grid ColumnDefinitions="76,*" ColumnSpacing="6"
+                                                              IsVisible="{Binding IsEditing}">
+                                                            <Entry Text="{Binding CountryCode, Mode=TwoWay}"
+                                                                   Keyboard="Telephone"
+                                                                   Placeholder="+33" />
+                                                            <Entry Grid.Column="1"
+                                                                   Text="{Binding PhoneNumber, Mode=TwoWay}"
+                                                                   Keyboard="Telephone"
+                                                                   Placeholder="Téléphone" />
+                                                        </Grid>
+                                                        <Label Text="{Binding Value}" LineBreakMode="WordWrap"
+                                                               IsVisible="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
+                                                        <Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="4"
+                                                              HorizontalOptions="Start"
+                                                              IsVisible="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}">
+                                                            <ImageButton Source="phone_call.svg"
+                                                                         WidthRequest="38" HeightRequest="38"
+                                                                         Padding="9"
+                                                                         BackgroundColor="Transparent"
+                                                                         Clicked="OnCallDynamicFieldClicked"
+                                                                         IsVisible="{Binding HasPhoneValue}"
+                                                                         SemanticProperties.Description="Appeler ce numéro normalement" />
+                                                            <ImageButton Grid.Column="1" Source="message_square.svg"
+                                                                         WidthRequest="38" HeightRequest="38"
+                                                                         Padding="9"
+                                                                         BackgroundColor="Transparent"
+                                                                         Clicked="OnSendSmsClicked"
+                                                                         IsVisible="{Binding HasPhoneValue}"
+                                                                         SemanticProperties.Description="Envoyer un SMS à ce numéro" />
+                                                            <ImageButton Grid.Column="2" Source="whatsapp.svg"
+                                                                         WidthRequest="38" HeightRequest="38"
+                                                                         Padding="9"
+                                                                         BackgroundColor="Transparent"
+                                                                         Clicked="OnOpenWhatsAppClicked"
+                                                                         IsVisible="{Binding HasPhoneValue}"
+                                                                         SemanticProperties.Description="Ouvrir la conversation WhatsApp de ce numéro" />
+                                                        </Grid>
+                                                    </VerticalStackLayout>
                                                     <Label Text="Téléphone principal" FontSize="12" TextColor="{DynamicResource Primary}"
                                                            IsVisible="{Binding IsPrimaryPhone}" />
                                                     <HorizontalStackLayout IsVisible="{Binding IsPhone}" Spacing="8">
@@ -418,15 +419,16 @@
                                                                        IsVisible="{Binding IsEditing}" />
                                                             </VerticalStackLayout>
                                                         </Grid>
-                                                        <HorizontalStackLayout Spacing="8">
+                                                        <FlexLayout Direction="Row" Wrap="Wrap" AlignItems="Start"
+                                                                    JustifyContent="Start">
                                                             <Button Text="Choisir sur la carte" ImageSource="map_pin.svg"
                                                                     Clicked="OnPickLocationClicked"
-                                                                    Padding="10,4"
+                                                                    Margin="0,0,6,6" Padding="10,4"
                                                                     IsVisible="{Binding IsEditing}" />
                                                             <Button Text="Ouvrir dans Google Maps" ImageSource="map_pin.svg"
                                                                     Clicked="OnOpenMapClicked"
-                                                                    Padding="10,4" />
-                                                        </HorizontalStackLayout>
+                                                                    Margin="0,0,6,6" Padding="10,4" />
+                                                        </FlexLayout>
                                                     </VerticalStackLayout>
                                                     <VerticalStackLayout IsVisible="{Binding IsGeoPoint}" Spacing="6">
                                                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8"
@@ -441,13 +443,15 @@
                                                                    Keyboard="Numeric"
                                                                     IsReadOnly="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
                                                         </Grid>
-                                                        <HorizontalStackLayout Spacing="8">
+                                                        <FlexLayout Direction="Row" Wrap="Wrap" AlignItems="Start"
+                                                                    JustifyContent="Start">
                                                             <Button Text="Choisir sur la carte" ImageSource="map_pin.svg"
                                                                     Clicked="OnPickLocationClicked"
-                                                                    Padding="10,4"
-                                                                     IsVisible="{Binding IsEditing}" />
-                                                            <Button Text="Ouvrir dans Google Maps" ImageSource="map_pin.svg" Clicked="OnOpenMapClicked" Padding="10,4" />
-                                                        </HorizontalStackLayout>
+                                                                    Margin="0,0,6,6" Padding="10,4"
+                                                                    IsVisible="{Binding IsEditing}" />
+                                                            <Button Text="Ouvrir dans Google Maps" ImageSource="map_pin.svg"
+                                                                    Clicked="OnOpenMapClicked" Margin="0,0,6,6" Padding="10,4" />
+                                                        </FlexLayout>
                                                     </VerticalStackLayout>
                                                     <VerticalStackLayout IsVisible="{Binding IsMeetings}" Spacing="8">
                                                     <Label Text="Aucun rendez-vous pour le moment." FontSize="12" TextColor="{DynamicResource Gray500}" IsVisible="{Binding HasMeetings, Converter={StaticResource InverseBooleanConverter}}" />
