@@ -108,9 +108,9 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 
     private async void OnAttachDocumentClicked(object? sender, EventArgs e)
     {
+        if (_item is null) return;
         try
         {
-            var file = if (_item is null) return;
             var file = await FilePicker.Default.PickAsync(new PickOptions
             {
                 PickerTitle = "Joindre un document au rendez-vous"
