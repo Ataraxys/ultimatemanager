@@ -6,18 +6,22 @@
              x:DataType="viewModels:AgendaHistoryViewModel"
              Title="Historique agenda">
     <Grid Padding="16" RowDefinitions="Auto,Auto,*" RowSpacing="14">
-        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
-            <Image Source="history.svg" WidthRequest="26" HeightRequest="26" VerticalOptions="Center" />
-            <VerticalStackLayout Grid.Column="1" Spacing="2">
-                <Label Text="Historique des rendez-vous" FontSize="23" FontAttributes="Bold" />
-                <Label Text="Retrouvez les rendez-vous et leurs comptes rendus"
-                       FontSize="12" TextColor="{DynamicResource TextSecondary}" />
-            </VerticalStackLayout>
-            <Button Grid.Column="2" Text="Actualiser" ImageSource="calendar_days.svg"
-                    Clicked="OnRefreshClicked" Padding="10,6" Style="{StaticResource QuietButton}" />
-            <Button Grid.Column="3" Text="Colonnes" ImageSource="settings.svg"
-                    Clicked="OnConfigureClicked" Padding="10,6" Style="{StaticResource QuietButton}" />
-        </Grid>
+        <VerticalStackLayout Spacing="8">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <Image Source="history.svg" WidthRequest="26" HeightRequest="26" VerticalOptions="Center" />
+                <VerticalStackLayout Grid.Column="1" Spacing="2">
+                    <Label Text="Historique des rendez-vous" FontSize="23" FontAttributes="Bold" />
+                    <Label Text="Retrouvez les rendez-vous et leurs comptes rendus"
+                           FontSize="12" TextColor="{DynamicResource TextSecondary}" />
+                </VerticalStackLayout>
+            </Grid>
+            <HorizontalStackLayout HorizontalOptions="End" Spacing="8">
+                <Button Text="Actualiser" ImageSource="calendar_days.svg"
+                        Clicked="OnRefreshClicked" Padding="10,6" Style="{StaticResource QuietButton}" />
+                <Button Text="Colonnes" ImageSource="settings.svg"
+                        Clicked="OnConfigureClicked" Padding="10,6" Style="{StaticResource QuietButton}" />
+            </HorizontalStackLayout>
+        </VerticalStackLayout>
         <ActivityIndicator Grid.Row="1" IsRunning="{Binding IsLoading}"
                            IsVisible="{Binding IsLoading}" Color="{DynamicResource Accent}" />
         <CollectionView Grid.Row="2" ItemsSource="{Binding Records}" SelectionMode="None">
