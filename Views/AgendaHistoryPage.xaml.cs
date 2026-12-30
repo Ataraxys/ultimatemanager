@@ -58,53 +58,15 @@ public partial class AgendaHistoryPage : ContentPage, IQueryAttributable
         await Shell.Current.GoToAsync($"{nameof(ListDisplayEditorPage)}?contactId={_contactId}");
     }
 
-    private async void OnSaveDetailsClicked(object? sender, EventArgs e)
+    private async void OnRecordTapped(object? sender, TappedEventArgs e)
     {
         if (sender is not BindableObject { BindingContext: AgendaHistoryRecordItem item })
             return;
 
         try
         {
-            await _viewModel.SaveDetailsAsync(item);
-        }
-        catch (Exception exception)
-        {
-            await DisplayAlertAsync("Enregistrement impossible", exception.Message, "OK");
-        }
-    }
-
-    private async void OnAttachDocumentClicked(object? sender, EventArgs e)
-    {
-        if (sender is not BindableObject { BindingContext: AgendaHistoryRecordItem item })
-            return;
-
-        try
-        {
-            var file = await FilePicker.Default.PickAsync(new PickOptions
-            {
-                PickerTitle = "Joindre un document au rendez-vous"
-            });
-            if (file is null)
-                return;
-
-            await using var stream = await file.OpenReadAsync();
-            await _viewModel.AttachDocumentAsync(item, stream, file.FileName, file.ContentType);
-        }
-        catch (Exception exception)
-        {
-            await DisplayAlertAsync("Pièce jointe impossible", exception.Message, "OK");
-        }
-    }
-
-    private async void OnOpenDocumentClicked(object? sender, EventArgs e)
-    {
-        if (sender is not BindableObject { BindingContext: AgendaHistoryRecordItem { HasDocument: true } item })
-            return;
-
-        try
-        {
-            await Launcher.Default.OpenAsync(
-                new OpenFileRequest("Ouvrir la pièce jointe", new ReadOnlyFile(item.DocumentPath)));
+            var detailPage = new AgendaHistoryDetailPage(_viewModel, item);
+            await Navigation.PushModalAsync(new NavigationPage(detailPage));
         }
         catch (Exception exception)
         {
@@ -112,18 +74,4 @@ public partial class AgendaHistoryPage : ContentPage, IQueryAttributable
         }
     }
 
-    private async void OnOpenUrlClicked(object? sender, EventArgs e)
-    {
-        if (sender is not BindableObject { BindingContext: AgendaHistoryRecordItem { HasUrl: true } item })
-            return;
-
-        try
-        {
-            await Launcher.Default.OpenAsync(item.Url);
-        }
-        catch (Exception exception)
-        {
-            await DisplayAlertAsync("Ouverture impossible", exception.Message, "OK");
-        }
-    }
 }
