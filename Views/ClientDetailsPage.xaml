@@ -348,7 +348,7 @@
                                                                    Keyboard="Telephone"
                                                                    Placeholder="Téléphone" />
                                                         </Grid>
-                                                        <Label Text="{Binding Value}" LineBreakMode="WordWrap"
+                                                        <Label Text="{Binding DisplayValue}" LineBreakMode="WordWrap"
                                                                IsVisible="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}" />
                                                         <Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="4"
                                                               HorizontalOptions="Start"
