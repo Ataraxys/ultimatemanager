@@ -6,12 +6,17 @@ public partial class AgendaHistoryDetailPage : ContentPage
 {
     private readonly AgendaHistoryViewModel _viewModel;
     private readonly AgendaHistoryRecordItem _item;
+    private readonly IServiceProvider _services;
 
-    public AgendaHistoryDetailPage(AgendaHistoryViewModel viewModel, AgendaHistoryRecordItem item)
+    public AgendaHistoryDetailPage(
+        AgendaHistoryViewModel viewModel,
+        AgendaHistoryRecordItem item,
+        IServiceProvider services)
     {
         InitializeComponent();
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _item = item ?? throw new ArgumentNullException(nameof(item));
+        _services = services ?? throw new ArgumentNullException(nameof(services));
         BindingContext = item;
     }
 
@@ -22,9 +27,11 @@ public partial class AgendaHistoryDetailPage : ContentPage
 
         try
         {
-            // Close the modal detail first so the Shell editor is displayed above the history page.
-            await Shell.Current.Navigation.PopModalAsync();
-            await Shell.Current.GoToAsync($"{nameof(TemplateEditorPage)}?id={_viewModel.RecordTemplateId}");
+            // Keep the appointment detail and history alive; push the editor onto
+            // the NavigationPage that already hosts this modal detail screen.
+            var editorPage = _services.GetRequiredService<TemplateEditorPage>();
+            await editorPage.LoadTemplateAsync(_viewModel.RecordTemplateId);
+            await Navigation.PushAsync(editorPage);
         }
         catch (Exception exception)
         {
@@ -46,7 +53,7 @@ public partial class AgendaHistoryDetailPage : ContentPage
     }
 
     private async void OnCloseClicked(object? sender, EventArgs e) =>
-        await Shell.Current.Navigation.PopModalAsync();
+        await Navigation.PopModalAsync();
 
     private async void OnAttachDocumentClicked(object? sender, EventArgs e)
     {
