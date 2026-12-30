@@ -4,37 +4,22 @@
              xmlns:viewModels="clr-namespace:UltimateManager.ViewModels"
              x:Class="UltimateManager.Views.ListDisplayEditorPage"
              x:DataType="viewModels:ListDisplayEditorViewModel"
-             Title="Historique agenda">
+             Title="Affichage de l’historique">
     <Grid Padding="16" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
         <VerticalStackLayout Spacing="4">
-            <Label Text="Informations visibles dans la liste" FontSize="23" FontAttributes="Bold" />
-            <Label Text="Cochez les informations à afficher sur chaque rendez-vous. Décochez celles à masquer. Cela ne modifie pas la fiche du rendez-vous."
+            <Label Text="Affichage de l’historique" FontSize="23" FontAttributes="Bold" />
+            <Label Text="Cochez uniquement les informations à afficher sur chaque rendez-vous. Les cases décochées disparaissent de la liste, sans supprimer les données de la fiche."
                    FontSize="12" TextColor="{DynamicResource TextSecondary}" />
         </VerticalStackLayout>
 
         <VerticalStackLayout Grid.Row="1" Spacing="8">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <Button Text="Personnaliser la fiche rendez-vous" Clicked="OnEditRecordTemplateClicked"
-                        Padding="12,6" Style="{StaticResource QuietButton}" />
-                <ActivityIndicator Grid.Column="1" IsRunning="{Binding IsLoading}"
-                                   IsVisible="{Binding IsLoading}" Color="{DynamicResource Accent}" />
-            </Grid>
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <Picker Title="Réutiliser un modèle enregistré"
-                        ItemsSource="{Binding AvailableTemplates}"
-                        SelectedItem="{Binding SelectedTemplate, Mode=TwoWay}"
-                        ItemDisplayBinding="{Binding Name}" />
-                <Button Grid.Column="1" Text="Appliquer" Clicked="OnApplyTemplateClicked"
-                        Padding="12,6" Style="{StaticResource QuietButton}" />
-            </Grid>
             <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8" VerticalOptions="Center">
-                <Label Text="Afficher par défaut" FontSize="12" VerticalOptions="Center" />
+                <Label Text="Rendez-vous sur la fiche" FontSize="12" VerticalOptions="Center" />
                 <Picker Grid.Column="1"
                         ItemsSource="{Binding VisibleOccurrenceChoices}"
                         SelectedItem="{Binding MaxVisibleOccurrences, Mode=TwoWay}"
-                        WidthRequest="76"
-                        HeightRequest="40" />
-                <Label Grid.Column="2" Text="rendez-vous, puis développer si besoin"
+                        WidthRequest="76" HeightRequest="40" />
+                <Label Grid.Column="2" Text="« Voir tout » affiche le reste."
                        FontSize="11" TextColor="{DynamicResource TextSecondary}"
                        VerticalOptions="Center" />
             </Grid>
@@ -75,19 +60,14 @@
                             Stroke="{DynamicResource Border}"
                             BackgroundColor="{DynamicResource Surface}"
                             StrokeShape="RoundRectangle 10">
-                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                             <CheckBox IsChecked="{Binding IsVisible, Mode=TwoWay}" VerticalOptions="Center" />
                             <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
                                 <Label Text="{Binding Label}" FontAttributes="Bold" />
                                 <Label Text="{Binding FieldTypeLabel}" FontSize="10"
                                        TextColor="{DynamicResource TextSecondary}" />
                             </VerticalStackLayout>
-                            <VerticalStackLayout Grid.Column="2" Spacing="0" VerticalOptions="Center">
-                                <Label Text="Saisie requise" FontSize="10" HorizontalTextAlignment="Center" />
-                                <CheckBox IsChecked="{Binding IsRequired, Mode=TwoWay}"
-                                          IsEnabled="{Binding IsRequiredEnabled}" HorizontalOptions="Center" />
-                            </VerticalStackLayout>
-                            <VerticalStackLayout Grid.Column="3" Spacing="2" VerticalOptions="Center">
+                            <VerticalStackLayout Grid.Column="2" Spacing="2" VerticalOptions="Center">
                                 <Button Text="↑" Clicked="OnMoveColumnUpClicked" Padding="4,0"
                                         WidthRequest="30" HeightRequest="28" Style="{StaticResource QuietButton}" />
                                 <Button Text="↓" Clicked="OnMoveColumnDownClicked" Padding="4,0"
@@ -100,20 +80,8 @@
         </CollectionView>
 
         <VerticalStackLayout Grid.Row="3" Spacing="8">
-            <HorizontalStackLayout Spacing="8">
-                <CheckBox IsChecked="{Binding SaveAsTemplate, Mode=TwoWay}" />
-                <Label Text="Enregistrer comme modèle réutilisable"
-                       FontSize="12" VerticalOptions="Center" />
-            </HorizontalStackLayout>
-            <Entry Text="{Binding TemplateName, Mode=TwoWay}" Placeholder="Nom du modèle"
-                   IsVisible="{Binding SaveAsTemplate}" />
-            <HorizontalStackLayout Spacing="8" IsVisible="{Binding SaveAsTemplate}">
-                <CheckBox IsChecked="{Binding SaveAsNewTemplate, Mode=TwoWay}" />
-                <Label Text="Créer un nouveau modèle"
-                       FontSize="11" VerticalOptions="Center" />
-            </HorizontalStackLayout>
             <Label Text="{Binding StatusMessage}" FontSize="12" TextColor="{DynamicResource Accent}" />
-            <Button Text="Enregistrer les modifications" Clicked="OnSaveClicked"
+            <Button Text="Enregistrer l’affichage" Clicked="OnSaveClicked"
                     IsEnabled="{Binding IsSaving, Converter={StaticResource InverseBooleanConverter}}" />
         </VerticalStackLayout>
     </Grid>
