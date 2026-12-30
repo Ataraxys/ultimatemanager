@@ -5,15 +5,13 @@ namespace UltimateManager.Views;
 public partial class AgendaHistoryDetailPage : ContentPage
 {
     private readonly AgendaHistoryViewModel _viewModel;
-    private AgendaHistoryRecordItem _item;
-    private readonly Guid _contactId;
+    private readonly AgendaHistoryRecordItem _item;
 
-    public AgendaHistoryDetailPage(AgendaHistoryViewModel viewModel, AgendaHistoryRecordItem item, Guid contactId)
+    public AgendaHistoryDetailPage(AgendaHistoryViewModel viewModel, AgendaHistoryRecordItem item)
     {
         InitializeComponent();
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _item = item ?? throw new ArgumentNullException(nameof(item));
-        _contactId = contactId;
         BindingContext = item;
     }
 
@@ -24,14 +22,9 @@ public partial class AgendaHistoryDetailPage : ContentPage
 
         try
         {
+            // Close the modal detail first so the Shell editor is displayed above the history page.
+            await Shell.Current.Navigation.PopModalAsync();
             await Shell.Current.GoToAsync($"{nameof(TemplateEditorPage)}?id={_viewModel.RecordTemplateId}");
-            await _viewModel.LoadAsync(_contactId);
-            var refreshed = _viewModel.Records.FirstOrDefault(record => record.RecordId == _item.RecordId);
-            if (refreshed is not null)
-            {
-                _item = refreshed;
-                BindingContext = _item;
-            }
         }
         catch (Exception exception)
         {
