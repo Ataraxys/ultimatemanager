@@ -82,7 +82,7 @@ public sealed class AgendaListPresetService : IListPresetService
             var existingTemplateReady = await EnsureAgendaRecordTemplateStructureAsync(
                 existing.RecordTemplateId, cancellationToken);
             var existingFields = existingTemplateReady.Blocks.SelectMany(block => block.Fields)
-                .Concat(existingTemplate.StandaloneFields ?? [])
+                .Concat(existingTemplateReady.StandaloneFields ?? [])
                 .GroupBy(field => field.Label, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
 
