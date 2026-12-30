@@ -128,6 +128,9 @@
                                     Padding="8,3" FontSize="11" />
                             <Button Grid.Column="3" Text=" " ImageSource="trash.svg" Clicked="OnDeleteListItemClicked"
                                     Padding="8,3" TextColor="#C62828" />
+                            <Button Text="+" Clicked="OnInsertAfterItemClicked" Padding="8,2"
+                                    BackgroundColor="{DynamicResource Secondary}" TextColor="{DynamicResource Primary}"
+                                    HorizontalOptions="Start" FontSize="14" />
                         </Grid>
                     </Border>
                 </DataTemplate>
