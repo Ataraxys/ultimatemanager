@@ -218,11 +218,8 @@ public sealed class TemplateEditorViewModel(
             StandaloneFields.Add(new TemplateFieldEditorItem(field));
         OnPropertyChanged(nameof(Pages));
         OnPropertyChanged(nameof(SelectedPageId));
-        var isAppointmentRecordTemplate =
-            string.Equals(template.Template.Name, "Fiche rendez-vous", StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(template.Template.EntityType, "ListItem", StringComparison.OrdinalIgnoreCase);
         var requiredBlockId = isAppointmentRecordTemplate
-            ? template.Blocks.OrderBy(block => block.DisplayOrder).FirstOrDefault()?.Id
+            ? template.Blocks.OrderBy(block => block.Block.DisplayOrder).FirstOrDefault()?.Block.Id
             : null;
         foreach (var block in template.Blocks)
         {
