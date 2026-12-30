@@ -251,6 +251,10 @@ public partial class ClientEditViewModel(
     [ObservableProperty]
     private string tagsText = string.Empty;
 
+    public IReadOnlyList<string> TagPreviewItems => ClientTagInputOperations.ParseTags(TagsText);
+
+    partial void OnTagsTextChanged(string value) => OnPropertyChanged(nameof(TagPreviewItems));
+
     [ObservableProperty]
     private string phoneNumber = string.Empty;
 
