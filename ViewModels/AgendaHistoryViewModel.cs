@@ -502,6 +502,16 @@ public partial class AgendaHistoryRecordItem : ObservableObject
     public Guid RecordId { get; init; }
     public string DateText { get; init; } = string.Empty;
     public string TimeText { get; init; } = string.Empty;
+    public string DateDayText => TryGetDate(DateText, out var date) ? date.ToString("dd") : DateText;
+    public string DateMonthText => TryGetDate(DateText, out var date)
+        ? date.ToString("MMM", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")).ToUpperInvariant()
+        : string.Empty;
+    public bool IsDateTileVisible => IsDateVisible || IsTimeVisible;
+    private static bool TryGetDate(string value, out DateTime date) =>
+        DateTime.TryParse(value, System.Globalization.CultureInfo.GetCultureInfo("fr-FR"),
+            System.Globalization.DateTimeStyles.None, out date) ||
+        DateTime.TryParse(value, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None, out date);
     public string Client { get; init; } = string.Empty;
     public string Subject { get; init; } = string.Empty;
     public string Status { get; init; } = string.Empty;
