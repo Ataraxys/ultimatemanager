@@ -5,24 +5,76 @@
              x:Class="UltimateManager.Views.AgendaHistoryDetailPage"
              x:DataType="viewModels:AgendaHistoryRecordItem"
              Title="Détail du rendez-vous">
-    <Grid RowDefinitions="Auto,*" Padding="16" RowSpacing="12">
-        <Grid RowDefinitions="Auto,Auto">
-            <VerticalStackLayout Spacing="3">
-                <Label Text="{Binding Subject}" FontSize="23" FontAttributes="Bold"
+    <Grid RowDefinitions="Auto,*" Padding="16" RowSpacing="12"
+          BackgroundColor="{DynamicResource PageBackground}">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <VerticalStackLayout Spacing="3" VerticalOptions="Center">
+                <Label Text="RENDEZ-VOUS" FontSize="10" CharacterSpacing="1.2"
+                       FontAttributes="Bold" TextColor="{DynamicResource TextSecondary}" />
+                <Label Text="{Binding Subject}" FontSize="22" FontAttributes="Bold"
                        TextColor="{DynamicResource TextPrimary}" />
-                <Label Text="{Binding DateText}" FontSize="13"
-                       TextColor="{DynamicResource TextSecondary}" />
             </VerticalStackLayout>
-            <HorizontalStackLayout Grid.Row="1" Spacing="8" HorizontalOptions="End">
+            <HorizontalStackLayout Grid.Column="1" Spacing="5" VerticalOptions="Center">
                 <Button Text="Modifier" ImageSource="edit.svg"
                         Clicked="OnEditStructureClicked" Style="{StaticResource QuietButton}"
                         Padding="9,5" FontSize="12" />
                 <Button Text="Fermer" Clicked="OnCloseClicked"
-                        Style="{StaticResource QuietButton}" Padding="12,7" />
+                        Style="{StaticResource QuietButton}" Padding="10,6" />
             </HorizontalStackLayout>
         </Grid>
         <ScrollView Grid.Row="1">
-            <VerticalStackLayout Spacing="14">
+            <VerticalStackLayout Spacing="12">
+                <Border Padding="15" BackgroundColor="{DynamicResource Surface}"
+                        Stroke="{DynamicResource Border}" StrokeThickness="1"
+                        StrokeShape="RoundRectangle 16">
+                    <VerticalStackLayout Spacing="12">
+                        <Label Text="DÉTAILS DU RENDEZ-VOUS" FontSize="10"
+                               CharacterSpacing="1.1" FontAttributes="Bold"
+                               TextColor="{DynamicResource TextSecondary}" />
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto"
+                              ColumnSpacing="12" RowSpacing="12">
+                            <VerticalStackLayout Spacing="3">
+                                <Label Text="Date" FontSize="11" TextColor="{DynamicResource TextSecondary}" />
+                                <Label Text="{Binding DateText}" FontSize="14" FontAttributes="Bold"
+                                       TextColor="{DynamicResource TextPrimary}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="3">
+                                <Label Text="Horaires" FontSize="11" TextColor="{DynamicResource TextSecondary}" />
+                                <Label Text="{Binding TimeRangeText}" FontSize="14" FontAttributes="Bold"
+                                       TextColor="{DynamicResource TextPrimary}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="1" Spacing="3">
+                                <Label Text="Contact" FontSize="11" TextColor="{DynamicResource TextSecondary}" />
+                                <Label Text="{Binding Client}" FontSize="14" FontAttributes="Bold"
+                                       TextColor="{DynamicResource TextPrimary}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="3">
+                                <Label Text="Statut" FontSize="11" TextColor="{DynamicResource TextSecondary}" />
+                                <Label Text="{Binding Status}" FontSize="14" FontAttributes="Bold"
+                                       TextColor="{DynamicResource TextPrimary}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="2" Grid.ColumnSpan="2" Spacing="3"
+                                                 IsVisible="{Binding HasLocation}">
+                                <Label Text="Lieu" FontSize="11" TextColor="{DynamicResource TextSecondary}" />
+                                <Label Text="{Binding Location}" FontSize="14"
+                                       TextColor="{DynamicResource TextPrimary}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+                <Border Padding="15" BackgroundColor="{DynamicResource Surface}"
+                        Stroke="{DynamicResource Border}" StrokeThickness="1"
+                        StrokeShape="RoundRectangle 16" IsVisible="{Binding HasReportField}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="SUMMARY" FontSize="10" CharacterSpacing="1.1"
+                               FontAttributes="Bold" TextColor="{DynamicResource TextSecondary}" />
+                        <Editor Text="{Binding Report, Mode=TwoWay}" AutoSize="TextChanges"
+                                MinimumHeightRequest="90" TextColor="{DynamicResource TextPrimary}"
+                                Placeholder="Ajouter un résumé du rendez-vous…"
+                                PlaceholderColor="{DynamicResource TextSecondary}"
+                                BackgroundColor="{DynamicResource SurfaceAlt}" />
+                    </VerticalStackLayout>
+                </Border>
                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding Blocks}" Spacing="12">
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="viewModels:AgendaHistoryBlockItem">
@@ -42,21 +94,33 @@
                                                            IsVisible="{Binding IsReadOnly}" />
                                                     <Entry Text="{Binding Value, Mode=TwoWay}"
                                                            IsVisible="{Binding IsSimpleText}"
-                                                           IsEnabled="{Binding IsEditable}" />
+                                                           IsEnabled="{Binding IsEditable}"
+                                                           TextColor="{DynamicResource TextPrimary}"
+                                                           PlaceholderColor="{DynamicResource TextSecondary}"
+                                                           BackgroundColor="{DynamicResource SurfaceAlt}"
+                                                           CursorColor="{DynamicResource Accent}" />
                                                     <Editor Text="{Binding Value, Mode=TwoWay}"
                                                             IsVisible="{Binding IsLongText}"
                                                             IsEnabled="{Binding IsEditable}"
-                                                            AutoSize="TextChanges" MinimumHeightRequest="90" />
+                                                            AutoSize="TextChanges" MinimumHeightRequest="90"
+                                                            TextColor="{DynamicResource TextPrimary}"
+                                                            PlaceholderColor="{DynamicResource TextSecondary}"
+                                                            BackgroundColor="{DynamicResource SurfaceAlt}"
+                                                            CursorColor="{DynamicResource Accent}" />
                                                     <DatePicker Date="{Binding DateValue, Mode=TwoWay}"
                                                                 IsVisible="{Binding IsDate}"
-                                                                IsEnabled="{Binding IsEditable}" Format="dd/MM/yyyy" />
+                                                                IsEnabled="{Binding IsEditable}" Format="dd/MM/yyyy"
+                                                                TextColor="{DynamicResource TextPrimary}"
+                                                                BackgroundColor="{DynamicResource SurfaceAlt}" />
                                                     <CheckBox IsChecked="{Binding BooleanValue, Mode=TwoWay}"
                                                               IsVisible="{Binding IsCheckbox}"
                                                               IsEnabled="{Binding IsEditable}" />
                                                     <Picker ItemsSource="{Binding Options}"
                                                             SelectedItem="{Binding SelectedOption, Mode=TwoWay}"
                                                             IsVisible="{Binding IsDropdown}"
-                                                            IsEnabled="{Binding IsEditable}" />
+                                                            IsEnabled="{Binding IsEditable}"
+                                                            TextColor="{DynamicResource TextPrimary}"
+                                                            BackgroundColor="{DynamicResource SurfaceAlt}" />
                                                 </VerticalStackLayout>
                                             </DataTemplate>
                                         </BindableLayout.ItemTemplate>
