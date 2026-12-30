@@ -4,7 +4,7 @@
              x:Class="UltimateManager.Views.FloatingStructureAddButton">
     <Border Padding="3" BackgroundColor="{DynamicResource Surface}"
             Stroke="{DynamicResource Border}" StrokeThickness="1"
-            StrokeShape="RoundRectangle 18" Shadow="{StaticResource CardShadow}">
+            StrokeShape="RoundRectangle 18">
         <ImageButton Source="plus.svg" Clicked="OnClicked"
                      WidthRequest="48" HeightRequest="48" Padding="12"
                      BackgroundColor="{DynamicResource Secondary}"
