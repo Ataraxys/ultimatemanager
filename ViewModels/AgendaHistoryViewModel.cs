@@ -51,12 +51,12 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
         if (recordId == Guid.Empty)
             throw new ArgumentException("Le rendez-vous est obligatoire.", nameof(recordId));
 
-        var record = await _recordRepository.GetRecordAsync(recordId, cancellationToken)
+        var applicationRecord = await _recordRepository.GetRecordAsync(recordId, cancellationToken)
             ?? throw new InvalidOperationException("La fiche du rendez-vous est introuvable.");
-        if (record.Record.TemplateId != _recordTemplateId)
+        if (applicationRecord.TemplateId != _recordTemplateId)
             throw new InvalidOperationException("Le modèle de ce rendez-vous ne correspond plus à l'historique.");
 
-        var catalogTemplate = await _templateCatalog.GetByIdAsync(record.Record.TemplateId, cancellationToken)
+        var catalogTemplate = await _templateCatalog.GetByIdAsync(applicationRecord.TemplateId, cancellationToken)
             ?? throw new InvalidOperationException("Le modèle de fiche du rendez-vous est introuvable.");
 
         // Adapt the catalog read model to the dynamic editor aggregate. The editor
@@ -112,6 +112,59 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
             .FirstOrDefault()?.Id ?? Guid.Empty;
         if (requiredBlockId == Guid.Empty)
             throw new InvalidOperationException("La section obligatoire du rendez-vous est introuvable.");
+        var record = new EntityRecordModel
+        {
+            Record = new EntityRecord
+            {
+                Id = applicationRecord.Id,
+                WorkspaceId = applicationRecord.WorkspaceId,
+                TemplateId = applicationRecord.TemplateId,
+                ExternalEntityId = applicationRecord.ExternalEntityId,
+                EntityType = applicationRecord.EntityType,
+                CreatedAt = applicationRecord.CreatedAt,
+                UpdatedAt = applicationRecord.UpdatedAt
+            },
+            Blocks = applicationRecord.Blocks.Select(block => new BlockInstanceModel
+            {
+                Block = new BlockInstance
+                {
+                    Id = block.Id,
+                    EntityRecordId = applicationRecord.Id,
+                    BlockDefinitionId = block.BlockDefinitionId,
+                    Name = block.Name,
+                    DisplayOrder = block.DisplayOrder
+                },
+                Values = block.Values.Select(value => new FieldValue
+                {
+                    Id = value.Id,
+                    EntityRecordId = applicationRecord.Id,
+                    FieldDefinitionId = value.FieldDefinitionId,
+                    ValueJson = value.ValueJson,
+                    UpdatedAt = value.UpdatedAt
+                }).ToList()
+            }).ToList(),
+            StandaloneFields = (applicationRecord.StandaloneFields ?? [])
+                .Select(field => new StandaloneFieldValueModel
+                {
+                    Definition = new FieldDefinition
+                    {
+                        Id = field.Definition.Id,
+                        BlockDefinitionId = Guid.Empty,
+                        Label = field.Definition.Label,
+                        FieldType = field.Definition.FieldType,
+                        DisplayOrder = field.Definition.DisplayOrder,
+                        OptionsJson = field.Definition.OptionsJson
+                    },
+                    Value = field.Value is null ? null : new FieldValue
+                    {
+                        Id = field.Value.Id,
+                        EntityRecordId = applicationRecord.Id,
+                        FieldDefinitionId = field.Value.FieldDefinitionId,
+                        ValueJson = field.Value.ValueJson,
+                        UpdatedAt = field.Value.UpdatedAt
+                    }
+                }).ToList()
+        };
         return (record, template, requiredBlockId);
     }
 
