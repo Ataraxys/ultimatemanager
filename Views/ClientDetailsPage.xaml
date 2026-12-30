@@ -51,14 +51,7 @@
                         <FlexLayout BindableLayout.ItemsSource="{Binding CurrentClient.Tags}" Direction="Row"
                                     Wrap="Wrap" AlignItems="Start" AlignContent="Start">
                             <BindableLayout.ItemTemplate>
-                                <DataTemplate x:DataType="x:String">
-                                    <Border Padding="9,4" Margin="<views:TagChip Tag="{Binding .}" />" StrokeThickness="0"
-                                            StrokeShape="RoundRectangle 10"
-                                            BackgroundColor="{Binding ., Converter={StaticResource TagBubbleBackgroundConverter}}">
-                                        <Label Text="{Binding .}" FontSize="11" FontAttributes="Bold"
-                                               TextColor="{Binding ., Converter={StaticResource TagBubbleTextConverter}}" />
-                                    </Border>
-                                </DataTemplate>
+                                <DataTemplate x:DataType="x:String"><views:TagChip Tag="{Binding .}" /></DataTemplate>
                             </BindableLayout.ItemTemplate>
                         </FlexLayout>
                         <Entry Text="{Binding TagsText, Mode=TwoWay}"
