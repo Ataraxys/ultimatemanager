@@ -135,32 +135,81 @@
                                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding Source={x:Reference DetailsPage}, Path=BindingContext.AgendaHistoryPreviewRecords}" Spacing="0">
                                             <BindableLayout.ItemTemplate>
                                                 <DataTemplate x:DataType="services:AgendaHistoryPreviewItem">
-                                                    <Border Padding="10" Margin="0,3"
-                                                            Stroke="{DynamicResource Gray200}"
-                                                            StrokeShape="RoundRectangle 10"
+                                                    <Border Padding="0" Margin="0,0,0,8"
+                                                            Stroke="{DynamicResource Border}" StrokeThickness="1"
+                                                            StrokeShape="RoundRectangle 14"
                                                             BackgroundColor="{DynamicResource Surface}">
                                                         <Border.GestureRecognizers>
                                                             <TapGestureRecognizer Tapped="OnAgendaHistoryPreviewRecordTapped" />
                                                         </Border.GestureRecognizers>
-                                                        <VerticalStackLayout Spacing="6">
-                                                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="4">
-                                                                <BindableLayout.ItemTemplate>
-                                                                    <DataTemplate x:DataType="services:AgendaHistoryPreviewField">
-                                                                        <VerticalStackLayout Spacing="0">
-                                                                            <Label Text="{Binding Label}" FontSize="10"
-                                                                                   FontAttributes="Bold"
-                                                                                   TextColor="{DynamicResource Gray600}" />
-                                                                            <Label Text="{Binding Value}" FontSize="12"
-                                                                                   TextColor="{DynamicResource Gray900}"
-                                                                                   MaxLines="3" LineBreakMode="TailTruncation" />
+                                                        <Grid ColumnDefinitions="4,*">
+                                                            <Border BackgroundColor="{DynamicResource Accent}"
+                                                                    StrokeThickness="0" StrokeShape="RoundRectangle 2" />
+                                                            <Grid Grid.Column="1" Padding="11" ColumnDefinitions="48,*"
+                                                                  ColumnSpacing="10">
+                                                                <Border Grid.Column="0" Padding="4,7"
+                                                                        BackgroundColor="{DynamicResource AccentSoft}"
+                                                                        StrokeThickness="0" StrokeShape="RoundRectangle 10"
+                                                                        VerticalOptions="Start"
+                                                                        IsVisible="{Binding IsDateTileVisible}">
+                                                                    <VerticalStackLayout Spacing="1" HorizontalOptions="Center">
+                                                                        <Label Text="{Binding DateDayText}" FontSize="18"
+                                                                               FontAttributes="Bold" TextColor="{DynamicResource Accent}"
+                                                                               HorizontalTextAlignment="Center"
+                                                                               IsVisible="{Binding IsDateVisible}" />
+                                                                        <Label Text="{Binding DateMonthText}" FontSize="8"
+                                                                               FontAttributes="Bold" TextColor="{DynamicResource Accent}"
+                                                                               HorizontalTextAlignment="Center"
+                                                                               IsVisible="{Binding IsDateVisible}" />
+                                                                        <Label Text="{Binding TimeText}" FontSize="10"
+                                                                               FontAttributes="Bold" TextColor="{DynamicResource Accent}"
+                                                                               HorizontalTextAlignment="Center"
+                                                                               IsVisible="{Binding IsTimeVisible}" />
+                                                                    </VerticalStackLayout>
+                                                                </Border>
+                                                                <VerticalStackLayout Grid.Column="1" Spacing="6">
+                                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                                                        <Label Text="{Binding Subject}" FontSize="14"
+                                                                               FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}"
+                                                                               MaxLines="2" LineBreakMode="TailTruncation"
+                                                                               IsVisible="{Binding IsSubjectVisible}" />
+                                                                        <Border Grid.Column="1" Padding="7,3"
+                                                                                BackgroundColor="{DynamicResource AccentSoft}"
+                                                                                StrokeThickness="0" StrokeShape="RoundRectangle 8"
+                                                                                IsVisible="{Binding IsStatusVisible}">
+                                                                            <Label Text="{Binding Status}" FontSize="9"
+                                                                                   FontAttributes="Bold" TextColor="{DynamicResource Accent}" />
+                                                                        </Border>
+                                                                    </Grid>
+                                                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="5"
+                                                                          IsVisible="{Binding IsLocationVisible}">
+                                                                        <Image Source="map_pin.svg" WidthRequest="13" HeightRequest="13"
+                                                                               VerticalOptions="Center" />
+                                                                        <Label Grid.Column="1" Text="{Binding Location}" FontSize="11"
+                                                                               TextColor="{DynamicResource TextSecondary}"
+                                                                               MaxLines="1" LineBreakMode="TailTruncation" />
+                                                                    </Grid>
+                                                                    <Border Padding="8,6" BackgroundColor="{DynamicResource SurfaceAlt}"
+                                                                            StrokeThickness="0" StrokeShape="RoundRectangle 9"
+                                                                            IsVisible="{Binding IsSummaryVisible}">
+                                                                        <VerticalStackLayout Spacing="2">
+                                                                            <Label Text="SUMMARY" FontSize="8" CharacterSpacing="1"
+                                                                                   FontAttributes="Bold" TextColor="{DynamicResource TextSecondary}" />
+                                                                            <Label Text="{Binding Summary}" FontSize="11"
+                                                                                   TextColor="{DynamicResource TextPrimary}"
+                                                                                   MaxLines="2" LineBreakMode="TailTruncation" />
                                                                         </VerticalStackLayout>
-                                                                    </DataTemplate>
-                                                                </BindableLayout.ItemTemplate>
-                                                            </VerticalStackLayout>
-                                                            <Label Text="Ouvrir le rendez-vous  ›" FontSize="10"
-                                                                   TextColor="{DynamicResource Primary}"
-                                                                   HorizontalOptions="End" />
-                                                        </VerticalStackLayout>
+                                                                    </Border>
+                                                                    <Grid ColumnDefinitions="*,Auto">
+                                                                        <Label Text="{Binding Client}" FontSize="10"
+                                                                               TextColor="{DynamicResource TextSecondary}"
+                                                                               IsVisible="{Binding IsClientVisible}" />
+                                                                        <Label Grid.Column="1" Text="Ouvrir  ›" FontSize="10"
+                                                                               FontAttributes="Bold" TextColor="{DynamicResource Accent}" />
+                                                                    </Grid>
+                                                                </VerticalStackLayout>
+                                                            </Grid>
+                                                        </Grid>
                                                     </Border>
                                                 </DataTemplate>
                                             </BindableLayout.ItemTemplate>
