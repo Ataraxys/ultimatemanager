@@ -383,7 +383,7 @@ public partial class ClientEditViewModel(
                 if (!cancellationToken.IsCancellationRequested)
                 {
                     _coreAutoSavePending = false;
-                    AutoSaveStatus = "Enregistré automatiquement";
+                    AutoSaveStatus = "Modification sauvegardée";
                 }
             }
             finally
