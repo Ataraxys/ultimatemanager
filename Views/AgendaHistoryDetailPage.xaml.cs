@@ -28,10 +28,11 @@ public partial class AgendaHistoryDetailPage : ContentPage
 
         try
         {
-            // Keep the appointment detail and history alive; push the editor onto
-            // the NavigationPage that already hosts this modal detail screen.
-            var editorPage = _services.GetRequiredService<TemplateEditorPage>();
-            await editorPage.LoadTemplateAsync(_viewModel.RecordTemplateId);
+            // Reuse the exact ClientEditPage interaction surface: same drag coordinator,
+            // insertion zones, block locks, page tabs, undo/redo and persistence pipeline.
+            var context = await _viewModel.GetRecordEditorContextAsync(_item.RecordId);
+            var editorPage = _services.GetRequiredService<ClientEditPage>();
+            await editorPage.LoadExternalRecordAsync(context.Record, context.Template);
             await Navigation.PushAsync(editorPage);
         }
         catch (Exception exception)
