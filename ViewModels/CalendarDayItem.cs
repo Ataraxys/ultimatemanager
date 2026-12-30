@@ -7,6 +7,8 @@ public sealed partial class CalendarDayItem : ObservableObject
 {
     public DateTime Date { get; init; }
     public string DayNumber { get; init; } = string.Empty;
+    public string DayLabel { get; init; } = string.Empty;
+    public bool HasMeetings { get; init; }
     public string MeetingCountText { get; init; } = string.Empty;
 
     [ObservableProperty]
