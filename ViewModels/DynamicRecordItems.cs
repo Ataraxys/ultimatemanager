@@ -55,7 +55,7 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
     public bool IsReorderTarget
     {
         get => isReorderTarget;
-        set => SetProperty(ref isReorderTarget, value);
+        set { if (SetProperty(ref isReorderTarget, value)) OnPropertyChanged(nameof(CanReceiveReorder)); }
     }
     private bool isDropTargetEnabled;
     public bool IsDropTargetEnabled
@@ -140,7 +140,7 @@ public sealed partial class DynamicRecordFieldItem : ObservableObject
     public bool IsStructureProtected
     {
         get => isStructureProtected;
-        set => SetProperty(ref isStructureProtected, value);
+        set { if (SetProperty(ref isStructureProtected, value)) OnPropertyChanged(nameof(CanReceiveReorder)); }
     }
     private bool canEditStructure;
     public bool CanEditStructure
@@ -148,6 +148,7 @@ public sealed partial class DynamicRecordFieldItem : ObservableObject
         get => canEditStructure;
         set => SetProperty(ref canEditStructure, value);
     }
+    public bool CanReceiveReorder => IsReorderTarget && !IsStructureProtected;
     private bool isBlockEditing;
     private bool isReorderTarget;
     private bool isDropTargetEnabled;
