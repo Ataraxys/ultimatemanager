@@ -17,6 +17,7 @@ public partial class AgendaViewModel(
 
     public ObservableCollection<Meeting> Meetings { get; } = [];
     public ObservableCollection<CalendarDayItem> CalendarDays { get; } = [];
+    public ObservableCollection<CalendarDayItem> WeekDays { get; } = [];
 
     [ObservableProperty]
     private DateTime selectedDate = DateTime.Today;
@@ -95,6 +96,8 @@ public partial class AgendaViewModel(
         foreach (var day in CalendarDays)
             day.IsSelected = day.Date.Date == selectedDay;
 
+        BuildWeek(selectedDay);
+
         var countLabel = Meetings.Count switch
         {
             0 => "aucun rendez-vous",
@@ -126,15 +129,40 @@ public partial class AgendaViewModel(
         }
     }
 
+    private void BuildWeek(DateTime selectedDay)
+    {
+        WeekDays.Clear();
+        var monday = selectedDay.AddDays(-(((int)selectedDay.DayOfWeek + 6) % 7));
+        var counts = _monthMeetings.GroupBy(meeting => meeting.StartAt.Date)
+            .ToDictionary(group => group.Key, group => group.Count());
+
+        for (var index = 0; index < 7; index++)
+        {
+            var date = monday.AddDays(index);
+            var count = counts.GetValueOrDefault(date.Date);
+            WeekDays.Add(new CalendarDayItem
+            {
+                Date = date,
+                DayLabel = date.ToString("ddd", System.Globalization.CultureInfo.CurrentCulture),
+                DayNumber = date.Day.ToString(),
+                MeetingCountText = count == 0 ? string.Empty : count.ToString(),
+                HasMeetings = count > 0,
+                IsSelected = date.Date == selectedDay.Date,
+                IsCurrentMonth = date.Month == selectedDay.Month,
+                IsToday = date.Date == DateTime.Today
+            });
+        }
+    }
+
     public async Task SelectDateAsync(DateTime date, CancellationToken cancellationToken = default)
     {
         SelectedDate = date.Date;
         await LoadAsync(cancellationToken);
     }
 
-    public async Task MoveDayAsync(int monthOffset, CancellationToken cancellationToken = default)
+    public async Task MoveDayAsync(int weekOffset, CancellationToken cancellationToken = default)
     {
-        SelectedDate = SelectedDate.AddMonths(monthOffset);
+        SelectedDate = SelectedDate.AddDays(7 * weekOffset);
         await LoadAsync(cancellationToken);
     }
 
