@@ -90,6 +90,10 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
     private async void OnEditFieldClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: TemplateFieldEditorItem field }) return;
+        var parentBlock = FindParentBlock(field);
+        if (parentBlock?.IsRequiredSection == true &&
+            !string.Equals(field.Label, "Summary", StringComparison.OrdinalIgnoreCase))
+            return;
 
         var actions = field.IsDropdown
             ? new[] { "Renommer", "Changer le type", "Modifier les options", "Utiliser un modèle de liste", "Supprimer" }
