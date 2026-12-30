@@ -594,7 +594,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
     private void OnFieldDragStarting(object? sender, DragStartingEventArgs e)
     {
         if (sender is DragGestureRecognizer { BindingContext: TemplateFieldEditorItem field } &&
-            FindParentBlock(field) is { } block)
+            FindParentBlock(field) is { IsRequiredSection: false } block)
         {
             e.Data.Properties["template-field-id"] = field.Id.ToString();
             e.Data.Properties["template-field-block-id"] = block.Id.ToString();
