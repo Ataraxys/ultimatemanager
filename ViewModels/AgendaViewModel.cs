@@ -16,8 +16,7 @@ public partial class AgendaViewModel(
     private DateTime? _loadedMonthStart;
 
     public ObservableCollection<Meeting> Meetings { get; } = [];
-    public ObservableCollection<CalendarDayItem> CalendarDays { get; } = [];
-    public ObservableCollection<CalendarDayItem> WeekDays { get; } = [];
+    public ObservableCollection<CalendarDayItem> MonthDays { get; } = [];
 
     [ObservableProperty]
     private DateTime selectedDate = DateTime.Today;
@@ -67,11 +66,6 @@ public partial class AgendaViewModel(
                     })
                     .ToList();
 
-                var countsByDay = _monthMeetings
-                    .GroupBy(meeting => meeting.StartAt.Date)
-                    .ToDictionary(group => group.Key, group => group.Count());
-
-                BuildCalendar(monthStart, countsByDay);
                 MonthTitle = monthStart.ToString("MMMM yyyy", System.Globalization.CultureInfo.CurrentCulture);
                 _loadedMonthStart = monthStart;
             }
@@ -93,10 +87,7 @@ public partial class AgendaViewModel(
         foreach (var meeting in _monthMeetings.Where(meeting => meeting.StartAt.Date == selectedDay))
             Meetings.Add(meeting);
 
-        foreach (var day in CalendarDays)
-            day.IsSelected = day.Date.Date == selectedDay;
-
-        BuildWeek(selectedDay);
+        BuildMonthDays(selectedDay);
 
         var countLabel = Meetings.Count switch
         {
@@ -107,40 +98,18 @@ public partial class AgendaViewModel(
         DaySummary = $"{selectedDay.ToString("dddd d MMMM", System.Globalization.CultureInfo.CurrentCulture)} · {countLabel}";
     }
 
-    private void BuildCalendar(DateTime monthStart, IReadOnlyDictionary<DateTime, int> countsByDay)
+    private void BuildMonthDays(DateTime selectedDay)
     {
-        CalendarDays.Clear();
-        var offset = ((int)monthStart.DayOfWeek + 6) % 7;
-        var firstCell = monthStart.AddDays(-offset);
-
-        for (var index = 0; index < 42; index++)
-        {
-            var date = firstCell.AddDays(index);
-            var count = countsByDay.GetValueOrDefault(date.Date);
-            CalendarDays.Add(new CalendarDayItem
-            {
-                Date = date,
-                DayNumber = date.Day.ToString(),
-                MeetingCountText = count == 0 ? string.Empty : count.ToString(),
-                IsSelected = date.Date == SelectedDate.Date,
-                IsCurrentMonth = date.Month == monthStart.Month,
-                IsToday = date.Date == DateTime.Today
-            });
-        }
-    }
-
-    private void BuildWeek(DateTime selectedDay)
-    {
-        WeekDays.Clear();
-        var monday = selectedDay.AddDays(-(((int)selectedDay.DayOfWeek + 6) % 7));
+        MonthDays.Clear();
+        var monthStart = new DateTime(selectedDay.Year, selectedDay.Month, 1);
         var counts = _monthMeetings.GroupBy(meeting => meeting.StartAt.Date)
             .ToDictionary(group => group.Key, group => group.Count());
 
-        for (var index = 0; index < 7; index++)
+        for (var dayNumber = 1; dayNumber <= DateTime.DaysInMonth(selectedDay.Year, selectedDay.Month); dayNumber++)
         {
-            var date = monday.AddDays(index);
+            var date = monthStart.AddDays(dayNumber - 1);
             var count = counts.GetValueOrDefault(date.Date);
-            WeekDays.Add(new CalendarDayItem
+            MonthDays.Add(new CalendarDayItem
             {
                 Date = date,
                 DayLabel = date.ToString("ddd", System.Globalization.CultureInfo.CurrentCulture),
@@ -148,7 +117,7 @@ public partial class AgendaViewModel(
                 MeetingCountText = count == 0 ? string.Empty : count.ToString(),
                 HasMeetings = count > 0,
                 IsSelected = date.Date == selectedDay.Date,
-                IsCurrentMonth = date.Month == selectedDay.Month,
+                IsCurrentMonth = true,
                 IsToday = date.Date == DateTime.Today
             });
         }
@@ -160,9 +129,9 @@ public partial class AgendaViewModel(
         await LoadAsync(cancellationToken);
     }
 
-    public async Task MoveDayAsync(int weekOffset, CancellationToken cancellationToken = default)
+    public async Task MoveDayAsync(int monthOffset, CancellationToken cancellationToken = default)
     {
-        SelectedDate = SelectedDate.AddDays(7 * weekOffset);
+        SelectedDate = SelectedDate.AddMonths(monthOffset);
         await LoadAsync(cancellationToken);
     }
 
