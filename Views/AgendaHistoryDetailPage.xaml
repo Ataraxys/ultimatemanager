@@ -14,8 +14,9 @@
                        TextColor="{DynamicResource TextSecondary}" />
             </VerticalStackLayout>
             <HorizontalStackLayout Grid.Row="1" Spacing="8" HorizontalOptions="End">
-                <Button Text="Modifier la structure" ImageSource="edit.svg"
-                        Clicked="OnEditStructureClicked" Style="{StaticResource QuietButton}" Padding="10,7" />
+                <Button Text="Modifier" ImageSource="edit.svg"
+                        Clicked="OnEditStructureClicked" Style="{StaticResource QuietButton}"
+                        Padding="9,5" FontSize="12" />
                 <Button Text="Fermer" Clicked="OnCloseClicked"
                         Style="{StaticResource QuietButton}" Padding="12,7" />
             </HorizontalStackLayout>
