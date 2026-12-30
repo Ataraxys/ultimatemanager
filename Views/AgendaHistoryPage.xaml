@@ -34,30 +34,32 @@
             </CollectionView.EmptyView>
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="viewModels:AgendaHistoryRecordItem">
-                    <Border Padding="14" Margin="0,0,0,10"
+                    <Border Padding="10" Margin="0,3"
                             BackgroundColor="{DynamicResource Surface}"
                             Stroke="{DynamicResource Border}"
-                            StrokeShape="RoundRectangle 16">
+                            StrokeShape="RoundRectangle 10">
                         <Border.GestureRecognizers>
                             <TapGestureRecognizer Tapped="OnRecordTapped" />
                         </Border.GestureRecognizers>
-                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding DisplayCells}" Spacing="6">
-                            <BindableLayout.ItemTemplate>
-                                <DataTemplate x:DataType="viewModels:AgendaHistoryDisplayCell">
-                                    <VerticalStackLayout Spacing="2">
-                                        <Label Text="{Binding Label}" FontSize="10"
-                                               FontAttributes="Bold"
-                                               TextColor="{DynamicResource TextSecondary}" />
-                                        <Label Text="{Binding Value}" FontSize="13"
-                                               TextColor="{DynamicResource TextPrimary}"
-                                               MaxLines="3" LineBreakMode="TailTruncation" />
-                                    </VerticalStackLayout>
-                                </DataTemplate>
-                            </BindableLayout.ItemTemplate>
+                        <VerticalStackLayout Spacing="6">
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding DisplayCells}" Spacing="4">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="viewModels:AgendaHistoryDisplayCell">
+                                        <VerticalStackLayout Spacing="0">
+                                            <Label Text="{Binding Label}" FontSize="10"
+                                                   FontAttributes="Bold"
+                                                   TextColor="{DynamicResource TextSecondary}" />
+                                            <Label Text="{Binding Value}" FontSize="12"
+                                                   TextColor="{DynamicResource TextPrimary}"
+                                                   MaxLines="3" LineBreakMode="TailTruncation" />
+                                        </VerticalStackLayout>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                            <Label Text="Ouvrir le rendez-vous  ›" FontSize="10"
+                                   TextColor="{DynamicResource Accent}"
+                                   HorizontalOptions="End" />
                         </VerticalStackLayout>
-                        <Label Text="Ouvrir le rendez-vous  ›" FontSize="11"
-                               FontAttributes="Bold" TextColor="{DynamicResource Accent}"
-                               HorizontalOptions="End" />
                     </Border>
                 </DataTemplate>
             </CollectionView.ItemTemplate>
