@@ -366,7 +366,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         try
         {
-            await _viewModel.FlushAutoSaveAsync();
+            // Opening an in-app modal (Google Maps location picker, agenda editor,
+            // document picker, etc.) temporarily hides this page; it is not leaving
+            // the contact editor. Keep the current autosave session alive and avoid
+            // presenting a false "unsaved changes" warning.
+            if (Navigation.ModalStack.Count == 0)
+                await _viewModel.FlushAutoSaveAsync();
         }
         catch (Exception exception)
         {
