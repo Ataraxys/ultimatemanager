@@ -2,6 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:viewModels="clr-namespace:UltimateManager.ViewModels"
+             xmlns:views="clr-namespace:UltimateManager.Views"
              x:Class="UltimateManager.Views.AgendaHistoryDetailPage"
              x:DataType="viewModels:AgendaHistoryRecordItem"
              Title="Détail du rendez-vous">
@@ -151,12 +152,7 @@
                         Style="{StaticResource QuietButton}" IsVisible="{Binding HasUrl}" />
             </VerticalStackLayout>
         </ScrollView>
-        <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="10"
-              Padding="8" BackgroundColor="{DynamicResource Surface}">
-            <Button Text="Annuler" ImageSource="close.svg" Clicked="OnCancelClicked"
-                    Style="{StaticResource QuietButton}" />
-            <Button Grid.Column="1" Text="Enregistrer" ImageSource="save.svg"
-                    Clicked="OnSaveClicked" />
-        </Grid>
+        <views:EditActionBar Grid.Row="2" IsSaveVisible="True"
+                             CancelClicked="OnCancelClicked" SaveClicked="OnSaveClicked" />
     </Grid>
 </ContentPage>
