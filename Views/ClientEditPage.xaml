@@ -38,7 +38,7 @@
                 <Label Text="MODE CONTENU  ·  Modifiez les informations. La structure de la fiche reste inchangée."
                        FontSize="12" TextColor="{DynamicResource Primary}" />
             </Border>
-            <VerticalStackLayout Spacing="8" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}">
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding IsContactContext}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}">
                 <Label Text="Identité" Style="{StaticResource SectionTitle}" />
                 <Entry Text="{Binding Identity}" Placeholder="Nom, prénom, entreprise…" ReturnType="Next"
                        IsReadOnly="{Binding IsIdentityEditable, Converter={StaticResource InverseBooleanConverter}}" />
