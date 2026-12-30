@@ -4,6 +4,7 @@
              xmlns:viewModels="clr-namespace:UltimateManager.ViewModels"
              xmlns:views="clr-namespace:UltimateManager.Views"
              x:Class="UltimateManager.Views.AgendaHistoryDetailPage"
+             x:Name="PageRoot"
              x:DataType="viewModels:AgendaHistoryRecordItem"
              Title="Détail du rendez-vous">
     <Grid RowDefinitions="Auto,*,Auto" Padding="16" RowSpacing="12"
@@ -18,9 +19,9 @@
                 <Label Text="{Binding Subject}" FontSize="22" FontAttributes="Bold"
                        TextColor="{DynamicResource TextPrimary}" />
             </VerticalStackLayout>
-            <Button Grid.Column="2" Text=" " ImageSource="close.svg" Clicked="OnCancelClicked"
-                    Style="{StaticResource QuietButton}" Padding="8" WidthRequest="42" HeightRequest="42"
-                    SemanticProperties.Description="Fermer la fiche rendez-vous" />
+            <ImageButton Grid.Column="2" Source="edit.svg" Clicked="OnEditModeClicked"
+                         BackgroundColor="Transparent" WidthRequest="42" HeightRequest="42" Padding="10"
+                         SemanticProperties.Description="Modifier le rendez-vous" />
         </Grid>
         <ScrollView Grid.Row="1">
             <VerticalStackLayout Spacing="12">
@@ -94,7 +95,7 @@
                                                            IsVisible="{Binding IsReadOnly}" />
                                                     <Entry Text="{Binding Value, Mode=TwoWay}"
                                                            IsVisible="{Binding IsSimpleText}"
-                                                           IsEnabled="{Binding IsEditable}"
+                                                           IsEnabled="{Binding Source={x:Reference PageRoot}, Path=IsEditing}"
                                                            TextColor="{DynamicResource TextPrimary}"
                                                            PlaceholderColor="{DynamicResource TextSecondary}"
                                                            BackgroundColor="{DynamicResource SurfaceAlt}" />
@@ -154,7 +155,7 @@
         </ScrollView>
         <views:EditActionBar Grid.Row="2" IsVisible="{Binding IsEditing}"
                              IsSaveVisible="True" ShowStatus="True"
-                             StatusText="{Binding StatusText}"
+                             StatusText="{Binding Source={x:Reference PageRoot}, Path=StatusText}"
                              CancelClicked="OnCancelClicked" SaveClicked="OnSaveClicked" />
     </Grid>
 </ContentPage>
