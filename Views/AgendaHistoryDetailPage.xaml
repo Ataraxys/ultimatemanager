@@ -18,17 +18,6 @@
         </Grid>
         <ScrollView Grid.Row="1">
             <VerticalStackLayout Spacing="14">
-                <Border Padding="14" BackgroundColor="{DynamicResource Surface}"
-                        Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 14">
-                    <VerticalStackLayout Spacing="5">
-                        <Label Text="Informations du rendez-vous" FontSize="15"
-                               FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}" />
-                        <Label Text="{Binding TimeText}" FontSize="13" TextColor="{DynamicResource TextSecondary}" />
-                        <Label Text="{Binding Status}" FontSize="13" TextColor="{DynamicResource TextSecondary}" />
-                        <Label Text="{Binding Location}" FontSize="13" TextColor="{DynamicResource TextSecondary}" />
-                        <Label Text="{Binding Client}" FontSize="13" TextColor="{DynamicResource TextSecondary}" />
-                    </VerticalStackLayout>
-                </Border>
                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding Blocks}" Spacing="12">
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="viewModels:AgendaHistoryBlockItem">
