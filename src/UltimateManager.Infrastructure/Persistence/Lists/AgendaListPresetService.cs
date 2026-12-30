@@ -155,6 +155,7 @@ public sealed class AgendaListPresetService : IListPresetService
                         UpdatedAt = DateTime.UtcNow
                     }, cancellationToken);
                 }
+                existingDisplay = upgradedDisplay;
             }
 
             if (hadUnsupportedDisplayColumns && existingDisplay is not null)
