@@ -18,6 +18,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
     private readonly DynamicFieldValueSerializer _serializer;
     private readonly IAutomaticBackupService _automaticBackupService;
     private int _maxVisibleOccurrences = 3;
+    private Guid _recordTemplateId;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public AgendaHistoryViewModel(
@@ -39,6 +40,8 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
     }
 
     public ObservableCollection<AgendaHistoryRecordItem> Records { get; } = [];
+
+    public Guid RecordTemplateId => _recordTemplateId;
 
     [ObservableProperty]
     private bool isLoading;
@@ -66,6 +69,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                 syncResult.UpdatedRecords > 0 || syncResult.MarkedOutOfCriteria > 0)
                 await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
 
+            _recordTemplateId = list.RecordTemplateId;
             var template = await _templateCatalog.GetByIdAsync(list.RecordTemplateId, cancellationToken)
                 ?? throw new InvalidOperationException("Le modèle de fiche de l’historique est introuvable.");
             var fields = (template.Blocks.SelectMany(block => block.Fields)
