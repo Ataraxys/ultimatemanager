@@ -10,9 +10,7 @@
     <Grid RowDefinitions="Auto,*,Auto" Padding="16" RowSpacing="12"
           BackgroundColor="{DynamicResource PageBackground}">
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-            <Button Text=" " ImageSource="edit.svg" Clicked="OnEditStructureClicked"
-                    Style="{StaticResource QuietButton}" Padding="8" WidthRequest="42" HeightRequest="42"
-                    SemanticProperties.Description="Modifier la structure de la fiche rendez-vous" />
+
             <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
                 <Label Text="RENDEZ-VOUS" FontSize="10" CharacterSpacing="1.2"
                        FontAttributes="Bold" TextColor="{DynamicResource TextSecondary}" />
