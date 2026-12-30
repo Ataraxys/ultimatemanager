@@ -259,11 +259,16 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                 item.TimeText,
                 item.Subject,
                 item.Status,
-                item.DisplayCells
-                    .Where(cell => !string.IsNullOrWhiteSpace(cell.Label) &&
-                                   !string.IsNullOrWhiteSpace(cell.Value))
-                    .Select(cell => new AgendaHistoryPreviewField(cell.Label, cell.Value))
-                    .ToArray()))
+                item.Client,
+                item.Location,
+                item.Report,
+                item.IsDateVisible,
+                item.IsTimeVisible,
+                item.IsSubjectVisible,
+                item.IsStatusVisible,
+                item.IsClientVisible,
+                item.IsLocationVisible,
+                item.IsSummaryVisible))
             .ToArray();
         return new AgendaHistoryPreviewResult(items, Records.Count, _maxVisibleOccurrences);
     }
