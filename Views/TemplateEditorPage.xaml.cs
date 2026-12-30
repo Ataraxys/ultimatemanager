@@ -100,8 +100,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
     {
         if (sender is not Button { BindingContext: TemplateFieldEditorItem field }) return;
         var parentBlock = FindParentBlock(field);
-        if (parentBlock?.IsRequiredSection == true &&
-            !string.Equals(field.Label, "Summary", StringComparison.OrdinalIgnoreCase))
+        if (parentBlock?.IsRequiredSection == true)
             return;
 
         var actions = field.IsDropdown
