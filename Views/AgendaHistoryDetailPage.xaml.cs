@@ -61,8 +61,17 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 
     private async void OnEditStructureClicked(object? sender, EventArgs e)
     {
-        if (_item is null || _viewModel.RecordTemplateId == Guid.Empty)
+        if (_item is null)
+        {
+            await DisplayAlertAsync("Rendez-vous indisponible", "La fiche du rendez-vous n’est pas encore chargée.", "OK");
             return;
+        }
+
+        if (_viewModel.RecordTemplateId == Guid.Empty)
+        {
+            await DisplayAlertAsync("Modèle indisponible", "Le modèle de fiche du rendez-vous n’a pas été chargé. Fermez puis rouvrez le rendez-vous.", "OK");
+            return;
+        }
 
         try
         {
