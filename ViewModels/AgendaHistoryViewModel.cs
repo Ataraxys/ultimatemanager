@@ -56,8 +56,57 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
         if (record.Record.TemplateId != _recordTemplateId)
             throw new InvalidOperationException("Le modèle de ce rendez-vous ne correspond plus à l'historique.");
 
-        var template = await _templateCatalog.GetByIdAsync(record.Record.TemplateId, cancellationToken)
+        var catalogTemplate = await _templateCatalog.GetByIdAsync(record.Record.TemplateId, cancellationToken)
             ?? throw new InvalidOperationException("Le modèle de fiche du rendez-vous est introuvable.");
+
+        // Adapt the catalog read model to the dynamic editor aggregate. The editor
+        // then uses the same block/field/page definitions as the contact editor.
+        var template = new TemplateDefinition
+        {
+            Template = new EntityTemplate
+            {
+                Id = catalogTemplate.Id,
+                WorkspaceId = catalogTemplate.WorkspaceId,
+                OwnerEntityId = catalogTemplate.OwnerEntityId,
+                OwnerEntityType = catalogTemplate.OwnerEntityType,
+                Name = catalogTemplate.Name,
+                EntityType = catalogTemplate.EntityType,
+                IsReusable = catalogTemplate.IsReusable,
+                IsSystem = catalogTemplate.IsSystem,
+                CreatedAt = catalogTemplate.CreatedAt,
+                UpdatedAt = catalogTemplate.UpdatedAt
+            },
+            Blocks = catalogTemplate.Blocks.Select(block => new BlockDefinitionModel
+            {
+                Block = new BlockDefinition
+                {
+                    Id = block.Id,
+                    TemplateId = catalogTemplate.Id,
+                    Name = block.Name,
+                    DisplayOrder = block.DisplayOrder
+                },
+                Fields = block.Fields.Select(field => new FieldDefinition
+                {
+                    Id = field.Id,
+                    BlockDefinitionId = block.Id,
+                    Label = field.Label,
+                    FieldType = field.FieldType,
+                    DisplayOrder = field.DisplayOrder,
+                    OptionsJson = field.OptionsJson
+                }).ToList()
+            }).ToList(),
+            Pages = (catalogTemplate.Pages ?? []).ToList(),
+            StandaloneFields = (catalogTemplate.StandaloneFields ?? [])
+                .Select(field => new FieldDefinition
+                {
+                    Id = field.Id,
+                    BlockDefinitionId = Guid.Empty,
+                    Label = field.Label,
+                    FieldType = field.FieldType,
+                    DisplayOrder = field.DisplayOrder,
+                    OptionsJson = field.OptionsJson
+                }).ToList()
+        };
         return (record, template);
     }
 
