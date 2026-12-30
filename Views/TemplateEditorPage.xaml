@@ -36,8 +36,10 @@
                                                     <Label Text="{Binding Label}" FontFamily="OpenSansSemibold" FontSize="14" />
                                                     <Label Text="{Binding FieldTypeLabel}" FontSize="11" TextColor="{DynamicResource Gray500}" />
                                                 </VerticalStackLayout>
-                                                <Button Grid.Column="2" Text="Déplacer" ImageSource="move.svg" FontSize="11" Padding="8,3" Clicked="OnMoveFieldInBlockClicked" />
-                                                <Button Grid.Column="3" Text=" " ImageSource="edit.svg" FontSize="18" Padding="10,3" Clicked="OnEditFieldClicked" />
+                                                <Button Grid.Column="2" Text="Déplacer" ImageSource="move.svg" FontSize="11" Padding="8,3" Clicked="OnMoveFieldInBlockClicked"
+                                                        IsVisible="{Binding IsSystemRequired, Converter={StaticResource InverseBooleanConverter}}" />
+                                                <Button Grid.Column="3" Text=" " ImageSource="edit.svg" FontSize="18" Padding="10,3" Clicked="OnEditFieldClicked"
+                                                        IsVisible="{Binding IsSystemRequired, Converter={StaticResource InverseBooleanConverter}}" />
                                             </Grid>
                                         </Border>
                                     </DataTemplate>
