@@ -271,7 +271,6 @@ public partial class ListDisplayEditorViewModel : ObservableObject
                 Label = field.Label,
                 FieldTypeLabel = field.FieldType.ToString(),
                 IsVisible = column is not null,
-                IsRequired = column?.Required == true && IsSupportedRequiredType(field.FieldType),
                 DisplayOrder = column?.DisplayOrder ?? field.DisplayOrder
             });
         }
@@ -279,9 +278,6 @@ public partial class ListDisplayEditorViewModel : ObservableObject
         OnPropertyChanged(nameof(RecordTemplateId));
     }
 
-    private static bool IsSupportedRequiredType(FieldType type) =>
-        type is FieldType.ShortText or FieldType.LongText or FieldType.Number or FieldType.Date or
-            FieldType.Email or FieldType.Url or FieldType.Comment;
 }
 
 public sealed record ListTemplateChoice(Guid Id, string Name, string Description);
