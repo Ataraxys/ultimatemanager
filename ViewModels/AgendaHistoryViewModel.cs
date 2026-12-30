@@ -107,11 +107,14 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                     OptionsJson = field.OptionsJson
                 }).ToList()
         };
-        var requiredBlockId = catalogTemplate.Blocks
+        var requiredBlock = catalogTemplate.Blocks
             .OrderBy(block => block.DisplayOrder)
-            .FirstOrDefault()?.Id ?? Guid.Empty;
+            .FirstOrDefault();
+        var requiredBlockId = requiredBlock?.Id ?? Guid.Empty;
         if (requiredBlockId == Guid.Empty)
             throw new InvalidOperationException("La section obligatoire du rendez-vous est introuvable.");
+        if (!template.Blocks.Any(block => block.Block.Id == requiredBlockId))
+            throw new InvalidOperationException("La section obligatoire du rendez-vous n'est pas présente dans le modèle chargé.");
         var record = new EntityRecordModel
         {
             Record = new EntityRecord
