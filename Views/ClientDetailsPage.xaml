@@ -553,28 +553,14 @@
             <Label Text="{Binding AutoSaveStatus}" FontSize="12" TextColor="{DynamicResource Gray500}" HorizontalOptions="End" />
         </VerticalStackLayout>
     </ScrollView>
-    <Border Grid.Row="1"
-            IsVisible="{Binding IsEditing}"
-            BackgroundColor="{DynamicResource Secondary}"
-            Stroke="{DynamicResource Gray200}"
-            StrokeThickness="1"
-            Padding="14,10">
-        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
-            <VerticalStackLayout Spacing="2" VerticalOptions="Center">
-                <Label Text="{Binding AutoSaveStatus}" FontSize="12"
-                       TextColor="{DynamicResource Gray700}" />
-                <Label Text="Pensez à enregistrer vos modifications"
-                       FontSize="10" TextColor="{DynamicResource Gray500}"
-                       IsVisible="{Binding HasPendingChanges}" />
-            </VerticalStackLayout>
-            <Button Grid.Column="1" Text="Annuler" Clicked="OnCancelEditClicked"
-                    Padding="12,8" FontSize="13" Style="{StaticResource QuietButton}"
-                    IsEnabled="{Binding IsSaving, Converter={StaticResource InverseBooleanConverter}}" />
-            <Button Grid.Column="2" Text="Enregistrer" ImageSource="save.svg"
-                    Clicked="OnSaveEditClicked" Padding="14,8" FontSize="13"
-                    IsEnabled="{Binding IsSaving, Converter={StaticResource InverseBooleanConverter}}"
-                    SemanticProperties.Description="Enregistrer et terminer la modification de la fiche" />
-        </Grid>
-    </Border>
+    <views:EditActionBar Grid.Row="1"
+                         IsVisible="{Binding IsEditing}"
+                         IsSaveVisible="True"
+                         ShowStatus="True"
+                         ShowPendingHint="{Binding HasPendingChanges}"
+                         StatusText="{Binding AutoSaveStatus}"
+                         IsEnabled="{Binding IsSaving, Converter={StaticResource InverseBooleanConverter}}"
+                         CancelClicked="OnCancelEditClicked"
+                         SaveClicked="OnSaveEditClicked" />
     </Grid>
 </ContentPage>
