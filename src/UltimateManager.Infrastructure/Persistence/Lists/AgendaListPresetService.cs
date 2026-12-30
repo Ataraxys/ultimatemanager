@@ -108,18 +108,27 @@ public sealed class AgendaListPresetService : IListPresetService
                 }
             }
 
-            if (existingFields.TryGetValue("Heure fin", out var existingEndTimeField))
+            var existingMappings = DeserializeFieldMappings(existing.FieldMappingsJson);
+            var mappingsChanged = false;
+            if (existingFields.TryGetValue("Heure fin", out var existingEndTimeField) &&
+                !existingMappings.Any(mapping => mapping.FieldDefinitionId == existingEndTimeField.Id))
             {
-                var existingMappings = DeserializeFieldMappings(existing.FieldMappingsJson);
-                if (!existingMappings.Any(mapping => mapping.FieldDefinitionId == existingEndTimeField.Id))
+                existingMappings.Add(new ListFieldSourceMapping(existingEndTimeField.Id, "agenda.endTime", true));
+                mappingsChanged = true;
+            }
+            if (existingFields.TryGetValue("Summary", out var existingSummaryField) &&
+                !existingMappings.Any(mapping => mapping.FieldDefinitionId == existingSummaryField.Id))
+            {
+                existingMappings.Add(new ListFieldSourceMapping(existingSummaryField.Id, "agenda.notes", false));
+                mappingsChanged = true;
+            }
+            if (mappingsChanged)
+            {
+                existing = await _listRepository.SaveAsync(existing with
                 {
-                    existingMappings.Add(new ListFieldSourceMapping(existingEndTimeField.Id, "agenda.endTime", true));
-                    existing = await _listRepository.SaveAsync(existing with
-                    {
-                        FieldMappingsJson = JsonSerializer.Serialize(existingMappings, JsonOptions),
-                        UpdatedAt = DateTime.UtcNow
-                    }, cancellationToken);
-                }
+                    FieldMappingsJson = JsonSerializer.Serialize(existingMappings, JsonOptions),
+                    UpdatedAt = DateTime.UtcNow
+                }, cancellationToken);
             }
             return new ListPresetResult(existing, false);
         }
