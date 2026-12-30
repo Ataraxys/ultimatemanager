@@ -656,7 +656,10 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
     {
         if (template is null || template.WorkspaceId != workspaceId)
             throw new InvalidOperationException("Le modèle demandé n’existe pas dans cet espace de travail.");
-        if (template.IsSystem)
+        var isAppointmentRecordTemplate =
+            string.Equals(template.Name, "Fiche rendez-vous", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(template.EntityType, "ListItem", StringComparison.OrdinalIgnoreCase);
+        if (template.IsSystem && !isAppointmentRecordTemplate)
             throw new InvalidOperationException("Un modèle intégré ne peut pas être modifié.");
     }
 
