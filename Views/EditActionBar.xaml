@@ -7,14 +7,17 @@
             Stroke="{DynamicResource Border}" StrokeThickness="1"
             StrokeShape="RoundRectangle 18">
         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
-            <Button Grid.Column="1" Text=" " ImageSource="close.svg"
-                    Clicked="OnCancelClicked" Style="{StaticResource QuietButton}"
-                    WidthRequest="46" HeightRequest="46" Padding="10"
-                    SemanticProperties.Description="Annuler" />
-            <Button Grid.Column="2" Text=" " ImageSource="save.svg"
-                    Clicked="OnSaveClicked" WidthRequest="46" HeightRequest="46" Padding="10"
-                    IsVisible="{Binding Source={x:Reference Root}, Path=IsSaveVisible}"
-                    SemanticProperties.Description="Enregistrer" />
+            <ImageButton Grid.Column="1" Source="close.svg"
+                         Clicked="OnCancelClicked"
+                         BackgroundColor="Transparent"
+                         WidthRequest="46" HeightRequest="46" Padding="12"
+                         SemanticProperties.Description="Annuler" />
+            <ImageButton Grid.Column="2" Source="save.svg"
+                         Clicked="OnSaveClicked"
+                         BackgroundColor="Transparent"
+                         WidthRequest="46" HeightRequest="46" Padding="12"
+                         IsVisible="{Binding Source={x:Reference Root}, Path=IsSaveVisible}"
+                         SemanticProperties.Description="Enregistrer" />
         </Grid>
     </Border>
 </ContentView>
