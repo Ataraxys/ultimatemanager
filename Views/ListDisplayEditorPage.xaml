@@ -7,14 +7,14 @@
              Title="Historique agenda">
     <Grid Padding="16" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
         <VerticalStackLayout Spacing="4">
-            <Label Text="Colonnes de l’historique" FontSize="23" FontAttributes="Bold" />
-            <Label Text="Choisissez les champs visibles et ceux qui doivent obligatoirement être renseignés."
+            <Label Text="Informations visibles dans la liste" FontSize="23" FontAttributes="Bold" />
+            <Label Text="Cochez les informations à afficher sur chaque rendez-vous. Décochez celles à masquer. Cela ne modifie pas la fiche du rendez-vous."
                    FontSize="12" TextColor="{DynamicResource TextSecondary}" />
         </VerticalStackLayout>
 
         <VerticalStackLayout Grid.Row="1" Spacing="8">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <Button Text="Modifier les champs de la fiche" Clicked="OnEditRecordTemplateClicked"
+                <Button Text="Personnaliser la fiche rendez-vous" Clicked="OnEditRecordTemplateClicked"
                         Padding="12,6" Style="{StaticResource QuietButton}" />
                 <ActivityIndicator Grid.Column="1" IsRunning="{Binding IsLoading}"
                                    IsVisible="{Binding IsLoading}" Color="{DynamicResource Accent}" />
