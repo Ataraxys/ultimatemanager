@@ -66,40 +66,56 @@ public sealed class AgendaListPresetService : IListPresetService
                 .GroupBy(field => field.Label, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
 
-            // Upgrade only the untouched built-in five-column layout. A user's custom
-            // visibility choices must never be overwritten when opening the list later.
+            // Upgrade only known untouched built-in layouts. Custom user selections
+            // are preserved exactly; only the defaults gain Location and Summary.
             var existingDisplay = JsonSerializer.Deserialize<ListDisplayDefinition>(
                 existing.DisplayDefinitionJson, JsonOptions);
-            var legacyDefaultLabels = new[] { "Client", "Date rendez-vous", "Heure début", "Objet", "Statut" };
-            var legacyDefaultIds = legacyDefaultLabels
+            var defaultLabels = new[]
+            {
+                "Client", "Date rendez-vous", "Heure début", "Objet", "Statut",
+                "Lieu", "Summary", "Commentaires"
+            };
+            var defaultIds = defaultLabels
                 .Select(label => existingFields.TryGetValue(label, out var field) ? field.Id : Guid.Empty)
                 .ToHashSet();
-            if (existingDisplay is not null &&
-                existingDisplay.Columns.Count == legacyDefaultIds.Count &&
-                legacyDefaultIds.All(id => id != Guid.Empty &&
-                    existingDisplay.Columns.Any(column => column.FieldDefinitionId == id)))
+            var isKnownDefaultLayout = existingDisplay is not null &&
+                (existingDisplay.Columns.Count == 5 || existingDisplay.Columns.Count == 8) &&
+                existingDisplay.Columns.All(column => defaultIds.Contains(column.FieldDefinitionId)) &&
+                existingDisplay.Columns.Select(column => column.FieldDefinitionId).Distinct().Count() ==
+                    existingDisplay.Columns.Count;
+            if (isKnownDefaultLayout)
             {
-                var upgradedColumns = existingDisplay.Columns.ToList();
-                var optionalDefaults = new[] { "Lieu", "Summary" };
-                foreach (var label in optionalDefaults)
+                var columns = existingDisplay!.Columns.ToList();
+                foreach (var label in defaultLabels)
                 {
-                    if (!existingFields.TryGetValue(label, out var field) ||
-                        upgradedColumns.Any(column => column.FieldDefinitionId == field.Id))
+                    if (!existingFields.TryGetValue(label, out var field))
                         continue;
-                    upgradedColumns.Add(new ListDisplayColumn(
-                        field.Id, label, upgradedColumns.Count, false));
+                    var index = columns.FindIndex(column => column.FieldDefinitionId == field.Id);
+                    var shouldBeVisible = label is "Client" or "Date rendez-vous" or "Heure début" or
+                        "Objet" or "Statut" or "Lieu" or "Summary";
+                    if (index >= 0)
+                    {
+                        columns[index] = columns[index] with { Label = label, Required = shouldBeVisible };
+                    }
+                    else if (shouldBeVisible)
+                    {
+                        columns.Add(new ListDisplayColumn(field.Id, label, columns.Count, false));
+                    }
                 }
 
-                if (upgradedColumns.Count != existingDisplay.Columns.Count)
+                var upgradedDisplay = new ListDisplayDefinition(
+                    existingDisplay.Version,
+                    columns.Select((column, index) => column with { DisplayOrder = index }).ToArray(),
+                    existingDisplay.SortFieldKey,
+                    existingDisplay.SortDescending)
                 {
-                    var upgradedDisplay = new ListDisplayDefinition(
-                        existingDisplay.Version,
-                        upgradedColumns,
-                        existingDisplay.SortFieldKey,
-                        existingDisplay.SortDescending)
-                    {
-                        MaxVisibleOccurrences = existingDisplay.MaxVisibleOccurrences
-                    };
+                    MaxVisibleOccurrences = existingDisplay.MaxVisibleOccurrences
+                };
+                if (!string.Equals(
+                        JsonSerializer.Serialize(upgradedDisplay, JsonOptions),
+                        existing.DisplayDefinitionJson,
+                        StringComparison.Ordinal))
+                {
                     existing = await _listRepository.SaveAsync(existing with
                     {
                         DisplayDefinitionJson = JsonSerializer.Serialize(upgradedDisplay, JsonOptions),
