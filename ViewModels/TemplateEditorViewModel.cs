@@ -223,7 +223,7 @@ public sealed class TemplateEditorViewModel(
             : null;
         foreach (var block in template.Blocks)
         {
-            Blocks.Add(new TemplateBlockEditorItem(block, requiredBlockId == block.Id));
+            Blocks.Add(new TemplateBlockEditorItem(block, requiredBlockId == block.Block.Id));
         }
         RefreshPageItems();
         OnPropertyChanged(nameof(TemplateName));
