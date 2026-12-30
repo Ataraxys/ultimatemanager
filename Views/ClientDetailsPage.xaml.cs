@@ -13,6 +13,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
     private Guid _loadedClientId;
     private bool _reloadOnAppearing;
     private bool _isNavigatingToChildPage;
+    private bool _isOpeningLocationPicker;
 
     public ClientDetailsPage(
         ClientDetailsViewModel viewModel,
@@ -85,7 +86,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
     {
         // Modal pickers/editors and child Shell pages only cover this page.
         // Keep the edit session alive; prompt only when the contact page is left.
-        if (_isNavigatingToChildPage || Navigation.ModalStack.Count > 0)
+        if (_isNavigatingToChildPage || _isOpeningLocationPicker || Navigation.ModalStack.Count > 0)
         {
             base.OnDisappearing();
             return;
@@ -336,6 +337,9 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
     {
         if (sender is Button { BindingContext: DynamicRecordFieldItem field })
         {
+            // Mark the intent before invoking the picker: MAUI may call OnDisappearing
+            // before PushModalAsync has populated ModalStack.
+            _isOpeningLocationPicker = true;
             try
             {
                 await _viewModel.PickLocationAsync(field);
@@ -343,6 +347,10 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
             catch (Exception exception)
             {
                 await DisplayAlertAsync("Localisation impossible", exception.Message, "OK");
+            }
+            finally
+            {
+                _isOpeningLocationPicker = false;
             }
         }
     }
