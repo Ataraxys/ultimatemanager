@@ -97,16 +97,14 @@
                                                            IsEnabled="{Binding IsEditable}"
                                                            TextColor="{DynamicResource TextPrimary}"
                                                            PlaceholderColor="{DynamicResource TextSecondary}"
-                                                           BackgroundColor="{DynamicResource SurfaceAlt}"
-                                                           CursorColor="{DynamicResource Accent}" />
+                                                           BackgroundColor="{DynamicResource SurfaceAlt}" />
                                                     <Editor Text="{Binding Value, Mode=TwoWay}"
                                                             IsVisible="{Binding IsLongText}"
                                                             IsEnabled="{Binding IsEditable}"
                                                             AutoSize="TextChanges" MinimumHeightRequest="90"
                                                             TextColor="{DynamicResource TextPrimary}"
                                                             PlaceholderColor="{DynamicResource TextSecondary}"
-                                                            BackgroundColor="{DynamicResource SurfaceAlt}"
-                                                            CursorColor="{DynamicResource Accent}" />
+                                                            BackgroundColor="{DynamicResource SurfaceAlt}" />
                                                     <DatePicker Date="{Binding DateValue, Mode=TwoWay}"
                                                                 IsVisible="{Binding IsDate}"
                                                                 IsEnabled="{Binding IsEditable}" Format="dd/MM/yyyy"
