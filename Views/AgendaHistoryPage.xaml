@@ -41,43 +41,23 @@
                         <Border.GestureRecognizers>
                             <TapGestureRecognizer Tapped="OnRecordTapped" />
                         </Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto"
-                              ColumnSpacing="12" RowSpacing="7">
-                            <Border Grid.RowSpan="4" WidthRequest="54" HeightRequest="62"
-                                    BackgroundColor="{DynamicResource SurfaceAlt}" StrokeThickness="0"
-                                    StrokeShape="RoundRectangle 12" VerticalOptions="Start">
-                                <VerticalStackLayout Spacing="1" VerticalOptions="Center">
-                                    <Label Text="{Binding DateText}" FontSize="12" FontAttributes="Bold"
-                                           HorizontalTextAlignment="Center" TextColor="{DynamicResource TextPrimary}" />
-                                    <Label Text="{Binding TimeText}" FontSize="11"
-                                           HorizontalTextAlignment="Center" TextColor="{DynamicResource Accent}" />
-                                </VerticalStackLayout>
-                            </Border>
-                            <Label Grid.Column="1" Text="{Binding Subject}" FontSize="16"
-                                   FontAttributes="Bold" TextColor="{DynamicResource TextPrimary}"
-                                   LineBreakMode="TailTruncation" />
-                            <Border Grid.Column="2" Padding="8,4" StrokeThickness="0"
-                                    BackgroundColor="{DynamicResource SurfaceAlt}"
-                                    StrokeShape="RoundRectangle 9" VerticalOptions="Start">
-                                <Label Text="{Binding Status}" FontSize="10" FontAttributes="Bold"
-                                       TextColor="{DynamicResource TextSecondary}" />
-                            </Border>
-                            <Label Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
-                                   Text="{Binding Location}" FontSize="12"
-                                   TextColor="{DynamicResource TextSecondary}" LineBreakMode="TailTruncation" />
-                            <Label Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2"
-                                   Text="{Binding Comments}" FontSize="12" MaxLines="2"
-                                   LineBreakMode="TailTruncation" TextColor="{DynamicResource TextPrimary}"
-                                   IsVisible="{Binding HasCommentsPreview}" />
-                            <Grid Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2"
-                                  ColumnDefinitions="*,Auto">
-                                <Label Text="{Binding Client}" FontSize="11"
-                                       TextColor="{DynamicResource TextSecondary}"
-                                       LineBreakMode="TailTruncation" />
-                                <Label Grid.Column="1" Text="Voir le détail  ›" FontSize="12"
-                                       FontAttributes="Bold" TextColor="{DynamicResource Accent}" />
-                            </Grid>
-                        </Grid>
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding DisplayCells}" Spacing="6">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="viewModels:AgendaHistoryDisplayCell">
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label Text="{Binding Label}" FontSize="10"
+                                               FontAttributes="Bold"
+                                               TextColor="{DynamicResource TextSecondary}" />
+                                        <Label Text="{Binding Value}" FontSize="13"
+                                               TextColor="{DynamicResource TextPrimary}"
+                                               MaxLines="3" LineBreakMode="TailTruncation" />
+                                    </VerticalStackLayout>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                        <Label Text="Ouvrir le rendez-vous  ›" FontSize="11"
+                               FontAttributes="Bold" TextColor="{DynamicResource Accent}"
+                               HorizontalOptions="End" />
                     </Border>
                 </DataTemplate>
             </CollectionView.ItemTemplate>
