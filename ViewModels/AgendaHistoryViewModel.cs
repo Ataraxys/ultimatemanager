@@ -119,6 +119,9 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                     var isSourceBacked = sourceMappingsByField.TryGetValue(field.Id, out var sourceMapping);
                     var canManuallyFillSourceValue = isSourceBacked && sourceMapping is { Required: false } &&
                         string.IsNullOrWhiteSpace(value);
+                    var isCommentField =
+                        string.Equals(field.Label, "Commentaires", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(field.Label, "Commentaire", StringComparison.OrdinalIgnoreCase);
                     var supportedForEditing = field.FieldType is FieldType.ShortText or FieldType.LongText or
                         FieldType.Number or FieldType.Date or FieldType.Email or FieldType.Url or
                         FieldType.Comment or FieldType.Checkbox or FieldType.Dropdown;
@@ -133,7 +136,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                         IsRequired = sourceMapping?.Required ?? false,
                         // Notes and comments belong to the appointment history itself,
                         // not to the synchronized source contact fields. They must remain editable.
-                        IsEditable = field.FieldType is FieldType.Comment or FieldType.LongText ||
+                        IsEditable = isCommentField || field.FieldType is FieldType.Comment or FieldType.LongText ||
                             (supportedForEditing && (!isSourceBacked || canManuallyFillSourceValue)),
                         Options = new ObservableCollection<string>(options)
                     };
@@ -163,6 +166,8 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                             ? _serializer.DeserializeTextValue(json)
                             : string.Empty;
                         var fieldType = field?.FieldType ?? FieldType.ShortText;
+                        var isCommentField = string.Equals(field?.Label ?? column.Label, "Commentaires", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(field?.Label ?? column.Label, "Commentaire", StringComparison.OrdinalIgnoreCase);
                         var isSourceBacked = sourceMappingsByField.TryGetValue(column.FieldDefinitionId, out var sourceMapping);
                         var canManuallyFillSourceValue = isSourceBacked && sourceMapping is { Required: false } &&
                             string.IsNullOrWhiteSpace(displayValue);
@@ -175,7 +180,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                             IsSourceBacked = isSourceBacked,
                             IsRequired = column.Required,
                             IsEditable = field is not null &&
-                                (fieldType is FieldType.Comment or FieldType.LongText ||
+                                (isCommentField || fieldType is FieldType.Comment or FieldType.LongText ||
                                  (!isSourceBacked || canManuallyFillSourceValue) &&
                                  fieldType is FieldType.ShortText or FieldType.Number or FieldType.Date or
                                      FieldType.Email or FieldType.Url)
