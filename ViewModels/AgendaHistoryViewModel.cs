@@ -194,8 +194,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                                      FieldType.Email or FieldType.Url)
                         };
                     })
-                    .Where(cell => !string.IsNullOrWhiteSpace(cell.Label) &&
-                                   !string.IsNullOrWhiteSpace(cell.Value))
+                    .Where(cell => !string.IsNullOrWhiteSpace(cell.Label))
                     .ToArray();
 
                 var commentPreview = recordBlocks.SelectMany(block => block.Fields)
@@ -318,7 +317,13 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                 string.Equals(cell.Label, "Summary", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(cell.Label, "Compte rendu", StringComparison.OrdinalIgnoreCase));
             if (savedSummary is not null)
+            {
                 item.Report = savedSummary.Value;
+                var previewSummary = item.DisplayCells.FirstOrDefault(cell =>
+                    cell.FieldDefinitionId == item.ReportFieldId);
+                if (previewSummary is not null)
+                    previewSummary.Value = savedSummary.Value;
+            }
             await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
         }
     }
@@ -531,6 +536,11 @@ public partial class AgendaHistoryRecordItem : ObservableObject
                           (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
 
     partial void OnDocumentPathChanged(string value) => OnPropertyChanged(nameof(HasDocument));
+    partial void OnReportChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasSummaryPreview));
+        OnPropertyChanged(nameof(IsSummaryVisible));
+    }
     partial void OnUrlChanged(string value) => OnPropertyChanged(nameof(HasUrl));
     partial void OnCommentsChanged(string value) => OnPropertyChanged(nameof(HasCommentsPreview));
 }
