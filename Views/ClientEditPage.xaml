@@ -165,7 +165,7 @@
                     <DataTemplate x:DataType="viewModels:DynamicRecordBlockItem">
                         <VerticalStackLayout Spacing="0"
                                              IsVisible="{Binding IsLegacyAgendaHistoryOnly, Converter={StaticResource InverseBooleanConverter}}">
-                            <Grid AutomationId="InsertionBefore" HeightRequest="36" Margin="0,3" IsVisible="{Binding CanEditStructure}">
+                            <Grid AutomationId="InsertionBefore" HeightRequest="36" Margin="0,3" IsVisible="{Binding CanReceiveReorder}">
                                 <Grid.GestureRecognizers>
                                     <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True"
                                                             DragOver="OnInsertionZoneDragOver"
@@ -396,8 +396,8 @@
                                                      <Label Grid.Column="1" Text="{Binding Label}" FontSize="13" TextColor="{DynamicResource Gray500}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
                                                       <Entry Grid.Column="1" Text="{Binding Label}" Placeholder="Nom du champ" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" Unfocused="OnFieldNameUnfocused" />
                                                       <Border Grid.Column="2" Padding="0" BackgroundColor="{DynamicResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 10" WidthRequest="48" HeightRequest="48"
-                                                              IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" SemanticProperties.Description="Maintenir pour déplacer le champ">
-                                                          <Border.GestureRecognizers IsVisible="{Binding CanEditStructure}">
+                                                              IsVisible="{Binding CanEditStructure}" SemanticProperties.Description="Maintenir pour déplacer le champ">
+                                                          <Border.GestureRecognizers>
                                                               <DragGestureRecognizer                   BindingContext="{Binding .}" DragStarting="OnFieldDragStarting"
                                                                                      DropCompleted="OnReorderDropCompleted" />
                                                           </Border.GestureRecognizers>
