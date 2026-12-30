@@ -24,7 +24,7 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
     public ObservableCollection<Meeting> Meetings { get; } = [];
     public bool HasMeetings => Meetings.Count > 0;
     public void OnMeetingsChanged() => OnPropertyChanged(nameof(HasMeetings));
-    public bool CanAddField => IsUnlocked && !IsStandaloneGroup;
+    public bool CanAddField => IsUnlocked && !IsStandaloneGroup && !IsSystemRequired;
     private bool isFieldPaletteVisible;
     public bool IsFieldPaletteVisible
     {
@@ -32,6 +32,19 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
         set => SetProperty(ref isFieldPaletteVisible, value);
     }
     public bool IsStructureEditing { get; set; }
+    private bool isSystemRequired;
+    public bool IsSystemRequired
+    {
+        get => isSystemRequired;
+        set
+        {
+            if (SetProperty(ref isSystemRequired, value))
+            {
+                OnPropertyChanged(nameof(CanAddField));
+                OnPropertyChanged(nameof(CanEditBlockStructure));
+            }
+        }
+    }
     private bool isDragSource;
     public bool IsDragSource
     {
@@ -62,7 +75,7 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
         get => isFieldDropScopeActive;
         set => SetProperty(ref isFieldDropScopeActive, value);
     }
-    public bool CanEditBlockStructure => IsStructureEditing && !IsStandaloneGroup;
+    public bool CanEditBlockStructure => IsStructureEditing && !IsStandaloneGroup && !IsSystemRequired;
     private bool isUnlocked;
     public bool IsUnlocked
     {
