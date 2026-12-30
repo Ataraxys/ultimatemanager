@@ -103,29 +103,40 @@
                     <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Pages}" Spacing="8">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="application:DynamicFormTemplatePage">
-                                <Border Padding="4,2" Stroke="{DynamicResource Gray200}" StrokeShape="RoundRectangle 12"><Button Text="{Binding Title}" ImageSource="grip_vertical.svg" ContentLayout="Left,6" Clicked="OnPageSelected" Padding="12,9" CornerRadius="10" FontFamily="OpenSansSemibold" SemanticProperties.Description="Maintenir pour réordonner cette page">
-                                    <Button.GestureRecognizers>
-                                        <DragGestureRecognizer BindingContext="{Binding .}"
-                                                                DragStarting="OnPageDragStarting"
-                                                                DropCompleted="OnReorderDropCompleted" />
-                                        <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True"
-                                                                DragOver="OnPageTabDragOver"
-                                                                DragLeave="OnPageTabDragLeave"
-                                                                Drop="OnPageDrop" />
-                                    </Button.GestureRecognizers>
-                                    <Button.BackgroundColor>
-                                        <MultiBinding Converter="{StaticResource PageTabBackgroundConverter}">
-                                            <Binding Path="Id" />
-                                            <Binding Source="{x:Reference EditPage}" Path="BindingContext.SelectedPageId" />
-                                        </MultiBinding>
-                                    </Button.BackgroundColor>
-                                    <Button.TextColor>
-                                        <MultiBinding Converter="{StaticResource PageTabTextColorConverter}">
-                                            <Binding Path="Id" />
-                                            <Binding Source="{x:Reference EditPage}" Path="BindingContext.SelectedPageId" />
-                                        </MultiBinding>
-                                    </Button.TextColor>
-                                </Button></Border>
+                                <Border Padding="4,2" Stroke="{DynamicResource Gray200}" StrokeShape="RoundRectangle 12">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="3">
+                                        <Image Grid.Column="0" Source="grip_vertical.svg" WidthRequest="16" HeightRequest="20"
+                                               VerticalOptions="Center" Margin="4,0">
+                                            <Image.GestureRecognizers>
+                                                <DragGestureRecognizer BindingContext="{Binding .}"
+                                                                        DragStarting="OnPageDragStarting"
+                                                                        DropCompleted="OnReorderDropCompleted" />
+                                            </Image.GestureRecognizers>
+                                        </Image>
+                                        <Button Grid.Column="1" Text="{Binding Title}" Clicked="OnPageSelected"
+                                                Padding="12,9" CornerRadius="10" FontFamily="OpenSansSemibold"
+                                                SemanticProperties.Description="Afficher cette page">
+                                            <Button.GestureRecognizers>
+                                                <DropGestureRecognizer BindingContext="{Binding .}" AllowDrop="True"
+                                                                        DragOver="OnPageTabDragOver"
+                                                                        DragLeave="OnPageTabDragLeave"
+                                                                        Drop="OnPageDrop" />
+                                            </Button.GestureRecognizers>
+                                            <Button.BackgroundColor>
+                                                <MultiBinding Converter="{StaticResource PageTabBackgroundConverter}">
+                                                    <Binding Path="Id" />
+                                                    <Binding Source="{x:Reference EditPage}" Path="BindingContext.SelectedPageId" />
+                                                </MultiBinding>
+                                            </Button.BackgroundColor>
+                                            <Button.TextColor>
+                                                <MultiBinding Converter="{StaticResource PageTabTextColorConverter}">
+                                                    <Binding Path="Id" />
+                                                    <Binding Source="{x:Reference EditPage}" Path="BindingContext.SelectedPageId" />
+                                                </MultiBinding>
+                                            </Button.TextColor>
+                                        </Button>
+                                    </Grid>
+                                </Border>
                     </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </HorizontalStackLayout>
