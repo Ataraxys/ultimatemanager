@@ -136,7 +136,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                         IsRequired = sourceMapping?.Required ?? false,
                         // Notes and comments belong to the appointment history itself,
                         // not to the synchronized source contact fields. They must remain editable.
-                        IsEditable = isCommentField || field.FieldType is FieldType.Comment or FieldType.LongText ||
+                        IsEditable = isCommentField || field.FieldType == FieldType.Comment ||
                             (supportedForEditing && (!isSourceBacked || canManuallyFillSourceValue)),
                         Options = new ObservableCollection<string>(options)
                     };
@@ -180,7 +180,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                             IsSourceBacked = isSourceBacked,
                             IsRequired = column.Required,
                             IsEditable = field is not null &&
-                                (isCommentField || fieldType is FieldType.Comment or FieldType.LongText ||
+                                (isCommentField || fieldType == FieldType.Comment ||
                                  (!isSourceBacked || canManuallyFillSourceValue) &&
                                  fieldType is FieldType.ShortText or FieldType.Number or FieldType.Date or
                                      FieldType.Email or FieldType.Url)
