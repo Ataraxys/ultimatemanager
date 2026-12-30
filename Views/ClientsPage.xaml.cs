@@ -74,8 +74,20 @@ public partial class ClientsPage : ContentPage
         await _viewModel.LoadCommand.ExecuteAsync(null);
     }
 
-    private async void OnAddRequested(object? sender, EventArgs e) =>
-        await Shell.Current.GoToAsync("ClientEditPage");
+    private async void OnAddRequested(object? sender, EventArgs e)
+    {
+        var action = await DisplayActionSheetAsync(
+            "Ajouter des contacts",
+            "Annuler",
+            null,
+            "Créer un contact",
+            "Importer depuis le téléphone");
+
+        if (action == "Créer un contact")
+            await Shell.Current.GoToAsync(nameof(ClientEditPage));
+        else if (action == "Importer depuis le téléphone")
+            await Shell.Current.GoToAsync(nameof(ContactImportPage));
+    }
 
     private async void OnClientSelected(object? sender, Client client) =>
         await Shell.Current.GoToAsync($"ClientDetailsPage?id={client.Id}");
