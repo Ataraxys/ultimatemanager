@@ -321,7 +321,11 @@ public partial class ClientEditViewModel(
     }
 
     partial void OnIdentityChanged(string value) => ScheduleCoreAutoSave();
-    partial void OnTagsTextChanged(string value) => ScheduleCoreAutoSave();
+    partial void OnTagsTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(TagPreviewItems));
+        ScheduleCoreAutoSave();
+    }
     partial void OnPhoneNumberChanged(string value) => ScheduleCoreAutoSave();
     partial void OnEmailChanged(string? value) => ScheduleCoreAutoSave();
     partial void OnAddressChanged(string value) => ScheduleCoreAutoSave();
