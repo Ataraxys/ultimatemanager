@@ -1849,7 +1849,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             var dragText = await GetDragTextSafelyAsync(e);
             LogDrag("Block.Drop.Payload", sender, dragText);
             if (!_viewModel.IsStructureEditing) { LogDrag("Block.Drop.Rejected", sender, "Structure editing disabled"); EndReorderDrag(); return; }
-            if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem target ||
+            if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem target || target.IsSystemRequired ||
                 (!_dragCoordinator.IsActive && !target.IsDropTargetEnabled) ||
                 (_dragCoordinator.IsActive &&
                  !(target.IsListObject
@@ -2010,6 +2010,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             {
                 if (!_viewModel.IsStructureEditing ||
                     GetDropTargetBindingContext(sender) is not DynamicRecordFieldItem targetField ||
+                    targetField.IsStructureProtected ||
                     (!_dragCoordinator.IsActive && !targetField.IsDropTargetEnabled) ||
                     !_dragCoordinator.CanTargetField(targetField.Id, targetField.Definition.BlockDefinitionId))
                 {
@@ -2808,6 +2809,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void SetBlockFieldEndDropTarget(DynamicRecordBlockItem block, bool value)
     {
+        if (block.IsSystemRequired && value) return;
         if (block.IsFieldEndDropTarget == value) return;
         block.IsFieldEndDropTarget = value;
         if (value) _trackedFieldEndBlocks.Add(block);
@@ -2815,6 +2817,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     }
     private void SetFieldDropScope(DynamicRecordBlockItem block, bool value)
     {
+        if (block.IsSystemRequired && value) return;
         foreach (var field in block.Fields)
         {
             if (field.IsDropScopeActive == value) continue;
