@@ -501,6 +501,19 @@ public partial class AgendaHistoryRecordItem : ObservableObject
 
     public bool HasDocument => !string.IsNullOrWhiteSpace(DocumentPath) && File.Exists(DocumentPath);
     public bool CanAttachDocument => DocumentFieldId != Guid.Empty;
+    public bool HasLocation => !string.IsNullOrWhiteSpace(Location);
+    public bool HasSummaryPreview => !string.IsNullOrWhiteSpace(Report);
+    public bool IsClientVisible => IsColumnVisible("Client");
+    public bool IsDateVisible => IsColumnVisible("Date rendez-vous", "Date");
+    public bool IsTimeVisible => IsColumnVisible("Heure début", "Heure");
+    public bool IsSubjectVisible => IsColumnVisible("Objet");
+    public bool IsStatusVisible => IsColumnVisible("Statut");
+    public bool IsLocationVisible => IsColumnVisible("Lieu") && HasLocation;
+    public bool IsSummaryVisible => IsColumnVisible("Summary", "Compte rendu") && HasSummaryPreview;
+
+    private bool IsColumnVisible(params string[] labels) =>
+        DisplayCells.Any(cell => labels.Any(label =>
+            string.Equals(cell.Label, label, StringComparison.OrdinalIgnoreCase)));
     public bool HasReportField => ReportFieldId != Guid.Empty;
     public bool HasCommentsField => CommentsFieldId != Guid.Empty;
     public bool HasCommentsPreview => !string.IsNullOrWhiteSpace(Comments);
