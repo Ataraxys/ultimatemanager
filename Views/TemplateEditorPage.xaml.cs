@@ -32,8 +32,17 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
 
     public async void ApplyQueryAttributes(IDictionary<string, object> query)
     {
-        if (query.TryGetValue("id", out var value) && Guid.TryParse(value?.ToString(), out var id))
+        if (!query.TryGetValue("id", out var value) || !Guid.TryParse(value?.ToString(), out var id))
+            return;
+
+        try
+        {
             await _viewModel.LoadAsync(id);
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Modèle indisponible", exception.Message, "OK");
+        }
     }
 
     private void OnTogglePreviewClicked(object? sender, EventArgs e) =>
