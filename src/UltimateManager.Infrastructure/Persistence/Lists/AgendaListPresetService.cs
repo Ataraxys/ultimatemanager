@@ -106,7 +106,7 @@ public sealed class AgendaListPresetService : IListPresetService
                 }
             }
             var isKnownDefaultLayout = existingDisplay is not null &&
-                (existingDisplay.Columns.Count == 5 || existingDisplay.Columns.Count == 8) &&
+                (existingDisplay.Columns.Count == 5 || existingDisplay.Columns.Count == 7 || existingDisplay.Columns.Count == 8) &&
                 existingDisplay.Columns.All(column => defaultIds.Contains(column.FieldDefinitionId)) &&
                 existingDisplay.Columns.Select(column => column.FieldDefinitionId).Distinct().Count() ==
                     existingDisplay.Columns.Count;
