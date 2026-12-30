@@ -716,6 +716,11 @@ public sealed class TemplateBlockEditorItem : ObservableObject
     {
         Model = model.Block;
         Fields = new ObservableCollection<TemplateFieldEditorItem>(model.Fields.Select(field => new TemplateFieldEditorItem(field)));
+        if (string.Equals(Model.Name, "Informations obligatoires", StringComparison.OrdinalIgnoreCase))
+        {
+            foreach (var field in Fields)
+                field.IsSystemRequired = true;
+        }
         Fields.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsLegacyAgendaHistoryOnly));
     }
 
@@ -782,6 +787,7 @@ public sealed class TemplateFieldEditorItem : ObservableObject
 
     public FieldDefinition Model { get; }
     public Guid Id => Model.Id;
+    public bool IsSystemRequired { get; set; }
 
     public string Label
     {
