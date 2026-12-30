@@ -471,7 +471,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
 
     private async void OnEditBlockClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: TemplateBlockEditorItem block }) return;
+        if (sender is not Button { BindingContext: TemplatePageEditorItem { Block: { } block } }) return;
         var name = await DisplayPromptAsync("Nom du bloc", "Nom affiché sur la fiche", "Enregistrer", "Annuler", initialValue: block.Name);
         if (!string.IsNullOrWhiteSpace(name))
             await _viewModel.RenameBlockAsync(block, name);
@@ -479,7 +479,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
 
     private async void OnSaveBlockAsTemplateClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: TemplateBlockEditorItem block }) return;
+        if (sender is not Button { BindingContext: TemplatePageEditorItem { Block: { } block } }) return;
         var name = await DisplayPromptAsync("Enregistrer ce bloc", "Nom du bloc réutilisable", "Enregistrer", "Annuler", block.Name);
         if (string.IsNullOrWhiteSpace(name)) return;
         try
@@ -495,7 +495,7 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
 
     private async void OnDeleteBlockClicked(object? sender, EventArgs e)
     {
-        if (sender is Button { BindingContext: TemplateBlockEditorItem block } &&
+        if (sender is Button { BindingContext: TemplatePageEditorItem { Block: { } block } } &&
             await DisplayAlertAsync("Supprimer le bloc", $"Supprimer « {block.Name} » ?", "Supprimer", "Annuler"))
             await _viewModel.DeleteBlockAsync(block);
     }
