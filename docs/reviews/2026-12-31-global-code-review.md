@@ -139,11 +139,15 @@ Réduire le temps d'affichage du répertoire et des fiches en supprimant les rel
 
 ### État
 - [x] Étape 1 — le ViewModel conserve son répertoire chargé; `LoadAsync` ne relit plus la base tant que le cache est valide. Retry invalide explicitement le cache. Les parcours de création, import et ouverture d'une fiche invalident le cache avant navigation pour garantir une relecture au retour. Une version d'invalidation protège aussi contre une invalidation concurrente pendant une lecture SQLite : le chargement en cours ne peut pas marquer à tort le cache comme valide.
-- [ ] Étape 2 — projection SQLite de liste à implémenter.
-- [ ] Étape 3 — supprimer les conversions redondantes de tags.
-- [ ] Étape 4 — rafraîchissement conditionnel des rendez-vous et de l'historique.
-- [ ] Étape 5 — optimisation des lectures du formulaire dynamique après profilage.
-- [ ] Étape 6 — mesures reproductibles avant/après.
+- [x] Étape 2 — projection SQLite légère implémentée : la liste sélectionne uniquement ID, workspace, identité, noms, tags, téléphone, e-mail, ville et dates. Adresse détaillée, coordonnées et commentaire restent chargés à l'ouverture de la fiche.
+- [x] Étape 3 — le modèle `Client` met en cache les tags désérialisés et invalide ce cache uniquement lorsque `TagsJson` change; le ViewModel réutilise cette représentation au lieu de désérialiser une deuxième fois.
+- [x] Étape 4 — suppression des rafraîchissements rendez-vous + historique systématiques à chaque `OnAppearing`. Les rendez-vous sont déjà actualisés par le callback de mutation de l'éditeur; l'historique est réactualisé au retour de sa page dédiée.
+- [ ] Étape 5 — mesurer et optimiser les lectures du formulaire dynamique. Point restant identifié : les dropdowns alimentés par des listes chargent encore les fiches liées individuellement; une lecture groupée doit être ajoutée avec tests workspace/template avant de remplacer ce chemin.
+- [ ] Étape 6 — mesures reproductibles avant/après sur 100, 1 000 et 10 000 contacts; CI valide la compilation et les régressions mais ne remplace pas un benchmark de performance.
 
 ### Garde-fous
 Ne jamais servir une liste périmée après une mutation connue; une erreur de chargement ne valide pas le cache; garder les opérations de détail complètes et l'isolation workspace; ne pas introduire de cache global non invalidable.
+
+
+### Résumé d'implémentation
+Les étapes 1 à 4 sont maintenant implémentées sur `feature/pre-playstore-hardening`. La projection de répertoire reste workspace-scoped et n'est utilisée que par `ClientsViewModel`; les chargements de détail continuent d'utiliser `GetByIdAsync` complet. Le cache des tags est invalidé via le setter de `TagsJson`, y compris après édition. Les étapes 5 (batch de lectures des fiches de dropdown) et 6 (benchmarks) restent explicitement ouvertes.
