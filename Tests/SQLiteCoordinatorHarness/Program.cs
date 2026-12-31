@@ -3835,6 +3835,8 @@ static async Task TestClientDetailsMapLocationSavesToClientAsync()
         Assert(dynamicNote.Value == "Ancienne note", "La valeur textuelle du record dynamique n’a pas été chargée.");
 
         await viewModel.BeginEditingAsync();
+        await viewModel.ToggleBlockLockAsync(viewModel.EditableDynamicBlocks.Single(item =>
+            item.BlockDefinitionId == addressDefinition.BlockDefinitionId));
         await viewModel.PickClientLocationAsync();
         Assert(viewModel.Address == "Nouvelle adresse" && viewModel.Latitude == "48.2" && viewModel.Longitude == "2.2",
             "La sélection cartographique du client doit mettre à jour immédiatement le brouillon affiché.");
@@ -4131,6 +4133,8 @@ static async Task TestClientDetailsDynamicFieldTypesRoundTripAsync()
             clientService, formService, initialRecordViewModel, mapProvider, detailsPersistence);
         await initialViewModel.LoadAsync(client.Id);
         await initialViewModel.BeginEditingAsync();
+        foreach (var editableBlock in initialViewModel.EditableDynamicBlocks)
+            await initialViewModel.ToggleBlockLockAsync(editableBlock);
 
         var fields = initialViewModel.EditableDynamicBlocks.SelectMany(item => item.Fields).ToDictionary(field => field.FieldType);
         Assert(fields[FieldType.ShortText].IsSimpleEditing &&
@@ -4286,6 +4290,8 @@ static async Task TestClientDetailsCommentTestReopenAsync()
             clientService, formService, firstRecordVm, mapProvider, detailsPersistence);
         await firstVm.LoadAsync(client.Id);
         await firstVm.BeginEditingAsync();
+        await firstVm.ToggleBlockLockAsync(firstVm.EditableDynamicBlocks.Single(item =>
+            item.BlockDefinitionId == commentDefinition.BlockDefinitionId));
         var commentField = firstVm.EditableDynamicBlocks.SelectMany(item => item.Fields)
             .Single(field => field.Id == commentDefinition.Id);
         Assert(firstRecordVm.RecordId == record.Record.Id && commentField.Id == commentDefinition.Id,
@@ -4434,6 +4440,8 @@ static async Task TestClientAddedBlockFieldsSaveAndReopenAsync()
         Assert(longTextFieldAfterFirstDetailsSave.Value == "texte long enregistré depuis l’éditeur de structure",
             "La fiche détail doit charger la valeur LongText depuis le FieldValue avant toute édition.");
         await detailsVm.BeginEditingAsync();
+        foreach (var editableBlock in detailsVm.EditableDynamicBlocks)
+            await detailsVm.ToggleBlockLockAsync(editableBlock);
         longTextFieldAfterFirstDetailsSave.Value = "texte long modifié avec le binding du champ";
         Assert(await detailsVm.SaveEditingAsync(),
             "La fiche détail doit sauvegarder la valeur du LongText issue du modèle lié.");
@@ -4461,6 +4469,8 @@ static async Task TestClientAddedBlockFieldsSaveAndReopenAsync()
             "La valeur affichée du LongText doit être celle liée à son FieldDefinitionId.");
 
         await detailsVm.BeginEditingAsync();
+        foreach (var editableBlock in detailsVm.EditableDynamicBlocks)
+            await detailsVm.ToggleBlockLockAsync(editableBlock);
         Assert(loadedLongTextField.IsLongTextEditing && !loadedLongTextField.IsValueReadOnly,
             "Le LongText doit exposer l’état de rendu éditeur pendant l’édition.");
         detailsVm.EditableDynamicBlocks.SelectMany(item => item.Fields)
@@ -4484,6 +4494,8 @@ static async Task TestClientAddedBlockFieldsSaveAndReopenAsync()
         var secondUpdateLongTextField = detailsVm.EditableDynamicBlocks.SelectMany(item => item.Fields)
             .Single(field => field.Id == addedLongTextField.Id);
         await detailsVm.BeginEditingAsync();
+        foreach (var editableBlock in detailsVm.EditableDynamicBlocks)
+            await detailsVm.ToggleBlockLockAsync(editableBlock);
         secondUpdateLongTextField.Value = "texte long mis à jour une seconde fois";
         Assert(await detailsVm.SaveEditingAsync(), "La seconde mise à jour SQL du LongText a échoué.");
         var afterSecondUpdate = await formService.GetRecordAsync(record.Record.Id)
