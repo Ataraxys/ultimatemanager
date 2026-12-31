@@ -13,7 +13,6 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
     private Guid _loadedClientId;
     private bool _reloadOnAppearing;
     private bool _isNavigatingToChildPage;
-    private bool _isOpeningLocationPicker;
 
     public ClientDetailsPage(
         ClientDetailsViewModel viewModel,
@@ -101,7 +100,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
     private async void OnShellNavigating(object? sender, ShellNavigatingEventArgs args)
     {
         if (_isNavigatingToChildPage || _isHandlingLeave || !args.CanCancel ||
-            args.Source != ShellNavigationSource.Pop ||
+            args.Source == ShellNavigationSource.Push ||
             (!_viewModel.IsEditing && !_viewModel.HasPendingChanges))
             return;
 
@@ -416,9 +415,6 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
     {
         if (sender is Button { BindingContext: DynamicRecordFieldItem field })
         {
-            // Mark the intent before invoking the picker: MAUI may call OnDisappearing
-            // before PushModalAsync has populated ModalStack.
-            _isOpeningLocationPicker = true;
             try
             {
                 await _viewModel.PickLocationAsync(field);
@@ -426,10 +422,6 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
             catch (Exception exception)
             {
                 await DisplayAlertAsync("Localisation impossible", exception.Message, "OK");
-            }
-            finally
-            {
-                _isOpeningLocationPicker = false;
             }
         }
     }
