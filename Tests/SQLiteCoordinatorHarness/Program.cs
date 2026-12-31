@@ -6066,8 +6066,9 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAnd
     {
         var record = await service.GetRecordForExternalEntityAsync(client.Id)
             ?? throw new InvalidOperationException("Une fiche a disparu après propagation du template dérivé.");
-        Assert(record.Blocks.SelectMany(item => item.Values).Single().ValueJson == expected,
-            "La provenance canonique doit préserver les valeurs entre plusieurs générations de templates.");
+        var actual = record.Blocks.SelectMany(item => item.Values).Single().ValueJson;
+        Assert(actual == expected,
+            $"La provenance canonique doit préserver les valeurs entre plusieurs générations de templates. Contact={client.FirstName}, attendu={expected}, obtenu={actual}.");
     }
 });
 

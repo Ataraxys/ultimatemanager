@@ -443,17 +443,6 @@ public sealed class AgendaListPresetService : IListPresetService
         foreach (var pair in bootstrapRoles)
             roleByFieldId[pair.Key] = pair.Value;
 
-        DynamicFormTemplateBlock? ResolveConfiguredBlock(Guid? configuredId, string role, params string[] legacyNames)
-        {
-            if (configuredId is Guid id)
-            {
-                var configured = template.Blocks.SingleOrDefault(block => block.Id == id);
-                return configured ?? throw new InvalidOperationException(
-                    $"Le bloc système « {role} » référence l'identifiant {id}, absent du modèle.");
-            }
-            return null;
-        }
-
         DynamicFormTemplateBlock? FindContainingBlock(Guid? fieldId, string role)
         {
             if (fieldId is Guid id)

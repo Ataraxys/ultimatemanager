@@ -245,7 +245,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                     });
 
                     var legacyContact = connection.Find<ContactRow>(record.ExternalEntityId);
-                    var valueJson = valuesToApply.TryGetValue(sourceField.SourceId, out var existingDynamicValue)
+                    var valueJson = valuesToApply.TryGetValue(sourceField.SourceIdentityId ?? sourceField.SourceId, out var existingDynamicValue)
                         ? existingDynamicValue.ValueJson
                         : legacyContact?.WorkspaceId == workspaceId
                             ? LegacyValue(legacyContact, sourceField.FieldType, jsonOptions)
