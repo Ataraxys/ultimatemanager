@@ -1,11 +1,13 @@
 using Microsoft.Extensions.DependencyInjection;
 using UltimateManager.ViewModels;
+using System.ComponentModel;
 
 namespace UltimateManager.Views;
 
 public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 {
     private bool _isEditing = false;
+    private bool _isDirty;
     private string _statusText = string.Empty;
     private Dictionary<AgendaHistoryDisplayCell, string> _originalValues = [];
     private string _originalReport = string.Empty;
@@ -19,6 +21,17 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         {
             if (_isEditing == value) return;
             _isEditing = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool IsDirty
+    {
+        get => _isDirty;
+        private set
+        {
+            if (_isDirty == value) return;
+            _isDirty = value;
             OnPropertyChanged();
         }
     }
@@ -157,7 +170,8 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         {
             if (_item is null) return;
             await _viewModel.SaveDetailsAsync(_item);
-            StatusText = "Enregistré";
+            CaptureOriginalValues();
+            StatusText = "Modification sauvegardée";
             IsEditing = false;
         }
         catch (Exception exception)
@@ -187,6 +201,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         }
 
         IsEditing = false;
+        IsDirty = false;
         StatusText = string.Empty;
     }
 
