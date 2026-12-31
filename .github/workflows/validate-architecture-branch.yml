@@ -175,7 +175,8 @@ jobs:
             --configuration Release \
             --framework net10.0-android \
             --property:AndroidPackageFormats=apk \
-            --property:AndroidBuildApplicationPackage=true
+            --property:AndroidBuildApplicationPackage=true \
+            --property:ApplicationId=com.ataraxys.ultimatemanager.test
           mkdir -p artifacts/android
           apk=$(find . -type f -path '*/bin/Release/net10.0-android/*' -name '*.apk' -not -path '*/obj/*' -print -quit)
           if [[ -z "$apk" ]]; then
