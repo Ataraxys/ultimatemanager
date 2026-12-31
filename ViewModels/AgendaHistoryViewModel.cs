@@ -322,7 +322,8 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                                 (!coreFieldIds.Contains(field.Id) ||
                                  reportFieldId is Guid summaryId && field.Id == summaryId))
                             .OrderBy(field => field.DisplayOrder)
-                            .Select(CreateTemplateCell)))
+                            .Select(CreateTemplateCell),
+                        block.Block.Id))
                     .Where(block => block.Fields.Count > 0)
                     .ToList();
                 var standaloneCells = (template.StandaloneFields ?? [])
@@ -613,9 +614,13 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
             System.Globalization.DateTimeStyles.AssumeLocal, out var date) ? date : DateTime.MinValue;
 }
 
-public sealed partial class AgendaHistoryBlockItem(string name, IEnumerable<AgendaHistoryDisplayCell> fields) : ObservableObject
+public sealed partial class AgendaHistoryBlockItem(
+    string name,
+    IEnumerable<AgendaHistoryDisplayCell> fields,
+    Guid? blockDefinitionId = null) : ObservableObject
 {
     [ObservableProperty] private bool isUnlocked;
+    public Guid? BlockDefinitionId { get; } = blockDefinitionId;
     public string Name { get; } = name;
     public string Icon => Name switch
     {

@@ -72,9 +72,9 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         // Overlay only their known stable IDs, never labels.
         if (_item.ReportFieldId != Guid.Empty)
             values[_item.ReportFieldId] = _item.Report ?? string.Empty;
-        if (_item.CommentsFieldId != Guid.Empty)
+        if (_item.CommentsFieldId != Guid.Empty && !values.ContainsKey(_item.CommentsFieldId))
             values[_item.CommentsFieldId] = _item.Comments ?? string.Empty;
-        if (_item.UrlFieldId != Guid.Empty)
+        if (_item.UrlFieldId != Guid.Empty && !values.ContainsKey(_item.UrlFieldId))
             values[_item.UrlFieldId] = _item.Url ?? string.Empty;
         return values;
     }
@@ -98,7 +98,13 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
     private void OnAppointmentCellPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(AgendaHistoryDisplayCell.Value))
+        {
+            if (sender is AgendaHistoryDisplayCell cell &&
+                _item is not null &&
+                cell.FieldDefinitionId == _item.ReportFieldId)
+                _item.Report = cell.Value ?? string.Empty;
             RefreshDirtyState();
+        }
     }
 
     private void OnAppointmentPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -173,9 +179,11 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         block.IsUnlocked = !block.IsUnlocked;
         foreach (var field in block.Fields)
             field.IsUnlocked = block.IsUnlocked;
-        _editingSession.SetUnlocked(
-            block.Fields.Select(field => field.FieldDefinitionId),
-            block.IsUnlocked);
+        var fieldIds = block.Fields.Select(field => field.FieldDefinitionId).ToArray();
+        if (block.BlockDefinitionId is Guid blockDefinitionId)
+            _editingSession.SetGroupUnlocked(blockDefinitionId, fieldIds, block.IsUnlocked);
+        else
+            _editingSession.SetUnlocked(fieldIds, block.IsUnlocked);
 
         // Summary has an independent lock and is never changed by block locks.
 
