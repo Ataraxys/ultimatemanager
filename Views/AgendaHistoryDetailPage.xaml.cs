@@ -333,6 +333,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
             if (id == _item.UrlFieldId) _item.Url = value;
         });
 
+        _editingSession.SetUnlocked(_editingSession.UnlockedElementIds.ToArray(), false);
         foreach (var block in _item.Blocks)
         {
             block.IsUnlocked = false;
