@@ -61,9 +61,12 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 
         if (!block.IsUnlocked)
         {
-            CaptureOriginalValues();
-            IsEditing = true;
-            StatusText = "Modifications en cours…";
+            if (!IsEditing)
+            {
+                CaptureOriginalValues();
+                IsEditing = true;
+                StatusText = "Modifications en cours…";
+            }
         }
         block.IsUnlocked = !block.IsUnlocked;
         foreach (var field in block.Fields)
@@ -93,6 +96,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         _item = item ?? throw new ArgumentNullException(nameof(item));
         BindingContext = item;
         _isLoaded = true;
+        CaptureOriginalValues();
     }
 
     public void ApplyQueryAttributes(IDictionary<string, object> query)
@@ -119,6 +123,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
             }
             BindingContext = _item;
             _isLoaded = true;
+            CaptureOriginalValues();
         }
         catch (Exception exception)
         {
