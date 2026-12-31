@@ -433,17 +433,26 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
     {
         var meetings = await _meetingRepository.GetForContactAsync(contactId, cancellationToken);
         var links = await _listRepository.GetSourceLinksAsync(list.Id, cancellationToken);
-        var linkedMeetingIds = links
+        var linksByMeetingId = links
             .Where(link => string.Equals(link.DataSourceKey, "agenda", StringComparison.OrdinalIgnoreCase))
-            .Select(link => link.SourceOccurrenceId)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .GroupBy(link => link.SourceOccurrenceId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
 
         foreach (var meeting in meetings)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var sourceId = meeting.Id.ToString("D");
-            if (linkedMeetingIds.Contains(sourceId))
+            if (linksByMeetingId.TryGetValue(sourceId, out var existingLink))
+            {
+                if (!existingLink.IsInCriteria || existingLink.SourceMissing)
+                    await _listRepository.SaveSourceLinkAsync(existingLink with
+                    {
+                        IsInCriteria = true,
+                        SourceMissing = false,
+                        LastSynchronizedAt = DateTime.UtcNow
+                    }, cancellationToken);
                 continue;
+            }
 
             var sourceValues = new Dictionary<string, string?>(StringComparer.Ordinal)
             {
@@ -487,7 +496,8 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                 true,
                 false,
                 DateTime.UtcNow), cancellationToken);
-            linkedMeetingIds.Add(sourceId);
+            linksByMeetingId[sourceId] = new ListRecordSourceLink(
+                Guid.Empty, list.WorkspaceId, list.Id, "agenda", sourceId, record.Id, true, false, DateTime.UtcNow);
         }
     }
 
