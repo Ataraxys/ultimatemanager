@@ -151,3 +151,9 @@ Ne jamais servir une liste périmée après une mutation connue; une erreur de c
 
 ### Résumé d'implémentation
 Les étapes 1 à 4 sont maintenant implémentées sur `feature/pre-playstore-hardening`. La projection de répertoire reste workspace-scoped et n'est utilisée que par `ClientsViewModel`; les chargements de détail continuent d'utiliser `GetByIdAsync` complet. Le cache des tags est invalidé via le setter de `TagsJson`, y compris après édition. Les étapes 5 (batch de lectures des fiches de dropdown) et 6 (benchmarks) restent explicitement ouvertes.
+
+
+### Complément — chargement des dropdowns de listes
+- `ResolveDropdownListAsync` ne sauvegarde plus systématiquement une liste dérivée agenda lorsqu'elle est déjà identique au modèle (nom, description, critères, présentation, mappings, modèle et état activé). Auparavant, chaque ouverture pouvait écrire la même liste et modifier `UpdatedAt` sans changement fonctionnel.
+- Si un des paramètres a réellement changé, la sauvegarde reste effectuée. La synchronisation des occurrences et la lecture des fiches liées restent distinctes et ne sont pas déclarées optimisées par ce changement.
+- Le chargement individuel des fiches liées dans `RefreshListDropdownsAsync` demeure un point ouvert; il faut une vraie lecture groupée avec hydratation des blocs/champs et validation workspace/template, pas seulement paralléliser `GetRecordAsync`.
