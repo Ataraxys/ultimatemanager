@@ -112,15 +112,10 @@ public sealed class AgendaListPresetService : IListPresetService
                         : throw new InvalidOperationException(
                             $"Le rôle système « {string.Join("/", legacyLabels)} » référence un champ absent.");
 
-                var matches = existingFieldDefinitions.Values
-                    .Where(field => legacyLabels.Any(label =>
-                        string.Equals(field.Label, label, StringComparison.OrdinalIgnoreCase)))
-                    .ToArray();
-                if (matches.Length > 1)
-                    throw new InvalidOperationException(
-                        $"Migration de la fiche rendez-vous impossible : plusieurs champs correspondent aux anciens libellés « {string.Join("/", legacyLabels)} ». " +
-                        "Aucun champ n'a été choisi automatiquement ; les données sont conservées.");
-                return matches.SingleOrDefault();
+                // Legacy labels are display metadata, never an identity fallback.
+                // If an older list has no persisted role ID, leave the field untouched
+                // instead of guessing which same-named or unlabeled field was intended.
+                return null;
             }
             var existingFields = new Dictionary<string, DynamicFormTemplateField>(StringComparer.OrdinalIgnoreCase);
             foreach (var legacyLabel in new[]
@@ -403,13 +398,9 @@ public sealed class AgendaListPresetService : IListPresetService
                 $"La section système « {legacyName} » référence un identifiant absent du modèle. Aucune substitution automatique n'a été effectuée.");
         }
 
-        var matches = blocks.Where(block =>
-            string.Equals(block.Name, legacyName, StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (matches.Length != 1)
-            throw new InvalidOperationException(
-                $"Migration impossible : {matches.Length} sections correspondent à « {legacyName} ». " +
-                "Aucune section n'a été sélectionnée automatiquement.");
-        return matches[0].Id;
+        throw new InvalidOperationException(
+            $"Migration impossible : l'identifiant stable de la section « {legacyName} » n'est pas enregistré. " +
+            "Aucune section n'a été sélectionnée à partir de son nom.");
     }
 
     private static Guid? FindUniqueFieldId(IEnumerable<DynamicFormTemplateField> fields, params string[] legacyLabels)
@@ -515,24 +506,16 @@ public sealed class AgendaListPresetService : IListPresetService
 
         // Legacy labels are consulted only once, when an old list has no persisted
         // role ID. After migration all runtime behavior is keyed by FieldDefinition.Id.
-        foreach (var group in template.Blocks.SelectMany(block => block.Fields)
-                     .Concat(template.StandaloneFields ?? [])
-                     .Where(field => legacySystemLabels.Contains(field.Label))
-                     .GroupBy(field => field.Label, StringComparer.OrdinalIgnoreCase))
+        if (configuredCriteria is null && configuredMappings.Count == 0)
         {
-            var alreadyConfigured = group.Where(field => roleByFieldId.ContainsKey(field.Id)).ToArray();
-            if (alreadyConfigured.Length == 1)
-                continue;
-            if (group.Count() != 1)
-                throw new InvalidOperationException($"Le rôle système « {group.Key} » est ambigu dans l'ancien modèle.");
-            var field = group.Single();
-            roleByFieldId[field.Id] = detailLabels.Contains(field.Label) || summaryLabels.Contains(field.Label)
-                ? "system.required"
-                : commentLabels.Contains(field.Label)
-                    ? "system.comments"
-                    : documentLabels.Contains(field.Label)
-                        ? "system.documents"
-                        : "system.unknown";
+            // One-time bootstrap for a brand-new built-in template only. Existing
+            // templates are never inferred from field labels; they require persisted IDs.
+            foreach (var field in template.Blocks.SelectMany(block => block.Fields)
+                         .Concat(template.StandaloneFields ?? []))
+            {
+                if (field.Id == Guid.Empty)
+                    throw new InvalidOperationException("Un champ système du modèle initial possède un identifiant vide.");
+            }
         }
 
         DynamicFormTemplateBlock? ResolveLegacyBlock(params string[] legacyNames)
@@ -553,7 +536,7 @@ public sealed class AgendaListPresetService : IListPresetService
                 return configured ?? throw new InvalidOperationException(
                     $"Le bloc système « {role} » référence l'identifiant {id}, absent du modèle.");
             }
-            return ResolveLegacyBlock(legacyNames);
+            return configuredCriteria is null ? ResolveLegacyBlock(legacyNames) : null;
         }
 
         DynamicFormTemplateBlock? FindContainingBlock(Guid? fieldId, string role, params string[] legacyNames)
@@ -565,7 +548,7 @@ public sealed class AgendaListPresetService : IListPresetService
                     throw new InvalidOperationException($"Le champ système « {role} » est associé à plusieurs blocs.");
                 return matches.SingleOrDefault();
             }
-            return ResolveLegacyBlock(legacyNames);
+            return configuredCriteria is null ? ResolveLegacyBlock(legacyNames) : null;
         }
 
         var detailBlock = ResolveConfiguredBlock(
