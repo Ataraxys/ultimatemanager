@@ -507,9 +507,36 @@ public sealed class AgendaListPresetService : IListPresetService
                     "Aucune structure n'a été fusionnée automatiquement.");
             return matches.SingleOrDefault();
         }
-        var detailBlock = ResolveLegacyBlock("Informations obligatoires", "Détails du rendez-vous", "Rendez-vous");
-        var commentBlock = ResolveLegacyBlock("Commentaires", "Compte rendu");
-        var documentBlock = ResolveLegacyBlock("Documents / PJ", "Documents");
+        DynamicFormTemplateBlock? ResolveConfiguredBlock(Guid? configuredId, string role, params string[] legacyNames)
+        {
+            if (configuredId is Guid id)
+            {
+                var configured = template.Blocks.SingleOrDefault(block => block.Id == id);
+                return configured ?? throw new InvalidOperationException(
+                    $"Le bloc système « {role} » référence l'identifiant {id}, absent du modèle.");
+            }
+            return ResolveLegacyBlock(legacyNames);
+        }
+
+        DynamicFormTemplateBlock? FindContainingBlock(Guid? fieldId, string role, params string[] legacyNames)
+        {
+            if (fieldId is Guid id)
+            {
+                var matches = template.Blocks.Where(block => block.Fields.Any(field => field.Id == id)).ToArray();
+                if (matches.Length > 1)
+                    throw new InvalidOperationException($"Le champ système « {role} » est associé à plusieurs blocs.");
+                return matches.SingleOrDefault();
+            }
+            return ResolveLegacyBlock(legacyNames);
+        }
+
+        var detailBlock = ResolveConfiguredBlock(
+            configuredCriteria?.RequiredBlockId, "Informations obligatoires",
+            "Informations obligatoires", "Détails du rendez-vous", "Rendez-vous");
+        var commentBlock = FindContainingBlock(
+            configuredCriteria?.CommentsFieldId, "Commentaires", "Commentaires", "Compte rendu");
+        var documentBlock = FindContainingBlock(
+            configuredCriteria?.DocumentsFieldId, "Documents", "Documents / PJ", "Documents");
 
         var detailBlockId = detailBlock?.Id ?? Guid.NewGuid();
         var commentBlockId = commentBlock?.Id ?? Guid.NewGuid();
