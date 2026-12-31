@@ -93,9 +93,12 @@ Ne pas présumer que des zones d'insertion visibles sont la meilleure solution. 
 - View déverrouillé et Edit doivent proposer les mêmes types, objets et comportements d'ajout. Aucun prompt de nom obligatoire et aucun contrôle de validation ne doit bloquer une création sur libellé vide.
 - Les valeurs des contacts sont référencées par FieldId ; la structure par BlockId/FieldId. Ne jamais faire dépendre la persistance ou l'affectation de valeurs du texte du libellé.
 - Ajouter des tests couvrant IDs distincts avec libellés vides/dupliqués, conservation après round-trip, déplacement, autosauvegarde, duplication et application de template.
+- Pour les transferts inter-templates, `SourceFieldDefinitionId` est l'identité canonique ; `FieldDefinitionId` reste l'ID local. Préserver la provenance lors de chaque clone/publication/propagation.
+- Un template privé publié conserve sa provenance ; un champ local sans provenance reçoit son propre ID comme identité initiale.
+- Refuser sans perte toute propagation d'un clone legacy sans provenance, la suppression d'un champ renseigné ou un changement de type sans conversion explicite. Aucun fallback par libellé/type/ordre/position.
 
 ### Règles actuelles de l'éditeur
-- L'éditeur présente trois choix explicites et distincts : **Bloc**, **Champ**, **Liste**. Agenda est une option de type Liste que l'utilisateur ajoute depuis cet éditeur ; il ne doit jamais être injecté automatiquement dans les pages comme un champ ou un bloc imposé.
+- L'éditeur présente trois choix explicites et distincts : **Bloc**, **Champ**, **Liste**. Agenda est exclusivement un type de Liste, jamais un champ ou un bloc spécial. Il est disponible dans le menu Liste ; le template de démarrage validé peut inclure une instance de cette liste, mais aucune liste Agenda ne doit être injectée dans une page ou un template utilisateur existant en dehors de ce modèle.
 - Le rendu de la liste Agenda doit rester cohérent et stable quel que soit le contact ; ses données restent propres au contact.
 - L'ajout de contenu depuis un bloc déverrouillé doit réutiliser le même menu, les mêmes types et les mêmes objets métier que l'éditeur de structure. Aucun système parallèle d'objets ou de types.
 - Le menu de personnalisation doit être évident, court et contextuel. Les options avancées apparaissent selon l'élément sélectionné ; pas de panneau confus exposant toute la configuration d'un coup.

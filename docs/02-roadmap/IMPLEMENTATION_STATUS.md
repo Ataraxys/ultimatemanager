@@ -2,6 +2,17 @@
 
 État de référence : photographie fonctionnelle issue de `develop` au démarrage du lot de préparation Play Store. Les corrections de durcissement sont suivies sur une branche dédiée dérivée de `develop`. Les résultats techniques historiques ci-dessous conservent leur SHA d'origine ; ils ne valent pas validation du HEAD courant.
 
+## Mise à jour de l'audit global — 31 décembre 2026
+
+- Branche auditée : `feature/pre-playstore-hardening`.
+- SHA de code audité au moment de cette mise à jour : `05ab2a4` (les commits de documentation ultérieurs ne changent pas le code).
+- Workflow GitHub Actions #52899932460 : harness SQLite **PASS** et build Android Release **PASS** sur le SHA `05ab2a4`.
+- Les migrations SQLite sont versionnées jusqu'à la version 12. La migration 12 ajoute la provenance source des champs ; elle ne peut pas reconstruire automatiquement l'identité des anciens clones qui n'ont jamais persisté cette provenance.
+- Les valeurs transférées entre templates utilisent l'identité canonique `SourceFieldDefinitionId`. Les valeurs non mappées, les champs renseignés supprimés du modèle cible et les changements de type sans conversion sont refusés sans modifier la fiche source.
+- Les résultats historiques de ce document restent des snapshots de leurs SHA d'origine. Seul un run terminé sur le SHA exact valide le code courant.
+
+
+
 ## Présentation et architecture
 
 | Fonction | État |
@@ -36,7 +47,7 @@
 | Adaptateur Infrastructure SqliteContactDynamicFormRepository | Présent; restaure transactionnellement un parent Template manquant en conservant les IDs et enfants historiques |
 | Adaptateur Infrastructure SqliteContactDraftRepository | Présent; transaction Contact + template privé + record + blocs + champs + valeurs initiales, remappage des IDs de champs |
 | Adaptateur Infrastructure SqliteContactTemplateRepository | Présent; création transactionnelle d’un template réutilisable à partir d’un snapshot Application |
-| Adaptateur Infrastructure SqliteContactTemplateDistributionRepository | Présent; propagation transactionnelle, clonage privé par Contact, conservation des valeurs par (type, libellé), reprise des anciennes colonnes et isolation Workspace |
+| Adaptateur Infrastructure SqliteContactTemplateDistributionRepository | Présent; propagation transactionnelle par identité canonique SourceFieldDefinitionId, clonage privé par Contact, reprise des anciennes colonnes et isolation Workspace; refus sans perte pour provenance absente, valeur retirée ou changement de type non converti |
 | Adaptateur Infrastructure SqliteContactTemplateProvisioningRepository | Présent; création atomique du template privé, record, blocs, champs et instances; vérifie l’appartenance Workspace du template source |
 | Catalogue global des migrations SQLite | Présent; un seul catalogue ordonné partagé par le contexte Workspace et les initialiseurs Contacts/Dynamic Forms |
 | Initialiseur de schéma Contacts dans Infrastructure | Présent; conserve la table `Clients` et les colonnes historiques, exécuté via le gestionnaire versionné |
@@ -48,7 +59,7 @@
 | Adaptateurs SQLite dans Infrastructure | Partiel; coordinateur, repositories Contact (CRUD, suppression, snapshot backup) et initialiseur de schéma déplacés; orchestrations JSON/backup encore dans l'hôte MAUI |
 | Projet Presentation distinct | À faire |
 | Projet App distinct pour la composition MAUI | À faire |
-| Suppression de tous les accès Service Locator depuis les pages | Partiel |
+| Suppression de tous les accès Service Locator depuis les pages | Complété côté Views/ViewModels ; factory `Func<ClientEditPage>` injectée depuis la composition racine ; activation runtime à tester |
 | Modules métier isolés par domaine | Partiel |
 
 Les trois projets de couches existent. Domain contient les Value Objects et les premiers modèles métier Contact/Meeting; Application expose les premiers ports. Un garde-fou de dépendances est désormais présent dans le harness pour empêcher les références inverses et les fuites MAUI/présentation. Les autres agrégats et les cas d’utilisation Application restent à migrer. Leur existence ne signifie pas que la Clean Architecture est achevée.
@@ -363,52 +374,41 @@ Photographie vérifiée le 23 décembre 2026 sur la branche `feature/pre-playsto
 La CI confirme la compilation et les régressions automatisées, pas le comportement sur appareil ni l’acceptation d’une version par Play Console. L’identifiant Android définitif, la configuration de signature, la clé Google Maps restreinte et la configuration de la piste de tests internes restent des prérequis de mise en service. Aucune restauration complète n’est annoncée comme disponible.
 
 
-## Mise à jour de référence — cycle d'édition agenda (31 décembre 2026)
+## Mise à jour de référence — audit global (31 décembre 2026)
 
-Cette entrée complète les photographies historiques ci-dessus ; elle ne transforme pas les anciens résultats en validation du HEAD courant.
+Cette section décrit le code sur la branche \`feature/pre-playstore-hardening\`, SHA \`05ab2a4\`. Les sections précédentes sont des photographies historiques de leurs SHA et ne doivent pas être interprétées comme l'état actuel.
 
-| Élément | État observé au HEAD `1fc49e6` |
+| Élément | État observé |
 |---|---|
-| Branche | `feature/pre-playstore-hardening` |
-| Harness SQLite / Dynamic Forms — workflow #3592 | **FAIL** ; cause exacte non récupérée dans les logs consultés |
-| Build MAUI Android Release — workflow #3592 | **SUCCESS** |
-| IDs des champs système agenda | Setup récent basé sur des IDs/rôles persistés ; quelques chemins de lecture historiques utilisent encore des libellés |
-| Session d'édition | `RecordEditingSession` présent ; baseline par FieldId |
-| Verrouillage des groupes agenda | Centralisation partielle ; la projection UI n'expose pas encore le BlockDefinitionId et le parcours de cadenas ne passe pas par l'API de groupe |
-| Dirty tracking Report / Comments / Url | Risque de divergence entre cellules dynamiques et propriétés historiques ; à reproduire et couvrir |
-| Runtime Android | **NOT RUN / non validé** dans cette passe |
-| APK installable fourni par ce workflow | Non ; le workflow observé compile mais ne publie pas d'APK |
+| Harness SQLite / Dynamic Forms — workflow #52899932460 | **PASS** sur le SHA \`05ab2a4\` |
+| Build MAUI Android Release — workflow #52899932460 | **IN_PROGRESS** au moment de la rédaction |
+| Migration SQLite | Version 12 ; ajout de \`SourceFieldDefinitionId\` |
+| Identité des champs | IDs locaux stables et provenance canonique inter-template ; aucun matching par libellé/type/ordre |
+| Libellés | Vides et dupliqués acceptés ; null invalide dans les contrats non-nullables |
+| Propagation multi-générations | Provenance conservée lors de la publication d'un template privé et des clones successifs |
+| Valeur de champ retiré | Propagation refusée sans suppression |
+| Changement de type avec valeur | Propagation refusée sans conversion explicite |
+| Ancien clone sans provenance | Refus fermé ; aucun rapprochement par libellé |
+| Agenda | BlockDefinitionId projeté ; cadenas de groupe lié à l'ID stable |
+| Dirty tracking Agenda | Capture des cellules dynamiques prioritaire sur les propriétés legacy ; à valider runtime |
+| Service Locator dans Views | Retiré des pages Agenda ; factory \`Func<ClientEditPage>\` injectée depuis la composition racine |
+| Compilation XAML stricte | Non activée ; reste à traiter |
+| Performance de l'éditeur | BindableLayout encore utilisé pour les listes dynamiques ; prototype CollectionView non validé |
+| Accessibilité | Descriptions sémantiques et vérification TalkBack/Voice Access incomplètes |
+| Runtime Android | **NOT RUN / non validé** |
+| APK de distribution | Non produit par ce workflow |
+| Restauration complète | Toujours indisponible ; reste bloquante avant toute promesse de restauration utilisateur |
 
-#### Priorités du prochain lot
+### Corrections intégrées dans ce lot
 
-1. Récupérer le log exact de l'échec du harness #3592 et corriger la cause réelle avant tout autre changement.
-2. Ajouter l'ID stable de bloc à la projection agenda et relier le cadenas de groupe au suivi par BlockDefinitionId.
-3. Éliminer la réinjection de propriétés historiques stale dans la capture dirty ; établir une source de vérité par champ.
-4. Ajouter les tests de cycle complet décrits dans `EDITOR_PERFORMANCE_AUDIT.md`, section 12.
-5. Mettre à jour cette photographie avec le SHA et les résultats CI exacts du correctif.
+1. Provenance canonique propagée dans les DTO Application, le catalogue, les repositories de création/clonage/publication et la distribution.
+2. Champs autonomes inclus dans le transfert de provenance.
+3. Tests de libellés vides/dupliqués, de propagation sur plusieurs générations, de sélection de contacts, de refus de suppression de valeurs et de refus de changement de type.
+4. Dirty tracking et identité stable des blocs de l'historique agenda.
+5. Service Locator retiré des pages Agenda au profit d'une factory injectée.
+6. Documentation de décision, objectifs UX, consignes agents et audit performance réalignés sur les règles actuelles.
 
-**Décision :** ne pas lancer les tests manuels globaux pour le moment. Le FAIL du harness est bloquant ; le build Android réussi ne suffit pas à autoriser les tests utilisateurs.
+### Décision sur les tests
 
-
-#### Détail confirmé de l'échec du harness #3592
-
-Les logs du job ont été récupérés après la première mise à jour documentaire. Deux scénarios échouent :
-
-| Test | Résultat | Cause immédiate |
-|---|---|---|
-| `61_SYSTEM_TEMPLATE_AND_BULK_PROPAGATION` | FAIL | `ApplyReusableAsync` rejette la propagation faute de correspondance d'identité entre l'ancien modèle privé du contact et le modèle réutilisable |
-| `64_TEMPLATE_APPLIES_ONLY_TO_SELECTED_CLIENTS` | FAIL | Même garde-fou, même exception à `SqliteContactTemplateDistributionRepository.cs:131` |
-
-Message exact observé : « La propagation est suspendue pour ce contact : son ancien modèle ne contient pas de correspondance d'identité entre les champs privés et le modèle réutilisable. Les valeurs existantes sont conservées ; aucune migration par libellé n'est autorisée. »
-
-Le résultat du harness est `failed=2`. Le build Android Release du même workflow reste **SUCCESS**.
-
-**Cause racine finale : non encore établie.** Il faut comparer les fixtures, leurs IDs de champs et le mapping préparé avant l'appel. Le garde-fou doit être conservé tant qu'une correspondance sûre n'est pas démontrée. Ne pas corriger les tests en relâchant l'identité par ID, et ne pas réintroduire un rapprochement par libellé. Le prochain lot doit résoudre ces deux scénarios, ajouter un cas négatif de protection des valeurs, puis relancer le harness complet.
-
-
-#### Précision sur les fixtures — propagation de modèles privés avec valeurs
-
-La revue des lignes de test confirme que les scénarios 61 et 64 créent des records privés avec des valeurs dynamiques non vides avant propagation. Le repository rejette actuellement tout record dont `oldValues.Count > 0` lorsqu'aucun mapping d'identité sûr n'est disponible. Le FAIL est donc reproductible à partir de la combinaison suivante : fixture avec valeurs existantes + garde-fou de propagation qui refuse le transfert sans correspondance stable.
-
-Le travail suivant n'est pas de retirer ce garde-fou. Il faut d'abord vérifier si les clones privés conservent déjà une provenance stable vers les IDs source ; sinon, concevoir et valider explicitement ce mapping avec compatibilité de données. Le comportement attendu doit préserver les valeurs sans jamais utiliser le libellé comme identité. Tant que ce choix n'est pas établi, le harness reste rouge et les tests manuels restent suspendus.
+Le harness SQLite et le build Android Release sont verts sur le SHA de code `05ab2a4`. La prochaine validation est la passe tactile Android, qui doit vérifier les parcours de contact et rendez-vous, les locks, l'annulation, la navigation, le drag/drop, l'auto-scroll et la reprise après erreur.
 

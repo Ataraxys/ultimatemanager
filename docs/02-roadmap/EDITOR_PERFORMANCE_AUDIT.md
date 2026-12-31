@@ -294,3 +294,46 @@ La lecture des lignes de test confirme que les deux scénarios créent des valeu
 
 La cause immédiate est confirmée : les tests attendent une propagation de modèles privés contenant des valeurs, alors que le garde-fou courant refuse toute propagation de ce type en l'absence de mapping d'identité utilisable. La cause de conception reste à trancher : vérifier si un mapping stable source→clone est déjà persisté ailleurs ou s'il manque un contrat de provenance. La correction ne doit ni supprimer le garde-fou ni rapprocher les champs par libellé/type. Si aucun mapping fiable n'existe, les scénarios doivent expliciter le comportement produit attendu et couvrir séparément la conservation/refus ; ne pas réécrire les attentes uniquement pour rendre la CI verte sans validation du propriétaire.
 
+
+## 12. Re-audit global — 31 décembre 2026
+
+### État actuel de l'éditeur
+
+L'inventaire statique des écrans principaux confirme que les collections dynamiques de blocs et champs sont encore rendues sans virtualisation dans les écrans Contact :
+- `ClientEditPage` : 6 ScrollViews, 8 BindableLayouts, aucun CollectionView ;
+- `ClientDetailsPage` : 2 ScrollViews, 8 BindableLayouts, aucun CollectionView ;
+- `TemplateEditorPage` : 2 ScrollViews, 5 BindableLayouts, aucun CollectionView ;
+- `AgendaHistoryDetailPage` : 1 ScrollView, 2 BindableLayouts, aucun CollectionView ;
+- `AgendaPage` utilise 6 CollectionViews pour ses listes principales.
+
+Les DataTemplates des neuf écrans inspectés déclarent tous `x:DataType`. Le projet n'active toutefois pas `MauiStrictXamlCompilation`. Il faut activer ce contrôle dans un lot dédié et corriger les warnings avant de le rendre bloquant.
+
+### Recommandation technique
+
+La documentation Microsoft réserve BindableLayout aux petites collections qui ne nécessitent ni défilement ni sélection ; elle recommande CollectionView lorsque la virtualisation est nécessaire. Le prototype CollectionView reste donc justifié, mais il doit prouver avant adoption :
+- déplacement intra-bloc et inter-page conforme aux règles métier ;
+- zones de dépôt, auto-scroll, annulation et restauration ;
+- aucune perte de focus, de saisie ou d'état de verrouillage ;
+- comportement stable avec 50, 100 et 250 champs ;
+- navigation clavier/lecteur d'écran et grandes polices.
+
+Ne pas migrer toutes les vues d'un coup et ne pas annoncer un gain sans mesures sur appareil réel.
+
+### Drag-and-drop et accessibilité
+
+La documentation .NET MAUI décrit le geste comme un appui long suivi du déplacement. Les zones de dépôt doivent expliciter les opérations autorisées ; l'opération acceptée par défaut est Copy, donc les destinations interdites doivent explicitement refuser le drop. Les tests Android doivent couvrir la fin, l'annulation, la navigation et les exceptions.
+
+Les contrôles icon-only du Template Editor, de la bibliothèque de templates et de l'éditeur de liste n'ont pas encore de descriptions sémantiques explicites dans leur XAML. Une revue TalkBack/Voice Access est requise.
+
+### Dette supprimée pendant cette passe
+
+La fonction locale `ResolveConfiguredBlock` inutilisée dans `AgendaListPresetService` a été supprimée afin de ne pas conserver de code mort ni de warning CS8321.
+
+### Références officielles
+
+- BindableLayout : https://learn.microsoft.com/dotnet/maui/user-interface/layouts/bindablelayout?view=net-maui-10.0
+- CollectionView : https://learn.microsoft.com/dotnet/maui/user-interface/controls/collectionview/?view=net-maui-10.0
+- Drag and drop : https://learn.microsoft.com/dotnet/maui/fundamentals/gestures/drag-and-drop?view=net-maui-10.0
+- Compiled bindings : https://learn.microsoft.com/dotnet/maui/fundamentals/data-binding/compiled-bindings?view=net-maui-10.0
+- Accessibility : https://learn.microsoft.com/dotnet/maui/fundamentals/accessibility?view=net-maui-10.0
+

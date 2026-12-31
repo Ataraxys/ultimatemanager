@@ -10,7 +10,9 @@ Static review of the MAUI XAML and ViewModels for Contacts, Client Details/Edit,
 ### P0 — Interaction consistency
 - Editing has three concepts (content editing, structure editing, per-block locks) that must remain mutually clear. Structure mode must not inherit content-lock semantics.
 - Contact and appointment editing should use the same editor surface, action bar, lock behavior, draft lifecycle, and drag/drop coordinator. Domain adapters may remain specific.
-- All edits must remain draft-only until explicit validation; cancel restores the captured baseline without leaving structure mode unless the user explicitly exits.
+- Content editing follows the approved autosave lifecycle: one baseline per editing session, debounced persistence, visible save state, and Cancel/Undo restoring the captured baseline. No separate Save button may race the autosave pipeline.
+- Structure editing is a separate draft: explicit Apply/Cancel, no content-value writes while reorganizing, and stable-ID-only mutations.
+- Contact and appointment editing must share the same session semantics, lock rules, action bar and drag/drop coordinator. The current separate contact and appointment editing paths are an implementation gap, not an accepted product difference.
 
 ### P1 — Drag and drop discoverability and safety
 - Keep a clear drag handle separate from the field's own interaction surface.
@@ -40,7 +42,24 @@ Static review of the MAUI XAML and ViewModels for Contacts, Client Details/Edit,
 - EditActionBar uses consistent icon/glyph-only Add, Cancel, and Validate controls with semantic descriptions.
 - Floating add control uses a circular, elevated, theme-aware accent surface and a plus glyph (not a hard-coded green SVG).
 - Edit action targets are 48x48 dp.
-- Earlier shared editing and structure engine work was merged into develop via PR #44 after both Android Release and SQLite regression jobs passed.
+- Historical note only: PR #44 and its CI results apply to the SHA merged at that time. They do not validate the current branch or current editor behavior.
+
+## Static inventory — 31 December 2026
+
+This inventory is static XAML inspection only; it is not a runtime performance or usability measurement.
+
+| Screen | ScrollView | BindableLayout | CollectionView | Buttons | Gesture recognizers |
+|---|---:|---:|---:|---:|---:|
+| ClientEditPage | 6 | 8 | 0 | 35 | 53 |
+| ClientDetailsPage | 2 | 8 | 0 | 19 | 15 |
+| TemplateEditorPage | 2 | 5 | 0 | 25 | 19 |
+| AgendaHistoryDetailPage | 1 | 2 | 0 | 12 | 5 |
+| AgendaPage | — | — | 6 | — | — |
+
+- The inspected DataTemplates in the nine principal screens all declare `x:DataType`; however, `MauiStrictXamlCompilation` is not enabled in the project.
+- `TemplateEditorPage`, `TemplatesPage` and `ListDisplayEditorPage` contain no explicit `SemanticProperties.Description` in XAML. Icon-only controls need a complete TalkBack/Voice Access review.
+- The dynamic editor still materializes block and field collections through BindableLayout inside ScrollViews. This is a scalability risk for large templates; do not replace it blindly before a CollectionView prototype proves drag/drop, nested scrolling, selection and accessibility.
+- The 48×48 dp target is implemented in the shared edit action bar, but it has not been verified for every interactive icon across the app.
 
 ## References
 - Microsoft .NET MAUI accessibility: https://learn.microsoft.com/dotnet/maui/fundamentals/accessibility

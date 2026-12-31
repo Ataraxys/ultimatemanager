@@ -101,15 +101,18 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - Cette séparation ne déplace ni la persistance ni les règles de draft dans Application. Les tests couvrent la capacité, Undo/Redo, la création d'une nouvelle branche après Undo et Clear.
 
 
-## Décision — transfert des valeurs entre templates de brouillon
+## Décision — identité et transfert des champs dynamiques
 
-- Le rapprochement des champs lors d'un changement de template est une transformation pure d'Application (`DraftFieldValueTransferOperations`).
-- La clé de transfert reste le couple type + libellé normalisé (trim et majuscules invariantes), conformément au comportement existant.
-- Une valeur est transférée uniquement si la clé apparaît exactement une fois dans le brouillon source et dans le template cible. Une clé source ambiguë invalide toute ancienne valeur mémorisée ; une clé cible ambiguë n'est pas réutilisée.
-- Les libellés vides ne servent jamais d'identifiant. Les types différents restent distincts même si leur libellé est identique.
+- L'identité métier d'un bloc, d'un champ, d'une liste ou d'un élément de page repose exclusivement sur un ID stable et immuable. Le libellé, le nom, l'ordre et la position sont des métadonnées de présentation ; ils ne sont jamais des clés.
+- Les libellés de champs et noms de blocs peuvent être vides ou dupliqués. Seule une valeur réellement nulle dans un contrat non nullable est rejetée ou normalisée à la frontière ; le contenu vide n'est pas une erreur.
+- Un changement de structure conserve une valeur uniquement lorsqu'une identité stable commune est prouvée. Aucun transfert courant par couple type + libellé, normalisation de texte, position ou ordre n'est autorisé.
+- La propagation d'un modèle réutilisable utilise `SourceFieldDefinitionId` comme identité canonique entre le champ source et ses clones privés. Lorsqu'un modèle privé est publié, l'identité canonique existante est conservée ; un champ local sans provenance reçoit son propre ID comme identité de départ.
+- Un record qui utilise encore directement le template source peut résoudre l'identité par son FieldDefinitionId source. Un clone privé doit posséder une provenance persistée. Les anciens clones sans provenance ne sont jamais rapprochés par libellé : la propagation échoue sans modifier les données.
+- Une propagation qui supprimerait une valeur existante ou changerait le type d'un champ renseigné échoue également tant qu'une procédure explicite d'archivage ou de conversion n'est pas disponible.
+- La création, le clonage, la sauvegarde, le rechargement, la duplication et la propagation doivent préserver cette identité. Les tests vérifient les champs en bloc et autonomes, les libellés vides/dupliqués, plusieurs générations de templates, les valeurs historiques et les refus sans perte.
 - Le ViewModel conserve l'orchestration et la sérialisation ; Application ne connaît ni les objets UI ni le format de stockage des champs.
 
-
+ 
 ## Décision — validation des valeurs de champs dynamiques
 
 - Les règles de validation de type Number, Email, Url et Dropdown sont centralisées dans une transformation pure d'Application (`DynamicFieldValueValidationOperations`).

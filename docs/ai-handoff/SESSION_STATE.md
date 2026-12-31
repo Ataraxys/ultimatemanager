@@ -1,3 +1,18 @@
+# Mise à jour de session — 31 décembre 2026
+
+- Branche de travail : `feature/pre-playstore-hardening` uniquement.
+- Dernier commit de code audité : `05ab2a4`.
+- Workflow GitHub Actions #52899932460 : harness SQLite **PASS** et build MAUI Android Release **PASS** sur ce SHA.
+- Aucun test tactile Android n'a encore été réalisé ; le build ne valide pas les gestes, la navigation ni l'accessibilité runtime.
+- Audit global : `docs/02-roadmap/ULTIMATEMANAGER_GLOBAL_AUDIT_2026-12-31.md`.
+- Identité canonique : ID local immuable + `SourceFieldDefinitionId` pour la provenance inter-template ; libellés vides/dupliqués autorisés.
+- Propagation : refus sans perte si provenance legacy absente, champ renseigné retiré ou type modifié sans conversion.
+- Les pages Agenda ne contiennent plus de Service Locator ; elles utilisent une factory injectée depuis la composition racine.
+- Ne pas créer de branche, ne pas travailler sur develop, ne pas réintroduire de matching par libellé.
+- Les notes historiques ci-dessous ne valent pas validation du SHA courant.
+
+---
+
 # UltimateManager — AI Session State
 
 Last updated: 2026-11-25

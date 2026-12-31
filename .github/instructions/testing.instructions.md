@@ -17,6 +17,10 @@ applyTo: "**/*Tests/**/*.cs,**/*.Tests.cs,**/test/**/*.cs"
 - Couvrir les migrations sur une base représentative des données existantes.
 - Vérifier les transactions, annulations, erreurs et reprises après échec.
 - Tester séparément la structure des templates et les valeurs des fiches.
+- Tester la provenance canonique `SourceFieldDefinitionId` à travers création, clone, publication d'un template privé et au moins deux générations de propagation.
+- Tester qu'un champ renseigné absent du template cible ou dont le type change bloque la transaction sans modifier template ni valeur.
+- Tester les anciens clones sans provenance : aucun rapprochement par libellé ; échec fermé et données conservées.
+- Couvrir les champs autonomes autant que les champs appartenant à un bloc.
 - Ajouter un scénario de non-régression pour chaque perte de données potentielle identifiée dans `docs/01-architecture/ARCHITECTURE.md` et `docs/01-architecture/DATABASE_DESIGN.md`.
 - Pour la Mission 1, reporter séparément les tests passants, échouants et bloqués dans `docs/03-missions/01-sqlite-security/TEST_PLAN.md` et `IMPLEMENTATION_REPORT.md`.
 - Ne pas considérer une simple compilation comme une preuve de conformité fonctionnelle.

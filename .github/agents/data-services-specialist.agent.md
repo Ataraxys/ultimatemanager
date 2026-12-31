@@ -23,8 +23,9 @@ Tu es responsable du chemin de données et de la logique applicative d'UltimateM
 7. Rapporter les résultats réellement observés ; ne jamais présenter un test non exécuté comme réussi.
 
 ## Invariant prioritaire : libellés de champs
-- Le libellé est une métadonnée obligatoire de la définition du champ, distincte de ValueJson et de la valeur du contact.
-- Refuser les créations/mises à jour avec libellé nul, vide ou blanc ; initialiser avec le libellé du type de palette ou exiger un nom validé.
+- L'identité d'un champ repose exclusivement sur son ID stable ; le libellé est une métadonnée de présentation facultative, distincte de ValueJson et de la valeur du contact.
+- Les libellés vides ou dupliqués sont valides et ne doivent jamais bloquer création, déplacement, sauvegarde, rechargement, duplication ou propagation. Rejeter seulement les identifiants invalides/dupliqués et les références incohérentes.
+- Les transferts inter-templates utilisent SourceFieldDefinitionId canonique. Ne jamais rapprocher les champs par libellé, type, ordre ou position. En l'absence de provenance fiable, échouer sans modifier les données.
 - Conserver le libellé à travers sauvegarde, rechargement, réorganisation, copie/application de template, export/import et restauration.
 - Ajouter des tests round-trip et des scénarios legacy sans libellé. Ne pas corriger les anciennes lignes par une migration destructive ou un écrasement silencieux.
 

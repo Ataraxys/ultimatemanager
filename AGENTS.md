@@ -16,6 +16,14 @@ Ce fichier est le point d'entrée commun pour les agents de développement trava
 
 En cas de contradiction, préserver les données et le comportement existants, puis signaler explicitement le conflit au lieu de choisir silencieusement une règle.
 
+## Identité canonique inter-template
+
+- `FieldDefinitionRow.Id` identifie une définition locale ; `SourceFieldDefinitionId` identifie le champ métier canonique à travers les clones et générations de templates.
+- Toute création/clonage/publication/propagation doit transporter cette provenance. Lorsqu'un template privé est publié, conserver la provenance existante ; si le champ n'en a pas, son propre ID devient l'identité initiale.
+- Ne jamais faire de matching par libellé, type, ordre, position ou texte. Les clones historiques sans provenance doivent échouer en mode fermé, sans modification ni perte de valeur.
+- Une propagation ne doit ni supprimer une valeur de champ retiré ni copier un JSON vers un type différent sans procédure explicite d'archivage/conversion.
+- Les tests couvrent les champs en bloc et autonomes, les générations successives, les valeurs retirées, les changements de type et les données legacy sans provenance.
+
 ## Priorité des retours utilisateur et règles consolidées
 Avant chaque intervention, relire les retours les plus récents concernant le même parcours ou composant. En cas de contradiction sur un même sujet, la dernière consigne explicite de l'utilisateur prime ; conserver les décisions antérieures compatibles. Ne jamais réactiver une ancienne solution simplement parce qu'elle figure déjà dans un fichier d'instructions : la corriger ou la marquer comme obsolète dans le même lot.
 

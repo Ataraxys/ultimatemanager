@@ -1,5 +1,7 @@
 # Roadmap — UltimateManager
 
+> Audit global du 31/12/2026 : voir [ULTIMATEMANAGER_GLOBAL_AUDIT_2026-12-31.md](ULTIMATEMANAGER_GLOBAL_AUDIT_2026-12-31.md). Les priorités de stabilisation, les écarts UX/architecture et les validations restantes y sont centralisés.
+
 ## Statut
 
 Roadmap cible fondée sur l’audit architectural. Les éléments ci-dessous ne sont pas tous implémentés.

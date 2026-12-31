@@ -80,7 +80,7 @@ Le problème principal identifié par l'audit n'est pas un bouton isolé : c'est
 - [ ] Permettre de modifier un champ directement depuis son crayon (nom, type, options et propriétés pertinentes), sans mode global ambigu.
 - [ ] Simplifier le parcours de création et de modification des templates ; éviter de demander des décisions techniques inutiles.
 - [ ] Fournir un aperçu fidèle du rendu réel du template, pas uniquement une liste abstraite de définitions.
-- [ ] Exiger un nom explicite pour tout champ indépendant et valider les structures avant sauvegarde.
+- [ ] Autoriser les champs et blocs sans libellé ; leur identité repose sur un ID stable. Les libellés vides ou dupliqués ne doivent jamais bloquer création, déplacement, sauvegarde, rechargement, duplication ou application de template.
 - [ ] Préserver les valeurs des contacts lors de toute évolution de structure, avec règles explicites pour les changements de type et suppressions.
 
 **Acceptation :** un utilisateur peut créer une fiche complète, ajouter pages/blocs/champs à la position voulue, déplacer les éléments par commandes tactiles explicites, prévisualiser le résultat, enregistrer un template et appliquer le template sans perdre les valeurs existantes. Le glisser-déposer n'est qu'un raccourci optionnel. Chaque action a un résultat visuel évident.

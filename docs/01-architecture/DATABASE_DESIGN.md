@@ -103,3 +103,13 @@ Tables dynamiques :
 - [Architecture](ARCHITECTURE.md)
 - [Mission 1 — Plan](../03-missions/01-sqlite-security/PLAN.md)
 - [Mission 1 — Tests](../03-missions/01-sqlite-security/TEST_PLAN.md)
+
+
+## Provenance canonique des champs — migration 12
+
+`FieldDefinitions.SourceFieldDefinitionId` conserve l'identité canonique d'un champ à travers les clones privés et les générations de templates réutilisables. `FieldDefinitions.Id` reste l'identifiant local immuable de la définition dans un template donné ; `SourceFieldDefinitionId` est la clé de correspondance inter-template. Les deux ne doivent pas être confondus.
+
+- La création d'un clone persiste l'identité canonique de la source.
+- La publication d'un template privé conserve l'identité déjà présente ; un champ local sans provenance reçoit son propre ID comme identité initiale.
+- Les anciennes fiches sans provenance ne sont pas backfillées par libellé/type/position. Une migration automatique serait non déterministe et pourrait fusionner des champs distincts.
+- Les valeurs d'un champ supprimé ou dont le type change ne sont pas abandonnées ni converties implicitement : la propagation est refusée tant qu'une procédure explicite d'archivage/conversion n'existe pas.
