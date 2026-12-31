@@ -243,6 +243,8 @@ static Task TestSharedEditingSession()
     Assert(!session.IsUnlocked(summaryId), "Unlocking a block must not unlock an independent field.");
     Assert(session.SetUnlocked(summaryId, true), "An independent field must unlock separately.");
     Assert(session.IsUnlocked(summaryId), "The independent field lock state must be tracked.");
+    Assert(!session.SetUnlocked(summaryId, false), "Relocking an already locked field must be a no-op.");
+    Assert(!session.SetUnlocked(blockId, false), "Relocking an already locked block must be a no-op.");
 
     var changed = new Dictionary<Guid, string>
     {
@@ -253,6 +255,18 @@ static Task TestSharedEditingSession()
     var baseline = session.GetValuesToRestore();
     Assert(baseline[summaryId] == "initial summary", "Rollback must return the original summary by stable ID.");
     Assert(baseline[commentId] == "initial comment", "Rollback must preserve the original comment by stable ID.");
+
+    var duplicateRejected = false;
+    try
+    {
+        session.RefreshDirty(new[]
+        {
+            new KeyValuePair<Guid, string>(summaryId, "one"),
+            new KeyValuePair<Guid, string>(summaryId, "two")
+        });
+    }
+    catch (ArgumentException) { duplicateRejected = true; }
+    Assert(duplicateRejected, "Duplicate element IDs must be rejected instead of silently corrupting dirty tracking.");
     Assert(!session.RefreshDirty(baseline), "Restoring the baseline must clear dirty state.");
     session.Complete();
     Assert(!session.IsActive && !session.IsDirty && session.UnlockedElementIds.Count == 0,
