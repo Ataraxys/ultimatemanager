@@ -338,6 +338,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
     {
         if (definition.Blocks.Any(block => block is null ||
                 block.SourceId == Guid.Empty ||
+                block.Name is null ||
                 block.Fields is null))
             throw new InvalidOperationException("La définition contient un bloc invalide.");
 
@@ -357,6 +358,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
         var standaloneFields = definition.StandaloneFields ?? [];
         var allFields = blockFields.Concat(standaloneFields).ToList();
         if (allFields.Any(field => field is null || field.SourceId == Guid.Empty ||
+                field.Label is null ||
                 !Enum.IsDefined(typeof(FieldType), field.FieldType)))
             throw new InvalidOperationException("La définition contient un champ invalide.");
 

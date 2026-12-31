@@ -20,6 +20,7 @@ public sealed class SqliteContactTemplateRepository : IContactTemplateRepository
         var blocks = definition.Blocks;
         if (blocks.Any(block => block is null ||
                 block.SourceId == Guid.Empty ||
+                block.Name is null ||
                 block.Fields is null))
             throw new InvalidOperationException("La structure du modèle contient un bloc invalide.");
 
@@ -29,6 +30,7 @@ public sealed class SqliteContactTemplateRepository : IContactTemplateRepository
 
         var blockFields = blocks.SelectMany(block => block.Fields).ToList();
         if (blockFields.Any(field => field is null || field.SourceId == Guid.Empty ||
+                field.Label is null ||
                 !Enum.IsDefined(typeof(UltimateManager.Domain.Enums.FieldType), field.FieldType)))
             throw new InvalidOperationException("La structure du modèle contient un champ invalide.");
 
