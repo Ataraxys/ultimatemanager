@@ -419,6 +419,17 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
         var editableCells = item.Blocks.SelectMany(block => block.Fields)
             .Where(cell => cell.IsEditable)
             .ToArray();
+
+        // The fixed Summary editor binds to item.Report. Synchronize that
+        // authoritative value into the dynamic field cell before serializing,
+        // so the cell and the fixed editor can never overwrite each other.
+        var summaryCell = editableCells.FirstOrDefault(cell =>
+            cell.FieldDefinitionId == item.ReportFieldId ||
+            string.Equals(cell.Label, "Summary", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(cell.Label, "Compte rendu", StringComparison.OrdinalIgnoreCase));
+        if (summaryCell is not null && item.ReportFieldId != Guid.Empty)
+            summaryCell.Value = item.Report ?? string.Empty;
+
         foreach (var cell in editableCells)
         {
             if (cell.IsRequired && string.IsNullOrWhiteSpace(cell.Value))
