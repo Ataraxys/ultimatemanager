@@ -808,13 +808,8 @@ public partial class ClientEditViewModel(
     public Task OpenDynamicMapAsync(DynamicRecordFieldItem field) =>
         _dynamicRecordViewModel.OpenInMapAsync(field);
 
-    public async Task<bool> SaveDynamicAsync(CancellationToken cancellationToken = default)
-    {
-        var saved = await _dynamicRecordViewModel.SaveAsync(cancellationToken, persistAllValues: true);
-        if (saved)
-            _editingSession.Complete();
-        return saved;
-    }
+    public Task<bool> SaveDynamicAsync(CancellationToken cancellationToken = default) =>
+        _dynamicRecordViewModel.SaveAsync(cancellationToken, persistAllValues: true);
 
     public async Task ToggleBlockLockAsync(DynamicRecordBlockItem block, CancellationToken cancellationToken = default)
     {
@@ -1293,7 +1288,16 @@ public partial class ClientEditViewModel(
     public async Task<bool> SaveAsync()
     {
         if (_isExternalRecord)
-            return await SaveDynamicAsync();
+        {
+            var externalSaved = await SaveDynamicAsync();
+            if (externalSaved)
+            {
+                _editingSession.Complete();
+                HasPendingChanges = false;
+                OnPropertyChanged(nameof(HasPendingEdits));
+            }
+            return externalSaved;
+        }
 
         if (!ValidateForSave() || IsBusy ||
             !ClientLocationInputOperations.TryParseLatitude(Latitude, out var latitudeValue) ||
