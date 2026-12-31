@@ -350,35 +350,39 @@ internal static class ArchitectureBoundaryTests
 
     private static void AssertDraftFieldValueTransfer()
     {
-        var textKey = new DraftFieldKey(FieldType.ShortText, "NOM");
-        var saved = new Dictionary<DraftFieldKey, string> { [textKey] = "old" };
-        DraftFieldValueTransferOperations.MergeUniqueValues(saved,
-        [
-            new(FieldType.ShortText, " Nom ", "Alice"),
-            new(FieldType.Email, "Nom", "alice@example.test"),
-            new(FieldType.ShortText, "   ", "blank-label")
-        ]);
-        if (saved[textKey] != "Alice" || saved[new DraftFieldKey(FieldType.Email, "NOM")] != "alice@example.test" || saved.Count != 2)
-            throw new InvalidOperationException("Une clé unique doit être normalisée, isolée par type et ignorer les libellés vides.");
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        var saved = new Dictionary<Guid, string>
+        {
+            [firstId] = "old first",
+            [secondId] = "old second"
+        };
 
         DraftFieldValueTransferOperations.MergeUniqueValues(saved,
         [
-            new(FieldType.ShortText, "Nom", "one"),
-            new(FieldType.ShortText, " NOM ", "two")
+            new(firstId, "updated first"),
+            new(secondId, "updated second")
         ]);
-        if (saved.ContainsKey(textKey))
-            throw new InvalidOperationException("Une clé source devenue ambiguë doit invalider l'ancienne valeur.");
+        if (saved[firstId] != "updated first" || saved[secondId] != "updated second" || saved.Count != 2)
+            throw new InvalidOperationException("Les valeurs brouillon doivent rester indépendantes et être transférées par ID exact.");
 
-        var target = DraftFieldValueTransferOperations.GetUniqueTargetKeys(
-        [
-            new(Guid.NewGuid(), FieldType.ShortText, "Nom"),
-            new(Guid.NewGuid(), FieldType.ShortText, " NOM "),
-            new(Guid.NewGuid(), FieldType.Email, "Nom"),
-            new(Guid.NewGuid(), FieldType.ShortText, "")
-        ]);
-        if (target.Count != 1 || target.Values.Single() != new DraftFieldKey(FieldType.Email, "NOM"))
-            throw new InvalidOperationException("Seules les clés cibles non vides et uniques doivent être réutilisables.");
+        var target = DraftFieldValueTransferOperations.GetUniqueTargetIds([firstId, secondId]);
+        if (target.Count != 2 || !target.Contains(firstId) || !target.Contains(secondId))
+            throw new InvalidOperationException("Les champs de libellés identiques ou vides doivent rester indépendants par ID.");
+
+        var duplicateRejected = false;
+        try
+        {
+            DraftFieldValueTransferOperations.GetUniqueTargetIds([firstId, firstId]);
+        }
+        catch (InvalidOperationException)
+        {
+            duplicateRejected = true;
+        }
+        if (!duplicateRejected)
+            throw new InvalidOperationException("Un identifiant de champ dupliqué doit être rejeté.");
     }
+
     private static void AssertDynamicFieldValueValidation()
     {
         var valid = DynamicFieldValueValidationOperations.Validate(
