@@ -75,26 +75,56 @@ public sealed class SqliteDynamicFormRecordRepository : IDynamicFormRecordReposi
             if (record is null || record.WorkspaceId != workspaceId)
                 throw new InvalidOperationException("La fiche demandée n’existe pas dans cet espace de travail.");
 
+            var template = connection.Find<EntityTemplateRow>(record.TemplateId);
+            EnsureTemplate(template, workspaceId);
+            if (!string.Equals(template!.EntityType, record.EntityType, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Le type d’entité de la fiche ne correspond pas au type du modèle associé.");
+
+            // Resolve and validate all field definitions in one pass. The previous
+            // implementation performed several SQLite lookups for every mapped field.
+            var fieldIds = values.Keys.ToHashSet();
+            var fields = connection.Table<FieldDefinitionRow>()
+                .Where(field => field.TemplateId == record.TemplateId)
+                .ToList()
+                .Where(field => fieldIds.Contains(field.Id))
+                .ToDictionary(field => field.Id);
+            if (fields.Count != fieldIds.Count)
+                throw new InvalidOperationException("La fiche ou le champ demandé n’existe pas dans cet espace de travail.");
+
+            var blockIds = fields.Values
+                .Where(field => field.BlockDefinitionId.HasValue)
+                .Select(field => field.BlockDefinitionId!.Value)
+                .Distinct()
+                .ToHashSet();
+            if (blockIds.Count > 0)
+            {
+                var validBlockIds = connection.Table<BlockDefinitionRow>()
+                    .Where(block => block.TemplateId == record.TemplateId)
+                    .ToList()
+                    .Where(block => blockIds.Contains(block.Id))
+                    .Select(block => block.Id)
+                    .ToHashSet();
+                if (validBlockIds.Count != blockIds.Count)
+                    throw new InvalidOperationException("Le champ référence un bloc absent ou appartenant à un autre modèle.");
+            }
+
+            var existingValues = connection.Table<FieldValueRow>()
+                .Where(item => item.EntityRecordId == recordId)
+                .ToList()
+                .Where(item => fieldIds.Contains(item.FieldDefinitionId))
+                .ToDictionary(item => item.FieldDefinitionId);
+            var now = DateTime.UtcNow;
             foreach (var (fieldDefinitionId, valueJson) in values)
             {
-                var field = connection.Find<FieldDefinitionRow>(fieldDefinitionId);
-                var template = field is null ? null : connection.Find<EntityTemplateRow>(field.TemplateId);
-                if (template is null || template.WorkspaceId != workspaceId || template.Id != record.TemplateId)
-                    throw new InvalidOperationException("La fiche ou le champ demandé n’existe pas dans cet espace de travail.");
-                if (field!.BlockDefinitionId is Guid blockDefinitionId)
+                if (existingValues.TryGetValue(fieldDefinitionId, out var value))
                 {
-                    var block = connection.Find<BlockDefinitionRow>(blockDefinitionId);
-                    if (block is null || block.TemplateId != record.TemplateId)
-                        throw new InvalidOperationException("Le champ référence un bloc absent ou appartenant à un autre modèle.");
+                    var updated = connection.Execute(
+                        "UPDATE FieldValues SET ValueJson = ?, UpdatedAt = ? WHERE Id = ? AND EntityRecordId = ? AND FieldDefinitionId = ?",
+                        valueJson, now, value.Id, recordId, fieldDefinitionId);
+                    if (updated != 1)
+                        throw new InvalidOperationException("La mise à jour de la valeur du champ n’a modifié aucune ligne SQLite.");
                 }
-                if (!string.Equals(template.EntityType, record.EntityType, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("Le type d’entité de la fiche ne correspond pas au type du modèle associé.");
-
-                var value = connection.Table<FieldValueRow>()
-                    .Where(item => item.EntityRecordId == recordId && item.FieldDefinitionId == fieldDefinitionId)
-                    .FirstOrDefault();
-                var now = DateTime.UtcNow;
-                if (value is null)
+                else
                 {
                     connection.Insert(new FieldValueRow
                     {
@@ -105,17 +135,9 @@ public sealed class SqliteDynamicFormRecordRepository : IDynamicFormRecordReposi
                         UpdatedAt = now
                     });
                 }
-                else
-                {
-                    var updated = connection.Execute(
-                        "UPDATE FieldValues SET ValueJson = ?, UpdatedAt = ? WHERE Id = ? AND EntityRecordId = ? AND FieldDefinitionId = ?",
-                        valueJson, now, value.Id, recordId, fieldDefinitionId);
-                    if (updated != 1)
-                        throw new InvalidOperationException("La mise à jour de la valeur du champ n’a modifié aucune ligne SQLite.");
-                }
             }
 
-            record.UpdatedAt = DateTime.UtcNow;
+            record.UpdatedAt = now;
             connection.Update(record);
         }, cancellationToken);
     }
