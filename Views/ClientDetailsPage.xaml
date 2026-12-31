@@ -235,7 +235,7 @@
                                                 Stroke="{DynamicResource Gray200}" StrokeThickness="1"
                                                 StrokeShape="RoundRectangle 12"
                                                 BackgroundColor="{DynamicResource Secondary}"
-                                                IsVisible="{Binding CanAddField}"
+                                                IsVisible="False"
                                                 SemanticProperties.Description="Ajouter un champ à ce bloc">
                                             <Border.GestureRecognizers>
                                                 <TapGestureRecognizer Tapped="OnAddFieldPaletteClicked" />
@@ -284,7 +284,7 @@
                                         </Grid>
                                         </Grid>
                                     </Grid>
-                                    <Border IsVisible="{Binding IsFieldPaletteVisible}"
+                                    <Border IsVisible="False"
                                             Padding="12" Margin="0,2,0,4"
                                             Stroke="{DynamicResource Gray200}" StrokeThickness="1"
                                             StrokeShape="RoundRectangle 14"

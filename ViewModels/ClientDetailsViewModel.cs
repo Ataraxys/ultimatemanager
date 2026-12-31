@@ -261,6 +261,8 @@ public partial class ClientDetailsViewModel(
     public async Task AddFieldToBlockAsync(DynamicRecordBlockItem block, FieldType fieldType, string? label, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(block);
+        if (!_dynamicRecordViewModel.IsDraft)
+            throw new InvalidOperationException("La structure d’une fiche se modifie depuis l’éditeur de structure.");
         if (!block.IsUnlocked || block.IsStandaloneGroup)
             throw new InvalidOperationException("Activez d’abord la modification de ce bloc.");
 
@@ -281,6 +283,8 @@ public partial class ClientDetailsViewModel(
     {
         ArgumentNullException.ThrowIfNull(block);
         ArgumentNullException.ThrowIfNull(field);
+        if (!_dynamicRecordViewModel.IsDraft)
+            throw new InvalidOperationException("La structure d’une fiche se modifie depuis l’éditeur de structure.");
         if (!block.IsUnlocked || !block.Fields.Contains(field))
             throw new InvalidOperationException("Ce champ ne peut pas être supprimé dans l’état actuel.");
 

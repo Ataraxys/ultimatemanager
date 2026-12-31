@@ -208,6 +208,8 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
     private Guid _contactId;
     private Guid _recordId;
     private bool _isLoaded;
+    private bool _isNavigatingToChildPage;
+    private bool _isHandlingLeave;
     private readonly Func<ClientEditPage> _clientEditPageFactory;
 
     public AgendaHistoryDetailPage(AgendaHistoryViewModel viewModel, Func<ClientEditPage> clientEditPageFactory)
@@ -242,6 +244,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        _isNavigatingToChildPage = false;
         if (_isLoaded || _contactId == Guid.Empty || _recordId == Guid.Empty) return;
         try
         {
@@ -287,6 +290,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
             // action bar, page tabs, drag coordinator, locks, undo/redo and save pipeline.
             editorPage = _clientEditPageFactory();
             editorPage.PrepareExternalRecordLoad();
+            _isNavigatingToChildPage = true;
             await Navigation.PushAsync(editorPage);
             editorWasPushed = true;
 
@@ -296,6 +300,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         }
         catch (Exception exception)
         {
+            _isNavigatingToChildPage = false;
             if (editorWasPushed)
                 await Navigation.PopAsync();
             await DisplayAlertAsync("Modification de la structure impossible", exception.Message, "OK");
@@ -306,17 +311,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
     {
         try
         {
-            if (_item is null) return;
-            await _viewModel.SaveDetailsAsync(_item);
-            foreach (var block in _item.Blocks)
-            {
-                block.IsUnlocked = false;
-                foreach (var field in block.Fields) field.IsUnlocked = false;
-            }
-            SetSummaryUnlocked(false);
-            _editingSession.Complete();
-            StatusText = "Modification sauvegardée";
-            IsEditing = false;
+            await SaveCurrentChangesAsync();
         }
         catch (Exception exception)
         {
@@ -324,10 +319,83 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         }
     }
 
-    private async void OnCloseClicked(object? sender, EventArgs e) =>
-        await Shell.Current.GoToAsync("..");
+    protected override bool OnBackButtonPressed()
+    {
+        if (_isNavigatingToChildPage)
+            return base.OnBackButtonPressed();
 
-    private void OnCancelClicked(object? sender, EventArgs e)
+        _ = HandleLeaveAsync();
+        return true;
+    }
+
+    private async void OnCloseClicked(object? sender, EventArgs e) =>
+        await HandleLeaveAsync();
+
+    private async Task HandleLeaveAsync()
+    {
+        if (_isHandlingLeave)
+            return;
+
+        _isHandlingLeave = true;
+        try
+        {
+            if (IsDirty)
+            {
+                var choice = await DisplayActionSheet(
+                    "Modifications non enregistrées",
+                    "Rester",
+                    null,
+                    "Enregistrer",
+                    "Abandonner");
+                if (choice == "Rester" || string.IsNullOrWhiteSpace(choice))
+                    return;
+
+                if (choice == "Enregistrer")
+                    await SaveCurrentChangesAsync();
+                else if (choice == "Abandonner")
+                    DiscardEditingChanges();
+                else
+                    return;
+            }
+            else if (IsEditing)
+            {
+                DiscardEditingChanges();
+            }
+
+            await Shell.Current.GoToAsync("..");
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync(
+                "Impossible de quitter",
+                $"Les modifications sont toujours présentes. {exception.Message}",
+                "OK");
+        }
+        finally
+        {
+            _isHandlingLeave = false;
+        }
+    }
+
+    private async Task SaveCurrentChangesAsync()
+    {
+        if (_item is null)
+            throw new InvalidOperationException("Le rendez-vous n’est pas chargé.");
+
+        await _viewModel.SaveDetailsAsync(_item);
+        foreach (var block in _item.Blocks)
+        {
+            block.IsUnlocked = false;
+            foreach (var field in block.Fields) field.IsUnlocked = false;
+        }
+        SetSummaryUnlocked(false);
+        _editingSession.Complete();
+        IsDirty = false;
+        StatusText = "Modification sauvegardée";
+        IsEditing = false;
+    }
+
+    private void DiscardEditingChanges()
     {
         if (_item is null || !_editingSession.IsActive)
             return;
@@ -353,15 +421,24 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         SetSummaryUnlocked(false);
         IsDirty = false;
         StatusText = "Modifications annulées";
-        // Keep the edit session active and the detail page open. The next
-        // unlock uses the same baseline until the user validates or leaves.
+        IsEditing = false;
     }
+
+    private void OnCancelClicked(object? sender, EventArgs e) =>
+        DiscardEditingChanges();
 
     private async void OnAttachDocumentClicked(object? sender, EventArgs e)
     {
         if (_item is null) return;
         try
         {
+            var confirmed = await DisplayAlertAsync(
+                "Enregistrer la pièce jointe",
+                "Le document sera enregistré immédiatement. Il ne sera pas retiré si tu annules ensuite les modifications des champs du rendez-vous.",
+                "Continuer",
+                "Annuler");
+            if (!confirmed) return;
+
             var file = await FilePicker.Default.PickAsync(new PickOptions
             {
                 PickerTitle = "Joindre un document au rendez-vous"

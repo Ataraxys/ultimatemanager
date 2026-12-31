@@ -286,7 +286,7 @@
                                     
                                     <Entry Text="{Binding Name}" Placeholder="Nom du bloc" FontAttributes="Bold"
                                            IsEnabled="{Binding IsSystemRequired, Converter={StaticResource InverseBooleanConverter}}"
-                                           InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsReadOnly="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" Unfocused="OnBlockNameUnfocused" />
+                                           InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsReadOnly="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
                                     
                                     <Grid Grid.Column="1" WidthRequest="48" HeightRequest="48" BackgroundColor="Transparent"
                                           SemanticProperties.Description="{Binding LockDescription}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}">
@@ -398,7 +398,7 @@
                                                      <Label Grid.Column="1" Text="{Binding Label}" FontSize="13" TextColor="{DynamicResource Gray500}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
                                                       <Entry Grid.Column="1" Text="{Binding Label}" Placeholder="Nom du champ"
                                                              IsEnabled="{Binding IsStructureProtected, Converter={StaticResource InverseBooleanConverter}}"
-                                                             InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" Unfocused="OnFieldNameUnfocused" />
+                                                             InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                                       <Border Grid.Column="2" Padding="0" BackgroundColor="{DynamicResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 10" WidthRequest="48" HeightRequest="48"
                                                               IsVisible="{Binding CanEditStructure}" SemanticProperties.Description="Maintenir pour déplacer le champ">
                                                           <Border.GestureRecognizers>
