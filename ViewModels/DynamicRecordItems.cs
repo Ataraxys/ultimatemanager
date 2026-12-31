@@ -74,6 +74,12 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
         get => isFieldEndDropTarget;
         set => SetProperty(ref isFieldEndDropTarget, value);
     }
+    private bool isNoOpInsertionTarget;
+    public bool IsNoOpInsertionTarget
+    {
+        get => isNoOpInsertionTarget;
+        set => SetProperty(ref isNoOpInsertionTarget, value);
+    }
     private bool isFieldDropScopeActive;
     public bool IsFieldDropScopeActive
     {
@@ -181,6 +187,12 @@ public sealed partial class DynamicRecordFieldItem : ObservableObject
     {
         get => isDropScopeActive;
         set => SetProperty(ref isDropScopeActive, value);
+    }
+    private bool isNoOpInsertionTarget;
+    public bool IsNoOpInsertionTarget
+    {
+        get => isNoOpInsertionTarget;
+        set => SetProperty(ref isNoOpInsertionTarget, value);
     }
 
     public DynamicRecordFieldItem(FieldDefinition definition, FieldValue? savedValue, DynamicFieldValueSerializer serializer)
