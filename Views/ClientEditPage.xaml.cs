@@ -706,7 +706,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             var sourceIndex = orderedBlocks.FindIndex(item => item.BlockDefinitionId == block.BlockDefinitionId);
             var others = orderedBlocks
                 .Where((item, index) => index != sourceIndex &&
-                    (sourceIndex < 0 || Math.Abs(index - sourceIndex) > 1))
+                    (sourceIndex < 0 || index != sourceIndex + 1))
                 .ToList();
             if (others.Count == 0) return;
             var choices = others.Select((item, index) => $"{index + 1}. {item.Name}").ToArray();
