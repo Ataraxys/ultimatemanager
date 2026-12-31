@@ -137,7 +137,7 @@
                                                            IsEnabled="{Binding IsUnlocked}"
                                                            TextColor="{DynamicResource TextPrimary}"
                                                            PlaceholderColor="{DynamicResource TextSecondary}"
-                                                           BackgroundColor="{DynamicResource SurfaceAlt}" />
+                                                           BackgroundColor="Transparent" />
                                                     <Editor Text="{Binding Value, Mode=TwoWay}"
                                                             IsVisible="{Binding IsLongText}"
                                                             IsEnabled="{Binding IsUnlocked}"
