@@ -85,3 +85,15 @@ Correction recommandée : définir une projection de liste compacte (ID, nom, ta
 ## Non-conclusions
 
 Aucune fuite mémoire n'est démontrée par cette revue statique. Le nombre de collections GC, les pauses, les allocations réelles, les frames perdues et les temps de rendu ne peuvent pas être affirmés sans profilage. Aucun réglage GC ou cache global ne doit être ajouté sur la base de suppositions.
+
+
+## Mise à jour après la première passe de corrections
+
+Corrections supplémentaires appliquées :
+
+- La recherche différée des contacts est maintenant appliquée via `MainThread.InvokeOnMainThreadAsync`, afin de ne pas modifier l'`ObservableCollection` depuis un thread de fond.
+- Les demandes de sauvegarde automatique rapprochées sont coalescées sur une fenêtre de calme de 750 ms. Les appels attendent la sauvegarde partagée, mais l'annulation d'un appelant n'annule pas la sauvegarde commune. Si une nouvelle modification arrive pendant la création de l'archive, une nouvelle sauvegarde est effectuée après la période de calme.
+
+Validation CI du commit contenant ces deux corrections : workflow GitHub Actions #53036683251 lancé ; les deux jobs (régression SQLite/dynamic forms et build Android Release) étaient encore en cours lors de la dernière vérification. Aucun résultat final n'est revendiqué.
+
+Les points « synchronisation Liste » et « chargement Agenda » restent des refactorisations à traiter avec tests dédiés. Ils ne sont pas déclarés corrigés dans cette passe : les changer sans étendre les ports de repository, leurs implémentations SQLite et le harness de tests ferait courir un risque de régression et d'incohérence de données.
