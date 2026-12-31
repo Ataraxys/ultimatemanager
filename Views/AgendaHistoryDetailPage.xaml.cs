@@ -554,7 +554,11 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 
         // Intermediate autosaves may already be durable. Cancel therefore
         // writes the session baseline back rather than only changing the UI.
-        if (IsDirty || _hasUnsavedChanges)
+        // A previous autosave may have persisted an intermediate value. If the
+        // user then returns the UI to its baseline, IsDirty and _hasUnsavedChanges
+        // become false even though SQLite still contains that intermediate value.
+        // The persisted-session flag is therefore part of the rollback condition.
+        if (IsDirty || _hasUnsavedChanges || _hasPersistedSessionChanges)
             await _viewModel.SaveDetailsAsync(_item, CancellationToken.None, validateRequired: false);
 
         _editingSession.SetUnlocked(_editingSession.UnlockedElementIds.ToArray(), false);
