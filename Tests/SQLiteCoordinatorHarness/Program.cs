@@ -111,6 +111,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("75_DYNAMIC_FORMS_MIGRATION_ADOPTS_LEGACY_SCHEMA", TestDynamicFormsMigrationAdoptsLegacySchemaAsync),
     ("76_LEGACY_CONTACT_TEMPLATE_OWNERSHIP_MIGRATION", TestLegacyContactTemplateOwnershipMigrationAsync),
     ("77_DOMAIN_APPLICATION_ARCHITECTURE_BOUNDARIES", ArchitectureBoundaryTests.DomainAndApplicationStayFrameworkIndependentAsync),
+    ("134_SYSTEM_TEMPLATE_DEFINITIONS_USE_SEMANTIC_ROLES", TestSystemTemplateDefinitionsUseSemanticRolesAsync),
     ("78_CONTACT_DYNAMIC_FORM_TEMPLATE_REPAIR_IS_WORKSPACE_SCOPED", TestContactDynamicFormTemplateRepairIsWorkspaceScopedAsync),
     ("79_CONTACT_DRAFT_CREATION_IS_ATOMIC_AND_REMAPS_VALUES", TestContactDraftCreationIsAtomicAndRemapsValuesAsync),
     ("80_SYSTEM_TEMPLATE_REJECTS_FIELD_ADDITION", TestSystemTemplateRejectsFieldAdditionAsync),
@@ -4032,6 +4033,65 @@ static async Task TestClientDetailsMapLocationSavesToClientAsync()
         DeleteTemporaryDirectory(root);
     }
 }
+
+static Task TestSystemTemplateDefinitionsUseSemanticRolesAsync() => WithCoordinatorAsync(async coordinator =>
+{
+    var workspaceId = Guid.NewGuid();
+    var workspace = new WorkspaceContextStub(workspaceId);
+    var migrations = UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationCatalog
+        .Create(workspace).Where(item => item.Version <= 12).ToArray();
+    await new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
+        coordinator, migrations).EnsureAppliedAsync();
+
+    var templateId = Guid.NewGuid();
+    var blockId = Guid.NewGuid();
+    var fieldId = Guid.NewGuid();
+    await coordinator.ExecuteTransactionAsync(connection =>
+    {
+        connection.Execute(
+            "INSERT INTO EntityTemplates (Id, WorkspaceId, OwnerEntityId, OwnerEntityType, IsReusable, IsSystem, Name, EntityType, PageLayoutJson, CreatedAt, UpdatedAt) VALUES (?, ?, NULL, '', 1, 1, 'Contact', 'Client', '{}', ?, ?)",
+            templateId, workspaceId, DateTime.UtcNow, DateTime.UtcNow);
+        connection.Execute(
+            "INSERT INTO BlockDefinitions (Id, TemplateId, Name, DisplayOrder) VALUES (?, ?, 'Coordonnées', 0)",
+            blockId, templateId);
+        connection.Execute(
+            "INSERT INTO FieldDefinitions (Id, BlockDefinitionId, TemplateId, SourceFieldDefinitionId, Label, FieldType, DisplayOrder, OptionsJson) VALUES (?, ?, ?, NULL, 'Téléphone', ?, 0, '[]')",
+            fieldId, blockId, templateId, (int)FieldType.Phone);
+    });
+
+    var latestMigration = UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationCatalog
+        .Create(workspace).Single(item => item.Version == 13);
+    await new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
+        coordinator, [latestMigration]).EnsureAppliedAsync();
+
+    await coordinator.ExecuteTransactionAsync(connection =>
+    {
+        connection.Execute("UPDATE BlockDefinitions SET Name = 'Libellé modifié' WHERE Id = ?", blockId);
+        connection.Execute("UPDATE FieldDefinitions SET Label = 'Libellé modifié' WHERE Id = ?", fieldId);
+    });
+
+    await new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactDynamicFormBootstrapper(
+        coordinator, workspace).EnsureInitializedAsync();
+
+    var identity = await coordinator.ReadAsync(connection => new
+    {
+        Block = connection.ExecuteScalar<string>("SELECT SystemRole FROM BlockDefinitions WHERE Id = ?", blockId),
+        Field = connection.ExecuteScalar<string>("SELECT SystemRole FROM FieldDefinitions WHERE Id = ?", fieldId),
+        BlockCount = connection.ExecuteScalar<int>(
+            "SELECT COUNT(*) FROM BlockDefinitions WHERE TemplateId = ? AND SystemRole = 'contact.details'", templateId),
+        FieldCount = connection.ExecuteScalar<int>(
+            "SELECT COUNT(*) FROM FieldDefinitions WHERE TemplateId = ? AND SystemRole = 'contact.phone'", templateId),
+        RestoredBlockName = connection.ExecuteScalar<string>("SELECT Name FROM BlockDefinitions WHERE Id = ?", blockId),
+        RestoredFieldLabel = connection.ExecuteScalar<string>("SELECT Label FROM FieldDefinitions WHERE Id = ?", fieldId)
+    });
+
+    Assert(identity.Block == "contact.details" && identity.Field == "contact.phone",
+        "La migration doit attribuer des rôles sémantiques aux définitions système historiques.");
+    Assert(identity.BlockCount == 1 && identity.FieldCount == 1,
+        "Le bootstrapper doit réutiliser les définitions par rôle, sans créer de doublons.");
+    Assert(identity.RestoredBlockName == "Coordonnées" && identity.RestoredFieldLabel == "Téléphone",
+        "Le bootstrapper doit restaurer les libellés de présentation sans changer les identités.");
+});
 
 static async Task TestContactTemplateRepairRejectsNonClientRecordAsync()
 {
