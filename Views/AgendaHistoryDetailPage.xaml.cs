@@ -81,7 +81,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 
     private void CaptureOriginalValues()
     {
-        if (_item is null) return;
+        if (_item is null || _editingSession.IsActive) return;
         var cells = _item.Blocks.SelectMany(block => block.Fields)
             .Concat(_item.DisplayCells).Distinct().ToList();
         foreach (var cell in cells)
@@ -169,11 +169,10 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 
         block.IsUnlocked = !block.IsUnlocked;
         foreach (var field in block.Fields)
-        {
             field.IsUnlocked = block.IsUnlocked;
-            if (field.FieldDefinitionId != Guid.Empty)
-                _editingSession.SetUnlocked(field.FieldDefinitionId, block.IsUnlocked);
-        }
+        _editingSession.SetUnlocked(
+            block.Fields.Select(field => field.FieldDefinitionId),
+            block.IsUnlocked);
 
         // Summary has an independent lock and is never changed by block locks.
 
@@ -305,7 +304,6 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
                 foreach (var field in block.Fields) field.IsUnlocked = false;
             }
             SetSummaryUnlocked(false);
-            CaptureOriginalValues();
             _editingSession.Complete();
             StatusText = "Modification sauvegardée";
             IsEditing = false;
@@ -321,31 +319,30 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 
     private void OnCancelClicked(object? sender, EventArgs e)
     {
-        if (_item is not null)
-        {
-            var baseline = _editingSession.GetValuesToRestore();
-            foreach (var cell in _item.Blocks.SelectMany(block => block.Fields).Concat(_item.DisplayCells))
-                if (baseline.TryGetValue(cell.FieldDefinitionId, out var value))
-                    cell.Value = value;
-            if (baseline.TryGetValue(_item.ReportFieldId, out var report)) _item.Report = report;
-            if (baseline.TryGetValue(_item.CommentsFieldId, out var comments)) _item.Comments = comments;
-            if (baseline.TryGetValue(_item.UrlFieldId, out var url)) _item.Url = url;
-            SetSummaryUnlocked(false);
-            foreach (var block in _item.Blocks)
-            {
-                block.IsUnlocked = false;
-                foreach (var field in block.Fields) field.IsUnlocked = false;
-            }
-        }
+        if (_item is null || !_editingSession.IsActive)
+            return;
 
+        _editingSession.RestoreValues((id, value) =>
+        {
+            foreach (var cell in _item.Blocks.SelectMany(block => block.Fields)
+                         .Where(cell => cell.FieldDefinitionId == id))
+                cell.Value = value;
+
+            if (id == _item.ReportFieldId) _item.Report = value;
+            if (id == _item.CommentsFieldId) _item.Comments = value;
+            if (id == _item.UrlFieldId) _item.Url = value;
+        });
+
+        foreach (var block in _item.Blocks)
+        {
+            block.IsUnlocked = false;
+            foreach (var field in block.Fields) field.IsUnlocked = false;
+        }
         SetSummaryUnlocked(false);
-        _editingSession.Complete();
-        // Cancel reverts values but keeps the user in edit mode, matching the
-        // contact sheet workflow. The next edit starts from a fresh baseline.
-        CaptureOriginalValues();
-        IsEditing = true;
         IsDirty = false;
-        StatusText = string.Empty;
+        StatusText = "Modifications annulées";
+        // Keep the edit session active and the detail page open. The next
+        // unlock uses the same baseline until the user validates or leaves.
     }
 
     private async void OnAttachDocumentClicked(object? sender, EventArgs e)
