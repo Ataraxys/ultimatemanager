@@ -33,6 +33,18 @@ public partial class ClientEditViewModel(
     private bool _templateSelectionLoaded;
     private bool _structureEditing;
     private bool _historyEventsSubscribed;
+    private readonly RecordEditingSession _editingSession = new();
+
+    private void EnsureEditingSession()
+    {
+        if (_editingSession.IsActive) return;
+        var values = EditableDynamicBlocks.SelectMany(block => block.Fields)
+            .Concat(_dynamicRecordViewModel.StandaloneFields)
+            .Where(field => field.Id != Guid.Empty)
+            .GroupBy(field => field.Id)
+            .Select(group => new KeyValuePair<Guid, string>(group.Key, group.First().SerializeValue()));
+        _editingSession.Begin(values);
+    }
 
     private void EnsureStructureHistorySubscription()
     {
@@ -788,11 +800,16 @@ public partial class ClientEditViewModel(
     {
         ArgumentNullException.ThrowIfNull(block);
 
+        EnsureEditingSession();
         if (block.IsUnlocked)
         {
             await FlushAutoSaveAsync(cancellationToken);
             foreach (var field in block.Fields)
+            {
                 field.IsEditing = false;
+                if (field.Id != Guid.Empty)
+                    _editingSession.SetUnlocked(field.Id, false);
+            }
             block.IsUnlocked = false;
             OnPropertyChanged(nameof(CanEditFieldValues));
             return;
@@ -800,7 +817,11 @@ public partial class ClientEditViewModel(
 
         block.IsUnlocked = true;
         foreach (var field in block.Fields)
+        {
             field.IsEditing = true;
+            if (field.Id != Guid.Empty)
+                _editingSession.SetUnlocked(field.Id, true);
+        }
         OnPropertyChanged(nameof(CanEditFieldValues));
         AutoSaveStatus = "Modifications en cours…";
         OnPropertyChanged(nameof(AutoSaveStatus));
@@ -1245,6 +1266,7 @@ public partial class ClientEditViewModel(
             IsBusy = true;
             var client = CreateClient(latitudeValue, longitudeValue);
             await _clientService.UpdateAsync(client);
+            _editingSession.Complete();
             HasPendingChanges = false;
             _hasUnsavedStructureChanges = false;
             OnPropertyChanged(nameof(HasPendingEdits));
