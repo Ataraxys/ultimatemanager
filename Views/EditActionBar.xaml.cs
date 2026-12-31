@@ -8,6 +8,10 @@ public partial class EditActionBar : ContentView
 
     public event EventHandler? AddClicked;
 
+    public static readonly BindableProperty IsSaveEnabledProperty =
+        BindableProperty.Create(nameof(IsSaveEnabled), typeof(bool), typeof(EditActionBar), true);
+    public bool IsSaveEnabled { get => (bool)GetValue(IsSaveEnabledProperty); set => SetValue(IsSaveEnabledProperty, value); }
+
     public static readonly BindableProperty IsSaveVisibleProperty =
         BindableProperty.Create(nameof(IsSaveVisible), typeof(bool), typeof(EditActionBar), true);
     public static readonly BindableProperty ShowStatusProperty =
