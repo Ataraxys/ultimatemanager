@@ -1530,8 +1530,19 @@ static Task TestCompleteBackupSnapshotIsWorkspaceScopedAsync() => WithCoordinato
         Title = "Rendez-vous du second espace", StartAt = secondStart, EndAt = secondStart.AddHours(1)
     });
 
+    await new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactDynamicFormBootstrapper(
+        coordinator, firstWorkspace).EnsureInitializedAsync();
+
     var snapshot = await new UltimateManager.Infrastructure.Persistence.SqliteCompleteBackupSnapshotRepository(
         coordinator, firstWorkspace).GetAsync();
+
+    var archiveBlocks = System.Text.Json.JsonSerializer.Deserialize<List<UltimateManager.Models.Backup.BackupArchiveBlockDefinition>>(
+        snapshot.BlocksJson, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)) ?? [];
+    var archiveFields = System.Text.Json.JsonSerializer.Deserialize<List<UltimateManager.Models.Backup.BackupArchiveFieldDefinition>>(
+        snapshot.FieldsJson, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)) ?? [];
+    Assert(archiveBlocks.Any(item => item.SystemRole == "contact.details") &&
+           archiveFields.Any(item => item.SystemRole == "contact.phone"),
+        "L’archive complète doit conserver les rôles sémantiques des définitions système.");
 
     Assert(snapshot.WorkspaceId == firstWorkspaceId, "Le snapshot doit identifier le workspace demandé.");
     Assert(snapshot.Contacts.Count == 1 && snapshot.Contacts[0].FirstName == "Alice",
