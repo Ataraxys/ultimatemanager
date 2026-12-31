@@ -71,14 +71,15 @@ public sealed class AgendaListPresetService : IListPresetService
             var existingFieldDefinitions = existingTemplateReady.Blocks.SelectMany(block => block.Fields)
                 .Concat(existingTemplateReady.StandaloneFields ?? [])
                 .ToDictionary(field => field.Id);
-            DynamicFormTemplateField? ResolveLegacyField(string legacyLabel)
+            DynamicFormTemplateField? ResolveLegacyField(params string[] legacyLabels)
             {
                 var matches = existingFieldDefinitions.Values
-                    .Where(field => string.Equals(field.Label, legacyLabel, StringComparison.OrdinalIgnoreCase))
+                    .Where(field => legacyLabels.Any(label =>
+                        string.Equals(field.Label, label, StringComparison.OrdinalIgnoreCase)))
                     .ToArray();
                 if (matches.Length > 1)
                     throw new InvalidOperationException(
-                        $"Migration de la fiche rendez-vous impossible : {matches.Length} champs portent le libellé « {legacyLabel} ». " +
+                        $"Migration de la fiche rendez-vous impossible : plusieurs champs correspondent aux anciens libellés « {string.Join("/", legacyLabels)} ». " +
                         "Aucun champ n'a été choisi automatiquement ; les données sont conservées.");
                 return matches.SingleOrDefault();
             }
@@ -204,23 +205,23 @@ public sealed class AgendaListPresetService : IListPresetService
             var mappedSummaryId = existingMappings.FirstOrDefault(mapping =>
                 string.Equals(mapping.SourceFieldKey, "agenda.notes", StringComparison.OrdinalIgnoreCase))
                 ?.FieldDefinitionId;
-            Guid? ResolveConfiguredFieldId(Guid? configuredId, string legacyLabel)
+            Guid? ResolveConfiguredFieldId(Guid? configuredId, string role, params string[] legacyLabels)
             {
                 if (configuredId is Guid id)
                 {
                     if (!existingFieldDefinitions.ContainsKey(id))
                         throw new InvalidOperationException(
-                            $"Le champ système « {legacyLabel} » référence l'identifiant {id}, absent du modèle. Aucune substitution automatique n'a été effectuée.");
+                            $"Le champ système « {role} » référence l'identifiant {id}, absent du modèle. Aucune substitution automatique n'a été effectuée.");
                     return id;
                 }
-                return ResolveLegacyField(legacyLabel)?.Id;
+                return ResolveLegacyField(legacyLabels)?.Id;
             }
             var summaryFieldId = mappedSummaryId is Guid mappedId && existingFieldDefinitions.ContainsKey(mappedId)
                 ? mappedId
-                : ResolveConfiguredFieldId(existingCriteria.SummaryFieldId, "Summary");
-            var commentsFieldId = ResolveConfiguredFieldId(existingCriteria.CommentsFieldId, "Commentaires");
-            var documentsFieldId = ResolveConfiguredFieldId(existingCriteria.DocumentsFieldId, "Documents");
-            var urlFieldId = ResolveConfiguredFieldId(existingCriteria.UrlFieldId, "URL");
+                : ResolveConfiguredFieldId(existingCriteria.SummaryFieldId, "Summary", "Summary", "Compte rendu");
+            var commentsFieldId = ResolveConfiguredFieldId(existingCriteria.CommentsFieldId, "Commentaires", "Commentaires", "Commentaire");
+            var documentsFieldId = ResolveConfiguredFieldId(existingCriteria.DocumentsFieldId, "Documents", "Documents", "Document", "Pièces jointes", "PJ");
+            var urlFieldId = ResolveConfiguredFieldId(existingCriteria.UrlFieldId, "URL", "URL");
             var upgradedCriteria = existingCriteria with
             {
                 RequiredBlockId = requiredBlockId,
