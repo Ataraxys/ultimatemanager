@@ -423,15 +423,25 @@ public sealed class AgendaListPresetService : IListPresetService
         var legacySystemLabels = defaultFields.Select(field => field.Label)
             .Concat(["Heure", "Compte rendu", "Commentaire", "Document", "Pièces jointes", "PJ"])
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var configuredSystemFieldIds = configuredMappings.Select(mapping => mapping.FieldDefinitionId)
+            .Concat(new[]
+            {
+                configuredCriteria?.SummaryFieldId,
+                configuredCriteria?.CommentsFieldId,
+                configuredCriteria?.DocumentsFieldId,
+                configuredCriteria?.UrlFieldId
+            }.Where(id => id.HasValue).Select(id => id!.Value))
+            .ToHashSet();
         var ambiguousLegacyLabels = allExistingFields
             .Where(field => legacySystemLabels.Contains(field.Label))
             .GroupBy(field => field.Label, StringComparer.OrdinalIgnoreCase)
-            .Where(group => group.Count() > 1)
+            .Where(group => group.Count() > 1 &&
+                group.Count(field => configuredSystemFieldIds.Contains(field.Id)) != 1)
             .Select(group => group.Key)
             .ToArray();
         if (ambiguousLegacyLabels.Length > 0)
             throw new InvalidOperationException(
-                $"Migration de la fiche rendez-vous suspendue : les libellés historiques suivants sont dupliqués ({string.Join(", ", ambiguousLegacyLabels)}). " +
+                $"Migration de la fiche rendez-vous suspendue : les libellés historiques suivants sont dupliqués sans identifiant système permettant de les distinguer ({string.Join(", ", ambiguousLegacyLabels)}). " +
                 "Aucune donnée ni structure n'a été choisie ou fusionnée automatiquement.");
         var existingLabels = allExistingFields.Select(field => field.Label)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -457,6 +467,35 @@ public sealed class AgendaListPresetService : IListPresetService
             StringComparer.OrdinalIgnoreCase);
         var documentLabels = new HashSet<string>(["Documents", "Document", "Pièces jointes", "PJ"],
             StringComparer.OrdinalIgnoreCase);
+        var roleByFieldId = new Dictionary<Guid, string>();
+        foreach (var mapping in configuredMappings)
+            roleByFieldId[mapping.FieldDefinitionId] = mapping.SourceFieldKey;
+        if (configuredCriteria?.SummaryFieldId is Guid summaryId) roleByFieldId[summaryId] = "agenda.notes";
+        if (configuredCriteria?.CommentsFieldId is Guid commentsId) roleByFieldId[commentsId] = "system.comments";
+        if (configuredCriteria?.DocumentsFieldId is Guid documentsId) roleByFieldId[documentsId] = "system.documents";
+        if (configuredCriteria?.UrlFieldId is Guid urlId) roleByFieldId[urlId] = "system.url";
+
+        // Legacy labels are consulted only once, when an old list has no persisted
+        // role ID. After migration all runtime behavior is keyed by FieldDefinition.Id.
+        foreach (var group in template.Blocks.SelectMany(block => block.Fields)
+                     .Concat(template.StandaloneFields ?? [])
+                     .Where(field => legacySystemLabels.Contains(field.Label))
+                     .GroupBy(field => field.Label, StringComparer.OrdinalIgnoreCase))
+        {
+            var alreadyConfigured = group.Where(field => roleByFieldId.ContainsKey(field.Id)).ToArray();
+            if (alreadyConfigured.Length == 1)
+                continue;
+            if (group.Count() != 1)
+                throw new InvalidOperationException($"Le rôle système « {group.Key} » est ambigu dans l'ancien modèle.");
+            var field = group.Single();
+            roleByFieldId[field.Id] = detailLabels.Contains(field.Label) || summaryLabels.Contains(field.Label)
+                ? "system.required"
+                : commentLabels.Contains(field.Label)
+                    ? "system.comments"
+                    : documentLabels.Contains(field.Label)
+                        ? "system.documents"
+                        : "system.unknown";
+        }
 
         DynamicFormTemplateBlock? ResolveLegacyBlock(params string[] legacyNames)
         {
@@ -529,26 +568,25 @@ public sealed class AgendaListPresetService : IListPresetService
 
         void AddToTarget(DynamicFormTemplateField field)
         {
-            var normalized = string.Equals(field.Label, "Heure", StringComparison.OrdinalIgnoreCase)
+            if (!roleByFieldId.TryGetValue(field.Id, out var role))
+                throw new InvalidOperationException("Un champ système ne possède pas de rôle stable.");
+            var normalized = role == "agenda.startTime" && string.Equals(field.Label, "Heure", StringComparison.OrdinalIgnoreCase)
                 ? field with { Label = "Heure début" }
-                : string.Equals(field.Label, "Compte rendu", StringComparison.OrdinalIgnoreCase)
+                : role == "agenda.notes" && string.Equals(field.Label, "Compte rendu", StringComparison.OrdinalIgnoreCase)
                     ? field with { Label = "Summary" }
                     : field;
-            if (detailLabels.Contains(normalized.Label) || summaryLabels.Contains(normalized.Label))
+            if (role is "agenda.client" or "agenda.date" or "agenda.startTime" or "agenda.endTime" or
+                "agenda.title" or "agenda.status" or "agenda.location" or "agenda.notes" or "system.required")
                 required.Add(normalized);
-            else if (commentLabels.Contains(normalized.Label))
+            else if (role == "system.comments")
                 comments.Add(normalized);
-            else if (documentLabels.Contains(normalized.Label) || normalized.FieldType == FieldType.Document)
+            else if (role == "system.documents")
                 documents.Add(normalized);
             else
-                throw new InvalidOperationException(
-                    $"Le champ système « {normalized.Label} » ne possède pas de rôle identifiable. Il n'a pas été déplacé.");
+                throw new InvalidOperationException($"Le champ système {field.Id} possède un rôle non pris en charge.");
         }
 
-        bool IsKnownField(DynamicFormTemplateField field) =>
-            detailLabels.Contains(field.Label) || summaryLabels.Contains(field.Label) ||
-            commentLabels.Contains(field.Label) || documentLabels.Contains(field.Label) ||
-            field.FieldType == FieldType.Document;
+        bool IsKnownField(DynamicFormTemplateField field) => roleByFieldId.ContainsKey(field.Id);
 
         var blocks = new List<DynamicFormTemplateBlock>
         {
