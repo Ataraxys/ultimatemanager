@@ -86,7 +86,13 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
         {
             await Task.Delay(TimeSpan.FromMilliseconds(180), cancellation.Token);
             if (!cancellation.IsCancellationRequested)
-                ApplyDirectoryView();
+            {
+                await MainThread.InvokeOnMainThreadAsync(() =>
+                {
+                    if (!cancellation.IsCancellationRequested)
+                        ApplyDirectoryView();
+                });
+            }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
