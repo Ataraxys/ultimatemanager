@@ -5,10 +5,10 @@
 ## État de référence — 31 décembre 2026
 
 - Branche de travail : `feature/pre-playstore-hardening`. Ne pas travailler sur `develop`, ne pas créer de branche supplémentaire sans demande explicite.
-- Code audité : `24ef4d641835bac0ffd2109fb901379a3133f523`.
-- Validation de ce code SHA : workflow [#52920975927](https://github.com/Ataraxys/ultimatemanager/actions/runs/52920975927), harness SQLite/Dynamic Forms **158 PASS / 0 FAIL**, build Android Release **PASS, 0 warning, 0 error**.
-- Les commits documentaires ultérieurs ne changent pas le code validé.
-- Tests Android runtime, gestes tactiles, TalkBack, Voice Access, grandes polices et profilage sur appareil : **NOT RUN**.
+- HEAD vérifié : `1b8aea6a52b53699ed2fa4a9517c4720d2dd5afc`.
+- Validation du même SHA : workflow [#52931686156](https://github.com/Ataraxys/ultimatemanager/actions/runs/52931686156) — harness SQLite/Dynamic Forms **159 PASS / 0 FAIL**, build Android Release **PASS, 0 warning, 0 error**.
+- Les validations précédentes sur des SHA différents ne remplacent pas cette preuve.
+- Tests Android runtime, gestes tactiles, TalkBack, Voice Access, grandes polices et profilage sur appareil réel : **NOT RUN**.
 - Pas de chantier Play Store ni de génération/signature d'APK par l'agent. Le propriétaire génère et signe localement depuis Visual Studio.
 
 ## Fondations confirmées
@@ -20,27 +20,28 @@
 - Sauvegardes complètes exportables, mais restauration complète non disponible.
 - Build XAML strict et harness automatisé verts sur le SHA indiqué ci-dessus.
 
-## Priorité immédiate — corriger les P0
+## P0 — état après correction et revue du code
 
-| ID | Défaut confirmé dans le code audité | Critère de sortie |
+| ID | État | Correction et limite |
 |---|---|---|
-| P0.1 | La perte de focus d'un nom de bloc/champ déclenche une sauvegarde structurelle avant validation explicite. | Unfocused ne persiste pas ; Annuler restaure tout le snapshot ; tests renommage/focus/navigation/reload/erreur. |
-| P0.2 | Ajouter/supprimer un champ depuis le mode contenu peut modifier et persister la structure immédiatement. | Le mode contenu ne change que les valeurs ; toute mutation de structure passe par le brouillon structure et Apply/Cancel. |
-| P0.3 | L'autosave débouncé décrit dans l'ancienne UX n'est pas implémenté ; certaines méthodes FlushAutoSaveAsync sont des no-op. | Un seul pipeline de contenu, états de sauvegarde explicites, annulation et rollback persistants, tests Contact + AgendaHistory. |
-| P0.4 | Le détail AgendaHistory peut être quitté sans garde dirty. | Fermeture, retour Shell et retour système proposent Enregistrer / Abandonner / Rester et attendent une sauvegarde en cours. |
-| P0.5 | Les pièces jointes AgendaHistory sont persistées en dehors de la baseline de session. | Le document appartient au brouillon/rollback ou est explicitement traité comme action autonome, sans fausse promesse d'annulation. |
+| P0.1 — sauvegarde au simple Unfocused d'un nom | **Corrigé au niveau du code** | Les noms de blocs/champs dans le brouillon structurel sont sauvegardés par l'action explicite de validation du brouillon ; le renommage du TemplateEditor passe par une confirmation explicite. Aucun handler `Unfocused` ne persiste les noms. Le handler Unfocused restant concerne uniquement les options de Dropdown. |
+| P0.2 — mutation structurelle depuis le mode contenu | **Garde-fous présents** | L'ajout/suppression de champ depuis la fiche exige un brouillon structurel actif ; le mode contenu normal ne peut pas appeler ces mutations. L'éditeur de structure utilise son propre brouillon et une sauvegarde explicite. |
+| P0.3 — autosave et rollback | **Implémenté** | Autosave débouncé, flush avant sauvegarde/annulation, baseline par ID stable et restauration persistée pour Contact et AgendaHistory. Le harness couvre notamment le cycle autosave/rollback Contact ; le cycle UI complet AgendaHistory reste à valider sur appareil. |
+| P0.4 — sortie du détail AgendaHistory sans garde dirty | **Corrigé au niveau du code** | Le retour système, la fermeture et les sorties Shell Pop/PopToRoot proposent Enregistrer / Abandonner / Rester. Les changements d'onglet Shell ne sont pas bloqués. |
+| P0.5 — pièces jointes hors baseline | **Comportement explicite** | L'ajout d'une pièce jointe est une action autonome persistée immédiatement ; une confirmation l'annonce avant sélection et précise que l'annulation des champs ne supprimera pas le document. Ce n'est pas présenté comme annulable avec la session de contenu. |
+
+**Réserve importante :** « corrigé au niveau du code » signifie que les chemins et garde-fous ont été revus et que le build/harness passent. Cela ne remplace pas les essais runtime MAUI/Android, notamment navigation Shell, sélecteurs natifs, autosave en arrière-plan et interactions tactiles.
 
 ## Priorités suivantes
 
-1. Unifier baseline, dirty tracking, IDs de blocs déverrouillés, autosave et rollback dans une session de contenu commune, indépendante de MAUI. Garder les règles spécifiques aux entités.
-2. Aligner le verrouillage Contact sur une transition groupée par `BlockDefinitionId`.
-3. Forcer le format horaire `HH:mm` et vérifier la saisie/relecture.
-4. Porter toutes les cibles tactiles réelles à 48 dp ; compléter les libellés sémantiques et les tests d'accessibilité.
-5. Coalescer les sauvegardes ZIP complètes pour éviter plusieurs snapshots sur une seule action utilisateur.
-6. Découpler le fournisseur cartographique de la navigation MAUI ; clarifier la décision Google/OSM et les conditions du fournisseur.
-7. Auditer les relations SQLite, les orphelins et les clés étrangères avant d'activer les contraintes.
-8. Prototyper CollectionView uniquement après profilage et validation des gestes, du focus et du drag/drop.
-9. Concevoir une restauration complète transactionnelle avant de présenter l'export comme une solution de reprise.
+1. Valider sur appareil Android réel les parcours de contenu Contact et AgendaHistory : plusieurs blocs déverrouillés, autosave, perte de focus, sauvegarde, abandon, retour système, PopToRoot, changement d'onglet et navigation vers carte/sélecteur.
+2. Vérifier le format horaire `HH:mm` sur saisie, affichage, sauvegarde et relecture.
+3. Porter les cibles tactiles réelles à 48 dp ; compléter les libellés sémantiques et les tests d'accessibilité.
+4. Coalescer les sauvegardes ZIP complètes pour éviter plusieurs snapshots sur une seule action utilisateur.
+5. Découpler le fournisseur cartographique de la navigation MAUI ; clarifier la décision Google/OSM et les conditions du fournisseur.
+6. Auditer les relations SQLite, les orphelins et les clés étrangères avant d'activer les contraintes.
+7. Prototyper CollectionView uniquement après profilage et validation des gestes, du focus et du drag/drop.
+8. Concevoir une restauration complète transactionnelle avant de présenter l'export comme une solution de reprise.
 
 ## Règle de mise à jour
 
