@@ -39,6 +39,12 @@ public sealed class ContactDirectory
         return await _contacts.GetByIdsAsync(distinctIds, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Contact>> GetDirectoryAsync(CancellationToken cancellationToken = default)
+    {
+        await EnsureInitializedAsync(cancellationToken);
+        return await _contacts.GetDirectoryAsync(cancellationToken);
+    }
+
     public async Task<Contact?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         await EnsureInitializedAsync(cancellationToken);
