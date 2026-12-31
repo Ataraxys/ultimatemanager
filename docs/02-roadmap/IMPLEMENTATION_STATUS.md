@@ -1,6 +1,6 @@
 Photographie historique issue de develop conservée dans les sections ci-dessous. **État courant vérifié :** branche feature/pre-playstore-hardening, HEAD 24ef4d641835bac0ffd2109fb901379a3133f523, workflow #52920975927 : harness SQLite/Dynamic Forms 158 PASS, 0 FAIL ; build MAUI Android Release PASS, 0 avertissement, 0 erreur. Aucun test runtime Android n'est revendiqué. La génération et la signature de l'APK restent effectuées localement par le propriétaire dans Visual Studio.
 
-État de référence : photographie fonctionnelle issue de `develop` au démarrage du lot de préparation Play Store. Mise à jour courante : `feature/pre-playstore-hardening`, SHA `24f9ce33d5690e267697ff15dbc11d5dfbed0c2`, workflow #52906127886 — harness 133 PASS, Android Release PASS (0 warning, 0 error). Les corrections de durcissement sont suivies sur une branche dédiée dérivée de `develop`. Les résultats techniques historiques ci-dessous conservent leur SHA d'origine ; ils ne valent pas validation du HEAD courant.
+Les tableaux et comptes rendus historiques ci-dessous conservent leurs SHA et leurs résultats d'origine ; ils ne décrivent pas le HEAD courant. L'état courant de la branche et les priorités issues du ré-audit sont consignés dans la section ajoutée en fin de document et dans GLOBAL_AUDIT_2026-12-31.md.
 
 ## Mise à jour de l'audit global — 31 décembre 2026
 

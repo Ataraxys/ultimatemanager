@@ -57,10 +57,10 @@ This inventory is static XAML inspection only; it is not a runtime performance o
 | AgendaPage | 0 | 0 | 2 | 5 | 2 |
 | ClientsPage | 0 | 1 | 1 | 4 | 1 |
 
-- The inspected DataTemplates in the nine principal screens all declare `x:DataType`. `MauiStrictXamlCompilation` is now enabled in `UltimateManager.csproj`; the Android build on the current code SHA is still running, so compiler diagnostics must be reviewed before considering this control complete.
+- The inspected DataTemplates in the nine principal screens declare `x:DataType`. `MauiStrictXamlCompilation` is enabled; the Android Release build on code SHA `24ef4d6` completed with 0 warnings and 0 errors. This proves compilation, not runtime behavior.
 - Icon-only controls in `TemplateEditorPage`, `ListDisplayEditorPage`, `ClientEditPage`, `AgendaHistoryPage` and the main contact/agenda screens now have semantic descriptions where inspected. Text-only template actions remain self-describing. A complete XAML-wide scan and TalkBack/Voice Access review are still required.
 - The dynamic editor still materializes block and field collections through BindableLayout inside ScrollViews. This is a scalability risk for large templates; do not replace it blindly before a CollectionView prototype proves drag/drop, nested scrolling, selection and accessibility.
-- The principal icon-only actions, lock targets and drag handles in the contact editor, template editor, agenda, agenda history and contact list have been given 48×48 dp targets. Other icon controls and effective hit areas still need a full audit on physical devices; XAML dimensions alone do not prove the rendered touch target.
+- Several primary icon-only actions, lock targets and drag handles have explicit 48×48 dp targets. However, the global Button/CheckBox/DatePicker styles still use 44 dp, AgendaPage has a 43 dp date tile, and AgendaHistoryDetailPage has 40×40 dp lock targets. The full 48 dp requirement is therefore not yet met; verify rendered hit areas on device.
 
 ## References
 - Microsoft .NET MAUI accessibility: https://learn.microsoft.com/dotnet/maui/fundamentals/accessibility
