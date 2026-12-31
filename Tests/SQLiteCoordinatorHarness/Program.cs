@@ -4059,10 +4059,10 @@ static Task TestSystemTemplateDefinitionsUseSemanticRolesAsync() => WithCoordina
             fieldId, blockId, templateId, (int)FieldType.Phone);
     });
 
-    var latestMigration = UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationCatalog
-        .Create(workspace).Single(item => item.Version == 13);
     await new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
-        coordinator, [latestMigration]).EnsureAppliedAsync();
+        coordinator,
+        UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationCatalog.Create(workspace))
+        .EnsureAppliedAsync();
 
     await coordinator.ExecuteTransactionAsync(connection =>
     {
