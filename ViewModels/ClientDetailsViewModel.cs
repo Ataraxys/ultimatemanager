@@ -309,8 +309,10 @@ public partial class ClientDetailsViewModel(
             await BeginEditingAsync();
 
         var unlocked = !block.IsUnlocked;
-        _editingSession.SetUnlocked(block.BlockDefinitionId, unlocked);
-        _editingSession.SetUnlocked(block.Fields.Select(field => field.Id), unlocked);
+        _editingSession.SetGroupUnlocked(
+            block.BlockDefinitionId,
+            block.Fields.Select(field => field.Id),
+            unlocked);
         block.IsUnlocked = unlocked;
         foreach (var field in block.Fields)
         {
