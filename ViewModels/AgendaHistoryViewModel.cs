@@ -248,6 +248,16 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                         .Select(field => field.Value!))
                     .ToDictionary(value => value.FieldDefinitionId, value => value.ValueJson);
 
+                Guid GetMappedFieldId(string sourceFieldKey)
+                {
+                    var matches = sourceMappings.Where(mapping =>
+                        string.Equals(mapping.SourceFieldKey, sourceFieldKey, StringComparison.OrdinalIgnoreCase)).ToArray();
+                    if (matches.Length > 1)
+                        throw new InvalidOperationException(
+                            $"La configuration de l'historique contient plusieurs mappings pour « {sourceFieldKey} ».");
+                    return matches.Length == 1 ? matches[0].FieldDefinitionId : Guid.Empty;
+                }
+
                 string ReadSource(string sourceFieldKey)
                 {
                     var matches = sourceMappings.Where(mapping =>
@@ -310,8 +320,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                         block.Fields
                             .Where(field => field.FieldType != FieldType.Document &&
                                 (!coreFieldIds.Contains(field.Id) ||
-                                 string.Equals(field.Label, "Summary", StringComparison.OrdinalIgnoreCase) ||
-                                 string.Equals(field.Label, "Compte rendu", StringComparison.OrdinalIgnoreCase)))
+                                 reportFieldId is Guid summaryId && field.Id == summaryId))
                             .OrderBy(field => field.DisplayOrder)
                             .Select(CreateTemplateCell)))
                     .Where(block => block.Fields.Count > 0)
@@ -332,8 +341,8 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                             ? _serializer.DeserializeTextValue(json)
                             : string.Empty;
                         var fieldType = field?.FieldType ?? FieldType.ShortText;
-                        var isCommentField = string.Equals(field?.Label ?? column.Label, "Commentaires", StringComparison.OrdinalIgnoreCase) ||
-                            string.Equals(field?.Label ?? column.Label, "Commentaire", StringComparison.OrdinalIgnoreCase);
+                        var isCommentField = criteria?.CommentsFieldId is Guid commentsId &&
+                            column.FieldDefinitionId == commentsId;
                         var isSourceBacked = sourceMappingsByField.TryGetValue(column.FieldDefinitionId, out var sourceMapping);
                         var canManuallyFillSourceValue = isSourceBacked && sourceMapping is { Required: false } &&
                             string.IsNullOrWhiteSpace(displayValue);
@@ -355,11 +364,10 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                     .Where(cell => !string.IsNullOrWhiteSpace(cell.Label))
                     .ToArray();
 
-                var commentPreview = recordBlocks.SelectMany(block => block.Fields)
-                    .FirstOrDefault(cell =>
-                        string.Equals(cell.Label, "Commentaires", StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(cell.Label, "Commentaire", StringComparison.OrdinalIgnoreCase))?.Value
-                    ?? string.Empty;
+                var commentPreview = criteria?.CommentsFieldId is Guid commentId
+                    ? recordBlocks.SelectMany(block => block.Fields)
+                        .FirstOrDefault(cell => cell.FieldDefinitionId == commentId)?.Value ?? string.Empty
+                    : string.Empty;
 
                 records.Add(new AgendaHistoryRecordItem
                 {
@@ -367,10 +375,16 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                     DateText = date,
                     TimeText = time,
                     EndTimeText = endTime,
-                    Client = Read("Client"),
-                    Subject = Read("Objet"),
-                    Status = link.SourceMissing ? "Source supprimée" : Read("Statut"),
-                    Location = Read("Lieu"),
+                    Client = ReadSource("agenda.client"),
+                    Subject = ReadSource("agenda.title"),
+                    Status = link.SourceMissing ? "Source supprimée" : ReadSource("agenda.status"),
+                    Location = ReadSource("agenda.location"),
+                    ClientFieldId = GetMappedFieldId("agenda.client"),
+                    DateFieldId = GetMappedFieldId("agenda.date"),
+                    StartTimeFieldId = GetMappedFieldId("agenda.startTime"),
+                    SubjectFieldId = GetMappedFieldId("agenda.title"),
+                    StatusFieldId = GetMappedFieldId("agenda.status"),
+                    LocationFieldId = GetMappedFieldId("agenda.location"),
                     SourceMissing = link.SourceMissing,
                     Report = reportField is not null && values.TryGetValue(reportField.Id, out var report) ? _serializer.DeserializeTextValue(report) : string.Empty,
                     Comments = commentsField is not null && values.TryGetValue(commentsField.Id, out var comments)
@@ -443,10 +457,9 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
         // The fixed Summary editor binds to item.Report. Synchronize that
         // authoritative value into the dynamic field cell before serializing,
         // so the cell and the fixed editor can never overwrite each other.
-        var summaryCell = editableCells.FirstOrDefault(cell =>
-            cell.FieldDefinitionId == item.ReportFieldId ||
-            string.Equals(cell.Label, "Summary", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(cell.Label, "Compte rendu", StringComparison.OrdinalIgnoreCase));
+        var summaryCell = item.ReportFieldId == Guid.Empty
+            ? null
+            : editableCells.FirstOrDefault(cell => cell.FieldDefinitionId == item.ReportFieldId);
         if (summaryCell is not null && item.ReportFieldId != Guid.Empty)
             summaryCell.Value = item.Report ?? string.Empty;
 
@@ -483,7 +496,9 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
         if (item.UrlFieldId != Guid.Empty && !values.ContainsKey(item.UrlFieldId))
             values[item.UrlFieldId] = _serializer.Serialize(FieldType.Url, item.Url);
 
-        var urlCell = editableCells.FirstOrDefault(cell => string.Equals(cell.Label, "URL", StringComparison.OrdinalIgnoreCase));
+        var urlCell = item.UrlFieldId == Guid.Empty
+            ? null
+            : editableCells.FirstOrDefault(cell => cell.FieldDefinitionId == item.UrlFieldId);
         if (urlCell is not null)
             item.Url = urlCell.Value;
 
@@ -698,6 +713,12 @@ public partial class AgendaHistoryRecordItem : ObservableObject
     public Guid ReportFieldId { get; init; }
     public Guid CommentsFieldId { get; init; }
     public Guid UrlFieldId { get; init; }
+    public Guid ClientFieldId { get; init; }
+    public Guid DateFieldId { get; init; }
+    public Guid StartTimeFieldId { get; init; }
+    public Guid SubjectFieldId { get; init; }
+    public Guid StatusFieldId { get; init; }
+    public Guid LocationFieldId { get; init; }
     public Guid DocumentFieldId { get; init; }
 
     [ObservableProperty] private string report = string.Empty;
@@ -713,17 +734,17 @@ public partial class AgendaHistoryRecordItem : ObservableObject
     public bool HasSubject => !string.IsNullOrWhiteSpace(Subject);
     public bool HasStatus => !string.IsNullOrWhiteSpace(Status);
     public bool HasClient => !string.IsNullOrWhiteSpace(Client);
-    public bool IsClientVisible => IsColumnVisible("Client") && HasClient;
-    public bool IsDateVisible => IsColumnVisible("Date rendez-vous", "Date") && !string.IsNullOrWhiteSpace(DateText);
-    public bool IsTimeVisible => IsColumnVisible("Heure début", "Heure") && !string.IsNullOrWhiteSpace(TimeText);
-    public bool IsSubjectVisible => IsColumnVisible("Objet") && HasSubject;
-    public bool IsStatusVisible => IsColumnVisible("Statut") && HasStatus;
-    public bool IsLocationVisible => IsColumnVisible("Lieu") && HasLocation;
-    public bool IsSummaryVisible => IsColumnVisible("Summary", "Compte rendu") && HasSummaryPreview;
+    public bool IsClientVisible => IsColumnVisible(ClientFieldId) && HasClient;
+    public bool IsDateVisible => IsColumnVisible(DateFieldId) && !string.IsNullOrWhiteSpace(DateText);
+    public bool IsTimeVisible => IsColumnVisible(StartTimeFieldId) && !string.IsNullOrWhiteSpace(TimeText);
+    public bool IsSubjectVisible => IsColumnVisible(SubjectFieldId) && HasSubject;
+    public bool IsStatusVisible => IsColumnVisible(StatusFieldId) && HasStatus;
+    public bool IsLocationVisible => IsColumnVisible(LocationFieldId) && HasLocation;
+    public bool IsSummaryVisible => IsColumnVisible(ReportFieldId) && HasSummaryPreview;
 
-    private bool IsColumnVisible(params string[] labels) =>
-        DisplayCells.Any(cell => labels.Any(label =>
-            string.Equals(cell.Label, label, StringComparison.OrdinalIgnoreCase)));
+    private bool IsColumnVisible(Guid fieldDefinitionId) =>
+        fieldDefinitionId != Guid.Empty &&
+        DisplayCells.Any(cell => cell.FieldDefinitionId == fieldDefinitionId);
     public bool HasReportField => ReportFieldId != Guid.Empty;
     public bool HasCommentsField => CommentsFieldId != Guid.Empty;
     public bool HasCommentsPreview => !string.IsNullOrWhiteSpace(Comments);
