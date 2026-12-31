@@ -389,3 +389,19 @@ Cette entrée complète les photographies historiques ci-dessus ; elle ne transf
 
 **Décision :** ne pas lancer les tests manuels globaux pour le moment. Le FAIL du harness est bloquant ; le build Android réussi ne suffit pas à autoriser les tests utilisateurs.
 
+
+#### Détail confirmé de l'échec du harness #3592
+
+Les logs du job ont été récupérés après la première mise à jour documentaire. Deux scénarios échouent :
+
+| Test | Résultat | Cause immédiate |
+|---|---|---|
+| `61_SYSTEM_TEMPLATE_AND_BULK_PROPAGATION` | FAIL | `ApplyReusableAsync` rejette la propagation faute de correspondance d'identité entre l'ancien modèle privé du contact et le modèle réutilisable |
+| `64_TEMPLATE_APPLIES_ONLY_TO_SELECTED_CLIENTS` | FAIL | Même garde-fou, même exception à `SqliteContactTemplateDistributionRepository.cs:131` |
+
+Message exact observé : « La propagation est suspendue pour ce contact : son ancien modèle ne contient pas de correspondance d'identité entre les champs privés et le modèle réutilisable. Les valeurs existantes sont conservées ; aucune migration par libellé n'est autorisée. »
+
+Le résultat du harness est `failed=2`. Le build Android Release du même workflow reste **SUCCESS**.
+
+**Cause racine finale : non encore établie.** Il faut comparer les fixtures, leurs IDs de champs et le mapping préparé avant l'appel. Le garde-fou doit être conservé tant qu'une correspondance sûre n'est pas démontrée. Ne pas corriger les tests en relâchant l'identité par ID, et ne pas réintroduire un rapprochement par libellé. Le prochain lot doit résoudre ces deux scénarios, ajouter un cas négatif de protection des valeurs, puis relancer le harness complet.
+
