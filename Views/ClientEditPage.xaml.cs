@@ -3199,7 +3199,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
             else
             {
-                await _viewModel.FlushAutoSaveAsync();
                 await _viewModel.SaveStructureAsync();
                 if (!_viewModel.IsExternalRecord && !await _viewModel.SaveDynamicAsync())
                 {
