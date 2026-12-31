@@ -756,19 +756,21 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private async void OnFieldOptionsClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: DynamicRecordFieldItem field } ||
-            field.IsStructureProtected)
+            !_viewModel.IsStructureEditing)
             return;
 
+        var isProtectedAgendaField = _viewModel.IsExternalRecord && field.IsStructureProtected;
         var sourceBlock = _viewModel.FindBlock(field);
         if (sourceBlock is null || sourceBlock.IsStandaloneGroup)
         {
+            var standaloneActions = isProtectedAgendaField
+                ? new[] { "Copier" }
+                : new[] { "Déplacer vers…", "Copier", "Supprimer le champ" };
             var standaloneChoice = await DisplayActionSheetAsync(
                 $"Champ autonome « {field.Label} »",
                 "Annuler",
                 null,
-                "Déplacer vers…",
-                "Copier",
-                "Supprimer le champ");
+                standaloneActions);
             if (standaloneChoice == "Copier")
                 ActivateFieldClipboard(field);
             else if (standaloneChoice == "Déplacer vers…")
@@ -778,13 +780,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
+        var fieldActions = isProtectedAgendaField
+            ? new[] { "Déplacer vers…", "Copier" }
+            : new[] { "Déplacer vers…", "Copier", "Supprimer le champ" };
         var selected = await DisplayActionSheetAsync(
             $"Champ « {field.Label} »",
             "Annuler",
             null,
-            "Déplacer vers…",
-            "Copier",
-            "Supprimer le champ");
+            fieldActions);
 
         if (selected == "Copier")
             ActivateFieldClipboard(field);
