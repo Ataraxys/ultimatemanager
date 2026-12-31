@@ -566,12 +566,12 @@
                                         </Border>
                                     </Border>
                                 </VerticalStackLayout>
-                                <Button Text=" " ImageSource="plus.svg" Clicked="OnInsertAfterBlockClicked"
+                                <Button Text="Ajouter ici" ImageSource="plus.svg" Clicked="OnInsertAfterBlockClicked"
                                         InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}"
-                                        HorizontalOptions="Start" WidthRequest="48" HeightRequest="48"
-                                        Padding="8" CornerRadius="12" BackgroundColor="{DynamicResource Secondary}"
+                                        HorizontalOptions="Start" MinimumHeightRequest="44"
+                                        Padding="12,8" CornerRadius="12" BackgroundColor="{DynamicResource Secondary}"
                                         TextColor="{DynamicResource Primary}"
-                                        SemanticProperties.Description="Ajouter un bloc, un champ ou une liste après cet élément"
+                                        SemanticProperties.Description="Ajouter un élément après ce bloc"
                                         IsVisible="{Binding CanEditBlockStructure}" />
                             </VerticalStackLayout>
                         </Border>
@@ -632,31 +632,35 @@
             <BoxView BackgroundColor="Transparent"><BoxView.GestureRecognizers><TapGestureRecognizer Tapped="OnCloseAddSheetClicked" /></BoxView.GestureRecognizers></BoxView>
             <Border VerticalOptions="End" Margin="10,0,10,10" Padding="18" MaximumHeightRequest="640" BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Gray200}" StrokeShape="RoundRectangle 24">
                 <ScrollView><VerticalStackLayout Spacing="12">
-                    <Grid ColumnDefinitions="*,Auto"><Label Text="Quel type d’élément ajouter ?" FontSize="19" FontFamily="OpenSansSemibold" VerticalOptions="Center" /><Button Grid.Column="1" Text=" " ImageSource="x.svg" Clicked="OnCloseAddSheetClicked" Padding="8,4" WidthRequest="48" HeightRequest="48" BackgroundColor="Transparent" TextColor="{DynamicResource Gray500}" SemanticProperties.Description="Fermer le panneau d’ajout" /></Grid>
-                    <Button Text="Page" ImageSource="plus.svg"
-                            Clicked="OnAddPageFromSheetClicked"
-                            HorizontalOptions="Fill"
-                            Padding="14,12" />
-                    <Button Text="Champ" ImageSource="file_text.svg"
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Que voulez-vous ajouter ?" FontSize="19" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Text=" " ImageSource="x.svg" Clicked="OnCloseAddSheetClicked"
+                                Padding="8,4" WidthRequest="48" HeightRequest="48" BackgroundColor="Transparent"
+                                SemanticProperties.Description="Fermer le panneau d’ajout" />
+                    </Grid>
+                    <Label Text="Choisissez l’élément à insérer à cet emplacement." FontSize="13"
+                           TextColor="{DynamicResource Gray500}" />
+                    <Button Text="Champ dans un bloc" ImageSource="file_text.svg"
+                            Clicked="OnAddFieldInBlockFromSheetClicked"
+                            HorizontalOptions="Fill" Padding="14,12"
+                            BackgroundColor="{DynamicResource Secondary}" TextColor="{DynamicResource Primary}" />
+                    <Button Text="Champ autonome" ImageSource="file_text.svg"
                             Clicked="OnAddStandaloneFieldFromSheetClicked"
-                            HorizontalOptions="Fill"
-                            Padding="14,12" />
-                    <Button Text="Liste" ImageSource="calendar_days.svg"
-                            Clicked="OnAddListFromSheetClicked"
-                            HorizontalOptions="Fill"
-                            Padding="14,12" />
-                    <Button Text="Bloc" ImageSource="layers.svg"
+                            HorizontalOptions="Fill" Padding="14,12" />
+                    <Button Text="Bloc de champs" ImageSource="layers.svg"
                             Clicked="OnAddBlockFromSheetClicked"
-                            HorizontalOptions="Fill"
-                            Padding="14,12"
-                            BackgroundColor="{DynamicResource Secondary}"
-                            TextColor="{DynamicResource Primary}" />
-                    <Button Text="Modèle de bloc enregistré"
+                            HorizontalOptions="Fill" Padding="14,12" />
+                    <Button Text="Réutiliser un bloc enregistré" ImageSource="copy.svg"
                             Clicked="OnAddBlockFromTemplateSheetClicked"
-                            HorizontalOptions="Fill"
-                            BackgroundColor="Transparent"
-                            TextColor="{DynamicResource Primary}" />
-                    <Button Text="Fermer" Clicked="OnCloseAddSheetClicked" BackgroundColor="Transparent" TextColor="{DynamicResource Gray500}" />
+                            HorizontalOptions="Fill" Padding="14,12" />
+                    <Button Text="Agenda ou historique" ImageSource="calendar_days.svg"
+                            Clicked="OnAddListFromSheetClicked"
+                            HorizontalOptions="Fill" Padding="14,12" />
+                    <Button Text="Nouvelle page" ImageSource="plus.svg"
+                            Clicked="OnAddPageFromSheetClicked"
+                            HorizontalOptions="Fill" Padding="14,12" />
+                    <Button Text="Fermer" Clicked="OnCloseAddSheetClicked"
+                            BackgroundColor="Transparent" TextColor="{DynamicResource Gray500}" />
                 </VerticalStackLayout></ScrollView>
             </Border>
         </Grid>
