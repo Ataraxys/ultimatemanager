@@ -288,10 +288,12 @@ static Task TestSharedEditingSession()
     Assert(session.IsUnlocked(summaryId), "The independent field lock state must be tracked.");
 
     var groupFieldIds = new[] { commentId };
-    session.SetUnlocked(groupFieldIds, true);
-    Assert(session.IsUnlocked(commentId), "A group lock transition must unlock each field independently.");
-    session.SetUnlocked(groupFieldIds, false);
-    Assert(!session.IsUnlocked(commentId), "A group lock transition must relock each field.");
+    session.SetGroupUnlocked(blockId, groupFieldIds, unlocked: true);
+    Assert(session.IsUnlocked(blockId), "A group transition must track the block's stable ID.");
+    Assert(session.IsUnlocked(commentId), "A group transition must unlock each field in the block.");
+    session.SetGroupUnlocked(blockId, groupFieldIds, unlocked: false);
+    Assert(!session.IsUnlocked(blockId), "Relocking a group must clear the block lock state.");
+    Assert(!session.IsUnlocked(commentId), "Relocking a group must clear every field lock state.");
     Assert(session.SetUnlocked(summaryId, false), "Relocking an unlocked field must change its state.");
     Assert(!session.SetUnlocked(summaryId, false), "Relocking an already locked field must be a no-op.");
     Assert(session.SetUnlocked(blockId, false), "Relocking an unlocked block must change its state.");

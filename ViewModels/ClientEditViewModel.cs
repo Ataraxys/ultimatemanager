@@ -823,7 +823,10 @@ public partial class ClientEditViewModel(
             await FlushAutoSaveAsync(cancellationToken);
             foreach (var field in block.Fields)
                 field.IsEditing = false;
-            _editingSession.SetUnlocked(block.Fields.Select(field => field.Id), false);
+            _editingSession.SetGroupUnlocked(
+                block.BlockDefinitionId,
+                block.Fields.Select(field => field.Id),
+                unlocked: false);
             block.IsUnlocked = false;
             OnPropertyChanged(nameof(CanEditFieldValues));
             return;
@@ -832,7 +835,10 @@ public partial class ClientEditViewModel(
         block.IsUnlocked = true;
         foreach (var field in block.Fields)
             field.IsEditing = true;
-        _editingSession.SetUnlocked(block.Fields.Select(field => field.Id), true);
+        _editingSession.SetGroupUnlocked(
+            block.BlockDefinitionId,
+            block.Fields.Select(field => field.Id),
+            unlocked: true);
         OnPropertyChanged(nameof(CanEditFieldValues));
         AutoSaveStatus = "Modifications en cours…";
         OnPropertyChanged(nameof(AutoSaveStatus));
