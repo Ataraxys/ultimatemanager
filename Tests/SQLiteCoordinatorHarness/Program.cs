@@ -32,6 +32,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("DRAG_15_EDGE_AUTO_SCROLL", TestDragEdgeAutoScroll),
     ("DRAG_16_PALETTE_PAYLOAD_FALLBACK", TestDragPalettePayloadFallback),
     ("DRAG_17_METADATA_CONSISTENCY", TestDragMetadataConsistency),
+    ("DRAG_18_NO_OP_SIBLING_INSERTION_EDGES_REJECTED", TestNoOpSiblingInsertionEdgesRejected),
     ("AGENDA_01_DAY_SELECTION_NOTIFIES_ACCESSIBILITY", TestAgendaDaySelectionNotifiesAccessibility),
     ("01_INIT_CONCURRENT", TestConcurrentInitializationAsync),
     ("02_CONCURRENT_WRITES", TestConcurrentWritesAsync),
@@ -200,6 +201,24 @@ foreach (var (name, test) in tests)
 
 Console.WriteLine($"RESULT failed={failed}");
 return failed == 0 ? 0 : 1;
+
+static Task TestNoOpSiblingInsertionEdgesRejected()
+{
+    var engine = new StructureEditorEngine();
+
+    Assert(!engine.TryGetSiblingInsertionIndex(1, 2, 4, insertAfter: false, out _),
+        "The slot immediately after a source (before its next sibling) must be rejected as a no-op.");
+    Assert(!engine.TryGetSiblingInsertionIndex(1, 1, 4, insertAfter: true, out _),
+        "The slot immediately after a source itself must be rejected as a no-op.");
+    Assert(!engine.TryGetSiblingInsertionIndex(1, 1, 4, insertAfter: false, out _),
+        "The slot immediately before a source itself must be rejected as a no-op.");
+    Assert(engine.TryGetSiblingInsertionIndex(1, 3, 4, insertAfter: false, out var moveDown) && moveDown == 2,
+        "A real downward move must resolve to the index after source removal.");
+    Assert(engine.TryGetSiblingInsertionIndex(3, 1, 4, insertAfter: true, out var moveUp) && moveUp == 2,
+        "A real upward move after a sibling must resolve to the index after source removal.");
+
+    return Task.CompletedTask;
+}
 
 static Task TestAgendaDaySelectionNotifiesAccessibility()
 {
