@@ -551,6 +551,16 @@
                                             Padding="10,4" Style="{StaticResource QuietButton}" />
                                 </VerticalStackLayout>
                                 <VerticalStackLayout IsVisible="{Binding IsFieldEndDropTarget}">
+                                    <VerticalStackLayout.Triggers>
+                                        <!-- The per-block flag is only a target hint. The page-level
+                                             drag session is authoritative: a stale recycled item flag
+                                             must never leave the tail insertion zone visible. -->
+                                        <DataTrigger TargetType="VerticalStackLayout"
+                                                     Binding="{Binding Source={x:Reference EditPage}, Path=IsFieldDragActive}"
+                                                     Value="False">
+                                            <Setter Property="IsVisible" Value="False" />
+                                        </DataTrigger>
+                                    </VerticalStackLayout.Triggers>
                                     <Border HeightRequest="38" Padding="4,2" Margin="0,4"
                                             Stroke="{DynamicResource DragTargetBorder}" StrokeThickness="1" StrokeShape="RoundRectangle 10"
                                             BackgroundColor="{DynamicResource DragTargetBackground}"
