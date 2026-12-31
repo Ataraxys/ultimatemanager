@@ -220,12 +220,14 @@ public sealed class AgendaListPresetService : IListPresetService
                 : ResolveConfiguredFieldId(existingCriteria.SummaryFieldId, "Summary");
             var commentsFieldId = ResolveConfiguredFieldId(existingCriteria.CommentsFieldId, "Commentaires");
             var documentsFieldId = ResolveConfiguredFieldId(existingCriteria.DocumentsFieldId, "Documents");
+            var urlFieldId = ResolveConfiguredFieldId(existingCriteria.UrlFieldId, "URL");
             var upgradedCriteria = existingCriteria with
             {
                 RequiredBlockId = requiredBlockId,
                 SummaryFieldId = summaryFieldId,
                 CommentsFieldId = commentsFieldId,
-                DocumentsFieldId = documentsFieldId
+                DocumentsFieldId = documentsFieldId,
+                UrlFieldId = urlFieldId
             };
             var mappingsChanged = false;
             if (existingFields.TryGetValue("Heure fin", out var existingEndTimeField) &&
@@ -331,7 +333,8 @@ public sealed class AgendaListPresetService : IListPresetService
                     ?.Id,
                 SummaryFieldId: summaryField.Id,
                 CommentsFieldId: FindUniqueFieldId(fieldsById.Values, "Commentaires", "Commentaire"),
-                DocumentsFieldId: FindUniqueFieldId(fieldsById.Values, "Documents")), JsonOptions),
+                DocumentsFieldId: FindUniqueFieldId(fieldsById.Values, "Documents"),
+                UrlFieldId: FindUniqueFieldId(fieldsById.Values, "URL")), JsonOptions),
             recordTemplate.Id,
             JsonSerializer.Serialize(display, JsonOptions),
             null,
