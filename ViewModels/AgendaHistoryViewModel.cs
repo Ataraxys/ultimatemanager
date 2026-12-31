@@ -284,11 +284,14 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                 // customizable blocks; only Summary remains editable in that header.
                 var coreFieldIds = sourceMappingsByField.Keys.ToHashSet();
                 var recordBlocks = template.Blocks
-                    .Where(block => !block.Fields.Any(field => coreFieldIds.Contains(field.Id)))
                     .OrderBy(block => block.DisplayOrder)
                     .Select(block => new AgendaHistoryBlockItem(
                         block.Name,
-                        block.Fields.Where(field => field.FieldType != FieldType.Document)
+                        block.Fields
+                            .Where(field => field.FieldType != FieldType.Document &&
+                                (!coreFieldIds.Contains(field.Id) ||
+                                 string.Equals(field.Label, "Summary", StringComparison.OrdinalIgnoreCase) ||
+                                 string.Equals(field.Label, "Compte rendu", StringComparison.OrdinalIgnoreCase)))
                             .OrderBy(field => field.DisplayOrder)
                             .Select(CreateTemplateCell)))
                     .Where(block => block.Fields.Count > 0)
