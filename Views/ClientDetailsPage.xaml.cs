@@ -236,7 +236,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
                     return;
             }
 
-            await _viewModel.CancelEditingAsync();
+            await _viewModel.RollbackEditingAsync();
         }
         catch (Exception exception)
         {
