@@ -117,21 +117,32 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         if (sender is not BindableObject { BindingContext: AgendaHistoryBlockItem block })
             return;
 
-        if (!block.IsUnlocked)
+        if (!block.IsUnlocked && !IsEditing)
         {
-            if (!IsEditing)
-            {
-                CaptureOriginalValues();
-                IsEditing = true;
-                StatusText = "Modifications en cours…";
-            }
+            CaptureOriginalValues();
+            IsEditing = true;
+            StatusText = "Modifications en cours…";
         }
+
         block.IsUnlocked = !block.IsUnlocked;
         foreach (var field in block.Fields)
             field.IsUnlocked = block.IsUnlocked;
 
+        // Closing the last lock without changing data must return to read-only
+        // immediately; a real pending edit keeps the save/cancel bar available.
         if (!block.IsUnlocked && !_item!.Blocks.Any(item => item.IsUnlocked))
-            StatusText = "Modifications en attente";
+        {
+            RefreshDirtyState();
+            if (!IsDirty)
+            {
+                IsEditing = false;
+                StatusText = string.Empty;
+            }
+            else
+            {
+                StatusText = "Modifications en attente";
+            }
+        }
     }
 
     private readonly AgendaHistoryViewModel _viewModel;
