@@ -35,3 +35,23 @@ Pour toute modification touchant les fiches contact, rendez-vous, cadenas, barre
 - mêmes scénarios sur contact et rendez-vous lorsque le comportement est partagé.
 
 Les tests doivent vérifier les effets persistés, pas uniquement les propriétés UI ou les appels de méthodes. Pour les composants MAUI, compléter les tests de ViewModel par une revue XAML des bindings et une validation Android runtime lorsque l'interaction tactile ou la navigation est concernée.
+
+
+## Tests agenda — session, groupes et valeurs dynamiques
+
+Ajouter/maintenir des tests de régression qui vérifient les effets persistés pour les rendez-vous :
+
+- Dirty immédiat après modification d'une cellule Comments, Report ou Url, avant l'appel à la sauvegarde.
+- Une valeur dynamique ne doit pas être masquée par une propriété historique non synchronisée lors de `RefreshDirty`.
+- Baseline unique conservée lors du déverrouillage successif de plusieurs blocs.
+- Verrouillage de groupe indexé par BlockDefinitionId ; deux blocs de même nom, renommés ou sans libellé restent indépendants.
+- Champ indépendant et champs internes : verrouillage et dirty conformes à leur périmètre.
+- Sauvegarde : lecture des valeurs courantes par FieldId, persistance vérifiée, synchronisation des propriétés historiques, baseline actualisée.
+- Échec de sauvegarde : valeurs conservées, dirty maintenu, erreur observable et retry possible.
+- Annulation : restauration de toutes les valeurs de baseline sans fermeture involontaire.
+- Navigation, changement de page, fermeture/réouverture : aucune perte ni écriture doublée.
+- Champs système avec libellés vides ou dupliqués : aucune collision et aucune recherche métier par libellé.
+- Régression équivalente sur les contacts lorsque le mécanisme de session est partagé.
+
+Le test doit échouer si dirty est calculé uniquement après synchronisation effectuée par la sauvegarde : il doit être détecté dès la modification de la cellule.
+
