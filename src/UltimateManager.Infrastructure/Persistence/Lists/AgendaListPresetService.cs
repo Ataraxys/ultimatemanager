@@ -461,8 +461,45 @@ public sealed class AgendaListPresetService : IListPresetService
 
         DynamicFormTemplateBlock? GetBlock(Guid? id) =>
             id is Guid value ? template.Blocks.SingleOrDefault(block => block.Id == value) : null;
-        var detailBlock = GetBlock(configuredCriteria?.RequiredBlockId ?? bootstrapRequiredBlockId)
-            ?? throw new InvalidOperationException("L'identifiant de la section obligatoire est absent du modèle.");
+
+        // A persisted history list can outlive a template-structure edit or an
+        // earlier incomplete setup. Prefer its configured block ID when it still
+        // exists; otherwise recover the section from the stable IDs of its mapped
+        // required agenda fields. Never infer identity from display labels.
+        var configuredDetailBlock = GetBlock(configuredCriteria?.RequiredBlockId ?? bootstrapRequiredBlockId);
+        if (configuredDetailBlock is null)
+        {
+            var requiredRoleKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "agenda.client", "agenda.date", "agenda.startTime", "agenda.endTime",
+                "agenda.title", "agenda.status", "agenda.location", "agenda.notes"
+            };
+            var mappedRequiredFieldIds = configuredMappings
+                .Where(mapping => requiredRoleKeys.Contains(mapping.SourceFieldKey))
+                .Select(mapping => mapping.FieldDefinitionId)
+                .Where(fieldId => fieldId != Guid.Empty)
+                .ToHashSet();
+            var candidateBlocks = template.Blocks
+                .Select(block => new
+                {
+                    Block = block,
+                    MatchCount = block.Fields.Count(field => mappedRequiredFieldIds.Contains(field.Id))
+                })
+                .Where(candidate => candidate.MatchCount > 0)
+                .OrderByDescending(candidate => candidate.MatchCount)
+                .ToArray();
+
+            if (candidateBlocks.Length == 0 ||
+                (candidateBlocks.Length > 1 && candidateBlocks[0].MatchCount == candidateBlocks[1].MatchCount))
+            {
+                throw new InvalidOperationException(
+                    "La section obligatoire de l’historique est introuvable et ne peut pas être reconstruite sans ambiguïté à partir des identifiants des champs agenda.");
+            }
+
+            configuredDetailBlock = candidateBlocks[0].Block;
+        }
+
+        var detailBlock = configuredDetailBlock;
         var commentBlock = FindContainingBlock(
             configuredCriteria?.CommentsFieldId ?? bootstrapRoles.FirstOrDefault(pair => pair.Value == "system.comments").Key,
             "Commentaires");
