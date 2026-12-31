@@ -3126,6 +3126,13 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             ResetInsertionZoneVisual();
             ResetTailDropZoneVisual();
             ClearTrackedReorderTargets();
+
+            // MAUI/Android does not guarantee DragLeave or DropCompleted ordering.
+            // A block-tail target is a transient visual affordance and must never
+            // survive the drag session, even if its tracking collection was
+            // cleared/rebuilt while the gesture was active.
+            foreach (var block in _viewModel.EditableDynamicBlocks)
+                block.IsFieldEndDropTarget = false;
         }
         finally
         {
