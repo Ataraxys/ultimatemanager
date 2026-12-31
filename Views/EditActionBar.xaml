@@ -40,7 +40,8 @@
                        IsVisible="{Binding Source={x:Reference Root}, Path=ShowPendingHint}" />
             </VerticalStackLayout>
             <Button Grid.Column="3"
-                    Text="×"
+                    ImageSource="cancel.svg"
+                    Text=""
                     Clicked="OnCancelClicked"
                     WidthRequest="48" HeightRequest="48"
                     MinimumWidthRequest="48" MinimumHeightRequest="48"
@@ -50,7 +51,8 @@
                     TextColor="{DynamicResource Accent}"
                     SemanticProperties.Description="Annuler les modifications" />
             <Button Grid.Column="4"
-                    Text="✓"
+                    ImageSource="save.svg"
+                    Text=""
                     Clicked="OnSaveClicked"
                     WidthRequest="48" HeightRequest="48"
                     MinimumWidthRequest="48" MinimumHeightRequest="48"
