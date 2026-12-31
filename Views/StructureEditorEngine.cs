@@ -101,6 +101,28 @@ internal sealed class StructureEditorEngine
     public bool IsNoOpInsertion(int sourceIndex, int insertionIndexAfterRemoval) =>
         sourceIndex >= 0 && insertionIndexAfterRemoval == sourceIndex;
 
+    /// <summary>
+    /// Resolves the final index for a drop immediately before a sibling.
+    /// The index is calculated after removing the source, so moving down
+    /// does not shift the target incorrectly. Returns false for no-op or
+    /// invalid indices; callers must not mutate their collection then.
+    /// </summary>
+    public bool TryGetFieldInsertionIndex(
+        int sourceIndex,
+        int targetIndex,
+        int itemCount,
+        out int insertionIndex)
+    {
+        insertionIndex = -1;
+        if (sourceIndex < 0 || sourceIndex >= itemCount ||
+            targetIndex < 0 || targetIndex >= itemCount ||
+            sourceIndex == targetIndex)
+            return false;
+
+        insertionIndex = sourceIndex < targetIndex ? targetIndex - 1 : targetIndex;
+        return CanInsertAt(sourceIndex, insertionIndex, itemCount);
+    }
+
     public bool CanInsertAt(int sourceIndex, int insertionIndexAfterRemoval, int itemCount) =>
         sourceIndex >= 0 && sourceIndex < itemCount &&
         insertionIndexAfterRemoval >= 0 && insertionIndexAfterRemoval < itemCount &&
