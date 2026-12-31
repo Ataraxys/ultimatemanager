@@ -822,11 +822,8 @@ public partial class ClientEditViewModel(
         {
             await FlushAutoSaveAsync(cancellationToken);
             foreach (var field in block.Fields)
-            {
                 field.IsEditing = false;
-                if (field.Id != Guid.Empty)
-                    _editingSession.SetUnlocked(field.Id, false);
-            }
+            _editingSession.SetUnlocked(block.Fields.Select(field => field.Id), false);
             block.IsUnlocked = false;
             OnPropertyChanged(nameof(CanEditFieldValues));
             return;
@@ -834,11 +831,8 @@ public partial class ClientEditViewModel(
 
         block.IsUnlocked = true;
         foreach (var field in block.Fields)
-        {
             field.IsEditing = true;
-            if (field.Id != Guid.Empty)
-                _editingSession.SetUnlocked(field.Id, true);
-        }
+        _editingSession.SetUnlocked(block.Fields.Select(field => field.Id), true);
         OnPropertyChanged(nameof(CanEditFieldValues));
         AutoSaveStatus = "Modifications en cours…";
         OnPropertyChanged(nameof(AutoSaveStatus));
@@ -850,7 +844,6 @@ public partial class ClientEditViewModel(
     {
         if (_editingSession.IsActive)
         {
-            var baseline = _editingSession.GetValuesToRestore();
             _editingSession.RestoreValues((id, value) =>
             {
                 var field = _dynamicRecordViewModel.Blocks.SelectMany(block => block.Fields)
@@ -866,7 +859,7 @@ public partial class ClientEditViewModel(
             }
         }
 
-        foreach (var block in EditableDynamicBlocks)
+        foreach (var block in _dynamicRecordViewModel.Blocks)
             block.IsUnlocked = false;
 
         _editingSession.Complete();
