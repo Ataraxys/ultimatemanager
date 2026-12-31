@@ -474,6 +474,7 @@ public sealed class AgendaListPresetService : IListPresetService
         var otherBlocks = new List<DynamicFormTemplateBlock>();
         var retainedStandaloneFields = new List<DynamicFormTemplateField>();
         var movedFieldIds = new HashSet<Guid>();
+        var generatedCustomBlockIds = new HashSet<Guid>();
 
         foreach (var block in template.Blocks.OrderBy(block => block.DisplayOrder))
         {
@@ -490,11 +491,20 @@ public sealed class AgendaListPresetService : IListPresetService
                     retained.Add(field);
                 }
             }
-            if (retained.Count > 0 &&
-                block.Id != detailBlockId && block.Id != commentBlockId && block.Id != documentBlockId)
-                otherBlocks.Add(block with { Fields = retained });
-            else if (retained.Count > 0)
-                otherBlocks.Add(block with { Fields = retained });
+            if (retained.Count > 0)
+            {
+                if (block.Id == detailBlockId || block.Id == commentBlockId || block.Id == documentBlockId)
+                {
+                    var customBlockId = Guid.NewGuid();
+                    generatedCustomBlockIds.Add(customBlockId);
+                    otherBlocks.Add(new DynamicFormTemplateBlock(
+                        customBlockId, "Champs personnalisés", otherBlocks.Count + 3, retained));
+                }
+                else
+                {
+                    otherBlocks.Add(block with { Fields = retained });
+                }
+            }
         }
 
         foreach (var field in template.StandaloneFields ?? [])
@@ -560,6 +570,10 @@ public sealed class AgendaListPresetService : IListPresetService
                 retainedItems.Insert(0, new DynamicFormTemplatePageItem("Block", documentBlockId, null, 2));
                 retainedItems.Insert(0, new DynamicFormTemplatePageItem("Block", commentBlockId, null, 1));
                 retainedItems.Insert(0, new DynamicFormTemplatePageItem("Block", detailBlockId, null, 0));
+                var insertionOrder = 3;
+                foreach (var customBlockId in generatedCustomBlockIds)
+                    retainedItems.Insert(insertionOrder, new DynamicFormTemplatePageItem(
+                        "Block", customBlockId, null, insertionOrder++));
             }
             return page with
             {
