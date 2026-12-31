@@ -22,11 +22,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
     private bool _isDirty;
     private string _statusText = string.Empty;
     private readonly RecordEditingSession _editingSession = new();
-    private Dictionary<AgendaHistoryDisplayCell, string> _originalValues = [];
-    private string _originalReport = string.Empty;
-    private string _originalComments = string.Empty;
-    private string _originalUrl = string.Empty;
-
+ 
     public bool IsEditing
     {
         get => _isEditing;
@@ -62,33 +58,34 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 
     // Capture a stable baseline for the current editing session and observe every
     // editable cell so the shared save bar follows actual user changes.
+    private IEnumerable<KeyValuePair<Guid, string>> CaptureSessionValues()
+    {
+        if (_item is null) return [];
+        var values = _item.Blocks.SelectMany(block => block.Fields)
+            .Concat(_item.DisplayCells)
+            .Where(cell => cell.FieldDefinitionId != Guid.Empty)
+            .GroupBy(cell => cell.FieldDefinitionId)
+            .ToDictionary(group => group.Key, group => group.First().Value ?? string.Empty);
+
+        if (_item.ReportFieldId != Guid.Empty) values[_item.ReportFieldId] = _item.Report ?? string.Empty;
+        if (_item.CommentsFieldId != Guid.Empty) values[_item.CommentsFieldId] = _item.Comments ?? string.Empty;
+        if (_item.UrlFieldId != Guid.Empty) values[_item.UrlFieldId] = _item.Url ?? string.Empty;
+        return values;
+    }
+
     private void CaptureOriginalValues()
     {
-        if (_item is null)
-            return;
-
+        if (_item is null) return;
         var cells = _item.Blocks.SelectMany(block => block.Fields)
-            .Concat(_item.DisplayCells)
-            .Distinct()
-            .ToList();
-
+            .Concat(_item.DisplayCells).Distinct().ToList();
         foreach (var cell in cells)
         {
             cell.PropertyChanged -= OnAppointmentCellPropertyChanged;
             cell.PropertyChanged += OnAppointmentCellPropertyChanged;
         }
-
-        _originalValues = cells.ToDictionary(cell => cell, cell => cell.Value ?? string.Empty);
-        _originalReport = _item.Report ?? string.Empty;
-        _originalComments = _item.Comments ?? string.Empty;
-        _originalUrl = _item.Url ?? string.Empty;
-
         _item.PropertyChanged -= OnAppointmentPropertyChanged;
         _item.PropertyChanged += OnAppointmentPropertyChanged;
-        var sessionValues = cells.Where(cell => cell.FieldDefinitionId != Guid.Empty)
-            .GroupBy(cell => cell.FieldDefinitionId)
-            .Select(group => new KeyValuePair<Guid, string>(group.Key, group.First().Value));
-        _editingSession.Begin(sessionValues);
+        _editingSession.Begin(CaptureSessionValues());
         IsDirty = false;
     }
 
@@ -111,18 +108,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         if (_item is null)
             return;
 
-        var cellsChanged = _originalValues.Any(pair =>
-            !string.Equals(pair.Key.Value ?? string.Empty, pair.Value, StringComparison.Ordinal));
-        var sessionValues = _item.Blocks.SelectMany(block => block.Fields)
-            .Concat(_item.DisplayCells)
-            .Where(cell => cell.FieldDefinitionId != Guid.Empty)
-            .GroupBy(cell => cell.FieldDefinitionId)
-            .Select(group => new KeyValuePair<Guid, string>(group.Key, group.First().Value));
-        var sessionDirty = _editingSession.RefreshDirty(sessionValues);
-        IsDirty = sessionDirty || cellsChanged
-            || !string.Equals(_item.Report ?? string.Empty, _originalReport, StringComparison.Ordinal)
-            || !string.Equals(_item.Comments ?? string.Empty, _originalComments, StringComparison.Ordinal)
-            || !string.Equals(_item.Url ?? string.Empty, _originalUrl, StringComparison.Ordinal);
+        IsDirty = _editingSession.RefreshDirty(CaptureSessionValues());
 
         if (IsDirty && IsEditing && string.IsNullOrWhiteSpace(StatusText))
             StatusText = "Modifications en attente";
@@ -317,17 +303,18 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
     {
         if (_item is not null)
         {
-            foreach (var pair in _originalValues)
-                pair.Key.Value = pair.Value;
-            _item.Report = _originalReport;
-            _item.Comments = _originalComments;
-            _item.Url = _originalUrl;
+            var baseline = _editingSession.GetValuesToRestore();
+            foreach (var cell in _item.Blocks.SelectMany(block => block.Fields).Concat(_item.DisplayCells))
+                if (baseline.TryGetValue(cell.FieldDefinitionId, out var value))
+                    cell.Value = value;
+            if (baseline.TryGetValue(_item.ReportFieldId, out var report)) _item.Report = report;
+            if (baseline.TryGetValue(_item.CommentsFieldId, out var comments)) _item.Comments = comments;
+            if (baseline.TryGetValue(_item.UrlFieldId, out var url)) _item.Url = url;
             IsSummaryUnlocked = false;
             foreach (var block in _item.Blocks)
             {
                 block.IsUnlocked = false;
-                foreach (var field in block.Fields)
-                    field.IsUnlocked = false;
+                foreach (var field in block.Fields) field.IsUnlocked = false;
             }
         }
 
