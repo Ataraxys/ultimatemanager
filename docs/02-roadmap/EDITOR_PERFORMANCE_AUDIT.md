@@ -221,3 +221,51 @@ La compilation ne prouve pas à elle seule que les gestes sont parfaits sur appa
 
 **Limite à conserver explicitement :** aucune validation tactile sur appareil n'a encore été effectuée dans cette passe. Le glisser-déposer est mieux couvert et compilé, mais il ne doit pas être qualifié de « parfait » avant ces essais. Le risque de virtualisation et de coût du ScrollView + BindableLayout reste également distinct : le prototype CollectionView n'a pas été adopté et aucun gain de performance runtime n'est revendiqué.
 
+
+## 12. Audit du cycle d'édition des rendez-vous et des verrous — 31 décembre 2026
+
+### État vérifié au début de cette passe
+
+- Branche de travail : `feature/pre-playstore-hardening`.
+- HEAD observé : `1fc49e62aa725af13ca347723ddfeb681eca3a61` (`fix: make optional appointment URL field id nullable`).
+- Workflow GitHub Actions #3592 associé à ce HEAD : harness SQLite / Dynamic Forms **FAIL** ; build MAUI Android Release **SUCCESS**. Les contrôles Release du job Android sont passés.
+- La cause du FAIL du harness n'est pas disponible dans les éléments de diagnostic récupérés. Elle doit être extraite des logs du job avant toute attribution de cause.
+- Le build Android vert ne compense pas l'échec du harness et ne valide pas les parcours runtime.
+
+### Constats de revue de code — rendez-vous / historique agenda
+
+- `RecordEditingSession` centralise une baseline de valeurs par identifiant de champ, les champs déverrouillés et le calcul de dirty.
+- La projection `AgendaHistoryBlockItem` observée ne transporte pas de `BlockDefinitionId` stable ; elle expose notamment le nom, les champs et l'état `IsUnlocked`.
+- Le gestionnaire de cadenas de bloc propage l'état aux champs et appelle le suivi de déverrouillage par collection d'IDs de champs ; le suivi de groupe par ID de bloc n'est donc pas raccordé à ce parcours.
+- La capture des valeurs de session commence par les valeurs des cellules dynamiques, puis réinjecte certaines propriétés historiques de l'item (Report, Comments, Url) à partir de `_item`. Cette double représentation constitue un risque de source de vérité concurrente.
+- En particulier, si une cellule Comments est modifiée avant que `_item.Comments` soit synchronisé, une nouvelle capture peut relire l'ancienne propriété et masquer le changement dans le calcul dirty. C'est un **risque déduit du flux de code**, pas un défaut runtime reproduit à ce stade.
+- Certains chemins de lecture de l'historique agenda recherchent encore des champs par libellé. Cette compatibilité historique doit être isolée ; les parcours actifs doivent résoudre les champs système par IDs/rôles stables.
+
+### Exigences de correction et critères d'acceptation
+
+1. Chaque projection de bloc UI doit transporter le véritable ID stable de sa définition. Le nom, l'icône, le libellé et l'ordre restent de simples métadonnées de présentation.
+2. Le verrouillage/déverrouillage d'un groupe doit être piloté par `BlockDefinitionId`, puis propager l'état aux champs de ce bloc. Les champs indépendants conservent leur verrouillage individuel. Aucun rapprochement par nom/libellé n'est autorisé.
+3. Une session d'édition possède une baseline unique, capturée avant le premier changement. Déverrouiller plusieurs blocs ne doit ni remplacer cette baseline ni créer plusieurs cycles concurrents.
+4. Le dirty tracking doit comparer les valeurs éditables courantes par FieldId, sans réinjecter une propriété historique potentiellement obsolète. Toute synchronisation vers les propriétés de compatibilité doit se faire dans un ordre explicite et testé.
+5. Pour Report, Comments et Url, documenter une source de vérité unique par champ et un adaptateur de compatibilité explicite si une propriété historique doit rester synchronisée. Les valeurs dynamiques persistées ne doivent pas être écrasées par une copie stale.
+6. La sauvegarde doit lire la même source de vérité que le dirty tracking ; après succès, synchroniser les projections historiques, rafraîchir la baseline et remettre dirty à false. En cas d'échec, conserver les modifications et l'état dirty.
+7. Annuler restaure la baseline de la session sans fermer l'écran. Naviguer, changer de page ou rouvrir le rendez-vous ne doit perdre aucune valeur ni déclencher une sauvegarde concurrente.
+8. Les champs système agenda (client, date, horaires, titre, statut, localisation, notes, commentaires, documents et URL) sont résolus par IDs persistés/rôles explicites. Le libellé ne sert jamais de clé ; tout fallback legacy doit être limité à une migration ou à une lecture de compatibilité identifiée.
+9. L'Agenda reste un type de Liste sélectionnable dans l'éditeur de structure. Il ne devient pas un champ spécial injecté dans les pages ni un bloc métier ordinaire. Sa clé ObjectKey reste son identité d'élément de liste.
+10. L'UX conserve des commandes compactes et contextuelles ; le menu d'ajout permet de choisir explicitement Bloc, Champ ou Liste, avec Agenda parmi les types de Liste.
+
+### Tests obligatoires avant de rouvrir les tests manuels
+
+- Modifier Comments dans la cellule dynamique et vérifier dirty immédiatement, avant toute sauvegarde.
+- Répéter pour Report et Url, y compris valeur vide, valeur modifiée puis restaurée à l'original.
+- Déverrouiller deux blocs, modifier des champs dans chacun, vérifier une baseline commune, une sauvegarde cohérente et une annulation complète.
+- Vérifier le verrouillage par BlockDefinitionId avec des blocs aux noms identiques, renommés ou sans libellé.
+- Vérifier les champs système avec libellés vides/dupliqués et IDs distincts.
+- Injecter une erreur de sauvegarde : dirty reste vrai, les valeurs restent visibles et une nouvelle tentative est possible.
+- Fermer/réouvrir le rendez-vous après sauvegarde et après annulation ; comparer les valeurs persistées, pas seulement les propriétés UI.
+- Ajouter les tests de régression au harness et conserver une revue des bindings XAML.
+
+### Décision de validation
+
+Aucun test tactile utilisateur ne doit être demandé tant que le harness du HEAD courant n'est pas vert. La validation Android Release doit également être verte sur le SHA exact du lot. Après ces deux validations, seulement, ouvrir une passe runtime ciblée sur les cadenas, dirty, sauvegarde, annulation et réouverture. Aucune validation runtime n'est revendiquée dans cet audit.
+
