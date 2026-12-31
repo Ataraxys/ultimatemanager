@@ -3380,6 +3380,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
         }
 
+        _viewModel.CancelValueEditing();
         _viewModel.CancelDraft();
         await Shell.Current.GoToAsync("..");
     }
