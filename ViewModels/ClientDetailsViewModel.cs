@@ -241,7 +241,14 @@ public partial class ClientDetailsViewModel(
         _editingSession.Begin(_dynamicRecordViewModel.CaptureFieldValues());
         _dynamicRecordViewModel.BeginEditing();
         foreach (var block in EditableDynamicBlocks)
-            block.IsUnlocked = true;
+        {
+            block.IsUnlocked = false;
+            foreach (var field in block.Fields)
+            {
+                field.IsEditing = false;
+                field.IsBlockEditing = false;
+            }
+        }
         IsEditing = true;
         HasPendingChanges = false;
         ObserveDynamicFields();
@@ -288,38 +295,16 @@ public partial class ClientDetailsViewModel(
         ArgumentNullException.ThrowIfNull(block);
 
         if (!IsEditing)
-        {
             await BeginEditingAsync();
-            foreach (var item in EditableDynamicBlocks)
-            {
-                item.IsUnlocked = false;
-                foreach (var field in item.Fields)
-                {
-                    field.IsEditing = false;
-                    field.IsBlockEditing = false;
-                }
-            }
-        }
 
-        if (block.IsUnlocked)
-        {
-            _editingSession.SetUnlocked(block.BlockDefinitionId, false);
-            foreach (var field in block.Fields)
-            {
-                field.IsEditing = false;
-                field.IsBlockEditing = false;
-            }
-            block.IsUnlocked = false;
-
-            return;
-        }
-
-        _editingSession.SetUnlocked(block.BlockDefinitionId, true);
-        block.IsUnlocked = true;
+        var unlocked = !block.IsUnlocked;
+        _editingSession.SetUnlocked(block.BlockDefinitionId, unlocked);
+        _editingSession.SetUnlocked(block.Fields.Select(field => field.Id), unlocked);
+        block.IsUnlocked = unlocked;
         foreach (var field in block.Fields)
         {
-            field.IsEditing = true;
-            field.IsBlockEditing = true;
+            field.IsEditing = unlocked;
+            field.IsBlockEditing = unlocked;
         }
         AutoSaveStatus = "Modifications en cours…";
         OnPropertyChanged(nameof(AutoSaveStatus));
@@ -364,9 +349,8 @@ public partial class ClientDetailsViewModel(
     private void MarkPendingChanges()
     {
         if (!IsEditing || CurrentClient is null || _isRestoringSession) return;
-        _editingSession.RefreshDirty(_dynamicRecordViewModel.CaptureFieldValues());
-        HasPendingChanges = true;
-        AutoSaveStatus = "Modifications non enregistrées";
+        HasPendingChanges = _editingSession.RefreshDirty(_dynamicRecordViewModel.CaptureFieldValues());
+        AutoSaveStatus = HasPendingChanges ? "Modifications non enregistrées" : string.Empty;
         OnPropertyChanged(nameof(AutoSaveStatus));
         OnPropertyChanged(nameof(HasAutoSaveError));
     }
