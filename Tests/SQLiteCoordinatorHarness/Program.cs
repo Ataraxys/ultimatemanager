@@ -264,8 +264,8 @@ static Task TestDragBlockTargetRules()
 {
     var source = Guid.NewGuid();
     var target = Guid.NewGuid();
-    var coordinator = new UltimateManager.Views.DragCoordinator();
-    coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.Block, source);
+    var coordinator = new UltimateManager.Views.StructureEditorEngine();
+    coordinator.Begin(UltimateManager.Views.StructureEditorEngine.DragKind.Block, source);
     Assert(!coordinator.CanTargetBlock(source, Guid.Empty, false), "Un bloc ne peut pas être sa propre cible.");
     Assert(coordinator.CanTargetBlock(target, Guid.Empty, false), "Un autre bloc doit être une cible valide.");
     Assert(coordinator.CanTargetBlock(Guid.Empty, Guid.NewGuid(), true), "Un champ autonome distinct doit être une cible de placement valide.");
@@ -283,8 +283,8 @@ static Task TestDragFieldSiblingRules()
     var sibling = Guid.NewGuid();
     var parent = Guid.NewGuid();
     var otherParent = Guid.NewGuid();
-    var coordinator = new UltimateManager.Views.DragCoordinator();
-    coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.Field, source, parent);
+    var coordinator = new UltimateManager.Views.StructureEditorEngine();
+    coordinator.Begin(UltimateManager.Views.StructureEditorEngine.DragKind.Field, source, parent);
     Assert(!coordinator.CanTargetField(source, parent), "Un champ ne peut pas se cibler lui-même.");
     Assert(coordinator.CanTargetField(sibling, parent), "Un champ frère doit être une cible valide.");
     Assert(!coordinator.CanTargetField(Guid.NewGuid(), otherParent), "Un champ d'un autre bloc doit être refusé.");
@@ -296,15 +296,15 @@ static Task TestDragFieldSiblingRules()
 static Task TestDragBlockEndRules()
 {
     var parent = Guid.NewGuid();
-    var coordinator = new UltimateManager.Views.DragCoordinator();
-    coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.Field, Guid.NewGuid(), parent);
+    var coordinator = new UltimateManager.Views.StructureEditorEngine();
+    coordinator.Begin(UltimateManager.Views.StructureEditorEngine.DragKind.Field, Guid.NewGuid(), parent);
     Assert(coordinator.CanTargetBlockEnd(parent), "La fin du bloc parent doit être valide.");
     Assert(!coordinator.CanTargetBlockEnd(Guid.NewGuid()), "La fin d'un autre bloc doit être refusée.");
     coordinator.End();
     var invalidParentRejected = false;
     try
     {
-        coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.Field, Guid.NewGuid(), Guid.Empty);
+        coordinator.Begin(UltimateManager.Views.StructureEditorEngine.DragKind.Field, Guid.NewGuid(), Guid.Empty);
     }
     catch (ArgumentException)
     {
@@ -320,10 +320,10 @@ static Task TestDragBlockEndRules()
 
 static Task TestDragEndResetsSession()
 {
-    var coordinator = new UltimateManager.Views.DragCoordinator();
-    coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.Block, Guid.NewGuid());
+    var coordinator = new UltimateManager.Views.StructureEditorEngine();
+    coordinator.Begin(UltimateManager.Views.StructureEditorEngine.DragKind.Block, Guid.NewGuid());
     coordinator.End();
-    Assert(!coordinator.IsActive && coordinator.Kind == UltimateManager.Views.DragCoordinator.DragKind.None,
+    Assert(!coordinator.IsActive && coordinator.Kind == UltimateManager.Views.StructureEditorEngine.DragKind.None,
         "La fin du drag doit réinitialiser complètement la session.");
     Assert(!coordinator.CanTargetBlock(Guid.NewGuid(), Guid.NewGuid(), true),
         "Aucune destination ne doit être acceptée après la fin du drag.");
@@ -334,8 +334,8 @@ static Task TestDragPageTargetRules()
 {
     var source = Guid.NewGuid();
     var target = Guid.NewGuid();
-    var coordinator = new UltimateManager.Views.DragCoordinator();
-    coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.Page, source);
+    var coordinator = new UltimateManager.Views.StructureEditorEngine();
+    coordinator.Begin(UltimateManager.Views.StructureEditorEngine.DragKind.Page, source);
     Assert(coordinator.IsPageDrag && coordinator.CanTargetPage(target),
         "Un autre onglet doit être une cible valide pour déplacer une page.");
     Assert(!coordinator.CanTargetPage(source),
@@ -349,12 +349,12 @@ static Task TestDragPageTargetRules()
 
 static Task TestDragConcurrentSessionRejected()
 {
-    var coordinator = new UltimateManager.Views.DragCoordinator();
-    coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.Block, Guid.NewGuid());
+    var coordinator = new UltimateManager.Views.StructureEditorEngine();
+    coordinator.Begin(UltimateManager.Views.StructureEditorEngine.DragKind.Block, Guid.NewGuid());
     var rejected = false;
     try
     {
-        coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.Field, Guid.NewGuid(), Guid.NewGuid());
+        coordinator.Begin(UltimateManager.Views.StructureEditorEngine.DragKind.Field, Guid.NewGuid(), Guid.NewGuid());
     }
     catch (InvalidOperationException)
     {
@@ -392,11 +392,11 @@ static Task TestDragPageLayoutMoveOrder()
 
 static Task TestDragEdgeAutoScroll()
 {
-    var top = UltimateManager.Views.DragCoordinator.GetEdgeScrollDelta(0, 400);
-    var nearTop = UltimateManager.Views.DragCoordinator.GetEdgeScrollDelta(18, 400);
-    var center = UltimateManager.Views.DragCoordinator.GetEdgeScrollDelta(200, 400);
-    var nearBottom = UltimateManager.Views.DragCoordinator.GetEdgeScrollDelta(382, 400);
-    var bottom = UltimateManager.Views.DragCoordinator.GetEdgeScrollDelta(400, 400);
+    var top = UltimateManager.Views.StructureEditorEngine.GetEdgeScrollDelta(0, 400);
+    var nearTop = UltimateManager.Views.StructureEditorEngine.GetEdgeScrollDelta(18, 400);
+    var center = UltimateManager.Views.StructureEditorEngine.GetEdgeScrollDelta(200, 400);
+    var nearBottom = UltimateManager.Views.StructureEditorEngine.GetEdgeScrollDelta(382, 400);
+    var bottom = UltimateManager.Views.StructureEditorEngine.GetEdgeScrollDelta(400, 400);
 
     Assert(top < 0 && nearTop < 0 && Math.Abs(nearTop) < Math.Abs(top),
         "Le défilement doit accélérer progressivement en approchant du bord supérieur.");
@@ -404,19 +404,19 @@ static Task TestDragEdgeAutoScroll()
         "Aucun défilement automatique ne doit se produire au centre de la zone.");
     Assert(nearBottom > 0 && bottom > 0 && nearBottom < bottom,
         "Le défilement doit accélérer progressivement en approchant du bord inférieur.");
-    Assert(UltimateManager.Views.DragCoordinator.GetEdgeScrollDelta(10, 0) == 0 &&
-           UltimateManager.Views.DragCoordinator.GetEdgeScrollDelta(double.NaN, 400) == 0,
+    Assert(UltimateManager.Views.StructureEditorEngine.GetEdgeScrollDelta(10, 0) == 0 &&
+           UltimateManager.Views.StructureEditorEngine.GetEdgeScrollDelta(double.NaN, 400) == 0,
         "Les dimensions ou positions invalides doivent désactiver le défilement automatique.");
     return Task.CompletedTask;
 }
 
 static Task TestDragListEmptyKeyRejected()
 {
-    var coordinator = new UltimateManager.Views.DragCoordinator();
+    var coordinator = new UltimateManager.Views.StructureEditorEngine();
     var rejected = false;
     try
     {
-        coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.List, Guid.Empty);
+        coordinator.Begin(UltimateManager.Views.StructureEditorEngine.DragKind.List, Guid.Empty);
     }
     catch (ArgumentException)
     {
@@ -425,7 +425,7 @@ static Task TestDragListEmptyKeyRejected()
 
     Assert(rejected && !coordinator.IsActive,
         "Une liste sans clé stable ne peut pas démarrer une session de déplacement.");
-    coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.List, Guid.Empty, sourceKey: "agenda");
+    coordinator.Begin(UltimateManager.Views.StructureEditorEngine.DragKind.List, Guid.Empty, sourceKey: "agenda");
     Assert(coordinator.IsListDrag && coordinator.SourceKey == "agenda",
         "Une liste doit pouvoir démarrer avec une clé stable et sans identifiant GUID artificiel.");
     coordinator.End();
@@ -434,10 +434,10 @@ static Task TestDragListEmptyKeyRejected()
 
 static Task TestDragListTargetRules()
 {
-    var coordinator = new UltimateManager.Views.DragCoordinator();
+    var coordinator = new UltimateManager.Views.StructureEditorEngine();
     var blockId = Guid.NewGuid();
     var standaloneFieldId = Guid.NewGuid();
-    coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.List, Guid.Empty, sourceKey: "agenda-widget");
+    coordinator.Begin(UltimateManager.Views.StructureEditorEngine.DragKind.List, Guid.Empty, sourceKey: "agenda-widget");
 
     Assert(coordinator.IsListDrag, "Une liste doit avoir son propre type de session.");
     Assert(coordinator.CanTargetBlock(blockId, Guid.Empty, false),
@@ -612,11 +612,11 @@ static Task TestDragMetadataConsistency()
 
 static Task TestDragEmptySourceRejected()
 {
-    var coordinator = new UltimateManager.Views.DragCoordinator();
+    var coordinator = new UltimateManager.Views.StructureEditorEngine();
     var rejected = false;
     try
     {
-        coordinator.Begin(UltimateManager.Views.DragCoordinator.DragKind.Block, Guid.Empty);
+        coordinator.Begin(UltimateManager.Views.StructureEditorEngine.DragKind.Block, Guid.Empty);
     }
     catch (ArgumentException)
     {
