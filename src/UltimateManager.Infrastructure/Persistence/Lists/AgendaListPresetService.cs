@@ -10,6 +10,7 @@ namespace UltimateManager.Infrastructure.Persistence.Lists;
 /// </summary>
 public sealed class AgendaListPresetService : IListPresetService
 {
+    private sealed record AgendaTemplateSetup(DynamicFormTemplate Template, Guid RequiredBlockId, IReadOnlyDictionary<string, Guid> FieldIds);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly IListRepository _listRepository;
     private readonly IDynamicFormTemplateRepository _templateRepository;
@@ -63,12 +64,10 @@ public sealed class AgendaListPresetService : IListPresetService
             var existingCriteria = JsonSerializer.Deserialize<AgendaListCriteria>(existing.CriteriaJson, JsonOptions)
                 ?? new AgendaListCriteria(ContactId: contactId);
             var existingMappings = DeserializeFieldMappings(existing.FieldMappingsJson);
-            var existingTemplateReady = await EnsureAgendaRecordTemplateStructureAsync(
+            var existingSetup = await EnsureAgendaRecordTemplateStructureAsync(
                 existing.RecordTemplateId, existingCriteria, existingMappings, cancellationToken);
-            var requiredBlockId = ResolveConfiguredBlockId(
-                existingCriteria.RequiredBlockId,
-                existingTemplateReady.Blocks,
-                "Informations obligatoires");
+            var existingTemplateReady = existingSetup.Template;
+            var requiredBlockId = existingSetup.RequiredBlockId;
             var existingFieldDefinitions = existingTemplateReady.Blocks.SelectMany(block => block.Fields)
                 .Concat(existingTemplateReady.StandaloneFields ?? [])
                 .ToDictionary(field => field.Id);
@@ -251,10 +250,11 @@ public sealed class AgendaListPresetService : IListPresetService
             }
             var summaryFieldId = mappedSummaryId is Guid mappedId && existingFieldDefinitions.ContainsKey(mappedId)
                 ? mappedId
-                : ResolveConfiguredFieldId(existingCriteria.SummaryFieldId, "Summary", "Summary", "Compte rendu");
-            var commentsFieldId = ResolveConfiguredFieldId(existingCriteria.CommentsFieldId, "Commentaires", "Commentaires", "Commentaire");
-            var documentsFieldId = ResolveConfiguredFieldId(existingCriteria.DocumentsFieldId, "Documents", "Documents", "Document", "Pièces jointes", "PJ");
-            var urlFieldId = ResolveConfiguredFieldId(existingCriteria.UrlFieldId, "URL", "URL");
+                : existingSetup.FieldIds.GetValueOrDefault("agenda.notes");
+            var commentsFieldId = existingSetup.FieldIds.GetValueOrDefault("system.comments");
+            var documentsFieldId = existingSetup.FieldIds.GetValueOrDefault("system.documents");
+            var urlFieldId = existingCriteria.UrlFieldId is Guid configuredUrlId && existingFieldDefinitions.ContainsKey(configuredUrlId)
+                ? configuredUrlId : null;
             var upgradedCriteria = existingCriteria with
             {
                 RequiredBlockId = requiredBlockId,
@@ -422,7 +422,7 @@ public sealed class AgendaListPresetService : IListPresetService
         catch (JsonException) { return []; }
     }
 
-    private async Task<DynamicFormTemplate> EnsureAgendaRecordTemplateStructureAsync(
+    private async Task<AgendaTemplateSetup> EnsureAgendaRecordTemplateStructureAsync(
         Guid templateId,
         AgendaListCriteria? configuredCriteria,
         IReadOnlyList<ListFieldSourceMapping> configuredMappings,
@@ -649,8 +649,15 @@ public sealed class AgendaListPresetService : IListPresetService
 
         await _structureRepository.ReplaceStructureAsync(
             template.Id, blocks, retainedStandaloneFields, normalizedPages, cancellationToken);
-        return await _templateCatalog.GetByIdAsync(template.Id, cancellationToken)
+        var reloaded = await _templateCatalog.GetByIdAsync(template.Id, cancellationToken)
             ?? throw new InvalidOperationException("Le modèle de fiche rendez-vous n’a pas pu être relu après sa structuration.");
+        var fieldIds = roleByFieldId
+            .Where(pair => pair.Value is "agenda.client" or "agenda.date" or "agenda.startTime" or
+                "agenda.endTime" or "agenda.title" or "agenda.status" or "agenda.location" or
+                "agenda.notes" or "system.comments" or "system.documents" or "system.url")
+            .GroupBy(pair => pair.Value)
+            .ToDictionary(group => group.Key, group => group.Single().Key);
+        return new AgendaTemplateSetup(reloaded, detailBlockId, fieldIds);
     }
 
     private Task<DynamicFormStructureField> AddFieldAsync(
