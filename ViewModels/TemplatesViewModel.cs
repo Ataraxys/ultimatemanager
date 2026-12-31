@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using UltimateManager.Models.DynamicForms;
+using UltimateManager.Application.Abstractions;
 using UltimateManager.Services;
 
 namespace UltimateManager.ViewModels;
@@ -64,6 +65,10 @@ public partial class TemplatesViewModel(IClientTemplateCatalogManagementService 
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
         return template.Template;
     }
+
+    public Task<ContactTemplatePropagationPreview> PreviewTemplateToAllClientsAsync(
+        EntityTemplate template, CancellationToken cancellationToken = default) =>
+        _formService.PreviewTemplateToAllClientsAsync(template.Id, cancellationToken);
 
     public async Task<int> ApplyTemplateToAllClientsAsync(EntityTemplate template, CancellationToken cancellationToken = default)
     {

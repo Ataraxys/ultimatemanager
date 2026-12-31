@@ -63,15 +63,41 @@ public partial class TemplatesPage : ContentPage
     {
         if (_viewModel.IsBusy || sender is not Button { BindingContext: EntityTemplate template } ||
             string.Equals(template.EntityType, "ClientPage", StringComparison.OrdinalIgnoreCase)) return;
-        var confirmed = await DisplayAlertAsync(
-            "Propager ce modèle",
-            $"Remplacer la structure des fiches de tous les clients par « {template.Name} » ? Les valeurs ne seront conservées que si leur identité source stable correspond et si leur type est compatible. Si une valeur ne peut pas être transférée sans risque, la propagation sera refusée et les fiches resteront inchangées.",
-            "Propager à tous", "Annuler");
-        if (!confirmed) return;
+
         try
         {
+            var preview = await _viewModel.PreviewTemplateToAllClientsAsync(template);
+            if (preview.TargetContactCount == 0)
+            {
+                await DisplayAlertAsync("Aucun contact", "Aucun contact de cet espace de travail ne peut recevoir ce modèle.", "OK");
+                return;
+            }
+
+            var summary =
+                $"Contacts concernés : {preview.TargetContactCount}\n" +
+                $"Contacts avec des valeurs dynamiques : {preview.ContactsWithExistingValues}\n" +
+                $"Valeurs pouvant être conservées : {preview.ValuesToPreserve}\n\n" +
+                "Les valeurs ne sont transférées que par identité source stable et type compatible.";
+
+            if (!preview.CanApply)
+            {
+                var reasons = string.Join("\n• ", preview.BlockingReasons);
+                await DisplayAlertAsync(
+                    "Propagation bloquée",
+                    $"{summary}\n\n{preview.ContactsBlocked} contact(s) nécessitent une résolution avant propagation :\n• {reasons}\n\nAucune fiche n’a été modifiée.",
+                    "OK");
+                return;
+            }
+
+            if (!await DisplayAlertAsync(
+                    "Aperçu de la propagation",
+                    $"{summary}\n\nAucune valeur ne sera supprimée silencieusement. Confirmer l’application du modèle « {template.Name} » à tous les contacts ?",
+                    "Propager à tous",
+                    "Annuler"))
+                return;
+
             var count = await _viewModel.ApplyTemplateToAllClientsAsync(template);
-            await DisplayAlertAsync("Propagation terminée", $"Le modèle a été appliqué à {count} client(s).", "OK");
+            await DisplayAlertAsync("Propagation terminée", $"Le modèle a été appliqué à {count} contact(s).", "OK");
         }
         catch (Exception exception)
         {

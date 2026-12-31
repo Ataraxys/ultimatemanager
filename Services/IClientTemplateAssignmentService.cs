@@ -1,3 +1,5 @@
+using UltimateManager.Application.Abstractions;
+
 namespace UltimateManager.Services;
 
 /// <summary>
@@ -7,6 +9,11 @@ namespace UltimateManager.Services;
 /// </summary>
 public interface IClientTemplateAssignmentService
 {
+    Task<ContactTemplatePropagationPreview> PreviewTemplateToClientsAsync(
+        Guid templateId,
+        IReadOnlyCollection<Guid> clientIds,
+        CancellationToken cancellationToken = default);
+
     Task<int> ApplyTemplateToClientsAsync(
         Guid templateId,
         IReadOnlyCollection<Guid> clientIds,

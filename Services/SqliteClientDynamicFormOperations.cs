@@ -164,6 +164,25 @@ public sealed class SqliteClientDynamicFormOperations
             ?? throw new InvalidOperationException("Le modèle sauvegardé est introuvable.");
     }
 
+    internal async Task<UltimateManager.Application.Abstractions.ContactTemplatePropagationPreview> PreviewTemplateToAllClientsAsync(
+        Guid templateId, CancellationToken cancellationToken = default)
+    {
+        await _ensureInitialized(cancellationToken);
+        await _ensureClientTable(cancellationToken);
+        return await _applyReusableTemplate.PreviewAsync(
+            _workspaceContext.WorkspaceId, templateId, null, cancellationToken);
+    }
+
+    internal async Task<UltimateManager.Application.Abstractions.ContactTemplatePropagationPreview> PreviewTemplateToClientsAsync(
+        Guid templateId, IReadOnlyCollection<Guid> clientIds, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(clientIds);
+        await _ensureInitialized(cancellationToken);
+        await _ensureClientTable(cancellationToken);
+        return await _applyReusableTemplate.PreviewAsync(
+            _workspaceContext.WorkspaceId, templateId, clientIds, cancellationToken);
+    }
+
     internal async Task<int> ApplyTemplateToAllClientsAsync(
         Guid templateId, CancellationToken cancellationToken = default)
     {

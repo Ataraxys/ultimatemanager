@@ -181,6 +181,14 @@ public sealed class SqliteClientDynamicFormService :
     public Task<TemplateDefinition> SaveClientTemplateAsync(Guid clientTemplateId, string name, CancellationToken cancellationToken = default) =>
         _operations.SaveClientTemplateAsync(clientTemplateId, name, cancellationToken);
 
+    public Task<UltimateManager.Application.Abstractions.ContactTemplatePropagationPreview> PreviewTemplateToAllClientsAsync(
+        Guid templateId, CancellationToken cancellationToken = default) =>
+        _operations.PreviewTemplateToAllClientsAsync(templateId, cancellationToken);
+
+    public Task<UltimateManager.Application.Abstractions.ContactTemplatePropagationPreview> PreviewTemplateToClientsAsync(
+        Guid templateId, IReadOnlyCollection<Guid> clientIds, CancellationToken cancellationToken = default) =>
+        _operations.PreviewTemplateToClientsAsync(templateId, clientIds, cancellationToken);
+
     public Task<int> ApplyTemplateToAllClientsAsync(Guid templateId, CancellationToken cancellationToken = default) =>
         _operations.ApplyTemplateToAllClientsAsync(templateId, cancellationToken);
 

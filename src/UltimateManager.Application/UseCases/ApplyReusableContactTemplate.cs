@@ -3,7 +3,7 @@ using UltimateManager.Application.Abstractions;
 namespace UltimateManager.Application.UseCases;
 
 /// <summary>
-/// Validates and applies a reusable Contact template to all or selected Contacts.
+/// Validates, previews and applies reusable Contact templates to all or selected Contacts.
 /// </summary>
 public sealed class ApplyReusableContactTemplate
 {
@@ -18,26 +18,50 @@ public sealed class ApplyReusableContactTemplate
         _repository = repository ?? throw new ArgumentNullException(nameof(repository));
     }
 
+    public async Task<ContactTemplatePropagationPreview> PreviewAsync(
+        Guid workspaceId,
+        Guid reusableTemplateId,
+        IReadOnlyCollection<Guid>? contactIds,
+        CancellationToken cancellationToken = default)
+    {
+        var (source, definition) = await LoadDefinitionAsync(
+            workspaceId, reusableTemplateId, contactIds, cancellationToken);
+        return await _repository.PreviewReusableAsync(
+            workspaceId, source.Id, definition, contactIds, cancellationToken);
+    }
+
     public async Task<int> ExecuteAsync(
         Guid workspaceId,
         Guid reusableTemplateId,
         IReadOnlyCollection<Guid>? contactIds,
         CancellationToken cancellationToken = default)
     {
+        var (source, definition) = await LoadDefinitionAsync(
+            workspaceId, reusableTemplateId, contactIds, cancellationToken);
+        return await _repository.ApplyReusableAsync(
+            workspaceId, source.Id, definition, contactIds, cancellationToken);
+    }
+
+    private async Task<(DynamicFormTemplate Source, ReusableContactTemplateDefinition Definition)> LoadDefinitionAsync(
+        Guid workspaceId,
+        Guid reusableTemplateId,
+        IReadOnlyCollection<Guid>? contactIds,
+        CancellationToken cancellationToken)
+    {
         if (workspaceId == Guid.Empty)
             throw new ArgumentException("Un espace de travail actif est requis.", nameof(workspaceId));
         if (reusableTemplateId == Guid.Empty)
             throw new ArgumentException("Un modèle réutilisable est requis.", nameof(reusableTemplateId));
+        if (contactIds is not null && contactIds.Any(id => id == Guid.Empty))
+            throw new ArgumentException("La sélection contient un identifiant de contact invalide.", nameof(contactIds));
 
         var source = await _catalog.GetByIdAsync(reusableTemplateId, cancellationToken)
             ?? throw new InvalidOperationException("Le modèle sélectionné est introuvable dans cet espace de travail.");
         if (source.WorkspaceId != workspaceId ||
             source.OwnerEntityId is not null ||
+            !source.IsReusable && !source.IsSystem ||
             !string.Equals(source.EntityType, "Client", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Seuls les modèles réutilisables de type Client de cet espace de travail peuvent être propagés.");
-
-        if (contactIds is not null && contactIds.Any(id => id == Guid.Empty))
-            throw new ArgumentException("La sélection contient un identifiant de contact invalide.", nameof(contactIds));
 
         var definition = new ReusableContactTemplateDefinition(
             source.EntityType,
@@ -54,7 +78,6 @@ public sealed class ApplyReusableContactTemplate
             source.Pages,
             source.Id);
 
-        return await _repository.ApplyReusableAsync(
-            workspaceId, source.Id, definition, contactIds, cancellationToken);
+        return (source, definition);
     }
 }

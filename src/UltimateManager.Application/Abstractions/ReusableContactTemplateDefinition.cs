@@ -33,9 +33,29 @@ public interface IContactTemplateRepository
         CancellationToken cancellationToken = default);
 }
 
-/// <summary>Applies a reusable Contact template to existing Contact records.</summary>
+/// <summary>Read-only summary of a reusable-template propagation before any mutation.</summary>
+public sealed record ContactTemplatePropagationPreview(
+    int RequestedContactCount,
+    int TargetContactCount,
+    int MissingContactCount,
+    int ContactsWithExistingValues,
+    int ValuesToPreserve,
+    int ContactsBlocked,
+    IReadOnlyList<string> BlockingReasons)
+{
+    public bool CanApply => MissingContactCount == 0 && ContactsBlocked == 0;
+}
+
+/// <summary>Previews and applies a reusable Contact template to existing Contact records.</summary>
 public interface IContactTemplateDistributionRepository
 {
+    Task<ContactTemplatePropagationPreview> PreviewReusableAsync(
+        Guid workspaceId,
+        Guid templateId,
+        ReusableContactTemplateDefinition definition,
+        IReadOnlyCollection<Guid>? contactIds,
+        CancellationToken cancellationToken = default);
+
     Task<int> ApplyReusableAsync(
         Guid workspaceId,
         Guid templateId,

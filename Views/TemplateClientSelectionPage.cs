@@ -267,15 +267,38 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
             return;
         }
 
-        if (!await DisplayAlertAsync(
-                "Appliquer le modèle",
-                $"Appliquer « {_template.Name} » à {selectedIds.Length} contact(s) ? Les valeurs ne seront conservées que si leur identité source stable correspond et si leur type est compatible. Si une valeur ne peut pas être transférée sans risque, l’application du modèle sera refusée et les fiches resteront inchangées.",
-                "Appliquer",
-                "Annuler"))
-            return;
-
         try
         {
+            var preview = await _formService.PreviewTemplateToClientsAsync(_template.Id, selectedIds);
+            if (preview.TargetContactCount == 0)
+            {
+                await DisplayAlertAsync("Aucun contact disponible", "Aucun des contacts sélectionnés n’est disponible dans cet espace de travail.", "OK");
+                return;
+            }
+
+            var summary =
+                $"Contacts sélectionnés : {preview.RequestedContactCount}\n" +
+                $"Contacts concernés : {preview.TargetContactCount}\n" +
+                $"Contacts avec des valeurs dynamiques : {preview.ContactsWithExistingValues}\n" +
+                $"Valeurs pouvant être conservées : {preview.ValuesToPreserve}";
+
+            if (!preview.CanApply)
+            {
+                var reasons = string.Join("\n• ", preview.BlockingReasons);
+                await DisplayAlertAsync(
+                    "Application bloquée",
+                    $"{summary}\n\n{preview.ContactsBlocked} contact(s) nécessitent une résolution :\n• {reasons}\n\nAucune fiche n’a été modifiée.",
+                    "OK");
+                return;
+            }
+
+            if (!await DisplayAlertAsync(
+                    "Aperçu de l’application",
+                    $"Appliquer « {_template.Name} » ?\n\n{summary}\n\nLes valeurs ne sont conservées que par identité source stable et type compatible. Aucune valeur ne sera supprimée silencieusement.",
+                    "Appliquer",
+                    "Annuler"))
+                return;
+
             var count = await _formService.ApplyTemplateToClientsAsync(_template.Id, selectedIds);
             if (count > 0) await _backupService.SaveAfterChangeAsync();
             await DisplayAlertAsync("Application terminée", $"Le modèle a été appliqué à {count} contact(s).", "OK");

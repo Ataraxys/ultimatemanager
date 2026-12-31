@@ -6029,6 +6029,10 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAnd
         });
     }
 
+    var preview = await service.PreviewTemplateToAllClientsAsync(reusable.Template.Id);
+    Assert(preview.CanApply && preview.TargetContactCount == 4 &&
+           preview.ContactsWithExistingValues == 3 && preview.ValuesToPreserve == 3,
+        "L’aperçu doit identifier les quatre contacts et les trois valeurs dynamiques transférables sans mutation.");
     var updated = await service.ApplyTemplateToAllClientsAsync(reusable.Template.Id);
     Assert(updated == 4, $"Quatre fiches devaient être propagées, obtenu {updated}.");
     using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
@@ -6071,6 +6075,10 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAnd
             "La publication d'un template privé doit conserver l'identité source canonique du champ.");
     }
 
+    var lineagePreview = await service.PreviewTemplateToAllClientsAsync(lineageTemplate.Template.Id);
+    Assert(lineagePreview.CanApply && lineagePreview.TargetContactCount == 4 &&
+           lineagePreview.ValuesToPreserve == 4,
+        "L’aperçu doit préserver la provenance canonique lors d’une seconde génération de template.");
     var lineageUpdated = await service.ApplyTemplateToAllClientsAsync(lineageTemplate.Template.Id);
     Assert(lineageUpdated == 4,
         $"La seconde propagation depuis un template dérivé devait mettre à jour quatre contacts, obtenu {lineageUpdated}.");

@@ -18,6 +18,155 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
     public SqliteContactTemplateDistributionRepository(ISqliteDatabase database) =>
         _database = database ?? throw new ArgumentNullException(nameof(database));
 
+    public async Task<ContactTemplatePropagationPreview> PreviewReusableAsync(
+        Guid workspaceId,
+        Guid templateId,
+        ReusableContactTemplateDefinition definition,
+        IReadOnlyCollection<Guid>? contactIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (workspaceId == Guid.Empty)
+            throw new ArgumentException("L’espace de travail est requis.", nameof(workspaceId));
+        if (templateId == Guid.Empty)
+            throw new ArgumentException("Le modèle source est requis.", nameof(templateId));
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(definition.Blocks);
+        if (!string.Equals(definition.EntityType, "Client", StringComparison.Ordinal))
+            throw new InvalidOperationException("Un modèle de contact doit rester de type Client.");
+
+        var targets = contactIds?.Where(id => id != Guid.Empty).ToHashSet();
+        if (targets is { Count: 0 })
+            return new ContactTemplatePropagationPreview(0, 0, 0, 0, 0, 0, []);
+
+        var requestedCount = targets?.Count ?? 0;
+        var targetCount = 0;
+        var missingCount = 0;
+        var contactsWithValues = 0;
+        var valuesToPreserve = 0;
+        var blockedContacts = 0;
+        var blockingReasons = new HashSet<string>(StringComparer.Ordinal);
+
+        await _database.ExecuteTransactionAsync(connection =>
+        {
+            var sourceTemplate = connection.Find<EntityTemplateRow>(templateId);
+            if (sourceTemplate is null || sourceTemplate.WorkspaceId != workspaceId ||
+                !sourceTemplate.IsReusable || sourceTemplate.OwnerEntityId is not null ||
+                !string.Equals(sourceTemplate.EntityType, "Client", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Le modèle réutilisable est introuvable dans cet espace de travail.");
+
+            ValidateDefinition(connection, templateId, definition);
+            var contacts = connection.Table<ContactRow>()
+                .Where(contact => contact.WorkspaceId == workspaceId)
+                .ToList()
+                .Where(contact => targets is null || targets.Contains(contact.Id))
+                .ToList();
+
+            targetCount = contacts.Count;
+            requestedCount = targets?.Count ?? targetCount;
+            missingCount = Math.Max(0, requestedCount - targetCount);
+
+            var targetFieldTypes = definition.Blocks.SelectMany(block => block.Fields)
+                .Concat(definition.StandaloneFields ?? [])
+                .ToDictionary(field => field.SourceIdentityId ?? field.SourceId, field => field.FieldType);
+
+            foreach (var contact in contacts)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var record = connection.Table<EntityRecordRow>()
+                    .FirstOrDefault(item => item.WorkspaceId == workspaceId &&
+                                            item.EntityType == "Client" &&
+                                            item.ExternalEntityId == contact.Id);
+                if (record is null)
+                    continue;
+
+                var oldTemplate = connection.Find<EntityTemplateRow>(record.TemplateId);
+                if (oldTemplate is null || oldTemplate.WorkspaceId != workspaceId)
+                {
+                    blockedContacts++;
+                    blockingReasons.Add("Une fiche référence un modèle source absent ou appartenant à un autre espace de travail.");
+                    continue;
+                }
+
+                var oldFields = connection.Table<FieldDefinitionRow>()
+                    .Where(field => field.TemplateId == oldTemplate.Id)
+                    .ToList()
+                    .ToDictionary(field => field.Id);
+                var oldValues = connection.Table<FieldValueRow>()
+                    .Where(value => value.EntityRecordId == record.Id)
+                    .ToList();
+                if (oldValues.Count > 0)
+                    contactsWithValues++;
+
+                var contactBlocked = false;
+                if (oldValues.Any(value => !oldFields.ContainsKey(value.FieldDefinitionId)))
+                {
+                    contactBlocked = true;
+                    blockingReasons.Add("Une valeur historique référence un champ absent de son modèle source.");
+                }
+                if (oldValues.GroupBy(value => value.FieldDefinitionId).Any(group => group.Count() != 1))
+                {
+                    contactBlocked = true;
+                    blockingReasons.Add("Plusieurs valeurs historiques sont associées au même champ.");
+                }
+                if (contactBlocked)
+                {
+                    blockedContacts++;
+                    continue;
+                }
+
+                var seenSourceIds = new HashSet<Guid>();
+                foreach (var value in oldValues)
+                {
+                    var oldField = oldFields[value.FieldDefinitionId];
+                    if (oldTemplate.Id != templateId && oldField.SourceFieldDefinitionId is null)
+                    {
+                        contactBlocked = true;
+                        blockingReasons.Add("Une valeur existante n’a pas de provenance source stable (fiche historique).");
+                        continue;
+                    }
+
+                    var sourceFieldId = oldTemplate.Id == templateId
+                        ? oldField.SourceFieldDefinitionId ?? oldField.Id
+                        : oldField.SourceFieldDefinitionId!.Value;
+                    if (!seenSourceIds.Add(sourceFieldId))
+                    {
+                        contactBlocked = true;
+                        blockingReasons.Add("Plusieurs valeurs revendiquent la même identité de champ source.");
+                        continue;
+                    }
+
+                    if (!targetFieldTypes.TryGetValue(sourceFieldId, out var targetType))
+                    {
+                        contactBlocked = true;
+                        blockingReasons.Add("Un champ contenant une valeur est absent du nouveau modèle.");
+                        continue;
+                    }
+
+                    if (oldField.FieldType != (int)targetType)
+                    {
+                        contactBlocked = true;
+                        blockingReasons.Add("Le type d’un champ contenant une valeur a changé sans conversion explicite.");
+                        continue;
+                    }
+
+                    valuesToPreserve++;
+                }
+
+                if (contactBlocked)
+                    blockedContacts++;
+            }
+        }, cancellationToken);
+
+        return new ContactTemplatePropagationPreview(
+            requestedCount,
+            targetCount,
+            missingCount,
+            contactsWithValues,
+            valuesToPreserve,
+            blockedContacts,
+            blockingReasons.OrderBy(reason => reason, StringComparer.Ordinal).ToArray());
+    }
+
     public async Task<int> ApplyReusableAsync(
         Guid workspaceId,
         Guid templateId,
@@ -57,6 +206,9 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                 .Where(contact => targets is null || targets.Contains(contact.Id))
                 .ToList();
             var workspaceContactIds = contacts.Select(contact => contact.Id).ToHashSet();
+            if (targets is not null && workspaceContactIds.Count != targets.Count)
+                throw new InvalidOperationException(
+                    "La sélection contient des contacts introuvables dans cet espace de travail. Aucune fiche n’a été modifiée.");
 
             foreach (var contact in contacts)
             {
@@ -107,7 +259,8 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                 cancellationToken.ThrowIfCancellationRequested();
                 var oldTemplate = connection.Find<EntityTemplateRow>(record.TemplateId);
                 if (oldTemplate is null || oldTemplate.WorkspaceId != workspaceId)
-                    continue;
+                    throw new InvalidOperationException(
+                        "La propagation est refusée : une fiche référence un modèle source absent ou hors Workspace. Aucune donnée n’a été modifiée.");
 
                 var oldFields = connection.Table<FieldDefinitionRow>()
                     .Where(field => field.TemplateId == oldTemplate.Id)
