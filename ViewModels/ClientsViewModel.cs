@@ -390,7 +390,7 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
     private IReadOnlyList<string> GetTags(Client client) =>
         _tagsByClientId.TryGetValue(client.Id, out var tags)
             ? tags
-            : ParseTags(client.TagsJson);
+            : client.Tags;
 
 }
 
