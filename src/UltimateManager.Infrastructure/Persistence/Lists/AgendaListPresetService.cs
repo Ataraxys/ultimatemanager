@@ -248,6 +248,9 @@ public sealed class AgendaListPresetService : IListPresetService
                     : null;
             var upgradedCriteria = existingCriteria with
             {
+                // Appointment history must retain cancelled appointments too;
+                // their status is part of the history rather than an exclusion rule.
+                IncludeCancelled = true,
                 RequiredBlockId = requiredBlockId,
                 SummaryFieldId = summaryFieldId,
                 CommentsFieldId = commentsFieldId,
@@ -350,6 +353,7 @@ public sealed class AgendaListPresetService : IListPresetService
             "agenda",
             JsonSerializer.Serialize(new AgendaListCriteria(
                 ContactId: contactId,
+                IncludeCancelled: true,
                 RequiredBlockId: setup.RequiredBlockId,
                 SummaryFieldId: summaryField.Id,
                 CommentsFieldId: setup.FieldIds.GetValueOrDefault("system.comments"),
