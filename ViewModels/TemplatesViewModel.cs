@@ -66,9 +66,21 @@ public partial class TemplatesViewModel(IClientTemplateCatalogManagementService 
         return template.Template;
     }
 
-    public Task<ContactTemplatePropagationPreview> PreviewTemplateToAllClientsAsync(
-        EntityTemplate template, CancellationToken cancellationToken = default) =>
-        _formService.PreviewTemplateToAllClientsAsync(template.Id, cancellationToken);
+    public async Task<ContactTemplatePropagationPreview> PreviewTemplateToAllClientsAsync(
+        EntityTemplate template, CancellationToken cancellationToken = default)
+    {
+        if (IsBusy)
+            throw new InvalidOperationException("Une opération sur les modèles est déjà en cours.");
+        try
+        {
+            IsBusy = true;
+            return await _formService.PreviewTemplateToAllClientsAsync(template.Id, cancellationToken);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
 
     public async Task<int> ApplyTemplateToAllClientsAsync(EntityTemplate template, CancellationToken cancellationToken = default)
     {

@@ -74,6 +74,7 @@ public partial class TemplatesPage : ContentPage
             }
 
             var summary =
+                $"Structure cible : {preview.TargetPageCount} page(s), {preview.TargetBlockCount} bloc(s), {preview.TargetFieldCount} champ(s), {preview.TargetListCount} liste(s)\n" +
                 $"Contacts concernés : {preview.TargetContactCount}\n" +
                 $"Contacts avec des valeurs dynamiques : {preview.ContactsWithExistingValues}\n" +
                 $"Valeurs pouvant être conservées : {preview.ValuesToPreserve}\n\n" +

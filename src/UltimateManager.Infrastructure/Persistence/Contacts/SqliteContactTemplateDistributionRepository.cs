@@ -35,8 +35,16 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
             throw new InvalidOperationException("Un modèle de contact doit rester de type Client.");
 
         var targets = contactIds?.Where(id => id != Guid.Empty).ToHashSet();
+        var targetPageCount = definition.Pages?.Count ?? 0;
+        var targetBlockCount = definition.Blocks.Count;
+        var targetFieldCount = definition.Blocks.Sum(block => block.Fields.Count) +
+                               (definition.StandaloneFields?.Count ?? 0);
+        var targetListCount = definition.Pages?.Sum(page => page.Items.Count(item =>
+            string.Equals(item.Type, "List", StringComparison.OrdinalIgnoreCase))) ?? 0;
         if (targets is { Count: 0 })
-            return new ContactTemplatePropagationPreview(0, 0, 0, 0, 0, 0, []);
+            return new ContactTemplatePropagationPreview(0, 0, 0,
+                targetPageCount, targetBlockCount, targetFieldCount, targetListCount,
+                0, 0, 0, []);
 
         var requestedCount = targets?.Count ?? 0;
         var targetCount = 0;
@@ -64,6 +72,8 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
             targetCount = contacts.Count;
             requestedCount = targets?.Count ?? targetCount;
             missingCount = Math.Max(0, requestedCount - targetCount);
+            if (missingCount > 0)
+                blockingReasons.Add("Un ou plusieurs contacts sélectionnés sont introuvables dans cet espace de travail.");
 
             var targetFieldTypes = definition.Blocks.SelectMany(block => block.Fields)
                 .Concat(definition.StandaloneFields ?? [])
@@ -161,6 +171,10 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
             requestedCount,
             targetCount,
             missingCount,
+            targetPageCount,
+            targetBlockCount,
+            targetFieldCount,
+            targetListCount,
             contactsWithValues,
             valuesToPreserve,
             blockedContacts,
@@ -463,8 +477,8 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                     });
                 }
 
-                // Every previous value was either migrated or intentionally discarded as ambiguous/obsolete.
-                // The old rows were removed before inserting the replacement values above.
+                // Every populated source value was validated and migrated by stable identity before this point.
+                // Any missing, ambiguous, removed or incompatible value aborts the transaction before replacement.
 
                 record.TemplateId = replacementId;
                 record.EntityType = definition.EntityType;
@@ -591,8 +605,6 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
             }
         }
     }
-
-    private static string Normalize(string? label) => (label ?? string.Empty).Trim().ToUpperInvariant();
 
     private static string? LegacyValue(ContactRow? contact, FieldType type, JsonSerializerOptions options)
     {

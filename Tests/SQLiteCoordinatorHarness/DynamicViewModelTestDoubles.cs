@@ -70,9 +70,9 @@ internal sealed class DynamicFormServiceStub : IClientTemplateCatalogManagementS
     public Task SetDefaultTemplateAsync(Guid templateId, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task DeleteTemplateAsync(Guid templateId, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task<UltimateManager.Application.Abstractions.ContactTemplatePropagationPreview> PreviewTemplateToAllClientsAsync(Guid templateId, CancellationToken cancellationToken = default) =>
-        Task.FromResult(new UltimateManager.Application.Abstractions.ContactTemplatePropagationPreview(0, 0, 0, 0, 0, 0, []));
+        Task.FromResult(new UltimateManager.Application.Abstractions.ContactTemplatePropagationPreview(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, []));
     public Task<UltimateManager.Application.Abstractions.ContactTemplatePropagationPreview> PreviewTemplateToClientsAsync(Guid templateId, IReadOnlyCollection<Guid> clientIds, CancellationToken cancellationToken = default) =>
-        Task.FromResult(new UltimateManager.Application.Abstractions.ContactTemplatePropagationPreview(clientIds.Count, clientIds.Count, 0, 0, 0, 0, []));
+        Task.FromResult(new UltimateManager.Application.Abstractions.ContactTemplatePropagationPreview(clientIds.Count, clientIds.Count, 0, 0, 0, 0, 0, 0, 0, 0, []));
     public Task<int> ApplyTemplateToAllClientsAsync(Guid templateId, CancellationToken cancellationToken = default) => Task.FromResult(0);
     public Task<int> ApplyTemplateToClientsAsync(Guid templateId, IReadOnlyCollection<Guid> clientIds, CancellationToken cancellationToken = default) => Task.FromResult(clientIds.Count);
 

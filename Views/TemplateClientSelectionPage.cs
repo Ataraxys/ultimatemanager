@@ -277,7 +277,10 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
             }
 
             var summary =
+                $"Structure cible : {preview.TargetPageCount} page(s), {preview.TargetBlockCount} bloc(s), {preview.TargetFieldCount} champ(s), {preview.TargetListCount} liste(s)\n" +
                 $"Contacts sélectionnés : {preview.RequestedContactCount}\n" +
+                $"Contacts concernés : {preview.TargetContactCount}\n" +
+                $"Contacts introuvables dans cet espace : {preview.MissingContactCount}\n" +
                 $"Contacts concernés : {preview.TargetContactCount}\n" +
                 $"Contacts avec des valeurs dynamiques : {preview.ContactsWithExistingValues}\n" +
                 $"Valeurs pouvant être conservées : {preview.ValuesToPreserve}";
@@ -287,7 +290,7 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
                 var reasons = string.Join("\n• ", preview.BlockingReasons);
                 await DisplayAlertAsync(
                     "Application bloquée",
-                    $"{summary}\n\n{preview.ContactsBlocked} contact(s) nécessitent une résolution :\n• {reasons}\n\nAucune fiche n’a été modifiée.",
+                    $"{summary}\n\n{preview.ContactsBlocked} fiche(s) bloquée(s), {preview.MissingContactCount} contact(s) introuvable(s) :\n• {reasons}\n\nAucune fiche n’a été modifiée.",
                     "OK");
                 return;
             }

@@ -6423,6 +6423,17 @@ static Task TestTemplatePropagationRefusesRemovingPopulatedFieldsAsync() =>
         ?? throw new InvalidOperationException("La fiche source est introuvable.");
     var previousPrivateTemplateId = before.Record.TemplateId;
 
+    var preview = await service.PreviewTemplateToAllClientsAsync(target.Template.Id);
+    Assert(!preview.CanApply && preview.TargetContactCount == 1 &&
+           preview.ContactsWithExistingValues == 1 && preview.ContactsBlocked == 1 &&
+           preview.ValuesToPreserve == 0,
+        "L’aperçu doit bloquer avant mutation un champ renseigné absent du modèle cible.");
+    var afterPreview = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche source a disparu après l’aperçu.");
+    Assert(afterPreview.Record.TemplateId == before.Record.TemplateId &&
+           afterPreview.Blocks.SelectMany(item => item.Values).Single().ValueJson == "\"valeur à préserver\"",
+        "L’aperçu doit être strictement en lecture seule et préserver le record et ses valeurs.");
+
     var failure = await CaptureExceptionAsync(() =>
         service.ApplyTemplateToAllClientsAsync(target.Template.Id));
     Assert(failure is InvalidOperationException,
@@ -6459,6 +6470,11 @@ static Task TestTemplatePropagationRefusesUnsafeFieldTypeChangeAsync() =>
         sourceField.FieldType = FieldType.Email;
         raw.Update(sourceField);
     }
+
+    var preview = await service.PreviewTemplateToAllClientsAsync(source.Template.Id);
+    Assert(!preview.CanApply && preview.ContactsBlocked == 1 &&
+           preview.ContactsWithExistingValues == 1,
+        "L’aperçu doit détecter un changement de type non converti avant toute mutation.");
 
     var failure = await CaptureExceptionAsync(() =>
         service.ApplyTemplateToAllClientsAsync(source.Template.Id));
