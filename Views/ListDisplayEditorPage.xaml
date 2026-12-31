@@ -68,9 +68,9 @@
                                        TextColor="{DynamicResource TextSecondary}" />
                             </VerticalStackLayout>
                             <VerticalStackLayout Grid.Column="2" Spacing="2" VerticalOptions="Center">
-                                <Button Text="↑" Clicked="OnMoveColumnUpClicked" Padding="4,0"
+                                <Button Text="↑" Clicked="OnMoveColumnUpClicked" Padding="4,0" SemanticProperties.Description="Monter la colonne"
                                         WidthRequest="30" HeightRequest="28" Style="{StaticResource QuietButton}" />
-                                <Button Text="↓" Clicked="OnMoveColumnDownClicked" Padding="4,0"
+                                <Button Text="↓" Clicked="OnMoveColumnDownClicked" Padding="4,0" SemanticProperties.Description="Descendre la colonne"
                                         WidthRequest="30" HeightRequest="28" Style="{StaticResource QuietButton}" />
                             </VerticalStackLayout>
                         </Grid>

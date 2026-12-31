@@ -707,7 +707,7 @@
                     <Grid ColumnDefinitions="*,Auto">
                         <Label Text="Choisir une liste" FontSize="18" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
                         <Button Grid.Column="1" Text=" " ImageSource="x.svg" Clicked="OnCloseObjectPickerSheetsClicked"
-                                Padding="8,4" BackgroundColor="Transparent" />
+                                Padding="8,4" BackgroundColor="Transparent" SemanticProperties.Description="Fermer le sélecteur" />
                     </Grid>
                     <Button Text="Agenda" ImageSource="calendar_days.svg" Clicked="OnAddAgendaWidgetClicked"
                             HorizontalOptions="Fill" Padding="12,10" />
