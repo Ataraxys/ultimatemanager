@@ -2,6 +2,12 @@ namespace UltimateManager.Views;
 
 public partial class EditActionBar : ContentView
 {
+    public static readonly BindableProperty ShowAddProperty =
+        BindableProperty.Create(nameof(ShowAdd), typeof(bool), typeof(EditActionBar), false);
+    public bool ShowAdd { get => (bool)GetValue(ShowAddProperty); set => SetValue(ShowAddProperty, value); }
+
+    public event EventHandler? AddClicked;
+
     public static readonly BindableProperty IsSaveVisibleProperty =
         BindableProperty.Create(nameof(IsSaveVisible), typeof(bool), typeof(EditActionBar), true);
     public static readonly BindableProperty ShowStatusProperty =
@@ -21,6 +27,7 @@ public partial class EditActionBar : ContentView
 
     public EditActionBar() => InitializeComponent();
 
+    private void OnAddClicked(object? sender, EventArgs e) => AddClicked?.Invoke(this, e);
     private void OnCancelClicked(object? sender, EventArgs e) => CancelClicked?.Invoke(this, e);
     private void OnSaveClicked(object? sender, EventArgs e) => SaveClicked?.Invoke(this, e);
 }
