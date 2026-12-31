@@ -843,16 +843,12 @@ public partial class ClientEditViewModel(
             !AutoSaveProperties.Contains(e.PropertyName))
             return;
 
-        ScheduleAutoSave();
+        MarkPendingChanges();
     }
 
     private void ScheduleAutoSave()
     {
-        AutoSaveStatus = "Modifications en cours…";
-        OnPropertyChanged(nameof(AutoSaveStatus));
-        OnPropertyChanged(nameof(HasAutoSaveError));
-        HasPendingChanges = true;
-        OnPropertyChanged(nameof(HasPendingEdits));
+        MarkPendingChanges();
     }
 
     private async Task SavePendingFieldValuesAsync(CancellationToken cancellationToken)
@@ -1290,6 +1286,12 @@ public partial class ClientEditViewModel(
             IsBusy = true;
             var client = CreateClient(latitudeValue, longitudeValue);
             await _clientService.UpdateAsync(client);
+            _coreAutoSavePending = false;
+            HasPendingChanges = false;
+            AutoSaveStatus = "Modification sauvegardée";
+            OnPropertyChanged(nameof(AutoSaveStatus));
+            OnPropertyChanged(nameof(HasAutoSaveError));
+            OnPropertyChanged(nameof(HasPendingEdits));
             OnPropertyChanged(nameof(ClientId));
             return true;
         }
