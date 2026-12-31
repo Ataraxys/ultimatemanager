@@ -113,3 +113,10 @@ Les points « synchronisation Liste » et « chargement Agenda » restent des re
 - Implémentation SQLite : validation du workspace, du modèle et de toutes les fiches liées dans une transaction ; upsert des liaisons par clé stable source/occurrence ; conservation de l'ID existant d'une liaison ; rejet des doublons dans un lot.
 - `ListSynchronizationService` accumule maintenant les liaisons à créer/mettre à jour (y compris les occurrences sorties des critères) et les écrit en un seul appel de lot après le traitement des occurrences.
 - Limite restante : la lecture des fiches et l'écriture des valeurs restent par occurrence. Une interruption avant le commit des liaisons peut laisser une fiche créée sans liaison, mais la prochaine synchronisation pourra la recréer ; l'atomicité complète fiche+valeurs+liaison n'est pas encore garantie. Il faut ajouter des tests d'idempotence/reprise et envisager une opération transactionnelle dédiée pour cette unité.
+
+
+## Mise à jour — contrôles d'intégrité des liaisons (31 décembre 2026)
+
+- Les deux chemins d'écriture (unitaire et groupé) refusent désormais qu'un ID de liaison déjà utilisé dans une autre liste ou pour une autre occurrence soit réutilisé. Cela évite qu'un `InsertOrReplace` remplace silencieusement une liaison étrangère au lot.
+- Lorsqu'une liaison existante pointe vers une fiche absente ou dont le modèle ne correspond plus au modèle de la liste, la synchronisation ne compare plus les valeurs source avec celles de cette fiche invalide. Toutes les valeurs mappées sont donc réécrites dans la nouvelle fiche.
+- Ces contrôles renforcent l'intégrité, mais ne résolvent pas encore l'atomicité création de fiche + valeurs + liaison. Les tests dédiés de reprise/idempotence restent à ajouter.
