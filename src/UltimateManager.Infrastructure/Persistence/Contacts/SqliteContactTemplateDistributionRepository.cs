@@ -128,7 +128,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                 // source identity only; labels, types and positions are never identity keys.
                 var targetSourceFieldIds = definition.Blocks.SelectMany(block => block.Fields)
                     .Concat(standaloneSourceFields)
-                    .Select(field => field.SourceId)
+                    .Select(field => field.SourceIdentityId ?? field.SourceId)
                     .ToHashSet();
                 if (oldValues.Any(value =>
                         !oldFieldsById.TryGetValue(value.FieldDefinitionId, out var oldField) ||
@@ -144,7 +144,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                     // A record still using the reusable source template has the source IDs
                     // directly. A private clone must carry the persisted source-field ID.
                     var sourceFieldId = oldTemplate.Id == templateId
-                        ? oldField.Id
+                        ? oldField.SourceFieldDefinitionId ?? oldField.Id
                         : oldField.SourceFieldDefinitionId!.Value;
                     if (!oldValuesBySourceId.TryAdd(sourceFieldId, value))
                         throw new InvalidOperationException(
@@ -200,7 +200,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                             Id = newFieldId,
                             BlockDefinitionId = newBlockId,
                             TemplateId = replacementId,
-                            SourceFieldDefinitionId = sourceField.SourceId,
+                            SourceFieldDefinitionId = sourceField.SourceIdentityId ?? sourceField.SourceId,
                             Label = sourceField.Label,
                             FieldType = (int)sourceField.FieldType,
                             DisplayOrder = sourceField.DisplayOrder,
@@ -208,7 +208,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                         });
 
                         var legacyContact = connection.Find<ContactRow>(record.ExternalEntityId);
-                        var valueJson = valuesToApply.TryGetValue(sourceField.SourceId, out var existingDynamicValue)
+                        var valueJson = valuesToApply.TryGetValue(sourceField.SourceIdentityId ?? sourceField.SourceId, out var existingDynamicValue)
                             ? existingDynamicValue.ValueJson
                             : legacyContact?.WorkspaceId == workspaceId
                                 ? LegacyValue(legacyContact, sourceField.FieldType, jsonOptions)
@@ -358,7 +358,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
         var standaloneFields = definition.StandaloneFields ?? [];
         var allFields = blockFields.Concat(standaloneFields).ToList();
         if (allFields.Any(field => field is null || field.SourceId == Guid.Empty ||
-                field.Label is null ||
+                field.Label is null || field.SourceIdentityId == Guid.Empty ||
                 !Enum.IsDefined(typeof(FieldType), field.FieldType)))
             throw new InvalidOperationException("La définition contient un champ invalide.");
 

@@ -30,13 +30,13 @@ public sealed class SqliteContactTemplateRepository : IContactTemplateRepository
 
         var blockFields = blocks.SelectMany(block => block.Fields).ToList();
         if (blockFields.Any(field => field is null || field.SourceId == Guid.Empty ||
-                field.Label is null ||
+                field.Label is null || field.SourceIdentityId == Guid.Empty ||
                 !Enum.IsDefined(typeof(UltimateManager.Domain.Enums.FieldType), field.FieldType)))
             throw new InvalidOperationException("La structure du modèle contient un champ invalide.");
 
         var standaloneFields = definition.StandaloneFields ?? [];
         if (standaloneFields.Any(field => field is null || field.SourceId == Guid.Empty ||
-                string.IsNullOrWhiteSpace(field.Label) ||
+                field.Label is null || field.SourceIdentityId == Guid.Empty ||
                 !Enum.IsDefined(typeof(UltimateManager.Domain.Enums.FieldType), field.FieldType)))
             throw new InvalidOperationException("La structure du modèle contient un champ autonome invalide.");
 
@@ -139,7 +139,7 @@ public sealed class SqliteContactTemplateRepository : IContactTemplateRepository
                         Id = fieldId,
                         BlockDefinitionId = blockId,
                         TemplateId = templateId,
-                        SourceFieldDefinitionId = field.SourceId,
+                        SourceFieldDefinitionId = field.SourceIdentityId ?? field.SourceId,
                         Label = field.Label?.Trim() ?? string.Empty,
                         FieldType = (int)field.FieldType,
                         DisplayOrder = field.DisplayOrder,

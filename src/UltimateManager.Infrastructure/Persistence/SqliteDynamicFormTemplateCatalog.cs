@@ -92,7 +92,8 @@ public sealed class SqliteDynamicFormTemplateCatalog : IDynamicFormTemplateCatal
                         field.Label,
                         (FieldType)field.FieldType,
                         field.DisplayOrder,
-                        field.OptionsJson)).ToArray()));
+                        field.OptionsJson,
+                        field.SourceFieldDefinitionId)).ToArray()));
             }
 
             var standaloneFields = await connection.Table<FieldDefinitionRow>()
@@ -100,7 +101,7 @@ public sealed class SqliteDynamicFormTemplateCatalog : IDynamicFormTemplateCatal
                 .OrderBy(field => field.DisplayOrder)
                 .ToListAsync();
             var standaloneFieldResults = standaloneFields.Select(field => new DynamicFormTemplateField(
-                field.Id, field.Label, (FieldType)field.FieldType, field.DisplayOrder, field.OptionsJson)).ToArray();
+                field.Id, field.Label, (FieldType)field.FieldType, field.DisplayOrder, field.OptionsJson, field.SourceFieldDefinitionId)).ToArray();
 
             DynamicFormTemplatePageLayout? layout = null;
             if (!string.IsNullOrWhiteSpace(template.PageLayoutJson))

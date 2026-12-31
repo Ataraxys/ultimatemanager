@@ -11,7 +11,8 @@ public sealed record DynamicFormTemplateField(
     string Label,
     FieldType FieldType,
     int DisplayOrder,
-    string OptionsJson);
+    string OptionsJson,
+    Guid? SourceFieldDefinitionId = null);
 
 public sealed record DynamicFormTemplateBlock(
     Guid Id,

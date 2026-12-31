@@ -82,7 +82,7 @@ public sealed class SqliteContactDraftRepository : IContactDraftRepository
 
         var standaloneFields = draft.StandaloneFields ?? [];
         var fields = draft.Blocks.SelectMany(block => block.Fields).Concat(standaloneFields).ToList();
-        if (fields.Any(field => field is null || field.SourceId == Guid.Empty) ||
+        if (fields.Any(field => field is null || field.SourceId == Guid.Empty || field.Label is null || field.SourceIdentityId == Guid.Empty) ||
             fields.Select(field => field.SourceId).Distinct().Count() != fields.Count ||
             fieldValues.Keys.Any(id => fields.All(field => field.SourceId != id)))
             throw new InvalidOperationException("La structure de la fiche contient des champs invalides ou dupliqués.");
@@ -179,7 +179,7 @@ public sealed class SqliteContactDraftRepository : IContactDraftRepository
                         Id = fieldId,
                         BlockDefinitionId = blockId,
                         TemplateId = templateId,
-                        SourceFieldDefinitionId = sourceField.SourceId,
+                        SourceFieldDefinitionId = sourceField.SourceIdentityId ?? sourceField.SourceId,
                         Label = (sourceField.Label ?? string.Empty).Trim(),
                         FieldType = (int)sourceField.FieldType,
                         DisplayOrder = sourceField.DisplayOrder,

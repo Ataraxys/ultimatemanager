@@ -59,6 +59,8 @@ public sealed class FieldDefinition
     [Indexed]
     public Guid BlockDefinitionId { get; set; }
 
+    public Guid? SourceFieldDefinitionId { get; set; }
+
     public string Label { get; set; } = string.Empty;
     public FieldType FieldType { get; set; }
     public int DisplayOrder { get; set; }

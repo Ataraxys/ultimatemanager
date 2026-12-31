@@ -32,6 +32,7 @@ internal static class DynamicFormTemplatePresentationMapper
             {
                 Id = field.Id,
                 BlockDefinitionId = Guid.Empty,
+                SourceFieldDefinitionId = field.SourceFieldDefinitionId,
                 Label = field.Label,
                 FieldType = field.FieldType,
                 DisplayOrder = field.DisplayOrder,
@@ -50,6 +51,7 @@ internal static class DynamicFormTemplatePresentationMapper
                 {
                     Id = field.Id,
                     BlockDefinitionId = block.Id,
+                    SourceFieldDefinitionId = field.SourceFieldDefinitionId,
                     Label = field.Label,
                     FieldType = field.FieldType,
                     DisplayOrder = field.DisplayOrder,

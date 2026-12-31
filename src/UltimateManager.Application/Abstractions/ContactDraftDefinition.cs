@@ -8,7 +8,8 @@ public sealed record ContactDraftField(
     string Label,
     FieldType FieldType,
     int DisplayOrder,
-    string OptionsJson);
+    string OptionsJson,
+    Guid? SourceIdentityId = null);
 
 public sealed record ContactDraftBlock(
     Guid SourceId,

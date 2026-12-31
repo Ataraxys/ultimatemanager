@@ -122,10 +122,10 @@ public sealed class SqliteClientDynamicFormOperations
                 block.Block.DisplayOrder,
                 block.Fields.Select(field => new UltimateManager.Application.Abstractions.ContactDraftField(
                     field.Id, field.Label, (UltimateManager.Domain.Enums.FieldType)(int)field.FieldType,
-                    field.DisplayOrder, field.OptionsJson)).ToList())).ToList(),
+                    field.DisplayOrder, field.OptionsJson, field.SourceFieldDefinitionId ?? field.Id)).ToList())).ToList(),
             draft.StandaloneFields.Select(field => new UltimateManager.Application.Abstractions.ContactDraftField(
                 field.Id, field.Label, (UltimateManager.Domain.Enums.FieldType)(int)field.FieldType,
-                field.DisplayOrder, field.OptionsJson)).ToList(),
+                field.DisplayOrder, field.OptionsJson, field.SourceFieldDefinitionId ?? field.Id)).ToList(),
             draft.Pages.ToList());
 
         var now = DateTime.UtcNow;

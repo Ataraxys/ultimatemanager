@@ -68,13 +68,12 @@ public sealed class SqliteContactTemplateProvisioningRepository : IContactTempla
                         !sourceBlockIds.Contains(block.SourceId) || block.Name is null ||
                         block.Fields is null) ||
                     source.Blocks.Select(block => block.SourceId).Distinct().Count() != source.Blocks.Count ||
-                    standaloneFields.Any(field => field is null || field.SourceId == Guid.Empty || field.Label is null ||
+                    standaloneFields.Any(field => field is null || field.SourceId == Guid.Empty || field.Label is null || field.SourceIdentityId == Guid.Empty ||
                         !Enum.IsDefined(typeof(FieldType), field.FieldType) ||
                         !sourceFields.ContainsKey(field.SourceId) ||
                         sourceFields[field.SourceId].BlockDefinitionId is not null) ||
                     source.Blocks.SelectMany(block => block.Fields).Any(field =>
-                        field is null || field.SourceId == Guid.Empty ||
-                        string.IsNullOrWhiteSpace(field.Label) ||
+                        field is null || field.SourceId == Guid.Empty || field.Label is null || field.SourceIdentityId == Guid.Empty ||
                         !Enum.IsDefined(typeof(FieldType), field.FieldType) ||
                         !sourceFields.ContainsKey(field.SourceId) ||
                         sourceFields[field.SourceId].BlockDefinitionId != blockIdForField(source.Blocks, field.SourceId)) ||
@@ -216,7 +215,7 @@ public sealed class SqliteContactTemplateProvisioningRepository : IContactTempla
                             Id = fieldId,
                             BlockDefinitionId = blockId,
                             TemplateId = templateId,
-                            SourceFieldDefinitionId = sourceField.SourceId,
+                            SourceFieldDefinitionId = sourceField.SourceIdentityId ?? sourceField.SourceId,
                             Label = sourceField.Label,
                             FieldType = (int)sourceField.FieldType,
                             DisplayOrder = sourceField.DisplayOrder,
