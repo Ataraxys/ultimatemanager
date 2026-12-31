@@ -164,8 +164,16 @@ public sealed partial class DynamicRecordFieldItem : ObservableObject
     public bool CanEditStructure
     {
         get => canEditStructure;
-        set => SetProperty(ref canEditStructure, value);
+        set
+        {
+            if (SetProperty(ref canEditStructure, value))
+                OnPropertyChanged(nameof(CanShowStructureOptions));
+        }
     }
+    private bool canShowStructureOptions;
+    public bool CanShowStructureOptions => CanEditStructure || canShowStructureOptions;
+    public void AllowProtectedStructureOptions() =>
+        SetProperty(ref canShowStructureOptions, true, nameof(CanShowStructureOptions));
     public bool CanReceiveReorder => IsReorderTarget && !IsStructureProtected;
     private bool isBlockEditing;
     private bool isReorderTarget;
