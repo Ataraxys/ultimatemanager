@@ -436,9 +436,16 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                 values[cell.FieldDefinitionId] = SerializeDisplayCell(cell);
             }
         }
-        if (item.ReportFieldId != Guid.Empty && !values.ContainsKey(item.ReportFieldId))
+        // The fixed Summary editor binds to AgendaHistoryRecordItem.Report,
+        // while the same field can also be represented by a dynamic cell.
+        // The dedicated editor is the authoritative value: always overwrite the
+        // cell snapshot so a stale cell cannot silently replace the user's text.
+        if (item.ReportFieldId != Guid.Empty)
             values[item.ReportFieldId] = _serializer.Serialize(FieldType.LongText, item.Report);
-        if (item.CommentsFieldId != Guid.Empty && !values.ContainsKey(item.CommentsFieldId))
+
+        // Comments use the same authoritative-property rule when the dedicated
+        // Comments field exists; custom comment cells remain serialized above.
+        if (item.CommentsFieldId != Guid.Empty)
             values[item.CommentsFieldId] = _serializer.Serialize(FieldType.LongText, item.Comments);
         if (item.UrlFieldId != Guid.Empty && !values.ContainsKey(item.UrlFieldId))
             values[item.UrlFieldId] = _serializer.Serialize(FieldType.Url, item.Url);
