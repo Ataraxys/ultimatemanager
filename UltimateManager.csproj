@@ -16,6 +16,7 @@
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 		<MauiXamlInflator>SourceGen</MauiXamlInflator>
+		<MauiStrictXamlCompilation>true</MauiStrictXamlCompilation>
 		<ApplicationTitle>UltimateManager</ApplicationTitle>
 		<ApplicationId>com.companyname.ultimatemanager</ApplicationId>
 		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>

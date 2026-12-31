@@ -236,7 +236,7 @@ public sealed class SqliteDynamicFormStructureRepository : IDynamicFormStructure
         var allFields = blocks.SelectMany(block => block.Fields).Concat(standaloneFields).ToArray();
         var blockIds = blocks.Select(block => block.Id).ToHashSet();
         var fieldIds = allFields.Select(field => field.Id).ToArray();
-        if (blocks.Any(block => block.Id == Guid.Empty || string.IsNullOrWhiteSpace(block.Name)) ||
+        if (blocks.Any(block => block.Id == Guid.Empty) ||
             blockIds.Count != blocks.Count ||
             allFields.Any(field => field.Id == Guid.Empty) ||
             fieldIds.Distinct().Count() != fieldIds.Length)

@@ -62,8 +62,6 @@ public sealed class SqliteDynamicFormBlockTemplateRepository : IDynamicFormBlock
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Le nom du modèle de bloc est requis.", nameof(name));
-        if (string.IsNullOrWhiteSpace(blockName))
-            throw new ArgumentException("Le nom du bloc est requis.", nameof(blockName));
         ArgumentNullException.ThrowIfNull(fields);
 
         var now = DateTime.UtcNow;

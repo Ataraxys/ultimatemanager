@@ -5821,6 +5821,13 @@ static Task TestEmptyAndDuplicateLabelsAsync() => WithDynamicServiceAsync(async 
     });
     var reloaded = await service.GetRecordAsync(record.Record.Id);
     Assert(ValueOf(reloaded!, first.Id) == "\"1\"" && ValueOf(reloaded!, second.Id) == "\"2\"", "Valeurs mélangées entre labels identiques.");
+
+    var blockTemplate = await service.SaveBlockTemplateAsync(
+        "Modèle de bloc sans libellé",
+        string.Empty,
+        fields);
+    Assert(blockTemplate.BlockName == string.Empty,
+        "Un libellé de bloc vide doit rester valide lors de la sauvegarde d'un modèle de bloc.");
 });
 
 static Task TestLabelRenameKeepsValuesAsync() => WithDynamicServiceAsync(async service =>
