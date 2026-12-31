@@ -120,3 +120,5 @@ Les points « synchronisation Liste » et « chargement Agenda » restent des re
 - Les deux chemins d'écriture (unitaire et groupé) refusent désormais qu'un ID de liaison déjà utilisé dans une autre liste ou pour une autre occurrence soit réutilisé. Cela évite qu'un `InsertOrReplace` remplace silencieusement une liaison étrangère au lot.
 - Lorsqu'une liaison existante pointe vers une fiche absente ou dont le modèle ne correspond plus au modèle de la liste, la synchronisation ne compare plus les valeurs source avec celles de cette fiche invalide. Toutes les valeurs mappées sont donc réécrites dans la nouvelle fiche.
 - Ces contrôles renforcent l'intégrité, mais ne résolvent pas encore l'atomicité création de fiche + valeurs + liaison. Les tests dédiés de reprise/idempotence restent à ajouter.
+
+- Validation des fiches dans `SaveSourceLinksAsync` : la requête ne charge plus toutes les fiches du modèle pour filtrer ensuite en mémoire. Les identifiants demandés sont dédupliqués puis vérifiés par lots de 500, avec le filtre workspace + modèle conservé dans SQLite.
