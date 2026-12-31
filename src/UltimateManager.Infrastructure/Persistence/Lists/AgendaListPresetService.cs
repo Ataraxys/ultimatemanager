@@ -301,32 +301,28 @@ public sealed class AgendaListPresetService : IListPresetService
         if (recordTemplate is null)
             recordTemplate = await _templateRepository.CreateAsync("Fiche rendez-vous", "ListItem", cancellationToken);
 
-        recordTemplate = await EnsureAgendaRecordTemplateStructureAsync(
+        var setup = await EnsureAgendaRecordTemplateStructureAsync(
             recordTemplate.Id, null, [], cancellationToken);
-
+        recordTemplate = setup.Template;
         var fieldsById = recordTemplate.Blocks.SelectMany(block => block.Fields)
             .Concat(recordTemplate.StandaloneFields ?? [])
             .ToDictionary(field => field.Id);
-        DynamicFormTemplateField RequiredField(string label)
+        DynamicFormTemplateField RequiredField(string role)
         {
-            var matches = fieldsById.Values
-                .Where(field => string.Equals(field.Label, label, StringComparison.OrdinalIgnoreCase))
-                .ToArray();
-            if (matches.Length != 1)
-                throw new InvalidOperationException(matches.Length == 0
-                    ? $"Le champ système « {label} » est absent du modèle Fiche rendez-vous."
-                    : $"Le modèle Fiche rendez-vous contient plusieurs champs « {label} ». La création de la liste est arrêtée pour éviter une association arbitraire.");
-            return matches[0];
+            if (!setup.FieldIds.TryGetValue(role, out var fieldId) ||
+                !fieldsById.TryGetValue(fieldId, out var field))
+                throw new InvalidOperationException($"Le rôle système « {role} » ne possède pas de champ identifié dans le modèle Fiche rendez-vous.");
+            return field;
         }
 
-        var clientField = RequiredField("Client");
-        var dateField = RequiredField("Date rendez-vous");
-        var startTimeField = RequiredField("Heure début");
-        var endTimeField = RequiredField("Heure fin");
-        var subjectField = RequiredField("Objet");
-        var statusField = RequiredField("Statut");
-        var locationField = RequiredField("Lieu");
-        var summaryField = RequiredField("Summary");
+        var clientField = RequiredField("agenda.client");
+        var dateField = RequiredField("agenda.date");
+        var startTimeField = RequiredField("agenda.startTime");
+        var endTimeField = RequiredField("agenda.endTime");
+        var subjectField = RequiredField("agenda.title");
+        var statusField = RequiredField("agenda.status");
+        var locationField = RequiredField("agenda.location");
+        var summaryField = RequiredField("agenda.notes");
 
         var display = new ListDisplayDefinition(
             1,
@@ -363,13 +359,11 @@ public sealed class AgendaListPresetService : IListPresetService
             "agenda",
             JsonSerializer.Serialize(new AgendaListCriteria(
                 ContactId: contactId,
-                RequiredBlockId: recordTemplate.Blocks
-                    .FirstOrDefault(block => string.Equals(block.Name, "Informations obligatoires", StringComparison.OrdinalIgnoreCase))
-                    ?.Id,
+                RequiredBlockId: setup.RequiredBlockId,
                 SummaryFieldId: summaryField.Id,
-                CommentsFieldId: FindUniqueFieldId(fieldsById.Values, "Commentaires", "Commentaire"),
-                DocumentsFieldId: FindUniqueFieldId(fieldsById.Values, "Documents"),
-                UrlFieldId: FindUniqueFieldId(fieldsById.Values, "URL")), JsonOptions),
+                CommentsFieldId: setup.FieldIds.GetValueOrDefault("system.comments"),
+                DocumentsFieldId: setup.FieldIds.GetValueOrDefault("system.documents"),
+                UrlFieldId: setup.FieldIds.GetValueOrDefault("system.url")), JsonOptions),
             recordTemplate.Id,
             JsonSerializer.Serialize(display, JsonOptions),
             null,
