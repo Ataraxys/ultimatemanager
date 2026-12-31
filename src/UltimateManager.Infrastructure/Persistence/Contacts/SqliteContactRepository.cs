@@ -30,6 +30,17 @@ public sealed class SqliteContactRepository : IContactRepository
         return rows.Select(Map).ToList();
     }
 
+    public async Task<IReadOnlyList<Contact>> GetDirectoryAsync(CancellationToken cancellationToken = default)
+    {
+        await EnsureWorkspaceAsync(cancellationToken);
+        // Keep the directory payload intentionally small. Detail-only address,
+        // coordinates and comment are loaded by GetByIdAsync when a contact opens.
+        var rows = await _database.ReadAsync(connection => connection.QueryAsync<ContactRow>(
+            "SELECT Id, WorkspaceId, Identity, FirstName, LastName, TagsJson, PhoneNumber, Email, City, UpdatedAt, CreatedAt FROM Clients WHERE WorkspaceId = ? ORDER BY Identity, LastName, FirstName",
+            _workspaceContext.WorkspaceId), cancellationToken);
+        return rows.Select(Map).ToList();
+    }
+
     public async Task<Contact?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         await EnsureWorkspaceAsync(cancellationToken);
