@@ -433,69 +433,50 @@ public sealed class AgendaListPresetService : IListPresetService
         var pageId = template.Pages?.OrderBy(page => page.DisplayOrder).FirstOrDefault()?.Id
             ?? throw new InvalidOperationException("Le modèle de fiche ne contient aucune page.");
 
-        var defaultFields = new (string Label, FieldType Type)[]
+        Guid? bootstrapRequiredBlockId = null;
+        Guid? bootstrapCommentsBlockId = null;
+        Guid? bootstrapDocumentsBlockId = null;
+        var bootstrapRoles = new Dictionary<Guid, string>();
+
+        if (configuredCriteria is null && configuredMappings.Count == 0)
         {
-            ("Client", FieldType.ShortText),
-            ("Date rendez-vous", FieldType.Date),
-            ("Heure début", FieldType.ShortText),
-            ("Heure fin", FieldType.ShortText),
-            ("Objet", FieldType.ShortText),
-            ("Statut", FieldType.ShortText),
-            ("Lieu", FieldType.ShortText),
-            ("Summary", FieldType.LongText),
-            ("Commentaires", FieldType.LongText),
-            ("Documents", FieldType.Document)
-        };
-        var allExistingFields = template.Blocks.SelectMany(block => block.Fields)
-            .Concat(template.StandaloneFields ?? [])
-            .ToArray();
-        var legacySystemLabels = defaultFields.Select(field => field.Label)
-            .Concat(["Heure", "Compte rendu", "Commentaire", "Document", "Pièces jointes", "PJ"])
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var configuredSystemFieldIds = configuredMappings.Select(mapping => mapping.FieldDefinitionId)
-            .Concat(new[]
+            // A new system template is initialized with explicit IDs captured at creation.
+            // A pre-existing unconfigured template is not inferred from its labels.
+            if (template.Blocks.Count > 0 || (template.StandaloneFields?.Count ?? 0) > 0)
+                throw new InvalidOperationException(
+                    "Le modèle rendez-vous existant ne possède pas les identifiants de rôles système. " +
+                    "Il est conservé sans migration automatique par libellé.");
+
+            var requiredBlock = await _structureRepository.AddBlockAsync(template.Id, "Informations obligatoires", cancellationToken);
+            var commentsBlock = await _structureRepository.AddBlockAsync(template.Id, "Commentaires", cancellationToken);
+            var documentsBlock = await _structureRepository.AddBlockAsync(template.Id, "Documents / PJ", cancellationToken);
+            bootstrapRequiredBlockId = requiredBlock.Id;
+            bootstrapCommentsBlockId = commentsBlock.Id;
+            bootstrapDocumentsBlockId = documentsBlock.Id;
+
+            var systemFields = new (Guid BlockId, string Label, FieldType Type, string Role)[]
             {
-                configuredCriteria?.SummaryFieldId,
-                configuredCriteria?.CommentsFieldId,
-                configuredCriteria?.DocumentsFieldId,
-                configuredCriteria?.UrlFieldId
-            }.Where(id => id.HasValue).Select(id => id!.Value))
-            .ToHashSet();
-        var ambiguousLegacyLabels = allExistingFields
-            .Where(field => legacySystemLabels.Contains(field.Label))
-            .GroupBy(field => field.Label, StringComparer.OrdinalIgnoreCase)
-            .Where(group => group.Count() > 1 &&
-                group.Count(field => configuredSystemFieldIds.Contains(field.Id)) != 1)
-            .Select(group => group.Key)
-            .ToArray();
-        if (ambiguousLegacyLabels.Length > 0)
-            throw new InvalidOperationException(
-                $"Migration de la fiche rendez-vous suspendue : les libellés historiques suivants sont dupliqués sans identifiant système permettant de les distinguer ({string.Join(", ", ambiguousLegacyLabels)}). " +
-                "Aucune donnée ni structure n'a été choisie ou fusionnée automatiquement.");
-        var existingLabels = allExistingFields.Select(field => field.Label)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var defaultField in defaultFields)
-        {
-            var hasLegacyStartTime = string.Equals(defaultField.Label, "Heure début", StringComparison.OrdinalIgnoreCase) &&
-                                     existingLabels.Contains("Heure");
-            var hasLegacySummary = string.Equals(defaultField.Label, "Summary", StringComparison.OrdinalIgnoreCase) &&
-                                   existingLabels.Contains("Compte rendu");
-            if (existingLabels.Contains(defaultField.Label) || hasLegacyStartTime || hasLegacySummary)
-                continue;
-            await AddFieldAsync(template.Id, pageId, defaultField.Label, defaultField.Type, cancellationToken);
+                (requiredBlock.Id, "Client", FieldType.ShortText, "agenda.client"),
+                (requiredBlock.Id, "Date rendez-vous", FieldType.Date, "agenda.date"),
+                (requiredBlock.Id, "Heure début", FieldType.ShortText, "agenda.startTime"),
+                (requiredBlock.Id, "Heure fin", FieldType.ShortText, "agenda.endTime"),
+                (requiredBlock.Id, "Objet", FieldType.ShortText, "agenda.title"),
+                (requiredBlock.Id, "Statut", FieldType.ShortText, "agenda.status"),
+                (requiredBlock.Id, "Lieu", FieldType.ShortText, "agenda.location"),
+                (requiredBlock.Id, "Summary", FieldType.LongText, "agenda.notes"),
+                (commentsBlock.Id, "Commentaires", FieldType.LongText, "system.comments"),
+                (documentsBlock.Id, "Documents", FieldType.Document, "system.documents")
+            };
+            foreach (var systemField in systemFields)
+            {
+                var createdField = await _structureRepository.AddFieldAsync(
+                    systemField.BlockId, systemField.Label, systemField.Type, cancellationToken);
+                bootstrapRoles.Add(createdField.Id, systemField.Role);
+            }
+            template = await _templateCatalog.GetByIdAsync(template.Id, cancellationToken)
+                ?? throw new InvalidOperationException("Le modèle rendez-vous n'a pas pu être relu après initialisation.");
         }
 
-        template = await _templateCatalog.GetByIdAsync(template.Id, cancellationToken)
-            ?? throw new InvalidOperationException("Le modèle de fiche rendez-vous est introuvable après initialisation.");
-
-        var detailLabels = new HashSet<string>(
-            ["Client", "Date rendez-vous", "Heure", "Heure début", "Heure fin", "Objet", "Statut", "Lieu"],
-            StringComparer.OrdinalIgnoreCase);
-        var summaryLabels = new HashSet<string>(["Summary", "Compte rendu"], StringComparer.OrdinalIgnoreCase);
-        var commentLabels = new HashSet<string>(["Commentaires", "Commentaire"],
-            StringComparer.OrdinalIgnoreCase);
-        var documentLabels = new HashSet<string>(["Documents", "Document", "Pièces jointes", "PJ"],
-            StringComparer.OrdinalIgnoreCase);
         var roleByFieldId = new Dictionary<Guid, string>();
         foreach (var mapping in configuredMappings)
             roleByFieldId[mapping.FieldDefinitionId] = mapping.SourceFieldKey;
@@ -503,20 +484,8 @@ public sealed class AgendaListPresetService : IListPresetService
         if (configuredCriteria?.CommentsFieldId is Guid commentsId) roleByFieldId[commentsId] = "system.comments";
         if (configuredCriteria?.DocumentsFieldId is Guid documentsId) roleByFieldId[documentsId] = "system.documents";
         if (configuredCriteria?.UrlFieldId is Guid urlId) roleByFieldId[urlId] = "system.url";
-
-        // Legacy labels are consulted only once, when an old list has no persisted
-        // role ID. After migration all runtime behavior is keyed by FieldDefinition.Id.
-        if (configuredCriteria is null && configuredMappings.Count == 0)
-        {
-            // One-time bootstrap for a brand-new built-in template only. Existing
-            // templates are never inferred from field labels; they require persisted IDs.
-            foreach (var field in template.Blocks.SelectMany(block => block.Fields)
-                         .Concat(template.StandaloneFields ?? []))
-            {
-                if (field.Id == Guid.Empty)
-                    throw new InvalidOperationException("Un champ système du modèle initial possède un identifiant vide.");
-            }
-        }
+        foreach (var pair in bootstrapRoles)
+            roleByFieldId[pair.Key] = pair.Value;
 
         DynamicFormTemplateBlock? ResolveLegacyBlock(params string[] legacyNames)
         {
@@ -536,7 +505,7 @@ public sealed class AgendaListPresetService : IListPresetService
                 return configured ?? throw new InvalidOperationException(
                     $"Le bloc système « {role} » référence l'identifiant {id}, absent du modèle.");
             }
-            return configuredCriteria is null ? ResolveLegacyBlock(legacyNames) : null;
+            return null;
         }
 
         DynamicFormTemplateBlock? FindContainingBlock(Guid? fieldId, string role, params string[] legacyNames)
@@ -551,13 +520,17 @@ public sealed class AgendaListPresetService : IListPresetService
             return configuredCriteria is null ? ResolveLegacyBlock(legacyNames) : null;
         }
 
-        var detailBlock = ResolveConfiguredBlock(
-            configuredCriteria?.RequiredBlockId, "Informations obligatoires",
-            "Informations obligatoires", "Détails du rendez-vous", "Rendez-vous");
+        DynamicFormTemplateBlock? GetBlock(Guid? id) =>
+            id is Guid value ? template.Blocks.SingleOrDefault(block => block.Id == value) : null;
+        var detailBlock = GetBlock(configuredCriteria?.RequiredBlockId ?? bootstrapRequiredBlockId)
+            ?? (configuredCriteria is null ? ResolveLegacyBlock("Informations obligatoires") :
+                throw new InvalidOperationException("L'identifiant de la section obligatoire est absent du modèle."));
         var commentBlock = FindContainingBlock(
-            configuredCriteria?.CommentsFieldId, "Commentaires", "Commentaires", "Compte rendu");
+            configuredCriteria?.CommentsFieldId ?? bootstrapRoles.FirstOrDefault(pair => pair.Value == "system.comments").Key,
+            "Commentaires");
         var documentBlock = FindContainingBlock(
-            configuredCriteria?.DocumentsFieldId, "Documents", "Documents / PJ", "Documents");
+            configuredCriteria?.DocumentsFieldId ?? bootstrapRoles.FirstOrDefault(pair => pair.Value == "system.documents").Key,
+            "Documents");
 
         var detailBlockId = detailBlock?.Id ?? Guid.NewGuid();
         var commentBlockId = commentBlock?.Id ?? Guid.NewGuid();
