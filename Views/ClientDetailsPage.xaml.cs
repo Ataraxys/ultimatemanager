@@ -100,7 +100,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
     private async void OnShellNavigating(object? sender, ShellNavigatingEventArgs args)
     {
         if (_isNavigatingToChildPage || _isHandlingLeave || !args.CanCancel ||
-            args.Source == ShellNavigationSource.Push ||
+            args.Source != ShellNavigationSource.Pop ||
             (!_viewModel.IsEditing && !_viewModel.HasPendingChanges))
             return;
 
