@@ -20,3 +20,18 @@ applyTo: "**/*Tests/**/*.cs,**/*.Tests.cs,**/test/**/*.cs"
 - Ajouter un scénario de non-régression pour chaque perte de données potentielle identifiée dans `docs/01-architecture/ARCHITECTURE.md` et `docs/01-architecture/DATABASE_DESIGN.md`.
 - Pour la Mission 1, reporter séparément les tests passants, échouants et bloqués dans `docs/03-missions/01-sqlite-security/TEST_PLAN.md` et `IMPLEMENTATION_REPORT.md`.
 - Ne pas considérer une simple compilation comme une preuve de conformité fonctionnelle.
+
+
+## Tests de parcours complets — obligation pour toute évolution de fiche
+
+Pour toute modification touchant les fiches contact, rendez-vous, cadenas, barre d'action, éditeur de structure ou sauvegarde, ajouter/adapter des tests qui couvrent les transitions de bout en bout :
+- état initial en consultation : aucune action de sauvegarde injustifiée ;
+- premier changement : état dirty détecté et commandes visibles uniquement au bon moment ;
+- plusieurs blocs déverrouillés : un seul snapshot initial et aucune perte de changements ;
+- sauvegarde : une seule voie d'écriture, persistance vérifiée, état dirty remis à false et message de succès ;
+- annulation : restauration des valeurs et de la structure attendues sans navigation/fermeture involontaire ;
+- échec : état dirty conservé, erreur visible et possibilité de réessayer ;
+- navigation/changement de page/réouverture : aucun changement perdu ni sauvegarde en double ;
+- mêmes scénarios sur contact et rendez-vous lorsque le comportement est partagé.
+
+Les tests doivent vérifier les effets persistés, pas uniquement les propriétés UI ou les appels de méthodes. Pour les composants MAUI, compléter les tests de ViewModel par une revue XAML des bindings et une validation Android runtime lorsque l'interaction tactile ou la navigation est concernée.
