@@ -37,6 +37,26 @@ public sealed class SqliteContactRepository : IContactRepository
         return row?.WorkspaceId == _workspaceContext.WorkspaceId ? Map(row) : null;
     }
 
+    public async Task<IReadOnlyList<Contact>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        var distinctIds = ids.Where(id => id != Guid.Empty).Distinct().ToArray();
+        if (distinctIds.Length == 0) return [];
+
+        await EnsureWorkspaceAsync(cancellationToken);
+        var contacts = new List<Contact>(distinctIds.Length);
+        // Stay below SQLite's variable limit on older Android SQLite builds.
+        foreach (var batch in distinctIds.Chunk(500))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var rows = await _database.ReadAsync(connection => connection.Table<ContactRow>()
+                .Where(row => row.WorkspaceId == _workspaceContext.WorkspaceId && batch.Contains(row.Id))
+                .ToListAsync(), cancellationToken);
+            contacts.AddRange(rows.Select(Map));
+        }
+        return contacts;
+    }
+
     public async Task<Contact> CreateAsync(Contact contact, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(contact);
