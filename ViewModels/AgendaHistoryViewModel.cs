@@ -490,7 +490,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                 ["agenda.location"] = meeting.Location,
                 ["agenda.meetingAddress"] = meeting.MeetingAddress is null
                     ? null
-                    : JsonSerializer.Serialize(meeting.MeetingAddress, JsonOptions),
+                    : JsonSerializer.Serialize(meeting.MeetingAddress),
                 ["agenda.notes"] = meeting.Notes
             };
             var values = new Dictionary<Guid, string>();
