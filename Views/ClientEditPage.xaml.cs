@@ -3208,6 +3208,16 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         foreach (var block in _trackedFieldEndBlocks)
             block.IsFieldEndDropTarget = false;
 
+        // These model flags are authoritative even if a view was recycled and
+        // therefore never entered one of the legacy tracking lists.
+        foreach (var block in _viewModel.EditableDynamicBlocks)
+        {
+            block.IsNoOpInsertionTarget = false;
+            block.IsFieldEndDropTarget = false;
+            foreach (var field in block.Fields)
+                field.IsNoOpInsertionTarget = false;
+        }
+
         _trackedReorderBlocks.Clear();
         _trackedReorderFields.Clear();
         _trackedFieldDropScopeItems.Clear();
