@@ -19,7 +19,7 @@ Le service lit aussi deux fois les occurrences du fournisseur (avec critères et
 
 Risque fonctionnel associé : une synchronisation interrompue au milieu de la boucle peut laisser des fiches créées sans lien ou des mises à jour partielles. Les opérations individuelles sont protégées, mais la synchronisation complète n'est pas atomique.
 
-Correction recommandée : introduire des opérations repository en lot (chargement des enregistrements liés, upsert des liens, sauvegarde multi-record) et une transaction applicative bornée par liste. Ne pas faire une transaction SQLite autour d'appels réseau ou d'un fournisseur externe. Ajouter des tests d'interruption/reprise et d'idempotence avant de changer ce flux.
+Correction partielle appliquée : la sauvegarde des valeurs d'une fiche valide maintenant le modèle et les champs en lectures groupées, puis charge les valeurs existantes en une seule lecture avant les insertions/mises à jour. Cela supprime plusieurs recherches SQLite par champ. Le service de synchronisation conserve toutefois encore une lecture de fiche et des écritures de lien par occurrence ; le regroupement multi-fiches/liens et les tests d'interruption/reprise restent à faire avant de déclarer ce P1 résolu.
 
 ### P1 — Sauvegarde automatique potentiellement trop fréquente et coûteuse
 
@@ -97,3 +97,11 @@ Corrections supplémentaires appliquées :
 Validation CI du commit contenant ces deux corrections : workflow GitHub Actions #53036683251 lancé ; les deux jobs (régression SQLite/dynamic forms et build Android Release) étaient encore en cours lors de la dernière vérification. Aucun résultat final n'est revendiqué.
 
 Les points « synchronisation Liste » et « chargement Agenda » restent des refactorisations à traiter avec tests dédiés. Ils ne sont pas déclarés corrigés dans cette passe : les changer sans étendre les ports de repository, leurs implémentations SQLite et le harness de tests ferait courir un risque de régression et d'incohérence de données.
+
+
+## Mise à jour — 31 décembre 2026 (suite)
+
+- Agenda : la lecture ciblée `GetByIdsAsync` est implémentée dans le port Application, le repository SQLite, le service client et le ViewModel. Les identifiants sont dédupliqués et les lectures SQLite sont découpées en lots de 500, toujours filtrés par espace de travail.
+- Dynamic forms : `SaveFieldValuesAsync` valide le modèle une fois, charge les définitions de champs et de blocs en groupe, puis charge les valeurs existantes du record en une lecture. Les écritures restent dans une transaction unique par fiche.
+- CI : le workflow sur le commit `7650eaf` a révélé deux doubles de test incomplets après l'ajout de `GetByIdsAsync`. Les doubles du harness ont été mis à jour. Le workflow du dernier commit doit encore confirmer la compilation et les régressions.
+- Limite restante : la synchronisation Liste n'est pas encore entièrement groupée. Les lectures complètes par occurrence, la création des nouvelles fiches et les upserts des liens restent des opérations séparées. Cette partie doit être traitée avec des tests dédiés ; elle n'est pas présentée comme terminée.
