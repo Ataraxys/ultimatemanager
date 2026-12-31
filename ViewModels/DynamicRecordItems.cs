@@ -42,6 +42,7 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
             {
                 OnPropertyChanged(nameof(CanAddField));
                 OnPropertyChanged(nameof(CanEditBlockStructure));
+                OnPropertyChanged(nameof(CanShowStructureOptions));
                 OnPropertyChanged(nameof(CanReceiveReorder));
             }
         }
@@ -90,11 +91,8 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
     // Required agenda sections remain protected from deletion, but their options
     // menu must still expose safe operations such as moving or copying.
     private bool canShowStructureOptions;
-    public bool CanShowStructureOptions
-    {
-        get => canShowStructureOptions;
-        set => SetProperty(ref canShowStructureOptions, value);
-    }
+    public bool CanShowStructureOptions => CanEditBlockStructure || canShowStructureOptions;
+    public void AllowRequiredBlockOptions() => SetProperty(ref canShowStructureOptions, true, nameof(CanShowStructureOptions));
     public bool CanReceiveReorder => IsReorderTarget && !IsSystemRequired;
     private bool isUnlocked;
     public bool IsUnlocked
