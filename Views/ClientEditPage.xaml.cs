@@ -14,7 +14,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private readonly ClientEditViewModel _viewModel;
     private readonly ILogger<ClientEditPage> _logger;
     private object? _lastLoggedDragOverTarget;
-    private readonly DragCoordinator _dragCoordinator = new();
+    private readonly StructureEditorEngine _dragCoordinator = new();
     private int _dropHandlerDepth;
     private readonly UltimateManager.Services.IClientService _clientService;
     private readonly UltimateManager.Services.IAutomaticBackupService _automaticBackupService;
@@ -924,7 +924,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
             }
 
-            _dragCoordinator.Begin(DragCoordinator.DragKind.Page, page.Id);
+            _dragCoordinator.Begin(StructureEditorEngine.DragKind.Page, page.Id);
             IsReorderDragActive = true;
             e.Data.Text = $"UltimateManager|page|{page.Id}";
             e.Data.Properties["client-page-id"] = page.Id.ToString();
@@ -1003,11 +1003,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
             _dragAutoScrollView = scrollView;
             _dragAutoScrollDeltaX = horizontal
-                ? DragCoordinator.GetEdgeScrollDelta(position.Value.X, scrollView.Width)
+                ? StructureEditorEngine.GetEdgeScrollDelta(position.Value.X, scrollView.Width)
                 : 0;
             _dragAutoScrollDeltaY = horizontal
                 ? 0
-                : DragCoordinator.GetEdgeScrollDelta(position.Value.Y, scrollView.Height);
+                : StructureEditorEngine.GetEdgeScrollDelta(position.Value.Y, scrollView.Height);
 
             if (Math.Abs(_dragAutoScrollDeltaX) < 0.1 &&
                 Math.Abs(_dragAutoScrollDeltaY) < 0.1)
@@ -1857,7 +1857,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             // here forces a full dynamic-page re-layout before StartDragAndDrop returns.
             // Prepare the payload first and defer those visual changes until the native
             // drag-start handshake has had time to complete.
-            _dragCoordinator.Begin(DragCoordinator.DragKind.Block, block.BlockDefinitionId);
+            _dragCoordinator.Begin(StructureEditorEngine.DragKind.Block, block.BlockDefinitionId);
             LogDrag("Session.Begin.NativeReady", sender, $"Kind=Block; Source={block.BlockDefinitionId}");
 
             e.Data.Text = $"UltimateManager|block|{block.BlockDefinitionId}";
@@ -1905,7 +1905,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             _draggedSourceBlock = item;
             _draggedSourceField = null;
             _draggedFieldParentBlockId = Guid.Empty;
-            _dragCoordinator.Begin(DragCoordinator.DragKind.List, Guid.Empty, sourceKey: item.ListKey);
+            _dragCoordinator.Begin(StructureEditorEngine.DragKind.List, Guid.Empty, sourceKey: item.ListKey);
             e.Data.Text = $"UltimateManager|list|{item.ListKey}";
             e.Data.Properties["client-list-key"] = item.ListKey;
             LogDrag("List.Prepared", sender, e.Data.Text);
@@ -2264,7 +2264,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             _draggedFieldParentBlockId = parentBlockId;
 
             _dragCoordinator.Begin(
-                isStandalone ? DragCoordinator.DragKind.Block : DragCoordinator.DragKind.Field,
+                isStandalone ? StructureEditorEngine.DragKind.Block : StructureEditorEngine.DragKind.Field,
                 field.Id,
                 parentBlockId);
             LogDrag("Session.Begin.NativeReady", sender,
@@ -2304,7 +2304,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             _draggedSourceField = field;
             _draggedFieldScopeBlock = null;
             _draggedFieldParentBlockId = Guid.Empty;
-            _dragCoordinator.Begin(DragCoordinator.DragKind.Block, field.Id);
+            _dragCoordinator.Begin(StructureEditorEngine.DragKind.Block, field.Id);
             e.Data.Text = $"UltimateManager|field|{field.Id}|{Guid.Empty}";
             e.Data.Properties["client-field-id"] = field.Id.ToString();
             e.Data.Properties["client-field-block-id"] = Guid.Empty.ToString();
@@ -3054,11 +3054,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (dragKind is not null)
         {
             var kind = string.Equals(dragKind, "block", StringComparison.Ordinal)
-                ? DragCoordinator.DragKind.Block
-                : DragCoordinator.DragKind.Field;
+                ? StructureEditorEngine.DragKind.Block
+                : StructureEditorEngine.DragKind.Field;
             _dragCoordinator.Begin(kind, sourceId, parentBlockId);
-            IsBlockDragActive = kind == DragCoordinator.DragKind.Block;
-            IsFieldDragActive = kind == DragCoordinator.DragKind.Field;
+            IsBlockDragActive = kind == StructureEditorEngine.DragKind.Block;
+            IsFieldDragActive = kind == StructureEditorEngine.DragKind.Field;
         }
 
         IsReorderDragActive = _dragCoordinator.IsActive;
