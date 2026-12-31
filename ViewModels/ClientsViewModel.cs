@@ -13,6 +13,7 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
     private readonly IClientService _clientService = clientService;
     private IReadOnlyList<Client> _sourceClients = [];
     private readonly Dictionary<Guid, IReadOnlyList<string>> _tagsByClientId = [];
+    private CancellationTokenSource? _searchDebounceCts;
 
     public ObservableCollection<Client> Clients { get; } = [];
     public ObservableCollection<TagFilterOption> TagOptions { get; } = [new TagFilterOption(AllTagsOption)];
@@ -68,7 +69,35 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
         OnPropertyChanged(nameof(EmptyTitle));
         OnPropertyChanged(nameof(EmptyDescription));
         OnPropertyChanged(nameof(HasActiveFilters));
-        _ = SearchAsync();
+        ScheduleSearch();
+    }
+
+    private void ScheduleSearch()
+    {
+        _searchDebounceCts?.Cancel();
+        var cancellation = new CancellationTokenSource();
+        _searchDebounceCts = cancellation;
+        _ = RunDebouncedSearchAsync(cancellation);
+    }
+
+    private async Task RunDebouncedSearchAsync(CancellationTokenSource cancellation)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(180), cancellation.Token);
+            if (!cancellation.IsCancellationRequested)
+                ApplyDirectoryView();
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            // A newer keystroke superseded this search.
+        }
+        finally
+        {
+            if (ReferenceEquals(_searchDebounceCts, cancellation))
+                _searchDebounceCts = null;
+            cancellation.Dispose();
+        }
     }
 
     partial void OnErrorMessageChanged(string? value) => OnPropertyChanged(nameof(HasError));
