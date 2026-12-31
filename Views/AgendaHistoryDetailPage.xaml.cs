@@ -1,4 +1,5 @@
 using UltimateManager.ViewModels;
+using UltimateManager.Services;
 using System.ComponentModel;
 
 namespace UltimateManager.Views;
@@ -19,6 +20,10 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
     private bool _isDirty;
     private string _statusText = string.Empty;
     private readonly RecordEditingSession _editingSession = new();
+    private readonly DebouncedAsyncOperation _autoSave = new();
+    private long _changeVersion;
+    private bool _hasUnsavedChanges;
+    private bool _isRestoringSession;
  
     public bool IsEditing
     {
@@ -119,10 +124,70 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         if (_item is null)
             return;
 
-        IsDirty = _editingSession.RefreshDirty(CaptureSessionValues());
+        if (_isRestoringSession)
+            return;
 
-        if (IsDirty && IsEditing && string.IsNullOrWhiteSpace(StatusText))
+        IsDirty = _editingSession.RefreshDirty(CaptureSessionValues());
+        if (IsDirty && IsEditing)
+        {
+            Interlocked.Increment(ref _changeVersion);
+            _hasUnsavedChanges = true;
             StatusText = "Modifications en attente";
+            ScheduleAutoSave();
+        }
+        else if (!IsDirty)
+        {
+            _autoSave.Cancel();
+            _hasUnsavedChanges = false;
+            if (IsEditing)
+                StatusText = "Modifications annulées";
+        }
+    }
+
+    private void ScheduleAutoSave()
+    {
+        _ = _autoSave.ScheduleAsync(async token =>
+        {
+            var version = Volatile.Read(ref _changeVersion);
+            try
+            {
+                if (_item is null)
+                    return;
+
+                StatusText = "Enregistrement…";
+                await _viewModel.SaveDetailsAsync(_item, token);
+                if (version == Volatile.Read(ref _changeVersion))
+                {
+                    _hasUnsavedChanges = false;
+                    StatusText = "Enregistré";
+                }
+                else
+                {
+                    _hasUnsavedChanges = true;
+                    ScheduleAutoSave();
+                }
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                // A newer edit, explicit save or rollback superseded this save.
+            }
+            catch (Exception exception)
+            {
+                _hasUnsavedChanges = true;
+                StatusText = $"Échec de sauvegarde — {exception.Message}";
+            }
+        }, TimeSpan.FromMilliseconds(650));
+    }
+
+    private async Task FlushAutoSaveAsync(CancellationToken cancellationToken = default)
+    {
+        await _autoSave.CancelAsync();
+        if (_hasUnsavedChanges && _item is not null)
+        {
+            await _viewModel.SaveDetailsAsync(_item, cancellationToken);
+            _hasUnsavedChanges = false;
+            StatusText = "Enregistré";
+        }
     }
 
     private void OnEditModeClicked(object? sender, EventArgs e)
@@ -341,7 +406,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         {
             if (IsDirty)
             {
-                var choice = await DisplayActionSheet(
+                var choice = await DisplayActionSheetAsync(
                     "Modifications non enregistrées",
                     "Rester",
                     null,
@@ -353,13 +418,13 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
                 if (choice == "Enregistrer")
                     await SaveCurrentChangesAsync();
                 else if (choice == "Abandonner")
-                    DiscardEditingChanges();
+                    await DiscardEditingChangesAsync();
                 else
                     return;
             }
             else if (IsEditing)
             {
-                DiscardEditingChanges();
+                await DiscardEditingChangesAsync();
             }
 
             await Shell.Current.GoToAsync("..");
@@ -382,7 +447,9 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         if (_item is null)
             throw new InvalidOperationException("Le rendez-vous n’est pas chargé.");
 
-        await _viewModel.SaveDetailsAsync(_item);
+        await FlushAutoSaveAsync();
+        if (_hasUnsavedChanges)
+            await _viewModel.SaveDetailsAsync(_item);
         foreach (var block in _item.Blocks)
         {
             block.IsUnlocked = false;
@@ -390,27 +457,42 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         }
         SetSummaryUnlocked(false);
         _editingSession.Complete();
+        _hasUnsavedChanges = false;
         IsDirty = false;
         StatusText = "Modification sauvegardée";
         IsEditing = false;
     }
 
-    private void DiscardEditingChanges()
+    private async Task DiscardEditingChangesAsync()
     {
         if (_item is null || !_editingSession.IsActive)
             return;
 
-        _editingSession.RestoreValues((id, value) =>
+        await _autoSave.CancelAsync();
+        _isRestoringSession = true;
+        try
         {
-            foreach (var cell in _item.Blocks.SelectMany(block => block.Fields)
-                         .Concat(_item.DisplayCells)
-                         .Where(cell => cell.FieldDefinitionId == id))
-                cell.Value = value;
+            _editingSession.RestoreValues((id, value) =>
+            {
+                foreach (var cell in _item.Blocks.SelectMany(block => block.Fields)
+                             .Concat(_item.DisplayCells)
+                             .Where(cell => cell.FieldDefinitionId == id))
+                    cell.Value = value;
 
-            if (id == _item.ReportFieldId) _item.Report = value;
-            if (id == _item.CommentsFieldId) _item.Comments = value;
-            if (id == _item.UrlFieldId) _item.Url = value;
-        });
+                if (id == _item.ReportFieldId) _item.Report = value;
+                if (id == _item.CommentsFieldId) _item.Comments = value;
+                if (id == _item.UrlFieldId) _item.Url = value;
+            });
+        }
+        finally
+        {
+            _isRestoringSession = false;
+        }
+
+        // Intermediate autosaves may already be durable. Cancel therefore
+        // writes the session baseline back rather than only changing the UI.
+        if (IsDirty || _hasUnsavedChanges)
+            await _viewModel.SaveDetailsAsync(_item, CancellationToken.None, validateRequired: false);
 
         _editingSession.SetUnlocked(_editingSession.UnlockedElementIds.ToArray(), false);
         foreach (var block in _item.Blocks)
@@ -419,13 +501,15 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
             foreach (var field in block.Fields) field.IsUnlocked = false;
         }
         SetSummaryUnlocked(false);
+        _editingSession.Complete();
+        _hasUnsavedChanges = false;
         IsDirty = false;
         StatusText = "Modifications annulées";
         IsEditing = false;
     }
 
-    private void OnCancelClicked(object? sender, EventArgs e) =>
-        DiscardEditingChanges();
+    private async void OnCancelClicked(object? sender, EventArgs e) =>
+        await DiscardEditingChangesAsync();
 
     private async void OnAttachDocumentClicked(object? sender, EventArgs e)
     {

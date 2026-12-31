@@ -446,7 +446,10 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
         return new AgendaHistoryPreviewResult(items, Records.Count, _maxVisibleOccurrences);
     }
 
-    public async Task SaveDetailsAsync(AgendaHistoryRecordItem item, CancellationToken cancellationToken = default)
+    public async Task SaveDetailsAsync(
+        AgendaHistoryRecordItem item,
+        CancellationToken cancellationToken = default,
+        bool validateRequired = true)
     {
         ArgumentNullException.ThrowIfNull(item);
         var values = new Dictionary<Guid, string>();
@@ -465,7 +468,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
 
         foreach (var cell in editableCells)
         {
-            if (cell.IsRequired && string.IsNullOrWhiteSpace(cell.Value))
+            if (validateRequired && cell.IsRequired && string.IsNullOrWhiteSpace(cell.Value))
                 throw new InvalidOperationException($"Le champ « {cell.Label} » est obligatoire.");
             values[cell.FieldDefinitionId] = SerializeDisplayCell(cell);
         }
@@ -475,7 +478,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
         {
             foreach (var cell in item.DisplayCells.Where(cell => cell.IsEditable))
             {
-                if (cell.IsRequired && string.IsNullOrWhiteSpace(cell.Value))
+                if (validateRequired && cell.IsRequired && string.IsNullOrWhiteSpace(cell.Value))
                     throw new InvalidOperationException($"Le champ « {cell.Label} » est obligatoire.");
                 values[cell.FieldDefinitionId] = SerializeDisplayCell(cell);
             }
