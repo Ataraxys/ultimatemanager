@@ -2236,6 +2236,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                     if (isStandalone)
                     {
                         block.IsDragSource = true;
+                        foreach (var standaloneBlock in _viewModel.EditableDynamicBlocks.Where(item => item.IsStandaloneGroup))
+                            SetFieldDropScope(standaloneBlock, true);
                         IsBlockDragActive = false;
                         IsFieldDragActive = true;
                     }
@@ -2748,6 +2750,13 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
             var targetContext = GetDropTargetBindingContext(sender);
             LogDragOverTarget("Target.DragOver", sender);
+            if (IsNoOpInsertionTarget(sender, e))
+            {
+                e.AcceptedOperation = DataPackageOperation.None;
+                SetDropTargetVisual(sender, false, false);
+                return;
+            }
+
             if (IsBlockDragActive &&
                 (targetContext is not DynamicRecordBlockItem targetBlock ||
                  (!_dragCoordinator.IsActive && !targetBlock.IsDropTargetEnabled) ||
