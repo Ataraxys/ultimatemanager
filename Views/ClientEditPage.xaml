@@ -172,6 +172,9 @@
                                     <DataTrigger TargetType="Grid" Binding="{Binding IsDragSource}" Value="True">
                                         <Setter Property="IsVisible" Value="False" />
                                     </DataTrigger>
+                                    <DataTrigger TargetType="Grid" Binding="{Binding IsNoOpInsertionTarget}" Value="True">
+                                        <Setter Property="IsVisible" Value="True" />
+                                    </DataTrigger>
                                 </Grid.Triggers>
                                 <Border x:Name="InsertionIndicator" AutomationId="InsertionIndicator" HeightRequest="30" Margin="8,0" Padding="8,3"
                                         VerticalOptions="Center" StrokeThickness="1" Stroke="{DynamicResource DragTargetBorder}" StrokeShape="RoundRectangle 10"
@@ -374,6 +377,9 @@
                                                             </DataTrigger>
                                                             <DataTrigger TargetType="Grid" Binding="{Binding IsDragSource}" Value="True">
                                                                 <Setter Property="IsVisible" Value="False" />
+                                                            </DataTrigger>
+                                                            <DataTrigger TargetType="Grid" Binding="{Binding IsNoOpInsertionTarget}" Value="True">
+                                                                <Setter Property="IsVisible" Value="True" />
                                                             </DataTrigger>
                                                         </Grid.Triggers>
                                                         <Border x:Name="InsertionIndicator" HeightRequest="28" Margin="8,0" Padding="8,3"
@@ -607,6 +613,13 @@
                                         <Border AutomationId="TailInsertionIndicator" HeightRequest="30" Margin="6,0" Padding="8,3"
                                                 VerticalOptions="Center" Stroke="{DynamicResource DragTargetBorder}" StrokeThickness="1" StrokeShape="RoundRectangle 9"
                                                 BackgroundColor="{DynamicResource DragTargetBackground}">
+                                            <Border.Triggers>
+                                                <DataTrigger TargetType="Border" Binding="{Binding IsNoOpInsertionTarget}" Value="True">
+                                                    <Setter Property="BackgroundColor" Value="#E1E3E6" />
+                                                    <Setter Property="Stroke" Value="#9AA0A6" />
+                                                    <Setter Property="Opacity" Value="0.55" />
+                                                </DataTrigger>
+                                            </Border.Triggers>
                                             <Label Text="↓" FontSize="18" FontAttributes="Bold"
                                                    TextColor="{DynamicResource Accent}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
                                         </Border>
