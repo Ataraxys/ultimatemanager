@@ -2475,14 +2475,24 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             if (IsNoOpInsertionTarget(sender, e))
             {
                 e.AcceptedOperation = DataPackageOperation.None;
+
+                // A pointer can cross directly from one insertion zone to another
+                // without MAUI delivering DragLeave for the previous zone. Clear
+                // the previously highlighted insertion target unconditionally.
+                ResetInsertionZoneVisual();
+                if (_activeBlockInsertionTarget is not null)
+                    _activeBlockInsertionTarget.IsReorderTarget = false;
+                if (_activeFieldInsertionTarget is not null)
+                    _activeFieldInsertionTarget.IsReorderTarget = false;
+                _activeBlockInsertionTarget = null;
+                _activeFieldInsertionTarget = null;
+
                 if (GetDropTargetElement(sender) is Grid invalidZone)
-                {
-                    if (ReferenceEquals(_activeInsertionZone, invalidZone))
-                        ResetInsertionZoneVisual();
                     invalidZone.Opacity = 0.18;
-                }
                 if (targetContext is DynamicRecordBlockItem invalidBlock)
                     invalidBlock.IsReorderTarget = false;
+                if (targetContext is DynamicRecordFieldItem invalidField)
+                    invalidField.IsReorderTarget = false;
                 return;
             }
             if (IsBlockDragActive &&
