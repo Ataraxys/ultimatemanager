@@ -862,9 +862,8 @@ public partial class ClientEditViewModel(
         foreach (var block in _dynamicRecordViewModel.Blocks)
             block.IsUnlocked = false;
 
-        _editingSession.Complete();
         HasPendingChanges = false;
-        AutoSaveStatus = string.Empty;
+        AutoSaveStatus = "Modifications annulées";
         OnPropertyChanged(nameof(AutoSaveStatus));
         OnPropertyChanged(nameof(HasPendingEdits));
         OnPropertyChanged(nameof(CanEditFieldValues));
