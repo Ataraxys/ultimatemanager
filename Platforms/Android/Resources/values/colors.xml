@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#512BD4</color>
-    <color name="colorPrimaryDark">#2B0B98</color>
-    <color name="colorAccent">#2B0B98</color>
+    <!-- Keep native Android controls (date/time pickers, dialogs, selection handles)
+         aligned with the current UltimateManager green theme instead of MAUI purple. -->
+    <color name="colorPrimary">#176B57</color>
+    <color name="colorPrimaryDark">#102F28</color>
+    <color name="colorAccent">#176B57</color>
 </resources>
