@@ -53,6 +53,7 @@ public partial class ClientEditViewModel(
     private readonly DebouncedAsyncOperation _coreAutoSave = new();
     private bool _isLoadingClient;
     private bool _coreAutoSavePending;
+    private bool _hasPendingChanges;
     private readonly SemaphoreSlim _coreSaveGate = new(1, 1);
     private readonly HashSet<DynamicRecordFieldItem> _observedFields = [];
     private static readonly HashSet<string> AutoSaveProperties =
@@ -71,6 +72,16 @@ public partial class ClientEditViewModel(
     ];
 
     public string AutoSaveStatus { get; private set; } = string.Empty;
+    public bool HasPendingChanges
+    {
+        get => _hasPendingChanges;
+        private set
+        {
+            if (SetProperty(ref _hasPendingChanges, value))
+                OnPropertyChanged(nameof(HasPendingChanges));
+        }
+    }
+    public bool HasPendingEdits => HasPendingChanges || CanUndoStructure;
     public bool HasAutoSaveError => AutoSaveStatus.StartsWith("Échec", StringComparison.Ordinal);
     public bool IsSaving { get; private set; }
 
@@ -336,72 +347,33 @@ public partial class ClientEditViewModel(
         _isLoadingClient = false;
     }
 
-    partial void OnIdentityChanged(string value) => ScheduleCoreAutoSave();
+    partial void OnIdentityChanged(string value) => MarkPendingChanges();
     partial void OnTagsTextChanged(string value)
     {
         OnPropertyChanged(nameof(TagPreviewItems));
-        ScheduleCoreAutoSave();
+        MarkPendingChanges();
     }
-    partial void OnPhoneNumberChanged(string value) => ScheduleCoreAutoSave();
-    partial void OnEmailChanged(string? value) => ScheduleCoreAutoSave();
-    partial void OnAddressChanged(string value) => ScheduleCoreAutoSave();
-    partial void OnPostalCodeChanged(string value) => ScheduleCoreAutoSave();
-    partial void OnCityChanged(string value) => ScheduleCoreAutoSave();
-    partial void OnCountryChanged(string value) => ScheduleCoreAutoSave();
-    partial void OnLatitudeChanged(string? value) => ScheduleCoreAutoSave();
-    partial void OnLongitudeChanged(string? value) => ScheduleCoreAutoSave();
-    partial void OnCommentChanged(string value) => ScheduleCoreAutoSave();
+    partial void OnPhoneNumberChanged(string value) => MarkPendingChanges();
+    partial void OnEmailChanged(string? value) => MarkPendingChanges();
+    partial void OnAddressChanged(string value) => MarkPendingChanges();
+    partial void OnPostalCodeChanged(string value) => MarkPendingChanges();
+    partial void OnCityChanged(string value) => MarkPendingChanges();
+    partial void OnCountryChanged(string value) => MarkPendingChanges();
+    partial void OnLatitudeChanged(string? value) => MarkPendingChanges();
+    partial void OnLongitudeChanged(string? value) => MarkPendingChanges();
+    partial void OnCommentChanged(string value) => MarkPendingChanges();
 
-    private void ScheduleCoreAutoSave()
+    private void MarkPendingChanges()
     {
-        if (!_isExistingClient || _isLoadingClient || IsStructureEditing)
+        if (!_isExistingClient || _isLoadingClient)
             return;
 
         _coreAutoSavePending = true;
-        AutoSaveStatus = "Modifications en cours…";
+        HasPendingChanges = true;
+        AutoSaveStatus = "Modifications en attente";
         OnPropertyChanged(nameof(AutoSaveStatus));
         OnPropertyChanged(nameof(HasAutoSaveError));
-        _ = _coreAutoSave.ScheduleAsync(
-            SaveCoreFieldsAsync,
-            TimeSpan.FromMilliseconds(750));
-    }
-
-    private async Task SaveCoreFieldsAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            await _coreSaveGate.WaitAsync(cancellationToken);
-            try
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (string.IsNullOrWhiteSpace(Identity) ||
-                    !ClientLocationInputOperations.TryParseLatitude(Latitude, out var latitude) ||
-                    !ClientLocationInputOperations.TryParseLongitude(Longitude, out var longitude))
-                    throw new InvalidOperationException("Vérifiez l’identité et les coordonnées GPS.");
-
-                await _clientService.UpdateAsync(CreateClient(latitude, longitude));
-                if (!cancellationToken.IsCancellationRequested)
-                {
-                    _coreAutoSavePending = false;
-                    AutoSaveStatus = "Modification sauvegardée";
-                }
-            }
-            finally
-            {
-                _coreSaveGate.Release();
-            }
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
-        catch
-        {
-            if (!cancellationToken.IsCancellationRequested)
-                AutoSaveStatus = "Échec de sauvegarde — vérifiez les données";
-        }
-        finally
-        {
-            OnPropertyChanged(nameof(AutoSaveStatus));
-            OnPropertyChanged(nameof(HasAutoSaveError));
-        }
+        OnPropertyChanged(nameof(HasPendingEdits));
     }
 
     /// <summary>
@@ -839,32 +811,9 @@ public partial class ClientEditViewModel(
         if (!_isExistingClient)
             return;
 
+        // Explicit validation owns persistence. Navigation and lock changes must never save implicitly.
         await _dynamicAutoSave.CancelAsync();
         _coreAutoSave.Cancel();
-        await SavePendingFieldValuesAsync(cancellationToken);
-
-        if (_coreAutoSavePending)
-        {
-            if (string.IsNullOrWhiteSpace(Identity) ||
-                !ClientLocationInputOperations.TryParseLatitude(Latitude, out var latitude) ||
-                !ClientLocationInputOperations.TryParseLongitude(Longitude, out var longitude))
-                throw new InvalidOperationException("Vérifiez l’identité et les coordonnées avant de quitter.");
-
-            await _coreSaveGate.WaitAsync(cancellationToken);
-            try
-            {
-                await _clientService.UpdateAsync(CreateClient(latitude, longitude));
-                _coreAutoSavePending = false;
-            }
-            finally
-            {
-                _coreSaveGate.Release();
-            }
-        }
-
-        AutoSaveStatus = "Enregistré automatiquement";
-        OnPropertyChanged(nameof(AutoSaveStatus));
-            OnPropertyChanged(nameof(HasAutoSaveError));
     }
 
     private void ObserveDynamicFields()
@@ -902,9 +851,8 @@ public partial class ClientEditViewModel(
         AutoSaveStatus = "Modifications en cours…";
         OnPropertyChanged(nameof(AutoSaveStatus));
         OnPropertyChanged(nameof(HasAutoSaveError));
-        _ = _dynamicAutoSave.ScheduleAsync(
-            SaveDynamicFieldsAfterPauseAsync,
-            TimeSpan.FromMilliseconds(750));
+        HasPendingChanges = true;
+        OnPropertyChanged(nameof(HasPendingEdits));
     }
 
     private async Task SavePendingFieldValuesAsync(CancellationToken cancellationToken)
