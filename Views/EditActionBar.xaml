@@ -59,7 +59,8 @@
                     BackgroundColor="{DynamicResource Accent}"
                     TextColor="{DynamicResource OnAccent}"
                     IsVisible="{Binding Source={x:Reference Root}, Path=IsSaveVisible}"
-                    SemanticProperties.Description="Enregistrer les modifications" />
+                    IsEnabled="{Binding Source={x:Reference Root}, Path=IsSaveEnabled}"
+                    SemanticProperties.Description="Valider les modifications" />
         </Grid>
     </Border>
 </ContentView>
