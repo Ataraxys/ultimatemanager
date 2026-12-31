@@ -38,7 +38,9 @@ public partial class ClientEditViewModel(
     private void EnsureEditingSession()
     {
         if (_editingSession.IsActive) return;
-        var fields = EditableDynamicBlocks.SelectMany(block => block.Fields)
+        // Snapshot the complete record, not only the currently selected page.
+        // Standalone fields are stored separately and must not be duplicated via DisplayBlocks.
+        var fields = _dynamicRecordViewModel.Blocks.SelectMany(block => block.Fields)
             .Concat(_dynamicRecordViewModel.StandaloneFields)
             .ToArray();
         // Keep identity validation strict: duplicate IDs must fail visibly rather
@@ -380,7 +382,7 @@ public partial class ClientEditViewModel(
     partial void OnCommentChanged(string value) => MarkPendingChanges();
 
     private IEnumerable<KeyValuePair<Guid, string>> CaptureDynamicFieldValues() =>
-        EditableDynamicBlocks.SelectMany(block => block.Fields)
+        _dynamicRecordViewModel.Blocks.SelectMany(block => block.Fields)
             .Concat(_dynamicRecordViewModel.StandaloneFields)
             .Select(field => new KeyValuePair<Guid, string>(field.Id, field.SerializeValue()));
 
@@ -849,11 +851,17 @@ public partial class ClientEditViewModel(
         if (_editingSession.IsActive)
         {
             var baseline = _editingSession.GetValuesToRestore();
-            foreach (var field in EditableDynamicBlocks.SelectMany(block => block.Fields)
+            _editingSession.RestoreValues((id, value) =>
+            {
+                var field = _dynamicRecordViewModel.Blocks.SelectMany(block => block.Fields)
+                    .Concat(_dynamicRecordViewModel.StandaloneFields)
+                    .FirstOrDefault(candidate => candidate.Id == id);
+                field?.RestoreSerializedValue(value);
+            });
+
+            foreach (var field in _dynamicRecordViewModel.Blocks.SelectMany(block => block.Fields)
                          .Concat(_dynamicRecordViewModel.StandaloneFields))
             {
-                if (baseline.TryGetValue(field.Id, out var value))
-                    field.RestoreSerializedValue(value);
                 field.IsEditing = false;
             }
         }
