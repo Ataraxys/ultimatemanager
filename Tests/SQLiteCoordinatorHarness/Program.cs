@@ -3447,8 +3447,10 @@ static async Task TestDraftTemplateSwitchAndCancelNoWritesAsync()
 
     await viewModel.LoadDraftAsync(templateB);
     var fieldsB = viewModel.Blocks.SelectMany(block => block.Fields).ToList();
-    Assert(fieldsB.Single(field => field.Label == " eMaIl ").Value == "qa@example.test", "La valeur compatible ne suit pas le champ renommé par casse/espaces.");
-    Assert(fieldsB.Single(field => field.Label == "Nom").Value == "Client A", "La valeur compatible n'a pas été conservée pour le second champ.");
+    Assert(fieldsB.Single(field => field.Label == " eMaIl ").Value == string.Empty,
+        "Un champ d'un autre template ne doit jamais récupérer une valeur par correspondance de libellé.");
+    Assert(fieldsB.Single(field => field.Label == "Nom").Value == string.Empty,
+        "Les valeurs d'un autre template ne doivent être transférées que si le FieldDefinitionId est identique.");
 
     var ambiguousTemplate = CreateDraftTemplate("C", ("Email", FieldType.Email), (" email ", FieldType.Email));
     await viewModel.LoadDraftAsync(ambiguousTemplate);
