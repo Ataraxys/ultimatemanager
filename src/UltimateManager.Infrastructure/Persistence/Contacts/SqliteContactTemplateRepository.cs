@@ -107,6 +107,7 @@ public sealed class SqliteContactTemplateRepository : IContactTemplateRepository
         var now = DateTime.UtcNow;
         await _database.ExecuteTransactionAsync(connection =>
         {
+            var sourceFieldIdentities = new Dictionary<Guid, Guid>();
             if (definition.SourceTemplateId is Guid sourceTemplateId)
             {
                 var sourceTemplate = connection.Find<EntityTemplateRow>(sourceTemplateId);
@@ -141,6 +142,7 @@ public sealed class SqliteContactTemplateRepository : IContactTemplateRepository
                             sourceField.SourceFieldDefinitionId = canonicalId;
                             connection.Update(sourceField);
                         }
+                        sourceFieldIdentities[field.SourceId] = canonicalId;
                     }
                 }
 
@@ -157,6 +159,7 @@ public sealed class SqliteContactTemplateRepository : IContactTemplateRepository
                         sourceField.SourceFieldDefinitionId = canonicalId;
                         connection.Update(sourceField);
                     }
+                    sourceFieldIdentities[field.SourceId] = canonicalId;
                 }
             }
 
@@ -199,7 +202,7 @@ public sealed class SqliteContactTemplateRepository : IContactTemplateRepository
                         Id = fieldId,
                         BlockDefinitionId = blockId,
                         TemplateId = templateId,
-                        SourceFieldDefinitionId = field.SourceIdentityId ?? field.SourceId,
+                        SourceFieldDefinitionId = field.SourceIdentityId ?? sourceFieldIdentities.GetValueOrDefault(field.SourceId, field.SourceId),
                         Label = field.Label?.Trim() ?? string.Empty,
                         FieldType = (int)field.FieldType,
                         DisplayOrder = field.DisplayOrder,
@@ -217,7 +220,7 @@ public sealed class SqliteContactTemplateRepository : IContactTemplateRepository
                     Id = fieldId,
                     BlockDefinitionId = null,
                     TemplateId = templateId,
-                    SourceFieldDefinitionId = field.SourceId,
+                    SourceFieldDefinitionId = field.SourceIdentityId ?? sourceFieldIdentities.GetValueOrDefault(field.SourceId, field.SourceId),
                     Label = field.Label?.Trim() ?? string.Empty,
                     FieldType = (int)field.FieldType,
                     DisplayOrder = field.DisplayOrder,

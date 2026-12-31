@@ -6098,6 +6098,18 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAnd
         Assert(actual == expected,
             $"La provenance canonique doit préserver les valeurs entre plusieurs générations de templates. Contact={client.FirstName}, attendu={expected}, obtenu={actual}.");
     }
+
+    // A contact provisioned later from a reusable template must inherit its
+    // canonical source identity, not the reusable template's generated FieldId.
+    var lateClient = CreateClient("Nouveau", "Contact dérivé");
+    lateClient.WorkspaceId = workspace.WorkspaceId;
+    using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
+        raw.Insert(lateClient);
+    var lateTemplate = await service.EnsureClientTemplateAsync(lateClient.Id, lineageTemplate.Template.Id);
+    var lateField = lateTemplate.Blocks.SelectMany(item => item.Fields).Single();
+    Assert(lateField.SourceFieldDefinitionId == field.Id,
+        "La création tardive d'une fiche depuis un modèle réutilisable doit préserver l'identité source canonique.");
+
 });
 
 static Task TestDynamicFieldTypeChangePreservesValueAsync() => WithDynamicServiceAsync(async service =>
