@@ -82,55 +82,129 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         }
     }
 
-    protected override async void OnDisappearing()
+    protected override void OnDisappearing()
     {
-        // Modal pickers/editors and child Shell pages only cover this page.
-        // Keep the edit session alive; prompt only when the contact page is left.
-        if (_isNavigatingToChildPage || _isOpeningLocationPicker || Navigation.ModalStack.Count > 0)
-        {
-            base.OnDisappearing();
-            return;
-        }
+        if (Shell.Current is { } shell)
+            shell.Navigating -= OnShellNavigating;
+        base.OnDisappearing();
+    }
 
+    protected override bool OnBackButtonPressed()
+    {
+        if (_isNavigatingToChildPage)
+            return base.OnBackButtonPressed();
+
+        _ = HandleLeaveAsync();
+        return true;
+    }
+
+    private async void OnShellNavigating(object? sender, ShellNavigatingEventArgs args)
+    {
+        if (_isNavigatingToChildPage || _isHandlingLeave || !args.CanCancel ||
+            args.Source != ShellNavigationSource.Pop ||
+            (!_viewModel.IsEditing && !_viewModel.HasPendingChanges))
+            return;
+
+        var deferral = args.GetDeferral();
+        args.Cancel();
+        var shouldNavigate = false;
+        _isHandlingLeave = true;
         try
         {
-            if (_viewModel.IsEditing && _viewModel.HasPendingChanges)
-            {
-                var save = await DisplayAlertAsync(
-                    "Modifications non enregistrées",
-                    "Tu as des modifications en attente. Veux-tu les enregistrer avant de quitter cette fiche ?",
-                    "Enregistrer",
-                    "Abandonner");
-
-                if (save)
-                {
-                    var saved = await _viewModel.SaveEditingAsync();
-                    if (!saved)
-                        await DisplayAlertAsync(
-                            "Enregistrement impossible",
-                            string.IsNullOrWhiteSpace(_viewModel.ValidationError)
-                                ? "Les modifications n’ont pas pu être enregistrées."
-                                : _viewModel.ValidationError,
-                            "OK");
-                }
-                else
-                {
-                    await _viewModel.CancelEditingAsync();
-                }
-            }
-            else if (_viewModel.IsEditing)
-            {
-                // Leaving an untouched edit session should still close it and
-                // restore every block to its locked/read-only state.
-                await _viewModel.CancelEditingAsync();
-            }
+            shouldNavigate = await ResolveLeaveChoiceAsync();
         }
         catch (Exception exception)
         {
-            await DisplayAlertAsync("Opération impossible", exception.Message, "OK");
+            await DisplayAlertAsync(
+                "Impossible de quitter",
+                $"Les modifications sont toujours présentes. {exception.Message}",
+                "OK");
+        }
+        finally
+        {
+            deferral.Complete();
+            _isHandlingLeave = false;
         }
 
-        base.OnDisappearing();
+        if (shouldNavigate)
+        {
+            try
+            {
+                await Shell.Current.GoToAsync("..");
+            }
+            catch (Exception exception)
+            {
+                await DisplayAlertAsync("Navigation impossible", exception.Message, "OK");
+            }
+        }
+    }
+
+    private bool _isHandlingLeave;
+
+    private async Task HandleLeaveAsync()
+    {
+        if (_isHandlingLeave)
+            return;
+
+        _isHandlingLeave = true;
+        try
+        {
+            if (await ResolveLeaveChoiceAsync())
+                await Shell.Current.GoToAsync("..");
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync(
+                "Impossible de quitter",
+                $"Les modifications sont toujours présentes. {exception.Message}",
+                "OK");
+        }
+        finally
+        {
+            _isHandlingLeave = false;
+        }
+    }
+
+    private async Task<bool> ResolveLeaveChoiceAsync()
+    {
+        if (!_viewModel.IsEditing)
+            return true;
+
+        if (!_viewModel.HasPendingChanges)
+        {
+            await _viewModel.CancelEditingAsync();
+            return true;
+        }
+
+        var choice = await DisplayActionSheetAsync(
+            "Modifications en attente",
+            "Rester",
+            null,
+            "Enregistrer",
+            "Abandonner");
+
+        if (choice == "Rester" || string.IsNullOrWhiteSpace(choice))
+            return false;
+
+        if (choice == "Enregistrer")
+        {
+            if (!await _viewModel.SaveEditingAsync())
+                throw new InvalidOperationException(
+                    string.IsNullOrWhiteSpace(_viewModel.ValidationError)
+                        ? "La sauvegarde n’a pas été confirmée."
+                        : _viewModel.ValidationError);
+            _reloadOnAppearing = true;
+            return true;
+        }
+
+        if (choice == "Abandonner")
+        {
+            await _viewModel.CancelEditingAsync();
+            _reloadOnAppearing = true;
+            return true;
+        }
+
+        return false;
     }
 
     private void OnDynamicTextChanged(object? sender, TextChangedEventArgs e)
@@ -174,6 +248,11 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
     {
         base.OnAppearing();
         _isNavigatingToChildPage = false;
+        if (Shell.Current is { } shell)
+        {
+            shell.Navigating -= OnShellNavigating;
+            shell.Navigating += OnShellNavigating;
+        }
         if (_clientId != Guid.Empty && (_reloadOnAppearing || _loadedClientId != _clientId))
         {
             if (await LoadAsync())
