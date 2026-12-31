@@ -124,13 +124,33 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                     throw new InvalidOperationException(
                         "La propagation est refusée : plusieurs valeurs historiques sont associées au même FieldDefinitionId. Aucune donnée n’a été modifiée.");
 
-                // A private template clone has different FieldDefinitionIds from its reusable
-                // source. Without a persisted source-ID mapping, values cannot be transferred
-                // safely. Never infer identity from labels or field types.
-                if (oldValues.Count > 0)
+                // Private field IDs differ from reusable field IDs. Resolve persisted
+                // source identity only; labels, types and positions are never identity keys.
+                var targetSourceFieldIds = definition.Blocks.SelectMany(block => block.Fields)
+                    .Concat(standaloneSourceFields)
+                    .Select(field => field.SourceId)
+                    .ToHashSet();
+                if (oldValues.Any(value =>
+                        !oldFieldsById.TryGetValue(value.FieldDefinitionId, out var oldField) ||
+                        oldField.SourceFieldDefinitionId is null))
                     throw new InvalidOperationException(
-                        "La propagation est suspendue pour ce contact : son ancien modèle ne contient pas de correspondance d'identité entre les champs privés et le modèle réutilisable. " +
+                        "La propagation est suspendue pour ce contact : une valeur historique ne possède pas de correspondance d'identité persistée. " +
                         "Les valeurs existantes sont conservées ; aucune migration par libellé n'est autorisée.");
+
+                var oldValuesBySourceId = new Dictionary<Guid, FieldValueRow>();
+                foreach (var value in oldValues)
+                {
+                    var sourceFieldId = oldFieldsById[value.FieldDefinitionId].SourceFieldDefinitionId!.Value;
+                    if (!oldValuesBySourceId.TryAdd(sourceFieldId, value))
+                        throw new InvalidOperationException(
+                            "La propagation est refusée : plusieurs valeurs historiques revendiquent le même FieldDefinitionId source.");
+                }
+
+                // Preserve values for source fields still present. Values for fields explicitly
+                // removed from the reusable template are not attached to unrelated fields.
+                var valuesToApply = oldValuesBySourceId
+                    .Where(pair => targetSourceFieldIds.Contains(pair.Key))
+                    .ToDictionary(pair => pair.Key, pair => pair.Value);
 
                 // No dynamic values exist, so replacing the private structure cannot lose data.
                 connection.Execute("DELETE FROM FieldValues WHERE EntityRecordId = ?", record.Id);
@@ -182,9 +202,11 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                         });
 
                         var legacyContact = connection.Find<ContactRow>(record.ExternalEntityId);
-                        var valueJson = legacyContact?.WorkspaceId == workspaceId
-                            ? LegacyValue(legacyContact, sourceField.FieldType, jsonOptions)
-                            : null;
+                        var valueJson = valuesToApply.TryGetValue(sourceField.SourceId, out var existingDynamicValue)
+                            ? existingDynamicValue.ValueJson
+                            : legacyContact?.WorkspaceId == workspaceId
+                                ? LegacyValue(legacyContact, sourceField.FieldType, jsonOptions)
+                                : null;
 
                         if (!string.IsNullOrWhiteSpace(valueJson))
                         {
@@ -216,9 +238,11 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                     });
 
                     var legacyContact = connection.Find<ContactRow>(record.ExternalEntityId);
-                    var valueJson = legacyContact?.WorkspaceId == workspaceId
-                        ? LegacyValue(legacyContact, sourceField.FieldType, jsonOptions)
-                        : null;
+                    var valueJson = valuesToApply.TryGetValue(sourceField.SourceId, out var existingDynamicValue)
+                        ? existingDynamicValue.ValueJson
+                        : legacyContact?.WorkspaceId == workspaceId
+                            ? LegacyValue(legacyContact, sourceField.FieldType, jsonOptions)
+                            : null;
                     if (!string.IsNullOrWhiteSpace(valueJson))
                     {
                         connection.Insert(new FieldValueRow

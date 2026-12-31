@@ -36,6 +36,7 @@ internal sealed class FieldDefinitionRow
     [PrimaryKey] public Guid Id { get; set; }
     [Indexed] public Guid? BlockDefinitionId { get; set; }
     [Indexed] public Guid TemplateId { get; set; }
+    [Indexed] public Guid? SourceFieldDefinitionId { get; set; }
     public string Label { get; set; } = string.Empty;
     public int FieldType { get; set; }
     public int DisplayOrder { get; set; }

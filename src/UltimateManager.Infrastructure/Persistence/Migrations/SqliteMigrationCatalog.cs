@@ -27,7 +27,8 @@ public static class SqliteMigrationCatalog
             new MeetingReminderMigration(),
             new WhatsAppGroupsMigration(),
             new GenericListsMigration(),
-            new ListFieldMappingsMigration()
+            new ListFieldMappingsMigration(),
+            new SourceFieldIdentityMigration()
         ];
     }
 }
