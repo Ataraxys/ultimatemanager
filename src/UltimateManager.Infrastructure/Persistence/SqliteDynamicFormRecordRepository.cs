@@ -334,6 +334,166 @@ public sealed class SqliteDynamicFormRecordRepository : IDynamicFormRecordReposi
         }, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<DynamicFormRecord>> GetRecordsAsync(
+        IReadOnlyCollection<Guid> recordIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(recordIds);
+        var ids = recordIds.Where(id => id != Guid.Empty).Distinct().ToArray();
+        if (ids.Length == 0)
+            return [];
+
+        await _workspaceContext.EnsureInitializedAsync(cancellationToken);
+        var workspaceId = _workspaceContext.WorkspaceId;
+
+        // Repair legacy/missing block instances in one transaction for the whole
+        // requested set, instead of opening one transaction per record.
+        await _database.ExecuteTransactionAsync(connection =>
+        {
+            var records = new List<EntityRecordRow>();
+            foreach (var batch in ids.Chunk(500))
+            {
+                var batchIds = batch.ToArray();
+                records.AddRange(connection.Table<EntityRecordRow>()
+                    .Where(record => record.WorkspaceId == workspaceId && batchIds.Contains(record.Id))
+                    .ToList());
+            }
+
+            var templateIds = records.Select(record => record.TemplateId).Distinct().ToArray();
+            var templates = new Dictionary<Guid, EntityTemplateRow>();
+            foreach (var batch in templateIds.Chunk(500))
+            {
+                var batchIds = batch.ToArray();
+                foreach (var template in connection.Table<EntityTemplateRow>()
+                    .Where(item => item.WorkspaceId == workspaceId && batchIds.Contains(item.Id)).ToList())
+                    templates[template.Id] = template;
+            }
+
+            foreach (var record in records)
+            {
+                if (!templates.TryGetValue(record.TemplateId, out var template) ||
+                    !string.Equals(template.EntityType, record.EntityType, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("La fiche dynamique référence un modèle absent ou incompatible.");
+
+                var definitions = connection.Table<BlockDefinitionRow>()
+                    .Where(definition => definition.TemplateId == record.TemplateId)
+                    .OrderBy(definition => definition.DisplayOrder)
+                    .ToList();
+                var existingIds = connection.Table<BlockInstanceRow>()
+                    .Where(block => block.EntityRecordId == record.Id)
+                    .ToList()
+                    .Select(block => block.BlockDefinitionId)
+                    .ToHashSet();
+                foreach (var definition in definitions.Where(definition => !existingIds.Contains(definition.Id)))
+                {
+                    connection.Insert(new BlockInstanceRow
+                    {
+                        Id = Guid.NewGuid(),
+                        EntityRecordId = record.Id,
+                        BlockDefinitionId = definition.Id,
+                        Name = definition.Name,
+                        DisplayOrder = definition.DisplayOrder
+                    });
+                }
+            }
+        }, cancellationToken);
+
+        return await _database.ReadAsync(async connection =>
+        {
+            var records = new List<EntityRecordRow>();
+            foreach (var batch in ids.Chunk(500))
+            {
+                var batchIds = batch.ToArray();
+                records.AddRange(await connection.Table<EntityRecordRow>()
+                    .Where(record => record.WorkspaceId == workspaceId && batchIds.Contains(record.Id))
+                    .ToListAsync());
+            }
+            if (records.Count == 0)
+                return (IReadOnlyList<DynamicFormRecord>)[];
+
+            var recordIdsFound = records.Select(record => record.Id).ToHashSet();
+            var templateIds = records.Select(record => record.TemplateId).Distinct().ToArray();
+            var blocks = new List<BlockInstanceRow>();
+            foreach (var batch in recordIdsFound.Chunk(500))
+            {
+                var batchIds = batch.ToArray();
+                blocks.AddRange(await connection.Table<BlockInstanceRow>()
+                    .Where(block => batchIds.Contains(block.EntityRecordId))
+                    .OrderBy(block => block.DisplayOrder)
+                    .ToListAsync());
+            }
+
+            var definitions = new List<BlockDefinitionRow>();
+            var fieldDefinitions = new List<FieldDefinitionRow>();
+            foreach (var batch in templateIds.Chunk(500))
+            {
+                var batchIds = batch.ToArray();
+                definitions.AddRange(await connection.Table<BlockDefinitionRow>()
+                    .Where(item => batchIds.Contains(item.TemplateId)).ToListAsync());
+                fieldDefinitions.AddRange(await connection.Table<FieldDefinitionRow>()
+                    .Where(item => batchIds.Contains(item.TemplateId))
+                    .OrderBy(item => item.DisplayOrder).ToListAsync());
+            }
+
+            var values = new List<FieldValueRow>();
+            foreach (var batch in recordIdsFound.Chunk(500))
+            {
+                var batchIds = batch.ToArray();
+                values.AddRange(await connection.Table<FieldValueRow>()
+                    .Where(item => batchIds.Contains(item.EntityRecordId)).ToListAsync());
+            }
+
+            var definitionsByTemplate = definitions.GroupBy(item => item.TemplateId)
+                .ToDictionary(group => group.Key, group => group.Select(item => item.Id).ToHashSet());
+            var fieldsByTemplate = fieldDefinitions.GroupBy(item => item.TemplateId)
+                .ToDictionary(group => group.Key, group => group.ToArray());
+            var blocksByRecord = blocks.GroupBy(item => item.EntityRecordId)
+                .ToDictionary(group => group.Key, group => group.ToArray());
+            var valuesByRecord = values.GroupBy(item => item.EntityRecordId)
+                .ToDictionary(group => group.Key, group => group.GroupBy(value => value.FieldDefinitionId)
+                    .ToDictionary(valueGroup => valueGroup.Key, valueGroup => valueGroup.First()));
+
+            var result = new List<DynamicFormRecord>(records.Count);
+            foreach (var record in records)
+            {
+                var validDefinitionIds = definitionsByTemplate.GetValueOrDefault(record.TemplateId) ?? [];
+                var recordBlocks = blocksByRecord.GetValueOrDefault(record.Id) ?? [];
+                var recordValues = valuesByRecord.GetValueOrDefault(record.Id) ?? [];
+                var fields = fieldsByTemplate.GetValueOrDefault(record.TemplateId) ?? [];
+                var resultBlocks = recordBlocks
+                    .Where(block => validDefinitionIds.Contains(block.BlockDefinitionId))
+                    .GroupBy(block => block.BlockDefinitionId)
+                    .Select(group => group.OrderBy(block => block.Id).First())
+                    .OrderBy(block => block.DisplayOrder)
+                    .Select(block =>
+                    {
+                        var fieldIds = fields.Where(field => field.BlockDefinitionId == block.BlockDefinitionId)
+                            .Select(field => field.Id);
+                        return new DynamicFormRecordBlock(block.Id, block.BlockDefinitionId, block.Name,
+                            block.DisplayOrder, fieldIds.Where(recordValues.ContainsKey)
+                                .Select(fieldId => ToApplicationValue(recordValues[fieldId])).ToArray());
+                    }).ToArray();
+
+                var standalone = fields.Where(field => field.BlockDefinitionId == null)
+                    .Select(field =>
+                    {
+                        recordValues.TryGetValue(field.Id, out var value);
+                        return new DynamicFormRecordStandaloneField(
+                            new DynamicFormTemplateField(field.Id, field.Label,
+                                (UltimateManager.Domain.Enums.FieldType)field.FieldType,
+                                field.DisplayOrder, field.OptionsJson),
+                            value is null ? null : ToApplicationValue(value));
+                    }).ToArray();
+
+                result.Add(new DynamicFormRecord(record.Id, record.WorkspaceId, record.TemplateId,
+                    record.ExternalEntityId, record.EntityType, record.CreatedAt, record.UpdatedAt,
+                    resultBlocks, standalone));
+            }
+
+            return (IReadOnlyList<DynamicFormRecord>)result;
+        }, cancellationToken);
+    }
+
     private async Task EnsureBlockInstancesAsync(
         EntityRecordRow record,
         Guid workspaceId,
