@@ -64,7 +64,7 @@
          </BindableLayout.ItemTemplate>
         </FlexLayout>
         <Label Grid.Column="1" Grid.Row="2" Text="{Binding City}" FontSize="13" TextColor="{DynamicResource Gray500}" VerticalOptions="Start"/>
-        <ImageButton Grid.Column="2" Grid.RowSpan="3" Source="tag.svg" WidthRequest="38" HeightRequest="38" Padding="9"
+        <ImageButton Grid.Column="2" Grid.RowSpan="3" Source="tag.svg" WidthRequest="48" HeightRequest="48" Padding="9"
                      BackgroundColor="{DynamicResource SurfaceAlt}"
                      CornerRadius="12" Clicked="OnEditTagsClicked"
                      SemanticProperties.Description="Modifier les tags du contact" />

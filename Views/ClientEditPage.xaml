@@ -131,7 +131,7 @@
                 </ScrollView>
 
             </HorizontalStackLayout>
-            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsStructureEditing}"><Button Text=" " ImageSource="more_vertical.svg" Clicked="OnPageOptionsClicked" HorizontalOptions="End" Padding="8,4" BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" FontSize="20" SemanticProperties.Description="Options de la page" /></Grid>
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsStructureEditing}"><Button Text=" " ImageSource="more_vertical.svg" Clicked="OnPageOptionsClicked" HorizontalOptions="End" Padding="8,4" WidthRequest="48" HeightRequest="48" BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" FontSize="20" SemanticProperties.Description="Options de la page" /></Grid>
 
             <Label Text="Contenu de la fiche" Style="{StaticResource SectionTitle}" />
 
@@ -330,7 +330,7 @@
                                                HorizontalOptions="Center" VerticalOptions="Center"
                                                InputTransparent="True" />
                                     </Border>
-                                    <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnBlockOptionsClicked" Padding="8,2" FontSize="20" BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding CanEditBlockStructure}" SemanticProperties.Description="Options du bloc" />
+                                    <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnBlockOptionsClicked" Padding="8,2" WidthRequest="48" HeightRequest="48" FontSize="20" BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding CanEditBlockStructure}" SemanticProperties.Description="Options du bloc" />
                                 </Grid>
                                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
                                     <BindableLayout.ItemTemplate>
@@ -568,7 +568,7 @@
                                 </VerticalStackLayout>
                                 <Button Text=" " ImageSource="plus.svg" Clicked="OnInsertAfterBlockClicked"
                                         InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}"
-                                        HorizontalOptions="Start" WidthRequest="38" HeightRequest="38"
+                                        HorizontalOptions="Start" WidthRequest="48" HeightRequest="48"
                                         Padding="8" CornerRadius="12" BackgroundColor="{DynamicResource Secondary}"
                                         TextColor="{DynamicResource Primary}"
                                         SemanticProperties.Description="Ajouter un bloc, un champ ou une liste après cet élément"
@@ -632,7 +632,7 @@
             <BoxView BackgroundColor="Transparent"><BoxView.GestureRecognizers><TapGestureRecognizer Tapped="OnCloseAddSheetClicked" /></BoxView.GestureRecognizers></BoxView>
             <Border VerticalOptions="End" Margin="10,0,10,10" Padding="18" MaximumHeightRequest="640" BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Gray200}" StrokeShape="RoundRectangle 24">
                 <ScrollView><VerticalStackLayout Spacing="12">
-                    <Grid ColumnDefinitions="*,Auto"><Label Text="Quel type d’élément ajouter ?" FontSize="19" FontFamily="OpenSansSemibold" VerticalOptions="Center" /><Button Grid.Column="1" Text=" " ImageSource="x.svg" Clicked="OnCloseAddSheetClicked" Padding="8,4" BackgroundColor="Transparent" TextColor="{DynamicResource Gray500}" SemanticProperties.Description="Fermer le panneau d’ajout" /></Grid>
+                    <Grid ColumnDefinitions="*,Auto"><Label Text="Quel type d’élément ajouter ?" FontSize="19" FontFamily="OpenSansSemibold" VerticalOptions="Center" /><Button Grid.Column="1" Text=" " ImageSource="x.svg" Clicked="OnCloseAddSheetClicked" Padding="8,4" WidthRequest="48" HeightRequest="48" BackgroundColor="Transparent" TextColor="{DynamicResource Gray500}" SemanticProperties.Description="Fermer le panneau d’ajout" /></Grid>
                     <Button Text="Page" ImageSource="plus.svg"
                             Clicked="OnAddPageFromSheetClicked"
                             HorizontalOptions="Fill"
@@ -673,7 +673,7 @@
                     <Grid ColumnDefinitions="*,Auto">
                         <Label Text="Ajouter un champ" FontSize="18" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
                         <Button Grid.Column="1" Text=" " ImageSource="x.svg" Clicked="OnCloseObjectPickerSheetsClicked"
-                                Padding="8,4" BackgroundColor="Transparent" SemanticProperties.Description="Fermer le sélecteur" />
+                                Padding="8,4" WidthRequest="48" HeightRequest="48" BackgroundColor="Transparent" SemanticProperties.Description="Fermer le sélecteur" />
                     </Grid>
                     <ScrollView MaximumHeightRequest="520">
                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding FieldPaletteItems}" Spacing="6">
@@ -707,7 +707,7 @@
                     <Grid ColumnDefinitions="*,Auto">
                         <Label Text="Choisir une liste" FontSize="18" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
                         <Button Grid.Column="1" Text=" " ImageSource="x.svg" Clicked="OnCloseObjectPickerSheetsClicked"
-                                Padding="8,4" BackgroundColor="Transparent" SemanticProperties.Description="Fermer le sélecteur" />
+                                Padding="8,4" WidthRequest="48" HeightRequest="48" BackgroundColor="Transparent" SemanticProperties.Description="Fermer le sélecteur" />
                     </Grid>
                     <Button Text="Agenda" ImageSource="calendar_days.svg" Clicked="OnAddAgendaWidgetClicked"
                             HorizontalOptions="Fill" Padding="12,10" />

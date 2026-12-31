@@ -18,7 +18,7 @@
                        TextColor="{DynamicResource TextPrimary}" />
             </VerticalStackLayout>
             <ImageButton Grid.Column="1" Source="edit.svg" Clicked="OnEditStructureClicked"
-                         BackgroundColor="Transparent" WidthRequest="42" HeightRequest="42" Padding="10"
+                         BackgroundColor="Transparent" WidthRequest="48" HeightRequest="48" Padding="10"
                          IsVisible="{Binding Source={x:Reference PageRoot}, Path=IsEditing, Converter={StaticResource InverseBooleanConverter}}"
                          SemanticProperties.Description="Modifier le rendez-vous" />
         </Grid>

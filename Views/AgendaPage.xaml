@@ -211,7 +211,7 @@
                                                FontAttributes="Bold" TextColor="{DynamicResource Accent}"
                                                VerticalTextAlignment="Center" />
                                         <ImageButton Grid.Column="1" Source="map_pin.svg"
-                                                     WidthRequest="30" HeightRequest="30" Padding="6"
+                                                     WidthRequest="48" HeightRequest="48" Padding="6"
                                                      BackgroundColor="{DynamicResource SurfaceAlt}"
                                                      CornerRadius="9" Clicked="OnOpenMeetingMapClicked"
                                                      IsVisible="{Binding HasMeetingLocation}"
