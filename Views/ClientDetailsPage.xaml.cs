@@ -101,9 +101,11 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
     {
         if (_isNavigatingToChildPage || _isHandlingLeave || !args.CanCancel ||
             args.Source is not (ShellNavigationSource.Pop or ShellNavigationSource.PopToRoot) ||
+            
             (!_viewModel.IsEditing && !_viewModel.HasPendingChanges))
             return;
 
+        var target = args.Target;
         var deferral = args.GetDeferral();
         args.Cancel();
         var shouldNavigate = false;
@@ -129,7 +131,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         {
             try
             {
-                await Shell.Current.GoToAsync("..");
+                await Shell.Current.GoToAsync(target);
             }
             catch (Exception exception)
             {

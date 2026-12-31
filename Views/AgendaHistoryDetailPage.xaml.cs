@@ -417,9 +417,11 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
     private async void OnShellNavigating(object? sender, ShellNavigatingEventArgs args)
     {
         if (_isHandlingLeave || _isNavigatingToChildPage || !args.CanCancel ||
-            args.Source is not (ShellNavigationSource.Pop or ShellNavigationSource.PopToRoot) || (!IsDirty && !IsEditing))
+            args.Source is not (ShellNavigationSource.Pop or ShellNavigationSource.PopToRoot) ||
+             (!IsDirty && !IsEditing))
             return;
 
+        var target = args.Target;
         var deferral = args.GetDeferral();
         args.Cancel();
         var shouldNavigate = false;
@@ -443,7 +445,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 
         if (shouldNavigate)
         {
-            try { await Shell.Current.GoToAsync(".."); }
+            try { await Shell.Current.GoToAsync(target); }
             catch (Exception exception)
             {
                 await DisplayAlertAsync("Navigation impossible", exception.Message, "OK");
