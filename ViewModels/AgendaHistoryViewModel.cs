@@ -434,7 +434,19 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
         IReadOnlyList<ListFieldSourceMapping> mappings,
         CancellationToken cancellationToken)
     {
-        var meetings = await _meetingRepository.GetForContactAsync(contactId, cancellationToken);
+        var criteria = JsonSerializer.Deserialize<AgendaListCriteria>(list.CriteriaJson, JsonOptions)
+            ?? new AgendaListCriteria(ContactId: contactId);
+        if (criteria.OnlyPast && criteria.OnlyFuture)
+            throw new InvalidOperationException("Les critères Agenda ne peuvent pas demander uniquement les rendez-vous passés et futurs simultanément.");
+
+        var now = DateTime.Now;
+        var meetings = (await _meetingRepository.GetForContactAsync(contactId, cancellationToken))
+            .Where(meeting => criteria.IncludeCancelled || meeting.Status != MeetingStatus.Cancelled)
+            .Where(meeting => !criteria.StartAtOrAfter.HasValue || meeting.StartAt >= criteria.StartAtOrAfter.Value)
+            .Where(meeting => !criteria.StartAtBefore.HasValue || meeting.StartAt < criteria.StartAtBefore.Value)
+            .Where(meeting => !criteria.OnlyPast || meeting.StartAt < now)
+            .Where(meeting => !criteria.OnlyFuture || meeting.StartAt >= now)
+            .ToArray();
         var contact = await _contactRepository.GetByIdAsync(contactId, cancellationToken);
         var contactName = contact is null
             ? string.Empty
@@ -476,6 +488,9 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                 ["agenda.title"] = meeting.Title,
                 ["agenda.status"] = meeting.Status.ToString(),
                 ["agenda.location"] = meeting.Location,
+                ["agenda.meetingAddress"] = meeting.MeetingAddress is null
+                    ? null
+                    : JsonSerializer.Serialize(meeting.MeetingAddress, JsonOptions),
                 ["agenda.notes"] = meeting.Notes
             };
             var values = new Dictionary<Guid, string>();
