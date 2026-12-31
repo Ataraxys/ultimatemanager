@@ -13,6 +13,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
 {
     private readonly IListPresetService _presetService;
     private readonly IMeetingRepository _meetingRepository;
+    private readonly IContactRepository _contactRepository;
     private readonly IListSynchronizationService _synchronizationService;
     private readonly IListRepository _listRepository;
     private readonly IDynamicFormRecordRepository _recordRepository;
@@ -27,6 +28,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
     public AgendaHistoryViewModel(
         IListPresetService presetService,
         IMeetingRepository meetingRepository,
+        IContactRepository contactRepository,
         IListSynchronizationService synchronizationService,
         IListRepository listRepository,
         IDynamicFormRecordRepository recordRepository,
@@ -36,6 +38,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
     {
         _presetService = presetService ?? throw new ArgumentNullException(nameof(presetService));
         _meetingRepository = meetingRepository ?? throw new ArgumentNullException(nameof(meetingRepository));
+        _contactRepository = contactRepository ?? throw new ArgumentNullException(nameof(contactRepository));
         _synchronizationService = synchronizationService ?? throw new ArgumentNullException(nameof(synchronizationService));
         _listRepository = listRepository ?? throw new ArgumentNullException(nameof(listRepository));
         _recordRepository = recordRepository ?? throw new ArgumentNullException(nameof(recordRepository));
@@ -432,6 +435,13 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
         CancellationToken cancellationToken)
     {
         var meetings = await _meetingRepository.GetForContactAsync(contactId, cancellationToken);
+        var contact = await _contactRepository.GetByIdAsync(contactId, cancellationToken);
+        var contactName = contact is null
+            ? string.Empty
+            : string.Join(" ", new[] { contact.FirstName, contact.LastName }
+                .Where(part => !string.IsNullOrWhiteSpace(part))).Trim();
+        if (string.IsNullOrWhiteSpace(contactName))
+            contactName = contact?.Identity ?? string.Empty;
         var links = await _listRepository.GetSourceLinksAsync(list.Id, cancellationToken);
         var linksByMeetingId = links
             .Where(link => string.Equals(link.DataSourceKey, "agenda", StringComparison.OrdinalIgnoreCase))
@@ -457,6 +467,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
             var sourceValues = new Dictionary<string, string?>(StringComparer.Ordinal)
             {
                 ["agenda.contactId"] = meeting.ContactId?.ToString("D"),
+                ["agenda.client"] = contactName,
                 ["agenda.date"] = meeting.StartAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
                 ["agenda.startAt"] = meeting.StartAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
                 ["agenda.startTime"] = meeting.StartAt.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
