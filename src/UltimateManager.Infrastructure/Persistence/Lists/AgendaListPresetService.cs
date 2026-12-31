@@ -70,10 +70,25 @@ public sealed class AgendaListPresetService : IListPresetService
             var existingTemplateReady = await _templateCatalog.GetByIdAsync(
                 existing.RecordTemplateId, cancellationToken)
                 ?? throw new InvalidOperationException("Le modèle de fiche rendez-vous est introuvable.");
-            var requiredBlockId = existingCriteria.RequiredBlockId ?? Guid.Empty;
-            var existingRoleFieldIds = existingMappings
+            // Optional system roles may be absent in older or user-customized
+            // history templates. Never persist Guid.Empty as if it were a configured
+            // field ID: downstream readers correctly treat any non-null ID as a
+            // required reference and would report a broken configuration.
+            var requiredBlockId = existingCriteria.RequiredBlockId is Guid configuredBlockId &&
+                configuredBlockId != Guid.Empty &&
+                existingTemplateReady.Blocks.Any(block => block.Id == configuredBlockId)
+                    ? configuredBlockId
+                    : (Guid?)null;
+            var duplicateSourceRoles = existingMappings
                 .GroupBy(mapping => mapping.SourceFieldKey, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(group => group.Key, group => group.Single().FieldDefinitionId,
+                .Where(group => group.Count() > 1)
+                .Select(group => group.Key)
+                .ToArray();
+            if (duplicateSourceRoles.Length > 0)
+                throw new InvalidOperationException(
+                    $"La configuration de l'historique contient plusieurs mappings pour : {string.Join(", ", duplicateSourceRoles)}.");
+            var existingRoleFieldIds = existingMappings
+                .ToDictionary(mapping => mapping.SourceFieldKey, mapping => mapping.FieldDefinitionId,
                     StringComparer.OrdinalIgnoreCase);
             var existingFieldDefinitions = existingTemplateReady.Blocks.SelectMany(block => block.Fields)
                 .Concat(existingTemplateReady.StandaloneFields ?? [])
@@ -244,13 +259,23 @@ public sealed class AgendaListPresetService : IListPresetService
             var mappedSummaryId = existingMappings.FirstOrDefault(mapping =>
                 string.Equals(mapping.SourceFieldKey, "agenda.notes", StringComparison.OrdinalIgnoreCase))
                 ?.FieldDefinitionId;
-            var summaryFieldId = mappedSummaryId is Guid mappedId && existingFieldDefinitions.ContainsKey(mappedId)
-                ? mappedId
-                : existingRoleFieldIds.GetValueOrDefault("agenda.notes");
-            var commentsFieldId = existingCriteria.CommentsFieldId ?? Guid.Empty;
-            var documentsFieldId = existingCriteria.DocumentsFieldId ?? Guid.Empty;
+            Guid? summaryFieldId = mappedSummaryId is Guid mappedId &&
+                mappedId != Guid.Empty && existingFieldDefinitions.ContainsKey(mappedId)
+                    ? mappedId
+                    : existingRoleFieldIds.TryGetValue("agenda.notes", out var configuredSummaryId) &&
+                      configuredSummaryId != Guid.Empty && existingFieldDefinitions.ContainsKey(configuredSummaryId)
+                        ? configuredSummaryId
+                        : null;
+            Guid? commentsFieldId = existingCriteria.CommentsFieldId is Guid configuredCommentsId &&
+                configuredCommentsId != Guid.Empty && existingFieldDefinitions.ContainsKey(configuredCommentsId)
+                    ? configuredCommentsId
+                    : null;
+            Guid? documentsFieldId = existingCriteria.DocumentsFieldId is Guid configuredDocumentsId &&
+                configuredDocumentsId != Guid.Empty && existingFieldDefinitions.ContainsKey(configuredDocumentsId)
+                    ? configuredDocumentsId
+                    : null;
             Guid? urlFieldId = existingCriteria.UrlFieldId is Guid configuredUrlId &&
-                existingFieldDefinitions.ContainsKey(configuredUrlId)
+                configuredUrlId != Guid.Empty && existingFieldDefinitions.ContainsKey(configuredUrlId)
                     ? configuredUrlId
                     : null;
             var upgradedCriteria = existingCriteria with
