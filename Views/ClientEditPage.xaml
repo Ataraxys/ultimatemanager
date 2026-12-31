@@ -541,9 +541,15 @@
                                     </BindableLayout.ItemTemplate>
                                 </VerticalStackLayout>
                                 <VerticalStackLayout IsVisible="{Binding IsAgendaWidget}" Spacing="8">
-                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                                         <Image Source="calendar_days.svg" WidthRequest="20" HeightRequest="20" VerticalOptions="Center" />
                                         <Label Grid.Column="1" Text="Agenda" FontSize="15" FontAttributes="Bold" VerticalOptions="Center" />
+                                        <Button Grid.Column="2" Text=" " ImageSource="more_vertical.svg"
+                                                Clicked="OnListObjectOptionsClicked" Padding="8,2"
+                                                WidthRequest="44" HeightRequest="44" BackgroundColor="Transparent"
+                                                TextColor="{DynamicResource Primary}"
+                                                IsVisible="{Binding IsStructureEditing}"
+                                                SemanticProperties.Description="Options de l’objet Agenda" />
                                     </Grid>
                                     <Label Text="Aucun rendez-vous pour le moment." FontSize="12"
                                            TextColor="{DynamicResource Gray500}"
@@ -566,10 +572,16 @@
                                             Clicked="OnAddMeetingClicked" HorizontalOptions="Start" />
                                 </VerticalStackLayout>
                                 <VerticalStackLayout IsVisible="{Binding IsAgendaHistoryList}" Spacing="8">
-                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                                         <Image Source="history.svg" WidthRequest="20" HeightRequest="20" VerticalOptions="Center" />
                                         <Label Grid.Column="1" Text="Historique des rendez-vous" FontSize="15"
                                                FontAttributes="Bold" VerticalOptions="Center" />
+                                        <Button Grid.Column="2" Text=" " ImageSource="more_vertical.svg"
+                                                Clicked="OnListObjectOptionsClicked" Padding="8,2"
+                                                WidthRequest="44" HeightRequest="44" BackgroundColor="Transparent"
+                                                TextColor="{DynamicResource Primary}"
+                                                IsVisible="{Binding IsStructureEditing}"
+                                                SemanticProperties.Description="Options de l’objet Historique agenda" />
                                     </Grid>
                                     <Label Text="Les rendez-vous et leurs comptes rendus apparaîtront ici."
                                            FontSize="12" TextColor="{DynamicResource Gray500}"
