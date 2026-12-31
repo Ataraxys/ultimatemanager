@@ -111,6 +111,9 @@ public partial class ClientEditViewModel(
 
     public string PagesSectionTitle => _isExternalRecord ? "Pages du rendez-vous" : "Pages de la fiche";
     public string ContentSectionTitle => _isExternalRecord ? "Structure du rendez-vous" : "Contenu de la fiche";
+    public string StructureModeDescription => _isExternalRecord
+        ? "MODE STRUCTURE DU RENDEZ-VOUS · Modifiez l’organisation des pages, blocs et champs du modèle utilisé par les rendez-vous."
+        : "MODE STRUCTURE · Déverrouillez un bloc pour ajouter ses champs. Maintenez les poignées pour déplacer les éléments ; glissez un onglet pour réordonner les pages.";
 
     public bool IsContactContext => !_isExternalRecord;
 
