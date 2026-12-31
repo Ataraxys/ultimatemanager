@@ -209,6 +209,8 @@ public partial class ClientEditViewModel(
                 {
                     fieldItem.IsStructureProtected = block.IsSystemRequired;
                     fieldItem.CanEditStructure = block.IsStructureEditing && !block.IsSystemRequired;
+                    if (_isExternalRecord && block.IsSystemRequired)
+                        fieldItem.AllowProtectedStructureOptions();
                 }
             }
             return blocks;
