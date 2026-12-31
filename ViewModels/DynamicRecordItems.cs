@@ -87,6 +87,14 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
         set => SetProperty(ref isFieldDropScopeActive, value);
     }
     public bool CanEditBlockStructure => IsStructureEditing && !IsStandaloneGroup && !IsSystemRequired;
+    // Required agenda sections remain protected from deletion, but their options
+    // menu must still expose safe operations such as moving or copying.
+    private bool canShowStructureOptions;
+    public bool CanShowStructureOptions
+    {
+        get => canShowStructureOptions;
+        set => SetProperty(ref canShowStructureOptions, value);
+    }
     public bool CanReceiveReorder => IsReorderTarget && !IsSystemRequired;
     private bool isUnlocked;
     public bool IsUnlocked
