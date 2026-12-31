@@ -182,6 +182,17 @@
                                             <Setter Property="Stroke" Value="{DynamicResource Accent}" />
                                             <Setter Property="StrokeThickness" Value="2" />
                                         </DataTrigger>
+                                    <DataTrigger TargetType="Border" Binding="{Binding IsNoOpInsertionTarget}" Value="True">
+
+                                        <Setter Property="BackgroundColor" Value="#E1E3E6" />
+
+                                        <Setter Property="Stroke" Value="#9AA0A6" />
+
+                                        <Setter Property="StrokeThickness" Value="1" />
+
+                                        <Setter Property="Opacity" Value="0.55" />
+
+                                    </DataTrigger>
                                     </Border.Triggers>
                                     <Label Text="↕" FontSize="18" FontAttributes="Bold"
                                            TextColor="{DynamicResource Accent}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center">
@@ -190,6 +201,13 @@
                                                 <Setter Property="Text" Value="✓" />
                                                 <Setter Property="TextColor" Value="{DynamicResource OnAccent}" />
                                             </DataTrigger>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsNoOpInsertionTarget}" Value="True">
+
+                                            <Setter Property="Text" Value="—" />
+
+                                            <Setter Property="TextColor" Value="#73777D" />
+
+                                        </DataTrigger>
                                         </Label.Triggers>
                                     </Label>
                                 </Border>
@@ -367,6 +385,17 @@
                                                                     <Setter Property="Stroke" Value="{DynamicResource Accent}" />
                                                                     <Setter Property="StrokeThickness" Value="2" />
                                                                 </DataTrigger>
+                                                            <DataTrigger TargetType="Border" Binding="{Binding IsNoOpInsertionTarget}" Value="True">
+
+                                                                <Setter Property="BackgroundColor" Value="#E1E3E6" />
+
+                                                                <Setter Property="Stroke" Value="#9AA0A6" />
+
+                                                                <Setter Property="StrokeThickness" Value="1" />
+
+                                                                <Setter Property="Opacity" Value="0.55" />
+
+                                                            </DataTrigger>
                                                             </Border.Triggers>
                                                             <Label Text="↕" FontSize="18" FontAttributes="Bold"
                                                                    TextColor="{DynamicResource Accent}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center">
@@ -375,6 +404,13 @@
                                                                         <Setter Property="Text" Value="✓" />
                                                                         <Setter Property="TextColor" Value="{DynamicResource OnAccent}" />
                                                                     </DataTrigger>
+                                                                <DataTrigger TargetType="Label" Binding="{Binding IsNoOpInsertionTarget}" Value="True">
+
+                                                                    <Setter Property="Text" Value="—" />
+
+                                                                    <Setter Property="TextColor" Value="#73777D" />
+
+                                                                </DataTrigger>
                                                                 </Label.Triggers>
                                                             </Label>
                                                         </Border>
