@@ -1,0 +1,68 @@
+using System.Collections.ObjectModel;
+
+namespace UltimateManager.ViewModels;
+
+/// <summary>
+/// Shared in-memory editing session for dynamic records. It owns the baseline,
+/// per-element unlock state and dirty comparison; persistence remains in the
+/// feature-specific ViewModel.
+/// </summary>
+public sealed class RecordEditingSession
+{
+    private readonly Dictionary<Guid, string> _baseline = [];
+    private readonly HashSet<Guid> _unlocked = [];
+
+    public bool IsActive { get; private set; }
+    public bool IsDirty { get; private set; }
+    public IReadOnlyDictionary<Guid, string> Baseline =>
+        new ReadOnlyDictionary<Guid, string>(_baseline);
+    public IReadOnlySet<Guid> UnlockedElementIds => _unlocked;
+
+    public void Begin(IEnumerable<KeyValuePair<Guid, string>> values)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        var snapshot = values.ToArray();
+        if (snapshot.Any(pair => pair.Key == Guid.Empty))
+            throw new ArgumentException("Editing element IDs cannot be empty.", nameof(values));
+        if (snapshot.Select(pair => pair.Key).Distinct().Count() != snapshot.Length)
+            throw new ArgumentException("Editing element IDs must be unique.", nameof(values));
+
+        _baseline.Clear();
+        foreach (var pair in snapshot)
+            _baseline.Add(pair.Key, pair.Value ?? string.Empty);
+        _unlocked.Clear();
+        IsActive = true;
+        IsDirty = false;
+    }
+
+    public bool SetUnlocked(Guid elementId, bool unlocked)
+    {
+        if (!IsActive) throw new InvalidOperationException("No editing session is active.");
+        if (!_baseline.ContainsKey(elementId))
+            throw new InvalidOperationException("The element does not belong to this editing session.");
+        return unlocked ? _unlocked.Add(elementId) : _unlocked.Remove(elementId);
+    }
+
+    public bool IsUnlocked(Guid elementId) => _unlocked.Contains(elementId);
+
+    public bool RefreshDirty(IEnumerable<KeyValuePair<Guid, string>> currentValues)
+    {
+        ArgumentNullException.ThrowIfNull(currentValues);
+        var current = currentValues.ToDictionary(pair => pair.Key, pair => pair.Value ?? string.Empty);
+        IsDirty = _baseline.Count != current.Count ||
+            _baseline.Any(pair => !current.TryGetValue(pair.Key, out var value) ||
+                !string.Equals(pair.Value, value, StringComparison.Ordinal));
+        return IsDirty;
+    }
+
+    public IReadOnlyDictionary<Guid, string> GetValuesToRestore() =>
+        new ReadOnlyDictionary<Guid, string>(new Dictionary<Guid, string>(_baseline));
+
+    public void Complete()
+    {
+        _baseline.Clear();
+        _unlocked.Clear();
+        IsActive = false;
+        IsDirty = false;
+    }
+}
