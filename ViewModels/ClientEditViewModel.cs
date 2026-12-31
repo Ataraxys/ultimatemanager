@@ -445,6 +445,11 @@ public partial class ClientEditViewModel(
         EnsureStructureHistorySubscription();
         _dynamicRecordViewModel.DiagnosticSink = DiagnosticSink;
         await _dynamicRecordViewModel.LoadStructureDraftAsync(record, template, cancellationToken);
+        // LoadStructureDraftAsync resets its undo history and raises the shared
+        // history notification. That notification is not a user mutation: do not
+        // mark the external template dirty or attempt a workspace-scoped write
+        // merely because the editor was opened.
+        _hasUnsavedStructureChanges = false;
         SelectedTemplate = template.Template;
         ObserveDynamicFields();
         _isLoadingClient = false;
@@ -1226,7 +1231,7 @@ public partial class ClientEditViewModel(
 
     public async Task SaveStructureAsync(CancellationToken cancellationToken = default)
     {
-        if (!IsStructureEditing)
+        if (!IsStructureEditing || !_hasUnsavedStructureChanges)
             return;
 
         await _dynamicRecordViewModel.SaveTemplateChangesAsync(cancellationToken);
