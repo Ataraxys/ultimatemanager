@@ -119,3 +119,20 @@ Ne jamais présenter un commit comme une preuve de réussite. Ne jamais prétend
 ## 10. Gouvernance
 
 Ce protocole est une règle permanente du dépôt. Toute modification durable doit être reflétée dans ce document et dans les instructions d'entrée des agents. Les audits validés restent des objectifs persistants : ils ne peuvent être retirés, réduits ou remplacés sans validation explicite du propriétaire du produit.
+
+
+## Complément obligatoire — sessions d'édition et sources de vérité (31 décembre 2026)
+
+Pour tout parcours d'édition de contact ou de rendez-vous :
+
+- La baseline de session est capturée une seule fois avant le premier changement et reste stable jusqu'à sauvegarde réussie, annulation ou fermeture explicite de session.
+- Le dirty tracking lit les valeurs actuellement éditées, indexées par FieldId. Il ne doit pas reconstruire son dictionnaire en réinjectant des propriétés de compatibilité qui peuvent être en retard sur les cellules UI.
+- Une propriété historique (par exemple `Item.Comments`) ne peut être une deuxième source de vérité. Si elle doit être conservée, sa synchronisation depuis la valeur dynamique est explicite, unidirectionnelle et effectuée à un point défini du cycle.
+- La sauvegarde et le dirty tracking doivent utiliser la même source de vérité. Le succès actualise la baseline ; l'échec conserve les changements et dirty.
+- Les groupes sont identifiés par l'ID stable de définition du bloc. Les états de verrouillage ne sont pas dérivés des noms, libellés ou index.
+- Une projection UI de bloc doit conserver cet ID stable. Une projection sans ID ne peut pas piloter une opération métier de groupe.
+- Les champs système d'agenda sont résolus par IDs persistés/rôles explicites. Les libellés peuvent être vides, dupliqués ou renommés.
+- Le harness doit couvrir les transitions initial/dirty/multi-déverrouillage/sauvegarde/annulation/échec/navigation/rechargement sur les rendez-vous et les contacts concernés.
+
+Ne pas marquer un parcours comme validé tant que le harness et le build Android ne sont pas verts sur le même SHA. Les essais tactiles sont une validation distincte, postérieure à ces contrôles.
+
