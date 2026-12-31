@@ -87,6 +87,10 @@ public sealed class SqliteContactDraftRepository : IContactDraftRepository
             fieldValues.Keys.Any(id => fields.All(field => field.SourceId != id)))
             throw new InvalidOperationException("La structure de la fiche contient des champs invalides ou dupliqués.");
 
+        var sourceIdentityIds = fields.Select(field => field.SourceIdentityId ?? field.SourceId).ToList();
+        if (sourceIdentityIds.Distinct().Count() != sourceIdentityIds.Count)
+            throw new InvalidOperationException("La structure de la fiche contient plusieurs champs partageant la même identité source.");
+
         ValidatePageLayout(draft, fields);
 
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);

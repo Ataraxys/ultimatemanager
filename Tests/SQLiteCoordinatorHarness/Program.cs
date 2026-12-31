@@ -126,6 +126,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("89_CLIENT_BACKUP_SNAPSHOT_PIPELINE_IS_SERIALIZED", TestClientBackupSnapshotPipelineIsSerializedAsync),
     ("90_TEMPLATE_PROPAGATION_HANDLES_AMBIGUOUS_AND_ORPHANED_VALUES", TestTemplatePropagationHandlesAmbiguousAndOrphanedValuesAsync),
     ("90A_TEMPLATE_PROPAGATION_REFUSES_REMOVING_POPULATED_FIELDS", TestTemplatePropagationRefusesRemovingPopulatedFieldsAsync),
+    ("90B_TEMPLATE_PROPAGATION_REFUSES_UNSAFE_FIELD_TYPE_CHANGE", TestTemplatePropagationRefusesUnsafeFieldTypeChangeAsync),
     ("91_CONTACT_DETAILS_REJECTS_NON_CLIENT_RECORD", TestContactDetailsRejectsNonClientRecordAsync),
     ("92_CONTACT_TEMPLATE_AND_PROVISIONING_REJECT_NON_CLIENT_RECORD", TestContactTemplateRepairRejectsNonClientRecordAsync),
     ("93_DYNAMIC_RECORDS_ARE_SCOPED_BY_ENTITY_TYPE", TestDynamicRecordsAreScopedByEntityTypeAsync),
@@ -6400,6 +6401,42 @@ static Task TestTemplatePropagationRefusesRemovingPopulatedFieldsAsync() =>
         "Une propagation qui supprimerait une valeur doit conserver le template privé d’origine.");
     Assert(after.Blocks.SelectMany(block => block.Values).Single().ValueJson == "\"valeur à préserver\"",
         "Une propagation refusée doit conserver intégralement la valeur du champ retiré.");
+});
+
+static Task TestTemplatePropagationRefusesUnsafeFieldTypeChangeAsync() =>
+    WithDynamicServiceAndDatabaseAsync(async (service, database) =>
+{
+    var source = await service.CreateTemplateAsync("Modèle type source");
+    var block = await service.AddBlockAsync(source.Template.Id, "Informations");
+    var field = await service.AddFieldAsync(block.Id, "Valeur", FieldType.ShortText);
+    var client = CreateClient("Type", "À convertir");
+    var definition = await service.GetTemplateAsync(source.Template.Id)
+        ?? throw new InvalidOperationException("Le modèle source est introuvable.");
+    await service.CreateClientWithDraftAsync(client, definition,
+        new Dictionary<Guid, string> { [field.Id] = "\"valeur texte\"" });
+
+    var before = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche source est introuvable.");
+    var previousTemplateId = before.Record.TemplateId;
+
+    using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
+    {
+        var sourceField = raw.Find<FieldDefinition>(field.Id)
+            ?? throw new InvalidOperationException("Le champ réutilisable est introuvable.");
+        sourceField.FieldType = FieldType.Email;
+        raw.Update(sourceField);
+    }
+
+    var failure = await CaptureExceptionAsync(() =>
+        service.ApplyTemplateToAllClientsAsync(source.Template.Id));
+    Assert(failure is InvalidOperationException,
+        "La propagation doit refuser de réutiliser une valeur lorsque le type du champ source a changé sans conversion explicite.");
+
+    var after = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche a disparu après le refus de conversion.");
+    Assert(after.Record.TemplateId == previousTemplateId &&
+           after.Blocks.SelectMany(item => item.Values).Single().ValueJson == "\"valeur texte\"",
+        "Un changement de type non converti doit préserver le template et la valeur d’origine.");
 });
 
 static Task TestClientIdentityAndTags()

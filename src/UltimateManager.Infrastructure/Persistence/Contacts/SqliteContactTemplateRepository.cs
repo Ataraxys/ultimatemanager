@@ -44,6 +44,11 @@ public sealed class SqliteContactTemplateRepository : IContactTemplateRepository
         if (allFieldIds.Distinct().Count() != allFieldIds.Count)
             throw new InvalidOperationException("La structure du modèle contient des identifiants de champs dupliqués.");
 
+        var sourceIdentityIds = blockFields.Concat(standaloneFields)
+            .Select(field => field.SourceIdentityId ?? field.SourceId).ToList();
+        if (sourceIdentityIds.Distinct().Count() != sourceIdentityIds.Count)
+            throw new InvalidOperationException("La structure du modèle contient plusieurs champs partageant la même identité source.");
+
         if (definition.Pages is null)
             return;
 

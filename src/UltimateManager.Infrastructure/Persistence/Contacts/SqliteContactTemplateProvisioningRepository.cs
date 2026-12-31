@@ -82,6 +82,12 @@ public sealed class SqliteContactTemplateProvisioningRepository : IContactTempla
                         source.Blocks.Sum(block => block.Fields.Count) + standaloneFields.Count)
                     throw new InvalidOperationException("La définition du template source est invalide.");
 
+                var sourceIdentityIds = source.Blocks.SelectMany(block => block.Fields)
+                    .Concat(standaloneFields)
+                    .Select(field => field.SourceIdentityId ?? field.SourceId).ToList();
+                if (sourceIdentityIds.Distinct().Count() != sourceIdentityIds.Count)
+                    throw new InvalidOperationException("La définition du template source contient plusieurs champs partageant la même identité source.");
+
                 var sourceBlockIdsInPages = source.Blocks.Select(block => block.SourceId).ToHashSet();
                 var sourceFieldIdsInPages = source.Blocks.SelectMany(block => block.Fields)
                     .Select(field => field.SourceId).Concat(standaloneFields.Select(field => field.SourceId)).ToHashSet();

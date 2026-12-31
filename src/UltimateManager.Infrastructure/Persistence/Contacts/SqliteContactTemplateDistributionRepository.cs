@@ -126,10 +126,15 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
 
                 // Private field IDs differ from reusable field IDs. Resolve persisted
                 // source identity only; labels, types and positions are never identity keys.
-                var targetSourceFieldIds = definition.Blocks.SelectMany(block => block.Fields)
+                var targetFields = definition.Blocks.SelectMany(block => block.Fields)
                     .Concat(standaloneSourceFields)
+                    .ToArray();
+                var targetSourceFieldIds = targetFields
                     .Select(field => field.SourceIdentityId ?? field.SourceId)
                     .ToHashSet();
+                var targetFieldTypesBySourceId = targetFields.ToDictionary(
+                    field => field.SourceIdentityId ?? field.SourceId,
+                    field => field.FieldType);
                 if (oldValues.Any(value =>
                         !oldFieldsById.TryGetValue(value.FieldDefinitionId, out var oldField) ||
                         (oldTemplate.Id != templateId && oldField.SourceFieldDefinitionId is null)))
@@ -146,6 +151,11 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                     var sourceFieldId = oldTemplate.Id == templateId
                         ? oldField.SourceFieldDefinitionId ?? oldField.Id
                         : oldField.SourceFieldDefinitionId!.Value;
+                    if (targetFieldTypesBySourceId.TryGetValue(sourceFieldId, out var targetFieldType) &&
+                        oldField.FieldType != (int)targetFieldType)
+                        throw new InvalidOperationException(
+                            "La propagation est refusée : un champ contenant une valeur change de type. " +
+                            "Une conversion explicite et vérifiée est nécessaire avant de remplacer le modèle.");
                     if (!oldValuesBySourceId.TryAdd(sourceFieldId, value))
                         throw new InvalidOperationException(
                             "La propagation est refusée : plusieurs valeurs historiques revendiquent le même FieldDefinitionId source.");
@@ -373,6 +383,10 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
         if (fieldIds.Distinct().Count() != fieldIds.Count ||
             fieldIds.Any(id => !sourceFields.ContainsKey(id)))
             throw new InvalidOperationException("La définition contient des champs absents ou dupliqués.");
+
+        var sourceIdentityIds = allFields.Select(field => field.SourceIdentityId ?? field.SourceId).ToList();
+        if (sourceIdentityIds.Distinct().Count() != sourceIdentityIds.Count)
+            throw new InvalidOperationException("La définition contient plusieurs champs partageant la même identité source.");
 
         foreach (var block in definition.Blocks)
         {
