@@ -254,8 +254,12 @@ public sealed class SqliteListRepository : IListRepository
 
         var requestedIdRow = link.Id == Guid.Empty ? null :
             await _database.ReadAsync(connection => connection.FindAsync<ListRecordSourceLinkRow>(link.Id), cancellationToken);
-        if (requestedIdRow is not null && requestedIdRow.WorkspaceId != workspaceId)
-            throw new InvalidOperationException("La liaison source n’appartient pas à l’espace de travail actif.");
+        if (requestedIdRow is not null &&
+            (requestedIdRow.WorkspaceId != workspaceId ||
+             requestedIdRow.ListDefinitionId != link.ListDefinitionId ||
+             !string.Equals(requestedIdRow.DataSourceKey, sourceKey, StringComparison.Ordinal) ||
+             !string.Equals(requestedIdRow.SourceOccurrenceId, link.SourceOccurrenceId, StringComparison.Ordinal)))
+            throw new InvalidOperationException("L’identifiant de liaison est déjà utilisé par une autre occurrence ou liste.");
 
         var row = await _database.ReadAsync(connection => connection.Table<ListRecordSourceLinkRow>()
             .Where(item => item.WorkspaceId == workspaceId &&
@@ -335,8 +339,12 @@ public sealed class SqliteListRepository : IListRepository
                 if (link.Id != Guid.Empty)
                 {
                     var requested = connection.Find<ListRecordSourceLinkRow>(link.Id);
-                    if (requested is not null && requested.WorkspaceId != workspaceId)
-                        throw new InvalidOperationException("La liaison source n’appartient pas à l’espace de travail actif.");
+                    if (requested is not null &&
+                        (requested.WorkspaceId != workspaceId ||
+                         requested.ListDefinitionId != list.Id ||
+                         !string.Equals(requested.DataSourceKey, link.DataSourceKey, StringComparison.Ordinal) ||
+                         !string.Equals(requested.SourceOccurrenceId, link.SourceOccurrenceId, StringComparison.Ordinal)))
+                        throw new InvalidOperationException("L’identifiant de liaison est déjà utilisé par une autre occurrence ou liste.");
                 }
 
                 var key = link.DataSourceKey + "|" + link.SourceOccurrenceId;
