@@ -70,7 +70,7 @@
                             <Label Text="SUMMARY" FontSize="10" CharacterSpacing="1.1"
                                    FontAttributes="Bold" TextColor="{DynamicResource TextSecondary}"
                                    VerticalOptions="Center" />
-                            <Grid Grid.Column="1" WidthRequest="40" HeightRequest="40" BackgroundColor="Transparent"
+                            <Grid Grid.Column="1" WidthRequest="48" HeightRequest="48" BackgroundColor="Transparent"
                                   SemanticProperties.Description="Verrouiller ou déverrouiller le Summary">
                                 <Grid.GestureRecognizers>
                                     <TapGestureRecognizer Tapped="OnToggleSummaryLockClicked" />
@@ -112,7 +112,7 @@
                                     <Grid ColumnDefinitions="*,Auto">
                                         <Label Text="{Binding Name}" FontSize="16" FontAttributes="Bold"
                                                TextColor="{DynamicResource TextPrimary}" VerticalOptions="Center" />
-                                        <Grid Grid.Column="1" WidthRequest="40" HeightRequest="40"
+                                        <Grid Grid.Column="1" WidthRequest="48" HeightRequest="48"
                                                BackgroundColor="Transparent"
                                                SemanticProperties.Description="Verrouiller ou déverrouiller ce bloc">
                                              <Grid.GestureRecognizers>

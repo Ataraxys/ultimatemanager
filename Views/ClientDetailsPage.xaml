@@ -244,7 +244,7 @@
                                                    HorizontalOptions="Center"
                                                    VerticalOptions="Center" />
                                         </Border>
-                                        <Grid Grid.Column="2" WidthRequest="40" HeightRequest="40"
+                                        <Grid Grid.Column="2" WidthRequest="48" HeightRequest="48"
                                               BackgroundColor="Transparent"
                                               SemanticProperties.Description="{Binding LockDescription}">
                                             <Grid.GestureRecognizers>

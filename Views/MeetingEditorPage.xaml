@@ -15,11 +15,11 @@
             <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding IsAllDay, Converter={StaticResource InverseBooleanConverter}}">
                 <VerticalStackLayout Spacing="4">
                     <Label Text="Début" FontSize="12" TextColor="{DynamicResource Gray900}" />
-                    <TimePicker Time="{Binding StartTime}" />
+                    <TimePicker Time="{Binding StartTime}" Format="HH:mm" SemanticProperties.Description="Heure de début, format 24 heures" />
                 </VerticalStackLayout>
                 <VerticalStackLayout Grid.Column="1" Spacing="4">
                     <Label Text="Fin" FontSize="12" TextColor="{DynamicResource Gray900}" />
-                    <TimePicker Time="{Binding EndTime}" />
+                    <TimePicker Time="{Binding EndTime}" Format="HH:mm" SemanticProperties.Description="Heure de fin, format 24 heures" />
                 </VerticalStackLayout>
             </Grid>
             <HorizontalStackLayout Spacing="10">
