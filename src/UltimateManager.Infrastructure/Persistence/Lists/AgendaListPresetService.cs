@@ -237,17 +237,6 @@ public sealed class AgendaListPresetService : IListPresetService
             var mappedSummaryId = existingMappings.FirstOrDefault(mapping =>
                 string.Equals(mapping.SourceFieldKey, "agenda.notes", StringComparison.OrdinalIgnoreCase))
                 ?.FieldDefinitionId;
-            Guid? ResolveConfiguredFieldId(Guid? configuredId, string role, params string[] legacyLabels)
-            {
-                if (configuredId is Guid id)
-                {
-                    if (!existingFieldDefinitions.ContainsKey(id))
-                        throw new InvalidOperationException(
-                            $"Le champ système « {role} » référence l'identifiant {id}, absent du modèle. Aucune substitution automatique n'a été effectuée.");
-                    return id;
-                }
-                return ResolveLegacyField(legacyLabels)?.Id;
-            }
             var summaryFieldId = mappedSummaryId is Guid mappedId && existingFieldDefinitions.ContainsKey(mappedId)
                 ? mappedId
                 : existingSetup.FieldIds.GetValueOrDefault("agenda.notes");
@@ -379,35 +368,6 @@ public sealed class AgendaListPresetService : IListPresetService
         }
     }
 
-    private static Guid ResolveConfiguredBlockId(
-        Guid? configuredId,
-        IReadOnlyList<DynamicFormTemplateBlock> blocks,
-        string legacyName)
-    {
-        if (configuredId is Guid id)
-        {
-            if (blocks.Any(block => block.Id == id))
-                return id;
-            throw new InvalidOperationException(
-                $"La section système « {legacyName} » référence un identifiant absent du modèle. Aucune substitution automatique n'a été effectuée.");
-        }
-
-        throw new InvalidOperationException(
-            $"Migration impossible : l'identifiant stable de la section « {legacyName} » n'est pas enregistré. " +
-            "Aucune section n'a été sélectionnée à partir de son nom.");
-    }
-
-    private static Guid? FindUniqueFieldId(IEnumerable<DynamicFormTemplateField> fields, params string[] legacyLabels)
-    {
-        var matches = fields.Where(field => legacyLabels.Any(label =>
-            string.Equals(field.Label, label, StringComparison.OrdinalIgnoreCase))).ToArray();
-        if (matches.Length > 1)
-            throw new InvalidOperationException(
-                $"Migration impossible : plusieurs champs correspondent aux rôles système ({string.Join(", ", legacyLabels)}). " +
-                "Aucune association automatique n'a été effectuée.");
-        return matches.SingleOrDefault()?.Id;
-    }
-
     private static List<ListFieldSourceMapping> DeserializeFieldMappings(string? json)
     {
         if (string.IsNullOrWhiteSpace(json))
@@ -481,16 +441,6 @@ public sealed class AgendaListPresetService : IListPresetService
         foreach (var pair in bootstrapRoles)
             roleByFieldId[pair.Key] = pair.Value;
 
-        DynamicFormTemplateBlock? ResolveLegacyBlock(params string[] legacyNames)
-        {
-            var matches = template.Blocks.Where(block => legacyNames.Any(name =>
-                string.Equals(block.Name, name, StringComparison.OrdinalIgnoreCase))).ToArray();
-            if (matches.Length > 1)
-                throw new InvalidOperationException(
-                    $"Migration de la fiche rendez-vous suspendue : plusieurs blocs correspondent à « {string.Join("/", legacyNames)} ». " +
-                    "Aucune structure n'a été fusionnée automatiquement.");
-            return matches.SingleOrDefault();
-        }
         DynamicFormTemplateBlock? ResolveConfiguredBlock(Guid? configuredId, string role, params string[] legacyNames)
         {
             if (configuredId is Guid id)
