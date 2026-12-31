@@ -12,14 +12,18 @@
             <Shadow Brush="#40000000" Offset="0,3" Radius="12" Opacity="0.16" />
         </Border.Shadow>
         <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
-            <Border Grid.Column="0"
+            <Button Grid.Column="0" Text="＋  Ajouter" Clicked="OnAddClicked"
+                    Padding="14,9" CornerRadius="18"
+                    BackgroundColor="{DynamicResource AccentSoft}" TextColor="{DynamicResource Accent}"
+                    IsVisible="{Binding Source={x:Reference Root}, Path=ShowAdd}" />
+            <Border Grid.Column="1"
                     WidthRequest="8" HeightRequest="8"
                     BackgroundColor="{DynamicResource Accent}"
                     StrokeThickness="0"
                     StrokeShape="RoundRectangle 4"
                     VerticalOptions="Center"
                     IsVisible="{Binding Source={x:Reference Root}, Path=ShowStatus}" />
-            <VerticalStackLayout Grid.Column="1"
+            <VerticalStackLayout Grid.Column="2"
                                  Spacing="1"
                                  VerticalOptions="Center"
                                  IsVisible="{Binding Source={x:Reference Root}, Path=ShowStatus}">
@@ -33,7 +37,7 @@
                        TextColor="{DynamicResource TextSecondary}"
                        IsVisible="{Binding Source={x:Reference Root}, Path=ShowPendingHint}" />
             </VerticalStackLayout>
-            <Button Grid.Column="2"
+            <Button Grid.Column="4"
                     Text="×"
                     Clicked="OnCancelClicked"
                     WidthRequest="42" HeightRequest="42"
@@ -44,7 +48,7 @@
                     BackgroundColor="{DynamicResource AccentSoft}"
                     TextColor="{DynamicResource Accent}"
                     SemanticProperties.Description="Annuler les modifications" />
-            <Button Grid.Column="3"
+            <Button Grid.Column="4"
                     Text="✓"
                     Clicked="OnSaveClicked"
                     WidthRequest="42" HeightRequest="42"
