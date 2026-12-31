@@ -38,11 +38,13 @@ public partial class ClientEditViewModel(
     private void EnsureEditingSession()
     {
         if (_editingSession.IsActive) return;
-        var values = EditableDynamicBlocks.SelectMany(block => block.Fields)
+        var fields = EditableDynamicBlocks.SelectMany(block => block.Fields)
             .Concat(_dynamicRecordViewModel.StandaloneFields)
-            .Where(field => field.Id != Guid.Empty)
-            .GroupBy(field => field.Id)
-            .Select(group => new KeyValuePair<Guid, string>(group.Key, group.First().SerializeValue()));
+            .ToArray();
+        // Keep identity validation strict: duplicate IDs must fail visibly rather
+        // than silently selecting the first field and corrupting rollback.
+        var values = fields.Select(field =>
+            new KeyValuePair<Guid, string>(field.Id, field.SerializeValue()));
         _editingSession.Begin(values);
     }
 
@@ -380,9 +382,7 @@ public partial class ClientEditViewModel(
     private IEnumerable<KeyValuePair<Guid, string>> CaptureDynamicFieldValues() =>
         EditableDynamicBlocks.SelectMany(block => block.Fields)
             .Concat(_dynamicRecordViewModel.StandaloneFields)
-            .Where(field => field.Id != Guid.Empty)
-            .GroupBy(field => field.Id)
-            .Select(group => new KeyValuePair<Guid, string>(group.Key, group.First().SerializeValue()));
+            .Select(field => new KeyValuePair<Guid, string>(field.Id, field.SerializeValue()));
 
     private void RefreshEditingSession()
     {
