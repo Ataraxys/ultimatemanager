@@ -21,6 +21,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private readonly MeetingEditorPageFactory _meetingEditorPageFactory;
     private readonly TemplateClientSelectionPageFactory _selectionPageFactory;
     private bool _hasClientQuery;
+    private bool _isPageActive;
     private bool _isOpeningLocationPicker;
     private DynamicRecordBlockItem? _insertTargetBlock;
     private View? _activeDropTarget;
@@ -333,13 +334,26 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        if (!_hasClientQuery && !_viewModel.IsTemplateSelectionLoaded)
+        _isPageActive = true;
+        try
         {
-            var loadTimer = Stopwatch.StartNew();
-            await _viewModel.LoadTemplateSelectionAsync(Guid.Empty);
-            _logger.LogInformation(
-                "ClientEditPage.Load.NewContactCompleted; TotalElapsedMs={ElapsedMs}",
-                loadTimer.ElapsedMilliseconds);
+            if (!_hasClientQuery && !_viewModel.IsTemplateSelectionLoaded)
+            {
+                var loadTimer = Stopwatch.StartNew();
+                await _viewModel.LoadTemplateSelectionAsync(Guid.Empty);
+                _logger.LogInformation(
+                    "ClientEditPage.Load.NewContactCompleted; TotalElapsedMs={ElapsedMs}",
+                    loadTimer.ElapsedMilliseconds);
+            }
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "ClientEditPage.Appearing.LoadFailed");
+            try { await DisplayAlertAsync("Chargement impossible", exception.Message, "OK"); }
+            catch (Exception alertException)
+            {
+                _logger.LogError(alertException, "ClientEditPage.Appearing.AlertFailed");
+            }
         }
     }
 
@@ -389,6 +403,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     protected override async void OnDisappearing()
     {
+        _isPageActive = false;
         try
         {
             // Opening an in-app modal (Google Maps location picker, agenda editor,
@@ -1880,19 +1895,16 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
             var sourceId = block.BlockDefinitionId;
             Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(120), () =>
-            {
-                // Do not reactivate stale visuals if Android cancelled the drag.
-                if (!_dragCoordinator.IsActive ||
-                    !_dragCoordinator.IsBlockDrag ||
-                    _dragCoordinator.SourceId != sourceId)
-                    return;
-
-                block.IsDragSource = true;
-                IsBlockDragActive = true;
-                IsFieldDragActive = false;
-                IsReorderDragActive = true;
-                LogDrag("Session.Begin.VisualsActivated", sender);
-            });
+                RunDelayedDragVisualActivation("Block.VisualsActivated", () =>
+                {
+                    if (!_dragCoordinator.IsBlockDrag || _dragCoordinator.SourceId != sourceId)
+                        return;
+                    block.IsDragSource = true;
+                    IsBlockDragActive = true;
+                    IsFieldDragActive = false;
+                    IsReorderDragActive = true;
+                    LogDrag("Session.Begin.VisualsActivated", sender);
+                }));
         }
         catch (Exception exception)
         {
@@ -1926,17 +1938,17 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
             var sourceKey = item.ListKey;
             Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(120), () =>
-            {
-                if (!_dragCoordinator.IsListDrag ||
-                    !string.Equals(_dragCoordinator.SourceKey, sourceKey, StringComparison.OrdinalIgnoreCase))
-                    return;
-
-                item.IsDragSource = true;
-                IsBlockDragActive = true;
-                IsFieldDragActive = false;
-                IsReorderDragActive = true;
-                LogDrag("Session.Begin.ListVisualsActivated", sender);
-            });
+                RunDelayedDragVisualActivation("List.VisualsActivated", () =>
+                {
+                    if (!_dragCoordinator.IsListDrag ||
+                        !string.Equals(_dragCoordinator.SourceKey, sourceKey, StringComparison.OrdinalIgnoreCase))
+                        return;
+                    item.IsDragSource = true;
+                    IsBlockDragActive = true;
+                    IsFieldDragActive = false;
+                    IsReorderDragActive = true;
+                    LogDrag("Session.Begin.ListVisualsActivated", sender);
+                }));
         }
         catch (Exception exception)
         {
@@ -2206,41 +2218,55 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         var sourceId = field.Id;
         Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(120), () =>
+            RunDelayedDragVisualActivation(
+                isStandalone ? "StandaloneField.VisualsActivated" : "Field.VisualsActivated",
+                () =>
+                {
+                    if (_dropHandlerDepth > 0 ||
+                        !_dragCoordinator.IsActive ||
+                        _dragCoordinator.SourceId != sourceId ||
+                        _dragCoordinator.IsBlockDrag != isStandalone ||
+                        _dragCoordinator.IsFieldDrag == isStandalone ||
+                        _dragCoordinator.ParentBlockId != parentBlockId)
+                        return;
+
+                    field.IsDragSource = true;
+                    if (isStandalone)
+                    {
+                        block.IsDragSource = true;
+                        IsBlockDragActive = true;
+                        IsFieldDragActive = false;
+                    }
+                    else
+                    {
+                        _draggedFieldScopeBlock = block;
+                        block.IsFieldDropScopeActive = false;
+                        ClearTrackedReorderTargets();
+                        SetFieldDropScope(block, true);
+                        SetBlockFieldEndDropTarget(block, true);
+                        IsBlockDragActive = false;
+                        IsFieldDragActive = true;
+                    }
+
+                    IsReorderDragActive = true;
+                    LogDrag(isStandalone ? "StandaloneField.VisualsActivated" : "Field.VisualsActivated", sender);
+                }));
+    }
+
+    private void RunDelayedDragVisualActivation(string stage, Action activate)
+    {
+        if (!_isPageActive || !_dragCoordinator.IsActive)
+            return;
+
+        try
         {
-            // Keep the native drag-start callback lightweight, just like block/list
-            // drags. A cancelled or already-dropped gesture must not reactivate UI.
-            if (_dropHandlerDepth > 0 ||
-                !_dragCoordinator.IsActive ||
-                _dragCoordinator.SourceId != sourceId ||
-                _dragCoordinator.IsBlockDrag != isStandalone ||
-                _dragCoordinator.IsFieldDrag == isStandalone ||
-                _dragCoordinator.ParentBlockId != parentBlockId)
-                return;
-
-            field.IsDragSource = true;
-            if (isStandalone)
-            {
-                block.IsDragSource = true;
-                IsBlockDragActive = true;
-                IsFieldDragActive = false;
-            }
-            else
-            {
-                _draggedFieldScopeBlock = block;
-                // Keep the destination block visually neutral during intra-block
-                // field moves. Only the dragged field is highlighted; valid
-                // insertion zones provide the destination feedback.
-                block.IsFieldDropScopeActive = false;
-                ClearTrackedReorderTargets();
-                SetFieldDropScope(block, true);
-                SetBlockFieldEndDropTarget(block, true);
-                IsBlockDragActive = false;
-                IsFieldDragActive = true;
-            }
-
-            IsReorderDragActive = true;
-            LogDrag(isStandalone ? "StandaloneField.VisualsActivated" : "Field.VisualsActivated", sender);
-        });
+            activate();
+        }
+        catch (Exception exception)
+        {
+            LogDragException(stage, exception);
+            EndReorderDrag();
+        }
     }
 
     private void OnFieldDragStarting(object? sender, DragStartingEventArgs e)
