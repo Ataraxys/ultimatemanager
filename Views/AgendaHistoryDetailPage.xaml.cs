@@ -367,8 +367,16 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 
         ClientEditPage? editorPage = null;
         var editorWasPushed = false;
+        var loadTimer = System.Diagnostics.Stopwatch.StartNew();
         try
         {
+            // Resolve and map persisted data before constructing/navigating to the
+            // large dynamic editor. This keeps SQLite/catalog latency separate from
+            // the editor's first layout and avoids overlapping page lifecycle work.
+            var context = await _viewModel.GetRecordEditorContextAsync(_item.RecordId);
+            System.Diagnostics.Debug.WriteLine(
+                $"AgendaHistory.EditorContextReady; ElapsedMs={loadTimer.ElapsedMilliseconds}; Blocks={context.Template.Blocks.Count}; Fields={context.Template.Blocks.Sum(block => block.Fields.Count) + context.Template.StandaloneFields.Count}; RecordBlocks={context.Record.Blocks.Count}");
+
             // Reuse the exact ClientEditPage interaction surface: same floating add,
             // action bar, page tabs, drag coordinator, locks, undo/redo and save pipeline.
             editorPage = _clientEditPageFactory();
@@ -377,9 +385,10 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
             await Navigation.PushAsync(editorPage);
             editorWasPushed = true;
 
-            // Resolve data only after the editor is visible.
-            var context = await _viewModel.GetRecordEditorContextAsync(_item.RecordId);
+            var materializationTimer = System.Diagnostics.Stopwatch.StartNew();
             await editorPage.LoadExternalRecordAsync(context.Record, context.Template, context.RequiredBlockId);
+            System.Diagnostics.Debug.WriteLine(
+                $"AgendaHistory.EditorMaterialized; ElapsedMs={materializationTimer.ElapsedMilliseconds}; TotalElapsedMs={loadTimer.ElapsedMilliseconds}");
         }
         catch (Exception exception)
         {
