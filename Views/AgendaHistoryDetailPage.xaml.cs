@@ -345,51 +345,35 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         base.OnDisappearing();
     }
 
-    private async void OnEditStructureClicked(object? sender, EventArgs e)
+    private void OnEditStructureClicked(object? sender, EventArgs e)
     {
+        // "Modifier" edits this appointment, not the contact template. The
+        // dynamic structure has its own entry point in the template-management
+        // workflow; this page already owns the appointment values and save session.
         if (_item is null)
-        {
-            await DisplayAlertAsync("Rendez-vous indisponible", "La fiche du rendez-vous n’est pas encore chargée.", "OK");
             return;
+
+        if (!IsEditing)
+        {
+            CaptureOriginalValues();
+            IsEditing = true;
+            StatusText = "Modifications en cours…";
         }
 
-        if (_viewModel.RecordTemplateId == Guid.Empty)
-        {
-            await DisplayAlertAsync("Modèle indisponible", "Le modèle de fiche du rendez-vous n’a pas été chargé. Fermez puis rouvrez le rendez-vous.", "OK");
-            return;
-        }
+        SetSummaryUnlocked(true);
+        if (_item.ReportFieldId != Guid.Empty)
+            _editingSession.SetUnlocked(_item.ReportFieldId, true);
 
-        ClientEditPage? editorPage = null;
-        var editorWasPushed = false;
-        var loadTimer = System.Diagnostics.Stopwatch.StartNew();
-        try
+        foreach (var block in _item.Blocks)
         {
-            // Resolve and map persisted data before constructing/navigating to the
-            // large dynamic editor. This keeps SQLite/catalog latency separate from
-            // the editor's first layout and avoids overlapping page lifecycle work.
-            var context = await _viewModel.GetRecordEditorContextAsync(_item.RecordId);
-            System.Diagnostics.Debug.WriteLine(
-                $"AgendaHistory.EditorContextReady; ElapsedMs={loadTimer.ElapsedMilliseconds}; Blocks={context.Template.Blocks.Count}; Fields={context.Template.Blocks.Sum(block => block.Fields.Count) + context.Template.StandaloneFields.Count}; RecordBlocks={context.Record.Blocks.Count}");
-
-            // Reuse the exact ClientEditPage interaction surface: same floating add,
-            // action bar, page tabs, drag coordinator, locks, undo/redo and save pipeline.
-            editorPage = _clientEditPageFactory();
-            editorPage.PrepareExternalRecordLoad();
-            _isNavigatingToChildPage = true;
-            await Navigation.PushAsync(editorPage);
-            editorWasPushed = true;
-
-            var materializationTimer = System.Diagnostics.Stopwatch.StartNew();
-            await editorPage.LoadExternalRecordAsync(context.Record, context.Template, context.RequiredBlockId);
-            System.Diagnostics.Debug.WriteLine(
-                $"AgendaHistory.EditorMaterialized; ElapsedMs={materializationTimer.ElapsedMilliseconds}; TotalElapsedMs={loadTimer.ElapsedMilliseconds}");
-        }
-        catch (Exception exception)
-        {
-            _isNavigatingToChildPage = false;
-            if (editorWasPushed)
-                await Navigation.PopAsync();
-            await DisplayAlertAsync("Modification de la structure impossible", exception.Message, "OK");
+            block.IsUnlocked = true;
+            foreach (var field in block.Fields)
+                field.IsUnlocked = true;
+            var ids = block.Fields.Select(field => field.FieldDefinitionId).ToArray();
+            if (block.BlockDefinitionId is Guid blockId)
+                _editingSession.SetGroupUnlocked(blockId, ids, true);
+            else
+                _editingSession.SetUnlocked(ids, true);
         }
     }
 
