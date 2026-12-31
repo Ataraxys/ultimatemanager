@@ -157,3 +157,11 @@ Les étapes 1 à 4 sont maintenant implémentées sur `feature/pre-playstore-har
 - `ResolveDropdownListAsync` ne sauvegarde plus systématiquement une liste dérivée agenda lorsqu'elle est déjà identique au modèle (nom, description, critères, présentation, mappings, modèle et état activé). Auparavant, chaque ouverture pouvait écrire la même liste et modifier `UpdatedAt` sans changement fonctionnel.
 - Si un des paramètres a réellement changé, la sauvegarde reste effectuée. La synchronisation des occurrences et la lecture des fiches liées restent distinctes et ne sont pas déclarées optimisées par ce changement.
 - Le chargement individuel des fiches liées dans `RefreshListDropdownsAsync` demeure un point ouvert; il faut une vraie lecture groupée avec hydratation des blocs/champs et validation workspace/template, pas seulement paralléliser `GetRecordAsync`.
+
+
+### Batch de lecture des fiches de dropdown — implémentation
+- Ajout de `IDynamicFormRecordRepository.GetRecordsAsync` pour charger un ensemble de fiches en une opération applicative.
+- L'adaptateur SQLite vérifie les fiches dans l'espace de travail actif, valide l'appartenance des modèles et répare les instances de blocs manquantes dans une seule transaction pour le lot.
+- Les blocs, définitions de champs et valeurs sont ensuite chargés par lots de 500, puis assemblés en mémoire par ID de record/template. Les champs autonomes sont inclus.
+- `RefreshListDropdownsAsync` collecte les IDs manquants puis hydrate le cache par lot, au lieu d'appeler `GetRecordAsync` une fois par occurrence. Les records déjà chargés sont réutilisés entre les dropdowns.
+- À valider par CI; les benchmarks de tailles réelles restent nécessaires pour quantifier le gain.
