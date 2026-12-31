@@ -90,6 +90,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("55_CLIENT_DETAILS_MAP_LOCATION_SAVES_TO_CLIENT", TestClientDetailsMapLocationSavesToClientAsync),
     ("56_CLIENT_DETAILS_DYNAMIC_FIELD_TYPES_ROUND_TRIP", TestClientDetailsDynamicFieldTypesRoundTripAsync),
     ("57_CLIENT_DETAILS_COMMENT_TEST_REOPEN", TestClientDetailsCommentTestReopenAsync),
+    ("57A_CLIENT_DETAILS_AUTOSAVE_AND_ROLLBACK", TestClientDetailsAutosaveAndRollbackAsync),
     ("58_CLIENT_ADDED_BLOCK_FIELDS_SAVE_AND_REOPEN", TestClientAddedBlockFieldsSaveAndReopenAsync),
     ("59_CLIENT_STARTER_TEMPLATE_ADDRESS_AND_DELETE", TestClientStarterTemplateAddressAndDeleteAsync),
     ("60_DELETE_BLOCK_REMOVES_FIELD_VALUES_BY_ID", TestDeleteBlockRemovesFieldValuesByIdAsync),
@@ -4489,6 +4490,80 @@ static async Task TestClientDetailsCommentTestReopenAsync()
 
         FileSystem.AppDataDirectory = previous;
         DeleteTemporaryDirectory(root);
+    }
+}
+
+
+static async Task TestClientDetailsAutosaveAndRollbackAsync()
+{
+    var root = CreateTemporaryDirectory();
+    var previous = FileSystem.AppDataDirectory;
+    SQLiteDatabaseCoordinator? coordinator = null;
+    try
+    {
+        FileSystem.AppDataDirectory = root;
+        var workspace = new WorkspaceContextStub(Guid.NewGuid());
+        coordinator = CreateTestCoordinator(root);
+        var formService = CreateClientDynamicFormService(coordinator, workspace);
+        var clientService = CreateClientService(coordinator, workspace, new ClientBackupStub());
+        var serializer = new DynamicFieldValueSerializer();
+        var automaticBackup = new AutomaticBackupStub();
+        var detailsPersistence = CreateClientDetailsPersistenceService(
+            coordinator, workspace, new ClientBackupStub(), automaticBackup);
+        var client = CreateClient("Client", "Autosave");
+        await clientService.CreateAsync(client);
+
+        var template = await formService.CreateTemplateAsync("Autosave");
+        var block = await formService.AddBlockAsync(template.Template.Id, "Informations");
+        var fieldDefinition = await formService.AddFieldAsync(block.Id, "Note", FieldType.ShortText);
+        var record = await formService.GetOrCreateRecordAsync(client.Id, template.Template.Id);
+        await formService.SaveFieldValueAsync(record.Record.Id, fieldDefinition.Id, "\"initial\"");
+
+        var mapProvider = new MapProviderStub();
+        var recordViewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+            formService, serializer, mapProvider, automaticBackup);
+        var viewModel = new UltimateManager.ViewModels.ClientDetailsViewModel(
+            clientService, formService, recordViewModel, mapProvider, detailsPersistence);
+        await viewModel.LoadAsync(client.Id);
+        await viewModel.BeginEditingAsync();
+        var editableBlock = viewModel.EditableDynamicBlocks.Single(item => item.BlockDefinitionId == block.Id);
+        await viewModel.ToggleBlockLockAsync(editableBlock);
+        var field = editableBlock.Fields.Single(item => item.Id == fieldDefinition.Id);
+
+        field.UpdateTextValue("autosaved");
+        await Task.Delay(TimeSpan.FromMilliseconds(1100));
+        var afterFirstSave = await formService.GetRecordAsync(record.Record.Id)
+            ?? throw new InvalidOperationException("The record could not be reloaded after autosave.");
+        var firstValue = afterFirstSave.Blocks.SelectMany(item => item.Values)
+            .Single(item => item.FieldDefinitionId == fieldDefinition.Id).ValueJson;
+        Assert(serializer.DeserializeTextValue(firstValue) == "autosaved",
+            "A changed field must be persisted automatically after the debounce interval.");
+
+        field.UpdateTextValue("initial");
+        await Task.Delay(TimeSpan.FromMilliseconds(1100));
+        var afterRevert = await formService.GetRecordAsync(record.Record.Id)
+            ?? throw new InvalidOperationException("The record could not be reloaded after reverting.");
+        var revertedValue = afterRevert.Blocks.SelectMany(item => item.Values)
+            .Single(item => item.FieldDefinitionId == fieldDefinition.Id).ValueJson;
+        Assert(serializer.DeserializeTextValue(revertedValue) == "initial",
+            "Reverting to the session baseline after an autosave must persist the baseline again.");
+
+        field.UpdateTextValue("autosaved again");
+        await Task.Delay(TimeSpan.FromMilliseconds(1100));
+        await viewModel.CancelEditingAsync();
+        var afterCancel = await formService.GetRecordAsync(record.Record.Id)
+            ?? throw new InvalidOperationException("The record could not be reloaded after cancellation.");
+        var cancelledValue = afterCancel.Blocks.SelectMany(item => item.Values)
+            .Single(item => item.FieldDefinitionId == fieldDefinition.Id).ValueJson;
+        Assert(serializer.DeserializeTextValue(cancelledValue) == "initial",
+            "Cancel must restore the session baseline in SQLite even after intermediate autosaves.");
+    }
+    finally
+    {
+        if (coordinator is not null)
+            await coordinator.DisposeAsync();
+        FileSystem.AppDataDirectory = previous;
+        Directory.Delete(root, recursive: true);
     }
 }
 

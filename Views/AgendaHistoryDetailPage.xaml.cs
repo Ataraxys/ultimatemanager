@@ -23,6 +23,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
     private readonly DebouncedAsyncOperation _autoSave = new();
     private long _changeVersion;
     private bool _hasUnsavedChanges;
+    private bool _hasPersistedSessionChanges;
     private bool _isRestoringSession;
  
     public bool IsEditing
@@ -96,6 +97,9 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         _item.PropertyChanged -= OnAppointmentPropertyChanged;
         _item.PropertyChanged += OnAppointmentPropertyChanged;
         _editingSession.Begin(CaptureSessionValues());
+        _changeVersion = 0;
+        _hasUnsavedChanges = false;
+        _hasPersistedSessionChanges = false;
         IsDirty = false;
     }
 
@@ -128,11 +132,11 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
             return;
 
         IsDirty = _editingSession.RefreshDirty(CaptureSessionValues());
-        if (IsDirty && IsEditing)
+        if ((IsDirty || _hasPersistedSessionChanges) && IsEditing)
         {
             Interlocked.Increment(ref _changeVersion);
             _hasUnsavedChanges = true;
-            StatusText = "Modifications en attente";
+            StatusText = IsDirty ? "Modifications en attente" : "Enregistrement…";
             ScheduleAutoSave();
         }
         else if (!IsDirty)
@@ -159,6 +163,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
                 if (version == Volatile.Read(ref _changeVersion))
                 {
                     _hasUnsavedChanges = false;
+                    _hasPersistedSessionChanges = IsDirty;
                     StatusText = "Enregistré";
                 }
                 else
@@ -186,6 +191,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         {
             await _viewModel.SaveDetailsAsync(_item, cancellationToken);
             _hasUnsavedChanges = false;
+            _hasPersistedSessionChanges = IsDirty;
             StatusText = "Enregistré";
         }
     }
@@ -310,6 +316,11 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
     {
         base.OnAppearing();
         _isNavigatingToChildPage = false;
+        if (Shell.Current is { } shell)
+        {
+            shell.Navigating -= OnShellNavigating;
+            shell.Navigating += OnShellNavigating;
+        }
         if (_isLoaded || _contactId == Guid.Empty || _recordId == Guid.Empty) return;
         try
         {
@@ -331,6 +342,13 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
             await DisplayAlertAsync("Ouverture impossible", exception.Message, "OK");
             await Shell.Current.GoToAsync("..");
         }
+    }
+
+    protected override void OnDisappearing()
+    {
+        if (Shell.Current is { } shell)
+            shell.Navigating -= OnShellNavigating;
+        base.OnDisappearing();
     }
 
     private async void OnEditStructureClicked(object? sender, EventArgs e)
@@ -396,6 +414,43 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
     private async void OnCloseClicked(object? sender, EventArgs e) =>
         await HandleLeaveAsync();
 
+    private async void OnShellNavigating(object? sender, ShellNavigatingEventArgs args)
+    {
+        if (_isHandlingLeave || _isNavigatingToChildPage || !args.CanCancel ||
+            args.Source != ShellNavigationSource.Pop || (!IsDirty && !IsEditing))
+            return;
+
+        var deferral = args.GetDeferral();
+        args.Cancel();
+        var shouldNavigate = false;
+        _isHandlingLeave = true;
+        try
+        {
+            shouldNavigate = await ResolveLeaveChoiceAsync();
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync(
+                "Impossible de quitter",
+                $"Les modifications sont toujours présentes. {exception.Message}",
+                "OK");
+        }
+        finally
+        {
+            deferral.Complete();
+            _isHandlingLeave = false;
+        }
+
+        if (shouldNavigate)
+        {
+            try { await Shell.Current.GoToAsync(".."); }
+            catch (Exception exception)
+            {
+                await DisplayAlertAsync("Navigation impossible", exception.Message, "OK");
+            }
+        }
+    }
+
     private async Task HandleLeaveAsync()
     {
         if (_isHandlingLeave)
@@ -404,30 +459,8 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         _isHandlingLeave = true;
         try
         {
-            if (IsDirty)
-            {
-                var choice = await DisplayActionSheetAsync(
-                    "Modifications non enregistrées",
-                    "Rester",
-                    null,
-                    "Enregistrer",
-                    "Abandonner");
-                if (choice == "Rester" || string.IsNullOrWhiteSpace(choice))
-                    return;
-
-                if (choice == "Enregistrer")
-                    await SaveCurrentChangesAsync();
-                else if (choice == "Abandonner")
-                    await DiscardEditingChangesAsync();
-                else
-                    return;
-            }
-            else if (IsEditing)
-            {
-                await DiscardEditingChangesAsync();
-            }
-
-            await Shell.Current.GoToAsync("..");
+            if (await ResolveLeaveChoiceAsync())
+                await Shell.Current.GoToAsync("..");
         }
         catch (Exception exception)
         {
@@ -440,6 +473,34 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         {
             _isHandlingLeave = false;
         }
+    }
+
+    private async Task<bool> ResolveLeaveChoiceAsync()
+    {
+        if (IsDirty)
+        {
+            var choice = await DisplayActionSheetAsync(
+                "Modifications non enregistrées",
+                "Rester",
+                null,
+                "Enregistrer",
+                "Abandonner");
+            if (choice == "Rester" || string.IsNullOrWhiteSpace(choice))
+                return false;
+
+            if (choice == "Enregistrer")
+                await SaveCurrentChangesAsync();
+            else if (choice == "Abandonner")
+                await DiscardEditingChangesAsync();
+            else
+                return false;
+        }
+        else if (IsEditing)
+        {
+            await DiscardEditingChangesAsync();
+        }
+
+        return true;
     }
 
     private async Task SaveCurrentChangesAsync()
@@ -503,6 +564,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         SetSummaryUnlocked(false);
         _editingSession.Complete();
         _hasUnsavedChanges = false;
+        _hasPersistedSessionChanges = false;
         IsDirty = false;
         StatusText = "Modifications annulées";
         IsEditing = false;

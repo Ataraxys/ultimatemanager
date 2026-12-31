@@ -28,6 +28,7 @@ public partial class ClientDetailsViewModel(
     private readonly DebouncedAsyncOperation _autoSave = new();
     private long _changeVersion;
     private bool _hasUnsavedChanges;
+    private bool _hasPersistedSessionChanges;
     private Client? _editingClientSnapshot;
     private readonly RecordEditingSession _editingSession = new();
     private bool _isRestoringSession;
@@ -244,6 +245,7 @@ public partial class ClientDetailsViewModel(
         _editingSession.Begin(_dynamicRecordViewModel.CaptureFieldValues());
         _changeVersion = 0;
         _hasUnsavedChanges = false;
+        _hasPersistedSessionChanges = false;
         _dynamicRecordViewModel.BeginEditing();
         foreach (var block in EditableDynamicBlocks)
         {
@@ -360,7 +362,7 @@ public partial class ClientDetailsViewModel(
         if (!IsEditing || CurrentClient is null || _isRestoringSession) return;
         var dynamicFieldsChanged = _editingSession.RefreshDirty(_dynamicRecordViewModel.CaptureFieldValues());
         HasPendingChanges = dynamicFieldsChanged || HasCoreClientChanges();
-        if (HasPendingChanges)
+        if (HasPendingChanges || _hasPersistedSessionChanges)
         {
             Interlocked.Increment(ref _changeVersion);
             _hasUnsavedChanges = true;
@@ -389,6 +391,7 @@ public partial class ClientDetailsViewModel(
                 if (version == Volatile.Read(ref _changeVersion))
                 {
                     _hasUnsavedChanges = false;
+                    _hasPersistedSessionChanges = HasPendingChanges;
                     AutoSaveStatus = "Enregistré";
                     OnPropertyChanged(nameof(AutoSaveStatus));
                     OnPropertyChanged(nameof(HasAutoSaveError));
@@ -475,9 +478,10 @@ public partial class ClientDetailsViewModel(
     public async Task FlushAutoSaveAsync(CancellationToken cancellationToken = default)
     {
         await _autoSave.CancelAsync();
-        if (_hasUnsavedChanges && HasPendingChanges)
+        if (_hasUnsavedChanges)
             await SavePendingChangesAsync(cancellationToken);
         _hasUnsavedChanges = false;
+        _hasPersistedSessionChanges = HasPendingChanges;
     }
 
     public async Task FinishEditingAsync(CancellationToken cancellationToken = default)
@@ -556,6 +560,7 @@ public partial class ClientDetailsViewModel(
                 _dynamicRecordViewModel.CaptureFieldValues(),
                 cancellationToken);
             _hasUnsavedChanges = false;
+            _hasPersistedSessionChanges = false;
             _editingSession.RefreshDirty(_dynamicRecordViewModel.CaptureFieldValues());
             _dynamicRecordViewModel.EndEditing();
             _editingSession.SetUnlocked(_editingSession.UnlockedElementIds.ToArray(), false);
@@ -608,6 +613,7 @@ public partial class ClientDetailsViewModel(
                 _dynamicRecordViewModel.CaptureFieldValues(),
                 cancellationToken);
             _hasUnsavedChanges = false;
+            _hasPersistedSessionChanges = false;
             _dynamicRecordViewModel.EndEditing();
             foreach (var block in EditableDynamicBlocks)
                 block.IsUnlocked = false;
