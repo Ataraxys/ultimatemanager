@@ -859,7 +859,8 @@ public partial class ClientEditViewModel(
             }
         }
 
-        _editingSession.SetUnlocked(_editingSession.UnlockedElementIds.ToArray(), false);
+        if (_editingSession.IsActive)
+            _editingSession.SetUnlocked(_editingSession.UnlockedElementIds.ToArray(), false);
         foreach (var block in _dynamicRecordViewModel.Blocks)
             block.IsUnlocked = false;
 
