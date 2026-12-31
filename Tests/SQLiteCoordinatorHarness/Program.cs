@@ -1,4 +1,5 @@
 using SQLitePCL;
+using UltimateManager.Application.Abstractions;
 using System.Text.Json;
 using System.IO.Compression;
 using UltimateManager.Models;
@@ -13,6 +14,7 @@ raw.SetProvider(new SQLite3Provider_e_sqlite3());
 var tests = new (string Name, Func<Task> Test)[]
 {
     ("EDIT_01_SHARED_SESSION_SNAPSHOT_LOCKS_ROLLBACK", TestSharedEditingSession),
+    ("EDIT_02_DRAFT_VALUES_USE_FIELD_IDS_ONLY", TestDraftValuesUseStableFieldIds),
     ("DRAG_01_BLOCK_TARGET_RULES", TestDragBlockTargetRules),
     ("DRAG_02_FIELD_SIBLING_RULES", TestDragFieldSiblingRules),
     ("DRAG_03_BLOCK_END_RULES", TestDragBlockEndRules),
@@ -223,6 +225,45 @@ static Task TestAgendaDaySelectionNotifiesAccessibility()
         !day.AccessibilityDescription.Contains("jour sélectionné", StringComparison.Ordinal))
         throw new InvalidOperationException("Selecting an agenda day must notify screen readers about the updated selection.");
 
+    return Task.CompletedTask;
+}
+
+static Task TestDraftValuesUseStableFieldIds()
+{
+    var firstFieldId = Guid.NewGuid();
+    var secondFieldId = Guid.NewGuid();
+    var values = new Dictionary<Guid, string>
+    {
+        [firstFieldId] = "first value",
+        [secondFieldId] = "second value"
+    };
+
+    // Labels are intentionally absent from the transfer API: duplicate and empty
+    // presentation labels cannot cause values to be merged or reassigned.
+    DraftFieldValueTransferOperations.MergeUniqueValues(values,
+    [
+        new DraftFieldValue(firstFieldId, "updated first value"),
+        new DraftFieldValue(secondFieldId, "updated second value")
+    ]);
+
+    var targets = DraftFieldValueTransferOperations.GetUniqueTargetIds(
+        [firstFieldId, secondFieldId]);
+    Assert(targets.Contains(firstFieldId) && targets.Contains(secondFieldId),
+        "Distinct field IDs must remain independently addressable.");
+    Assert(values[firstFieldId] == "updated first value" &&
+           values[secondFieldId] == "updated second value",
+        "Draft values must be transferred by exact field ID only.");
+
+    var duplicateIdRejected = false;
+    try
+    {
+        DraftFieldValueTransferOperations.GetUniqueTargetIds([firstFieldId, firstFieldId]);
+    }
+    catch (InvalidOperationException)
+    {
+        duplicateIdRejected = true;
+    }
+    Assert(duplicateIdRejected, "Duplicate field IDs must be rejected regardless of presentation labels.");
     return Task.CompletedTask;
 }
 
