@@ -324,7 +324,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         try
         {
             await _viewModel.LoadExternalRecordAsync(record, template, requiredBlockId);
-            Title = template.Template.Name;
+            Title = _viewModel.IsExternalRecord
+                ? "Structure de la fiche rendez-vous"
+                : template.Template.Name;
         }
         finally
         {
