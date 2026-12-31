@@ -34,6 +34,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         private bool _activeDropInsertAfter;
     private Border? _activeTailDropZone;
     private Grid? _activeInsertionZone;
+    private Grid? _inactiveInsertionZone;
     private DynamicRecordBlockItem? _draggedSourceBlock;
     private DynamicRecordFieldItem? _draggedSourceField;
     private DynamicRecordBlockItem? _draggedFieldScopeBlock;
@@ -2544,7 +2545,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 _activeFieldInsertionTarget = null;
 
                 if (GetDropTargetElement(sender) is Grid invalidZone)
-                    invalidZone.Opacity = 0.18;
+                    SetNoOpInsertionZoneVisual(invalidZone);
                 if (targetContext is DynamicRecordBlockItem invalidBlock)
                     invalidBlock.IsReorderTarget = false;
                 if (targetContext is DynamicRecordFieldItem invalidField)
@@ -2655,8 +2656,52 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
+    private void SetNoOpInsertionZoneVisual(Grid zone)
+    {
+        if (!ReferenceEquals(_inactiveInsertionZone, zone))
+            ResetNoOpInsertionZoneVisual();
+
+        _inactiveInsertionZone = zone;
+        zone.Opacity = 0.48;
+        if (GetInsertionIndicator(zone) is Border indicator)
+        {
+            indicator.BackgroundColor = Color.FromArgb("#E1E3E6");
+            indicator.Stroke = new SolidColorBrush(Color.FromArgb("#9AA0A6"));
+            indicator.StrokeThickness = 1;
+            indicator.Opacity = 1;
+            if (indicator.Content is Label label)
+            {
+                label.Text = "—";
+                label.TextColor = Color.FromArgb("#73777D");
+            }
+        }
+    }
+
+    private void ResetNoOpInsertionZoneVisual()
+    {
+        if (_inactiveInsertionZone is null)
+            return;
+
+        var zone = _inactiveInsertionZone;
+        _inactiveInsertionZone = null;
+        zone.Opacity = 1;
+        if (GetInsertionIndicator(zone) is Border indicator)
+        {
+            indicator.BackgroundColor = GetThemeColor("DragTargetBackground", "#E4F1EC");
+            indicator.Stroke = new SolidColorBrush(GetThemeColor("DragTargetBorder", "#176B57"));
+            indicator.StrokeThickness = 1;
+            indicator.Opacity = 1;
+            if (indicator.Content is Label label)
+            {
+                label.Text = "↕";
+                label.TextColor = GetThemeColor("DragTargetBorder", "#176B57");
+            }
+        }
+    }
+
     private void ResetInsertionZoneVisual()
     {
+        ResetNoOpInsertionZoneVisual();
         if (_activeInsertionZone is null) return;
         var zone = _activeInsertionZone;
         _activeInsertionZone = null;
