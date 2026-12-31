@@ -43,6 +43,8 @@ public partial class ClientEditViewModel(
 
     private void OnStructureHistoryChanged(object? sender, EventArgs e)
     {
+        _hasUnsavedStructureChanges = true;
+        OnPropertyChanged(nameof(HasPendingEdits));
         OnPropertyChanged(nameof(CanUndoStructure));
         OnPropertyChanged(nameof(CanRedoStructure));
         OnPropertyChanged(nameof(Pages));
@@ -50,7 +52,7 @@ public partial class ClientEditViewModel(
         OnPropertyChanged(nameof(EditableDynamicBlocks));
     }
     private bool _isLoadingClient;
-    private bool _coreAutoSavePending;
+    private bool _hasUnsavedStructureChanges;
     private bool _hasPendingChanges;
     private readonly HashSet<DynamicRecordFieldItem> _observedFields = [];
     private static readonly HashSet<string> AutoSaveProperties =
@@ -78,7 +80,7 @@ public partial class ClientEditViewModel(
                 OnPropertyChanged(nameof(HasPendingChanges));
         }
     }
-    public bool HasPendingEdits => HasPendingChanges || CanUndoStructure;
+    public bool HasPendingEdits => HasPendingChanges || _hasUnsavedStructureChanges;
     public bool HasAutoSaveError => AutoSaveStatus.StartsWith("Échec", StringComparison.Ordinal);
     public bool IsSaving { get; private set; }
 
@@ -140,6 +142,9 @@ public partial class ClientEditViewModel(
 
         await _dynamicRecordViewModel.CancelStructureDraftAsync(cancellationToken);
         _structureEditing = false;
+        _hasUnsavedStructureChanges = false;
+        HasPendingChanges = false;
+        OnPropertyChanged(nameof(HasPendingEdits));
         SelectedTemplate = Templates.FirstOrDefault(template => template.Id == _workingTemplateId);
         ObserveDynamicFields();
         OnPropertyChanged(nameof(IsStructureEditing));
@@ -1150,6 +1155,9 @@ public partial class ClientEditViewModel(
             return;
 
         await _dynamicRecordViewModel.SaveTemplateChangesAsync(cancellationToken);
+        _hasUnsavedStructureChanges = false;
+        HasPendingChanges = false;
+        OnPropertyChanged(nameof(HasPendingEdits));
         AutoSaveStatus = "Modification sauvegardée";
         OnPropertyChanged(nameof(AutoSaveStatus));
         OnPropertyChanged(nameof(HasAutoSaveError));
@@ -1238,6 +1246,8 @@ public partial class ClientEditViewModel(
             var client = CreateClient(latitudeValue, longitudeValue);
             await _clientService.UpdateAsync(client);
             HasPendingChanges = false;
+            _hasUnsavedStructureChanges = false;
+            OnPropertyChanged(nameof(HasPendingEdits));
             AutoSaveStatus = "Modification sauvegardée";
             OnPropertyChanged(nameof(AutoSaveStatus));
             OnPropertyChanged(nameof(HasAutoSaveError));
