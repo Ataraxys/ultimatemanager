@@ -8,6 +8,8 @@ public interface IClientService
 
     Task<Client?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<Client>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
+
     Task<Client> CreateAsync(Client client, CancellationToken cancellationToken = default);
 
     Task<Client> UpdateAsync(Client client, CancellationToken cancellationToken = default);
