@@ -2819,10 +2819,39 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
             var target = GetDropTargetElement(sender);
             var isPageEnd = target is Border { AutomationId: "PageEndInsertion" } && IsBlockDragActive;
+            var targetContext = GetDropTargetBindingContext(sender);
             var isBlockEnd = IsFieldDragActive &&
-                GetDropTargetBindingContext(sender) is DynamicRecordBlockItem targetBlock &&
+                targetContext is DynamicRecordBlockItem targetBlock &&
                 targetBlock.IsFieldEndDropTarget &&
                 _dragCoordinator.CanTargetBlockEnd(targetBlock.BlockDefinitionId);
+
+            if (isPageEnd)
+            {
+                var siblings = _viewModel.EditableDynamicBlocks
+                    .Where(block => !block.IsStandaloneGroup).ToList();
+                var sourceIndex = siblings.FindIndex(block =>
+                    block.BlockDefinitionId == _dragCoordinator.SourceId);
+                if (sourceIndex >= 0 && sourceIndex == siblings.Count - 1)
+                {
+                    e.AcceptedOperation = DataPackageOperation.None;
+                    ResetTailDropZoneVisual();
+                    return;
+                }
+            }
+
+            if (isBlockEnd && targetContext is DynamicRecordBlockItem endBlock)
+            {
+                var sourceIndex = endBlock.Fields.ToList().FindIndex(field =>
+                    field.Id == _dragCoordinator.SourceId);
+                if (endBlock.BlockDefinitionId == _dragCoordinator.ParentBlockId &&
+                    sourceIndex >= 0 && sourceIndex == endBlock.Fields.Count - 1)
+                {
+                    e.AcceptedOperation = DataPackageOperation.None;
+                    ResetTailDropZoneVisual();
+                    return;
+                }
+            }
+
             if (!isPageEnd && !isBlockEnd)
             {
                 e.AcceptedOperation = DataPackageOperation.None;
