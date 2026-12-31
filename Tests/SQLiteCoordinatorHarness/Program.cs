@@ -5835,7 +5835,7 @@ static Task TestEmptyAndDuplicateLabelsAsync() => WithDynamicServiceAsync(async 
         "Modèle de bloc sans libellé",
         string.Empty,
         fields.ToList());
-    Assert(blockTemplate.BlockName == string.Empty,
+    Assert(blockTemplate.Template.BlockName == string.Empty,
         "Un libellé de bloc vide doit rester valide lors de la sauvegarde d'un modèle de bloc.");
 });
 
