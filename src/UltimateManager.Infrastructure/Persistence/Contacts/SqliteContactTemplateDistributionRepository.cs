@@ -132,7 +132,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                     .ToHashSet();
                 if (oldValues.Any(value =>
                         !oldFieldsById.TryGetValue(value.FieldDefinitionId, out var oldField) ||
-                        oldField.SourceFieldDefinitionId is null))
+                        (oldTemplate.Id != templateId && oldField.SourceFieldDefinitionId is null)))
                     throw new InvalidOperationException(
                         "La propagation est suspendue pour ce contact : une valeur historique ne possède pas de correspondance d'identité persistée. " +
                         "Les valeurs existantes sont conservées ; aucune migration par libellé n'est autorisée.");
@@ -140,7 +140,12 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                 var oldValuesBySourceId = new Dictionary<Guid, FieldValueRow>();
                 foreach (var value in oldValues)
                 {
-                    var sourceFieldId = oldFieldsById[value.FieldDefinitionId].SourceFieldDefinitionId!.Value;
+                    var oldField = oldFieldsById[value.FieldDefinitionId];
+                    // A record still using the reusable source template has the source IDs
+                    // directly. A private clone must carry the persisted source-field ID.
+                    var sourceFieldId = oldTemplate.Id == templateId
+                        ? oldField.Id
+                        : oldField.SourceFieldDefinitionId!.Value;
                     if (!oldValuesBySourceId.TryAdd(sourceFieldId, value))
                         throw new InvalidOperationException(
                             "La propagation est refusée : plusieurs valeurs historiques revendiquent le même FieldDefinitionId source.");

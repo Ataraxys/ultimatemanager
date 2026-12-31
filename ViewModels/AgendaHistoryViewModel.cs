@@ -323,7 +323,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                                  reportFieldId is Guid summaryId && field.Id == summaryId))
                             .OrderBy(field => field.DisplayOrder)
                             .Select(CreateTemplateCell),
-                        block.Block.Id))
+                        block.Id))
                     .Where(block => block.Fields.Count > 0)
                     .ToList();
                 var standaloneCells = (template.StandaloneFields ?? [])
