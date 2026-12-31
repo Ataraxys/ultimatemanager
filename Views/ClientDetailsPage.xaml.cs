@@ -90,7 +90,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
 
     protected override bool OnBackButtonPressed()
     {
-        if (_isNavigatingToChildPage)
+        if (_isNavigatingToChildPage || (!_viewModel.IsEditing && !_viewModel.HasPendingChanges))
             return base.OnBackButtonPressed();
 
         _ = HandleLeaveAsync();
@@ -100,7 +100,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
     private async void OnShellNavigating(object? sender, ShellNavigatingEventArgs args)
     {
         if (_isNavigatingToChildPage || _isHandlingLeave || !args.CanCancel ||
-            args.Source != ShellNavigationSource.Pop ||
+            args.Source is not (ShellNavigationSource.Pop or ShellNavigationSource.PopToRoot) ||
             (!_viewModel.IsEditing && !_viewModel.HasPendingChanges))
             return;
 

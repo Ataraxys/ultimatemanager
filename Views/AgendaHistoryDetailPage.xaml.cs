@@ -404,7 +404,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 
     protected override bool OnBackButtonPressed()
     {
-        if (_isNavigatingToChildPage)
+        if (_isNavigatingToChildPage || (!IsEditing && !IsDirty))
             return base.OnBackButtonPressed();
 
         _ = HandleLeaveAsync();
@@ -417,7 +417,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
     private async void OnShellNavigating(object? sender, ShellNavigatingEventArgs args)
     {
         if (_isHandlingLeave || _isNavigatingToChildPage || !args.CanCancel ||
-            args.Source != ShellNavigationSource.Pop || (!IsDirty && !IsEditing))
+            args.Source is not (ShellNavigationSource.Pop or ShellNavigationSource.PopToRoot) || (!IsDirty && !IsEditing))
             return;
 
         var deferral = args.GetDeferral();
