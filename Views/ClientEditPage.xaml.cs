@@ -1363,17 +1363,23 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 return;
             }
 
-            var labels = eligibleBlocks.Select((block, index) => $"{index + 1}. {block.Name}").ToArray();
-            var choice = await DisplayActionSheetAsync("Dans quel bloc ajouter le champ ?", "Annuler", null, labels);
+            var labels = eligibleBlocks.Select((block, index) =>
+                $"{index + 1}. {(string.IsNullOrWhiteSpace(block.Name) ? "Bloc sans titre" : block.Name)}").ToArray();
+            var choice = await DisplayActionSheetAsync(
+                "Choisissez le bloc qui contiendra le champ",
+                "Annuler", null, labels);
             var selectedIndex = Array.FindIndex(labels, label => string.Equals(label, choice, StringComparison.Ordinal));
             if (selectedIndex < 0)
                 return;
 
             _insertTargetBlock = eligibleBlocks[selectedIndex];
+            var blockDisplayName = string.IsNullOrWhiteSpace(_insertTargetBlock.Name)
+                ? "Bloc sans titre"
+                : _insertTargetBlock.Name;
             if (!_insertTargetBlock.IsUnlocked)
             {
                 if (!await DisplayAlertAsync("Déverrouiller le bloc ?",
-                        $"Le bloc « {_insertTargetBlock.Name} » est verrouillé. Le déverrouiller pour ajouter le champ ?",
+                        $"Le bloc « {blockDisplayName} » est verrouillé. Le déverrouiller pour ajouter le champ ?",
                         "Déverrouiller", "Annuler"))
                 {
                     _insertTargetBlock = null;
