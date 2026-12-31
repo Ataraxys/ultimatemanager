@@ -102,6 +102,22 @@ internal sealed class StructureEditorEngine
         sourceIndex >= 0 && insertionIndexAfterRemoval == sourceIndex;
 
     /// <summary>
+    /// Returns the two visible "before sibling" slots that preserve a source's
+    /// current position: immediately before the source and immediately before
+    /// its next sibling. The caller may render both as disabled affordances.
+    /// </summary>
+    public static IReadOnlySet<int> GetNoOpInsertionTargetIndices(int sourceIndex, int itemCount)
+    {
+        if (sourceIndex < 0 || sourceIndex >= itemCount)
+            return new HashSet<int>();
+
+        var result = new HashSet<int> { sourceIndex };
+        if (sourceIndex + 1 < itemCount)
+            result.Add(sourceIndex + 1);
+        return result;
+    }
+
+    /// <summary>
     /// Resolves an insertion edge relative to a sibling, accounting for the
     /// source removal first. Returns false when the resulting position is the
     /// source's current position, so adjacent no-op zones are never accepted.
