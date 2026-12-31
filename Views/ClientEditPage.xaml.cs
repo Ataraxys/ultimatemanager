@@ -2149,10 +2149,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                     return;
                 }
 
-                // This zone is the insertion point immediately before the target field.
-                // Account for the source being removed when it currently precedes the target.
-                var insertionIndex = sourceIndex < targetIndex ? targetIndex - 1 : targetIndex;
-                if (sourceIndex != insertionIndex)
+                // All sibling insertion math lives in the shared engine so
+                // contact and appointment structure edits follow the same rules.
+                if (_dragCoordinator.TryGetFieldInsertionIndex(
+                    sourceIndex, targetIndex, targetBlock.Fields.Count, out var insertionIndex))
                 {
                     e.Handled = true;
                     LogDrag("Field.Drop.Move", sender,
@@ -2162,7 +2162,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 else
                 {
                     e.Handled = true;
-                    LogDrag("Field.Drop.NoOp", sender, $"Source={sourceField.Id}; Target={targetField.Id}");
+                    LogDrag("Field.Drop.NoOpOrInvalid", sender,
+                        $"Source={sourceField.Id}; Target={targetField.Id}; From={sourceIndex}; TargetIndex={targetIndex}");
                 }
             }
             catch (Exception exception)
