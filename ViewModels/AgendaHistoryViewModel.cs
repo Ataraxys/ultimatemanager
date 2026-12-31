@@ -541,6 +541,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
         Directory.CreateDirectory(documentsDirectory);
         var destination = DocumentStoragePath.CreateDestinationPath(documentsDirectory, fileName);
         var previousPath = item.DocumentPath;
+        var fieldValuePersisted = false;
         try
         {
             await DocumentStoragePath.CopyToFileAsync(source, destination);
@@ -556,6 +557,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                 item.RecordId,
                 new Dictionary<Guid, string> { [item.DocumentFieldId] = json },
                 cancellationToken);
+            fieldValuePersisted = true;
 
             item.DocumentFileName = fileName;
             item.DocumentPath = destination;
@@ -563,7 +565,9 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
         }
         catch
         {
-            if (File.Exists(destination))
+            // Once SQLite references the new file, never delete it because a
+            // subsequent backup failed. That would leave a dangling DB reference.
+            if (!fieldValuePersisted && File.Exists(destination))
                 File.Delete(destination);
             throw;
         }
