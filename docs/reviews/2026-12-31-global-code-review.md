@@ -105,3 +105,11 @@ Les points « synchronisation Liste » et « chargement Agenda » restent des re
 - Dynamic forms : `SaveFieldValuesAsync` valide le modèle une fois, charge les définitions de champs et de blocs en groupe, puis charge les valeurs existantes du record en une lecture. Les écritures restent dans une transaction unique par fiche.
 - CI : le workflow sur le commit `7650eaf` a révélé deux doubles de test incomplets après l'ajout de `GetByIdsAsync`. Les doubles du harness ont été mis à jour. Le workflow du dernier commit doit encore confirmer la compilation et les régressions.
 - Limite restante : la synchronisation Liste n'est pas encore entièrement groupée. Les lectures complètes par occurrence, la création des nouvelles fiches et les upserts des liens restent des opérations séparées. Cette partie doit être traitée avec des tests dédiés ; elle n'est pas présentée comme terminée.
+
+
+## Mise à jour — synchronisation des listes
+
+- Ajout du contrat `IListRepository.SaveSourceLinksAsync` pour enregistrer un lot de liaisons d'une même liste.
+- Implémentation SQLite : validation du workspace, du modèle et de toutes les fiches liées dans une transaction ; upsert des liaisons par clé stable source/occurrence ; conservation de l'ID existant d'une liaison ; rejet des doublons dans un lot.
+- `ListSynchronizationService` accumule maintenant les liaisons à créer/mettre à jour (y compris les occurrences sorties des critères) et les écrit en un seul appel de lot après le traitement des occurrences.
+- Limite restante : la lecture des fiches et l'écriture des valeurs restent par occurrence. Une interruption avant le commit des liaisons peut laisser une fiche créée sans liaison, mais la prochaine synchronisation pourra la recréer ; l'atomicité complète fiche+valeurs+liaison n'est pas encore garantie. Il faut ajouter des tests d'idempotence/reprise et envisager une opération transactionnelle dédiée pour cette unité.
