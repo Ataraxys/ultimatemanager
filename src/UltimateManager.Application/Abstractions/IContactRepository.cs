@@ -9,6 +9,7 @@ namespace UltimateManager.Application.Abstractions;
 public interface IContactRepository
 {
     Task<IReadOnlyList<Contact>> GetAllAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Contact>> GetDirectoryAsync(CancellationToken cancellationToken = default);
     Task<Contact?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Contact>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
     Task<Contact> CreateAsync(Contact contact, CancellationToken cancellationToken = default);
