@@ -47,6 +47,64 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         }
     }
 
+    // Capture a stable baseline for the current editing session and observe every
+    // editable cell so the shared save bar follows actual user changes.
+    private void CaptureOriginalValues()
+    {
+        if (_item is null)
+            return;
+
+        var cells = _item.Blocks.SelectMany(block => block.Fields)
+            .Concat(_item.DisplayCells)
+            .Distinct()
+            .ToList();
+
+        foreach (var cell in cells)
+        {
+            cell.PropertyChanged -= OnAppointmentCellPropertyChanged;
+            cell.PropertyChanged += OnAppointmentCellPropertyChanged;
+        }
+
+        _originalValues = cells.ToDictionary(cell => cell, cell => cell.Value ?? string.Empty);
+        _originalReport = _item.Report ?? string.Empty;
+        _originalComments = _item.Comments ?? string.Empty;
+        _originalUrl = _item.Url ?? string.Empty;
+
+        _item.PropertyChanged -= OnAppointmentPropertyChanged;
+        _item.PropertyChanged += OnAppointmentPropertyChanged;
+        IsDirty = false;
+    }
+
+    private void OnAppointmentCellPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AgendaHistoryDisplayCell.Value))
+            RefreshDirtyState();
+    }
+
+    private void OnAppointmentPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(AgendaHistoryRecordItem.Report)
+            or nameof(AgendaHistoryRecordItem.Comments)
+            or nameof(AgendaHistoryRecordItem.Url))
+            RefreshDirtyState();
+    }
+
+    private void RefreshDirtyState()
+    {
+        if (_item is null)
+            return;
+
+        var cellsChanged = _originalValues.Any(pair =>
+            !string.Equals(pair.Key.Value ?? string.Empty, pair.Value, StringComparison.Ordinal));
+        IsDirty = cellsChanged
+            || !string.Equals(_item.Report ?? string.Empty, _originalReport, StringComparison.Ordinal)
+            || !string.Equals(_item.Comments ?? string.Empty, _originalComments, StringComparison.Ordinal)
+            || !string.Equals(_item.Url ?? string.Empty, _originalUrl, StringComparison.Ordinal);
+
+        if (IsDirty && IsEditing && string.IsNullOrWhiteSpace(StatusText))
+            StatusText = "Modifications en attente";
+    }
+
     private void OnEditModeClicked(object? sender, EventArgs e)
     {
         CaptureOriginalValues();
