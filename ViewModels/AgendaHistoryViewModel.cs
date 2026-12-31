@@ -563,8 +563,9 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
             System.Globalization.DateTimeStyles.AssumeLocal, out var date) ? date : DateTime.MinValue;
 }
 
-public sealed class AgendaHistoryBlockItem(string name, IEnumerable<AgendaHistoryDisplayCell> fields)
+public sealed partial class AgendaHistoryBlockItem(string name, IEnumerable<AgendaHistoryDisplayCell> fields) : ObservableObject
 {
+    [ObservableProperty] private bool isUnlocked;
     public string Name { get; } = name;
     public string Icon => Name switch
     {
@@ -622,6 +623,7 @@ public partial class AgendaHistoryDisplayCell : ObservableObject
     }
 
     [ObservableProperty] private string value = string.Empty;
+    [ObservableProperty] private bool isUnlocked;
 
     partial void OnValueChanged(string value)
     {
