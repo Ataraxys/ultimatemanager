@@ -399,15 +399,27 @@ public sealed class ClientDynamicRecordViewModel(
 
             var options = new List<DropdownListOption>();
             var recordsTimer = Stopwatch.StartNew();
+            var eligibleRecordIds = links
+                .Where(link => link.IsInCriteria && !link.SourceMissing)
+                .Select(link => link.EntityRecordId)
+                .Where(recordId => !recordsById.ContainsKey(recordId))
+                .Distinct()
+                .ToArray();
+
+            if (eligibleRecordIds.Length > 0)
+            {
+                var loadedRecords = await _listRecordRepository.GetRecordsAsync(
+                    eligibleRecordIds, cancellationToken);
+                foreach (var loadedRecord in loadedRecords)
+                    recordsById[loadedRecord.Id] = loadedRecord;
+                foreach (var missingId in eligibleRecordIds.Where(recordId => !recordsById.ContainsKey(recordId)))
+                    recordsById[missingId] = null;
+            }
+
             foreach (var link in links.Where(link => link.IsInCriteria && !link.SourceMissing))
             {
-                if (!recordsById.TryGetValue(link.EntityRecordId, out var record))
-                {
-                    record = await _listRecordRepository.GetRecordAsync(link.EntityRecordId, cancellationToken);
-                    recordsById[link.EntityRecordId] = record;
-                }
-
-                if (record is null || record.TemplateId != list.RecordTemplateId)
+                if (!recordsById.TryGetValue(link.EntityRecordId, out var record) ||
+                    record is null || record.TemplateId != list.RecordTemplateId)
                     continue;
 
                 var value = record.Blocks.SelectMany(block => block.Values)
