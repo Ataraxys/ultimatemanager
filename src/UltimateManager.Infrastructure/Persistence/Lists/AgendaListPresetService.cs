@@ -452,7 +452,7 @@ public sealed class AgendaListPresetService : IListPresetService
             return null;
         }
 
-        DynamicFormTemplateBlock? FindContainingBlock(Guid? fieldId, string role, params string[] legacyNames)
+        DynamicFormTemplateBlock? FindContainingBlock(Guid? fieldId, string role)
         {
             if (fieldId is Guid id)
             {
@@ -461,14 +461,13 @@ public sealed class AgendaListPresetService : IListPresetService
                     throw new InvalidOperationException($"Le champ système « {role} » est associé à plusieurs blocs.");
                 return matches.SingleOrDefault();
             }
-            return configuredCriteria is null ? ResolveLegacyBlock(legacyNames) : null;
+            return null;
         }
 
         DynamicFormTemplateBlock? GetBlock(Guid? id) =>
             id is Guid value ? template.Blocks.SingleOrDefault(block => block.Id == value) : null;
         var detailBlock = GetBlock(configuredCriteria?.RequiredBlockId ?? bootstrapRequiredBlockId)
-            ?? (configuredCriteria is null ? ResolveLegacyBlock("Informations obligatoires") :
-                throw new InvalidOperationException("L'identifiant de la section obligatoire est absent du modèle."));
+            ?? throw new InvalidOperationException("L'identifiant de la section obligatoire est absent du modèle.");
         var commentBlock = FindContainingBlock(
             configuredCriteria?.CommentsFieldId ?? bootstrapRoles.FirstOrDefault(pair => pair.Value == "system.comments").Key,
             "Commentaires");
