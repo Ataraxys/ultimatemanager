@@ -3134,11 +3134,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             if (sourceIndex < 0)
                 return;
 
-            // The insertion slot before the source and the slot before its next
-            // sibling both resolve to the source's current position after removal.
-            siblings[sourceIndex].IsNoOpInsertionTarget = true;
-            if (sourceIndex + 1 < siblings.Count)
-                siblings[sourceIndex + 1].IsNoOpInsertionTarget = true;
+            // Keep the two adjacent slots visible but disabled: before the
+            // source and before its next sibling both preserve the current order.
+            foreach (var targetIndex in StructureEditorEngine.GetNoOpInsertionTargetIndices(sourceIndex, siblings.Count))
+                siblings[targetIndex].IsNoOpInsertionTarget = true;
             return;
         }
 
@@ -3182,9 +3181,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (sourceIndex < 0)
             return;
 
-        siblings[sourceIndex].IsNoOpInsertionTarget = true;
-        if (sourceIndex + 1 < siblings.Count)
-            siblings[sourceIndex + 1].IsNoOpInsertionTarget = true;
+        foreach (var targetIndex in StructureEditorEngine.GetNoOpInsertionTargetIndices(sourceIndex, siblings.Count))
+            siblings[targetIndex].IsNoOpInsertionTarget = true;
     }
 
     private void ClearTrackedReorderTargets()
