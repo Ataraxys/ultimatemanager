@@ -2438,13 +2438,13 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 .FirstOrDefault(field => field.Id == _dragCoordinator.SourceId);
             if (source is null) return false;
             var sourceBlock = _viewModel.FindBlock(source);
-            var targetBlock = _viewModel.FindBlock(targetField);
-            if (sourceBlock is null || targetBlock is null ||
-                sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId)
+            var fieldTargetBlock = _viewModel.FindBlock(targetField);
+            if (sourceBlock is null || fieldTargetBlock is null ||
+                sourceBlock.BlockDefinitionId != fieldTargetBlock.BlockDefinitionId)
                 return false;
 
-            var sourceIndex = targetBlock.Fields.IndexOf(source);
-            var targetIndex = targetBlock.Fields.IndexOf(targetField);
+            var sourceIndex = fieldTargetBlock.Fields.IndexOf(source);
+            var targetIndex = fieldTargetBlock.Fields.IndexOf(targetField);
             if (sourceIndex < 0 || targetIndex < 0) return false;
             var insertionIndex = targetIndex + (insertAfter ? 1 : 0);
             if (sourceIndex < insertionIndex) insertionIndex--;
@@ -2859,6 +2859,23 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     // Drop targets cover the object for reliable Android hit-testing, but a
     // drop is accepted only in its top/bottom insertion bands. The middle of
     // an object is deliberately not a valid destination.
+    private bool TryResolveInsertionEdge(object? sender, DragEventArgs e, out bool insertAfter)
+    {
+        insertAfter = false;
+        if (GetDropTargetElement(sender) is not VisualElement target || target.Height <= 0)
+            return false;
+
+        if (target.AutomationId == "InsertionBefore")
+            return true;
+
+        var position = e.GetPosition(target);
+        if (!position.HasValue)
+            return false;
+
+        insertAfter = position.Value.Y >= target.Height / 2d;
+        return true;
+    }
+
     private bool TryResolveInsertionEdge(object? sender, DropEventArgs e, out bool insertAfter)
     {
         insertAfter = false;
