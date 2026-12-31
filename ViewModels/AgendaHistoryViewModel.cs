@@ -470,6 +470,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
             if (linksByMeetingId.TryGetValue(sourceId, out var existingLink))
             {
                 if (!existingLink.IsInCriteria || existingLink.SourceMissing)
+                {
                     await _listRepository.SaveSourceLinkAsync(existingLink with
                     {
                         IsInCriteria = true,
