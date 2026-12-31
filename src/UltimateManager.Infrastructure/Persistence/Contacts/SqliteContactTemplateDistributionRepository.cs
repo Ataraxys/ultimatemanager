@@ -237,7 +237,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                         Id = newFieldId,
                         BlockDefinitionId = null,
                         TemplateId = replacementId,
-                        SourceFieldDefinitionId = sourceField.SourceId,
+                        SourceFieldDefinitionId = sourceField.SourceIdentityId ?? sourceField.SourceId,
                         Label = sourceField.Label,
                         FieldType = (int)sourceField.FieldType,
                         DisplayOrder = sourceField.DisplayOrder,

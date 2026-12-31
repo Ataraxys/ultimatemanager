@@ -6037,6 +6037,38 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAnd
         ?? throw new InvalidOperationException("La fiche dynamique du client historique n’a pas été créée.");
     Assert(legacyRecord.Blocks.SelectMany(item => item.Values).Single().ValueJson.Contains("legacy@example.test"),
         "L’email historique du client doit être migré dans le nouveau champ dynamique.");
+
+    // Saving a reusable template from a private clone must preserve the original
+    // canonical field identity, not replace it with this contact's private FieldId.
+    var firstRecordForLineage = await service.GetRecordForExternalEntityAsync(first.Id)
+        ?? throw new InvalidOperationException("La fiche source de provenance est introuvable.");
+    var lineageTemplate = await service.SaveClientTemplateAsync(
+        firstRecordForLineage.Record.TemplateId, "Modèle propagation avec provenance");
+    var lineageField = lineageTemplate.Blocks.SelectMany(item => item.Fields).Single();
+    using (var raw = new SQLite.SQLiteConnection(Path.Combine(FileSystem.AppDataDirectory, "ultimate-manager.db3")))
+    {
+        var canonicalSourceId = raw.ExecuteScalar<Guid>(
+            "SELECT SourceFieldDefinitionId FROM FieldDefinitions WHERE Id = ?", lineageField.Id);
+        Assert(canonicalSourceId == field.Id,
+            "La publication d'un template privé doit conserver l'identité source canonique du champ.");
+    }
+
+    var lineageUpdated = await service.ApplyTemplateToAllClientsAsync(lineageTemplate.Template.Id);
+    Assert(lineageUpdated == 4,
+        $"La seconde propagation depuis un template dérivé devait mettre à jour quatre contacts, obtenu {lineageUpdated}.");
+    foreach (var (client, expected) in new[]
+    {
+        (first, "\"first@example.test\""),
+        (second, "\"second@example.test\""),
+        (third, "\"third@example.test\""),
+        (legacyClient, "\"legacy@example.test\"")
+    })
+    {
+        var record = await service.GetRecordForExternalEntityAsync(client.Id)
+            ?? throw new InvalidOperationException("Une fiche a disparu après propagation du template dérivé.");
+        Assert(record.Blocks.SelectMany(item => item.Values).Single().ValueJson == expected,
+            "La provenance canonique doit préserver les valeurs entre plusieurs générations de templates.");
+    }
 });
 
 static Task TestDynamicFieldTypeChangePreservesValueAsync() => WithDynamicServiceAsync(async service =>

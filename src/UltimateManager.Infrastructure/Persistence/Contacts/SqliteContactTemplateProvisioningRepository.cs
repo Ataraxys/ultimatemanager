@@ -233,7 +233,7 @@ public sealed class SqliteContactTemplateProvisioningRepository : IContactTempla
                         Id = fieldId,
                         BlockDefinitionId = null,
                         TemplateId = templateId,
-                        SourceFieldDefinitionId = sourceField.SourceId,
+                        SourceFieldDefinitionId = sourceField.SourceIdentityId ?? sourceField.SourceId,
                         Label = sourceField.Label,
                         FieldType = (int)sourceField.FieldType,
                         DisplayOrder = sourceField.DisplayOrder,

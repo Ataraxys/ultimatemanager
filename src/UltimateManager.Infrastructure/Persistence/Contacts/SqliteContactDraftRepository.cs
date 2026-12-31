@@ -197,7 +197,7 @@ public sealed class SqliteContactDraftRepository : IContactDraftRepository
                     Id = fieldId,
                     BlockDefinitionId = null,
                     TemplateId = templateId,
-                    SourceFieldDefinitionId = sourceField.SourceId,
+                    SourceFieldDefinitionId = sourceField.SourceIdentityId ?? sourceField.SourceId,
                     Label = (sourceField.Label ?? string.Empty).Trim(),
                     FieldType = (int)sourceField.FieldType,
                     DisplayOrder = sourceField.DisplayOrder,
