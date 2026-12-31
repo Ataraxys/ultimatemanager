@@ -12,7 +12,7 @@
             <Shadow Brush="#40000000" Offset="0,3" Radius="12" Opacity="0.16" />
         </Border.Shadow>
         <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
-            <Button Grid.Column="0" Text="" ImageSource="plus.svg" Clicked="OnAddClicked"
+            <Button Grid.Column="0" Text="+" Clicked="OnAddClicked"
                     WidthRequest="48" HeightRequest="48" MinimumWidthRequest="48" MinimumHeightRequest="48"
                     Padding="12" CornerRadius="24"
                     BackgroundColor="{DynamicResource AccentSoft}" TextColor="{DynamicResource Accent}"
@@ -40,7 +40,7 @@
                        IsVisible="{Binding Source={x:Reference Root}, Path=ShowPendingHint}" />
             </VerticalStackLayout>
             <Button Grid.Column="3"
-                    Text="" ImageSource="cancel.svg"
+                    Text="×"
                     Clicked="OnCancelClicked"
                     WidthRequest="48" HeightRequest="48"
                     MinimumWidthRequest="48" MinimumHeightRequest="48"
@@ -50,7 +50,7 @@
                     TextColor="{DynamicResource Accent}"
                     SemanticProperties.Description="Annuler les modifications" />
             <Button Grid.Column="4"
-                    Text="" ImageSource="save.svg"
+                    Text="✓"
                     Clicked="OnSaveClicked"
                     WidthRequest="48" HeightRequest="48"
                     MinimumWidthRequest="48" MinimumHeightRequest="48"
