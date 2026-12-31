@@ -243,7 +243,9 @@ static Task TestSharedEditingSession()
     Assert(!session.IsUnlocked(summaryId), "Unlocking a block must not unlock an independent field.");
     Assert(session.SetUnlocked(summaryId, true), "An independent field must unlock separately.");
     Assert(session.IsUnlocked(summaryId), "The independent field lock state must be tracked.");
+    Assert(session.SetUnlocked(summaryId, false), "Relocking an unlocked field must change its state.");
     Assert(!session.SetUnlocked(summaryId, false), "Relocking an already locked field must be a no-op.");
+    Assert(session.SetUnlocked(blockId, false), "Relocking an unlocked block must change its state.");
     Assert(!session.SetUnlocked(blockId, false), "Relocking an already locked block must be a no-op.");
 
     var changed = new Dictionary<Guid, string>
