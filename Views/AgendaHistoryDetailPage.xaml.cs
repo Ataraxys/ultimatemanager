@@ -166,13 +166,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         foreach (var field in block.Fields)
             field.IsUnlocked = block.IsUnlocked;
 
-        // Summary is rendered in its own header card, but its permission belongs
-        // to the block that owns the Summary field. Never unlock it globally.
-        IsSummaryUnlocked = _item!.Blocks
-            .Where(item => item.IsUnlocked)
-            .SelectMany(item => item.Fields)
-            .Any(field => string.Equals(field.Label, "Summary", StringComparison.OrdinalIgnoreCase) ||
-                          string.Equals(field.Label, "Compte rendu", StringComparison.OrdinalIgnoreCase));
+        // Summary has an independent lock and is never changed by block locks.
 
         // Closing the last lock without changing data must return to read-only
         // immediately; a real pending edit keeps the save/cancel bar available.
