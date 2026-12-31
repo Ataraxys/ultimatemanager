@@ -313,7 +313,11 @@ public sealed class AgendaListPresetService : IListPresetService
                 ContactId: contactId,
                 RequiredBlockId: recordTemplate.Blocks
                     .FirstOrDefault(block => string.Equals(block.Name, "Informations obligatoires", StringComparison.OrdinalIgnoreCase))
-                    ?.Id), JsonOptions),
+                    ?.Id,
+                SummaryFieldId: summaryField.Id,
+                CommentsFieldId: fields.GetValueOrDefault("Commentaires")?.Id ??
+                                 fields.GetValueOrDefault("Commentaire")?.Id,
+                DocumentsFieldId: fields.GetValueOrDefault("Documents")?.Id), JsonOptions),
             recordTemplate.Id,
             JsonSerializer.Serialize(display, JsonOptions),
             null,
