@@ -1,0 +1,714 @@
+using System.Collections.ObjectModel;
+using System.Text.Json;
+using CommunityToolkit.Mvvm.ComponentModel;
+using UltimateManager.Application.Abstractions;
+using UltimateManager.Domain.Enums;
+using UltimateManager.Domain.ValueObjects;
+using UltimateManager.Models.DynamicForms;
+using UltimateManager.Services;
+
+namespace UltimateManager.ViewModels;
+
+public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPreviewService
+{
+    private readonly IListPresetService _presetService;
+    private readonly IListSynchronizationService _synchronizationService;
+    private readonly IListRepository _listRepository;
+    private readonly IDynamicFormRecordRepository _recordRepository;
+    private readonly IDynamicFormTemplateCatalog _templateCatalog;
+    private readonly DynamicFieldValueSerializer _serializer;
+    private readonly IAutomaticBackupService _automaticBackupService;
+    private int _maxVisibleOccurrences = 3;
+    private Guid _recordTemplateId;
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    public AgendaHistoryViewModel(
+        IListPresetService presetService,
+        IListSynchronizationService synchronizationService,
+        IListRepository listRepository,
+        IDynamicFormRecordRepository recordRepository,
+        IDynamicFormTemplateCatalog templateCatalog,
+        DynamicFieldValueSerializer serializer,
+        IAutomaticBackupService automaticBackupService)
+    {
+        _presetService = presetService ?? throw new ArgumentNullException(nameof(presetService));
+        _synchronizationService = synchronizationService ?? throw new ArgumentNullException(nameof(synchronizationService));
+        _listRepository = listRepository ?? throw new ArgumentNullException(nameof(listRepository));
+        _recordRepository = recordRepository ?? throw new ArgumentNullException(nameof(recordRepository));
+        _templateCatalog = templateCatalog ?? throw new ArgumentNullException(nameof(templateCatalog));
+        _serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
+        _automaticBackupService = automaticBackupService ?? throw new ArgumentNullException(nameof(automaticBackupService));
+    }
+
+    public ObservableCollection<AgendaHistoryRecordItem> Records { get; } = [];
+
+    public Guid RecordTemplateId => _recordTemplateId;
+
+    public async Task<(EntityRecordModel Record, TemplateDefinition Template, Guid RequiredBlockId)> GetRecordEditorContextAsync(
+        Guid recordId,
+        CancellationToken cancellationToken = default)
+    {
+        if (recordId == Guid.Empty)
+            throw new ArgumentException("Le rendez-vous est obligatoire.", nameof(recordId));
+
+        var applicationRecord = await _recordRepository.GetRecordAsync(recordId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche du rendez-vous est introuvable.");
+        if (applicationRecord.TemplateId != _recordTemplateId)
+            throw new InvalidOperationException("Le modèle de ce rendez-vous ne correspond plus à l'historique.");
+
+        var catalogTemplate = await _templateCatalog.GetByIdAsync(applicationRecord.TemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("Le modèle de fiche du rendez-vous est introuvable.");
+
+        // Adapt the catalog read model to the dynamic editor aggregate. The editor
+        // then uses the same block/field/page definitions as the contact editor.
+        var template = new TemplateDefinition
+        {
+            Template = new EntityTemplate
+            {
+                Id = catalogTemplate.Id,
+                WorkspaceId = catalogTemplate.WorkspaceId,
+                OwnerEntityId = catalogTemplate.OwnerEntityId,
+                OwnerEntityType = catalogTemplate.OwnerEntityType,
+                Name = catalogTemplate.Name,
+                EntityType = catalogTemplate.EntityType,
+                IsReusable = catalogTemplate.IsReusable,
+                IsSystem = catalogTemplate.IsSystem,
+                CreatedAt = catalogTemplate.CreatedAt,
+                UpdatedAt = catalogTemplate.UpdatedAt
+            },
+            Blocks = catalogTemplate.Blocks.Select(block => new BlockDefinitionModel
+            {
+                Block = new BlockDefinition
+                {
+                    Id = block.Id,
+                    TemplateId = catalogTemplate.Id,
+                    Name = block.Name,
+                    DisplayOrder = block.DisplayOrder
+                },
+                Fields = block.Fields.Select(field => new FieldDefinition
+                {
+                    Id = field.Id,
+                    BlockDefinitionId = block.Id,
+                    Label = field.Label,
+                    FieldType = field.FieldType,
+                    DisplayOrder = field.DisplayOrder,
+                    OptionsJson = field.OptionsJson
+                }).ToList()
+            }).ToList(),
+            Pages = (catalogTemplate.Pages ?? []).ToList(),
+            StandaloneFields = (catalogTemplate.StandaloneFields ?? [])
+                .Select(field => new FieldDefinition
+                {
+                    Id = field.Id,
+                    BlockDefinitionId = Guid.Empty,
+                    Label = field.Label,
+                    FieldType = field.FieldType,
+                    DisplayOrder = field.DisplayOrder,
+                    OptionsJson = field.OptionsJson
+                }).ToList()
+        };
+        var requiredBlock = catalogTemplate.Blocks
+            .OrderBy(block => block.DisplayOrder)
+            .FirstOrDefault();
+        var requiredBlockId = requiredBlock?.Id ?? Guid.Empty;
+        if (requiredBlockId == Guid.Empty)
+            throw new InvalidOperationException("La section obligatoire du rendez-vous est introuvable.");
+        if (!template.Blocks.Any(block => block.Block.Id == requiredBlockId))
+            throw new InvalidOperationException("La section obligatoire du rendez-vous n'est pas présente dans le modèle chargé.");
+        var record = new EntityRecordModel
+        {
+            Record = new EntityRecord
+            {
+                Id = applicationRecord.Id,
+                WorkspaceId = applicationRecord.WorkspaceId,
+                TemplateId = applicationRecord.TemplateId,
+                ExternalEntityId = applicationRecord.ExternalEntityId,
+                EntityType = applicationRecord.EntityType,
+                CreatedAt = applicationRecord.CreatedAt,
+                UpdatedAt = applicationRecord.UpdatedAt
+            },
+            Blocks = applicationRecord.Blocks.Select(block => new BlockInstanceModel
+            {
+                Block = new BlockInstance
+                {
+                    Id = block.Id,
+                    EntityRecordId = applicationRecord.Id,
+                    BlockDefinitionId = block.BlockDefinitionId,
+                    Name = block.Name,
+                    DisplayOrder = block.DisplayOrder
+                },
+                Values = block.Values.Select(value => new FieldValue
+                {
+                    Id = value.Id,
+                    EntityRecordId = applicationRecord.Id,
+                    FieldDefinitionId = value.FieldDefinitionId,
+                    ValueJson = value.ValueJson,
+                    UpdatedAt = value.UpdatedAt
+                }).ToList()
+            }).ToList(),
+            StandaloneFields = (applicationRecord.StandaloneFields ?? [])
+                .Select(field => new StandaloneFieldValueModel
+                {
+                    Definition = new FieldDefinition
+                    {
+                        Id = field.Definition.Id,
+                        BlockDefinitionId = Guid.Empty,
+                        Label = field.Definition.Label,
+                        FieldType = field.Definition.FieldType,
+                        DisplayOrder = field.Definition.DisplayOrder,
+                        OptionsJson = field.Definition.OptionsJson
+                    },
+                    Value = field.Value is null ? null : new FieldValue
+                    {
+                        Id = field.Value.Id,
+                        EntityRecordId = applicationRecord.Id,
+                        FieldDefinitionId = field.Value.FieldDefinitionId,
+                        ValueJson = field.Value.ValueJson,
+                        UpdatedAt = field.Value.UpdatedAt
+                    }
+                }).ToList()
+        };
+        return (record, template, requiredBlockId);
+    }
+
+    [ObservableProperty]
+    private bool isLoading;
+
+    [ObservableProperty]
+    private string errorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string title = "Historique agenda";
+
+
+    public async Task LoadAsync(Guid contactId, CancellationToken cancellationToken = default)
+    {
+        if (contactId == Guid.Empty)
+            throw new ArgumentException("Le contact est obligatoire.", nameof(contactId));
+
+        try
+        {
+            IsLoading = true;
+            ErrorMessage = string.Empty;
+            var preset = await _presetService.GetOrCreateAgendaHistoryAsync(contactId, cancellationToken);
+            var list = preset.Definition;
+            var syncResult = await _synchronizationService.SynchronizeAsync(list.Id, contactId, "Client", cancellationToken);
+            if (preset.Created || syncResult.CreatedRecords > 0 ||
+                syncResult.UpdatedRecords > 0 || syncResult.MarkedOutOfCriteria > 0)
+                await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+
+            _recordTemplateId = list.RecordTemplateId;
+            var template = await _templateCatalog.GetByIdAsync(list.RecordTemplateId, cancellationToken)
+                ?? throw new InvalidOperationException("Le modèle de fiche de l’historique est introuvable.");
+            var fields = (template.Blocks.SelectMany(block => block.Fields)
+                    .Concat(template.StandaloneFields ?? []))
+                .ToDictionary(field => field.Id);
+            var display = JsonSerializer.Deserialize<ListDisplayDefinition>(list.DisplayDefinitionJson, JsonOptions)
+                ?? new ListDisplayDefinition(1, [], null, true);
+            _maxVisibleOccurrences = Math.Clamp(display.MaxVisibleOccurrences, 1, 50);
+            var reportField = FindField(fields.Values, "Summary") ??
+                              FindField(fields.Values, "Compte rendu");
+            var commentsField = FindField(fields.Values, "Commentaires");
+            var urlField = FindField(fields.Values, "URL");
+            var documentField = FindField(fields.Values, "Documents");
+
+            var links = await _listRepository.GetSourceLinksAsync(list.Id, cancellationToken);
+            var records = new List<AgendaHistoryRecordItem>();
+            foreach (var link in links.Where(link => link.IsInCriteria || link.SourceMissing))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var record = await _recordRepository.GetRecordAsync(link.EntityRecordId, cancellationToken);
+                if (record is null || record.TemplateId != list.RecordTemplateId)
+                    continue;
+
+                var values = record.Blocks.SelectMany(block => block.Values)
+                    .Concat((record.StandaloneFields ?? []).Where(field => field.Value is not null)
+                        .Select(field => field.Value!))
+                    .ToDictionary(value => value.FieldDefinitionId, value => value.ValueJson);
+
+                string Read(string label)
+                {
+                    var field = FindField(fields.Values, label);
+                    return field is not null && values.TryGetValue(field.Id, out var json)
+                        ? _serializer.DeserializeTextValue(json)
+                        : string.Empty;
+                }
+
+                var date = Read("Date rendez-vous");
+                var time = Read("Heure début");
+                if (string.IsNullOrWhiteSpace(time))
+                    time = Read("Heure");
+                var endTime = Read("Heure fin");
+                var document = documentField is not null && values.TryGetValue(documentField.Id, out var documentJson)
+                    ? _serializer.Deserialize<DocumentValue>(documentJson)
+                    : null;
+                var sourceMappings = JsonSerializer.Deserialize<List<ListFieldSourceMapping>>(list.FieldMappingsJson, JsonOptions)
+                    ?? [];
+                var sourceMappingsByField = sourceMappings.ToDictionary(mapping => mapping.FieldDefinitionId);
+                AgendaHistoryDisplayCell CreateTemplateCell(DynamicFormTemplateField field)
+                {
+                    var value = values.TryGetValue(field.Id, out var valueJson)
+                        ? _serializer.DeserializeTextValue(valueJson)
+                        : string.Empty;
+                    var isSourceBacked = sourceMappingsByField.TryGetValue(field.Id, out var sourceMapping);
+                    var canManuallyFillSourceValue = isSourceBacked && sourceMapping is { Required: false } &&
+                        string.IsNullOrWhiteSpace(value);
+                    var isSummaryField =
+                        string.Equals(field.Label, "Summary", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(field.Label, "Compte rendu", StringComparison.OrdinalIgnoreCase);
+                    var isCommentField =
+                        string.Equals(field.Label, "Commentaires", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(field.Label, "Commentaire", StringComparison.OrdinalIgnoreCase);
+                    var supportedForEditing = field.FieldType is FieldType.ShortText or FieldType.LongText or
+                        FieldType.Number or FieldType.Date or FieldType.Email or FieldType.Url or
+                        FieldType.Comment or FieldType.Checkbox or FieldType.Dropdown;
+                    var options = DeserializeDropdownOptions(field.OptionsJson);
+                    return new AgendaHistoryDisplayCell
+                    {
+                        FieldDefinitionId = field.Id,
+                        Label = field.Label,
+                        Value = value,
+                        FieldType = field.FieldType,
+                        IsSourceBacked = isSourceBacked,
+                        IsRequired = sourceMapping?.Required ?? false,
+                        // Notes and comments belong to the appointment history itself,
+                        // not to the synchronized source contact fields. They must remain editable.
+                        IsEditable = isSummaryField || isCommentField || field.FieldType == FieldType.Comment ||
+                            (supportedForEditing && (!isSourceBacked || canManuallyFillSourceValue)),
+                        Options = new ObservableCollection<string>(options)
+                    };
+                }
+
+                // The appointment's native data is rendered once in the fixed
+                // read-only header below. Keep mapped core fields out of the
+                // customizable blocks; only Summary remains editable in that header.
+                var coreFieldIds = sourceMappingsByField.Keys.ToHashSet();
+                var recordBlocks = template.Blocks
+                    .OrderBy(block => block.DisplayOrder)
+                    .Select(block => new AgendaHistoryBlockItem(
+                        block.Name,
+                        block.Fields
+                            .Where(field => field.FieldType != FieldType.Document &&
+                                (!coreFieldIds.Contains(field.Id) ||
+                                 string.Equals(field.Label, "Summary", StringComparison.OrdinalIgnoreCase) ||
+                                 string.Equals(field.Label, "Compte rendu", StringComparison.OrdinalIgnoreCase)))
+                            .OrderBy(field => field.DisplayOrder)
+                            .Select(CreateTemplateCell)))
+                    .Where(block => block.Fields.Count > 0)
+                    .ToList();
+                var standaloneCells = (template.StandaloneFields ?? [])
+                    .Where(field => field.FieldType != FieldType.Document)
+                    .OrderBy(field => field.DisplayOrder)
+                    .Select(CreateTemplateCell)
+                    .ToArray();
+                if (standaloneCells.Length > 0)
+                    recordBlocks.Add(new AgendaHistoryBlockItem("Autres informations", standaloneCells));
+
+                var displayCells = display.Columns.OrderBy(column => column.DisplayOrder)
+                    .Select(column =>
+                    {
+                        var field = fields.GetValueOrDefault(column.FieldDefinitionId);
+                        var displayValue = values.TryGetValue(column.FieldDefinitionId, out var json)
+                            ? _serializer.DeserializeTextValue(json)
+                            : string.Empty;
+                        var fieldType = field?.FieldType ?? FieldType.ShortText;
+                        var isCommentField = string.Equals(field?.Label ?? column.Label, "Commentaires", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(field?.Label ?? column.Label, "Commentaire", StringComparison.OrdinalIgnoreCase);
+                        var isSourceBacked = sourceMappingsByField.TryGetValue(column.FieldDefinitionId, out var sourceMapping);
+                        var canManuallyFillSourceValue = isSourceBacked && sourceMapping is { Required: false } &&
+                            string.IsNullOrWhiteSpace(displayValue);
+                        return new AgendaHistoryDisplayCell
+                        {
+                            FieldDefinitionId = column.FieldDefinitionId,
+                            Label = field?.Label ?? column.Label,
+                            Value = displayValue,
+                            FieldType = fieldType,
+                            IsSourceBacked = isSourceBacked,
+                            IsRequired = column.Required,
+                            IsEditable = field is not null &&
+                                (isCommentField || fieldType == FieldType.Comment ||
+                                 (!isSourceBacked || canManuallyFillSourceValue) &&
+                                 fieldType is FieldType.ShortText or FieldType.Number or FieldType.Date or
+                                     FieldType.Email or FieldType.Url)
+                        };
+                    })
+                    .Where(cell => !string.IsNullOrWhiteSpace(cell.Label))
+                    .ToArray();
+
+                var commentPreview = recordBlocks.SelectMany(block => block.Fields)
+                    .FirstOrDefault(cell =>
+                        string.Equals(cell.Label, "Commentaires", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(cell.Label, "Commentaire", StringComparison.OrdinalIgnoreCase))?.Value
+                    ?? string.Empty;
+
+                records.Add(new AgendaHistoryRecordItem
+                {
+                    RecordId = record.Id,
+                    DateText = date,
+                    TimeText = time,
+                    EndTimeText = endTime,
+                    Client = Read("Client"),
+                    Subject = Read("Objet"),
+                    Status = link.SourceMissing ? "Source supprimée" : Read("Statut"),
+                    Location = Read("Lieu"),
+                    SourceMissing = link.SourceMissing,
+                    Report = reportField is not null && values.TryGetValue(reportField.Id, out var report) ? _serializer.DeserializeTextValue(report) : string.Empty,
+                    Comments = commentsField is not null && values.TryGetValue(commentsField.Id, out var comments)
+                        ? _serializer.DeserializeTextValue(comments)
+                        : commentPreview,
+                    Url = urlField is not null && values.TryGetValue(urlField.Id, out var url) ? _serializer.DeserializeTextValue(url) : string.Empty,
+                    DocumentFileName = document?.FileName ?? string.Empty,
+                    DocumentPath = document?.FilePath ?? string.Empty,
+                    DisplayCells = new ObservableCollection<AgendaHistoryDisplayCell>(displayCells),
+                    Blocks = new ObservableCollection<AgendaHistoryBlockItem>(recordBlocks),
+                    ReportFieldId = reportField?.Id ?? Guid.Empty,
+                    CommentsFieldId = commentsField?.Id ?? Guid.Empty,
+                    UrlFieldId = urlField?.Id ?? Guid.Empty,
+                    DocumentFieldId = documentField?.Id ?? Guid.Empty
+                });
+            }
+
+            var sorted = records.OrderByDescending(item => ParseDate(item.DateText)).ThenByDescending(item => item.TimeText).ToArray();
+            Records.Clear();
+            foreach (var item in sorted)
+                Records.Add(item);
+        }
+        catch (Exception exception)
+        {
+            ErrorMessage = exception.Message;
+            throw;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    public async Task<AgendaHistoryPreviewResult> GetPreviewAsync(
+        Guid contactId,
+        bool isExpanded = false,
+        CancellationToken cancellationToken = default)
+    {
+        await LoadAsync(contactId, cancellationToken);
+        var items = Records
+            .Take(isExpanded ? Records.Count : _maxVisibleOccurrences)
+            .Select(item => new AgendaHistoryPreviewItem(
+                item.RecordId,
+                item.DateText,
+                item.TimeText,
+                item.Subject,
+                item.Status,
+                item.Client,
+                item.Location,
+                item.Report,
+                item.IsDateVisible,
+                item.IsTimeVisible,
+                item.IsSubjectVisible,
+                item.IsStatusVisible,
+                item.IsClientVisible,
+                item.IsLocationVisible,
+                item.IsSummaryVisible))
+            .ToArray();
+        return new AgendaHistoryPreviewResult(items, Records.Count, _maxVisibleOccurrences);
+    }
+
+    public async Task SaveDetailsAsync(AgendaHistoryRecordItem item, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        var values = new Dictionary<Guid, string>();
+        var editableCells = item.Blocks.SelectMany(block => block.Fields)
+            .Where(cell => cell.IsEditable)
+            .ToArray();
+        foreach (var cell in editableCells)
+        {
+            if (cell.IsRequired && string.IsNullOrWhiteSpace(cell.Value))
+                throw new InvalidOperationException($"Le champ « {cell.Label} » est obligatoire.");
+            values[cell.FieldDefinitionId] = SerializeDisplayCell(cell);
+        }
+
+        // Compatibility with records created before the block-based record template.
+        if (editableCells.Length == 0)
+        {
+            foreach (var cell in item.DisplayCells.Where(cell => cell.IsEditable))
+            {
+                if (cell.IsRequired && string.IsNullOrWhiteSpace(cell.Value))
+                    throw new InvalidOperationException($"Le champ « {cell.Label} » est obligatoire.");
+                values[cell.FieldDefinitionId] = SerializeDisplayCell(cell);
+            }
+        }
+        // The fixed Summary editor binds to AgendaHistoryRecordItem.Report,
+        // while the same field can also be represented by a dynamic cell.
+        // The dedicated editor is the authoritative value: always overwrite the
+        // cell snapshot so a stale cell cannot silently replace the user's text.
+        if (item.ReportFieldId != Guid.Empty)
+            values[item.ReportFieldId] = _serializer.Serialize(FieldType.LongText, item.Report);
+
+        // Comments are edited through their dynamic block cell. Keep the
+        // compatibility fallback only for legacy records without that cell.
+        if (item.UrlFieldId != Guid.Empty && !values.ContainsKey(item.UrlFieldId))
+            values[item.UrlFieldId] = _serializer.Serialize(FieldType.Url, item.Url);
+
+        var urlCell = editableCells.FirstOrDefault(cell => string.Equals(cell.Label, "URL", StringComparison.OrdinalIgnoreCase));
+        if (urlCell is not null)
+            item.Url = urlCell.Value;
+
+        if (values.Count > 0)
+        {
+            await _recordRepository.SaveFieldValuesAsync(item.RecordId, values, cancellationToken);
+            var savedComment = editableCells.FirstOrDefault(cell =>
+                cell.FieldDefinitionId == item.CommentsFieldId ||
+                string.Equals(cell.Label, "Commentaires", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(cell.Label, "Commentaire", StringComparison.OrdinalIgnoreCase));
+            if (savedComment is not null)
+                item.Comments = savedComment.Value;
+            var savedSummary = editableCells.FirstOrDefault(cell =>
+                cell.FieldDefinitionId == item.ReportFieldId ||
+                string.Equals(cell.Label, "Summary", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(cell.Label, "Compte rendu", StringComparison.OrdinalIgnoreCase));
+            if (savedSummary is not null)
+            {
+                item.Report = savedSummary.Value;
+                var previewSummary = item.DisplayCells.FirstOrDefault(cell =>
+                    cell.FieldDefinitionId == item.ReportFieldId);
+                if (previewSummary is not null)
+                    previewSummary.Value = savedSummary.Value;
+            }
+            await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+        }
+    }
+
+    public async Task AttachDocumentAsync(
+        AgendaHistoryRecordItem item,
+        Stream source,
+        string fileName,
+        string? contentType,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (item.DocumentFieldId == Guid.Empty)
+            throw new InvalidOperationException("Le champ Documents est absent du modèle de fiche.");
+        ArgumentNullException.ThrowIfNull(source);
+        var documentsDirectory = Path.Combine(FileSystem.AppDataDirectory, "documents");
+        Directory.CreateDirectory(documentsDirectory);
+        var destination = DocumentStoragePath.CreateDestinationPath(documentsDirectory, fileName);
+        var previousPath = item.DocumentPath;
+        try
+        {
+            await DocumentStoragePath.CopyToFileAsync(source, destination);
+
+            var document = new DocumentValue
+            {
+                FileName = fileName,
+                FilePath = destination,
+                ContentType = contentType
+            };
+            var json = _serializer.Serialize(FieldType.Document, document);
+            await _recordRepository.SaveFieldValuesAsync(
+                item.RecordId,
+                new Dictionary<Guid, string> { [item.DocumentFieldId] = json },
+                cancellationToken);
+
+            item.DocumentFileName = fileName;
+            item.DocumentPath = destination;
+            await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+        }
+        catch
+        {
+            if (File.Exists(destination))
+                File.Delete(destination);
+            throw;
+        }
+
+        if (!string.IsNullOrWhiteSpace(previousPath) &&
+            !string.Equals(previousPath, destination, StringComparison.Ordinal) &&
+            DocumentStoragePath.IsStoredDocumentPath(documentsDirectory, previousPath) &&
+            File.Exists(previousPath))
+        {
+            try
+            {
+                File.Delete(previousPath);
+            }
+            catch (IOException)
+            {
+                // The new attachment is already saved; a stale local file is harmless.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Keep the successful record update even if cleanup is denied.
+            }
+        }
+    }
+
+    private string SerializeDisplayCell(AgendaHistoryDisplayCell cell)
+    {
+        return cell.FieldType switch
+        {
+            FieldType.Number when decimal.TryParse(cell.Value,
+                System.Globalization.NumberStyles.Number,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out var number) => _serializer.Serialize(number),
+            FieldType.Number => throw new InvalidOperationException($"Le champ numérique « {cell.Label} » contient une valeur invalide."),
+            FieldType.Comment => _serializer.Serialize(FieldType.Comment, new CommentValue { Text = cell.Value }),
+            _ => _serializer.Serialize(cell.FieldType, cell.Value)
+        };
+    }
+
+    private static DynamicFormTemplateField? FindField(
+        IEnumerable<DynamicFormTemplateField> fields,
+        string label) =>
+        fields.FirstOrDefault(field => string.Equals(field.Label, label, StringComparison.OrdinalIgnoreCase));
+
+    private static string[] DeserializeDropdownOptions(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return [];
+        try { return JsonSerializer.Deserialize<string[]>(json, JsonOptions) ?? []; }
+        catch (JsonException) { return []; }
+    }
+
+    private static DateTime ParseDate(string? value) =>
+        DateTime.TryParse(value, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeLocal, out var date) ? date : DateTime.MinValue;
+}
+
+public sealed partial class AgendaHistoryBlockItem(string name, IEnumerable<AgendaHistoryDisplayCell> fields) : ObservableObject
+{
+    [ObservableProperty] private bool isUnlocked;
+    public string Name { get; } = name;
+    public string Icon => Name switch
+    {
+        "Rendez-vous" => "calendar_days.svg",
+        "Compte rendu" => "message_circle.svg",
+        _ => "layers.svg"
+    };
+    public ObservableCollection<AgendaHistoryDisplayCell> Fields { get; } = new(fields);
+}
+
+public partial class AgendaHistoryDisplayCell : ObservableObject
+{
+    public Guid FieldDefinitionId { get; init; }
+    public string Label { get; init; } = string.Empty;
+    public string Icon => Label switch
+    {
+        "Client" => "user_round.svg",
+        "Date" or "Date rendez-vous" or "Heure" or "Heure début" or "Heure fin" => "calendar_days.svg",
+        "Lieu" => "map_pin.svg",
+        "Commentaires" or "Compte rendu" => "message_circle.svg",
+        "URL" => "link.svg",
+        "Statut" => "tag.svg",
+        "Documents" => "file_text.svg",
+        _ => "file_text.svg"
+    };
+    public FieldType FieldType { get; init; }
+    public bool IsSourceBacked { get; init; }
+    public bool IsRequired { get; init; }
+    public bool IsEditable { get; init; }
+    public ObservableCollection<string> Options { get; init; } = [];
+    public bool IsLongText => FieldType is FieldType.LongText or FieldType.Comment;
+    public bool IsSimpleText => FieldType is FieldType.ShortText or FieldType.Number or FieldType.Email or FieldType.Url;
+    public bool IsDate => FieldType == FieldType.Date;
+    public bool IsCheckbox => FieldType == FieldType.Checkbox;
+    public bool IsDropdown => FieldType == FieldType.Dropdown;
+    public bool IsReadOnly => !IsEditable || !(IsSimpleText || IsLongText || IsDate || IsCheckbox || IsDropdown);
+
+    public DateTime DateValue
+    {
+        get => DateTime.TryParse(Value, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeLocal, out var date) ? date : DateTime.Today;
+        set => Value = value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    public bool BooleanValue
+    {
+        get => bool.TryParse(Value, out var value) && value;
+        set => Value = value.ToString();
+    }
+
+    public string? SelectedOption
+    {
+        get => string.IsNullOrWhiteSpace(Value) ? null : Value;
+        set => Value = value ?? string.Empty;
+    }
+
+    [ObservableProperty] private string value = string.Empty;
+    [ObservableProperty] private bool isUnlocked;
+
+    partial void OnValueChanged(string value)
+    {
+        OnPropertyChanged(nameof(DateValue));
+        OnPropertyChanged(nameof(BooleanValue));
+        OnPropertyChanged(nameof(SelectedOption));
+    }
+}
+
+public partial class AgendaHistoryRecordItem : ObservableObject
+{
+    public ObservableCollection<AgendaHistoryDisplayCell> DisplayCells { get; init; } = [];
+    public ObservableCollection<AgendaHistoryBlockItem> Blocks { get; init; } = [];
+    public Guid RecordId { get; init; }
+    public string DateText { get; init; } = string.Empty;
+    public string TimeText { get; init; } = string.Empty;
+    public string EndTimeText { get; init; } = string.Empty;
+    public string TimeRangeText => string.IsNullOrWhiteSpace(EndTimeText)
+        ? TimeText
+        : string.IsNullOrWhiteSpace(TimeText) ? EndTimeText : $"{TimeText} – {EndTimeText}";
+    public string DateDayText => TryGetDate(DateText, out var date) ? date.ToString("dd") : DateText;
+    public string DateMonthText => TryGetDate(DateText, out var date)
+        ? date.ToString("MMM", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")).ToUpperInvariant()
+        : string.Empty;
+    public bool IsDateTileVisible => IsDateVisible || IsTimeVisible;
+    private static bool TryGetDate(string value, out DateTime date) =>
+        DateTime.TryParse(value, System.Globalization.CultureInfo.GetCultureInfo("fr-FR"),
+            System.Globalization.DateTimeStyles.None, out date) ||
+        DateTime.TryParse(value, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None, out date);
+    public string Client { get; init; } = string.Empty;
+    public string Subject { get; init; } = string.Empty;
+    public string Status { get; init; } = string.Empty;
+    public bool SourceMissing { get; init; }
+    public string Location { get; init; } = string.Empty;
+    public Guid ReportFieldId { get; init; }
+    public Guid CommentsFieldId { get; init; }
+    public Guid UrlFieldId { get; init; }
+    public Guid DocumentFieldId { get; init; }
+
+    [ObservableProperty] private string report = string.Empty;
+    [ObservableProperty] private string comments = string.Empty;
+    [ObservableProperty] private string url = string.Empty;
+    [ObservableProperty] private string documentFileName = string.Empty;
+    [ObservableProperty] private string documentPath = string.Empty;
+
+    public bool HasDocument => !string.IsNullOrWhiteSpace(DocumentPath) && File.Exists(DocumentPath);
+    public bool CanAttachDocument => DocumentFieldId != Guid.Empty;
+    public bool HasLocation => !string.IsNullOrWhiteSpace(Location);
+    public bool HasSummaryPreview => !string.IsNullOrWhiteSpace(Report);
+    public bool HasSubject => !string.IsNullOrWhiteSpace(Subject);
+    public bool HasStatus => !string.IsNullOrWhiteSpace(Status);
+    public bool HasClient => !string.IsNullOrWhiteSpace(Client);
+    public bool IsClientVisible => IsColumnVisible("Client") && HasClient;
+    public bool IsDateVisible => IsColumnVisible("Date rendez-vous", "Date") && !string.IsNullOrWhiteSpace(DateText);
+    public bool IsTimeVisible => IsColumnVisible("Heure début", "Heure") && !string.IsNullOrWhiteSpace(TimeText);
+    public bool IsSubjectVisible => IsColumnVisible("Objet") && HasSubject;
+    public bool IsStatusVisible => IsColumnVisible("Statut") && HasStatus;
+    public bool IsLocationVisible => IsColumnVisible("Lieu") && HasLocation;
+    public bool IsSummaryVisible => IsColumnVisible("Summary", "Compte rendu") && HasSummaryPreview;
+
+    private bool IsColumnVisible(params string[] labels) =>
+        DisplayCells.Any(cell => labels.Any(label =>
+            string.Equals(cell.Label, label, StringComparison.OrdinalIgnoreCase)));
+    public bool HasReportField => ReportFieldId != Guid.Empty;
+    public bool HasCommentsField => CommentsFieldId != Guid.Empty;
+    public bool HasCommentsPreview => !string.IsNullOrWhiteSpace(Comments);
+    public bool HasUrlField => UrlFieldId != Guid.Empty;
+    public bool HasUrl => Uri.TryCreate(Url, UriKind.Absolute, out var uri) &&
+                          (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
+
+    partial void OnDocumentPathChanged(string value) => OnPropertyChanged(nameof(HasDocument));
+    partial void OnReportChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasSummaryPreview));
+        OnPropertyChanged(nameof(IsSummaryVisible));
+    }
+    partial void OnUrlChanged(string value) => OnPropertyChanged(nameof(HasUrl));
+    partial void OnCommentsChanged(string value) => OnPropertyChanged(nameof(HasCommentsPreview));
+}
