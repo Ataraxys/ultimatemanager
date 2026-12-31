@@ -4084,16 +4084,16 @@ static Task TestSystemTemplateDefinitionsUseSemanticRolesAsync() => WithCoordina
     await new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactDynamicFormBootstrapper(
         coordinator, workspace).EnsureInitializedAsync();
 
-    var identity = await coordinator.ReadAsync(connection => new
+    var identity = await coordinator.ReadAsync(async connection => new
     {
-        Block = connection.ExecuteScalar<string>("SELECT SystemRole FROM BlockDefinitions WHERE Id = ?", blockId),
-        Field = connection.ExecuteScalar<string>("SELECT SystemRole FROM FieldDefinitions WHERE Id = ?", fieldId),
-        BlockCount = connection.ExecuteScalar<int>(
+        Block = await connection.ExecuteScalarAsync<string>("SELECT SystemRole FROM BlockDefinitions WHERE Id = ?", blockId),
+        Field = await connection.ExecuteScalarAsync<string>("SELECT SystemRole FROM FieldDefinitions WHERE Id = ?", fieldId),
+        BlockCount = await connection.ExecuteScalarAsync<int>(
             "SELECT COUNT(*) FROM BlockDefinitions WHERE TemplateId = ? AND SystemRole = 'contact.details'", templateId),
-        FieldCount = connection.ExecuteScalar<int>(
+        FieldCount = await connection.ExecuteScalarAsync<int>(
             "SELECT COUNT(*) FROM FieldDefinitions WHERE TemplateId = ? AND SystemRole = 'contact.phone'", templateId),
-        RestoredBlockName = connection.ExecuteScalar<string>("SELECT Name FROM BlockDefinitions WHERE Id = ?", blockId),
-        RestoredFieldLabel = connection.ExecuteScalar<string>("SELECT Label FROM FieldDefinitions WHERE Id = ?", fieldId)
+        RestoredBlockName = await connection.ExecuteScalarAsync<string>("SELECT Name FROM BlockDefinitions WHERE Id = ?", blockId),
+        RestoredFieldLabel = await connection.ExecuteScalarAsync<string>("SELECT Label FROM FieldDefinitions WHERE Id = ?", fieldId)
     });
 
     Assert(identity.Block == "contact.details" && identity.Field == "contact.phone",
