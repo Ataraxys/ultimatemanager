@@ -177,3 +177,15 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - La page sélectionnée est normalisée à la capture : elle est conservée si elle existe, sinon la première page disponible est retenue, ou `Guid.Empty` si aucune page n'existe.
 - Le ViewModel conserve le `TemplateDefinition` historique nécessaire à la restauration des modèles UI ; l'enveloppe Application contient les métadonnées pures du snapshot et ne remplace pas le contrat de persistance.
 - Le harness vérifie l'isolation des collections sources après capture et le repli déterministe de la page. La reconstruction des objets MAUI reste une responsabilité du ViewModel.
+
+
+## Décision — identité des groupes et cohérence des sessions d'édition
+
+- Un bloc/groupe est identifié exclusivement par son ID stable de définition (`BlockDefinitionId`). Son nom, son libellé, son icône, son ordre et son état d'affichage ne constituent jamais son identité.
+- Toute projection de bloc utilisée pour commander le verrouillage, la sauvegarde ou la restauration doit transporter cet ID stable. Une projection purement visuelle peut omettre des métadonnées, mais elle ne peut alors pas déclencher une opération métier sur le groupe.
+- Une session d'édition possède une baseline unique des valeurs initiales, indexée par FieldId. Le déverrouillage de plusieurs groupes étend l'ensemble des champs éditables sans réinitialiser cette baseline.
+- Le dirty tracking et la sauvegarde partagent une source de vérité unique : les valeurs éditables courantes par FieldId. Les propriétés historiques conservées pour compatibilité sont des projections synchronisées, jamais des sources concurrentes.
+- Les valeurs des champs système agenda sont résolues par IDs persistés/rôles explicites. Tout fallback par libellé est limité à une migration ou à une compatibilité legacy isolée et ne peut devenir une règle de fonctionnement courant.
+- L'Agenda reste un type de Liste, identifié par sa clé ObjectKey stable ; il n'est pas transformé en champ spécial ni injecté implicitement dans une page.
+- Ces règles sont des invariants d'architecture. Leur implémentation dans les parcours agenda/contact doit être prouvée par tests de cycle complet et ne doit pas être présumée à partir de la seule présence de `RecordEditingSession`.
+
