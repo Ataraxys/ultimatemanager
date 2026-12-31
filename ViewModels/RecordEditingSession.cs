@@ -43,6 +43,30 @@ public sealed class RecordEditingSession
         return unlocked ? _unlocked.Add(elementId) : _unlocked.Remove(elementId);
     }
 
+    /// <summary>
+    /// Applies one lock transition to a block and all of its fields atomically.
+    /// </summary>
+    public void SetGroupUnlocked(Guid groupId, IEnumerable<Guid> fieldIds, bool unlocked)
+    {
+        if (!IsActive) throw new InvalidOperationException("No editing session is active.");
+        if (groupId == Guid.Empty) throw new ArgumentException("A group must have a stable ID.", nameof(groupId));
+        ArgumentNullException.ThrowIfNull(fieldIds);
+        var ids = fieldIds.ToArray();
+        if (ids.Any(id => id == Guid.Empty) || ids.Distinct().Count() != ids.Length)
+            throw new ArgumentException("Group field IDs must be non-empty and unique.", nameof(fieldIds));
+        SetUnlocked(groupId, unlocked);
+        foreach (var id in ids) SetUnlocked(id, unlocked);
+    }
+
+    /// <summary>Restores baseline values by stable ID without ending the session.</summary>
+    public void RestoreValues(Action<Guid, string> restore)
+    {
+        ArgumentNullException.ThrowIfNull(restore);
+        if (!IsActive) throw new InvalidOperationException("No editing session is active.");
+        foreach (var pair in _baseline) restore(pair.Key, pair.Value);
+        IsDirty = false;
+    }
+
     public bool IsUnlocked(Guid elementId) => _unlocked.Contains(elementId);
 
     public bool RefreshDirty(IEnumerable<KeyValuePair<Guid, string>> currentValues)
