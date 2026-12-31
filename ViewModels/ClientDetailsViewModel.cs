@@ -349,10 +349,40 @@ public partial class ClientDetailsViewModel(
     private void MarkPendingChanges()
     {
         if (!IsEditing || CurrentClient is null || _isRestoringSession) return;
-        HasPendingChanges = _editingSession.RefreshDirty(_dynamicRecordViewModel.CaptureFieldValues());
+        var dynamicFieldsChanged = _editingSession.RefreshDirty(_dynamicRecordViewModel.CaptureFieldValues());
+        HasPendingChanges = dynamicFieldsChanged || HasCoreClientChanges();
         AutoSaveStatus = HasPendingChanges ? "Modifications non enregistrées" : string.Empty;
         OnPropertyChanged(nameof(AutoSaveStatus));
         OnPropertyChanged(nameof(HasAutoSaveError));
+    }
+
+    private bool HasCoreClientChanges()
+    {
+        if (CurrentClient is null || _editingClientSnapshot is null)
+            return false;
+
+        var baseline = _editingClientSnapshot;
+        var latitudeChanged = !double.TryParse(
+            Latitude, System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out var latitude)
+            ? baseline.Latitude is not null
+            : baseline.Latitude != latitude;
+        var longitudeChanged = !double.TryParse(
+            Longitude, System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out var longitude)
+            ? baseline.Longitude is not null
+            : baseline.Longitude != longitude;
+
+        return !string.Equals(Identity.Trim(), baseline.FullName, StringComparison.Ordinal) ||
+               !string.Equals(TagsText, string.Join(", ", ParseTags(baseline.TagsJson)), StringComparison.Ordinal) ||
+               !string.Equals(PhoneNumber.Trim(), baseline.PhoneNumber, StringComparison.Ordinal) ||
+               !string.Equals(Email.Trim(), baseline.Email ?? string.Empty, StringComparison.Ordinal) ||
+               !string.Equals(Address.Trim(), baseline.Address, StringComparison.Ordinal) ||
+               !string.Equals(PostalCode.Trim(), baseline.PostalCode, StringComparison.Ordinal) ||
+               !string.Equals(City.Trim(), baseline.City, StringComparison.Ordinal) ||
+               !string.Equals(Country.Trim(), baseline.Country, StringComparison.Ordinal) ||
+               !string.Equals(Comment.Trim(), baseline.Comment, StringComparison.Ordinal) ||
+               latitudeChanged || longitudeChanged;
     }
 
     private async Task SavePendingChangesAsync(CancellationToken cancellationToken)
