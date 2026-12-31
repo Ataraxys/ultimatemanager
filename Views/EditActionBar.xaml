@@ -11,11 +11,13 @@
         <Border.Shadow>
             <Shadow Brush="#40000000" Offset="0,3" Radius="12" Opacity="0.16" />
         </Border.Shadow>
-        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="10">
-            <Button Grid.Column="0" Text="＋  Ajouter" Clicked="OnAddClicked"
-                    Padding="14,9" CornerRadius="18"
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
+            <Button Grid.Column="0" Text="" ImageSource="plus.svg" Clicked="OnAddClicked"
+                    WidthRequest="46" HeightRequest="46" MinimumWidthRequest="46" MinimumHeightRequest="46"
+                    Padding="12" CornerRadius="23"
                     BackgroundColor="{DynamicResource AccentSoft}" TextColor="{DynamicResource Accent}"
-                    IsVisible="{Binding Source={x:Reference Root}, Path=ShowAdd}" />
+                    IsVisible="{Binding Source={x:Reference Root}, Path=ShowAdd}"
+                    SemanticProperties.Description="Ajouter un élément" />
             <Border Grid.Column="1"
                     WidthRequest="8" HeightRequest="8"
                     BackgroundColor="{DynamicResource Accent}"
@@ -38,24 +40,22 @@
                        IsVisible="{Binding Source={x:Reference Root}, Path=ShowPendingHint}" />
             </VerticalStackLayout>
             <Button Grid.Column="3"
-                    Text="×"
+                    Text="" ImageSource="cancel.svg"
                     Clicked="OnCancelClicked"
-                    WidthRequest="42" HeightRequest="42"
-                    Padding="0"
-                    FontSize="25"
-                    FontFamily="OpenSansRegular"
-                    CornerRadius="21"
+                    WidthRequest="46" HeightRequest="46"
+                    MinimumWidthRequest="46" MinimumHeightRequest="46"
+                    Padding="12"
+                    CornerRadius="23"
                     BackgroundColor="{DynamicResource AccentSoft}"
                     TextColor="{DynamicResource Accent}"
                     SemanticProperties.Description="Annuler les modifications" />
             <Button Grid.Column="4"
-                    Text="✓  Valider"
+                    Text="" ImageSource="save.svg"
                     Clicked="OnSaveClicked"
-                    MinimumWidthRequest="104" HeightRequest="42"
-                    Padding="12,0"
-                    FontSize="13"
-                    FontFamily="OpenSansSemibold"
-                    CornerRadius="21"
+                    WidthRequest="46" HeightRequest="46"
+                    MinimumWidthRequest="46" MinimumHeightRequest="46"
+                    Padding="12"
+                    CornerRadius="23"
                     BackgroundColor="{DynamicResource Accent}"
                     TextColor="{DynamicResource OnAccent}"
                     IsVisible="{Binding Source={x:Reference Root}, Path=IsSaveVisible}"
