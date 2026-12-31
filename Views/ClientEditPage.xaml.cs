@@ -1321,6 +1321,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         AddElementSheet.IsVisible = false;
         _insertTargetBlock = null;
+        _isStandaloneFieldInsertion = false;
     }
 
     private async void OnAddPageFromSheetClicked(object? sender, EventArgs e)
@@ -1348,6 +1349,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         if (_isAddingStructureItem) return;
         _isStandaloneFieldInsertion = false;
+        FieldPickerTitle.Text = "Ajouter un champ dans un bloc";
 
         if (_insertTargetBlock is null)
         {
@@ -1391,6 +1393,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     {
         if (_isAddingStructureItem) return;
         _isStandaloneFieldInsertion = true;
+        FieldPickerTitle.Text = "Ajouter un champ autonome";
         AddElementSheet.IsVisible = false;
         ListObjectSheet.IsVisible = false;
         StandaloneFieldSheet.IsVisible = true;
@@ -1411,6 +1414,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         ListObjectSheet.IsVisible = false;
         AddElementSheet.IsVisible = false;
         _insertTargetBlock = null;
+        _isStandaloneFieldInsertion = false;
     }
 
     private bool _isAddingStructureItem;
