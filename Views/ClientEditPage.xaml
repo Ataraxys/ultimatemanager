@@ -289,7 +289,6 @@
                                            InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsReadOnly="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" Unfocused="OnBlockNameUnfocused" />
                                     
                                     <Grid Grid.Column="1" WidthRequest="44" HeightRequest="44" BackgroundColor="Transparent"
-                                          IsVisible="{Binding IsSystemRequired, Converter={StaticResource InverseBooleanConverter}}"
                                           SemanticProperties.Description="{Binding LockDescription}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}">
                                         <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnBlockLockIconClicked" /></Grid.GestureRecognizers>
                                         <Grid WidthRequest="22" HeightRequest="24" HorizontalOptions="Center" VerticalOptions="Center">
