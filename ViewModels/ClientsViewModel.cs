@@ -14,6 +14,7 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
     private IReadOnlyList<Client> _sourceClients = [];
     private readonly Dictionary<Guid, IReadOnlyList<string>> _tagsByClientId = [];
     private CancellationTokenSource? _searchDebounceCts;
+    private bool _hasLoadedSuccessfully;
 
     public ObservableCollection<Client> Clients { get; } = [];
     public ObservableCollection<TagFilterOption> TagOptions { get; } = [new TagFilterOption(AllTagsOption)];
@@ -181,10 +182,13 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
         }
     }
 
+    /// <summary>Marks the cached directory stale after navigating to a workflow that may change contacts.</summary>
+    public void InvalidateDirectoryCache() => _hasLoadedSuccessfully = false;
+
     [RelayCommand]
     private async Task LoadAsync()
     {
-        if (IsLoading)
+        if (IsLoading || _hasLoadedSuccessfully)
             return;
 
         try
@@ -195,9 +199,11 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
             RebuildTagCache();
             RefreshTagOptions();
             ApplyDirectoryView();
+            _hasLoadedSuccessfully = true;
         }
         catch
         {
+            _hasLoadedSuccessfully = false;
             ErrorMessage = "Impossible de charger vos contacts. Réessayez.";
         }
         finally
@@ -207,7 +213,11 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
     }
 
     [RelayCommand]
-    private Task RetryAsync() => LoadAsync();
+    private Task RetryAsync()
+    {
+        InvalidateDirectoryCache();
+        return LoadAsync();
+    }
 
     [RelayCommand]
     private Task SearchAsync()
