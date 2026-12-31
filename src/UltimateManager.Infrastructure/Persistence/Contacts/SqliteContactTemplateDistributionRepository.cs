@@ -152,7 +152,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                     .Where(pair => targetSourceFieldIds.Contains(pair.Key))
                     .ToDictionary(pair => pair.Key, pair => pair.Value);
 
-                // No dynamic values exist, so replacing the private structure cannot lose data.
+                // Dynamic values matching stable source IDs have been copied to the replacement record.
                 connection.Execute("DELETE FROM FieldValues WHERE EntityRecordId = ?", record.Id);
 
                 var now = DateTime.UtcNow;
@@ -195,6 +195,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                             Id = newFieldId,
                             BlockDefinitionId = newBlockId,
                             TemplateId = replacementId,
+                            SourceFieldDefinitionId = sourceField.SourceId,
                             Label = sourceField.Label,
                             FieldType = (int)sourceField.FieldType,
                             DisplayOrder = sourceField.DisplayOrder,
@@ -231,6 +232,7 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                         Id = newFieldId,
                         BlockDefinitionId = null,
                         TemplateId = replacementId,
+                        SourceFieldDefinitionId = sourceField.SourceId,
                         Label = sourceField.Label,
                         FieldType = (int)sourceField.FieldType,
                         DisplayOrder = sourceField.DisplayOrder,
