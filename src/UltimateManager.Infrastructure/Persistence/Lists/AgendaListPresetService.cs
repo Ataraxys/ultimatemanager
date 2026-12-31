@@ -72,8 +72,46 @@ public sealed class AgendaListPresetService : IListPresetService
             var existingFieldDefinitions = existingTemplateReady.Blocks.SelectMany(block => block.Fields)
                 .Concat(existingTemplateReady.StandaloneFields ?? [])
                 .ToDictionary(field => field.Id);
+            Guid? GetConfiguredIdForLegacyLabel(string label)
+            {
+                var sourceKey = label switch
+                {
+                    "Client" => "agenda.client",
+                    "Date rendez-vous" => "agenda.date",
+                    "Heure début" or "Heure" => "agenda.startTime",
+                    "Heure fin" => "agenda.endTime",
+                    "Objet" => "agenda.title",
+                    "Statut" => "agenda.status",
+                    "Lieu" => "agenda.location",
+                    "Summary" or "Compte rendu" => "agenda.notes",
+                    _ => null
+                };
+                if (sourceKey is not null)
+                    return existingMappings.FirstOrDefault(mapping =>
+                        string.Equals(mapping.SourceFieldKey, sourceKey, StringComparison.OrdinalIgnoreCase))
+                        ?.FieldDefinitionId;
+                return label switch
+                {
+                    "Commentaires" or "Commentaire" => existingCriteria.CommentsFieldId,
+                    "Documents" or "Document" or "Pièces jointes" or "PJ" => existingCriteria.DocumentsFieldId,
+                    "URL" => existingCriteria.UrlFieldId,
+                    _ => null
+                };
+            }
+
             DynamicFormTemplateField? ResolveLegacyField(params string[] legacyLabels)
             {
+                var configuredIds = legacyLabels.Select(GetConfiguredIdForLegacyLabel)
+                    .Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToArray();
+                if (configuredIds.Length > 1)
+                    throw new InvalidOperationException(
+                        $"La configuration attribue plusieurs identifiants au rôle système « {string.Join("/", legacyLabels)} ».");
+                if (configuredIds.Length == 1)
+                    return existingFieldDefinitions.TryGetValue(configuredIds[0], out var configuredField)
+                        ? configuredField
+                        : throw new InvalidOperationException(
+                            $"Le rôle système « {string.Join("/", legacyLabels)} » référence un champ absent.");
+
                 var matches = existingFieldDefinitions.Values
                     .Where(field => legacyLabels.Any(label =>
                         string.Equals(field.Label, label, StringComparison.OrdinalIgnoreCase)))
