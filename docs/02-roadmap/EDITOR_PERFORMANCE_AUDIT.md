@@ -269,3 +269,17 @@ La compilation ne prouve pas à elle seule que les gestes sont parfaits sur appa
 
 Aucun test tactile utilisateur ne doit être demandé tant que le harness du HEAD courant n'est pas vert. La validation Android Release doit également être verte sur le SHA exact du lot. Après ces deux validations, seulement, ouvrir une passe runtime ciblée sur les cadenas, dirty, sauvegarde, annulation et réouverture. Aucune validation runtime n'est revendiquée dans cet audit.
 
+
+### Complément après récupération des logs CI #3592 — 31 décembre 2026
+
+Les logs du job `SQLite and dynamic forms regression harness` ont finalement été récupérés. Le FAIL n'est pas lié au nouveau cycle agenda décrit ci-dessus : deux scénarios de propagation de templates échouent.
+
+- `61_SYSTEM_TEMPLATE_AND_BULK_PROPAGATION` échoue dans `SqliteContactTemplateDistributionRepository.ApplyReusableAsync`, ligne 131.
+- `64_TEMPLATE_APPLIES_ONLY_TO_SELECTED_CLIENTS` échoue dans le même garde-fou, ligne 131.
+- Message observé : propagation suspendue parce que l'ancien modèle privé du contact ne contient pas de correspondance d'identité entre ses champs et le modèle réutilisable ; les valeurs existantes sont conservées et aucune migration par libellé n'est autorisée.
+- Le reste des assertions visibles dans le log passe ; le résultat final est `failed=2`.
+
+**Interprétation prudente :** le garde-fou empêche une migration destructive ou ambiguë, ce qui est cohérent avec l'invariant d'identité par ID. Les logs seuls ne permettent pas de conclure si les deux fixtures de test sont devenues obsolètes, si une étape de préparation/mapping manque, ou si un cas de compatibilité légitime n'est pas couvert. Ne pas supprimer le garde-fou et ne pas réintroduire de migration par libellé pour faire passer les tests.
+
+**Prochaine analyse obligatoire :** examiner les données/fixtures créées par les tests 61 et 64, les IDs privés et réutilisables, ainsi que le chemin de préparation/migration avant `ApplyReusableAsync`. Décider si les tests doivent construire une correspondance d'identité valide, si une migration explicite et déterministe par provenance existe, ou si le code bloque à tort un scénario compatible. Ajouter un test négatif garantissant la conservation des valeurs quand aucune correspondance sûre n'existe. Rejouer le harness complet après correction.
+
