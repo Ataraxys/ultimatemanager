@@ -614,8 +614,8 @@
 
         </VerticalStackLayout>
     </ScrollView>
-    <views:EditActionBar Grid.Row="1" ShowAdd="True" AddClicked="OnFloatingAddClicked" IsVisible="{Binding CanUndoStructure}"
-                         IsSaveVisible="True" ShowStatus="True"
+    <views:EditActionBar Grid.Row="1" ShowAdd="True" AddClicked="OnFloatingAddClicked" IsVisible="{Binding IsStructureEditing}"
+                         IsSaveVisible="{Binding CanUndoStructure}" ShowStatus="{Binding CanUndoStructure}"
                          StatusText="{Binding AutoSaveStatus}"
                          ShowPendingHint="{Binding HasAutoSaveError}"
                          IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}"
