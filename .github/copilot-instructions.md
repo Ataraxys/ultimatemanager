@@ -173,3 +173,24 @@ Appliquer les recommandations détaillées dans `docs/02-roadmap/OFFICIAL_UX_ENG
 - Préserver le fonctionnement local-first et hors ligne. Les intégrations réseau ne doivent pas bloquer les opérations locales essentielles.
 - Toute nouvelle fonction (recherche globale, détection de doublons, actions en masse, timeline, accueil personnalisable) est une proposition de roadmap, pas une autorisation de gonfler le périmètre de la livraison Android initiale.
 - Toute amélioration doit être reliée à un problème utilisateur ou un critère mesurable ; ne pas copier un design Fluent/Android/Apple sans tenir compte de la vision UltimateManager.
+
+
+## 8. Exigence de travail propre en une passe
+
+Appliquer le protocole renforcé de livraison défini dans `AGENTS.md`. Pour toute demande d'implémentation non triviale :
+1. Cartographier les appels et dépendances de bout en bout avant de toucher au code.
+2. Identifier la cause racine et les implémentations concurrentes.
+3. Définir les états, transitions et critères d'acceptation avant le XAML.
+4. Implémenter le comportement partagé dans le composant/service commun, puis migrer tous les écrans concernés.
+5. Vérifier les bindings XAML, notifications, ressources de thème, événements, navigation, persistance et annulation.
+6. Supprimer les chemins legacy uniquement après recherche de références.
+7. Revoir le diff complet et exécuter build/tests sur le SHA final exact.
+8. Ne pas annoncer terminé si une étape essentielle est NOT RUN, BLOCKED ou en échec.
+
+### Cohérence des éditions et sauvegardes
+- Distinguer strictement édition de valeurs et édition de structure.
+- La règle de sauvegarde des valeurs doit être cohérente partout et explicitement documentée par parcours. Ne jamais laisser un autosave et un bouton de sauvegarde écrire simultanément le même état.
+- Un verrou de bloc doit utiliser le même contrat et les mêmes transitions sur contact et rendez-vous.
+- Annuler restaure les données de la session sans fermer l'écran, sauf demande explicite contraire.
+- Le bandeau d'actions n'est visible que dans les états qui le justifient et doit être masqué après succès/annulation ; les erreurs doivent rester visibles et réessayables.
+- Le bouton Ajouter, les menus et les actions de structure doivent utiliser les mêmes objets métier et le même menu partagé dans View déverrouillé et Edit.
