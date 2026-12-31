@@ -13,6 +13,7 @@ public interface IDynamicFormRecordRepository
     Task<DynamicFormRecord> CreateRecordAsync(Guid templateId, CancellationToken cancellationToken = default);
     Task<DynamicFormRecord> GetOrCreateRecordAsync(Guid externalEntityId, Guid templateId, CancellationToken cancellationToken = default);
     Task<DynamicFormRecord?> GetRecordAsync(Guid recordId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<DynamicFormRecord>> GetRecordsAsync(IReadOnlyCollection<Guid> recordIds, CancellationToken cancellationToken = default);
 }
 
 public sealed record DynamicFormRecord(
