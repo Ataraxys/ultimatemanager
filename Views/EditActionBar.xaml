@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="UltimateManager.Views.EditActionBar"
+             x:Name="Root">
+    <Border Padding="10,8"
+            BackgroundColor="{DynamicResource Surface}"
+            Stroke="{DynamicResource Border}"
+            StrokeThickness="1"
+            StrokeShape="RoundRectangle 22">
+        <Border.Shadow>
+            <Shadow Brush="#40000000" Offset="0,3" Radius="12" Opacity="0.16" />
+        </Border.Shadow>
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
+            <Button Grid.Column="0" Text="+" Clicked="OnAddClicked"
+                    WidthRequest="48" HeightRequest="48" MinimumWidthRequest="48" MinimumHeightRequest="48"
+                    Padding="12" CornerRadius="24"
+                    BackgroundColor="{DynamicResource AccentSoft}" TextColor="{DynamicResource Accent}"
+                    IsVisible="{Binding Source={x:Reference Root}, Path=ShowAdd}"
+                    SemanticProperties.Description="Ajouter un élément" />
+            <Border Grid.Column="1"
+                    WidthRequest="8" HeightRequest="8"
+                    BackgroundColor="{DynamicResource Accent}"
+                    StrokeThickness="0"
+                    StrokeShape="RoundRectangle 4"
+                    VerticalOptions="Center"
+                    IsVisible="{Binding Source={x:Reference Root}, Path=ShowStatus}" />
+            <VerticalStackLayout Grid.Column="2"
+                                 Spacing="1"
+                                 VerticalOptions="Center"
+                                 IsVisible="{Binding Source={x:Reference Root}, Path=ShowStatus}">
+                <Label Text="{Binding Source={x:Reference Root}, Path=StatusText}"
+                       FontSize="12"
+                       FontFamily="OpenSansSemibold"
+                       TextColor="{DynamicResource TextPrimary}"
+                       LineBreakMode="TailTruncation" />
+                <Label Text="Vos changements ne sont pas encore enregistrés"
+                       FontSize="10"
+                       TextColor="{DynamicResource TextSecondary}"
+                       IsVisible="{Binding Source={x:Reference Root}, Path=ShowPendingHint}" />
+            </VerticalStackLayout>
+            <Button Grid.Column="3"
+                    Text="×"
+                    Clicked="OnCancelClicked"
+                    WidthRequest="48" HeightRequest="48"
+                    MinimumWidthRequest="48" MinimumHeightRequest="48"
+                    Padding="12"
+                    CornerRadius="24"
+                    BackgroundColor="{DynamicResource AccentSoft}"
+                    TextColor="{DynamicResource Accent}"
+                    SemanticProperties.Description="Annuler les modifications" />
+            <Button Grid.Column="4"
+                    Text="✓"
+                    Clicked="OnSaveClicked"
+                    WidthRequest="48" HeightRequest="48"
+                    MinimumWidthRequest="48" MinimumHeightRequest="48"
+                    Padding="12"
+                    CornerRadius="24"
+                    BackgroundColor="{DynamicResource Accent}"
+                    TextColor="{DynamicResource OnAccent}"
+                    IsVisible="{Binding Source={x:Reference Root}, Path=IsSaveVisible}"
+                    IsEnabled="{Binding Source={x:Reference Root}, Path=IsSaveEnabled}"
+                    SemanticProperties.Description="Valider les modifications">
+                <Button.Triggers>
+                    <Trigger TargetType="Button" Property="IsEnabled" Value="False">
+                        <Setter Property="Opacity" Value="0.48" />
+                    </Trigger>
+                    <Trigger TargetType="Button" Property="IsEnabled" Value="True">
+                        <Setter Property="Opacity" Value="1" />
+                    </Trigger>
+                </Button.Triggers>
+            </Button>
+        </Grid>
+    </Border>
+</ContentView>
