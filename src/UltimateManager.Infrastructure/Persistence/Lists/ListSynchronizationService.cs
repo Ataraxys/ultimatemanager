@@ -113,7 +113,7 @@ public sealed class ListSynchronizationService : IListSynchronizationService
                         ? existingLink.EntityRecordId
                         : (await _recordRepository.CreateRecordAsync(list.RecordTemplateId, cancellationToken)).Id;
 
-                    var existingValues = existingRecord is null
+                    var existingValues = existingRecord is null || existingRecord.TemplateId != list.RecordTemplateId
                         ? new Dictionary<Guid, string>()
                         : existingRecord.Blocks.SelectMany(block => block.Values)
                             .Concat((existingRecord.StandaloneFields ?? [])
