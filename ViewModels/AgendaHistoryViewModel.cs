@@ -454,9 +454,11 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
         if (item.ReportFieldId != Guid.Empty)
             values[item.ReportFieldId] = _serializer.Serialize(FieldType.LongText, item.Report);
 
-        // Comments use the same authoritative-property rule when the dedicated
-        // Comments field exists; custom comment cells remain serialized above.
-        if (item.CommentsFieldId != Guid.Empty)
+        // The dynamic Comments cell is authoritative when present. The legacy
+        // property is only a fallback for records without that dynamic cell.
+        var commentsCell = editableCells.FirstOrDefault(cell =>
+            cell.FieldDefinitionId == item.CommentsFieldId);
+        if (item.CommentsFieldId != Guid.Empty && commentsCell is null)
             values[item.CommentsFieldId] = _serializer.Serialize(FieldType.LongText, item.Comments);
         if (item.UrlFieldId != Guid.Empty && !values.ContainsKey(item.UrlFieldId))
             values[item.UrlFieldId] = _serializer.Serialize(FieldType.Url, item.Url);
