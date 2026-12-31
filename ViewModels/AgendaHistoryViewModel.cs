@@ -20,6 +20,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
     private readonly IAutomaticBackupService _automaticBackupService;
     private int _maxVisibleOccurrences = 3;
     private Guid _recordTemplateId;
+    private Guid _requiredBlockId;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public AgendaHistoryViewModel(
@@ -107,10 +108,9 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                     OptionsJson = field.OptionsJson
                 }).ToList()
         };
-        var requiredBlock = catalogTemplate.Blocks
-            .OrderBy(block => block.DisplayOrder)
-            .FirstOrDefault();
-        var requiredBlockId = requiredBlock?.Id ?? Guid.Empty;
+        var requiredBlockId = _requiredBlockId;
+        if (requiredBlockId == Guid.Empty)
+            throw new InvalidOperationException("L’identifiant de la section obligatoire du rendez-vous n’est pas configuré.");
         if (requiredBlockId == Guid.Empty)
             throw new InvalidOperationException("La section obligatoire du rendez-vous est introuvable.");
         if (!template.Blocks.Any(block => block.Block.Id == requiredBlockId))
@@ -198,6 +198,8 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                 await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
 
             _recordTemplateId = list.RecordTemplateId;
+            var criteria = JsonSerializer.Deserialize<AgendaListCriteria>(list.CriteriaJson, JsonOptions);
+            _requiredBlockId = criteria?.RequiredBlockId ?? Guid.Empty;
             var template = await _templateCatalog.GetByIdAsync(list.RecordTemplateId, cancellationToken)
                 ?? throw new InvalidOperationException("Le modèle de fiche de l’historique est introuvable.");
             var fields = (template.Blocks.SelectMany(block => block.Fields)
@@ -206,8 +208,14 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
             var display = JsonSerializer.Deserialize<ListDisplayDefinition>(list.DisplayDefinitionJson, JsonOptions)
                 ?? new ListDisplayDefinition(1, [], null, true);
             _maxVisibleOccurrences = Math.Clamp(display.MaxVisibleOccurrences, 1, 50);
-            var reportField = FindField(fields.Values, "Summary") ??
-                              FindField(fields.Values, "Compte rendu");
+            var sourceMappings = JsonSerializer.Deserialize<List<ListFieldSourceMapping>>(list.FieldMappingsJson, JsonOptions)
+                ?? [];
+            var reportFieldId = sourceMappings.FirstOrDefault(mapping =>
+                string.Equals(mapping.SourceFieldKey, "agenda.notes", StringComparison.OrdinalIgnoreCase))
+                ?.FieldDefinitionId;
+            var reportField = reportFieldId is Guid mappedReportId && fields.TryGetValue(mappedReportId, out var mappedReport)
+                ? mappedReport
+                : FindField(fields.Values, "Summary") ?? FindField(fields.Values, "Compte rendu");
             var commentsField = FindField(fields.Values, "Commentaires");
             var urlField = FindField(fields.Values, "URL");
             var documentField = FindField(fields.Values, "Documents");
@@ -242,8 +250,6 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                 var document = documentField is not null && values.TryGetValue(documentField.Id, out var documentJson)
                     ? _serializer.Deserialize<DocumentValue>(documentJson)
                     : null;
-                var sourceMappings = JsonSerializer.Deserialize<List<ListFieldSourceMapping>>(list.FieldMappingsJson, JsonOptions)
-                    ?? [];
                 var sourceMappingsByField = sourceMappings.ToDictionary(mapping => mapping.FieldDefinitionId);
                 AgendaHistoryDisplayCell CreateTemplateCell(DynamicFormTemplateField field)
                 {
