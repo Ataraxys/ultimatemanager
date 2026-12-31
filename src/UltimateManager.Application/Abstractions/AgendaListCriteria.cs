@@ -10,4 +10,5 @@ public sealed record AgendaListCriteria(
     bool OnlyFuture = false,
     DateTime? StartAtOrAfter = null,
     DateTime? StartAtBefore = null,
-    Guid? ContactId = null);
+    Guid? ContactId = null,
+    Guid? RequiredBlockId = null);
