@@ -67,6 +67,16 @@ public sealed class RecordEditingSession
         IsDirty = false;
     }
 
+    public void SetUnlocked(IEnumerable<Guid> elementIds, bool unlocked)
+    {
+        if (!IsActive) throw new InvalidOperationException("No editing session is active.");
+        ArgumentNullException.ThrowIfNull(elementIds);
+        var ids = elementIds.ToArray();
+        if (ids.Any(id => id == Guid.Empty) || ids.Distinct().Count() != ids.Length)
+            throw new ArgumentException("Element IDs must be non-empty and unique.", nameof(elementIds));
+        foreach (var id in ids) SetUnlocked(id, unlocked);
+    }
+
     public bool IsUnlocked(Guid elementId) => _unlocked.Contains(elementId);
 
     public bool RefreshDirty(IEnumerable<KeyValuePair<Guid, string>> currentValues)
