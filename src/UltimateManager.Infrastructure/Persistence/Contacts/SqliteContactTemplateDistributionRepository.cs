@@ -102,13 +102,6 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                                  (targets is null || targets.Contains(record.ExternalEntityId)))
                 .ToList();
 
-            var sourceKeys = definition.Blocks.SelectMany(block => block.Fields)
-                .Concat(standaloneSourceFields)
-                .GroupBy(field => (FieldType: (int)field.FieldType, Label: Normalize(field.Label)))
-                .Where(group => group.Count() == 1)
-                .Select(group => group.Key)
-                .ToHashSet();
-
             foreach (var record in records)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -116,8 +109,6 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                 if (oldTemplate is null || oldTemplate.WorkspaceId != workspaceId)
                     continue;
 
-                var oldBlocks = connection.Table<BlockDefinitionRow>()
-                    .Where(block => block.TemplateId == oldTemplate.Id).ToList();
                 var oldFields = connection.Table<FieldDefinitionRow>()
                     .Where(field => field.TemplateId == oldTemplate.Id)
                     .ToList();
@@ -131,36 +122,17 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                         "La propagation est refusée : une valeur historique référence un champ absent. Aucune donnée n’a été modifiée.");
                 if (valuesByField.Any(group => group.Count() != 1))
                     throw new InvalidOperationException(
-                        "La propagation est refusée : plusieurs valeurs historiques sont associées au même champ. Aucune donnée n’a été modifiée.");
+                        "La propagation est refusée : plusieurs valeurs historiques sont associées au même FieldDefinitionId. Aucune donnée n’a été modifiée.");
 
-                var valuedFieldKeys = oldValues
-                    .Select(value => oldFieldsById[value.FieldDefinitionId])
-                    .GroupBy(field => (FieldType: field.FieldType, Label: Normalize(field.Label)))
-                    .ToList();
-                if (valuedFieldKeys.Any(group => group.Count() > 1))
+                // A private template clone has different FieldDefinitionIds from its reusable
+                // source. Without a persisted source-ID mapping, values cannot be transferred
+                // safely. Never infer identity from labels or field types.
+                if (oldValues.Count > 0)
                     throw new InvalidOperationException(
-                        "La propagation est refusée : des valeurs historiques correspondent à des champs ambigus. Aucune donnée n’a été modifiée.");
+                        "La propagation est suspendue pour ce contact : son ancien modèle ne contient pas de correspondance d'identité entre les champs privés et le modèle réutilisable. " +
+                        "Les valeurs existantes sont conservées ; aucune migration par libellé n'est autorisée.");
 
-                var sourceKeyCounts = definition.Blocks.SelectMany(block => block.Fields)
-                    .Concat(standaloneSourceFields)
-                    .GroupBy(field => (FieldType: (int)field.FieldType, Label: Normalize(field.Label)))
-                    .ToDictionary(group => group.Key, group => group.Count());
-                if (valuedFieldKeys.Any(group =>
-                        sourceKeyCounts.TryGetValue(
-                            (group.Key.FieldType, group.Key.Label), out var count) && count > 1))
-                    throw new InvalidOperationException(
-                        "La propagation est refusée : un champ cible est ambigu pour une valeur historique. Aucune donnée n’a été modifiée.");
-
-                var oldValueByKey = oldValues.ToDictionary(
-                    value =>
-                    {
-                        var field = oldFieldsById[value.FieldDefinitionId];
-                        return (FieldType: field.FieldType, Label: Normalize(field.Label));
-                    },
-                    value => value.ValueJson);
-
-                // Only discard values whose valid source field was deliberately removed from the
-                // reusable definition. Ambiguous and orphaned values fail the transaction above.
+                // No dynamic values exist, so replacing the private structure cannot lose data.
                 connection.Execute("DELETE FROM FieldValues WHERE EntityRecordId = ?", record.Id);
 
                 var now = DateTime.UtcNow;
@@ -209,17 +181,10 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                             OptionsJson = sourceField.OptionsJson
                         });
 
-                        var key = ((int)sourceField.FieldType, Normalize(sourceField.Label));
-                        string? valueJson = null;
-                        if (sourceKeys.Contains(key))
-                            oldValueByKey.TryGetValue(key, out valueJson);
-
-                        if (string.IsNullOrWhiteSpace(valueJson))
-                        {
-                            var legacyContact = connection.Find<ContactRow>(record.ExternalEntityId);
-                            if (legacyContact?.WorkspaceId == workspaceId)
-                                valueJson = LegacyValue(legacyContact, sourceField.FieldType, jsonOptions);
-                        }
+                        var legacyContact = connection.Find<ContactRow>(record.ExternalEntityId);
+                        var valueJson = legacyContact?.WorkspaceId == workspaceId
+                            ? LegacyValue(legacyContact, sourceField.FieldType, jsonOptions)
+                            : null;
 
                         if (!string.IsNullOrWhiteSpace(valueJson))
                         {
@@ -250,16 +215,10 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                         OptionsJson = sourceField.OptionsJson ?? "[]"
                     });
 
-                    var key = ((int)sourceField.FieldType, Normalize(sourceField.Label));
-                    string? valueJson = null;
-                    if (sourceKeys.Contains(key))
-                        oldValueByKey.TryGetValue(key, out valueJson);
-                    if (string.IsNullOrWhiteSpace(valueJson))
-                    {
-                        var legacyContact = connection.Find<ContactRow>(record.ExternalEntityId);
-                        if (legacyContact?.WorkspaceId == workspaceId)
-                            valueJson = LegacyValue(legacyContact, sourceField.FieldType, jsonOptions);
-                    }
+                    var legacyContact = connection.Find<ContactRow>(record.ExternalEntityId);
+                    var valueJson = legacyContact?.WorkspaceId == workspaceId
+                        ? LegacyValue(legacyContact, sourceField.FieldType, jsonOptions)
+                        : null;
                     if (!string.IsNullOrWhiteSpace(valueJson))
                     {
                         connection.Insert(new FieldValueRow
