@@ -37,7 +37,7 @@ public sealed class ClientDynamicRecordViewModel(
     private readonly Dictionary<Guid, string> _initialFieldValues = [];
     private readonly Dictionary<Guid, DynamicRecordBlockItem> _standaloneDisplayItems = [];
     private readonly Dictionary<string, DynamicRecordBlockItem> _listDisplayItems = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<DraftFieldKey, string> _draftValuesByField = [];
+    private readonly Dictionary<Guid, string> _draftValuesByField = [];
     private sealed record StructureSnapshot(
         TemplateDefinition Template,
         DynamicRecordStructureSnapshotData Data);
@@ -671,7 +671,7 @@ public sealed class ClientDynamicRecordViewModel(
             if (_isDraft)
             {
                 var currentValues = AllFields.Select(field =>
-                    new DraftFieldValue(field.FieldType, field.Label, field.SerializeValue()));
+                    new DraftFieldValue(field.Id, field.SerializeValue()));
                 DraftFieldValueTransferOperations.MergeUniqueValues(_draftValuesByField, currentValues);
             }
 
@@ -693,10 +693,10 @@ public sealed class ClientDynamicRecordViewModel(
             _standaloneDisplayItems.Clear();
             _listDisplayItems.Clear();
             _initialFieldValues.Clear();
-            var fieldKeysById = DraftFieldValueTransferOperations.GetUniqueTargetKeys(
+            var targetFieldIds = DraftFieldValueTransferOperations.GetUniqueTargetIds(
                 template.Blocks.SelectMany(block => block.Fields)
                     .Concat(template.StandaloneFields)
-                    .Select(field => new DraftFieldDefinitionKey(field.Id, field.FieldType, field.Label)));
+                    .Select(field => field.Id));
             foreach (var block in template.Blocks.OrderBy(item => item.Block.DisplayOrder))
             {
                 var fieldDefinitions = block.Fields.OrderBy(field => field.DisplayOrder).ToList();
@@ -705,8 +705,8 @@ public sealed class ClientDynamicRecordViewModel(
                     block.Block.Name,
                     fieldDefinitions.Select(field =>
                     {
-                        var savedValue = fieldKeysById.TryGetValue(field.Id, out var key) &&
-                                         _draftValuesByField.TryGetValue(key, out var valueJson)
+                        var savedValue = targetFieldIds.Contains(field.Id) &&
+                                         _draftValuesByField.TryGetValue(field.Id, out var valueJson)
                             ? new FieldValue { ValueJson = valueJson }
                             : null;
                         return new DynamicRecordFieldItem(field, savedValue, _serializer)
@@ -726,8 +726,8 @@ public sealed class ClientDynamicRecordViewModel(
 
             foreach (var definition in template.StandaloneFields.OrderBy(field => field.DisplayOrder))
             {
-                var savedValue = fieldKeysById.TryGetValue(definition.Id, out var key) &&
-                                 _draftValuesByField.TryGetValue(key, out var valueJson)
+                var savedValue = targetFieldIds.Contains(definition.Id) &&
+                                 _draftValuesByField.TryGetValue(definition.Id, out var valueJson)
                     ? new FieldValue { ValueJson = valueJson }
                     : null;
                 var field = new DynamicRecordFieldItem(definition, savedValue, _serializer)
