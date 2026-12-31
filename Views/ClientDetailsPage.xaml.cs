@@ -12,6 +12,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
     private Guid _clientId;
     private Guid _loadedClientId;
     private bool _reloadOnAppearing;
+    private bool _refreshAgendaHistoryOnAppearing;
     private bool _isNavigatingToChildPage;
 
     public ClientDetailsPage(
@@ -258,11 +259,11 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
             if (await LoadAsync())
                 _reloadOnAppearing = false;
         }
-        else if (_loadedClientId != Guid.Empty)
+        else if (_loadedClientId != Guid.Empty && _refreshAgendaHistoryOnAppearing)
         {
+            _refreshAgendaHistoryOnAppearing = false;
             try
             {
-                await _viewModel.RefreshMeetingsAsync();
                 await _viewModel.RefreshAgendaHistoryAsync();
             }
             catch (Exception exception) { await DisplayAlertAsync("Actualisation impossible", exception.Message, "OK"); }
@@ -525,6 +526,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
             return;
 
         _isNavigatingToChildPage = true;
+        _refreshAgendaHistoryOnAppearing = true;
         try
         {
             await Shell.Current.GoToAsync($"{nameof(AgendaHistoryPage)}?contactId={_clientId}");
