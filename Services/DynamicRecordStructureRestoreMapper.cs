@@ -58,6 +58,7 @@ internal static class DynamicRecordStructureRestoreMapper
     {
         Id = source.Id,
         BlockDefinitionId = source.BlockDefinitionId,
+        SourceFieldDefinitionId = source.SourceFieldDefinitionId,
         Label = source.Label,
         FieldType = source.FieldType,
         DisplayOrder = source.DisplayOrder,

@@ -5247,6 +5247,8 @@ static async Task TestCompleteBackupWorkspaceScopeAndTempCleanupAsync()
             "Le DTO d'archive block ne respecte pas le contrat JSON historique.");
         Assert(fields.Count == 1 && fields[0].FieldType == (int)FieldType.ShortText,
             "Le type de champ doit rester un entier compatible avec le format d'archive historique.");
+        Assert(fields[0].SourceFieldDefinitionId == Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
+            "Le backup doit conserver l'identité canonique SourceFieldDefinitionId des champs.");
         Assert(recordBlocks.Count == 1 && recordBlocks[0].Name == "Données" &&
                values.Count == 1 && values[0].ValueJson == "\"A\"" &&
                blockTemplates.Count == 0 && blockTemplateFields.Count == 0,
@@ -5609,7 +5611,14 @@ static void InsertBackupWorkspaceData(SQLite.SQLiteConnection connection, Guid w
     client.TagsJson = name == "A" ? "{legacy malformed" : "[\"B\"]";
     var template = new EntityTemplate { Id = Guid.NewGuid(), WorkspaceId = workspaceId, Name = name, EntityType = "Client", CreatedAt = now, UpdatedAt = now };
     var block = new BlockDefinition { Id = Guid.NewGuid(), TemplateId = template.Id, Name = "Données", DisplayOrder = 0 };
-    var field = new FieldDefinition { Id = Guid.NewGuid(), BlockDefinitionId = block.Id, Label = "Valeur", FieldType = FieldType.ShortText };
+    var field = new FieldDefinition
+    {
+        Id = Guid.NewGuid(),
+        BlockDefinitionId = block.Id,
+        SourceFieldDefinitionId = name == "A" ? Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa") : null,
+        Label = "Valeur",
+        FieldType = FieldType.ShortText
+    };
     var record = new EntityRecord { Id = Guid.NewGuid(), WorkspaceId = workspaceId, TemplateId = template.Id, ExternalEntityId = client.Id, CreatedAt = now, UpdatedAt = now };
     connection.Insert(client);
     connection.Insert(new LegacyMeetingSeedRow

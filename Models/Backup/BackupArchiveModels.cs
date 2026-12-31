@@ -38,6 +38,7 @@ public sealed class BackupArchiveFieldDefinition
     public Guid Id { get; set; }
     public Guid? BlockDefinitionId { get; set; }
     public Guid TemplateId { get; set; }
+    public Guid? SourceFieldDefinitionId { get; set; }
     public string Label { get; set; } = string.Empty;
     // The historical archive stores the enum as its underlying numeric value.
     public int FieldType { get; set; }
