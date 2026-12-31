@@ -59,15 +59,23 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
     private IEnumerable<KeyValuePair<Guid, string>> CaptureSessionValues()
     {
         if (_item is null) return [];
-        var values = _item.Blocks.SelectMany(block => block.Fields)
-            .Concat(_item.DisplayCells)
-            .Where(cell => cell.FieldDefinitionId != Guid.Empty)
-            .GroupBy(cell => cell.FieldDefinitionId)
-            .ToDictionary(group => group.Key, group => group.First().Value ?? string.Empty);
 
-        if (_item.ReportFieldId != Guid.Empty) values[_item.ReportFieldId] = _item.Report ?? string.Empty;
-        if (_item.CommentsFieldId != Guid.Empty) values[_item.CommentsFieldId] = _item.Comments ?? string.Empty;
-        if (_item.UrlFieldId != Guid.Empty) values[_item.UrlFieldId] = _item.Url ?? string.Empty;
+        // Block fields are the canonical dynamic values. DisplayCells are list
+        // projections and must not participate in identity or dirty tracking.
+        // Duplicate IDs among actual fields are an invariant violation.
+        var values = _item.Blocks.SelectMany(block => block.Fields)
+            .Select(cell => new KeyValuePair<Guid, string>(
+                cell.FieldDefinitionId, cell.Value ?? string.Empty))
+            .ToDictionary(pair => pair.Key, pair => pair.Value);
+
+        // These properties are legacy/editor projections for dedicated fields.
+        // Overlay only their known stable IDs, never labels.
+        if (_item.ReportFieldId != Guid.Empty)
+            values[_item.ReportFieldId] = _item.Report ?? string.Empty;
+        if (_item.CommentsFieldId != Guid.Empty)
+            values[_item.CommentsFieldId] = _item.Comments ?? string.Empty;
+        if (_item.UrlFieldId != Guid.Empty)
+            values[_item.UrlFieldId] = _item.Url ?? string.Empty;
         return values;
     }
 
