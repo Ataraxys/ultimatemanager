@@ -12,6 +12,7 @@ namespace UltimateManager.ViewModels;
 public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPreviewService
 {
     private readonly IListPresetService _presetService;
+    private readonly IMeetingRepository _meetingRepository;
     private readonly IListSynchronizationService _synchronizationService;
     private readonly IListRepository _listRepository;
     private readonly IDynamicFormRecordRepository _recordRepository;
@@ -25,6 +26,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
 
     public AgendaHistoryViewModel(
         IListPresetService presetService,
+        IMeetingRepository meetingRepository,
         IListSynchronizationService synchronizationService,
         IListRepository listRepository,
         IDynamicFormRecordRepository recordRepository,
@@ -33,6 +35,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
         IAutomaticBackupService automaticBackupService)
     {
         _presetService = presetService ?? throw new ArgumentNullException(nameof(presetService));
+        _meetingRepository = meetingRepository ?? throw new ArgumentNullException(nameof(meetingRepository));
         _synchronizationService = synchronizationService ?? throw new ArgumentNullException(nameof(synchronizationService));
         _listRepository = listRepository ?? throw new ArgumentNullException(nameof(listRepository));
         _recordRepository = recordRepository ?? throw new ArgumentNullException(nameof(recordRepository));
@@ -208,6 +211,12 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
             _maxVisibleOccurrences = Math.Clamp(display.MaxVisibleOccurrences, 1, 50);
             var sourceMappings = JsonSerializer.Deserialize<List<ListFieldSourceMapping>>(list.FieldMappingsJson, JsonOptions)
                 ?? [];
+
+            // The contact's embedded Agenda widget reads this exact repository
+            // directly. Reconcile any missing list projection by the same immutable
+            // Meeting.Id so the history can never silently omit a visible meeting.
+            await EnsureMissingMeetingLinksAsync(list, contactId, sourceMappings, cancellationToken);
+
             var mappedSummaryId = sourceMappings.FirstOrDefault(mapping =>
                 string.Equals(mapping.SourceFieldKey, "agenda.notes", StringComparison.OrdinalIgnoreCase))
                 ?.FieldDefinitionId;
@@ -413,6 +422,72 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
         finally
         {
             IsLoading = false;
+        }
+    }
+
+    private async Task EnsureMissingMeetingLinksAsync(
+        ListDefinition list,
+        Guid contactId,
+        IReadOnlyList<ListFieldSourceMapping> mappings,
+        CancellationToken cancellationToken)
+    {
+        var meetings = await _meetingRepository.GetForContactAsync(contactId, cancellationToken);
+        var links = await _listRepository.GetSourceLinksAsync(list.Id, cancellationToken);
+        var linkedMeetingIds = links
+            .Where(link => string.Equals(link.DataSourceKey, "agenda", StringComparison.OrdinalIgnoreCase))
+            .Select(link => link.SourceOccurrenceId)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var meeting in meetings)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var sourceId = meeting.Id.ToString("D");
+            if (linkedMeetingIds.Contains(sourceId))
+                continue;
+
+            var sourceValues = new Dictionary<string, string?>(StringComparer.Ordinal)
+            {
+                ["agenda.contactId"] = meeting.ContactId?.ToString("D"),
+                ["agenda.date"] = meeting.StartAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                ["agenda.startAt"] = meeting.StartAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+                ["agenda.startTime"] = meeting.StartAt.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+                ["agenda.endAt"] = meeting.EndAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+                ["agenda.endTime"] = meeting.EndAt.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+                ["agenda.title"] = meeting.Title,
+                ["agenda.status"] = meeting.Status.ToString(),
+                ["agenda.location"] = meeting.Location,
+                ["agenda.notes"] = meeting.Notes
+            };
+            var values = new Dictionary<Guid, string>();
+            foreach (var mapping in mappings)
+            {
+                if (!sourceValues.TryGetValue(mapping.SourceFieldKey, out var sourceValue) ||
+                    string.IsNullOrWhiteSpace(sourceValue))
+                {
+                    if (mapping.Required)
+                        throw new InvalidOperationException(
+                            $"Le rendez-vous {sourceId} ne fournit pas la donnée obligatoire « {mapping.SourceFieldKey} ».");
+                    continue;
+                }
+
+                values[mapping.FieldDefinitionId] = JsonSerializer.Serialize(sourceValue, JsonOptions);
+            }
+
+            var record = await _recordRepository.CreateRecordAsync(list.RecordTemplateId, cancellationToken);
+            if (values.Count > 0)
+                await _recordRepository.SaveFieldValuesAsync(record.Id, values, cancellationToken);
+
+            await _listRepository.SaveSourceLinkAsync(new ListRecordSourceLink(
+                Guid.Empty,
+                list.WorkspaceId,
+                list.Id,
+                "agenda",
+                sourceId,
+                record.Id,
+                true,
+                false,
+                DateTime.UtcNow), cancellationToken);
+            linkedMeetingIds.Add(sourceId);
         }
     }
 
