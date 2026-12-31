@@ -126,6 +126,7 @@ internal sealed class ClientServiceStub : IClientService
     public Client? UpdatedClient { get; private set; }
 
     public Task<IReadOnlyList<Client>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<Client>>([]);
+    public Task<IReadOnlyList<Client>> GetDirectoryAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<Client>>([]);
     public Task<Client?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         Task.FromResult(ExistingClient?.Id == id ? ExistingClient : null);
     public Task<IReadOnlyList<Client>> GetByIdsAsync(
