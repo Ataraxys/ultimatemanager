@@ -280,6 +280,87 @@ public sealed class SqliteListRepository : IListRepository
         return Map(saved);
     }
 
+    public async Task<IReadOnlyList<ListRecordSourceLink>> SaveSourceLinksAsync(
+        IReadOnlyCollection<ListRecordSourceLink> links,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(links);
+        if (links.Count == 0)
+            return [];
+
+        var workspaceId = await GetWorkspaceIdAsync(cancellationToken);
+        var listIds = links.Select(link => link.ListDefinitionId).Distinct().ToArray();
+        if (listIds.Length != 1)
+            throw new ArgumentException("Un lot de liaisons doit concerner une seule liste.", nameof(links));
+
+        var list = await GetByIdAsync(listIds[0], cancellationToken)
+            ?? throw new InvalidOperationException("La liste source n’existe pas dans cet espace de travail.");
+        var normalized = links.Select(link =>
+        {
+            var sourceKey = NormalizeKey(link.DataSourceKey);
+            if (string.IsNullOrWhiteSpace(sourceKey) || string.IsNullOrWhiteSpace(link.SourceOccurrenceId))
+                throw new ArgumentException("La source et l’identifiant stable de l’occurrence sont obligatoires.", nameof(links));
+            if (!string.Equals(list.DataSourceKey, sourceKey, StringComparison.Ordinal))
+                throw new InvalidOperationException("La source de l’occurrence ne correspond pas à celle de la liste.");
+            if (link.EntityRecordId == Guid.Empty)
+                throw new ArgumentException("La fiche dynamique associée est obligatoire.", nameof(links));
+            return link with { DataSourceKey = sourceKey };
+        }).ToArray();
+
+        var duplicateKeys = normalized
+            .GroupBy(link => link.DataSourceKey + "|" + link.SourceOccurrenceId, StringComparer.Ordinal)
+            .Any(group => group.Count() > 1);
+        if (duplicateKeys)
+            throw new ArgumentException("Le lot contient plusieurs liaisons pour la même occurrence source.", nameof(links));
+
+        var savedRows = new List<ListRecordSourceLinkRow>(normalized.Length);
+        await _database.ExecuteTransactionAsync(connection =>
+        {
+            var records = connection.Table<EntityRecordRow>()
+                .Where(record => record.WorkspaceId == workspaceId && record.TemplateId == list.RecordTemplateId)
+                .ToList()
+                .Where(record => normalized.Any(link => link.EntityRecordId == record.Id))
+                .Select(record => record.Id)
+                .ToHashSet();
+            if (normalized.Any(link => !records.Contains(link.EntityRecordId)))
+                throw new InvalidOperationException("Une fiche associée n’appartient pas à la liste ou à l’espace de travail actif.");
+
+            var existing = connection.Table<ListRecordSourceLinkRow>()
+                .Where(row => row.WorkspaceId == workspaceId && row.ListDefinitionId == list.Id)
+                .ToList()
+                .ToDictionary(row => row.DataSourceKey + "|" + row.SourceOccurrenceId, StringComparer.Ordinal);
+
+            foreach (var link in normalized)
+            {
+                if (link.Id != Guid.Empty)
+                {
+                    var requested = connection.Find<ListRecordSourceLinkRow>(link.Id);
+                    if (requested is not null && requested.WorkspaceId != workspaceId)
+                        throw new InvalidOperationException("La liaison source n’appartient pas à l’espace de travail actif.");
+                }
+
+                var key = link.DataSourceKey + "|" + link.SourceOccurrenceId;
+                existing.TryGetValue(key, out var current);
+                var row = new ListRecordSourceLinkRow
+                {
+                    Id = current?.Id ?? (link.Id == Guid.Empty ? Guid.NewGuid() : link.Id),
+                    WorkspaceId = workspaceId,
+                    ListDefinitionId = list.Id,
+                    DataSourceKey = link.DataSourceKey,
+                    SourceOccurrenceId = link.SourceOccurrenceId,
+                    EntityRecordId = link.EntityRecordId,
+                    IsInCriteria = link.IsInCriteria,
+                    SourceMissing = link.SourceMissing,
+                    LastSynchronizedAt = link.LastSynchronizedAt == default ? DateTime.UtcNow : link.LastSynchronizedAt
+                };
+                connection.InsertOrReplace(row);
+                savedRows.Add(row);
+            }
+        }, cancellationToken);
+
+        return savedRows.Select(Map).ToArray();
+    }
+
     private async Task<Guid> GetWorkspaceIdAsync(CancellationToken cancellationToken)
     {
         await _workspaceContext.EnsureInitializedAsync(cancellationToken);
