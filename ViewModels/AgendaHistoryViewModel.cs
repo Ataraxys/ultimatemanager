@@ -210,15 +210,26 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
             _maxVisibleOccurrences = Math.Clamp(display.MaxVisibleOccurrences, 1, 50);
             var sourceMappings = JsonSerializer.Deserialize<List<ListFieldSourceMapping>>(list.FieldMappingsJson, JsonOptions)
                 ?? [];
-            var reportFieldId = sourceMappings.FirstOrDefault(mapping =>
+            var mappedSummaryId = sourceMappings.FirstOrDefault(mapping =>
                 string.Equals(mapping.SourceFieldKey, "agenda.notes", StringComparison.OrdinalIgnoreCase))
                 ?.FieldDefinitionId;
-            var reportField = reportFieldId is Guid mappedReportId && fields.TryGetValue(mappedReportId, out var mappedReport)
-                ? mappedReport
-                : FindField(fields.Values, "Summary") ?? FindField(fields.Values, "Compte rendu");
-            var commentsField = FindField(fields.Values, "Commentaires");
+            var reportFieldId = criteria?.SummaryFieldId ?? mappedSummaryId;
+            var reportField = reportFieldId is Guid summaryId && fields.TryGetValue(summaryId, out var summaryDefinition)
+                ? summaryDefinition
+                : null;
+            var commentsField = criteria?.CommentsFieldId is Guid commentsId &&
+                                fields.TryGetValue(commentsId, out var commentsDefinition)
+                ? commentsDefinition
+                : null;
             var urlField = FindField(fields.Values, "URL");
-            var documentField = FindField(fields.Values, "Documents");
+            var documentField = criteria?.DocumentsFieldId is Guid documentsId &&
+                                fields.TryGetValue(documentsId, out var documentsDefinition)
+                ? documentsDefinition
+                : null;
+            if (reportFieldId is not null && reportField is null ||
+                criteria?.CommentsFieldId is not null && commentsField is null ||
+                criteria?.DocumentsFieldId is not null && documentField is null)
+                throw new InvalidOperationException("La configuration des champs système du rendez-vous référence un champ absent du modèle.");
 
             var links = await _listRepository.GetSourceLinksAsync(list.Id, cancellationToken);
             var records = new List<AgendaHistoryRecordItem>();
