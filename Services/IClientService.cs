@@ -6,6 +6,8 @@ public interface IClientService
 {
     Task<IReadOnlyList<Client>> GetAllAsync(CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<Client>> GetDirectoryAsync(CancellationToken cancellationToken = default);
+
     Task<Client?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<Client>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
