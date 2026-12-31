@@ -138,7 +138,7 @@ Réduire le temps d'affichage du répertoire et des fiches en supprimant les rel
 6. **Mesure** : comparer les temps et le nombre d'accès pour 100, 1 000 et 10 000 contacts; ne pas annoncer de gain non mesuré.
 
 ### État
-- [x] Étape 1 — le ViewModel conserve son répertoire chargé; `LoadAsync` ne relit plus la base tant que le cache est valide. Retry invalide explicitement le cache. Les parcours de création, import et ouverture d'une fiche invalident le cache avant navigation pour garantir une relecture au retour.
+- [x] Étape 1 — le ViewModel conserve son répertoire chargé; `LoadAsync` ne relit plus la base tant que le cache est valide. Retry invalide explicitement le cache. Les parcours de création, import et ouverture d'une fiche invalident le cache avant navigation pour garantir une relecture au retour. Une version d'invalidation protège aussi contre une invalidation concurrente pendant une lecture SQLite : le chargement en cours ne peut pas marquer à tort le cache comme valide.
 - [ ] Étape 2 — projection SQLite de liste à implémenter.
 - [ ] Étape 3 — supprimer les conversions redondantes de tags.
 - [ ] Étape 4 — rafraîchissement conditionnel des rendez-vous et de l'historique.
