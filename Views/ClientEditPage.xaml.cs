@@ -1300,6 +1300,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
 
         _insertTargetBlock = targetBlock;
+        _isStandaloneFieldInsertion = false;
         StandaloneFieldSheet.IsVisible = false;
         ListObjectSheet.IsVisible = false;
         AddElementSheet.IsVisible = true;
@@ -1346,6 +1347,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private async void OnAddStandaloneFieldFromSheetClicked(object? sender, EventArgs e)
     {
         if (_isAddingStructureItem) return;
+        _isStandaloneFieldInsertion = false;
 
         if (_insertTargetBlock is null)
         {
@@ -1385,9 +1387,19 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         StandaloneFieldSheet.IsVisible = true;
     }
 
+    private void OnAddStandaloneFieldFromSheetClicked(object? sender, EventArgs e)
+    {
+        if (_isAddingStructureItem) return;
+        _isStandaloneFieldInsertion = true;
+        AddElementSheet.IsVisible = false;
+        ListObjectSheet.IsVisible = false;
+        StandaloneFieldSheet.IsVisible = true;
+    }
+
     private void OnAddListFromSheetClicked(object? sender, EventArgs e)
     {
         if (_isAddingStructureItem) return;
+        _isStandaloneFieldInsertion = false;
         AddElementSheet.IsVisible = false;
         StandaloneFieldSheet.IsVisible = false;
         ListObjectSheet.IsVisible = true;
@@ -1402,6 +1414,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     }
 
     private bool _isAddingStructureItem;
+    private bool _isStandaloneFieldInsertion;
 
     private async void OnStandaloneFieldSelectedClicked(object? sender, EventArgs e)
     {
@@ -1412,8 +1425,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         try
         {
             var label = await DisplayPromptAsync(
-                "Nouveau champ",
-                "Nom affiché sur la fiche",
+                _isStandaloneFieldInsertion ? "Nouveau champ autonome" : "Nouveau champ dans le bloc",
+                "Nom affiché sur la fiche (facultatif)",
                 "Ajouter",
                 "Annuler",
                 initialValue: paletteItem.Label);
@@ -1421,16 +1434,17 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             if (label is null)
                 return;
 
-            if (_insertTargetBlock is { IsStandaloneGroup: false } targetBlock)
-            {
-                await _viewModel.AddFieldAsync(targetBlock, paletteItem.Type, label.Trim());
-            }
-            else
+            if (_isStandaloneFieldInsertion)
             {
                 string? anchorType = null;
                 Guid? anchorId = null;
-                if (_insertTargetBlock is { IsStandaloneGroup: true } standaloneItem &&
-                    standaloneItem.Fields.FirstOrDefault() is { } standaloneField)
+                if (_insertTargetBlock is { IsStandaloneGroup: false } targetBlock)
+                {
+                    anchorType = "Block";
+                    anchorId = targetBlock.BlockDefinitionId;
+                }
+                else if (_insertTargetBlock is { IsStandaloneGroup: true } standaloneItem &&
+                         standaloneItem.Fields.LastOrDefault() is { } standaloneField)
                 {
                     anchorType = "Field";
                     anchorId = standaloneField.Id;
@@ -1438,6 +1452,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
                 await _viewModel.AddStandaloneFieldAfterAsync(
                     paletteItem.Type, label.Trim(), anchorType, anchorId);
+            }
+            else if (_insertTargetBlock is { IsStandaloneGroup: false } targetBlock)
+            {
+                await _viewModel.AddFieldAsync(targetBlock, paletteItem.Type, label.Trim());
+            }
+            else
+            {
+                throw new InvalidOperationException("Choisissez d’abord le bloc qui doit contenir ce champ.");
             }
         }
         catch (Exception exception)
