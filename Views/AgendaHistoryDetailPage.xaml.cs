@@ -7,6 +7,10 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 {
     private bool _isEditing = false;
     private string _statusText = string.Empty;
+    private Dictionary<AgendaHistoryDisplayCell, string> _originalValues = [];
+    private string _originalReport = string.Empty;
+    private string _originalComments = string.Empty;
+    private string _originalUrl = string.Empty;
 
     public bool IsEditing
     {
@@ -32,6 +36,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 
     private void OnEditModeClicked(object? sender, EventArgs e)
     {
+        CaptureOriginalValues();
         IsEditing = true;
         StatusText = "Modifications en cours…";
     }
@@ -145,14 +150,19 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
     private async void OnCloseClicked(object? sender, EventArgs e) =>
         await Shell.Current.GoToAsync("..");
 
-    private async void OnCancelClicked(object? sender, EventArgs e)
+    private void OnCancelClicked(object? sender, EventArgs e)
     {
-        if (_contactId != Guid.Empty)
+        if (_item is not null)
         {
-            try { await _viewModel.LoadAsync(_contactId); }
-            catch { /* Keep navigation available if refresh fails. */ }
+            foreach (var pair in _originalValues)
+                pair.Key.Value = pair.Value;
+            _item.Report = _originalReport;
+            _item.Comments = _originalComments;
+            _item.Url = _originalUrl;
         }
-        await Shell.Current.GoToAsync("..");
+
+        IsEditing = false;
+        StatusText = string.Empty;
     }
 
     private async void OnAttachDocumentClicked(object? sender, EventArgs e)
