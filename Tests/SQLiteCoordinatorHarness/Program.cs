@@ -34,6 +34,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("DRAG_16_PALETTE_PAYLOAD_FALLBACK", TestDragPalettePayloadFallback),
     ("DRAG_17_METADATA_CONSISTENCY", TestDragMetadataConsistency),
     ("DRAG_18_NO_OP_SIBLING_INSERTION_EDGES_REJECTED", TestNoOpSiblingInsertionEdgesRejected),
+    ("DRAG_19_ADJACENT_NO_OP_INSERTION_SLOTS_IDENTIFIED", TestAdjacentNoOpInsertionSlotsIdentified),
     ("AGENDA_01_DAY_SELECTION_NOTIFIES_ACCESSIBILITY", TestAgendaDaySelectionNotifiesAccessibility),
     ("01_INIT_CONCURRENT", TestConcurrentInitializationAsync),
     ("02_CONCURRENT_WRITES", TestConcurrentWritesAsync),
@@ -217,6 +218,27 @@ static Task TestNoOpSiblingInsertionEdgesRejected()
         "A real downward move must resolve to the index after source removal.");
     Assert(engine.TryGetSiblingInsertionIndex(3, 1, 4, insertAfter: true, out var moveUp) && moveUp == 2,
         "A real upward move after a sibling must resolve to the index after source removal.");
+
+    return Task.CompletedTask;
+}
+
+static Task TestAdjacentNoOpInsertionSlotsIdentified()
+{
+    var first = StructureEditorEngine.GetNoOpInsertionTargetIndices(0, 4);
+    Assert(first.SetEquals([0, 1]),
+        "Dragging the first sibling must disable the slot before itself and the slot before its next sibling.");
+
+    var middle = StructureEditorEngine.GetNoOpInsertionTargetIndices(2, 4);
+    Assert(middle.SetEquals([2, 3]),
+        "Dragging a middle sibling must disable both adjacent insertion slots.");
+
+    var last = StructureEditorEngine.GetNoOpInsertionTargetIndices(3, 4);
+    Assert(last.SetEquals([3]),
+        "Dragging the last sibling must disable its current slot without inventing a next sibling.");
+
+    Assert(StructureEditorEngine.GetNoOpInsertionTargetIndices(-1, 4).Count == 0 &&
+           StructureEditorEngine.GetNoOpInsertionTargetIndices(4, 4).Count == 0,
+        "Invalid source indices must not produce disabled insertion targets.");
 
     return Task.CompletedTask;
 }
