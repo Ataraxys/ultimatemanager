@@ -197,9 +197,8 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
             var preset = await _presetService.GetOrCreateAgendaHistoryAsync(contactId, cancellationToken);
             var list = preset.Definition;
             var syncResult = await _synchronizationService.SynchronizeAsync(list.Id, contactId, "Client", cancellationToken);
-            if (preset.Created || syncResult.CreatedRecords > 0 ||
-                syncResult.UpdatedRecords > 0 || syncResult.MarkedOutOfCriteria > 0)
-                await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+            var needsBackup = preset.Created || syncResult.CreatedRecords > 0 ||
+                syncResult.UpdatedRecords > 0 || syncResult.MarkedOutOfCriteria > 0;
 
             _recordTemplateId = list.RecordTemplateId;
             var criteria = JsonSerializer.Deserialize<AgendaListCriteria>(list.CriteriaJson, JsonOptions);
@@ -218,7 +217,10 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
             // The contact's embedded Agenda widget reads this exact repository
             // directly. Reconcile any missing list projection by the same immutable
             // Meeting.Id so the history can never silently omit a visible meeting.
-            await EnsureMissingMeetingLinksAsync(list, contactId, sourceMappings, cancellationToken);
+            if (await EnsureMissingMeetingLinksAsync(list, contactId, sourceMappings, cancellationToken))
+                needsBackup = true;
+            if (needsBackup)
+                await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
 
             var mappedSummaryId = sourceMappings.FirstOrDefault(mapping =>
                 string.Equals(mapping.SourceFieldKey, "agenda.notes", StringComparison.OrdinalIgnoreCase))
@@ -428,7 +430,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
         }
     }
 
-    private async Task EnsureMissingMeetingLinksAsync(
+    private async Task<bool> EnsureMissingMeetingLinksAsync(
         ListDefinition list,
         Guid contactId,
         IReadOnlyList<ListFieldSourceMapping> mappings,
@@ -455,6 +457,7 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
         if (string.IsNullOrWhiteSpace(contactName))
             contactName = contact?.Identity ?? string.Empty;
         var links = await _listRepository.GetSourceLinksAsync(list.Id, cancellationToken);
+        var changed = false;
         var linksByMeetingId = links
             .Where(link => string.Equals(link.DataSourceKey, "agenda", StringComparison.OrdinalIgnoreCase))
             .GroupBy(link => link.SourceOccurrenceId, StringComparer.OrdinalIgnoreCase)
@@ -473,6 +476,8 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                         SourceMissing = false,
                         LastSynchronizedAt = DateTime.UtcNow
                     }, cancellationToken);
+                    changed = true;
+                }
                 continue;
             }
 
@@ -524,7 +529,10 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                 DateTime.UtcNow), cancellationToken);
             linksByMeetingId[sourceId] = new ListRecordSourceLink(
                 Guid.Empty, list.WorkspaceId, list.Id, "agenda", sourceId, record.Id, true, false, DateTime.UtcNow);
+            changed = true;
         }
+
+        return changed;
     }
 
     public async Task<AgendaHistoryPreviewResult> GetPreviewAsync(
