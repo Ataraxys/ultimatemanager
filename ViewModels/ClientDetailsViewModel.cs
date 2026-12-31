@@ -435,6 +435,49 @@ public partial class ClientDetailsViewModel(
         finally { IsSaving = false; }
     }
 
+    /// <summary>
+    /// Rolls back the current value changes but keeps the editor open, matching
+    /// the explicit Cancel action in all dynamic record sheets.
+    /// </summary>
+    public async Task RollbackEditingAsync(CancellationToken cancellationToken = default)
+    {
+        if (CurrentClient is null || !IsEditing)
+            return;
+
+        var clientSnapshot = _editingClientSnapshot
+            ?? throw new InvalidOperationException("L’état initial de la session d’édition est indisponible.");
+        await _saveGate.WaitAsync(cancellationToken);
+        _isRestoringSession = true;
+        try
+        {
+            CurrentClient = CloneClient(clientSnapshot);
+            LoadEditableClientFields();
+            _dynamicRecordViewModel.RestoreFieldValues(_editingSession.GetValuesToRestore());
+            _dynamicRecordViewModel.EndEditing();
+            _editingSession.SetUnlocked(_editingSession.UnlockedElementIds.ToArray(), false);
+            foreach (var block in EditableDynamicBlocks)
+            {
+                block.IsUnlocked = false;
+                foreach (var field in block.Fields)
+                {
+                    field.IsEditing = false;
+                    field.IsBlockEditing = false;
+                }
+            }
+
+            HasPendingChanges = false;
+            AutoSaveStatus = "Modifications annulées";
+            OnPropertyChanged(nameof(AutoSaveStatus));
+            OnPropertyChanged(nameof(HasAutoSaveError));
+            NotifyComputedProperties();
+        }
+        finally
+        {
+            _isRestoringSession = false;
+            _saveGate.Release();
+        }
+    }
+
     public async Task CancelEditingAsync(CancellationToken cancellationToken = default)
     {
         if (CurrentClient is null || !IsEditing)
