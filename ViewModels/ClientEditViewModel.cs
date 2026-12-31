@@ -80,7 +80,7 @@ public partial class ClientEditViewModel(
                 OnPropertyChanged(nameof(HasPendingChanges));
         }
     }
-    public bool HasPendingEdits => HasPendingChanges || _hasUnsavedStructureChanges;
+    public bool HasPendingEdits => IsNewClient || HasPendingChanges || _hasUnsavedStructureChanges;
     public bool HasAutoSaveError => AutoSaveStatus.StartsWith("Échec", StringComparison.Ordinal);
     public bool IsSaving { get; private set; }
 
