@@ -12,6 +12,7 @@ raw.SetProvider(new SQLite3Provider_e_sqlite3());
 
 var tests = new (string Name, Func<Task> Test)[]
 {
+    ("EDIT_01_SHARED_SESSION_SNAPSHOT_LOCKS_ROLLBACK", TestSharedEditingSession),
     ("DRAG_01_BLOCK_TARGET_RULES", TestDragBlockTargetRules),
     ("DRAG_02_FIELD_SIBLING_RULES", TestDragFieldSiblingRules),
     ("DRAG_03_BLOCK_END_RULES", TestDragBlockEndRules),
@@ -222,6 +223,40 @@ static Task TestAgendaDaySelectionNotifiesAccessibility()
         !day.AccessibilityDescription.Contains("jour sélectionné", StringComparison.Ordinal))
         throw new InvalidOperationException("Selecting an agenda day must notify screen readers about the updated selection.");
 
+    return Task.CompletedTask;
+}
+
+static Task TestSharedEditingSession()
+{
+    var blockId = Guid.NewGuid();
+    var summaryId = Guid.NewGuid();
+    var commentId = Guid.NewGuid();
+    var session = new RecordEditingSession();
+    session.Begin(new[]
+    {
+        new KeyValuePair<Guid, string>(summaryId, "initial summary"),
+        new KeyValuePair<Guid, string>(commentId, "initial comment")
+    });
+
+    Assert(!session.IsDirty, "A new editing session must start clean.");
+    Assert(session.SetUnlocked(blockId, true), "A block must unlock independently.");
+    Assert(!session.IsUnlocked(summaryId), "Unlocking a block must not unlock an independent field.");
+    Assert(session.SetUnlocked(summaryId, true), "An independent field must unlock separately.");
+    Assert(session.IsUnlocked(summaryId), "The independent field lock state must be tracked.");
+
+    var changed = new Dictionary<Guid, string>
+    {
+        [summaryId] = "changed summary",
+        [commentId] = "initial comment"
+    };
+    Assert(session.RefreshDirty(changed), "Changing one value must mark the session dirty.");
+    var baseline = session.GetValuesToRestore();
+    Assert(baseline[summaryId] == "initial summary", "Rollback must return the original summary by stable ID.");
+    Assert(baseline[commentId] == "initial comment", "Rollback must preserve the original comment by stable ID.");
+    Assert(!session.RefreshDirty(baseline), "Restoring the baseline must clear dirty state.");
+    session.Complete();
+    Assert(!session.IsActive && !session.IsDirty && session.UnlockedElementIds.Count == 0,
+        "Completing a session must clear all editing state.");
     return Task.CompletedTask;
 }
 
