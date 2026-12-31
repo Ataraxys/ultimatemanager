@@ -248,19 +248,21 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                         .Select(field => field.Value!))
                     .ToDictionary(value => value.FieldDefinitionId, value => value.ValueJson);
 
-                string Read(string label)
+                string ReadSource(string sourceFieldKey)
                 {
-                    var field = FindField(fields.Values, label);
-                    return field is not null && values.TryGetValue(field.Id, out var json)
+                    var matches = sourceMappings.Where(mapping =>
+                        string.Equals(mapping.SourceFieldKey, sourceFieldKey, StringComparison.OrdinalIgnoreCase)).ToArray();
+                    if (matches.Length > 1)
+                        throw new InvalidOperationException(
+                            $"La configuration de l'historique contient plusieurs mappings pour « {sourceFieldKey} ».");
+                    return matches.Length == 1 && values.TryGetValue(matches[0].FieldDefinitionId, out var json)
                         ? _serializer.DeserializeTextValue(json)
                         : string.Empty;
                 }
 
-                var date = Read("Date rendez-vous");
-                var time = Read("Heure début");
-                if (string.IsNullOrWhiteSpace(time))
-                    time = Read("Heure");
-                var endTime = Read("Heure fin");
+                var date = ReadSource("agenda.date");
+                var time = ReadSource("agenda.startTime");
+                var endTime = ReadSource("agenda.endTime");
                 var document = documentField is not null && values.TryGetValue(documentField.Id, out var documentJson)
                     ? _serializer.Deserialize<DocumentValue>(documentJson)
                     : null;
@@ -273,12 +275,10 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                     var isSourceBacked = sourceMappingsByField.TryGetValue(field.Id, out var sourceMapping);
                     var canManuallyFillSourceValue = isSourceBacked && sourceMapping is { Required: false } &&
                         string.IsNullOrWhiteSpace(value);
-                    var isSummaryField =
-                        string.Equals(field.Label, "Summary", StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(field.Label, "Compte rendu", StringComparison.OrdinalIgnoreCase);
-                    var isCommentField =
-                        string.Equals(field.Label, "Commentaires", StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(field.Label, "Commentaire", StringComparison.OrdinalIgnoreCase);
+                    var isSummaryField = reportFieldId is Guid configuredSummaryId &&
+                        field.Id == configuredSummaryId;
+                    var isCommentField = criteria?.CommentsFieldId is Guid configuredCommentsId &&
+                        field.Id == configuredCommentsId;
                     var supportedForEditing = field.FieldType is FieldType.ShortText or FieldType.LongText or
                         FieldType.Number or FieldType.Date or FieldType.Email or FieldType.Url or
                         FieldType.Comment or FieldType.Checkbox or FieldType.Dropdown;
