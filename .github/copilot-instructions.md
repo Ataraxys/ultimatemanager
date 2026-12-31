@@ -194,3 +194,15 @@ Appliquer le protocole renforcé de livraison défini dans `AGENTS.md`. Pour tou
 - Annuler restaure les données de la session sans fermer l'écran, sauf demande explicite contraire.
 - Le bandeau d'actions n'est visible que dans les états qui le justifient et doit être masqué après succès/annulation ; les erreurs doivent rester visibles et réessayables.
 - Le bouton Ajouter, les menus et les actions de structure doivent utiliser les mêmes objets métier et le même menu partagé dans View déverrouillé et Edit.
+
+
+## Règles complémentaires — agenda et sessions d'édition
+
+- Traiter le dirty tracking, la sauvegarde et l'annulation comme un seul contrat de cycle de vie, pas comme trois mécanismes indépendants.
+- Identifier la source de vérité de chaque valeur dynamique ; ne jamais écraser une cellule modifiée par une propriété historique stale.
+- Faire circuler BlockDefinitionId jusqu'aux projections UI qui déclenchent le verrouillage d'un groupe.
+- Garder l'identité des blocs/champs/listes indépendante de leurs libellés et noms.
+- Pour toute évolution agenda, garder Agenda comme type de Liste choisi dans l'éditeur ; ne pas injecter de champ agenda ni créer un parcours de personnalisation parallèle.
+- Après un échec CI, récupérer le log du job concerné avant de diagnostiquer ou de poursuivre. Ne pas solliciter de validation manuelle tant que les contrôles automatisés disponibles ne sont pas tous verts.
+- Documenter séparément les faits observés, risques déduits du code et comportements reproduits sur appareil.
+
