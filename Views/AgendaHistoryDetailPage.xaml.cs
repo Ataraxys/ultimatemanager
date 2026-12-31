@@ -7,13 +7,13 @@ namespace UltimateManager.Views;
 public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 {
     private bool _isEditing = false;
-    private AgendaHistoryDisplayCell? _summaryCell;
-    public bool IsSummaryUnlocked => _summaryCell?.IsUnlocked == true;
+    private bool _isSummaryUnlocked;
+    public bool IsSummaryUnlocked => _isSummaryUnlocked;
 
     private void SetSummaryUnlocked(bool value)
     {
-        if (_summaryCell is null || _summaryCell.IsUnlocked == value) return;
-        _summaryCell.IsUnlocked = value;
+        if (_isSummaryUnlocked == value) return;
+        _isSummaryUnlocked = value;
         OnPropertyChanged(nameof(IsSummaryUnlocked));
     }
 
@@ -206,7 +206,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 
     private void OnToggleSummaryLockClicked(object? sender, EventArgs e)
     {
-        if (_item is null || _summaryCell is null || _item.ReportFieldId == Guid.Empty)
+        if (_item is null || _item.ReportFieldId == Guid.Empty)
             return;
 
         if (!IsSummaryUnlocked && !IsEditing)
@@ -294,15 +294,10 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         Func<ClientEditPage> clientEditPageFactory) : this(viewModel, clientEditPageFactory)
     {
         _item = item ?? throw new ArgumentNullException(nameof(item));
-        _summaryCell = FindSummaryCell(item);
         BindingContext = item;
         _isLoaded = true;
         CaptureOriginalValues();
     }
-
-    private static AgendaHistoryDisplayCell? FindSummaryCell(AgendaHistoryRecordItem item) =>
-        item.Blocks.SelectMany(block => block.Fields)
-            .FirstOrDefault(field => field.FieldDefinitionId == item.ReportFieldId);
 
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
@@ -332,7 +327,6 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
                 await Shell.Current.GoToAsync("..");
                 return;
             }
-            _summaryCell = FindSummaryCell(_item);
             BindingContext = _item;
             _isLoaded = true;
             CaptureOriginalValues();
