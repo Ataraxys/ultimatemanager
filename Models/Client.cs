@@ -19,7 +19,20 @@ public sealed class Client
 
     public string LastName { get; set; } = string.Empty;
 
-    public string TagsJson { get; set; } = "[]";
+    private string _tagsJson = "[]";
+    private IReadOnlyList<string>? _cachedTags;
+
+    public string TagsJson
+    {
+        get => _tagsJson;
+        set
+        {
+            if (string.Equals(_tagsJson, value, StringComparison.Ordinal))
+                return;
+            _tagsJson = value;
+            _cachedTags = null;
+        }
+    }
 
     [Ignore]
     public string FullName => !string.IsNullOrWhiteSpace(Identity)
@@ -31,9 +44,12 @@ public sealed class Client
     {
         get
         {
+            if (_cachedTags is not null)
+                return _cachedTags;
+
             try
             {
-                return (JsonSerializer.Deserialize<List<string>>(TagsJson) ?? [])
+                _cachedTags = (JsonSerializer.Deserialize<List<string>>(TagsJson) ?? [])
                     .Select(tag => tag?.Trim() ?? string.Empty)
                     .Where(tag => !string.IsNullOrWhiteSpace(tag))
                     .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -41,8 +57,10 @@ public sealed class Client
             }
             catch (JsonException)
             {
-                return [];
+                _cachedTags = [];
             }
+
+            return _cachedTags;
         }
     }
 
