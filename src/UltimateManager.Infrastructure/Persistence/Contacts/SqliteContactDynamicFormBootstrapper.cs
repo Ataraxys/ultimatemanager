@@ -58,18 +58,20 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
                 .Where(block => block.TemplateId == systemTemplate.Id)
                 .ToList();
 
-            BlockDefinitionRow EnsureBlock(string name, int order)
+            BlockDefinitionRow EnsureBlock(string role, string name, int order)
             {
                 var block = blocks.FirstOrDefault(item =>
-                    string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase));
+                    string.Equals(item.SystemRole, role, StringComparison.Ordinal));
                 if (block is null)
                 {
-                    block = CreateBlock(systemTemplate.Id, name, order);
+                    block = CreateBlock(systemTemplate.Id, role, name, order);
                     connection.Insert(block);
                     blocks.Add(block);
                 }
-                else if (block.DisplayOrder != order)
+                else if (block.DisplayOrder != order ||
+                         !string.Equals(block.Name, name, StringComparison.Ordinal))
                 {
+                    block.Name = name;
                     block.DisplayOrder = order;
                     connection.Update(block);
                 }
@@ -79,28 +81,27 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
 
             // Identity (full name) is stored on the Contact itself and populated by
             // phone-contact import. Do not duplicate it as dynamic fields in the template.
-            var contactBlock = EnsureBlock("Coordonnées", 0);
-            var addressBlock = EnsureBlock("Adresse", 1);
-            var commentsBlock = EnsureBlock("Commentaires", 2);
-            var documentsBlock = EnsureBlock("Documents", 3);
+            var contactBlock = EnsureBlock("contact.details", "Coordonnées", 0);
+            var addressBlock = EnsureBlock("contact.address", "Adresse", 1);
+            var commentsBlock = EnsureBlock("contact.comments", "Commentaires", 2);
+            var documentsBlock = EnsureBlock("contact.documents", "Documents", 3);
 
             var fields = connection.Table<FieldDefinitionRow>()
                 .Where(field => field.TemplateId == systemTemplate.Id)
                 .ToList();
 
             FieldDefinitionRow EnsureField(
-                string label, FieldType type, Guid? blockId, int order, params string[] aliases)
+                string role, string label, FieldType type, Guid? blockId, int order)
             {
                 var field = fields.FirstOrDefault(item =>
-                    item.FieldType == (int)type &&
-                    (string.Equals(item.Label, label, StringComparison.OrdinalIgnoreCase) ||
-                     aliases.Contains(item.Label, StringComparer.OrdinalIgnoreCase)));
+                    string.Equals(item.SystemRole, role, StringComparison.Ordinal));
                 if (field is null)
                 {
                     field = new FieldDefinitionRow
                     {
                         Id = Guid.NewGuid(),
                         TemplateId = systemTemplate.Id,
+                        SystemRole = role,
                         Label = label,
                         FieldType = (int)type,
                         OptionsJson = "[]"
@@ -111,12 +112,16 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
 
                 var normalizedOptions = string.IsNullOrWhiteSpace(field.OptionsJson) ? "[]" : field.OptionsJson;
                 if (field.BlockDefinitionId != blockId ||
+                    field.FieldType != (int)type ||
+                    !string.Equals(field.SystemRole, role, StringComparison.Ordinal) ||
                     !string.Equals(field.Label, label, StringComparison.Ordinal) ||
                     field.DisplayOrder != order ||
                     !string.Equals(field.OptionsJson, normalizedOptions, StringComparison.Ordinal))
                 {
+                    field.SystemRole = role;
                     field.BlockDefinitionId = blockId;
                     field.Label = label;
+                    field.FieldType = (int)type;
                     field.DisplayOrder = order;
                     field.OptionsJson = normalizedOptions;
                     connection.Update(field);
@@ -124,11 +129,11 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
                 return field;
             }
 
-            EnsureField("Téléphone", FieldType.Phone, contactBlock.Id, 0);
-            EnsureField("E-mail", FieldType.Email, contactBlock.Id, 1, "Email");
-            EnsureField("Adresse", FieldType.Address, addressBlock.Id, 0);
-            EnsureField("Commentaire", FieldType.Comment, commentsBlock.Id, 0);
-            EnsureField("Document", FieldType.Document, documentsBlock.Id, 0);
+            EnsureField("contact.phone", "Téléphone", FieldType.Phone, contactBlock.Id, 0);
+            EnsureField("contact.email", "E-mail", FieldType.Email, contactBlock.Id, 1);
+            EnsureField("contact.address-field", "Adresse", FieldType.Address, addressBlock.Id, 0);
+            EnsureField("contact.comment", "Commentaire", FieldType.Comment, commentsBlock.Id, 0);
+            EnsureField("contact.document", "Document", FieldType.Document, documentsBlock.Id, 0);
 
             // Remove legacy agenda fields from the system template; agenda is represented only by Lists.
             foreach (var legacyAgendaField in fields.Where(field =>
@@ -193,10 +198,11 @@ public sealed class SqliteContactDynamicFormBootstrapper : IContactDynamicFormBo
         return new Guid(hash.AsSpan(0, 16));
     }
 
-    private static BlockDefinitionRow CreateBlock(Guid templateId, string name, int order) => new()
+    private static BlockDefinitionRow CreateBlock(Guid templateId, string role, string name, int order) => new()
     {
         Id = Guid.NewGuid(),
         TemplateId = templateId,
+        SystemRole = role,
         Name = name,
         DisplayOrder = order
     };

@@ -28,7 +28,8 @@ public static class SqliteMigrationCatalog
             new WhatsAppGroupsMigration(),
             new GenericListsMigration(),
             new ListFieldMappingsMigration(),
-            new SourceFieldIdentityMigration()
+            new SourceFieldIdentityMigration(),
+            new SystemTemplateRoleIdentityMigration()
         ];
     }
 }
