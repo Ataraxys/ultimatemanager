@@ -2404,6 +2404,53 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         catch (Exception exception) { LogDragException("Surface.Drop.Cleanup", exception, sender); }
     }
 
+    private bool IsNoOpInsertionTarget(object? sender, DragEventArgs e)
+    {
+        if (!TryResolveInsertionEdge(sender, e, out var insertAfter))
+            return false;
+
+        var context = GetDropTargetBindingContext(sender);
+        if (IsFieldDragActive && context is DynamicRecordFieldItem targetField)
+        {
+            var source = _viewModel.EditableDynamicBlocks.SelectMany(block => block.Fields)
+                .FirstOrDefault(field => field.Id == _dragCoordinator.SourceId);
+            if (source is null) return false;
+            var sourceBlock = _viewModel.FindBlock(source);
+            var targetBlock = _viewModel.FindBlock(targetField);
+            if (sourceBlock is null || targetBlock is null ||
+                sourceBlock.BlockDefinitionId != targetBlock.BlockDefinitionId)
+                return false;
+
+            var sourceIndex = targetBlock.Fields.IndexOf(source);
+            var targetIndex = targetBlock.Fields.IndexOf(targetField);
+            if (sourceIndex < 0 || targetIndex < 0) return false;
+            var insertionIndex = targetIndex + (insertAfter ? 1 : 0);
+            if (sourceIndex < insertionIndex) insertionIndex--;
+            return insertionIndex == sourceIndex;
+        }
+
+        if (IsBlockDragActive && context is DynamicRecordBlockItem targetBlock &&
+            _dragCoordinator.IsBlockDrag && !_dragCoordinator.IsFieldDrag)
+        {
+            var blocks = _viewModel.EditableDynamicBlocks
+                .Where(block => !block.IsStandaloneGroup)
+                .ToList();
+            var source = blocks.FirstOrDefault(block => block.BlockDefinitionId == _dragCoordinator.SourceId);
+            if (source is null || targetBlock.IsStandaloneGroup ||
+                source.BlockDefinitionId == targetBlock.BlockDefinitionId)
+                return source is not null && source.BlockDefinitionId == targetBlock.BlockDefinitionId;
+
+            var sourceIndex = blocks.IndexOf(source);
+            var targetIndex = blocks.IndexOf(targetBlock);
+            if (targetIndex < 0 || sourceIndex < 0) return false;
+            var insertionIndex = targetIndex + (insertAfter ? 1 : 0);
+            if (sourceIndex < insertionIndex) insertionIndex--;
+            return insertionIndex == sourceIndex;
+        }
+
+        return false;
+    }
+
     private void OnInsertionZoneDragOver(object? sender, DragEventArgs e)
     {
         UpdateDragAutoScroll(e, ClientEditScrollView, horizontal: false);
@@ -2417,6 +2464,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
             var targetContext = GetDropTargetBindingContext(sender);
             LogDragOverTarget("Insertion.DragOver", sender);
+            if (IsNoOpInsertionTarget(sender, e))
+            {
+                e.AcceptedOperation = DataPackageOperation.None;
+                return;
+            }
             if (IsBlockDragActive &&
                 (targetContext is not DynamicRecordBlockItem targetBlock ||
                  (!_dragCoordinator.IsActive && !targetBlock.IsDropTargetEnabled) ||
