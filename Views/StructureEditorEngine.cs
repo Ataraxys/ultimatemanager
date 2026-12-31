@@ -102,6 +102,28 @@ internal sealed class StructureEditorEngine
         sourceIndex >= 0 && insertionIndexAfterRemoval == sourceIndex;
 
     /// <summary>
+    /// Resolves an insertion edge relative to a sibling, accounting for the
+    /// source removal first. Returns false when the resulting position is the
+    /// source's current position, so adjacent no-op zones are never accepted.
+    /// </summary>
+    public bool TryGetSiblingInsertionIndex(
+        int sourceIndex,
+        int targetIndex,
+        int itemCount,
+        bool insertAfter,
+        out int insertionIndex)
+    {
+        insertionIndex = -1;
+        if (sourceIndex < 0 || sourceIndex >= itemCount ||
+            targetIndex < 0 || targetIndex >= itemCount)
+            return false;
+
+        var rawInsertionIndex = targetIndex + (insertAfter ? 1 : 0);
+        insertionIndex = rawInsertionIndex - (sourceIndex < rawInsertionIndex ? 1 : 0);
+        return CanInsertAt(sourceIndex, insertionIndex, itemCount);
+    }
+
+    /// <summary>
     /// Resolves the final index for a drop immediately before a sibling.
     /// The index is calculated after removing the source, so moving down
     /// does not shift the target incorrectly. Returns false for no-op or
