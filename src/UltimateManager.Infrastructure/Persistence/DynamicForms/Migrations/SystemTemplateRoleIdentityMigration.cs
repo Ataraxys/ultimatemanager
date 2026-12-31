@@ -69,8 +69,8 @@ internal sealed class SystemTemplateRoleIdentityMigration : ISqliteMigration
         foreach (var templateGroup in fields.GroupBy(item => item.TemplateId))
         {
             var roleCandidates = templateGroup.Where(item => string.IsNullOrWhiteSpace(item.SystemRole))
-                .Where(item => fieldRoles.ContainsKey((item.Label.Trim(), item.FieldType)))
-                .GroupBy(item => fieldRoles[(item.Label.Trim(), item.FieldType)]);
+                .Where(item => fieldRoles.ContainsKey((item.Label.Trim().ToUpperInvariant(), item.FieldType)))
+                .GroupBy(item => fieldRoles[(item.Label.Trim().ToUpperInvariant(), item.FieldType)]);
             foreach (var group in roleCandidates)
             {
                 var candidates = group.ToList();
