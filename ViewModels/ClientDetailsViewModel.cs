@@ -26,7 +26,7 @@ public partial class ClientDetailsViewModel(
     private readonly IAgendaHistoryPreviewService? _agendaHistoryPreviewService = agendaHistoryPreviewService;
     private readonly SemaphoreSlim _saveGate = new(1, 1);
     private Client? _editingClientSnapshot;
-    private IReadOnlyDictionary<Guid, string> _editingFieldSnapshot = new Dictionary<Guid, string>();
+    private readonly RecordEditingSession _editingSession = new();
     private bool _isRestoringSession;
     private readonly HashSet<DynamicRecordFieldItem> _observedFields = [];
     private static readonly HashSet<string> AutoSaveProperties =
@@ -238,7 +238,7 @@ public partial class ClientDetailsViewModel(
         }
 
         _editingClientSnapshot = CloneClient(CurrentClient);
-        _editingFieldSnapshot = _dynamicRecordViewModel.CaptureFieldValues();
+        _editingSession.Begin(_dynamicRecordViewModel.CaptureFieldValues());
         _dynamicRecordViewModel.BeginEditing();
         foreach (var block in EditableDynamicBlocks)
             block.IsUnlocked = true;
@@ -303,6 +303,7 @@ public partial class ClientDetailsViewModel(
 
         if (block.IsUnlocked)
         {
+            _editingSession.SetUnlocked(block.BlockDefinitionId, false);
             foreach (var field in block.Fields)
             {
                 field.IsEditing = false;
@@ -313,6 +314,7 @@ public partial class ClientDetailsViewModel(
             return;
         }
 
+        _editingSession.SetUnlocked(block.BlockDefinitionId, true);
         block.IsUnlocked = true;
         foreach (var field in block.Fields)
         {
@@ -362,6 +364,7 @@ public partial class ClientDetailsViewModel(
     private void MarkPendingChanges()
     {
         if (!IsEditing || CurrentClient is null || _isRestoringSession) return;
+        _editingSession.RefreshDirty(_dynamicRecordViewModel.CaptureFieldValues());
         HasPendingChanges = true;
         AutoSaveStatus = "Modifications non enregistrées";
         OnPropertyChanged(nameof(AutoSaveStatus));
@@ -407,6 +410,7 @@ public partial class ClientDetailsViewModel(
             block.IsUnlocked = false;
         IsEditing = false;
         HasPendingChanges = false;
+        _editingSession.Complete();
         ClearEditingSnapshot();
         NotifyComputedProperties();
     }
@@ -439,6 +443,7 @@ public partial class ClientDetailsViewModel(
                 block.IsUnlocked = false;
             IsEditing = false;
             HasPendingChanges = false;
+            _editingSession.Complete();
             ClearEditingSnapshot();
             NotifyComputedProperties();
             return true;
@@ -461,12 +466,13 @@ public partial class ClientDetailsViewModel(
             var restoredClient = CloneClient(clientSnapshot);
             CurrentClient = restoredClient;
             LoadEditableClientFields();
-            _dynamicRecordViewModel.RestoreFieldValues(_editingFieldSnapshot);
+            _dynamicRecordViewModel.RestoreFieldValues(_editingSession.GetValuesToRestore());
             _dynamicRecordViewModel.EndEditing();
             foreach (var block in EditableDynamicBlocks)
                 block.IsUnlocked = false;
             IsEditing = false;
             HasPendingChanges = false;
+            _editingSession.Complete();
             ClearEditingSnapshot();
             AutoSaveStatus = "Modifications annulées";
             OnPropertyChanged(nameof(AutoSaveStatus));
