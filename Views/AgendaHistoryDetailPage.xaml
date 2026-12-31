@@ -84,12 +84,44 @@
                                     <Grid ColumnDefinitions="*,Auto">
                                         <Label Text="{Binding Name}" FontSize="16" FontAttributes="Bold"
                                                TextColor="{DynamicResource TextPrimary}" VerticalOptions="Center" />
-                                        <ImageButton Grid.Column="1"
-                                                     Source="lock.svg"
-                                                     Clicked="OnToggleBlockLockClicked"
-                                                     BackgroundColor="{DynamicResource Secondary}"
-                                                     WidthRequest="38" HeightRequest="38" Padding="9"
-                                                     SemanticProperties.Description="Verrouiller ou déverrouiller ce bloc" />
+                                        <Grid Grid.Column="1" WidthRequest="40" HeightRequest="40"
+                                               BackgroundColor="Transparent"
+                                               SemanticProperties.Description="Verrouiller ou déverrouiller ce bloc">
+                                             <Grid.GestureRecognizers>
+                                                 <TapGestureRecognizer Tapped="OnToggleBlockLockClicked" />
+                                             </Grid.GestureRecognizers>
+                                             <Grid WidthRequest="22" HeightRequest="24"
+                                                   HorizontalOptions="Center" VerticalOptions="Center">
+                                                 <Path Data="M6,10 H18 A2,2 0 0 1 20,12 V20 A2,2 0 0 1 18,22 H6 A2,2 0 0 1 4,20 V12 A2,2 0 0 1 6,10 Z"
+                                                       Stroke="{DynamicResource Primary}" StrokeThickness="1.8" Fill="Transparent">
+                                                     <Path.Triggers>
+                                                         <DataTrigger TargetType="Path" Binding="{Binding IsUnlocked}" Value="True">
+                                                             <Setter Property="Stroke" Value="{DynamicResource Gray400}" />
+                                                         </DataTrigger>
+                                                     </Path.Triggers>
+                                                 </Path>
+                                                 <Path Data="M8,10 V7 A4,4 0 0 1 16,7 V10"
+                                                       Stroke="{DynamicResource Primary}" StrokeThickness="1.8" Fill="Transparent"
+                                                       StrokeLineCap="Round" StrokeLineJoin="Round">
+                                                     <Path.Triggers>
+                                                         <DataTrigger TargetType="Path" Binding="{Binding IsUnlocked}" Value="True">
+                                                             <Setter Property="Data" Value="M8,10 V7 A4,4 0 0 1 15,4" />
+                                                             <Setter Property="Stroke" Value="{DynamicResource Gray400}" />
+                                                         </DataTrigger>
+                                                     </Path.Triggers>
+                                                 </Path>
+                                                 <Ellipse WidthRequest="2.8" HeightRequest="2.8"
+                                                          Fill="{DynamicResource Primary}"
+                                                          VerticalOptions="Center" HorizontalOptions="Center"
+                                                          Margin="0,5,0,0">
+                                                     <Ellipse.Triggers>
+                                                         <DataTrigger TargetType="Ellipse" Binding="{Binding IsUnlocked}" Value="True">
+                                                             <Setter Property="Fill" Value="{DynamicResource Gray400}" />
+                                                         </DataTrigger>
+                                                     </Ellipse.Triggers>
+                                                 </Ellipse>
+                                             </Grid>
+                                         </Grid>
                                     </Grid>
                                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="10">
                                         <BindableLayout.ItemTemplate>
@@ -115,12 +147,12 @@
                                                             BackgroundColor="{DynamicResource SurfaceAlt}" />
                                                     <DatePicker Date="{Binding DateValue, Mode=TwoWay}"
                                                                 IsVisible="{Binding IsDate}"
-                                                                IsEnabled="{Binding IsEditable}" Format="dd/MM/yyyy"
+                                                                IsEnabled="{Binding IsUnlocked}" Format="dd/MM/yyyy"
                                                                 TextColor="{DynamicResource TextPrimary}"
                                                                 BackgroundColor="{DynamicResource SurfaceAlt}" />
                                                     <CheckBox IsChecked="{Binding BooleanValue, Mode=TwoWay}"
                                                               IsVisible="{Binding IsCheckbox}"
-                                                              IsEnabled="{Binding IsEditable}" />
+                                                              IsEnabled="{Binding IsUnlocked}" />
                                                     <Picker ItemsSource="{Binding Options}"
                                                             SelectedItem="{Binding SelectedOption, Mode=TwoWay}"
                                                             IsVisible="{Binding IsDropdown}"
