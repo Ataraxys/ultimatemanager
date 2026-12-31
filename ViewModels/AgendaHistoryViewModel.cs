@@ -221,14 +221,17 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                                 fields.TryGetValue(commentsId, out var commentsDefinition)
                 ? commentsDefinition
                 : null;
-            var urlField = FindField(fields.Values, "URL");
+            var urlField = criteria?.UrlFieldId is Guid urlId && fields.TryGetValue(urlId, out var urlDefinition)
+                ? urlDefinition
+                : null;
             var documentField = criteria?.DocumentsFieldId is Guid documentsId &&
                                 fields.TryGetValue(documentsId, out var documentsDefinition)
                 ? documentsDefinition
                 : null;
             if (reportFieldId is not null && reportField is null ||
                 criteria?.CommentsFieldId is not null && commentsField is null ||
-                criteria?.DocumentsFieldId is not null && documentField is null)
+                criteria?.DocumentsFieldId is not null && documentField is null ||
+                criteria?.UrlFieldId is not null && urlField is null)
                 throw new InvalidOperationException("La configuration des champs système du rendez-vous référence un champ absent du modèle.");
 
             var links = await _listRepository.GetSourceLinksAsync(list.Id, cancellationToken);
@@ -487,16 +490,14 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
         if (values.Count > 0)
         {
             await _recordRepository.SaveFieldValuesAsync(item.RecordId, values, cancellationToken);
-            var savedComment = editableCells.FirstOrDefault(cell =>
-                cell.FieldDefinitionId == item.CommentsFieldId ||
-                string.Equals(cell.Label, "Commentaires", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(cell.Label, "Commentaire", StringComparison.OrdinalIgnoreCase));
+            var savedComment = item.CommentsFieldId == Guid.Empty
+                ? null
+                : editableCells.FirstOrDefault(cell => cell.FieldDefinitionId == item.CommentsFieldId);
             if (savedComment is not null)
                 item.Comments = savedComment.Value;
-            var savedSummary = editableCells.FirstOrDefault(cell =>
-                cell.FieldDefinitionId == item.ReportFieldId ||
-                string.Equals(cell.Label, "Summary", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(cell.Label, "Compte rendu", StringComparison.OrdinalIgnoreCase));
+            var savedSummary = item.ReportFieldId == Guid.Empty
+                ? null
+                : editableCells.FirstOrDefault(cell => cell.FieldDefinitionId == item.ReportFieldId);
             if (savedSummary is not null)
             {
                 item.Report = savedSummary.Value;
@@ -584,11 +585,6 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
             _ => _serializer.Serialize(cell.FieldType, cell.Value)
         };
     }
-
-    private static DynamicFormTemplateField? FindField(
-        IEnumerable<DynamicFormTemplateField> fields,
-        string label) =>
-        fields.FirstOrDefault(field => string.Equals(field.Label, label, StringComparison.OrdinalIgnoreCase));
 
     private static string[] DeserializeDropdownOptions(string? json)
     {
