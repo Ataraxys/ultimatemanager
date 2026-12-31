@@ -144,12 +144,12 @@
                                                             AutoSize="TextChanges" MinimumHeightRequest="90"
                                                             TextColor="{DynamicResource TextPrimary}"
                                                             PlaceholderColor="{DynamicResource TextSecondary}"
-                                                            BackgroundColor="{DynamicResource SurfaceAlt}" />
+                                                            BackgroundColor="Transparent" />
                                                     <DatePicker Date="{Binding DateValue, Mode=TwoWay}"
                                                                 IsVisible="{Binding IsDate}"
                                                                 IsEnabled="{Binding IsUnlocked}" Format="dd/MM/yyyy"
                                                                 TextColor="{DynamicResource TextPrimary}"
-                                                                BackgroundColor="{DynamicResource SurfaceAlt}" />
+                                                                BackgroundColor="Transparent" />
                                                     <CheckBox IsChecked="{Binding BooleanValue, Mode=TwoWay}"
                                                               IsVisible="{Binding IsCheckbox}"
                                                               IsEnabled="{Binding IsUnlocked}" />
@@ -158,7 +158,7 @@
                                                             IsVisible="{Binding IsDropdown}"
                                                             IsEnabled="{Binding IsUnlocked}"
                                                             TextColor="{DynamicResource TextPrimary}"
-                                                            BackgroundColor="{DynamicResource SurfaceAlt}" />
+                                                            BackgroundColor="Transparent" />
                                                 </VerticalStackLayout>
                                             </DataTemplate>
                                         </BindableLayout.ItemTemplate>
