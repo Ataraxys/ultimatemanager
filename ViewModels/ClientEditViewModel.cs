@@ -109,6 +109,9 @@ public partial class ClientEditViewModel(
 
     public bool IsExternalRecord => _isExternalRecord;
 
+    public string PagesSectionTitle => _isExternalRecord ? "Pages du rendez-vous" : "Pages de la fiche";
+    public string ContentSectionTitle => _isExternalRecord ? "Structure du rendez-vous" : "Contenu de la fiche";
+
     public bool IsContactContext => !_isExternalRecord;
 
     public bool IsStructureEditing => IsNewClient || _structureEditing;
