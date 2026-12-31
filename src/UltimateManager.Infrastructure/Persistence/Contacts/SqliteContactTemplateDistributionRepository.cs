@@ -8,8 +8,8 @@ namespace UltimateManager.Infrastructure.Persistence.Contacts;
 
 /// <summary>
 /// Transactional SQLite adapter for applying reusable Contact templates.
-/// It preserves existing values by matching unique (field type, normalized label) keys
-/// and falls back to legacy Clients columns for contacts without matching dynamic values.
+/// It preserves existing values through persisted stable source-field IDs and falls back
+/// to legacy Clients columns only when no dynamic value exists for that source field.
 /// </summary>
 public sealed class SqliteContactTemplateDistributionRepository : IContactTemplateDistributionRepository
 {
@@ -333,7 +333,6 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
     {
         if (definition.Blocks.Any(block => block is null ||
                 block.SourceId == Guid.Empty ||
-                string.IsNullOrWhiteSpace(block.Name) ||
                 block.Fields is null))
             throw new InvalidOperationException("La définition contient un bloc invalide.");
 
@@ -353,7 +352,6 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
         var standaloneFields = definition.StandaloneFields ?? [];
         var allFields = blockFields.Concat(standaloneFields).ToList();
         if (allFields.Any(field => field is null || field.SourceId == Guid.Empty ||
-                string.IsNullOrWhiteSpace(field.Label) ||
                 !Enum.IsDefined(typeof(FieldType), field.FieldType)))
             throw new InvalidOperationException("La définition contient un champ invalide.");
 

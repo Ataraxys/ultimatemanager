@@ -77,7 +77,7 @@ public sealed class SqliteContactDraftRepository : IContactDraftRepository
         if (contact.Id == Guid.Empty)
             throw new ArgumentException("L’identifiant du contact est requis.", nameof(contact));
 
-        if (draft.Blocks is null || draft.Blocks.Any(block => block is null || string.IsNullOrWhiteSpace(block.Name) || block.Fields is null))
+        if (draft.Blocks is null || draft.Blocks.Any(block => block is null || block.Fields is null))
             throw new InvalidOperationException("La structure de la fiche contient un bloc invalide.");
 
         var standaloneFields = draft.StandaloneFields ?? [];
@@ -197,6 +197,7 @@ public sealed class SqliteContactDraftRepository : IContactDraftRepository
                     Id = fieldId,
                     BlockDefinitionId = null,
                     TemplateId = templateId,
+                    SourceFieldDefinitionId = sourceField.SourceId,
                     Label = (sourceField.Label ?? string.Empty).Trim(),
                     FieldType = (int)sourceField.FieldType,
                     DisplayOrder = sourceField.DisplayOrder,

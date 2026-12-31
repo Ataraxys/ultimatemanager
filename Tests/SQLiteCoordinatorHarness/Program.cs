@@ -1058,20 +1058,39 @@ static Task TestReusableContactTemplateRejectsInvalidStructureAsync() =>
         await AssertThrowsAsync<InvalidOperationException>(async () =>
             await repository.SaveReusableAsync(workspaceId, "Type de champ invalide", invalidFieldType));
 
-        var blankFieldLabel = new UltimateManager.Application.Abstractions.ReusableContactTemplateDefinition(
+        var blankSource = await service.CreateTemplateAsync("Source à libellés facultatifs");
+        var blankBlock = await service.AddBlockAsync(blankSource.Template.Id, "Coordonnées");
+        var blankField = await service.AddFieldAsync(blankBlock.Id, string.Empty, FieldType.ShortText);
+        var duplicateBlankField = await service.AddFieldAsync(blankBlock.Id, string.Empty, FieldType.ShortText);
+        await database.ExecuteTransactionAsync(connection =>
+        {
+            var stored = connection.Find<EntityTemplate>(blankSource.Template.Id)
+                ?? throw new InvalidOperationException("Le template de test est introuvable.");
+            stored.WorkspaceId = workspaceId;
+            stored.EntityType = "Client";
+            stored.IsReusable = false;
+            stored.OwnerEntityId = Guid.NewGuid();
+            stored.OwnerEntityType = "Client";
+            connection.Update(stored);
+        });
+        var blankFieldLabels = new UltimateManager.Application.Abstractions.ReusableContactTemplateDefinition(
             "Client",
             new[]
             {
                 new UltimateManager.Application.Abstractions.ReusableContactTemplateBlock(
-                    Guid.NewGuid(), "Coordonnées", 0,
+                    blankBlock.Id, string.Empty, 0,
                     new[]
                     {
                         new UltimateManager.Application.Abstractions.ReusableContactTemplateField(
-                            Guid.NewGuid(), " ", FieldType.ShortText, 0, "[]")
+                            blankField.Id, string.Empty, FieldType.ShortText, 0, "[]"),
+                        new UltimateManager.Application.Abstractions.ReusableContactTemplateField(
+                            duplicateBlankField.Id, string.Empty, FieldType.ShortText, 1, "[]")
                     })
             });
-        await AssertThrowsAsync<InvalidOperationException>(async () =>
-            await repository.SaveReusableAsync(workspaceId, "Libellé vide", blankFieldLabel));
+        var savedBlankTemplateId = await repository.SaveReusableAsync(
+            workspaceId, "Libellés facultatifs", blankFieldLabels);
+        Assert(savedBlankTemplateId != Guid.Empty,
+            "Les libellés vides ou dupliqués ne doivent pas empêcher la sauvegarde d'un template réutilisable.");
 
         var draftRepository = new UltimateManager.Infrastructure.Persistence.Contacts.SqliteContactDraftRepository(
             database, new WorkspaceContextStub(workspaceId));
@@ -2270,13 +2289,13 @@ static async Task TestContactDraftCreationIsAtomicAndRemapsValuesAsync()
         var draft = new ContactDraftDefinition(
             "Client",
             [
-                new ContactDraftBlock(sourceBlockId, "Informations", 0,
+                new ContactDraftBlock(sourceBlockId, string.Empty, 0,
                 [
-                    new ContactDraftField(sourceFieldId, "Téléphone", FieldType.Phone, 0, "[]")
+                    new ContactDraftField(sourceFieldId, string.Empty, FieldType.Phone, 0, "[]")
                 ])
             ],
             [
-                new ContactDraftField(sourceStandaloneFieldId, "Site internet", FieldType.Url, 0, "[]")
+                new ContactDraftField(sourceStandaloneFieldId, string.Empty, FieldType.Url, 0, "[]")
             ],
             [
                 new DynamicFormTemplatePage(sourcePageId, "Général", 0,
@@ -2306,13 +2325,19 @@ static async Task TestContactDraftCreationIsAtomicAndRemapsValuesAsync()
                 recordId),
             StandaloneValue = await connection.ExecuteScalarAsync<string>(
                 "SELECT fv.ValueJson FROM FieldValues fv INNER JOIN FieldDefinitions fd ON fd.Id = fv.FieldDefinitionId " +
-                "WHERE fv.EntityRecordId = ? AND fd.Label = ?", recordId, "Site internet"),
+                "WHERE fv.EntityRecordId = ? AND fd.SourceFieldDefinitionId = ?", recordId, sourceStandaloneFieldId),
+            StandaloneSourceId = await connection.ExecuteScalarAsync<Guid>(
+                "SELECT SourceFieldDefinitionId FROM FieldDefinitions WHERE TemplateId = (SELECT TemplateId FROM EntityRecords WHERE Id = ?) AND BlockDefinitionId IS NULL",
+                recordId),
+            BlockSourceId = await connection.ExecuteScalarAsync<Guid>(
+                "SELECT SourceFieldDefinitionId FROM FieldDefinitions WHERE TemplateId = (SELECT TemplateId FROM EntityRecords WHERE Id = ?) AND BlockDefinitionId IS NOT NULL",
+                recordId),
             PageLayoutJson = await connection.ExecuteScalarAsync<string>(
                 "SELECT PageLayoutJson FROM EntityTemplates WHERE OwnerEntityId = ?", contactId),
             Value = await connection.ExecuteScalarAsync<string>(
                 "SELECT fv.ValueJson FROM FieldValues fv INNER JOIN FieldDefinitions fd ON fd.Id = fv.FieldDefinitionId " +
-                "INNER JOIN BlockDefinitions bd ON bd.Id = fd.BlockDefinitionId WHERE fv.EntityRecordId = ? AND fd.Label = ?",
-                recordId, "Téléphone")
+                "WHERE fv.EntityRecordId = ? AND fd.SourceFieldDefinitionId = ?",
+                recordId, sourceFieldId)
         });
         Assert(counts.Contacts == 1 && counts.Templates == 1 && counts.Records == 1 &&
                counts.Instances == 1 && counts.Values == 2 && counts.StandaloneCount == 1,
@@ -2320,6 +2345,8 @@ static async Task TestContactDraftCreationIsAtomicAndRemapsValuesAsync()
         Assert(counts.Value == "\"+32470000000\"" &&
                counts.StandaloneValue == "\"https://example.com\"",
             "Les valeurs des champs en bloc et autonomes doivent être liées à leurs nouveaux identifiants.");
+        Assert(counts.BlockSourceId == sourceFieldId && counts.StandaloneSourceId == sourceStandaloneFieldId,
+            "Les champs en bloc et autonomes doivent conserver leur identité source stable, même avec des libellés vides et dupliqués.");
         Assert(!counts.PageLayoutJson.Contains(sourceStandaloneFieldId.ToString(), StringComparison.Ordinal) &&
                counts.PageLayoutJson.Contains("Field", StringComparison.Ordinal),
             "La composition de page doit référencer les nouveaux identifiants, pas ceux du brouillon.");
