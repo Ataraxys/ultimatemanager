@@ -81,8 +81,16 @@
                             <Border Padding="14" BackgroundColor="{DynamicResource Surface}"
                                     Stroke="{DynamicResource Border}" StrokeShape="RoundRectangle 14">
                                 <VerticalStackLayout Spacing="12">
-                                    <Label Text="{Binding Name}" FontSize="16" FontAttributes="Bold"
-                                           TextColor="{DynamicResource TextPrimary}" />
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <Label Text="{Binding Name}" FontSize="16" FontAttributes="Bold"
+                                               TextColor="{DynamicResource TextPrimary}" VerticalOptions="Center" />
+                                        <ImageButton Grid.Column="1"
+                                                     Source="{Binding IsUnlocked, Converter={StaticResource LockIconConverter}}"
+                                                     Clicked="OnToggleBlockLockClicked"
+                                                     BackgroundColor="{DynamicResource Secondary}"
+                                                     WidthRequest="38" HeightRequest="38" Padding="9"
+                                                     SemanticProperties.Description="Verrouiller ou déverrouiller ce bloc" />
+                                    </Grid>
                                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="10">
                                         <BindableLayout.ItemTemplate>
                                             <DataTemplate x:DataType="viewModels:AgendaHistoryDisplayCell">
@@ -94,13 +102,13 @@
                                                            IsVisible="{Binding IsReadOnly}" />
                                                     <Entry Text="{Binding Value, Mode=TwoWay}"
                                                            IsVisible="{Binding IsSimpleText}"
-                                                           IsEnabled="{Binding Source={x:Reference PageRoot}, Path=IsEditing}"
+                                                           IsEnabled="{Binding IsUnlocked}"
                                                            TextColor="{DynamicResource TextPrimary}"
                                                            PlaceholderColor="{DynamicResource TextSecondary}"
                                                            BackgroundColor="{DynamicResource SurfaceAlt}" />
                                                     <Editor Text="{Binding Value, Mode=TwoWay}"
                                                             IsVisible="{Binding IsLongText}"
-                                                            IsEnabled="{Binding IsEditable}"
+                                                            IsEnabled="{Binding IsUnlocked}"
                                                             AutoSize="TextChanges" MinimumHeightRequest="90"
                                                             TextColor="{DynamicResource TextPrimary}"
                                                             PlaceholderColor="{DynamicResource TextSecondary}"
