@@ -31,7 +31,19 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
         get => isFieldPaletteVisible;
         set => SetProperty(ref isFieldPaletteVisible, value);
     }
-    public bool IsStructureEditing { get; set; }
+    private bool isStructureEditing;
+    public bool IsStructureEditing
+    {
+        get => isStructureEditing;
+        set
+        {
+            if (SetProperty(ref isStructureEditing, value))
+            {
+                OnPropertyChanged(nameof(CanEditBlockStructure));
+                OnPropertyChanged(nameof(CanShowStructureOptions));
+            }
+        }
+    }
     private bool isSystemRequired;
     public bool IsSystemRequired
     {
