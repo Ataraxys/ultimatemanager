@@ -704,6 +704,60 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
+    private async void OnListObjectOptionsClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: DynamicRecordBlockItem { IsListObject: true } item } ||
+            !_viewModel.IsStructureEditing || string.IsNullOrWhiteSpace(item.ListKey))
+            return;
+
+        var actions = new[] { "Déplacer vers une autre page…", "Retirer de cette page" };
+        var selected = await DisplayActionSheetAsync(
+            $"Options — {item.Name}",
+            "Annuler",
+            null,
+            actions);
+
+        if (selected == "Retirer de cette page")
+        {
+            var confirmed = await DisplayAlertAsync(
+                "Retirer l’objet",
+                $"Retirer « {item.Name} » de cette page ? Les rendez-vous et leurs données ne seront pas supprimés.",
+                "Retirer",
+                "Annuler");
+            if (confirmed)
+                await _viewModel.RemoveListObjectFromPageAsync(item.ListKey);
+            return;
+        }
+
+        if (selected != "Déplacer vers une autre page…")
+            return;
+
+        var sourcePage = _viewModel.Pages.FirstOrDefault(page => page.Items.Any(entry =>
+            string.Equals(entry.Type, "List", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(entry.ObjectKey, item.ListKey, StringComparison.OrdinalIgnoreCase)));
+        if (sourcePage is null)
+            return;
+
+        var targets = _viewModel.Pages
+            .Where(page => page.Id != sourcePage.Id)
+            .OrderBy(page => page.DisplayOrder)
+            .ToList();
+        if (targets.Count == 0)
+        {
+            await DisplayAlertAsync("Déplacement impossible", "Ajoutez une autre page avant de déplacer cet objet.", "OK");
+            return;
+        }
+
+        var choices = targets.Select((page, index) => $"{index + 1}. {page.Title}").ToArray();
+        var choice = await DisplayActionSheetAsync("Déplacer vers quelle page ?", "Annuler", null, choices);
+        var targetIndex = Array.IndexOf(choices, choice);
+        if (targetIndex < 0)
+            return;
+
+        await _viewModel.MovePageItemToPageAsync(
+            "List", Guid.Empty, targets[targetIndex].Id, objectKey: item.ListKey);
+    }
+
     private async void OnBlockOptionsClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: DynamicRecordBlockItem block } ||
