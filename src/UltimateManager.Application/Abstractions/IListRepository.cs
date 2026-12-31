@@ -19,6 +19,7 @@ public interface IListRepository
 
     Task<IReadOnlyList<ListRecordSourceLink>> GetSourceLinksAsync(Guid listId, CancellationToken cancellationToken = default);
     Task<ListRecordSourceLink> SaveSourceLinkAsync(ListRecordSourceLink link, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<ListRecordSourceLink>> SaveSourceLinksAsync(IReadOnlyCollection<ListRecordSourceLink> links, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
