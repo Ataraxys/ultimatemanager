@@ -284,7 +284,7 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
     {
         _tagsByClientId.Clear();
         foreach (var client in _sourceClients)
-            _tagsByClientId[client.Id] = ParseTags(client.TagsJson);
+            _tagsByClientId[client.Id] = client.Tags;
     }
 
     private void RefreshTagOptions()
@@ -392,20 +392,6 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
             ? tags
             : ParseTags(client.TagsJson);
 
-    private static IReadOnlyList<string> ParseTags(string? tagsJson)
-    {
-        try
-        {
-            return (JsonSerializer.Deserialize<List<string>>(tagsJson ?? "[]") ?? [])
-                .Where(tag => !string.IsNullOrWhiteSpace(tag))
-                .Select(tag => tag.Trim())
-                .ToArray();
-        }
-        catch (JsonException)
-        {
-            return [];
-        }
-    }
 }
 
 
