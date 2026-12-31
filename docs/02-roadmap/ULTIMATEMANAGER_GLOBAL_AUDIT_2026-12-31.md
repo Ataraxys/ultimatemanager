@@ -169,3 +169,47 @@ Ces contradictions ont été corrigées dans cette passe. Les documents d'archiv
 Le harness SQLite et le build Android Release sont verts sur le SHA de code `05ab2a4`. La prochaine validation est une passe tactile Android couvrant création, consultation, édition, autosave, annulation, agenda, verrouillage, réorganisation, drag/drop, auto-scroll, navigation et reprise après erreur.
 
 Un build vert ne valide pas les gestes tactiles. Un harness vert ne valide pas l'UX. Les deux preuves sont nécessaires, puis les tests runtime.
+
+
+## 9. Ré-audit après corrections — 31 décembre 2026
+
+**SHA de code inspecté :** `1748a5a` (`feature/pre-playstore-hardening`).  
+**Preuves CI sur ce SHA :** workflow #52902570244 : harness SQLite **PASS** ; build Android Release encore **en cours** au moment de la révision. Aucun test runtime n'est revendiqué.
+
+### 9.1 Corrections effectivement présentes dans le code
+
+- La validation de structure n'exige plus un nom non vide pour un bloc ; l'identité reste son ID. La validation de sauvegarde d'un modèle de bloc n'exige plus non plus un nom de bloc non vide.
+- `MauiStrictXamlCompilation` est activé dans le projet MAUI. Il faut examiner les diagnostics du build courant et traiter les warnings XAML au lieu de les masquer.
+- Les contrôles icon-only repérés dans les écrans principaux ont reçu des descriptions sémantiques ; les actions principales de contact, agenda, historique, édition et templates ont des cibles explicites de 48×48 dp.
+- La provenance `SourceFieldDefinitionId` est conservée dans les DTO d'archive et le mapper de restauration.
+- Le texte de confirmation de propagation a été corrigé : il décrit l'identité source stable et la compatibilité du type ; il indique que la propagation est refusée si les valeurs ne peuvent pas être transférées sans risque. Il ne promet plus un matching par libellé/type ni une suppression silencieuse.
+- Les quatre pages principales `TemplatesPage`, `AgendaPage`, `ClientDetailsPage` et `ClientEditPage` sont injectées par constructeur. Un scan des 17 fichiers code-behind de `Views/` n'a trouvé aucun usage de `App.Services`, `GetRequiredService` ou `IServiceProvider`.
+- Les références de projets observées respectent le sens attendu : Domain ne référence aucune couche ; Application référence Domain ; Infrastructure référence Application et Domain.
+
+### 9.2 Documentation active réconciliée
+
+- Les anciens points d'entrée racine `docs/DECISIONS.md`, `docs/DATABASE_DESIGN.md`, `docs/DOMAIN_MODEL.md` et `docs/PRODUCT_VISION.md` sont maintenant des renvois vers leurs documents canoniques, pour éviter de maintenir des spécifications concurrentes.
+- `docs/01-architecture/DECISIONS.md` indique le catalogue de migrations jusqu'à la version 12.
+- `IMPLEMENTATION_STATUS.md`, `UX_AUDIT.md` et `docs/ai-handoff/SESSION_STATE.md` distinguent l'état observé, les résultats CI exacts et les vérifications runtime restantes.
+- Les rapports archivés et les anciens handoffs ne sont pas réécrits : ils restent des traces historiques, pas des spécifications actives.
+
+### 9.3 Écarts encore ouverts — ne pas déclarer l'audit terminé
+
+| Priorité | Écart | Travail requis / preuve de sortie |
+|---|---|---|
+| P0 | Build Android du SHA courant | Obtenir le PASS du job Release sur le SHA exact après activation de la compilation XAML stricte. Examiner les warnings. |
+| P0 | Propagation de templates | Ajouter un aperçu non destructif avant confirmation (contacts concernés, champs conservés, cas bloquants) ; tester tous/selection, annulation et refus sans mutation. |
+| P0 | Session Contact / Rendez-vous | Extraire un cycle de session commun pour baseline, dirty tracking, verrouillage, annulation et fin de session ; tests de bout en bout des deux parcours. |
+| P1 | Accessibilité réelle | TalkBack, Voice Access, focus clavier, ordre de lecture, taille de police, contraste et hit targets sur Android réel. Les dimensions XAML ne suffisent pas. |
+| P1 | Virtualisation | Prototype CollectionView mesuré à 50/100/250 champs ; prouver que drag/drop, auto-scroll, saisie, focus et verrous ne régressent pas avant migration. |
+| P1 | Drag-and-drop | Valider chaque type de source/cible, opérations refusées, annulation, navigation, exception, auto-scroll et restauration sur appareil. |
+| P1 | Clés étrangères SQLite | Inventorier contraintes et orphelins historiques, décider des relations à protéger, migrer les données et activer `PRAGMA foreign_keys=ON` par connexion seulement après tests. |
+| P1 | Cycle d'édition du contenu | Vérifier autosave, état sauvegardé/échec, récupération, Annuler après autosave et navigation interrompue. |
+| P2 | Carte | Trancher OSM vs Google ; la vision préfère OSM alors que l'implémentation actuelle dépend de Google Maps/Places. |
+| P2 | Responsive | Tester téléphone, tablette, redimensionnement Windows, orientation, clavier et grands facteurs d'échelle. |
+| P2 | Architecture | Continuer l'extraction des ViewModels/Presentation et des modèles persistés, sans refonte massive ; le projet MAUI héberge encore App + Presentation. |
+| P2 | Restauration complète | La provenance de champ est incluse dans les DTO, mais la restauration complète demeure désactivée/non livrée ; ne pas présenter cette capacité comme disponible. |
+
+### 9.4 Conclusion du ré-audit
+
+Le code et la documentation sont plus cohérents après ces corrections, mais **l'objectif d'audit à 100 % n'est pas atteint**. Le résultat actuel est un audit statique approfondi, un harness vert sur le SHA `1748a5a`, et une compilation Android Release encore en validation. Les critères de performance, d'accessibilité, de drag/drop et de parcours utilisateur exigent des preuves runtime. Les points P0 ci-dessus doivent être terminés avant de déclarer le socle UX/architecture stabilisé.

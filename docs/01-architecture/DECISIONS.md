@@ -50,7 +50,7 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 
 - Le projet MAUI contient encore les Views, ViewModels, modèles de compatibilité et services ; l'extraction vers Domain/Application/Infrastructure est réelle mais partielle.
 - `Client` conserve des usages historiques dans l'hôte MAUI ; le modèle Domain `Contact` et le `ContactRow` Infrastructure existent déjà.
-- Les migrations SQLite sont centralisées dans `SqliteMigrationCatalog` et exécutées par `SqliteMigrationRunner`. Le catalogue observé comprend les versions 1 à 8 ; toute nouvelle migration doit être ajoutée à ce catalogue et testée sur des bases existantes.
+- Les migrations SQLite sont centralisées dans `SqliteMigrationCatalog` et exécutées par `SqliteMigrationRunner`. Le catalogue observé comprend les versions 1 à 12 ; la version 12 ajoute `SourceFieldDefinitionId`. Toute nouvelle migration doit être ajoutée à ce catalogue et testée sur des bases existantes.
 - `SQLiteDatabaseCoordinator` centralise la connexion et la sérialisation des accès. Cela ne prouve pas à lui seul que chaque requête Dynamic Forms est correctement filtrée par Workspace : les repositories doivent rester audités.
 - Le code cartographique enregistre actuellement Google Maps et Google Places, malgré la préférence produit OSM documentée.
 - Les utilisateurs, groupes, permissions, API distante et synchronisation ne sont pas implémentés.

@@ -5,12 +5,13 @@
 ## Mise à jour de l'audit global — 31 décembre 2026
 
 - Branche auditée : `feature/pre-playstore-hardening`.
-- SHA de code audité au moment de cette mise à jour : `05ab2a4` (les commits de documentation ultérieurs ne changent pas le code).
-- Workflow GitHub Actions #52899932460 : harness SQLite **PASS** et build Android Release **PASS** sur le SHA `05ab2a4`.
+- SHA de code observé : `1748a5a`.
+- Workflow GitHub Actions #52902570244 sur ce SHA : harness SQLite **PASS** ; build Android Release encore **en cours** au moment de cette mise à jour.
+- Le run #52902095386 sur le parent `012349e` avait le harness **PASS**, mais le build Android a été annulé après l'arrivée d'un commit plus récent ; il ne valide donc pas le SHA courant.
 - Les migrations SQLite sont versionnées jusqu'à la version 12. La migration 12 ajoute la provenance source des champs ; elle ne peut pas reconstruire automatiquement l'identité des anciens clones qui n'ont jamais persisté cette provenance.
-- Les valeurs transférées entre templates utilisent l'identité canonique `SourceFieldDefinitionId`. Les valeurs non mappées, les champs renseignés supprimés du modèle cible et les changements de type sans conversion sont refusés sans modifier la fiche source.
+- Les valeurs transférées entre templates utilisent l'identité canonique `SourceFieldDefinitionId`, désormais incluse dans les DTO d'archive et le mapping de restauration. Les valeurs non mappées, les champs renseignés supprimés du modèle cible et les changements de type sans conversion sont refusés sans modifier la fiche source.
+- `MauiStrictXamlCompilation` est activé. Les contrôles icon-only des principaux écrans ont reçu des descriptions sémantiques et les principales cibles tactiles ont été portées à 48×48 dp ; la vérification TalkBack/Voice Access reste à faire sur appareil.
 - Les résultats historiques de ce document restent des snapshots de leurs SHA d'origine. Seul un run terminé sur le SHA exact valide le code courant.
-
 
 
 ## Présentation et architecture

@@ -65,7 +65,7 @@ public partial class TemplatesPage : ContentPage
             string.Equals(template.EntityType, "ClientPage", StringComparison.OrdinalIgnoreCase)) return;
         var confirmed = await DisplayAlertAsync(
             "Propager ce modèle",
-            $"Remplacer la structure des fiches de tous les clients par « {template.Name} » ? Les valeurs dont le type et le libellé correspondent seront conservées. Les autres champs et leurs valeurs seront retirés. Cette action est irréversible.",
+            $"Remplacer la structure des fiches de tous les clients par « {template.Name} » ? Les valeurs ne seront conservées que si leur identité source stable correspond et si leur type est compatible. Si une valeur ne peut pas être transférée sans risque, la propagation sera refusée et les fiches resteront inchangées.",
             "Propager à tous", "Annuler");
         if (!confirmed) return;
         try
