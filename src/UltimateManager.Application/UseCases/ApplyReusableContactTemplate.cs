@@ -51,7 +51,8 @@ public sealed class ApplyReusableContactTemplate
             source.StandaloneFields?.Select(field => new ReusableContactTemplateField(
                 field.Id, field.Label, field.FieldType, field.DisplayOrder, field.OptionsJson,
                 field.SourceFieldDefinitionId ?? field.Id)).ToArray(),
-            source.Pages);
+            source.Pages,
+            source.Id);
 
         return await _repository.ApplyReusableAsync(
             workspaceId, source.Id, definition, contactIds, cancellationToken);

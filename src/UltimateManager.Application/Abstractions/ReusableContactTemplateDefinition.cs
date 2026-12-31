@@ -20,7 +20,8 @@ public sealed record ReusableContactTemplateDefinition(
     string EntityType,
     IReadOnlyList<ReusableContactTemplateBlock> Blocks,
     IReadOnlyList<ReusableContactTemplateField>? StandaloneFields = null,
-    IReadOnlyList<DynamicFormTemplatePage>? Pages = null);
+    IReadOnlyList<DynamicFormTemplatePage>? Pages = null,
+    Guid? SourceTemplateId = null);
 
 /// <summary>Persists a reusable copy of a private Contact template.</summary>
 public interface IContactTemplateRepository

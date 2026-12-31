@@ -90,6 +90,8 @@ public sealed class SqliteContactTemplateRepository : IContactTemplateRepository
     {
         if (workspaceId == Guid.Empty)
             throw new ArgumentException("L’espace de travail est requis.", nameof(workspaceId));
+        if (definition?.SourceTemplateId == Guid.Empty)
+            throw new ArgumentException("L’identifiant du template source est invalide.", nameof(definition));
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Le nom du modèle est requis.", nameof(name));
         ArgumentNullException.ThrowIfNull(definition);
@@ -100,6 +102,59 @@ public sealed class SqliteContactTemplateRepository : IContactTemplateRepository
         var now = DateTime.UtcNow;
         await _database.ExecuteTransactionAsync(connection =>
         {
+            if (definition.SourceTemplateId is Guid sourceTemplateId)
+            {
+                var sourceTemplate = connection.Find<EntityTemplateRow>(sourceTemplateId);
+                if (sourceTemplate is null || sourceTemplate.WorkspaceId != workspaceId ||
+                    sourceTemplate.OwnerEntityId is null ||
+                    !string.Equals(sourceTemplate.OwnerEntityType, "Client", StringComparison.Ordinal) ||
+                    sourceTemplate.IsReusable || sourceTemplate.IsSystem ||
+                    !string.Equals(sourceTemplate.EntityType, "Client", StringComparison.Ordinal))
+                    throw new InvalidOperationException("Le template source doit être une fiche privée Client du Workspace actif.");
+
+                var sourceBlocks = connection.Table<BlockDefinitionRow>()
+                    .Where(block => block.TemplateId == sourceTemplateId)
+                    .ToDictionary(block => block.Id);
+                var sourceFields = connection.Table<FieldDefinitionRow>()
+                    .Where(field => field.TemplateId == sourceTemplateId)
+                    .ToDictionary(field => field.Id);
+
+                foreach (var sourceBlock in definition.Blocks)
+                {
+                    if (!sourceBlocks.ContainsKey(sourceBlock.SourceId))
+                        throw new InvalidOperationException("Un bloc source n’appartient pas au template privé indiqué.");
+                    foreach (var field in sourceBlock.Fields)
+                    {
+                        if (!sourceFields.TryGetValue(field.SourceId, out var sourceField) ||
+                            sourceField.BlockDefinitionId != sourceBlock.SourceId)
+                            throw new InvalidOperationException("Un champ source n’appartient pas au bloc indiqué.");
+                        var canonicalId = field.SourceIdentityId ?? sourceField.SourceFieldDefinitionId ?? sourceField.Id;
+                        if (sourceField.SourceFieldDefinitionId is Guid existingIdentity && existingIdentity != canonicalId)
+                            throw new InvalidOperationException("L’identité source du champ est incohérente.");
+                        if (sourceField.SourceFieldDefinitionId is null)
+                        {
+                            sourceField.SourceFieldDefinitionId = canonicalId;
+                            connection.Update(sourceField);
+                        }
+                    }
+                }
+
+                foreach (var field in definition.StandaloneFields ?? [])
+                {
+                    if (!sourceFields.TryGetValue(field.SourceId, out var sourceField) ||
+                        sourceField.BlockDefinitionId is not null)
+                        throw new InvalidOperationException("Un champ autonome source n’appartient pas au template privé indiqué.");
+                    var canonicalId = field.SourceIdentityId ?? sourceField.SourceFieldDefinitionId ?? sourceField.Id;
+                    if (sourceField.SourceFieldDefinitionId is Guid existingIdentity && existingIdentity != canonicalId)
+                        throw new InvalidOperationException("L’identité source du champ autonome est incohérente.");
+                    if (sourceField.SourceFieldDefinitionId is null)
+                    {
+                        sourceField.SourceFieldDefinitionId = canonicalId;
+                        connection.Update(sourceField);
+                    }
+                }
+            }
+
             var templateRow = new EntityTemplateRow
             {
                 Id = templateId,
