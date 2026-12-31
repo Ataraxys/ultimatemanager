@@ -143,11 +143,11 @@ Un test de frontière architecturale dans le harness vérifie les références d
 
 ## Références
 
-- [Architecture cible](ARCHITECTURE_TARGET.md)
-- [État d'implémentation](../02-roadmap/IMPLEMENTATION_STATUS.md)
-- [Modèle de domaine](DOMAIN_MODEL.md)
-- [Conception SQLite](DATABASE_DESIGN.md)
-- [Décisions](DECISIONS.md)
+- [Architecture cible](ARCHITECTURE.md)
+- [État d'implémentation](STATUS.md)
+- [Modèle de domaine](ARCHITECTURE.md)
+- [Conception SQLite](ARCHITECTURE.md)
+- [Décisions](ARCHITECTURE.md)
 
 
 ---
@@ -275,7 +275,7 @@ Un membre peut être un **Contact externe sans compte** ou un **Utilisateur inte
 
 Le chat doit être un module persistant, paginé et auditable, pas un simple flux temps réel. Les tâches doivent rester des agrégats spécialisés, pas des records dynamiques. Le moteur Dynamic Forms peut personnaliser des champs descriptifs, mais ne possède ni les adhésions, ni les permissions, ni les messages, ni les transitions de tâches.
 
-La conception détaillée, les concepts de données, les règles d'accès et la séquence de livraison sont décrits dans [Conception cible — Groupes et collaboration](GROUP_COLLABORATION_DESIGN.md). Cette conception n'indique pas que ces fonctionnalités sont déjà implémentées.
+La conception détaillée, les concepts de données, les règles d'accès et la séquence de livraison sont décrits dans [Conception cible — Groupes et collaboration](ARCHITECTURE.md). Cette conception n'indique pas que ces fonctionnalités sont déjà implémentées.
 
 ## Stratégie de persistance : local d'abord, distant par API
 
@@ -643,8 +643,8 @@ Un `EntityTemplate` lié à un contact via `OwnerClientId` est privé et exclu d
 ## Références
 
 - [Architecture](ARCHITECTURE.md)
-- [Conception SQLite](DATABASE_DESIGN.md)
-- [Décisions](DECISIONS.md)
+- [Conception SQLite](ARCHITECTURE.md)
+- [Décisions](ARCHITECTURE.md)
 
 
 ---
@@ -754,8 +754,8 @@ Tables dynamiques :
 ## Références
 
 - [Architecture](ARCHITECTURE.md)
-- [Mission 1 — Plan](../03-missions/01-sqlite-security/PLAN.md)
-- [Mission 1 — Tests](../03-missions/01-sqlite-security/TEST_PLAN.md)
+- [Mission 1 — Plan](STATUS.md)
+- [Mission 1 — Tests](STATUS.md)
 
 
 ## Provenance canonique des champs — migration 12

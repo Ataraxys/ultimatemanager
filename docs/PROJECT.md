@@ -52,7 +52,7 @@ Le code actuel contient un modèle `Client`, un Workspace local, un moteur de te
 
 - [Architecture](ARCHITECTURE.md)
 - [Roadmap](STATUS.md)
-- [État d’implémentation](../02-roadmap/IMPLEMENTATION_STATUS.md)
+- [État d’implémentation](STATUS.md)
 
 
 ---
