@@ -5,8 +5,8 @@
 ## Mise à jour de l'audit global — 31 décembre 2026
 
 - Branche auditée : `feature/pre-playstore-hardening`.
-- SHA de code observé : `1748a5a`.
-- Workflow GitHub Actions #52902570244 sur ce SHA : harness SQLite **PASS** ; build Android Release encore **en cours** au moment de cette mise à jour.
+- SHA de code observé : `03616c5`.
+- Workflow GitHub Actions #52902940903 sur ce SHA : harness SQLite **PASS** et build Android Release **PASS**.
 - Le run #52902095386 sur le parent `012349e` avait le harness **PASS**, mais le build Android a été annulé après l'arrivée d'un commit plus récent ; il ne valide donc pas le SHA courant.
 - Les migrations SQLite sont versionnées jusqu'à la version 12. La migration 12 ajoute la provenance source des champs ; elle ne peut pas reconstruire automatiquement l'identité des anciens clones qui n'ont jamais persisté cette provenance.
 - Les valeurs transférées entre templates utilisent l'identité canonique `SourceFieldDefinitionId`, désormais incluse dans les DTO d'archive et le mapping de restauration. Les valeurs non mappées, les champs renseignés supprimés du modèle cible et les changements de type sans conversion sont refusés sans modifier la fiche source.

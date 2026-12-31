@@ -59,7 +59,7 @@ This inventory is static XAML inspection only; it is not a runtime performance o
 - The inspected DataTemplates in the nine principal screens all declare `x:DataType`. `MauiStrictXamlCompilation` is now enabled in `UltimateManager.csproj`; the Android build on the current code SHA is still running, so compiler diagnostics must be reviewed before considering this control complete.
 - Icon-only controls in `TemplateEditorPage`, `ListDisplayEditorPage`, `ClientEditPage`, `AgendaHistoryPage` and the main contact/agenda screens now have semantic descriptions where inspected. Text-only template actions remain self-describing. A complete XAML-wide scan and TalkBack/Voice Access review are still required.
 - The dynamic editor still materializes block and field collections through BindableLayout inside ScrollViews. This is a scalability risk for large templates; do not replace it blindly before a CollectionView prototype proves drag/drop, nested scrolling, selection and accessibility.
-- The principal icon-only actions in the contact editor, template editor, agenda, agenda history and contact list have been given 48×48 dp targets. Other icon controls and effective hit areas still need a full audit on physical devices; XAML dimensions alone do not prove the rendered touch target.
+- The principal icon-only actions, lock targets and drag handles in the contact editor, template editor, agenda, agenda history and contact list have been given 48×48 dp targets. Other icon controls and effective hit areas still need a full audit on physical devices; XAML dimensions alone do not prove the rendered touch target.
 
 ## References
 - Microsoft .NET MAUI accessibility: https://learn.microsoft.com/dotnet/maui/fundamentals/accessibility
@@ -81,3 +81,6 @@ This inventory is static XAML inspection only; it is not a runtime performance o
 - Corrected the template-propagation confirmation text: it now describes stable source identity and type compatibility, and explains that unsafe propagation is refused without modifying contacts. It no longer promises matching by type/label or silent removal of values.
 - Added the source-field provenance to backup archive DTOs and restore mapping.
 - These are static/code changes. TalkBack, Voice Access, font scaling, visual contrast and actual touch targets remain unverified at runtime.
+
+
+- CI revalidation: workflow #52902940903 on code SHA `03616c5` passed both the SQLite regression harness and MAUI Android Release build with strict XAML compilation enabled. This does not replace on-device accessibility or interaction tests.

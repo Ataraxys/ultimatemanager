@@ -269,7 +269,7 @@ public sealed partial class TemplateClientSelectionPage : ContentPage
 
         if (!await DisplayAlertAsync(
                 "Appliquer le modèle",
-                $"Appliquer « {_template.Name} » à {selectedIds.Length} contact(s) ? Les valeurs correspondant au même type et libellé seront conservées. Les autres champs et valeurs seront retirés.",
+                $"Appliquer « {_template.Name} » à {selectedIds.Length} contact(s) ? Les valeurs ne seront conservées que si leur identité source stable correspond et si leur type est compatible. Si une valeur ne peut pas être transférée sans risque, l’application du modèle sera refusée et les fiches resteront inchangées.",
                 "Appliquer",
                 "Annuler"))
             return;

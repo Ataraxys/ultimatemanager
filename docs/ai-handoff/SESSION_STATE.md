@@ -1,8 +1,8 @@
 # Mise à jour de session — 31 décembre 2026
 
 - Branche de travail : `feature/pre-playstore-hardening` uniquement.
-- Dernier SHA de code observé : `1748a5a`.
-- Workflow GitHub Actions #52902570244 sur ce SHA : harness SQLite **PASS** ; build MAUI Android Release en cours à l'instant de cette mise à jour.
+- Dernier SHA de code observé : `03616c5`.
+- Workflow GitHub Actions #52902940903 sur ce SHA : harness SQLite **PASS** et build MAUI Android Release **PASS**.
 - Aucun test tactile Android n'a encore été réalisé ; un build vert ne valide ni les gestes, ni la navigation, ni l'accessibilité runtime.
 - Audit global : [ULTIMATEMANAGER_GLOBAL_AUDIT_2026-12-31.md](../02-roadmap/ULTIMATEMANAGER_GLOBAL_AUDIT_2026-12-31.md).
 - Identité canonique : ID local immuable + `SourceFieldDefinitionId` pour la provenance inter-template ; libellés vides/dupliqués autorisés.
