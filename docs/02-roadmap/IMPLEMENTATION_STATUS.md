@@ -418,3 +418,23 @@ Cette section décrit le code sur la branche \`feature/pre-playstore-hardening\`
 
 Le harness SQLite et le build Android Release sont verts sur le SHA de code `05ab2a4`. La prochaine validation est la passe tactile Android, qui doit vérifier les parcours de contact et rendez-vous, les locks, l'annulation, la navigation, le drag/drop, l'auto-scroll et la reprise après erreur.
 
+
+## Validation continue — 31 décembre 2026, mise à jour
+
+**Branche :** `feature/pre-playstore-hardening`  
+**HEAD :** `e9ad26cd522953f20aaa57fa86b39f2ef9bf4461`  
+**Workflow :** [#52917281512](https://github.com/Ataraxys/ultimatemanager/actions/runs/52917281512)
+
+| Contrôle | Résultat |
+|---|---|
+| SQLite and dynamic forms regression harness | **PASS** |
+| MAUI Android Release build | **PASS** |
+| Verrouillage groupé piloté par BlockDefinitionId | Implémenté ; assertion dédiée incluse dans le harness |
+| Choix de page avec titres dupliqués | Résolution indexée, indépendante du titre |
+| Collage d'un champ vers un bloc | Résolution de destination indexée |
+| Tests tactiles sur Android | **NOT RUN** |
+| APK installable livré | Non produit par ce workflow |
+
+Le harness a d'abord détecté une assertion devenue incohérente avec le verrouillage groupé. Cette assertion a été corrigée et le workflow complet a ensuite réussi sur le HEAD indiqué. Les résultats des SHA antérieurs restent historiques et ne remplacent pas cette validation.
+
+La réussite CI n'autorise pas encore à déclarer l'éditeur validé sur appareil. Les parcours de déverrouillage, modification, annulation, sauvegarde, navigation, réouverture et drag-and-drop doivent encore être vérifiés au runtime Android avant d'ouvrir les tests manuels utilisateur.

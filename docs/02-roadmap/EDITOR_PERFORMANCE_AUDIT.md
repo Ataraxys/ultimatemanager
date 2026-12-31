@@ -337,3 +337,21 @@ La fonction locale `ResolveConfiguredBlock` inutilisée dans `AgendaListPresetSe
 - Compiled bindings : https://learn.microsoft.com/dotnet/maui/fundamentals/data-binding/compiled-bindings?view=net-maui-10.0
 - Accessibility : https://learn.microsoft.com/dotnet/maui/fundamentals/accessibility?view=net-maui-10.0
 
+
+## Validation et corrections complémentaires — 31 décembre 2026
+
+**HEAD validé :** `e9ad26cd522953f20aaa57fa86b39f2ef9bf4461` sur `feature/pre-playstore-hardening`.
+
+Le workflow GitHub Actions #52917281512 est terminé avec les deux jobs verts sur ce SHA :
+- `SQLite and dynamic forms regression harness` : **SUCCESS**.
+- `MAUI Android Release build` : **SUCCESS**.
+
+Corrections livrées depuis le relevé précédent :
+1. Le verrouillage des blocs dans `ClientEditViewModel` passe par `RecordEditingSession.SetGroupUnlocked` avec le `BlockDefinitionId` stable et les IDs de champs du bloc. Le verrouillage et le déverrouillage du groupe sont suivis ensemble.
+2. Les choix de destination de page dans `TemplateEditorPage` et `ClientEditPage` sont indexés ; deux pages portant le même titre ne sont donc plus confondues par une résolution sur le libellé.
+3. Le collage d'un champ dans un bloc cible utilise l'élément de destination sélectionné dans la liste indexée, et non le nom du bloc comme clé.
+4. Le test `EDIT_01_SHARED_SESSION_SNAPSHOT_LOCKS_ROLLBACK` vérifie maintenant le contrat de verrouillage groupé sans demander une seconde transition sur un groupe déjà reverrouillé.
+
+Le premier passage du harness sur le commit précédent avait révélé une assertion obsolète dans ce scénario. Elle a été corrigée, puis le harness complet a été rejoué avec succès sur le SHA ci-dessus. Il ne s'agit pas d'une suppression de contrôle de production.
+
+**Limites restantes :** les deux jobs verts prouvent le harness automatisé et la compilation Android Release, pas les gestes tactiles, TalkBack, l'auto-scroll, la saisie réelle ni le cycle d'édition sur appareil. Aucun APK installable n'est produit par ce workflow. La validation runtime Android reste donc **NOT RUN**.
