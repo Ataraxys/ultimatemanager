@@ -130,6 +130,9 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 
     private void OnToggleSummaryLockClicked(object? sender, EventArgs e)
     {
+        if (_item is null || _summaryCell is null || _item.ReportFieldId == Guid.Empty)
+            return;
+
         if (!IsSummaryUnlocked && !IsEditing)
         {
             CaptureOriginalValues();
