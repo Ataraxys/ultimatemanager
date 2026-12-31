@@ -374,18 +374,40 @@ public sealed class SqliteDynamicFormRecordRepository : IDynamicFormRecordReposi
                 if (!templates.TryGetValue(record.TemplateId, out var template) ||
                     !string.Equals(template.EntityType, record.EntityType, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException("La fiche dynamique référence un modèle absent ou incompatible.");
+            }
 
+            var definitionsByTemplate = new Dictionary<Guid, BlockDefinitionRow[]>();
+            foreach (var batch in templateIds.Chunk(500))
+            {
+                var batchIds = batch.ToArray();
                 var definitions = connection.Table<BlockDefinitionRow>()
-                    .Where(definition => definition.TemplateId == record.TemplateId)
+                    .Where(definition => batchIds.Contains(definition.TemplateId))
                     .OrderBy(definition => definition.DisplayOrder)
                     .ToList();
-                var existingIds = connection.Table<BlockInstanceRow>()
-                    .Where(block => block.EntityRecordId == record.Id)
-                    .ToList()
-                    .Select(block => block.BlockDefinitionId)
-                    .ToHashSet();
-                foreach (var definition in definitions.Where(definition => !existingIds.Contains(definition.Id)))
+                foreach (var group in definitions.GroupBy(definition => definition.TemplateId))
+                    definitionsByTemplate[group.Key] = group.ToArray();
+            }
+
+            var existingByRecord = new Dictionary<Guid, HashSet<Guid>>();
+            foreach (var batch in records.Select(record => record.Id).Chunk(500))
+            {
+                var batchIds = batch.ToArray();
+                foreach (var block in connection.Table<BlockInstanceRow>()
+                    .Where(item => batchIds.Contains(item.EntityRecordId)).ToList())
                 {
+                    if (!existingByRecord.TryGetValue(block.EntityRecordId, out var idsForRecord))
+                        existingByRecord[block.EntityRecordId] = idsForRecord = [];
+                    idsForRecord.Add(block.BlockDefinitionId);
+                }
+            }
+
+            foreach (var record in records)
+            {
+                var existingIds = existingByRecord.GetValueOrDefault(record.Id) ?? [];
+                foreach (var definition in definitionsByTemplate.GetValueOrDefault(record.TemplateId) ?? [])
+                {
+                    if (!existingIds.Add(definition.Id))
+                        continue;
                     connection.Insert(new BlockInstanceRow
                     {
                         Id = Guid.NewGuid(),
