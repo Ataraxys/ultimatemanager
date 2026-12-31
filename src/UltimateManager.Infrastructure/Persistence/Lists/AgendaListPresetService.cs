@@ -330,9 +330,8 @@ public sealed class AgendaListPresetService : IListPresetService
                     .FirstOrDefault(block => string.Equals(block.Name, "Informations obligatoires", StringComparison.OrdinalIgnoreCase))
                     ?.Id,
                 SummaryFieldId: summaryField.Id,
-                CommentsFieldId: fields.GetValueOrDefault("Commentaires")?.Id ??
-                                 fields.GetValueOrDefault("Commentaire")?.Id,
-                DocumentsFieldId: fields.GetValueOrDefault("Documents")?.Id), JsonOptions),
+                CommentsFieldId: FindUniqueFieldId(fieldsById.Values, "Commentaires", "Commentaire"),
+                DocumentsFieldId: FindUniqueFieldId(fieldsById.Values, "Documents")), JsonOptions),
             recordTemplate.Id,
             JsonSerializer.Serialize(display, JsonOptions),
             null,
