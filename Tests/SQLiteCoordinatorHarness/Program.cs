@@ -6061,7 +6061,8 @@ static Task TestSystemTemplateAndBulkPropagationAsync() => WithDynamicServiceAnd
         (first, "\"first@example.test\""),
         (second, "\"second@example.test\""),
         (third, "\"third@example.test\""),
-        (legacyClient, "\"legacy@example.test\"")
+        // Legacy Email is stored using the typed TextValue JSON contract.
+        (legacyClient, "{\"text\":\"legacy@example.test\"}")
     })
     {
         var record = await service.GetRecordForExternalEntityAsync(client.Id)
