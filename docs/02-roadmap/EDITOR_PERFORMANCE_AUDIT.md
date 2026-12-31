@@ -283,3 +283,14 @@ Les logs du job `SQLite and dynamic forms regression harness` ont finalement ét
 
 **Prochaine analyse obligatoire :** examiner les données/fixtures créées par les tests 61 et 64, les IDs privés et réutilisables, ainsi que le chemin de préparation/migration avant `ApplyReusableAsync`. Décider si les tests doivent construire une correspondance d'identité valide, si une migration explicite et déterministe par provenance existe, ou si le code bloque à tort un scénario compatible. Ajouter un test négatif garantissant la conservation des valeurs quand aucune correspondance sûre n'existe. Rejouer le harness complet après correction.
 
+
+### Précision sur les fixtures des deux échecs — revue du code de test
+
+La lecture des lignes de test confirme que les deux scénarios créent des valeurs dynamiques dans des modèles privés avant d'appeler la propagation :
+
+- Le scénario 61 crée deux contacts avec `CreateClientWithDraftAsync` et une valeur Email, puis crée un troisième record avec une valeur Email avant `ApplyTemplateToAllClientsAsync`.
+- Le scénario 64 crée trois contacts avec `CreateClientWithDraftAsync` et une valeur dans leur ancien champ Note, puis applique le nouveau modèle uniquement aux premier et troisième contacts.
+- Dans `SqliteContactTemplateDistributionRepository.ApplyReusableAsync`, le code rejette actuellement tout record dont `oldValues.Count > 0`, avec le message d'absence de correspondance d'identité. Le rejet est donc inconditionnel dès qu'une valeur dynamique existe ; le code consulté ne tente pas de résoudre un mapping source explicite dans ce bloc.
+
+La cause immédiate est confirmée : les tests attendent une propagation de modèles privés contenant des valeurs, alors que le garde-fou courant refuse toute propagation de ce type en l'absence de mapping d'identité utilisable. La cause de conception reste à trancher : vérifier si un mapping stable source→clone est déjà persisté ailleurs ou s'il manque un contrat de provenance. La correction ne doit ni supprimer le garde-fou ni rapprocher les champs par libellé/type. Si aucun mapping fiable n'existe, les scénarios doivent expliciter le comportement produit attendu et couvrir séparément la conservation/refus ; ne pas réécrire les attentes uniquement pour rendre la CI verte sans validation du propriétaire.
+
