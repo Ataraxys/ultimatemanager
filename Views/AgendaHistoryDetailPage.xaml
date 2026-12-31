@@ -93,6 +93,16 @@
                                             </DataTrigger>
                                         </Path.Triggers>
                                     </Path>
+                                    <Ellipse WidthRequest="2.8" HeightRequest="2.8"
+                                             Fill="{DynamicResource Primary}"
+                                             VerticalOptions="Center" HorizontalOptions="Center"
+                                             Margin="0,5,0,0">
+                                        <Ellipse.Triggers>
+                                            <DataTrigger TargetType="Ellipse" Binding="{Binding Source={x:Reference PageRoot}, Path=IsSummaryUnlocked}" Value="True">
+                                                <Setter Property="Fill" Value="{DynamicResource Gray400}" />
+                                            </DataTrigger>
+                                        </Ellipse.Triggers>
+                                    </Ellipse>
                                 </Grid>
                             </Grid>
                         </Grid>
