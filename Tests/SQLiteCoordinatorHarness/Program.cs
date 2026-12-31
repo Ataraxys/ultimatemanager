@@ -1985,7 +1985,7 @@ static async Task TestDynamicFormsMigrationAdoptsLegacySchemaAsync()
             "La migration doit conserver et convertir le propriétaire legacy du template.");
         Assert(recordColumns.Any(column => column.Name == "ExternalEntityId"),
             "La migration doit ajouter ExternalEntityId aux anciens EntityRecords.");
-        Assert(migrationCount == 12, "Les douze migrations globales doivent être journalisées une seule fois.");
+        Assert(migrationCount == 13, "Les treize migrations globales doivent être journalisées une seule fois.");
         Assert(template[0].PageLayoutJson.Contains("Général", StringComparison.Ordinal),
             "La migration doit créer une page par défaut pour chaque template historique.");
     });
@@ -2557,7 +2557,7 @@ static async Task TestWorkspaceContextReusesExistingSchemaAsync()
         var columns = await coordinator.ReadAsync(connection => connection.GetTableInfoAsync("Workspaces"));
         var migrationVersion = await coordinator.ReadAsync(connection =>
             connection.ExecuteScalarAsync<int>("SELECT MAX(Version) FROM SchemaMigrations"));
-        Assert(columns.Any(column => column.Name == "DefaultTemplateId") && migrationVersion == 12,
+        Assert(columns.Any(column => column.Name == "DefaultTemplateId") && migrationVersion == 13,
             "La colonne DefaultTemplateId doit être ajoutée par la migration Workspace versionnée.");
     }
     finally
@@ -2946,8 +2946,8 @@ static async Task TestClientInitializationIdempotentAsync()
             "(SELECT Id FROM EntityTemplates WHERE IsSystem = 1) AND BlockDefinitionId IS NULL");
         var pageLayout = raw.ExecuteScalar<string>(
             "SELECT PageLayoutJson FROM EntityTemplates WHERE IsSystem = 1");
-        Assert(version == 12 && name == "Initial contact schema compatibility",
-            "Les douze migrations globales doivent être enregistrées une seule fois.");
+        Assert(version == 13 && name == "Initial contact schema compatibility",
+            "Les treize migrations globales doivent être enregistrées une seule fois.");
         Assert(systemTemplates == 1 && systemBlocks == 4 && systemFields == 5 &&
                standaloneFields == 0 &&
                pageLayout.Contains("agenda-widget", StringComparison.Ordinal) &&

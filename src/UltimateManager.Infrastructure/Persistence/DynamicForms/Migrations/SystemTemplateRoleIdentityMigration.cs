@@ -59,12 +59,12 @@ internal sealed class SystemTemplateRoleIdentityMigration : ISqliteMigration
             .ToList();
         var fieldRoles = new Dictionary<(string Label, int Type), string>
         {
-            [("Téléphone", (int)FieldType.Phone)] = "contact.phone",
-            [("E-mail", (int)FieldType.Email)] = "contact.email",
-            [("Email", (int)FieldType.Email)] = "contact.email",
-            [("Adresse", (int)FieldType.Address)] = "contact.address-field",
-            [("Commentaire", (int)FieldType.Comment)] = "contact.comment",
-            [("Document", (int)FieldType.Document)] = "contact.document"
+            [("TÉLÉPHONE", (int)FieldType.Phone)] = "contact.phone",
+            [("E-MAIL", (int)FieldType.Email)] = "contact.email",
+            [("EMAIL", (int)FieldType.Email)] = "contact.email",
+            [("ADRESSE", (int)FieldType.Address)] = "contact.address-field",
+            [("COMMENTAIRE", (int)FieldType.Comment)] = "contact.comment",
+            [("DOCUMENT", (int)FieldType.Document)] = "contact.document"
         };
         foreach (var templateGroup in fields.GroupBy(item => item.TemplateId))
         {
