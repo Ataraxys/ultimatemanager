@@ -330,9 +330,12 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
             }
         }
 
-        IsEditing = false;
         SetSummaryUnlocked(false);
         _editingSession.Complete();
+        // Cancel reverts values but keeps the user in edit mode, matching the
+        // contact sheet workflow. The next edit starts from a fresh baseline.
+        CaptureOriginalValues();
+        IsEditing = true;
         IsDirty = false;
         StatusText = string.Empty;
     }
