@@ -386,9 +386,11 @@ public partial class TemplateEditorPage : ContentPage, IQueryAttributable
     {
         if (sender is not Button { BindingContext: TemplatePageEditorItem item }) return;
         var pageChoices = _viewModel.Pages.OrderBy(page => page.DisplayOrder).ToList();
-        var pageTitle = await DisplayActionSheetAsync("Déplacer vers quelle page ?", "Annuler", null, pageChoices.Select(page => page.Title).ToArray());
-        var targetPage = pageChoices.FirstOrDefault(page => page.Title == pageTitle);
-        if (targetPage is null) return;
+        var pageOptions = pageChoices.Select((page, index) => $"{index + 1}. {page.Title}").ToArray();
+        var selectedPageOption = await DisplayActionSheetAsync("Déplacer vers quelle page ?", "Annuler", null, pageOptions);
+        var selectedPageIndex = Array.IndexOf(pageOptions, selectedPageOption);
+        if (selectedPageIndex < 0) return;
+        var targetPage = pageChoices[selectedPageIndex];
         var movingReference = item.ToPageItem(0);
         bool IsSameItem(UltimateManager.Application.Abstractions.DynamicFormTemplatePageItem entry) =>
             string.Equals(entry.Type, movingReference.Type, StringComparison.OrdinalIgnoreCase) &&

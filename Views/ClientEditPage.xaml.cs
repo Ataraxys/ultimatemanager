@@ -523,7 +523,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                     .Select(item => item.BlockId).ToHashSet() ?? [];
                 var targets = _viewModel.EditableDynamicBlocks
                     .Where(item => !item.IsStandaloneGroup && pageBlockIds.Contains(item.BlockDefinitionId)).ToList();
-                var choices = new[] { "Champ indépendant" }.Concat(targets.Select(item => item.Name)).ToArray();
+                var targetChoices = targets.Select((item, index) => new
+                {
+                    Item = item,
+                    Option = $"{item.Name} ({index + 1})"
+                }).ToList();
+                var choices = new[] { "Champ indépendant" }.Concat(targetChoices.Select(item => item.Option)).ToArray();
                 var destination = await DisplayActionSheetAsync("Coller le champ dans…", "Annuler", null, choices);
                 if (destination is null || destination == "Annuler") return;
                 if (destination == "Champ indépendant")
@@ -535,8 +540,9 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 }
                 else
                 {
-                    var target = targets.FirstOrDefault(item => item.Name == destination);
-                    if (target is null) return;
+                    var targetOptionIndex = Array.FindIndex(targetChoices.ToArray(), item => item.Option == destination);
+                    if (targetOptionIndex < 0) return;
+                    var target = targetChoices[targetOptionIndex].Item;
                     await _viewModel.AddFieldAsync(target, fieldSnapshot.Type, fieldSnapshot.Label);
                     var pasted = target.Fields.LastOrDefault();
                     if (pasted is not null) await RestoreClipboardFieldAsync(pasted, fieldSnapshot);
@@ -1559,9 +1565,11 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             (itemType == "Block" ? item.BlockId == itemId : item.FieldId == itemId)));
         if (sourcePage is null) return;
         var pageChoices = _viewModel.Pages.OrderBy(page => page.DisplayOrder).ToList();
-        var selectedPageTitle = await DisplayActionSheetAsync("Déplacer vers quelle page ?", "Annuler", null, pageChoices.Select(page => page.Title).ToArray());
-        var targetPage = pageChoices.FirstOrDefault(page => page.Title == selectedPageTitle);
-        if (targetPage is null) return;
+        var pageOptions = pageChoices.Select((page, index) => $"{index + 1}. {page.Title}").ToArray();
+        var selectedPageOption = await DisplayActionSheetAsync("Déplacer vers quelle page ?", "Annuler", null, pageOptions);
+        var selectedPageIndex = Array.IndexOf(pageOptions, selectedPageOption);
+        if (selectedPageIndex < 0) return;
+        var targetPage = pageChoices[selectedPageIndex];
         if (targetPage.Id != sourcePage.Id)
             await _viewModel.MovePageItemToPageAsync(itemType, itemId, targetPage.Id);
         _viewModel.SelectPage(targetPage.Id);
