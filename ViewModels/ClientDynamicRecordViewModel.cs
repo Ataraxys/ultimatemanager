@@ -468,6 +468,20 @@ public sealed class ClientDynamicRecordViewModel(
 
         if (existing is not null && existing.RecordTemplateId == template.RecordTemplateId)
         {
+            // Opening a contact must not rewrite an unchanged derived list. Apart
+            // from unnecessary SQLite writes, changing UpdatedAt on every read
+            // creates avoidable backup and synchronization churn.
+            var unchanged =
+                string.Equals(existing.Name, template.Name, StringComparison.Ordinal) &&
+                string.Equals(existing.Description, template.Description, StringComparison.Ordinal) &&
+                string.Equals(existing.CriteriaJson, criteriaJson, StringComparison.Ordinal) &&
+                string.Equals(existing.DisplayDefinitionJson, template.DisplayDefinitionJson, StringComparison.Ordinal) &&
+                string.Equals(existing.FieldMappingsJson, template.FieldMappingsJson, StringComparison.Ordinal) &&
+                existing.IsEnabled;
+
+            if (unchanged)
+                return existing;
+
             return await _listRepository.SaveAsync(existing with
             {
                 Name = template.Name,
@@ -475,6 +489,7 @@ public sealed class ClientDynamicRecordViewModel(
                 CriteriaJson = criteriaJson,
                 DisplayDefinitionJson = template.DisplayDefinitionJson,
                 FieldMappingsJson = template.FieldMappingsJson,
+                IsEnabled = true,
                 UpdatedAt = DateTime.UtcNow
             }, cancellationToken);
         }
