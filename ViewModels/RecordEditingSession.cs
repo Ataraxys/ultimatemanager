@@ -38,8 +38,6 @@ public sealed class RecordEditingSession
     public bool SetUnlocked(Guid elementId, bool unlocked)
     {
         if (!IsActive) throw new InvalidOperationException("No editing session is active.");
-        if (!_baseline.ContainsKey(elementId))
-            throw new InvalidOperationException("The element does not belong to this editing session.");
         return unlocked ? _unlocked.Add(elementId) : _unlocked.Remove(elementId);
     }
 
