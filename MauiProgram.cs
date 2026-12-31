@@ -120,6 +120,7 @@ namespace UltimateManager
             builder.Services.AddTransient<AgendaHistoryDetailPage>();
             builder.Services.AddTransient<ListDisplayEditorPage>();
             builder.Services.AddTransient<ClientEditPage>();
+            builder.Services.AddTransient<Func<ClientEditPage>>(services => () => services.GetRequiredService<ClientEditPage>());
             builder.Services.AddTransient<ContactImportPage>();
             builder.Services.AddTransient<TemplatesPage>();
             builder.Services.AddTransient<TemplateEditorPage>();

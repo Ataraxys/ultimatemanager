@@ -5,17 +5,17 @@ namespace UltimateManager.Views;
 public partial class AgendaHistoryPage : ContentPage, IQueryAttributable
 {
     private readonly AgendaHistoryViewModel _viewModel;
-    private readonly IServiceProvider _services;
+    private readonly Func<ClientEditPage> _clientEditPageFactory;
     private Guid _contactId;
     private Guid _loadedContactId;
     private Guid _pendingRecordId;
     private Guid _openedRecordId;
 
-    public AgendaHistoryPage(AgendaHistoryViewModel viewModel, IServiceProvider services)
+    public AgendaHistoryPage(AgendaHistoryViewModel viewModel, Func<ClientEditPage> clientEditPageFactory)
     {
         InitializeComponent();
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
-        _services = services ?? throw new ArgumentNullException(nameof(services));
+        _clientEditPageFactory = clientEditPageFactory ?? throw new ArgumentNullException(nameof(clientEditPageFactory));
         BindingContext = _viewModel;
     }
 
@@ -104,7 +104,7 @@ public partial class AgendaHistoryPage : ContentPage, IQueryAttributable
     {
         try
         {
-            var detailPage = new AgendaHistoryDetailPage(_viewModel, item, _services);
+            var detailPage = new AgendaHistoryDetailPage(_viewModel, item, _clientEditPageFactory);
             await Navigation.PushModalAsync(new NavigationPage(detailPage));
         }
         catch (Exception exception)

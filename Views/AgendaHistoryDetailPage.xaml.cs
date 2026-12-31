@@ -1,4 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
 using UltimateManager.ViewModels;
 using System.ComponentModel;
 
@@ -209,17 +208,17 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
     private Guid _contactId;
     private Guid _recordId;
     private bool _isLoaded;
-    private readonly IServiceProvider _services;
+    private readonly Func<ClientEditPage> _clientEditPageFactory;
 
-    public AgendaHistoryDetailPage(AgendaHistoryViewModel viewModel, IServiceProvider services)
+    public AgendaHistoryDetailPage(AgendaHistoryViewModel viewModel, Func<ClientEditPage> clientEditPageFactory)
     {
         InitializeComponent();
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
-        _services = services ?? throw new ArgumentNullException(nameof(services));
+        _clientEditPageFactory = clientEditPageFactory ?? throw new ArgumentNullException(nameof(clientEditPageFactory));
     }
 
     public AgendaHistoryDetailPage(AgendaHistoryViewModel viewModel, AgendaHistoryRecordItem item,
-        IServiceProvider services) : this(viewModel, services)
+        Func<ClientEditPage> clientEditPageFactory) : this(viewModel, clientEditPageFactory)
     {
         _item = item ?? throw new ArgumentNullException(nameof(item));
         _summaryCell = FindSummaryCell(item);
@@ -286,7 +285,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         {
             // Reuse the exact ClientEditPage interaction surface: same floating add,
             // action bar, page tabs, drag coordinator, locks, undo/redo and save pipeline.
-            editorPage = _services.GetRequiredService<ClientEditPage>();
+            editorPage = _clientEditPageFactory();
             editorPage.PrepareExternalRecordLoad();
             await Navigation.PushAsync(editorPage);
             editorWasPushed = true;
