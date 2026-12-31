@@ -5,8 +5,8 @@
 ## État de référence — 31 décembre 2026
 
 - Branche de travail : `feature/pre-playstore-hardening`. Ne pas travailler sur `develop`, ne pas créer de branche supplémentaire sans demande explicite.
-- HEAD vérifié : `84630dd1f77de97417c4384b00dd821dd179f503`.
-- Validation du même SHA : workflow [#52932680840](https://github.com/Ataraxys/ultimatemanager/actions/runs/52932680840) — harness SQLite/Dynamic Forms **159 PASS / 0 FAIL**, build Android Release **PASS, 0 warning, 0 error**.
+- SHA de code validé : `84630dd1f77de97417c4384b00dd821dd179f503` (le HEAD courant peut inclure des commits documentaires uniquement).
+- Validation de ce SHA : workflow [#52932680840](https://github.com/Ataraxys/ultimatemanager/actions/runs/52932680840) — harness SQLite/Dynamic Forms **159 PASS / 0 FAIL**, build Android Release **PASS, 0 warning, 0 error**.
 - Les validations précédentes sur des SHA différents ne remplacent pas cette preuve.
 - Tests Android runtime, gestes tactiles, TalkBack, Voice Access, grandes polices et profilage sur appareil réel : **NOT RUN**.
 - Pas de chantier Play Store ni de génération/signature d'APK par l'agent. Le propriétaire génère et signe localement depuis Visual Studio.
