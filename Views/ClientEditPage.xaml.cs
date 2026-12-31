@@ -2212,7 +2212,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             else
             {
                 _draggedFieldScopeBlock = block;
-                block.IsFieldDropScopeActive = true;
+                // Keep the destination block visually neutral during intra-block
+                // field moves. Only the dragged field is highlighted; valid
+                // insertion zones provide the destination feedback.
+                block.IsFieldDropScopeActive = false;
                 ClearTrackedReorderTargets();
                 SetFieldDropScope(block, true);
                 SetBlockFieldEndDropTarget(block, true);
