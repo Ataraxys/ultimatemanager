@@ -60,7 +60,16 @@
                     TextColor="{DynamicResource OnAccent}"
                     IsVisible="{Binding Source={x:Reference Root}, Path=IsSaveVisible}"
                     IsEnabled="{Binding Source={x:Reference Root}, Path=IsSaveEnabled}"
-                    SemanticProperties.Description="Valider les modifications" />
+                    SemanticProperties.Description="Valider les modifications">
+                <Button.Triggers>
+                    <Trigger TargetType="Button" Property="IsEnabled" Value="False">
+                        <Setter Property="Opacity" Value="0.48" />
+                    </Trigger>
+                    <Trigger TargetType="Button" Property="IsEnabled" Value="True">
+                        <Setter Property="Opacity" Value="1" />
+                    </Trigger>
+                </Button.Triggers>
+            </Button>
         </Grid>
     </Border>
 </ContentView>
