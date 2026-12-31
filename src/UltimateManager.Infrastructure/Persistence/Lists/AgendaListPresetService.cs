@@ -410,9 +410,23 @@ public sealed class AgendaListPresetService : IListPresetService
             ("Commentaires", FieldType.LongText),
             ("Documents", FieldType.Document)
         };
-        var existingLabels = template.Blocks.SelectMany(block => block.Fields)
+        var allExistingFields = template.Blocks.SelectMany(block => block.Fields)
             .Concat(template.StandaloneFields ?? [])
-            .Select(field => field.Label)
+            .ToArray();
+        var legacySystemLabels = defaultFields.Select(field => field.Label)
+            .Concat(["Heure", "Compte rendu", "Commentaire", "Document", "Pièces jointes", "PJ"])
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var ambiguousLegacyLabels = allExistingFields
+            .Where(field => legacySystemLabels.Contains(field.Label))
+            .GroupBy(field => field.Label, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key)
+            .ToArray();
+        if (ambiguousLegacyLabels.Length > 0)
+            throw new InvalidOperationException(
+                $"Migration de la fiche rendez-vous suspendue : les libellés historiques suivants sont dupliqués ({string.Join(", ", ambiguousLegacyLabels)}). " +
+                "Aucune donnée ni structure n'a été choisie ou fusionnée automatiquement.");
+        var existingLabels = allExistingFields.Select(field => field.Label)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var defaultField in defaultFields)
         {
@@ -437,16 +451,19 @@ public sealed class AgendaListPresetService : IListPresetService
         var documentLabels = new HashSet<string>(["Documents", "Document", "Pièces jointes", "PJ"],
             StringComparer.OrdinalIgnoreCase);
 
-        var detailBlock = template.Blocks.FirstOrDefault(block =>
-            string.Equals(block.Name, "Informations obligatoires", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(block.Name, "Détails du rendez-vous", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(block.Name, "Rendez-vous", StringComparison.OrdinalIgnoreCase));
-        var commentBlock = template.Blocks.FirstOrDefault(block =>
-            string.Equals(block.Name, "Commentaires", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(block.Name, "Compte rendu", StringComparison.OrdinalIgnoreCase));
-        var documentBlock = template.Blocks.FirstOrDefault(block =>
-            string.Equals(block.Name, "Documents / PJ", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(block.Name, "Documents", StringComparison.OrdinalIgnoreCase));
+        DynamicFormTemplateBlock? ResolveLegacyBlock(params string[] legacyNames)
+        {
+            var matches = template.Blocks.Where(block => legacyNames.Any(name =>
+                string.Equals(block.Name, name, StringComparison.OrdinalIgnoreCase))).ToArray();
+            if (matches.Length > 1)
+                throw new InvalidOperationException(
+                    $"Migration de la fiche rendez-vous suspendue : plusieurs blocs correspondent à « {string.Join("/", legacyNames)} ». " +
+                    "Aucune structure n'a été fusionnée automatiquement.");
+            return matches.SingleOrDefault();
+        }
+        var detailBlock = ResolveLegacyBlock("Informations obligatoires", "Détails du rendez-vous", "Rendez-vous");
+        var commentBlock = ResolveLegacyBlock("Commentaires", "Compte rendu");
+        var documentBlock = ResolveLegacyBlock("Documents / PJ", "Documents");
 
         var detailBlockId = detailBlock?.Id ?? Guid.NewGuid();
         var commentBlockId = commentBlock?.Id ?? Guid.NewGuid();
@@ -455,30 +472,43 @@ public sealed class AgendaListPresetService : IListPresetService
         var comments = new List<DynamicFormTemplateField>();
         var documents = new List<DynamicFormTemplateField>();
         var otherBlocks = new List<DynamicFormTemplateBlock>();
+        var retainedStandaloneFields = new List<DynamicFormTemplateField>();
+        var movedFieldIds = new HashSet<Guid>();
 
         foreach (var block in template.Blocks.OrderBy(block => block.DisplayOrder))
         {
-            if (block.Id == detailBlockId || block.Id == commentBlockId || block.Id == documentBlockId)
-            {
-                foreach (var field in block.Fields)
-                    AddToTarget(field);
-                continue;
-            }
-
             var retained = new List<DynamicFormTemplateField>();
             foreach (var field in block.Fields)
             {
                 if (IsKnownField(field))
+                {
                     AddToTarget(field);
+                    movedFieldIds.Add(field.Id);
+                }
                 else
+                {
                     retained.Add(field);
+                }
             }
-            if (retained.Count > 0)
+            if (retained.Count > 0 &&
+                block.Id != detailBlockId && block.Id != commentBlockId && block.Id != documentBlockId)
+                otherBlocks.Add(block with { Fields = retained });
+            else if (retained.Count > 0)
                 otherBlocks.Add(block with { Fields = retained });
         }
 
         foreach (var field in template.StandaloneFields ?? [])
-            AddToTarget(field);
+        {
+            if (IsKnownField(field))
+            {
+                AddToTarget(field);
+                movedFieldIds.Add(field.Id);
+            }
+            else
+            {
+                retainedStandaloneFields.Add(field);
+            }
+        }
 
         void AddToTarget(DynamicFormTemplateField field)
         {
@@ -494,7 +524,8 @@ public sealed class AgendaListPresetService : IListPresetService
             else if (documentLabels.Contains(normalized.Label) || normalized.FieldType == FieldType.Document)
                 documents.Add(normalized);
             else
-                comments.Add(normalized);
+                throw new InvalidOperationException(
+                    $"Le champ système « {normalized.Label} » ne possède pas de rôle identifiable. Il n'a pas été déplacé.");
         }
 
         bool IsKnownField(DynamicFormTemplateField field) =>
@@ -519,7 +550,8 @@ public sealed class AgendaListPresetService : IListPresetService
         var normalizedPages = pages.Select((page, index) =>
         {
             var retainedItems = page.Items
-                .Where(item => !string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) &&
+                .Where(item => !(string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) &&
+                                 item.FieldId is Guid fieldId && movedFieldIds.Contains(fieldId)) &&
                                !(string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) &&
                                  item.BlockId is Guid blockId && targetBlockIds.Contains(blockId)))
                 .ToList();
@@ -536,7 +568,7 @@ public sealed class AgendaListPresetService : IListPresetService
         }).ToArray();
 
         await _structureRepository.ReplaceStructureAsync(
-            template.Id, blocks, Array.Empty<DynamicFormTemplateField>(), normalizedPages, cancellationToken);
+            template.Id, blocks, retainedStandaloneFields, normalizedPages, cancellationToken);
         return await _templateCatalog.GetByIdAsync(template.Id, cancellationToken)
             ?? throw new InvalidOperationException("Le modèle de fiche rendez-vous n’a pas pu être relu après sa structuration.");
     }
