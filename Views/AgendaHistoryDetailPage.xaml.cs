@@ -41,6 +41,25 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         StatusText = "Modifications en cours…";
     }
 
+    private void OnToggleBlockLockClicked(object? sender, EventArgs e)
+    {
+        if (sender is not BindableObject { BindingContext: AgendaHistoryBlockItem block })
+            return;
+
+        if (!block.IsUnlocked)
+        {
+            CaptureOriginalValues();
+            IsEditing = true;
+            StatusText = "Modifications en cours…";
+        }
+        block.IsUnlocked = !block.IsUnlocked;
+        foreach (var field in block.Fields)
+            field.IsUnlocked = block.IsUnlocked;
+
+        if (!block.IsUnlocked && !_item!.Blocks.Any(item => item.IsUnlocked))
+            StatusText = "Modifications en attente";
+    }
+
     private readonly AgendaHistoryViewModel _viewModel;
     private AgendaHistoryRecordItem? _item;
     private Guid _contactId;
@@ -159,6 +178,12 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
             _item.Report = _originalReport;
             _item.Comments = _originalComments;
             _item.Url = _originalUrl;
+            foreach (var block in _item.Blocks)
+            {
+                block.IsUnlocked = false;
+                foreach (var field in block.Fields)
+                    field.IsUnlocked = false;
+            }
         }
 
         IsEditing = false;
