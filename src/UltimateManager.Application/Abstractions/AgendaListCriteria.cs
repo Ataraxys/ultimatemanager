@@ -14,4 +14,5 @@ public sealed record AgendaListCriteria(
     Guid? RequiredBlockId = null,
     Guid? SummaryFieldId = null,
     Guid? CommentsFieldId = null,
-    Guid? DocumentsFieldId = null);
+    Guid? DocumentsFieldId = null,
+    Guid? UrlFieldId = null);
