@@ -405,3 +405,10 @@ Le résultat du harness est `failed=2`. Le build Android Release du même workfl
 
 **Cause racine finale : non encore établie.** Il faut comparer les fixtures, leurs IDs de champs et le mapping préparé avant l'appel. Le garde-fou doit être conservé tant qu'une correspondance sûre n'est pas démontrée. Ne pas corriger les tests en relâchant l'identité par ID, et ne pas réintroduire un rapprochement par libellé. Le prochain lot doit résoudre ces deux scénarios, ajouter un cas négatif de protection des valeurs, puis relancer le harness complet.
 
+
+#### Précision sur les fixtures — propagation de modèles privés avec valeurs
+
+La revue des lignes de test confirme que les scénarios 61 et 64 créent des records privés avec des valeurs dynamiques non vides avant propagation. Le repository rejette actuellement tout record dont `oldValues.Count > 0` lorsqu'aucun mapping d'identité sûr n'est disponible. Le FAIL est donc reproductible à partir de la combinaison suivante : fixture avec valeurs existantes + garde-fou de propagation qui refuse le transfert sans correspondance stable.
+
+Le travail suivant n'est pas de retirer ce garde-fou. Il faut d'abord vérifier si les clones privés conservent déjà une provenance stable vers les IDs source ; sinon, concevoir et valider explicitement ce mapping avec compatibilité de données. Le comportement attendu doit préserver les valeurs sans jamais utiliser le libellé comme identité. Tant que ce choix n'est pas établi, le harness reste rouge et les tests manuels restent suspendus.
+
