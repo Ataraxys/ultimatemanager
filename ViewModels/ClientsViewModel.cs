@@ -15,6 +15,7 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
     private readonly Dictionary<Guid, IReadOnlyList<string>> _tagsByClientId = [];
     private CancellationTokenSource? _searchDebounceCts;
     private bool _hasLoadedSuccessfully;
+    private long _directoryInvalidationVersion;
 
     public ObservableCollection<Client> Clients { get; } = [];
     public ObservableCollection<TagFilterOption> TagOptions { get; } = [new TagFilterOption(AllTagsOption)];
@@ -183,7 +184,11 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
     }
 
     /// <summary>Marks the cached directory stale after navigating to a workflow that may change contacts.</summary>
-    public void InvalidateDirectoryCache() => _hasLoadedSuccessfully = false;
+    public void InvalidateDirectoryCache()
+    {
+        Interlocked.Increment(ref _directoryInvalidationVersion);
+        _hasLoadedSuccessfully = false;
+    }
 
     [RelayCommand]
     private async Task LoadAsync()
@@ -195,11 +200,12 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
         {
             ErrorMessage = null;
             IsLoading = true;
+            var loadVersion = Volatile.Read(ref _directoryInvalidationVersion);
             _sourceClients = await _clientService.GetAllAsync();
             RebuildTagCache();
             RefreshTagOptions();
             ApplyDirectoryView();
-            _hasLoadedSuccessfully = true;
+            _hasLoadedSuccessfully = loadVersion == Volatile.Read(ref _directoryInvalidationVersion);
         }
         catch
         {
