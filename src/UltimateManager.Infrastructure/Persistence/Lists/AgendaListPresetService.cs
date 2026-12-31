@@ -128,10 +128,12 @@ public sealed class AgendaListPresetService : IListPresetService
                     throw new InvalidOperationException(
                         $"La configuration attribue plusieurs identifiants au rôle système « {string.Join("/", legacyLabels)} ».");
                 if (configuredIds.Length == 1)
-                    return existingFieldDefinitions.TryGetValue(configuredIds[0], out var configuredField)
-                        ? configuredField
-                        : throw new InvalidOperationException(
-                            $"Le rôle système « {string.Join("/", legacyLabels)} » référence un champ absent.");
+                {
+                    // A removed optional field leaves a stale role ID in older list
+                    // criteria. Do not guess by label or rewrite record values; let
+                    // the criteria-repair step below clear only this dangling role.
+                    return existingFieldDefinitions.GetValueOrDefault(configuredIds[0]);
+                }
 
                 // Legacy labels are display metadata, never an identity fallback.
                 // If an older list has no persisted role ID, leave the field untouched
