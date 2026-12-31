@@ -22,7 +22,7 @@ Avant chaque intervention, relire les retours les plus récents concernant le m�
 Toute correction ou remarque qui exprime une attente durable (fonctionnelle, UX, données, qualité ou méthode) doit être reportée dans les consignes canoniques et les agents spécialisés concernés, y compris QA. Ne pas laisser la règle uniquement dans l'historique de conversation. Distinguer une règle produit durable d'un incident ponctuel. ChatGPT, Copilot, Codex et les autres agents appliquent le même ensemble consolidé.
 
 Règles produit récemment confirmées à préserver :
-- Un champ dynamique ne doit jamais être créé, sauvegardé ou rendu durablement sans libellé. Le libellé doit être non vide, compréhensible, modifiable et conservé après sauvegarde/rechargement. Fournir un libellé par défaut explicite ou demander un nom ; refuser une validation vide. Ne jamais considérer un libellé vide comme un état normal à compléter « plus tard ».
+- L'identité et les relations des blocs et champs reposent exclusivement sur leurs IDs stables. Les libellés/noms sont des métadonnées de présentation indépendantes : ils peuvent être vides, composés d'espaces ou dupliqués. Ne jamais bloquer création, déplacement, sauvegarde, rechargement, duplication, restauration ou application de template à cause d'un libellé vide. Ne jamais utiliser un libellé comme clé ou identité.
 - Dans l'éditeur de fiche, l'utilisateur choisit explicitement d'ajouter un **Bloc**, un **Champ** ou une **Liste**. Agenda est un type de **Liste** sélectionnable dans l'éditeur, pas un champ imposé ni un composant injecté automatiquement dans les pages.
 - L'ajout depuis une fiche dont un bloc est déverrouillé doit réutiliser exactement le même menu, les mêmes objets métier et les mêmes types que l'éditeur de structure ; ne pas créer un deuxième système d'objets ou un parcours parallèle.
 - Le menu de personnalisation doit rester simple, compréhensible et contextuel ; ne pas exposer toutes les propriétés simultanément ni multiplier les commandes.
@@ -114,3 +114,41 @@ Un harness n'est pas une preuve que le comportement de l'application réelle ou 
 - Une architecture suffisamment propre, testée et évolutive vaut mieux qu'un refactoring perpétuel visant une perfection théorique.
 - Ne pas commencer un grand module métier tant que ses fondations nécessaires ne sont pas prêtes ; inversement, ne pas retarder indéfiniment les fonctionnalités pour des nettoyages non essentiels.
 - Préserver les données des utilisateurs et rendre visibles les états de chargement, d'erreur et d'annulation lorsque pertinent.
+
+
+## 8. Protocole de livraison renforcé — obligatoire pour chaque lot
+
+### Pré-vol et diagnostic
+- Lire les consignes canoniques, décisions d'architecture et instructions spécialisées applicables avant de coder.
+- Lire les retours utilisateur récents liés au parcours et identifier explicitement les règles encore valides et celles remplacées.
+- Tracer le parcours complet : point d'entrée UI, binding/commande, ViewModel, service/cas d'utilisation, persistance, navigation et autres écrans réutilisant le composant.
+- Établir la cause racine à partir du code et des preuves ; séparer faits, hypothèses et points non vérifiés.
+- Rechercher les implémentations concurrentes, composants legacy, événements doublés et états de sauvegarde concurrents avant d'ajouter du code.
+
+### Contrat avant implémentation
+Pour chaque parcours modifié, écrire les états et transitions attendus : consultation, édition, changement, sauvegarde, succès, échec, annulation, navigation et rechargement. Définir les invariants de données et les critères d'acceptation observables.
+- Une source de vérité pour chaque état métier.
+- Réutiliser le même composant et le même comportement quand le produit exige une cohérence ; ne pas se contenter d'une ressemblance visuelle.
+- Ne pas introduire d'autosave et de sauvegarde explicite concurrents sur les mêmes données. Si l'autosave est une règle produit, ne pas la supprimer sans décision explicite ; afficher un statut cohérent et empêcher les courses.
+- Les changements structurels et les valeurs métier doivent avoir des cycles de persistance clairement séparés.
+
+### Implémentation complète
+- Modifier ensemble tous les points d'entrée, appelants, bindings, ViewModels, services, tests et ressources nécessaires.
+- Retirer les anciens chemins devenus obsolètes uniquement après avoir vérifié leurs usages.
+- Préserver les données existantes, l'isolation Workspace et les identifiants stables.
+- Ne pas multiplier les commits intermédiaires qui déclenchent des builds concurrents ; regrouper les changements cohérents avant validation.
+- Ne jamais faire passer une propriété XAML comme existante sans vérifier sa déclaration, son type, sa notification et son contexte de binding.
+
+### Revue et validation avant livraison
+- Faire une seconde lecture du diff complet en cherchant les régressions et les comportements oubliés.
+- Vérifier les trois thèmes, les tailles tactiles, les états vides/chargement/erreur, les anciennes ressources et les contrôles dupliqués.
+- Vérifier au minimum : ouverture sans changement, changement, sauvegarde, annulation, échec de sauvegarde, fermeture/réouverture, navigation entre pages, plusieurs blocs déverrouillés, et persistance après rechargement.
+- Pour le drag-and-drop : vérifier source, cible, annulation, dépôt invalide, auto-scroll, alternatives accessibles et absence de crash ; un build vert ne valide pas le tactile.
+- Exécuter build Android Release, harness de régression et tests ciblés lorsque disponibles. Vérifier le résultat du workflow associé au SHA exact du dernier commit.
+- Si l'environnement ne permet pas l'exécution, marquer NOT RUN/BLOCKED et ne pas annoncer la tâche comme terminée.
+
+### Rapport et barres de qualité
+- Fournir un rapport structuré : statut, cause racine, périmètre, fichiers, décisions, tests/preuves, risques, limites et prochaines étapes.
+- Donner des taux séparés code/tests/runtime uniquement avec critères de calcul explicites ; ne pas inventer de pourcentages.
+- « Implémenté », « compilé », « tests automatisés passés » et « validé sur appareil » sont quatre états distincts.
+- Ne jamais demander un test manuel tant que les validations automatisées disponibles ne sont pas vertes.
