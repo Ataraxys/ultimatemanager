@@ -1344,7 +1344,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
-    private async void OnAddStandaloneFieldFromSheetClicked(object? sender, EventArgs e)
+    private async void OnAddFieldInBlockFromSheetClicked(object? sender, EventArgs e)
     {
         if (_isAddingStructureItem) return;
         _isStandaloneFieldInsertion = false;
