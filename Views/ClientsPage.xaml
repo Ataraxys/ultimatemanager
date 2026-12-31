@@ -7,16 +7,14 @@
   <Grid Padding="22,18,22,24" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="16">
   <VerticalStackLayout Spacing="6"><Label Text="ULTIMATEMANAGER" Style="{StaticResource Eyebrow}"/><Label Text="Vos contacts" Style="{StaticResource PageTitle}"/><Label Text="Toutes vos relations professionnelles, au même endroit." Style="{StaticResource MutedText}"/></VerticalStackLayout>
   <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-   <Border Style="{StaticResource CardBorder}" Padding="0" Stroke="{DynamicResource Border}" BackgroundColor="{DynamicResource Surface}">
-    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Padding="14,0" HeightRequest="50">
-     <ImageButton Source="{DynamicResource SearchIconSource}" WidthRequest="20" HeightRequest="20" Padding="0" IsEnabled="False"
-                  BackgroundColor="Transparent" VerticalOptions="Center" />
-     <Entry Grid.Column="1" Placeholder="Rechercher un contact ou un tag…" Text="{Binding SearchText, Mode=TwoWay}"
-            ClearButtonVisibility="WhileEditing" BackgroundColor="Transparent" HeightRequest="48"
-            FontSize="15" TextColor="{DynamicResource TextPrimary}" PlaceholderColor="{DynamicResource TextSecondary}"
-            VerticalOptions="Center" />
-    </Grid>
-   </Border>
+   <SearchBar Placeholder="Rechercher un contact ou un tag…"
+              Text="{Binding SearchText, Mode=TwoWay}"
+              BackgroundColor="{DynamicResource Surface}"
+              TextColor="{DynamicResource TextPrimary}"
+              PlaceholderColor="{DynamicResource TextSecondary}"
+              CancelButtonColor="{DynamicResource TextSecondary}"
+              FontSize="15" HeightRequest="50" Margin="0"
+              VerticalOptions="Center" />
    <ImageButton Grid.Column="1" Source="{DynamicResource TagIconSource}" WidthRequest="48" HeightRequest="48" Padding="12"
                 BackgroundColor="{DynamicResource Surface}" BorderColor="{DynamicResource Border}" BorderWidth="1"
                 CornerRadius="14" Clicked="OnTagFilterClicked"
