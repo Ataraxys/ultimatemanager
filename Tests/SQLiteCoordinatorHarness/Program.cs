@@ -290,6 +290,19 @@ static Task TestDragFieldSiblingRules()
     Assert(!coordinator.CanTargetField(Guid.NewGuid(), otherParent), "Un champ d'un autre bloc doit être refusé.");
     Assert(!coordinator.CanTargetField(Guid.NewGuid(), Guid.Empty), "Un champ autonome ne peut pas entrer dans un bloc.");
     Assert(!coordinator.CanTargetField(Guid.Empty, parent), "Un champ sans identifiant ne peut pas être une cible.");
+
+    Assert(coordinator.TryGetFieldInsertionIndex(0, 2, 4, out var movingDown) && movingDown == 1,
+        "Déplacer un champ vers le bas doit compenser le retrait de la source.");
+    Assert(coordinator.TryGetFieldInsertionIndex(3, 1, 4, out var movingUp) && movingUp == 1,
+        "Déplacer un champ vers le haut doit utiliser l'index cible.");
+    Assert(!coordinator.TryGetFieldInsertionIndex(1, 1, 4, out _),
+        "Déposer sur le champ source doit être refusé.");
+    Assert(!coordinator.TryGetFieldInsertionIndex(0, 1, 4, out _),
+        "Déposer immédiatement après la source ne doit pas créer un déplacement sans effet.");
+    Assert(!coordinator.TryGetFieldInsertionIndex(-1, 2, 4, out _),
+        "Un index source invalide doit être refusé.");
+    Assert(!coordinator.TryGetFieldInsertionIndex(0, 4, 4, out _),
+        "Un index cible invalide doit être refusé.");
     return Task.CompletedTask;
 }
 
