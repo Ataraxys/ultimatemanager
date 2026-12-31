@@ -11,4 +11,7 @@ public sealed record AgendaListCriteria(
     DateTime? StartAtOrAfter = null,
     DateTime? StartAtBefore = null,
     Guid? ContactId = null,
-    Guid? RequiredBlockId = null);
+    Guid? RequiredBlockId = null,
+    Guid? SummaryFieldId = null,
+    Guid? CommentsFieldId = null,
+    Guid? DocumentsFieldId = null);
