@@ -62,6 +62,24 @@ public sealed class AgendaListPresetService : IListPresetService
         {
             var existingTemplateReady = await EnsureAgendaRecordTemplateStructureAsync(
                 existing.RecordTemplateId, cancellationToken);
+            var existingCriteria = JsonSerializer.Deserialize<AgendaListCriteria>(existing.CriteriaJson, JsonOptions)
+                ?? new AgendaListCriteria(ContactId: contactId);
+            var requiredBlockId = existingCriteria.RequiredBlockId is Guid configuredBlockId &&
+                                  existingTemplateReady.Blocks.Any(block => block.Id == configuredBlockId)
+                ? configuredBlockId
+                : existingTemplateReady.Blocks
+                    .FirstOrDefault(block => string.Equals(block.Name, "Informations obligatoires", StringComparison.OrdinalIgnoreCase))
+                    ?.Id ?? Guid.Empty;
+            if (requiredBlockId == Guid.Empty)
+                throw new InvalidOperationException("La section obligatoire du rendez-vous est introuvable.");
+            if (existingCriteria.RequiredBlockId != requiredBlockId)
+            {
+                existing = await _listRepository.SaveAsync(existing with
+                {
+                    CriteriaJson = JsonSerializer.Serialize(existingCriteria with { RequiredBlockId = requiredBlockId }, JsonOptions),
+                    UpdatedAt = DateTime.UtcNow
+                }, cancellationToken);
+            }
             var existingFields = existingTemplateReady.Blocks.SelectMany(block => block.Fields)
                 .Concat(existingTemplateReady.StandaloneFields ?? [])
                 .GroupBy(field => field.Label, StringComparer.OrdinalIgnoreCase)
@@ -259,7 +277,11 @@ public sealed class AgendaListPresetService : IListPresetService
             "Historique agenda",
             "Historique des rendez-vous liés à la fiche, avec compte rendu, commentaires, documents et URL.",
             "agenda",
-            JsonSerializer.Serialize(new AgendaListCriteria(ContactId: contactId), JsonOptions),
+            JsonSerializer.Serialize(new AgendaListCriteria(
+                ContactId: contactId,
+                RequiredBlockId: recordTemplate.Blocks
+                    .FirstOrDefault(block => string.Equals(block.Name, "Informations obligatoires", StringComparison.OrdinalIgnoreCase))
+                    ?.Id), JsonOptions),
             recordTemplate.Id,
             JsonSerializer.Serialize(display, JsonOptions),
             null,
