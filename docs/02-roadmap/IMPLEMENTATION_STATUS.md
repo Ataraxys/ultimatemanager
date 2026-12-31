@@ -361,3 +361,31 @@ Photographie vérifiée le 23 décembre 2026 sur la branche `feature/pre-playsto
 | Validation sur émulateur/appareil | À réaliser dans Visual Studio; non prouvée par la CI |
 
 La CI confirme la compilation et les régressions automatisées, pas le comportement sur appareil ni l’acceptation d’une version par Play Console. L’identifiant Android définitif, la configuration de signature, la clé Google Maps restreinte et la configuration de la piste de tests internes restent des prérequis de mise en service. Aucune restauration complète n’est annoncée comme disponible.
+
+
+## Mise à jour de référence — cycle d'édition agenda (31 décembre 2026)
+
+Cette entrée complète les photographies historiques ci-dessus ; elle ne transforme pas les anciens résultats en validation du HEAD courant.
+
+| Élément | État observé au HEAD `1fc49e6` |
+|---|---|
+| Branche | `feature/pre-playstore-hardening` |
+| Harness SQLite / Dynamic Forms — workflow #3592 | **FAIL** ; cause exacte non récupérée dans les logs consultés |
+| Build MAUI Android Release — workflow #3592 | **SUCCESS** |
+| IDs des champs système agenda | Setup récent basé sur des IDs/rôles persistés ; quelques chemins de lecture historiques utilisent encore des libellés |
+| Session d'édition | `RecordEditingSession` présent ; baseline par FieldId |
+| Verrouillage des groupes agenda | Centralisation partielle ; la projection UI n'expose pas encore le BlockDefinitionId et le parcours de cadenas ne passe pas par l'API de groupe |
+| Dirty tracking Report / Comments / Url | Risque de divergence entre cellules dynamiques et propriétés historiques ; à reproduire et couvrir |
+| Runtime Android | **NOT RUN / non validé** dans cette passe |
+| APK installable fourni par ce workflow | Non ; le workflow observé compile mais ne publie pas d'APK |
+
+#### Priorités du prochain lot
+
+1. Récupérer le log exact de l'échec du harness #3592 et corriger la cause réelle avant tout autre changement.
+2. Ajouter l'ID stable de bloc à la projection agenda et relier le cadenas de groupe au suivi par BlockDefinitionId.
+3. Éliminer la réinjection de propriétés historiques stale dans la capture dirty ; établir une source de vérité par champ.
+4. Ajouter les tests de cycle complet décrits dans `EDITOR_PERFORMANCE_AUDIT.md`, section 12.
+5. Mettre à jour cette photographie avec le SHA et les résultats CI exacts du correctif.
+
+**Décision :** ne pas lancer les tests manuels globaux pour le moment. Le FAIL du harness est bloquant ; le build Android réussi ne suffit pas à autoriser les tests utilisateurs.
+
