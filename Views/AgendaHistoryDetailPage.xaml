@@ -72,7 +72,7 @@
                                 MinimumHeightRequest="90" TextColor="{DynamicResource TextPrimary}" IsEnabled="{Binding Source={x:Reference PageRoot}, Path=IsEditing}"
                                 Placeholder="Ajouter un résumé du rendez-vous…"
                                 PlaceholderColor="{DynamicResource TextSecondary}"
-                                BackgroundColor="{DynamicResource SurfaceAlt}" />
+                                BackgroundColor="Transparent" />
                     </VerticalStackLayout>
                 </Border>
                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding Blocks}" Spacing="12">
@@ -156,7 +156,7 @@
                                                     <Picker ItemsSource="{Binding Options}"
                                                             SelectedItem="{Binding SelectedOption, Mode=TwoWay}"
                                                             IsVisible="{Binding IsDropdown}"
-                                                            IsEnabled="{Binding IsEditable}"
+                                                            IsEnabled="{Binding IsUnlocked}"
                                                             TextColor="{DynamicResource TextPrimary}"
                                                             BackgroundColor="{DynamicResource SurfaceAlt}" />
                                                 </VerticalStackLayout>
