@@ -1,0 +1,87 @@
+# Revue globale — performance, mémoire et UX
+
+Date : 31 décembre 2026  
+Branche : `feature/pre-playstore-hardening`
+
+## Périmètre et niveau de preuve
+
+Revue statique du code source de la branche, centrée sur le répertoire de contacts, SQLite, la synchronisation des objets Liste, les sauvegardes automatiques et le détail Agenda. Aucun profilage Android, aucune mesure de heap/GC et aucun test tactile sur appareil n'ont été exécutés pendant cette revue. Les constats ci-dessous distinguent donc les coûts visibles dans le code des hypothèses qui nécessitent une mesure runtime.
+
+## Constats prioritaires
+
+### P1 — Synchronisation des listes : motif N+1 et absence d'unité transactionnelle globale
+
+Fichier : `src/UltimateManager.Infrastructure/Persistence/Lists/ListSynchronizationService.cs`
+
+Pour chaque occurrence déjà liée, le service recharge un enregistrement complet, compare ses champs, puis peut effectuer une écriture des valeurs et une autre écriture du lien. Pour chaque nouvelle occurrence, il crée la fiche, enregistre les valeurs puis le lien. Chaque appel repasse par le coordinateur SQLite, qui sérialise les accès. Le coût augmente donc avec le nombre d'occurrences et de passages SQLite.
+
+Le service lit aussi deux fois les occurrences du fournisseur (avec critères et sans critères) afin de distinguer « hors critères » de « source absente ». Cette distinction est utile et ne doit pas être supprimée, mais le fournisseur Agenda devrait pouvoir retourner les deux ensembles dans une seule lecture cohérente.
+
+Risque fonctionnel associé : une synchronisation interrompue au milieu de la boucle peut laisser des fiches créées sans lien ou des mises à jour partielles. Les opérations individuelles sont protégées, mais la synchronisation complète n'est pas atomique.
+
+Correction recommandée : introduire des opérations repository en lot (chargement des enregistrements liés, upsert des liens, sauvegarde multi-record) et une transaction applicative bornée par liste. Ne pas faire une transaction SQLite autour d'appels réseau ou d'un fournisseur externe. Ajouter des tests d'interruption/reprise et d'idempotence avant de changer ce flux.
+
+### P1 — Sauvegarde automatique potentiellement trop fréquente et coûteuse
+
+Fichier : `Services/AutomaticBackupService.cs`
+
+Chaque appel à `SaveAfterChangeAsync` attend le verrou puis génère une sauvegarde complète. Le verrou empêche les générations concurrentes, mais ne fusionne pas les demandes : plusieurs modifications rapprochées peuvent déclencher plusieurs snapshots ZIP complets successifs. Le coût CPU, I/O et allocations peut devenir important sur mobile, notamment avec des documents joints.
+
+Correction recommandée : coalescer les demandes (une seule génération après une courte période de calme), garantir un flush explicite à la fermeture ou à la demande utilisateur, et conserver un indicateur « sauvegarde en attente/échouée ». Ne pas introduire ce changement sans vérifier les contrats d'appel : certains appelants peuvent actuellement attendre la fin effective de la sauvegarde.
+
+### P1 — Répertoire contacts : recherche et tri recalculés à chaque caractère
+
+Fichier : `ViewModels/ClientsViewModel.cs`
+
+La recherche est locale (bonne décision : pas de requête SQLite par caractère), mais chaque changement de texte relance immédiatement le filtrage, le tri et la synchronisation de l'ObservableCollection. Le pipeline matérialise une liste et plusieurs ensembles temporaires. Sur un grand répertoire, cela provoque du travail UI et des allocations répétées pendant la frappe.
+
+Correction recommandée : debounce court (environ 150–250 ms), annulation de la recherche précédente, puis application du résultat sur le thread UI. Mesurer le seuil avant d'introduire pagination/virtualisation ; ne pas remplacer la liste actuelle par CollectionView sans profilage tactile.
+
+### P2 — Allocation doublée lors de la mise à jour des tags
+
+Fichier : `ViewModels/ClientsViewModel.cs`
+
+`UpdateClientTagsAsync` matérialisait deux fois `_sourceClients` en liste pour trouver puis remplacer le contact. Correction appliquée : un seul snapshot est désormais créé et réutilisé.
+
+### P2 — Agenda : rechargement complet des contacts pour enrichir un mois
+
+Fichier : `ViewModels/AgendaViewModel.cs`
+
+À chaque changement de mois, le ViewModel charge les rendez-vous du mois puis tous les contacts, uniquement pour résoudre les noms des contacts liés. C'est simple et cohérent pour un petit volume, mais inutilement large lorsque l'utilisateur possède beaucoup de contacts.
+
+Correction recommandée : ajouter une lecture ciblée des contacts par identifiants distincts présents dans les rendez-vous, ou enrichir le read model Agenda avec le nom via une requête jointe. Conserver l'isolation Workspace et éviter une requête par rendez-vous.
+
+### P2 — Requêtes de contacts : projection large et recherche LIKE non indexable
+
+Fichier : `src/UltimateManager.Infrastructure/Persistence/Contacts/SqliteContactRepository.cs`
+
+Les lectures utilisent `SELECT *`; la recherche applique des motifs `%terme%` à plusieurs colonnes, ce qui empêche généralement l'utilisation d'un index B-tree classique pour le terme libre. La recherche inclut aussi TagsJson, ville et téléphone, ce qui est fonctionnel mais peut scanner tout le workspace.
+
+Correction recommandée : définir une projection de liste compacte (ID, nom, tags utiles, téléphone si affiché, UpdatedAt), réserver les détails complets à l'écran détail, puis mesurer. Pour une recherche très volumineuse, envisager une table/index de recherche dédié (FTS5) après vérification de la compatibilité sqlite-net et de la migration.
+
+## Points positifs observés
+
+- Le coordinateur SQLite centralise l'accès à une connexion et sérialise les opérations, ce qui évite les accès concurrents non maîtrisés.
+- Les repositories filtrent les données par Workspace pour les lectures de collection et vérifient l'appartenance lors des mutations.
+- Le ViewModel Contacts conserve un cache de tags par ID : les tags JSON ne sont pas désérialisés à chaque filtrage normal.
+- L'Agenda conserve le mois en mémoire : changer de jour dans le même mois ne relit pas SQLite.
+- La sauvegarde JSON des contacts utilise un fichier temporaire, une taille maximale et un remplacement atomique.
+- Le détail Agenda a un mécanisme de session, d'autosave et de rollback ; le bouton principal reste sur le rendez-vous.
+
+## Corrections appliquées pendant cette passe
+
+1. `ClientsViewModel.UpdateClientTagsAsync` : suppression d'une matérialisation complète redondante du répertoire.
+2. Renommage du handler `OnEditStructureClicked` en `OnEditAppointmentClicked` dans le XAML et le code-behind : le nom reflète désormais l'action réelle (édition du rendez-vous, et non de sa structure).
+
+## Plan de correction suivant
+
+1. Ajouter des mesures de performance reproductibles (100, 1 000, 10 000 contacts ; 100, 1 000 rendez-vous/occurrences) et relever durée, allocations, collections GC et nombre d'opérations SQLite.
+2. Coalescer les sauvegardes automatiques avec une sémantique de flush explicite.
+3. Ajouter une API de lecture ciblée des contacts utilisés par l'Agenda.
+4. Refactoriser la synchronisation Liste en opérations groupées et reprise idempotente.
+5. Debouncer la recherche de contacts et réduire les allocations du pipeline ; garder l'interface responsive et accessible.
+6. Mesurer sur appareil Android réel avant d'adopter virtualisation, CollectionView ou cache global.
+
+## Non-conclusions
+
+Aucune fuite mémoire n'est démontrée par cette revue statique. Le nombre de collections GC, les pauses, les allocations réelles, les frames perdues et les temps de rendu ne peuvent pas être affirmés sans profilage. Aucun réglage GC ou cache global ne doit être ajouté sur la base de suppositions.
