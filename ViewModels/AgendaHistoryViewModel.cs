@@ -361,7 +361,6 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                                      FieldType.Email or FieldType.Url)
                         };
                     })
-                    .Where(cell => !string.IsNullOrWhiteSpace(cell.Label))
                     .ToArray();
 
                 var commentPreview = criteria?.CommentsFieldId is Guid commentId
