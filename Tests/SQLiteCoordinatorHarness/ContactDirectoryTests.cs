@@ -77,6 +77,14 @@ internal static class ContactDirectoryTests
             return Task.FromResult<Contact?>(null);
         }
 
+        public Task<IReadOnlyList<Contact>> GetByIdsAsync(
+            IReadOnlyCollection<Guid> ids,
+            CancellationToken cancellationToken = default)
+        {
+            ReadCount++;
+            return Task.FromResult<IReadOnlyList<Contact>>([]);
+        }
+
         public Task<Contact> CreateAsync(Contact contact, CancellationToken cancellationToken = default)
         {
             CreateCount++;
