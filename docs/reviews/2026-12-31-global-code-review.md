@@ -167,3 +167,65 @@ Les étapes 1 à 4 sont maintenant implémentées sur `feature/pre-playstore-har
 - À valider par CI; les benchmarks de tailles réelles restent nécessaires pour quantifier le gain.
 
 - Le chemin de réparation des anciennes instances de blocs est lui aussi groupé : définitions par modèle et instances existantes par record sont lues par lots, puis seules les instances manquantes sont insérées. Il n'y a plus de lecture de définitions/blocs par fiche dans la transaction de réparation.
+
+## Revue qualité MAUI / C# — 1er janvier 2027
+
+### Périmètre et méthode
+Revue statique du composition root, des ViewModels et pages du parcours Contacts, des adaptateurs SQLite concernés, des bindings XAML et des tâches asynchrones. Les conclusions sont des constats de code; elles ne remplacent pas un profilage Android sur appareil réel.
+
+### Points positifs observés
+- ClientsPage.xaml utilise CollectionView pour le répertoire et des x:DataType sur la page et le template : c'est préférable à une BindableLayout non virtualisée pour une liste de contacts.
+- Les ViewModels et pages Contacts/Détail/Édition sont enregistrés Transient; les services SQLite partagés sont enregistrés Singleton derrière des abstractions.
+- Les handlers d'événements MAUI async void sont majoritairement des handlers d'UI; les exceptions des actions de page sont traitées par affichage d'erreur.
+- Les mises à jour de la collection du répertoire après recherche différée sont explicitement marshalisées sur le thread UI.
+- La persistance SQLite est centralisée dans SQLiteDatabaseCoordinator et sérialisée par un verrou asynchrone; les repositories appliquent les filtres workspace.
+
+### Défauts et risques à traiter
+
+#### P1 — Cycle de vie du CancellationTokenSource de recherche
+ClientsViewModel.ScheduleSearch annulait l'ancien CTS sans synchroniser l'annulation avec son Dispose dans le finally du worker. Une frappe arrivant précisément pendant cette fenêtre pouvait appeler Cancel() sur un CTS déjà disposé. Correction appliquée : verrou privé autour de l'échange/annulation et de la remise à null; le dispose intervient après la sortie de la section critique.
+
+#### P1 — Rafraîchissements asynchrones fire-and-forget
+ClientDetailsViewModel.SelectPage et ClientDynamicRecordViewModel.SelectPage déclenchent des rafraîchissements avec _ = ...Async(). Le premier peut se terminer après une sélection de page plus récente et afficher des données obsolètes; plusieurs rafraîchissements d'historique peuvent aussi se chevaucher. La gestion d'erreur interne limite les exceptions non observées, mais ne résout pas la course. À corriger avec une annulation/version de requête et une publication conditionnelle des résultats.
+
+#### P1 — Chargement de fiche non protégé contre les appels concurrents
+ClientDynamicRecordViewModel.LoadAsync(record, template, ...) remplace plusieurs collections et identifiants d'état pendant des await et ne possède pas de garde contre deux chargements simultanés. Si une navigation ou un rechargement est déclenché avant la fin du précédent, les collections peuvent représenter le mauvais contact. Ajouter un SemaphoreSlim ou une stratégie latest-request-wins avec CancellationTokenSource lié au cycle de vie de la page, puis tester deux chargements concurrents.
+
+#### P2 — Gestion du cycle de vie de la page Détail
+ClientDetailsPage.OnDisappearing retire l'abonnement Shell.Navigating, ce qui est correct, mais les opérations de chargement, d'historique et d'autosave ne sont pas toutes liées à un token de cycle de vie. Une page qui disparaît peut donc continuer des lectures et tenter de mettre à jour son ViewModel. Introduire un token de page pour les lectures annulables, sans annuler une sauvegarde déjà engagée qui protège des données utilisateur.
+
+#### P2 — Erreurs et concurrence de l'historique
+RefreshAgendaHistoryAsync intercepte toutes les exceptions, y compris OperationCanceledException, et les convertit en message d'erreur visible. Il n'y a pas de garde contre les appels concurrents et IsAgendaHistoryLoading peut repasser à false alors qu'une autre requête est toujours active. Prévoir un token/version et ne traiter l'annulation attendue ni comme erreur ni comme fin d'une requête plus récente.
+
+#### P2 — Chargement groupé des records dynamiques
+GetRecordsAsync respecte le workspace et regroupe les lectures, mais effectue une transaction de réparation même si toutes les instances de blocs existent déjà. Ce comportement est sûr mais conserve un passage en écriture à chaque refresh. À mesurer; une optimisation lecture d'abord / transaction seulement si réparation nécessaire devra conserver la protection contre les créations concurrentes.
+
+#### P2 — Matérialisation des blocs/champs
+Dans GetRecordsAsync, chaque bloc reparcourt toutes les définitions de champs du modèle (fields.Where(...)). Indexer une fois les champs par BlockDefinitionId réduirait le coût CPU pour les modèles volumineux. Le coût est secondaire par rapport aux allers-retours SQLite, mais facile à améliorer après test.
+
+#### P2 — BindableLayout pour les champs dynamiques
+Les templates dynamiques utilisent plusieurs BindableLayout dans une page scrollable. C'est acceptable pour les fiches courtes et préserve le layout imbriqué, mais ce n'est pas virtualisé. Si un modèle peut contenir des centaines de champs/objets, le coût de mesure, de rendu et de mémoire augmente. Définir une limite UX raisonnable ou passer à une liste virtualisée quand la structure le permet; ne pas imbriquer des CollectionView dans un ScrollView sans architecture de défilement adaptée.
+
+#### P3 — Composition root et configuration
+MauiProgram est lisible mais concentre tous les enregistrements et factories; extraire des méthodes d'extension par module (Contacts, DynamicForms, Agenda, Backup) améliorerait la maintenance sans changer les durées de vie. L'identifiant Android par défaut com.companyname.ultimatemanager est encore un placeholder; le garde-fou Play Store le bloque correctement. Ce point doit être résolu avant publication.
+
+#### P3 — Projections partielles SQLite
+SqliteContactRepository.GetDirectoryAsync hydrate ContactRow avec une projection partielle. C'est un gain légitime, mais fragile si le mapper est ensuite modifié pour supposer des colonnes détail non sélectionnées. Introduire un DTO ContactDirectoryRow dédié (ou un mapper explicitement limité) pour rendre le contrat de projection auto-documenté et empêcher les valeurs par défaut de se propager dans un modèle détail.
+
+### Recommandations MAUI transversales
+- Garder CollectionView pour les collections longues; réserver BindableLayout aux collections petites et bornées.
+- Garder x:DataType sur les pages/templates pour compiler les bindings et détecter les erreurs tôt; auditer les templates qui en sont dépourvus.
+- Toute mutation d'ObservableCollection ou propriété liée doit être faite sur le thread UI; les services/repositories ne doivent jamais toucher directement aux contrôles.
+- Les handlers async void doivent rester limités aux événements/overrides MAUI et contenir une frontière d'exception; les méthodes métier exposent Task.
+- Annuler les lectures devenues inutiles à la disparition/changement de contact; ne pas annuler une écriture critique après que l'utilisateur a confirmé une sauvegarde.
+- Éviter Task.Run pour les opérations I/O SQLite déjà asynchrones et éviter .Result/.Wait() sur le thread UI.
+
+### État des corrections
+- [x] Correction du cycle de vie concurrent du CTS de recherche (ClientsViewModel).
+- [ ] Rafraîchissements page/historique : latest-request-wins et annulation.
+- [ ] Sérialisation/annulation des chargements de fiche dynamique.
+- [ ] Token de cycle de vie de page pour les lectures annulables.
+- [ ] DTO dédié à la projection de répertoire.
+- [ ] Indexation des champs par bloc dans le batch dynamique.
+- [ ] Tests de concurrence et CI après chaque correction.
+- [ ] Profilage sur appareil Android réel, notamment rendu des fiches avec gros modèles.
