@@ -243,6 +243,12 @@ static Task TestSharedEditingSession()
     Assert(!session.IsUnlocked(summaryId), "Unlocking a block must not unlock an independent field.");
     Assert(session.SetUnlocked(summaryId, true), "An independent field must unlock separately.");
     Assert(session.IsUnlocked(summaryId), "The independent field lock state must be tracked.");
+
+    var groupFieldIds = new[] { commentId };
+    session.SetUnlocked(groupFieldIds, true);
+    Assert(session.IsUnlocked(commentId), "A group lock transition must unlock each field independently.");
+    session.SetUnlocked(groupFieldIds, false);
+    Assert(!session.IsUnlocked(commentId), "A group lock transition must relock each field.");
     Assert(session.SetUnlocked(summaryId, false), "Relocking an unlocked field must change its state.");
     Assert(!session.SetUnlocked(summaryId, false), "Relocking an already locked field must be a no-op.");
     Assert(session.SetUnlocked(blockId, false), "Relocking an unlocked block must change its state.");
@@ -257,6 +263,13 @@ static Task TestSharedEditingSession()
     var baseline = session.GetValuesToRestore();
     Assert(baseline[summaryId] == "initial summary", "Rollback must return the original summary by stable ID.");
     Assert(baseline[commentId] == "initial comment", "Rollback must preserve the original comment by stable ID.");
+
+    var restored = new Dictionary<Guid, string>();
+    session.RestoreValues((id, value) => restored[id] = value);
+    Assert(restored[summaryId] == "initial summary" && restored[commentId] == "initial comment",
+        "Shared rollback must restore every baseline value by stable ID.");
+    Assert(!session.IsDirty, "Shared rollback must clear dirty state without ending the session.");
+    Assert(session.IsActive, "Shared rollback must keep the edit session active.");
 
     var duplicateRejected = false;
     try
