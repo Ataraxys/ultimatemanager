@@ -171,7 +171,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 
         // Closing the last lock without changing data must return to read-only
         // immediately; a real pending edit keeps the save/cancel bar available.
-        if (!block.IsUnlocked && !_item!.Blocks.Any(item => item.IsUnlocked))
+        if (!block.IsUnlocked && !IsSummaryUnlocked && !_item!.Blocks.Any(item => item.IsUnlocked))
         {
             RefreshDirtyState();
             if (!IsDirty)
@@ -285,6 +285,12 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         {
             if (_item is null) return;
             await _viewModel.SaveDetailsAsync(_item);
+            foreach (var block in _item.Blocks)
+            {
+                block.IsUnlocked = false;
+                foreach (var field in block.Fields) field.IsUnlocked = false;
+            }
+            IsSummaryUnlocked = false;
             CaptureOriginalValues();
             _editingSession.Complete();
             StatusText = "Modification sauvegardée";
