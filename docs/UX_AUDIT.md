@@ -92,3 +92,40 @@ This inventory is static XAML inspection only; it is not a runtime performance o
 - Les fiches historiques sans provenance source, les champs renseignés supprimés et les changements de type non convertis sont bloqués sans mutation ; le repository réexécute les contrôles dans la transaction d'application.
 - CI sur le SHA exact : harness 133 PASS, 0 échec ; build Android Release PASS, 0 avertissement, 0 erreur (workflow #52906127886).
 - Les points UX non validés restent inchangés : session commune Contact/Rendez-vous, drag/drop tactile, auto-scroll, TalkBack/Voice Access, grandes polices, responsive, performance mesurée et parcours utilisateur débutant.
+
+
+---
+
+## Ré-audit UX du HEAD courant — 31 décembre 2026
+
+Le rapport de référence détaillé est la section 11 de docs/02-roadmap/ULTIMATEMANAGER_GLOBAL_AUDIT_2026-12-31.md.
+
+**Défauts P0 confirmés :**
+- perte de focus dans le nom d'un bloc/champ déclenche SaveStructureAsync et peut valider avant le bouton explicite ;
+- ajout/suppression de champ depuis un bloc déverrouillé persiste la structure hors du brouillon structure ;
+- l'autosave débouncé décrit par cet audit n'est pas implémenté ; FlushAutoSaveAsync est actuellement un no-op ;
+- le détail AgendaHistory peut être quitté sans garde des modifications en attente ;
+- les pièces jointes AgendaHistory sont persistées immédiatement hors de la baseline d'édition.
+
+**Inventaire XAML actualisé** (comptage des balises de contrôles réelles, pas des propriétés attachées) :
+
+| Écran | ScrollView | BindableLayout | CollectionView | Boutons | Gesture recognizers |
+|---|---:|---:|---:|---:|---:|
+| ClientEditPage | 4 | 8 | 0 | 35 | 17 |
+| ClientDetailsPage | 2 | 8 | 0 | 22 | 5 |
+| TemplateEditorPage | 2 | 5 | 0 | 25 | 9 |
+| AgendaHistoryDetailPage | 1 | 2 | 0 | 4 | 2 |
+| AgendaPage | 0 | 0 | 2 | 5 | 2 |
+| ClientsPage | 0 | 1 | 1 | 4 | 1 |
+
+**Recommandation graphique :**
+- Consultation : nom en texte, tags, blocs lisibles, valeurs présentées comme contenu, cadenas discret et actions contextuelles.
+- Contenu : même rendu que consultation ; seuls les champs déverrouillés sont éditables ; barre basse et état de sauvegarde communs.
+- Structure : onglets de pages + discret, cartes de blocs/champs, poignée distincte, panneau d'ajout Bloc / Champ / Liste, propriétés contextuelles, aperçu, Undo/Redo, Annuler/Appliquer.
+- Déplacement : lift → hover → place, insertion fine, une seule cible valide, auto-scroll progressif, alternative Déplacer vers…
+- Agenda : cibles de dates de 48 dp minimum, cartes avec heure/objet/contact/statut.
+- Rendez-vous : métadonnées obligatoires affichées une seule fois ; Summary et champs personnalisés séparés.
+
+**Contrôles visuels à corriger :** styles globaux Button/CheckBox/DatePicker à 44 dp ; tuiles de calendrier à 43 dp ; cadenas AgendaHistory à 40 × 40 ; identité Contact encore en Entry IsReadOnly ; TimePicker sans HH:mm ; splash violet et icône verte.
+
+Le workflow #52920975927 valide le harness et le build Android, pas le runtime. TalkBack, Voice Access, grandes polices, contraste, responsive, auto-scroll et drag/drop restent NOT RUN.

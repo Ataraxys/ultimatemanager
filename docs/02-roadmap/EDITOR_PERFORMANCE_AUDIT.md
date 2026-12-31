@@ -355,3 +355,34 @@ Corrections livrées depuis le relevé précédent :
 Le premier passage du harness sur le commit précédent avait révélé une assertion obsolète dans ce scénario. Elle a été corrigée, puis le harness complet a été rejoué avec succès sur le SHA ci-dessus. Il ne s'agit pas d'une suppression de contrôle de production.
 
 **Limites restantes :** les deux jobs verts prouvent le harness automatisé et la compilation Android Release, pas les gestes tactiles, TalkBack, l'auto-scroll, la saisie réelle ni le cycle d'édition sur appareil. Aucun APK installable n'est produit par ce workflow. La validation runtime Android reste donc **NOT RUN**.
+
+
+---
+
+## Ré-audit performance — HEAD courant, 31 décembre 2026
+
+**Workflow #52920975927 :** harness 158 PASS / 0 FAIL ; build Android Release PASS / 0 warning / 0 error. Aucun profilage runtime sur téléphone dans cette passe.
+
+| Écran | ScrollView | BindableLayout | CollectionView |
+|---|---:|---:|---:|
+| ClientEditPage | 4 | 8 | 0 |
+| ClientDetailsPage | 2 | 8 | 0 |
+| TemplateEditorPage | 2 | 5 | 0 |
+| AgendaHistoryDetailPage | 1 | 2 | 0 |
+| AgendaPage | 0 | 0 | 2 |
+| ClientsPage | 0 | 1 | 1 |
+
+Les zones dynamiques Contact/Template restent en BindableLayout dans des zones défilantes. Le risque de matérialisation complète existe pour les grandes fiches ; cela justifie un prototype mesuré, pas un remplacement aveugle.
+
+AutomaticBackupService sérialise les demandes, mais chaque appel reconstruit le ZIP complet du Workspace et de ses pièces jointes. Plusieurs mutations structurelles appellent ce chemin ; le bouton de sauvegarde ClientEditPage demande aussi une archive après les sous-opérations qui peuvent déjà en avoir créé une. Recommandation : coalescer les demandes par opération utilisateur et produire un seul snapshot après un lot cohérent.
+
+Protocole de mesure sur appareil réel :
+- démarrage à froid et première interaction ;
+- répertoire, recherche, filtres ;
+- ouverture d'une fiche à 5/20, 15/75 et 30/150 blocs/champs ;
+- saisie dans les types de champs ;
+- scroll, drag/drop, auto-scroll, Undo/Redo et changement de page ;
+- sauvegarde/annulation et création d'archive ;
+- mémoire, allocations, frame jank et ANR.
+
+Comparer avant/après dans les mêmes conditions. Ne pas déclarer de gain sans mesure reproductible.

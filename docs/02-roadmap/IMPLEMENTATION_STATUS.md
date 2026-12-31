@@ -1,4 +1,4 @@
-# État d’implémentation — UltimateManager
+Photographie historique issue de develop conservée dans les sections ci-dessous. **État courant vérifié :** branche feature/pre-playstore-hardening, HEAD 24ef4d641835bac0ffd2109fb901379a3133f523, workflow #52920975927 : harness SQLite/Dynamic Forms 158 PASS, 0 FAIL ; build MAUI Android Release PASS, 0 avertissement, 0 erreur. Aucun test runtime Android n'est revendiqué. La génération et la signature de l'APK restent effectuées localement par le propriétaire dans Visual Studio.
 
 État de référence : photographie fonctionnelle issue de `develop` au démarrage du lot de préparation Play Store. Mise à jour courante : `feature/pre-playstore-hardening`, SHA `24f9ce33d5690e267697ff15dbc11d5dfbed0c2`, workflow #52906127886 — harness 133 PASS, Android Release PASS (0 warning, 0 error). Les corrections de durcissement sont suivies sur une branche dédiée dérivée de `develop`. Les résultats techniques historiques ci-dessous conservent leur SHA d'origine ; ils ne valent pas validation du HEAD courant.
 
@@ -438,3 +438,17 @@ Le harness SQLite et le build Android Release sont verts sur le SHA de code `05a
 Le harness a d'abord détecté une assertion devenue incohérente avec le verrouillage groupé. Cette assertion a été corrigée et le workflow complet a ensuite réussi sur le HEAD indiqué. Les résultats des SHA antérieurs restent historiques et ne remplacent pas cette validation.
 
 La réussite CI n'autorise pas encore à déclarer l'éditeur validé sur appareil. Les parcours de déverrouillage, modification, annulation, sauvegarde, navigation, réouverture et drag-and-drop doivent encore être vérifiés au runtime Android avant d'ouvrir les tests manuels utilisateur.
+
+
+## État courant après ré-audit — 31 décembre 2026
+
+- HEAD vérifié : 24ef4d641835bac0ffd2109fb901379a3133f523.
+- Workflow #52920975927 : 158 scénarios PASS, 0 FAIL ; Android Release PASS, 0 warning, 0 error.
+- Identité/provenance : migrations v12/v13, SourceFieldDefinitionId et SystemRole présents ; sauvegardes complètes conservent la provenance et les rôles.
+- Propagation : aperçu et contrôles transactionnels présents.
+- P0 UX : commit structurel déclenché sur Unfocused ; mutations structurelles immédiates depuis le mode contenu ; autosave approuvé mais non implémenté ; sortie AgendaHistory sans garde dirty ; pièce jointe persistée hors session.
+- P1 : verrouillage de groupe Contact non atomique ; cibles 44/43/40 dp ; format 24 h non forcé ; sauvegardes ZIP complètes répétées ; MapProvider couplé à Shell/Views ; clés étrangères SQLite non activées.
+- Performance : BindableLayout encore utilisé dans les zones défilantes de l'éditeur ; prototype CollectionView et profilage appareil non réalisés.
+- Restauration complète indisponible ; ne pas présenter l'export ZIP comme une restauration.
+- Tests tactiles, TalkBack, Voice Access, grandes polices et performances Android : NOT RUN.
+- Référence détaillée : docs/02-roadmap/ULTIMATEMANAGER_GLOBAL_AUDIT_2026-12-31.md, section 11.

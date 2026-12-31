@@ -261,3 +261,148 @@ Les anciennes fiches sans provenance sont toujours refusées en mode fermé. L'a
 6. **P1 — Play Store** : traiter séparément chaque prérequis de publication listé dans `PLAY_STORE_READINESS.md`; un build Release vert ne signifie pas que l'application est publiable.
 
 **Conclusion :** le lot P0 de propagation est livré et validé automatiquement. L'audit global reste ouvert, principalement sur le cycle d'édition partagé, l'UX runtime, l'accessibilité, les performances, la restauration et les prérequis Play Store.
+
+
+---
+
+## 11. Ré-audit complet du HEAD courant — 31 décembre 2026
+
+**Branche :** feature/pre-playstore-hardening  
+**HEAD inspecté :** 24ef4d641835bac0ffd2109fb901379a3133f523  
+**Workflow :** [#52920975927](https://github.com/Ataraxys/ultimatemanager/actions/runs/52920975927)  
+**Harness :** 158 PASS, 0 FAIL. **Build Android Release :** PASS, 0 warning, 0 error.  
+**Runtime Android :** NOT RUN. Cette section est une revue statique du code, des XAML, des ViewModels, des services, de SQLite, des sauvegardes, des tests et des documents actifs. Les gestes, performances, TalkBack et zones tactiles ne sont pas déclarés validés sans appareil.
+
+Les sections précédentes restent l'historique des constats à leurs SHA. Cette section décrit le HEAD courant et prévaut pour son état actuel.
+
+### 11.1 Acquis confirmés à préserver
+
+- Identité métier par IDs stables ; libellés facultatifs, modifiables et dupliqués.
+- Provenance inter-template SourceFieldDefinitionId (migration v12) et rôles sémantiques SystemRole (migration v13).
+- Aperçu de propagation pour tous/contacts sélectionnés, contrôles non destructifs et revalidation transactionnelle.
+- Projets Domain, Application et Infrastructure ; tests de frontières.
+- Coordinateur SQLite à connexion sérialisée et transactions explicites.
+- SaveContactDetails / SqliteContactDetailsRepository assurent une écriture atomique du contact et de ses valeurs dynamiques.
+- Compilation XAML stricte, Nullable et SourceGen activés ; build actuel sans warning.
+- Manifeste Android avec allowBackup=false et usesCleartextTraffic=false ; chemins et tailles des documents contrôlés.
+- EditActionBar est déjà partagé ; AgendaHistoryDetailPage réutilise ClientEditPage pour l'édition de structure.
+- Trois thèmes (nature, neon, atlantic) et ressources de couleurs dynamiques déjà en place.
+
+### 11.2 P0 — intégrité des brouillons et promesse Annuler/Enregistrer
+
+**P0.1 — Le focus perdu valide la structure.** Dans ClientEditPage.xaml.cs, OnBlockNameUnfocused et OnFieldNameUnfocused appellent SaveStructureAsync. Cette méthode appelle SaveTemplateChangesAsync, qui persiste la structure et quitte l'état draft. Ensuite CancelStructureEditingAsync appelle CancelStructureDraftAsync, qui ne fait rien si le draft a déjà été validé. Renommer un bloc/champ puis toucher ailleurs peut donc enregistrer avant l'action explicite. Le bouton Annuler peut quitter sans restaurer la structure initiale.  
+**Correction :** Unfocused ne modifie que le brouillon en mémoire ; seule l'action explicite Enregistrer/Appliquer persiste. Annuler restaure tout le snapshot structurel. Tester renommage, focus, Annuler, navigation, rechargement et erreur.
+
+**P0.2 — Le mode contenu permet des mutations structurelles hors brouillon.** ClientDetailsViewModel.AddFieldToBlockAsync/DeleteFieldFromBlockAsync appellent ClientDynamicRecordViewModel.AddFieldAsync/DeleteFieldAsync. Hors draft, ces méthodes écrivent immédiatement la structure et lancent une sauvegarde. RecordEditingSession capture les valeurs, pas la structure ; CancelEditingAsync ne peut donc pas annuler ces mutations.  
+**Correction :** le mode contenu ne modifie que les valeurs. Conserver le même menu et les mêmes types, mais faire passer Ajouter/Supprimer par le brouillon du mode structure et son Apply/Cancel.
+
+**P0.3 — L'autosave approuvé n'est pas implémenté.** UX_AUDIT.md décrit un autosave débouncé, un état de sauvegarde et une annulation restaurant la baseline. Dans le code courant, ScheduleAutoSave marque surtout les changements en attente et FlushAutoSaveAsync retourne Task.CompletedTask dans les ViewModels examinés. Les parcours reposent encore sur une validation explicite.  
+**Correction :** un seul pipeline d'autosave débouncé pour les valeurs ; états En attente / Enregistrement / Enregistré / Échec ; Annuler restaure et persiste la baseline si des valeurs ont déjà été autosauvegardées ; aucun bouton de sauvegarde concurrent. La structure conserve son cycle séparé Apply/Cancel. Garder les transactions structure et valeurs séparées et atomiques, sans transaction globale artificielle.
+
+**P0.4 — Le détail AgendaHistory peut être quitté sans garde dirty.** AgendaHistoryDetailPage.OnCloseClicked navigue directement ; aucun garde OnDisappearing équivalent à ClientDetailsPage n'a été trouvé. Le retour Shell/système peut abandonner des valeurs sans proposer Enregistrer / Abandonner / Rester.  
+**Correction :** protéger fermeture, retour Shell et retour système ; attendre toute sauvegarde en cours.
+
+**P0.5 — Les pièces jointes AgendaHistory ont un cycle de commit différent.** AttachDocumentAsync copie le fichier, écrit immédiatement la valeur du champ et lance la sauvegarde. Le document n'appartient pas à la baseline capturée par la session.  
+**Correction :** intégrer la pièce jointe au brouillon/rollback ou l'annoncer comme action autonome immédiatement enregistrée, avec état de succès/échec et règle de remplacement explicite.
+
+### 11.3 P1 — cohérence UX/UI
+
+- **Verrouillage Contact :** ClientDetailsViewModel.ToggleBlockLockAsync appelle SetUnlocked séparément pour le bloc et les champs ; AgendaHistory et ClientEdit utilisent SetGroupUnlocked. Aligner le parcours Contact sur la transition atomique pilotée par BlockDefinitionId.
+- **Heure 24 h :** MeetingEditorPage utilise TimePicker sans Format="HH:mm" ; le format dépend donc de la culture de l'appareil. Imposer HH:mm et tester saisie, affichage, sauvegarde et rechargement.
+- **Zones tactiles :** les styles globaux Button, CheckBox et DatePicker ont un minimum de 44 ; QuietButton ne fixe pas de minimum. AgendaPage a des tuiles de jour de 43 dp de large ; AgendaHistoryDetailPage a des cadenas de 40 × 40. Porter toutes les cibles réelles à 48 × 48 dp.
+- **Consultation :** ClientDetailsPage affiche l'identité dans un Entry IsReadOnly ; utiliser un Label en consultation et réserver Entry au mode édition.
+- **Libellé accessible :** le crayon AgendaHistory annonce « Modifier le rendez-vous » alors qu'il ouvre l'éditeur de structure ; le renommer en « Modifier la structure de la fiche du rendez-vous ».
+- **Accessibilité :** des descriptions sémantiques existent, mais leur couverture XAML, l'ordre de lecture et les parcours TalkBack/Voice Access ne sont pas prouvés.
+- **Contraste/typo :** les trois thèmes existent, mais aucun rapport de contraste ou test grande police n'a été produit. Vérifier 4,5:1 pour le texte courant, 3:1 pour les éléments non textuels et un corps de texte d'au moins 12 sp.
+- **Identité visuelle :** l'icône utilise le vert #176B57, le splash encore le violet #512BD4 ; aligner l'écran de démarrage sur la marque.
+- **Navigation :** AppShell expose Contacts, Agenda et Outils. Groupes/Activités ne doivent pas être ajoutés comme destinations vides ; leur absence reste un écart produit de roadmap.
+
+### 11.4 P1 — architecture et maintenabilité
+
+**Moteur commun : partiellement réalisé.** EditActionBar et RecordEditingSession sont partagés ; ClientEditPage est réutilisé pour la structure d'AgendaHistory. Mais la coordination du contenu reste répartie entre ClientDetailsViewModel, ClientEditViewModel et le code-behind AgendaHistoryDetailPage : baseline, dirty tracking, locks, autosave, rollback, navigation et erreurs ne sont pas orchestrés par un même service.
+
+**Cible :** un service de session de contenu indépendant de MAUI portant baseline, dirty, IDs déverrouillés, autosave et rollback ; des adaptateurs Contact et AgendaHistory traduisent leurs valeurs sans dupliquer le cycle. Garder les règles spécifiques à chaque domaine. MeetingEditorPage édite l'entité Meeting standard : partager composants et conventions de formulaire, sans le forcer dans le moteur de fiche dynamique.
+
+Autres constats :
+- Domain/Application/Infrastructure sont de vraies frontières, mais Views/ViewModels et plusieurs services restent dans le projet MAUI ; Clean Architecture partielle.
+- ClientEditPage.xaml.cs fait environ 3 393 lignes ; ClientEditViewModel environ 1 389 ; ClientDynamicRecordViewModel environ 1 443. Extraire progressivement le contrôleur d'interactions structurelles (drag/drop, auto-scroll, cibles/payloads) et les orchestrateurs de session, sans refonte cosmétique.
+- GoogleMapProvider dans Services/MauiLocationPicker.cs référence LocationPickerPage et Shell.Current : un service de localisation ne doit pas piloter la navigation MAUI. Déplacer la navigation dans Presentation et garder recherche/géocodage derrière des ports.
+- MeetingEditorViewModel charge tous les contacts à chaque ouverture et lance LoadContactAddressesForSelectionAsync en fire-and-forget. Ajouter annulation/versionnement, gestion explicite des erreurs et sélection recherchable si le volume augmente.
+
+### 11.5 P1 — performance et persistance
+
+Inventaire des contrôles XAML réels (les propriétés attachées ne sont pas comptées comme des contrôles) :
+
+| Écran | ScrollView | BindableLayout | CollectionView | Boutons | Gesture recognizers |
+|---|---:|---:|---:|---:|---:|
+| ClientEditPage | 4 | 8 | 0 | 35 | 17 |
+| ClientDetailsPage | 2 | 8 | 0 | 22 | 5 |
+| TemplateEditorPage | 2 | 5 | 0 | 25 | 9 |
+| AgendaHistoryDetailPage | 1 | 2 | 0 | 4 | 2 |
+| AgendaPage | 0 | 0 | 2 | 5 | 2 |
+| ClientsPage | 0 | 1 | 1 | 4 | 1 |
+
+Les zones dynamiques Contact et Template restent des BindableLayout dans des zones défilantes. Le risque de matérialisation complète est réel pour les grandes fiches, mais aucun ralentissement précis n'est revendiqué sans mesure. Prototyper CollectionView sur 5/20, 15/75 et 30/150 blocs/champs ; ne l'adopter que si drag/drop, saisie, focus, scroll, auto-scroll, Undo/Redo et accessibilité restent conformes.
+
+**Sauvegardes automatiques coûteuses :** AutomaticBackupService sérialise les demandes, mais chaque appel exécute CompleteBackupService.CreateAsync, qui reconstruit le ZIP complet du Workspace et de ses pièces jointes. Plusieurs mutations structurelles appellent ce chemin ; ClientEditPage.OnSaveClicked demande aussi une archive après les sous-opérations qui peuvent déjà en avoir créé une. Coalescer les demandes par opération utilisateur, créer un seul snapshot après un lot cohérent et sortir le travail d'archive du chemin de saisie UI.
+
+**SQLite :**
+- Aucun PRAGMA foreign_keys=ON ni contrainte FK SQL/attribut n'a été trouvé dans le code actif examiné. SQLite désactive les FK par défaut. Inventorier les orphelins, définir les relations, migrer et activer le pragma par connexion après validation.
+- WAL n'est pas configuré. Ce n'est pas automatiquement un défaut : le coordinateur sérialise déjà les opérations. Mesurer la contention avant de changer le journal.
+- Export ZIP complet présent, mais PickAndRestoreAsync reste indisponible : ne pas présenter l'export comme une stratégie complète de reprise.
+- allowBackup=false et usesCleartextTraffic=false sont de bons garde-fous. Vérifier les transferts appareil-à-appareil Android 12+ séparément.
+- Aucune couche de chiffrement applicatif SQLite/archives n'a été identifiée dans les dépendances examinées ; évaluer le besoin selon le modèle de menace et prévoir la gestion de clés avant toute implémentation.
+
+### 11.6 Carte et fournisseur
+
+La décision produit préfère OpenStreetMap derrière une abstraction ; MauiProgram enregistre GoogleMapProvider/GooglePlaceSearchProvider. Ne pas basculer aveuglément vers le Nominatim public : sa politique interdit l'autocomplétion côté client et limite l'usage à une requête par seconde. Les tuiles publiques OSM n'autorisent pas le préchargement massif ni les cartes hors ligne. Séparer rendu cartographique, recherche d'adresses, géocodage inverse et navigation de la page ; choisir un fournisseur qui offre l'autocomplétion attendue, des conditions compatibles et un coût maîtrisé.
+
+### 11.7 Recommandations graphiques consolidées
+
+- **Répertoire :** titre + recherche immédiatement visible + filtres en chips + compteur ; cartes compactes avec nom, tags, infos utiles et actions contextuelles ; une seule action Ajouter évidente.
+- **Consultation Contact :** nom en texte, tags, sections/blocs lisibles ; valeurs comme contenu, pas comme contrôles désactivés ; cadenas discret par bloc ; téléphone/e-mail/carte/document uniquement si pertinents.
+- **Édition contenu :** même rendu que consultation ; seuls les champs déverrouillés deviennent éditables ; barre basse commune et état de sauvegarde clair ; aucune commande de structure.
+- **Édition structure :** barre supérieure identifiant le mode ; onglets de pages avec petit + ; cartes de blocs/champs et poignée distincte ; panneau bas Bloc / Champ / Liste ; propriétés contextuelles ; aperçu fidèle ; Undo/Redo ; Annuler/Appliquer.
+- **Drag :** lift → hover → place ; carte flottante, insertion fine animée, voisins qui s'écartent, une seule cible valide, auto-scroll progressif, alternative « Déplacer vers… ».
+- **Agenda :** mois + Aujourd'hui, bande de dates avec cibles 48 dp, cartes montrant heure/objet/contact/statut.
+- **Détail rendez-vous :** métadonnées obligatoires regroupées une seule fois ; Summary distinct ; blocs personnalisés ensuite ; pièces jointes et URL en actions explicites.
+- **Éditeur rendez-vous standard :** objet, date, début/fin HH:mm, contact recherchable, lieu/adresse, notes et rappel ; barre Enregistrer/Annuler stable.
+- **Tokens :** conserver Surface, TextPrimary, TextSecondary, Border, Accent et états sémantiques ; DynamicResource ; corps 14–16 sp, labels secondaires au moins 12 sp, espacement 4/8/12/16/24 dp et cibles 48 dp.
+
+### 11.8 Ordre de correction
+
+| Priorité | Lot | Critère de sortie |
+|---|---|---|
+| P0 | Retirer les commits sur Unfocused | Renommage, focus, Annuler et rechargement prouvent le rollback intégral |
+| P0 | Séparer contenu et structure Contact | Ajouter/Supprimer passent par le brouillon structure ; Annuler restaure tout |
+| P0 | Autosave commun du contenu | Un seul pipeline débouncé, statuts exacts, rollback persistant, tests Contact + AgendaHistory |
+| P0 | Sortie AgendaHistory et pièces jointes | Retour système protégé ; règle de commit des documents cohérente |
+| P1 | Session commune et cadenas groupés | Même baseline/dirty/locks/rollback ; SetGroupUnlocked pour les blocs |
+| P1 | 24 h et accessibilité | HH:mm ; cibles 48 dp ; TalkBack/Voice Access |
+| P1 | Sauvegarde coalescée | Une archive par opération cohérente |
+| P1 | Carte | Navigation sortie du service ; recherche et géocodage séparés ; décision OSM/Google |
+| P1 | SQLite | Audit orphelins, migrations FK, pragma activé et tests de rollback/workspace |
+| P1 | Virtualisation mesurée | Prototype validé sur appareil sans régression |
+| P2 | Maintenabilité/responsive | Découpage par responsabilités ; téléphone/tablette/grande largeur testés |
+| P2 | Restauration/chiffrement | Restore transactionnel, pièces jointes, décision de chiffrement/clé |
+| P2 | Groups/Activities | Modèle et parcours complets ; aucune destination vide |
+
+### 11.9 Sources officielles consultées
+
+- .NET MAUI performance : https://learn.microsoft.com/dotnet/maui/deployment/performance
+- .NET MAUI CollectionView : https://learn.microsoft.com/dotnet/maui/user-interface/controls/collectionview
+- .NET MAUI compiled bindings : https://learn.microsoft.com/dotnet/maui/fundamentals/data-binding/compiled-bindings
+- .NET MAUI accessibility : https://learn.microsoft.com/dotnet/maui/fundamentals/accessibility
+- Android accessibility (48 dp, contrast, text scale, alternatives to gestures) : https://developer.android.com/design/ui/mobile/guides/foundations/accessibility
+- Android responsive/adaptive layouts : https://developer.android.com/develop/ui/views/layout/responsive-adaptive-design-with-views
+- SQLite foreign keys : https://www.sqlite.org/foreignkeys.html
+- SQLite transactions : https://www.sqlite.org/lang_transaction.html
+- Android Auto Backup : https://developer.android.com/identity/data/autobackup
+- Nominatim usage policy : https://operations.osmfoundation.org/policies/nominatim/
+- OSM tile usage policy : https://operations.osmfoundation.org/policies/tiles/
+
+### 11.10 Définition du 100 %
+
+L'audit statique est réconcilié avec le HEAD ci-dessus, mais l'objectif 100 % n'est pas atteint. Il le sera lorsque tous les P0 sont corrigés et testés, les P1 sont corrigés ou explicitement reportés, les recommandations ont des critères d'acceptation, et les parcours tactiles/accessibilité/performance ont été validés sur Android. Le build et le harness verts ne remplacent pas ces preuves.
+
+Aucun chantier Play Store ni génération d'APK par l'agent n'est inclus ; la génération/signature locale reste dans Visual Studio.
