@@ -23,6 +23,9 @@ public sealed class SqliteClientService : IClientService
     public async Task<IReadOnlyList<Client>> GetAllAsync(CancellationToken cancellationToken = default) =>
         (await _directory.GetAllAsync(cancellationToken)).Select(ClientContactMapper.Map).ToList();
 
+    public async Task<IReadOnlyList<Client>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default) =>
+        (await _directory.GetByIdsAsync(ids, cancellationToken)).Select(ClientContactMapper.Map).ToList();
+
     public async Task<Client?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         (await _directory.GetByIdAsync(id, cancellationToken)) is { } contact
             ? ClientContactMapper.Map(contact)
