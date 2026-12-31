@@ -650,7 +650,7 @@
                     <Button Text="Bloc de champs" ImageSource="layers.svg"
                             Clicked="OnAddBlockFromSheetClicked"
                             HorizontalOptions="Fill" Padding="14,12" />
-                    <Button Text="Réutiliser un bloc enregistré" ImageSource="copy.svg"
+                    <Button Text="Réutiliser un bloc enregistré" ImageSource="layers.svg"
                             Clicked="OnAddBlockFromTemplateSheetClicked"
                             HorizontalOptions="Fill" Padding="14,12" />
                     <Button Text="Agenda ou historique" ImageSource="calendar_days.svg"
