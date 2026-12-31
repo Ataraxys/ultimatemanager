@@ -705,9 +705,13 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private async void OnBlockOptionsClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: DynamicRecordBlockItem block } ||
-            block.IsStandaloneGroup || block.IsSystemRequired)
+            block.IsStandaloneGroup || !_viewModel.IsStructureEditing)
             return;
-        var actions = new[] { "Déplacer vers…", "Copier", "Enregistrer comme modèle", "Supprimer le bloc" };
+        // The required agenda section is movable/copyable, but cannot be deleted:
+        // it anchors every appointment record and its custom detail fields.
+        var actions = block.IsSystemRequired
+            ? new[] { "Déplacer vers…", "Copier", "Enregistrer comme modèle" }
+            : new[] { "Déplacer vers…", "Copier", "Enregistrer comme modèle", "Supprimer le bloc" };
         var selected = await DisplayActionSheetAsync(
             block.IsStandaloneGroup ? "Champ autonome" : $"Bloc « {block.Name} »",
             "Annuler",
@@ -723,7 +727,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         else if (selected == "Déplacer vers…")
         {
             var orderedBlocks = _viewModel.EditableDynamicBlocks
-                .Where(item => !item.IsStandaloneGroup && !item.IsSystemRequired)
+                .Where(item => !item.IsStandaloneGroup)
                 .ToList();
             var sourceIndex = orderedBlocks.FindIndex(item => item.BlockDefinitionId == block.BlockDefinitionId);
             var others = orderedBlocks
