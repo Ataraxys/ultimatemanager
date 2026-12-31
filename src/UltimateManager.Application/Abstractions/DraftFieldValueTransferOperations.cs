@@ -1,41 +1,35 @@
-using UltimateManager.Domain.Enums;
-
 namespace UltimateManager.Application.Abstractions;
 
-public readonly record struct DraftFieldKey(FieldType Type, string Label);
-public readonly record struct DraftFieldValue(FieldType Type, string? Label, string SerializedValue);
-public readonly record struct DraftFieldDefinitionKey(Guid Id, FieldType Type, string? Label);
+public readonly record struct DraftFieldValue(Guid FieldDefinitionId, string SerializedValue);
 
-/// <summary>Pure matching rules for carrying values between draft template definitions.</summary>
+/// <summary>
+/// Carries draft values only when the exact same stable field definition survives
+/// a structure edit. Labels and field types are presentation/schema metadata and
+/// are never used as identity or as a fallback matching key.
+/// </summary>
 public static class DraftFieldValueTransferOperations
 {
-    public static void MergeUniqueValues(IDictionary<DraftFieldKey, string> savedValues, IEnumerable<DraftFieldValue> currentFields)
+    public static void MergeUniqueValues(
+        IDictionary<Guid, string> savedValues,
+        IEnumerable<DraftFieldValue> currentFields)
     {
         ArgumentNullException.ThrowIfNull(savedValues);
         ArgumentNullException.ThrowIfNull(currentFields);
-        var groups = currentFields
-            .Select(field => (Key: CreateKey(field.Type, field.Label), field.SerializedValue))
-            .Where(item => item.Key.Label.Length > 0)
-            .GroupBy(item => item.Key);
-        foreach (var group in groups)
+
+        foreach (var field in currentFields)
         {
-            if (group.Count() == 1) savedValues[group.Key] = group.Single().SerializedValue;
-            else savedValues.Remove(group.Key);
+            if (field.FieldDefinitionId == Guid.Empty)
+                continue;
+            savedValues[field.FieldDefinitionId] = field.SerializedValue;
         }
     }
 
-    public static IReadOnlyDictionary<Guid, DraftFieldKey> GetUniqueTargetKeys(IEnumerable<DraftFieldDefinitionKey> targetFields)
+    public static IReadOnlySet<Guid> GetUniqueTargetIds(IEnumerable<Guid> targetFieldIds)
     {
-        ArgumentNullException.ThrowIfNull(targetFields);
-        return targetFields
-            .Select(field => (field.Id, Key: CreateKey(field.Type, field.Label)))
-            .Where(item => item.Id != Guid.Empty && item.Key.Label.Length > 0)
-            .GroupBy(item => item.Key)
-            .Where(group => group.Count() == 1)
-            .Select(group => group.Single())
-            .ToDictionary(item => item.Id, item => item.Key);
+        ArgumentNullException.ThrowIfNull(targetFieldIds);
+        var ids = targetFieldIds.Where(id => id != Guid.Empty).ToArray();
+        if (ids.Length != ids.Distinct().Count())
+            throw new InvalidOperationException("Le modèle contient des identifiants de champ dupliqués.");
+        return ids.ToHashSet();
     }
-
-    private static DraftFieldKey CreateKey(FieldType type, string? label) =>
-        new(type, string.IsNullOrWhiteSpace(label) ? string.Empty : label.Trim().ToUpperInvariant());
 }
