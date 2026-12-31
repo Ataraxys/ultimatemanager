@@ -111,8 +111,6 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
         var requiredBlockId = _requiredBlockId;
         if (requiredBlockId == Guid.Empty)
             throw new InvalidOperationException("L’identifiant de la section obligatoire du rendez-vous n’est pas configuré.");
-        if (requiredBlockId == Guid.Empty)
-            throw new InvalidOperationException("La section obligatoire du rendez-vous est introuvable.");
         if (!template.Blocks.Any(block => block.Block.Id == requiredBlockId))
             throw new InvalidOperationException("La section obligatoire du rendez-vous n'est pas présente dans le modèle chargé.");
         var record = new EntityRecordModel
