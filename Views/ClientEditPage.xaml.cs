@@ -460,7 +460,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnBlockLockClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: DynamicRecordBlockItem block }) return;
+        if (_viewModel.IsStructureEditing || sender is not Button { BindingContext: DynamicRecordBlockItem block }) return;
         try
         {
             await _viewModel.ToggleBlockLockAsync(block);
@@ -665,7 +665,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnBlockLockIconClicked(object? sender, EventArgs e)
     {
-        if (GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem block ||
+        if (_viewModel.IsStructureEditing ||
+            GetDropTargetBindingContext(sender) is not DynamicRecordBlockItem block ||
             block.IsSystemRequired)
             return;
 
