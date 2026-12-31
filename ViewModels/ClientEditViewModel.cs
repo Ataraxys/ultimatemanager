@@ -1131,6 +1131,26 @@ public partial class ClientEditViewModel(
         CancellationToken cancellationToken = default) =>
         MovePageItemOnSelectedPageAsync("Block", sourceBlockId, "Block", targetBlockId, placeAfter, cancellationToken);
 
+    public async Task RemoveListObjectFromPageAsync(
+        string objectKey,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(objectKey))
+            return;
+
+        var updatedPages = Pages.Select(page => page with
+        {
+            Items = page.Items.Where(item =>
+                !string.Equals(item.Type, "List", StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(item.ObjectKey, objectKey, StringComparison.OrdinalIgnoreCase)).ToArray()
+        }).ToList();
+        if (updatedPages.SelectMany(page => page.Items).Count() ==
+            Pages.SelectMany(page => page.Items).Count())
+            return;
+
+        await SavePageLayoutAsync(updatedPages, SelectedPageId, cancellationToken);
+    }
+
     public async Task MovePageItemToEndAsync(
         string itemType,
         Guid itemId,
