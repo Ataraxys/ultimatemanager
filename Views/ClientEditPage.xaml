@@ -675,10 +675,13 @@
                     Stroke="{DynamicResource Gray200}" StrokeShape="RoundRectangle 24">
                 <VerticalStackLayout Spacing="12">
                     <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="Ajouter un champ" FontSize="18" FontFamily="OpenSansSemibold" VerticalOptions="Center" />
+                        <Label x:Name="FieldPickerTitle" Text="Ajouter un champ autonome" FontSize="18"
+                               FontFamily="OpenSansSemibold" VerticalOptions="Center" />
                         <Button Grid.Column="1" Text=" " ImageSource="x.svg" Clicked="OnCloseObjectPickerSheetsClicked"
                                 Padding="8,4" WidthRequest="48" HeightRequest="48" BackgroundColor="Transparent" SemanticProperties.Description="Fermer le sélecteur" />
                     </Grid>
+                    <Label Text="Choisissez le type de donnée à afficher." FontSize="13"
+                           TextColor="{DynamicResource Gray500}" />
                     <ScrollView MaximumHeightRequest="520">
                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding FieldPaletteItems}" Spacing="6">
                             <BindableLayout.ItemTemplate>
