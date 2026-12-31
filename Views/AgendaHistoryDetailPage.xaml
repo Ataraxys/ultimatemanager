@@ -69,7 +69,7 @@
                         <Label Text="SUMMARY" FontSize="10" CharacterSpacing="1.1"
                                FontAttributes="Bold" TextColor="{DynamicResource TextSecondary}" />
                         <Editor Text="{Binding Report, Mode=TwoWay}" AutoSize="TextChanges"
-                                MinimumHeightRequest="90" TextColor="{DynamicResource TextPrimary}"
+                                MinimumHeightRequest="90" TextColor="{DynamicResource TextPrimary}" IsEnabled="{Binding Source={x:Reference PageRoot}, Path=IsEditing}"
                                 Placeholder="Ajouter un résumé du rendez-vous…"
                                 PlaceholderColor="{DynamicResource TextSecondary}"
                                 BackgroundColor="{DynamicResource SurfaceAlt}" />
@@ -160,7 +160,7 @@
                         Style="{StaticResource QuietButton}" IsVisible="{Binding HasUrl}" />
             </VerticalStackLayout>
         </ScrollView>
-        <views:EditActionBar Grid.Row="2" IsVisible="{Binding IsEditing}"
+        <views:EditActionBar Grid.Row="2" IsVisible="{Binding Source={x:Reference PageRoot}, Path=IsDirty}"
                              IsSaveVisible="True" ShowStatus="True"
                              StatusText="{Binding Source={x:Reference PageRoot}, Path=StatusText}"
                              CancelClicked="OnCancelClicked" SaveClicked="OnSaveClicked" />
