@@ -79,7 +79,7 @@
             </Border>
             </VerticalStackLayout>
 
-            <Label Text="Pages de la fiche" Style="{StaticResource SectionTitle}" />
+            <Label Text="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsExternalRecord, Converter={StaticResource ExternalRecordSectionTitleConverter}, ConverterParameter=Pages}" Style="{StaticResource SectionTitle}" />
 
             <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
                 <ScrollView x:Name="PageTabsScrollView" Orientation="Horizontal" HorizontalScrollBarVisibility="Never" HorizontalOptions="Fill">
@@ -452,7 +452,7 @@
                                                                  InputTransparent="True" />
                                                       </Border>
                                                      
-                                                     <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnFieldOptionsClicked" Padding="8,2" WidthRequest="48" HeightRequest="48" FontSize="20" BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding CanEditStructure}" SemanticProperties.Description="Options du champ" />
+                                                     <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnFieldOptionsClicked" Padding="8,2" WidthRequest="48" HeightRequest="48" FontSize="20" BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding CanShowStructureOptions}" SemanticProperties.Description="Options du champ" />
                                                 </Grid>
                                                 <VerticalStackLayout IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
                                                                      InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}"
