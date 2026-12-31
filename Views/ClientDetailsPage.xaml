@@ -553,7 +553,7 @@
             </VerticalStackLayout>
     </ScrollView>
     <views:EditActionBar Grid.Row="1"
-                         IsVisible="{Binding IsEditing}"
+                         IsVisible="{Binding HasPendingChanges}"
                          IsSaveVisible="True"
                          ShowStatus="True"
                          ShowPendingHint="{Binding HasPendingChanges}"
