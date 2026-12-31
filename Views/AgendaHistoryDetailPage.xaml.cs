@@ -345,7 +345,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         base.OnDisappearing();
     }
 
-    private void OnEditStructureClicked(object? sender, EventArgs e)
+    private void OnEditAppointmentClicked(object? sender, EventArgs e)
     {
         // "Modifier" edits this appointment, not the contact template. The
         // dynamic structure has its own entry point in the template-management
