@@ -64,10 +64,17 @@ public sealed class AgendaListPresetService : IListPresetService
             var existingCriteria = JsonSerializer.Deserialize<AgendaListCriteria>(existing.CriteriaJson, JsonOptions)
                 ?? new AgendaListCriteria(ContactId: contactId);
             var existingMappings = DeserializeFieldMappings(existing.FieldMappingsJson);
-            var existingSetup = await EnsureAgendaRecordTemplateStructureAsync(
-                existing.RecordTemplateId, existingCriteria, existingMappings, cancellationToken);
-            var existingTemplateReady = existingSetup.Template;
-            var requiredBlockId = existingSetup.RequiredBlockId;
+            // Opening an existing history is a read operation. Never normalize or
+            // replace its dynamic template here: existing record instances may still
+            // reference its blocks, and a presentation read must not mutate structure.
+            var existingTemplateReady = await _templateCatalog.GetByIdAsync(
+                existing.RecordTemplateId, cancellationToken)
+                ?? throw new InvalidOperationException("Le modèle de fiche rendez-vous est introuvable.");
+            var requiredBlockId = existingCriteria.RequiredBlockId ?? Guid.Empty;
+            var existingRoleFieldIds = existingMappings
+                .GroupBy(mapping => mapping.SourceFieldKey, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => group.Single().FieldDefinitionId,
+                    StringComparer.OrdinalIgnoreCase);
             var existingFieldDefinitions = existingTemplateReady.Blocks.SelectMany(block => block.Fields)
                 .Concat(existingTemplateReady.StandaloneFields ?? [])
                 .ToDictionary(field => field.Id);
@@ -239,9 +246,9 @@ public sealed class AgendaListPresetService : IListPresetService
                 ?.FieldDefinitionId;
             var summaryFieldId = mappedSummaryId is Guid mappedId && existingFieldDefinitions.ContainsKey(mappedId)
                 ? mappedId
-                : existingSetup.FieldIds.GetValueOrDefault("agenda.notes");
-            var commentsFieldId = existingSetup.FieldIds.GetValueOrDefault("system.comments");
-            var documentsFieldId = existingSetup.FieldIds.GetValueOrDefault("system.documents");
+                : existingRoleFieldIds.GetValueOrDefault("agenda.notes");
+            var commentsFieldId = existingCriteria.CommentsFieldId ?? Guid.Empty;
+            var documentsFieldId = existingCriteria.DocumentsFieldId ?? Guid.Empty;
             Guid? urlFieldId = existingCriteria.UrlFieldId is Guid configuredUrlId &&
                 existingFieldDefinitions.ContainsKey(configuredUrlId)
                     ? configuredUrlId
