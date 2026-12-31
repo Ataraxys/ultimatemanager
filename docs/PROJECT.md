@@ -401,3 +401,39 @@ Ces propositions ne sont pas des exigences pour la première livraison Android.
 Une recommandation n'est pas considérée comme implémentée parce qu'elle est documentée ou compilée. Chaque objectif doit être relié à un comportement, des critères d'acceptation et des preuves de test. Les interactions tactiles, responsive et accessibilité nécessitent une validation sur appareil/plateforme réelle.
 
 
+
+
+---
+
+## Exigences fonctionnelles confirmées par le propriétaire
+
+Ces règles expriment le comportement attendu du produit. Elles ne signifient pas que chaque fonctionnalité est déjà implémentée ; consulter STATUS.md pour l'état réel.
+
+### Contacts et relations métier
+- Les contacts peuvent être regroupés dans des Groupes ; les Groupes sont rattachés à des Activités. Le modèle doit rester extensible et ne pas réduire un Groupe à un simple filtre.
+- Chaque contact peut porter plusieurs tags, plusieurs numéros de téléphone et plusieurs adresses.
+- Une adresse est un objet structuré avec coordonnées latitude/longitude et accès cartographique ; ne pas créer un champ GPS autonome visible comme substitut à l'adresse.
+- Les champs téléphone et e-mail proposent des actions contextuelles : appeler le numéro et ouvrir l'application de messagerie.
+- Intégration WhatsApp personnelle MVP : si un numéro est présent, proposer l'ouverture du contact ou l'appel WhatsApp. Aucun message ne doit être prérempli.
+
+### Templates, fiches et listes
+- Les templates sont facultatifs : l'utilisateur peut créer une fiche sans imposer un modèle.
+- L'utilisateur peut sauvegarder un template explicitement et choisir de l'appliquer à tous les contacts ou à une sélection. Une propagation doit afficher son périmètre et préserver les valeurs selon les identités canoniques.
+- Le constructeur propose explicitement Bloc, Champ ou Liste. Un objet Agenda est un type de Liste sélectionné par l'utilisateur ; il n'est pas injecté automatiquement dans les pages.
+- La présentation de la liste Agenda reste une présentation métier stable ; le modèle de fiche associé est personnalisable séparément.
+- Les objets Liste doivent être génériques et réutilisables par plusieurs sources métier, pas codés uniquement pour l'Agenda.
+
+### Modes d'édition
+- Consultation : contenu lisible, actions contextuelles pertinentes.
+- Modification du contenu : seules les valeurs des champs déverrouillés changent ; les définitions, l'ordre et les blocs ne changent pas.
+- Modification de structure : création, suppression, déplacement et configuration des pages, blocs, champs et listes.
+- Le cadenas de bloc reste discret : fermé coloré, ouvert neutre, sans popup décorative. Un bloc déverrouillé expose les mêmes actions d'ajout et les mêmes objets que l'éditeur de structure, sans contourner le brouillon structurel.
+- En mode réorganisation, les champs ne sont pas éditables ; une seule session de déplacement est active. Les zones de dépôt ne s'affichent que pendant le geste, les cibles invalides sont refusées, l'auto-scroll est maîtrisé et une alternative accessible « Déplacer vers… » est disponible.
+- Un bloc déplacé entraîne tout le bloc. Un champ appartenant à un bloc reste dans ce bloc ; les champs autonomes restent au niveau de la page. Aucun déplacement inter-blocs implicite.
+- L'heure des rendez-vous est toujours présentée et saisie en format 24 heures.
+
+### Principes visuels
+- Préférer des icônes petites et discrètes aux gros boutons textuels lorsque l'action est secondaire.
+- Éviter la saturation de commandes ; présenter les actions selon le contexte et l'élément sélectionné.
+- Consultation et édition conservent la même hiérarchie visuelle. Ne pas simuler un champ de saisie avec un contrôle désactivé ou en lecture seule.
+- Toute action importante doit avoir un état de chargement, succès, erreur et annulation compréhensible.
