@@ -165,3 +165,5 @@ Les étapes 1 à 4 sont maintenant implémentées sur `feature/pre-playstore-har
 - Les blocs, définitions de champs et valeurs sont ensuite chargés par lots de 500, puis assemblés en mémoire par ID de record/template. Les champs autonomes sont inclus.
 - `RefreshListDropdownsAsync` collecte les IDs manquants puis hydrate le cache par lot, au lieu d'appeler `GetRecordAsync` une fois par occurrence. Les records déjà chargés sont réutilisés entre les dropdowns.
 - À valider par CI; les benchmarks de tailles réelles restent nécessaires pour quantifier le gain.
+
+- Le chemin de réparation des anciennes instances de blocs est lui aussi groupé : définitions par modèle et instances existantes par record sont lues par lots, puis seules les instances manquantes sont insérées. Il n'y a plus de lecture de définitions/blocs par fiche dans la transaction de réparation.
