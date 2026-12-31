@@ -21,6 +21,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
     }
     private bool _isDirty;
     private string _statusText = string.Empty;
+    private readonly RecordEditingSession _editingSession = new();
     private Dictionary<AgendaHistoryDisplayCell, string> _originalValues = [];
     private string _originalReport = string.Empty;
     private string _originalComments = string.Empty;
@@ -84,6 +85,10 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 
         _item.PropertyChanged -= OnAppointmentPropertyChanged;
         _item.PropertyChanged += OnAppointmentPropertyChanged;
+        var sessionValues = cells.Where(cell => cell.FieldDefinitionId != Guid.Empty)
+            .GroupBy(cell => cell.FieldDefinitionId)
+            .Select(group => new KeyValuePair<Guid, string>(group.Key, group.First().Value));
+        _editingSession.Begin(sessionValues);
         IsDirty = false;
     }
 
@@ -108,7 +113,13 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 
         var cellsChanged = _originalValues.Any(pair =>
             !string.Equals(pair.Key.Value ?? string.Empty, pair.Value, StringComparison.Ordinal));
-        IsDirty = cellsChanged
+        var sessionValues = _item.Blocks.SelectMany(block => block.Fields)
+            .Concat(_item.DisplayCells)
+            .Where(cell => cell.FieldDefinitionId != Guid.Empty)
+            .GroupBy(cell => cell.FieldDefinitionId)
+            .Select(group => new KeyValuePair<Guid, string>(group.Key, group.First().Value));
+        var sessionDirty = _editingSession.RefreshDirty(sessionValues);
+        IsDirty = sessionDirty || cellsChanged
             || !string.Equals(_item.Report ?? string.Empty, _originalReport, StringComparison.Ordinal)
             || !string.Equals(_item.Comments ?? string.Empty, _originalComments, StringComparison.Ordinal)
             || !string.Equals(_item.Url ?? string.Empty, _originalUrl, StringComparison.Ordinal);
@@ -135,6 +146,8 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         }
 
         IsSummaryUnlocked = !IsSummaryUnlocked;
+        if (_item.ReportFieldId != Guid.Empty)
+            _editingSession.SetUnlocked(_item.ReportFieldId, IsSummaryUnlocked);
         if (!IsSummaryUnlocked && !_item!.Blocks.Any(block => block.IsUnlocked))
         {
             RefreshDirtyState();
@@ -163,6 +176,8 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         }
 
         block.IsUnlocked = !block.IsUnlocked;
+        if (block.Fields.Count > 0 && block.Fields[0].FieldDefinitionId != Guid.Empty)
+            _editingSession.SetUnlocked(block.Fields[0].FieldDefinitionId, block.IsUnlocked);
         foreach (var field in block.Fields)
             field.IsUnlocked = block.IsUnlocked;
 
@@ -285,6 +300,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
             if (_item is null) return;
             await _viewModel.SaveDetailsAsync(_item);
             CaptureOriginalValues();
+            _editingSession.Complete();
             StatusText = "Modification sauvegardée";
             IsEditing = false;
         }
@@ -317,6 +333,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 
         IsEditing = false;
         IsSummaryUnlocked = false;
+        _editingSession.Complete();
         IsDirty = false;
         StatusText = string.Empty;
     }
