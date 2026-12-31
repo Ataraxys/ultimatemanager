@@ -29,7 +29,7 @@
             <Border Padding="12,9" StrokeThickness="0" StrokeShape="RoundRectangle 12"
                     BackgroundColor="{DynamicResource Secondary}"
                     IsVisible="{Binding IsExistingStructureEditing}">
-                <Label Text="MODE STRUCTURE  ·  Déverrouillez un bloc pour ajouter ses champs. Maintenez les poignées pour déplacer les éléments ; glissez un onglet pour réordonner les pages."
+                <Label Text="{Binding StructureModeDescription}"
                        FontSize="12" TextColor="{DynamicResource Primary}" />
             </Border>
             <Border Padding="12,9" StrokeThickness="0" StrokeShape="RoundRectangle 12"
