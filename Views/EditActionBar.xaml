@@ -11,7 +11,7 @@
         <Border.Shadow>
             <Shadow Brush="#40000000" Offset="0,3" Radius="12" Opacity="0.16" />
         </Border.Shadow>
-        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="10">
             <Button Grid.Column="0" Text="＋  Ajouter" Clicked="OnAddClicked"
                     Padding="14,9" CornerRadius="18"
                     BackgroundColor="{DynamicResource AccentSoft}" TextColor="{DynamicResource Accent}"
@@ -37,7 +37,7 @@
                        TextColor="{DynamicResource TextSecondary}"
                        IsVisible="{Binding Source={x:Reference Root}, Path=ShowPendingHint}" />
             </VerticalStackLayout>
-            <Button Grid.Column="4"
+            <Button Grid.Column="3"
                     Text="×"
                     Clicked="OnCancelClicked"
                     WidthRequest="42" HeightRequest="42"
