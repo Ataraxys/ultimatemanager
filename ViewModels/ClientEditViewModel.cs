@@ -49,12 +49,9 @@ public partial class ClientEditViewModel(
         OnPropertyChanged(nameof(SelectedPageId));
         OnPropertyChanged(nameof(EditableDynamicBlocks));
     }
-    private readonly DebouncedAsyncOperation _dynamicAutoSave = new();
-    private readonly DebouncedAsyncOperation _coreAutoSave = new();
     private bool _isLoadingClient;
     private bool _coreAutoSavePending;
     private bool _hasPendingChanges;
-    private readonly SemaphoreSlim _coreSaveGate = new(1, 1);
     private readonly HashSet<DynamicRecordFieldItem> _observedFields = [];
     private static readonly HashSet<string> AutoSaveProperties =
     [
@@ -368,7 +365,6 @@ public partial class ClientEditViewModel(
         if (!_isExistingClient || _isLoadingClient)
             return;
 
-        _coreAutoSavePending = true;
         HasPendingChanges = true;
         AutoSaveStatus = "Modifications en attente";
         OnPropertyChanged(nameof(AutoSaveStatus));
@@ -806,15 +802,9 @@ public partial class ClientEditViewModel(
             OnPropertyChanged(nameof(HasAutoSaveError));
     }
 
-    public async Task FlushAutoSaveAsync(CancellationToken cancellationToken = default)
-    {
-        if (!_isExistingClient)
-            return;
-
-        // Explicit validation owns persistence. Navigation and lock changes must never save implicitly.
-        await _dynamicAutoSave.CancelAsync();
-        _coreAutoSave.Cancel();
-    }
+    // Kept for compatibility with existing navigation callers. It deliberately
+    // performs no persistence: only the explicit Validate action may save edits.
+    public Task FlushAutoSaveAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     private void ObserveDynamicFields()
     {
@@ -849,45 +839,6 @@ public partial class ClientEditViewModel(
     private void ScheduleAutoSave()
     {
         MarkPendingChanges();
-    }
-
-    private async Task SavePendingFieldValuesAsync(CancellationToken cancellationToken)
-    {
-        for (var attempt = 0; attempt < 3; attempt++)
-        {
-            if (await _dynamicRecordViewModel.SaveAsync(cancellationToken))
-                return;
-            if (attempt < 2)
-                await Task.Delay(200, cancellationToken);
-        }
-
-        throw new InvalidOperationException("La sauvegarde est occupée ou indisponible. Les modifications restent en mémoire.");
-    }
-
-    private async Task SaveDynamicFieldsAfterPauseAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            IsSaving = true;
-            OnPropertyChanged(nameof(IsSaving));
-            await SavePendingFieldValuesAsync(cancellationToken);
-            AutoSaveStatus = "Enregistré automatiquement";
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch
-        {
-            AutoSaveStatus = "Échec de sauvegarde — réessayez";
-        }
-        finally
-        {
-            IsSaving = false;
-            OnPropertyChanged(nameof(IsSaving));
-            OnPropertyChanged(nameof(AutoSaveStatus));
-            OnPropertyChanged(nameof(HasAutoSaveError));
-        }
     }
 
     public void SelectPage(Guid pageId)
@@ -1286,7 +1237,6 @@ public partial class ClientEditViewModel(
             IsBusy = true;
             var client = CreateClient(latitudeValue, longitudeValue);
             await _clientService.UpdateAsync(client);
-            _coreAutoSavePending = false;
             HasPendingChanges = false;
             AutoSaveStatus = "Modification sauvegardée";
             OnPropertyChanged(nameof(AutoSaveStatus));
