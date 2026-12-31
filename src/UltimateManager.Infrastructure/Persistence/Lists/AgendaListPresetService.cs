@@ -60,10 +60,11 @@ public sealed class AgendaListPresetService : IListPresetService
             });
         if (existing is not null)
         {
-            var existingTemplateReady = await EnsureAgendaRecordTemplateStructureAsync(
-                existing.RecordTemplateId, cancellationToken);
             var existingCriteria = JsonSerializer.Deserialize<AgendaListCriteria>(existing.CriteriaJson, JsonOptions)
                 ?? new AgendaListCriteria(ContactId: contactId);
+            var existingMappings = DeserializeFieldMappings(existing.FieldMappingsJson);
+            var existingTemplateReady = await EnsureAgendaRecordTemplateStructureAsync(
+                existing.RecordTemplateId, existingCriteria, existingMappings, cancellationToken);
             var requiredBlockId = ResolveConfiguredBlockId(
                 existingCriteria.RequiredBlockId,
                 existingTemplateReady.Blocks,
@@ -201,7 +202,6 @@ public sealed class AgendaListPresetService : IListPresetService
                 }
             }
 
-            var existingMappings = DeserializeFieldMappings(existing.FieldMappingsJson);
             var mappedSummaryId = existingMappings.FirstOrDefault(mapping =>
                 string.Equals(mapping.SourceFieldKey, "agenda.notes", StringComparison.OrdinalIgnoreCase))
                 ?.FieldDefinitionId;
@@ -268,7 +268,8 @@ public sealed class AgendaListPresetService : IListPresetService
         if (recordTemplate is null)
             recordTemplate = await _templateRepository.CreateAsync("Fiche rendez-vous", "ListItem", cancellationToken);
 
-        recordTemplate = await EnsureAgendaRecordTemplateStructureAsync(recordTemplate.Id, cancellationToken);
+        recordTemplate = await EnsureAgendaRecordTemplateStructureAsync(
+            recordTemplate.Id, null, [], cancellationToken);
 
         var fieldsById = recordTemplate.Blocks.SelectMany(block => block.Fields)
             .Concat(recordTemplate.StandaloneFields ?? [])
@@ -394,6 +395,8 @@ public sealed class AgendaListPresetService : IListPresetService
 
     private async Task<DynamicFormTemplate> EnsureAgendaRecordTemplateStructureAsync(
         Guid templateId,
+        AgendaListCriteria? configuredCriteria,
+        IReadOnlyList<ListFieldSourceMapping> configuredMappings,
         CancellationToken cancellationToken)
     {
         var template = await _templateCatalog.GetByIdAsync(templateId, cancellationToken)
