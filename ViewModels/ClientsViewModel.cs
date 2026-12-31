@@ -13,6 +13,7 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
     private readonly IClientService _clientService = clientService;
     private IReadOnlyList<Client> _sourceClients = [];
     private readonly Dictionary<Guid, IReadOnlyList<string>> _tagsByClientId = [];
+    private readonly object _searchDebounceSync = new();
     private CancellationTokenSource? _searchDebounceCts;
     private bool _hasLoadedSuccessfully;
     private long _directoryInvalidationVersion;
@@ -76,9 +77,16 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
 
     private void ScheduleSearch()
     {
-        _searchDebounceCts?.Cancel();
-        var cancellation = new CancellationTokenSource();
-        _searchDebounceCts = cancellation;
+        CancellationTokenSource cancellation;
+        lock (_searchDebounceSync)
+        {
+            _searchDebounceCts?.Cancel();
+            cancellation = new CancellationTokenSource();
+            _searchDebounceCts = cancellation;
+        }
+
+        // This worker only delays and marshals the final collection update to the
+        // UI thread. Its exceptions are observed by RunDebouncedSearchAsync.
         _ = RunDebouncedSearchAsync(cancellation);
     }
 
@@ -102,8 +110,11 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
         }
         finally
         {
-            if (ReferenceEquals(_searchDebounceCts, cancellation))
-                _searchDebounceCts = null;
+            lock (_searchDebounceSync)
+            {
+                if (ReferenceEquals(_searchDebounceCts, cancellation))
+                    _searchDebounceCts = null;
+            }
             cancellation.Dispose();
         }
     }
