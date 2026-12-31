@@ -38,6 +38,8 @@ public sealed class RecordEditingSession
     public bool SetUnlocked(Guid elementId, bool unlocked)
     {
         if (!IsActive) throw new InvalidOperationException("No editing session is active.");
+        if (elementId == Guid.Empty)
+            throw new ArgumentException("An editing element must have a stable ID.", nameof(elementId));
         return unlocked ? _unlocked.Add(elementId) : _unlocked.Remove(elementId);
     }
 
@@ -46,7 +48,13 @@ public sealed class RecordEditingSession
     public bool RefreshDirty(IEnumerable<KeyValuePair<Guid, string>> currentValues)
     {
         ArgumentNullException.ThrowIfNull(currentValues);
-        var current = currentValues.ToDictionary(pair => pair.Key, pair => pair.Value ?? string.Empty);
+        var snapshot = currentValues.ToArray();
+        if (snapshot.Any(pair => pair.Key == Guid.Empty))
+            throw new ArgumentException("Editing element IDs cannot be empty.", nameof(currentValues));
+        if (snapshot.Select(pair => pair.Key).Distinct().Count() != snapshot.Length)
+            throw new ArgumentException("Editing element IDs must be unique.", nameof(currentValues));
+
+        var current = snapshot.ToDictionary(pair => pair.Key, pair => pair.Value ?? string.Empty);
         IsDirty = _baseline.Count != current.Count ||
             _baseline.Any(pair => !current.TryGetValue(pair.Key, out var value) ||
                 !string.Equals(pair.Value, value, StringComparison.Ordinal));
