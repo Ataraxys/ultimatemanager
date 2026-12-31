@@ -240,11 +240,35 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                                 fields.TryGetValue(documentsId, out var documentsDefinition)
                 ? documentsDefinition
                 : null;
-            if (reportFieldId is not null && reportField is null ||
-                criteria?.CommentsFieldId is not null && commentsField is null ||
+            // Optional enrichment fields can be removed from a customized template
+            // while old list criteria still retain their IDs. Treat those references
+            // as stale metadata, not as a reason to make the entire appointment
+            // history unavailable. Existing record values are left untouched; only
+            // valid definitions are exposed to the UI.
+            if (reportFieldId is not null && reportField is null)
+                reportFieldId = null;
+            if (criteria?.CommentsFieldId is not null && commentsField is null ||
                 criteria?.DocumentsFieldId is not null && documentField is null ||
                 criteria?.UrlFieldId is not null && urlField is null)
-                throw new InvalidOperationException("La configuration des champs système du rendez-vous référence un champ absent du modèle.");
+            {
+                var repairedCriteria = criteria with
+                {
+                    CommentsFieldId = commentsField is null ? null : criteria.CommentsFieldId,
+                    DocumentsFieldId = documentField is null ? null : criteria.DocumentsFieldId,
+                    UrlFieldId = urlField is null ? null : criteria.UrlFieldId,
+                    SummaryFieldId = reportFieldId
+                };
+                var repairedJson = JsonSerializer.Serialize(repairedCriteria, JsonOptions);
+                if (!string.Equals(repairedJson, list.CriteriaJson, StringComparison.Ordinal))
+                {
+                    list = await _listRepository.SaveAsync(list with
+                    {
+                        CriteriaJson = repairedJson,
+                        UpdatedAt = DateTime.UtcNow
+                    }, cancellationToken);
+                }
+                criteria = repairedCriteria;
+            }
 
             var links = await _listRepository.GetSourceLinksAsync(list.Id, cancellationToken);
             var records = new List<AgendaHistoryRecordItem>();
