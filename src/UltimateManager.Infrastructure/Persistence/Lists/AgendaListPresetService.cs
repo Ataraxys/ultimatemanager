@@ -242,8 +242,10 @@ public sealed class AgendaListPresetService : IListPresetService
                 : existingSetup.FieldIds.GetValueOrDefault("agenda.notes");
             var commentsFieldId = existingSetup.FieldIds.GetValueOrDefault("system.comments");
             var documentsFieldId = existingSetup.FieldIds.GetValueOrDefault("system.documents");
-            var urlFieldId = existingCriteria.UrlFieldId is Guid configuredUrlId && existingFieldDefinitions.ContainsKey(configuredUrlId)
-                ? configuredUrlId : null;
+            Guid? urlFieldId = existingCriteria.UrlFieldId is Guid configuredUrlId &&
+                existingFieldDefinitions.ContainsKey(configuredUrlId)
+                    ? configuredUrlId
+                    : null;
             var upgradedCriteria = existingCriteria with
             {
                 RequiredBlockId = requiredBlockId,
