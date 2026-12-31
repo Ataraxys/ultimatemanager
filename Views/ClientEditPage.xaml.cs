@@ -2464,9 +2464,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             var sourceIndex = fieldTargetBlock.Fields.IndexOf(source);
             var targetIndex = fieldTargetBlock.Fields.IndexOf(targetField);
             if (sourceIndex < 0 || targetIndex < 0) return false;
-            var insertionIndex = targetIndex + (insertAfter ? 1 : 0);
-            if (sourceIndex < insertionIndex) insertionIndex--;
-            return insertionIndex == sourceIndex;
+            return !_dragCoordinator.TryGetSiblingInsertionIndex(
+                sourceIndex, targetIndex, fieldTargetBlock.Fields.Count, insertAfter, out _);
         }
 
         if (IsBlockDragActive && context is DynamicRecordBlockItem targetBlock &&
@@ -2483,9 +2482,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             var sourceIndex = blocks.IndexOf(source);
             var targetIndex = blocks.IndexOf(targetBlock);
             if (targetIndex < 0 || sourceIndex < 0) return false;
-            var insertionIndex = targetIndex + (insertAfter ? 1 : 0);
-            if (sourceIndex < insertionIndex) insertionIndex--;
-            return insertionIndex == sourceIndex;
+            return !_dragCoordinator.TryGetSiblingInsertionIndex(
+                sourceIndex, targetIndex, blocks.Count, insertAfter, out _);
         }
 
         return false;
