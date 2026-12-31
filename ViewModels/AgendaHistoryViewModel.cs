@@ -358,9 +358,12 @@ public partial class AgendaHistoryViewModel : ObservableObject, IAgendaHistoryPr
                     .Select(block => new AgendaHistoryBlockItem(
                         block.Name,
                         block.Fields
+                            // Summary has one canonical editor in the dedicated
+                            // header. Excluding it here prevents a second control with
+                            // the same FieldDefinitionId and a second, conflicting lock.
                             .Where(field => field.FieldType != FieldType.Document &&
-                                (!coreFieldIds.Contains(field.Id) ||
-                                 reportFieldId is Guid summaryId && field.Id == summaryId))
+                                !coreFieldIds.Contains(field.Id) &&
+                                !(reportFieldId is Guid summaryId && field.Id == summaryId))
                             .OrderBy(field => field.DisplayOrder)
                             .Select(CreateTemplateCell),
                         block.Id))
