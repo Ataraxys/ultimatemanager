@@ -101,7 +101,6 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
     {
         if (_isNavigatingToChildPage || _isHandlingLeave || !args.CanCancel ||
             args.Source is not (ShellNavigationSource.Pop or ShellNavigationSource.PopToRoot) ||
-            
             (!_viewModel.IsEditing && !_viewModel.HasPendingChanges))
             return;
 

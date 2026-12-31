@@ -418,7 +418,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
     {
         if (_isHandlingLeave || _isNavigatingToChildPage || !args.CanCancel ||
             args.Source is not (ShellNavigationSource.Pop or ShellNavigationSource.PopToRoot) ||
-             (!IsDirty && !IsEditing))
+            (!IsDirty && !IsEditing))
             return;
 
         var target = args.Target;
