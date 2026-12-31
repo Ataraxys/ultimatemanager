@@ -125,6 +125,31 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         StatusText = "Modifications en cours…";
     }
 
+    private void OnToggleSummaryLockClicked(object? sender, EventArgs e)
+    {
+        if (!IsSummaryUnlocked && !IsEditing)
+        {
+            CaptureOriginalValues();
+            IsEditing = true;
+            StatusText = "Modifications en cours…";
+        }
+
+        IsSummaryUnlocked = !IsSummaryUnlocked;
+        if (!IsSummaryUnlocked && !_item!.Blocks.Any(block => block.IsUnlocked))
+        {
+            RefreshDirtyState();
+            if (!IsDirty)
+            {
+                IsEditing = false;
+                StatusText = string.Empty;
+            }
+            else
+            {
+                StatusText = "Modifications en attente";
+            }
+        }
+    }
+
     private void OnToggleBlockLockClicked(object? sender, EventArgs e)
     {
         if (sender is not BindableObject { BindingContext: AgendaHistoryBlockItem block })
