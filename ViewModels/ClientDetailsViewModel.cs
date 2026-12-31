@@ -519,7 +519,6 @@ public partial class ClientDetailsViewModel(
     private void ClearEditingSnapshot()
     {
         _editingClientSnapshot = null;
-        _editingFieldSnapshot = new Dictionary<Guid, string>();
     }
 
     public Task CallDynamicFieldAsync(DynamicRecordFieldItem field)
