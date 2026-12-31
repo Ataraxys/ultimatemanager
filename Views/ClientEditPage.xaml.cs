@@ -700,8 +700,13 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
         else if (selected == "Déplacer vers…")
         {
-            var others = _viewModel.EditableDynamicBlocks
-                .Where(item => !item.IsStandaloneGroup && item.BlockDefinitionId != block.BlockDefinitionId)
+            var orderedBlocks = _viewModel.EditableDynamicBlocks
+                .Where(item => !item.IsStandaloneGroup && !item.IsSystemRequired)
+                .ToList();
+            var sourceIndex = orderedBlocks.FindIndex(item => item.BlockDefinitionId == block.BlockDefinitionId);
+            var others = orderedBlocks
+                .Where((item, index) => index != sourceIndex &&
+                    (sourceIndex < 0 || Math.Abs(index - sourceIndex) > 1))
                 .ToList();
             if (others.Count == 0) return;
             var choices = others.Select((item, index) => $"{index + 1}. {item.Name}").ToArray();
@@ -757,15 +762,32 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             ActivateFieldClipboard(field);
         else if (selected == "Déplacer vers…")
         {
-            var others = sourceBlock.Fields.Where(item => item.Id != field.Id).ToList();
-            var choices = others.Select((item, index) => $"{index + 1}. Avant : {item.Label}").Append("À la fin du bloc").ToArray();
-            var position = await DisplayActionSheetAsync("Nouvelle position", "Annuler", null, choices);
-            if (string.IsNullOrWhiteSpace(position) || position == "Annuler") return;
             var currentIndex = sourceBlock.Fields.IndexOf(field);
-            var targetIndex = position == "À la fin du bloc"
-                ? sourceBlock.Fields.Count - 1
-                : Array.IndexOf(choices, position);
-            if (targetIndex < 0) return;
+            var validTargets = sourceBlock.Fields
+                .Select((item, index) => (Item: item, Index: index))
+                .Where(entry => entry.Item.Id != field.Id &&
+                    (entry.Index != currentIndex + 1))
+                .ToList();
+            var choices = validTargets
+                .Select(entry => $"Avant : {entry.Item.Label}")
+                .ToList();
+            var endIndex = sourceBlock.Fields.Count - 1;
+            if (currentIndex != endIndex)
+                choices.Add("À la fin du bloc");
+            if (choices.Count == 0) return;
+
+            var position = await DisplayActionSheetAsync("Nouvelle position", "Annuler", null, choices.ToArray());
+            if (string.IsNullOrWhiteSpace(position) || position == "Annuler") return;
+            int targetIndex;
+            if (position == "À la fin du bloc")
+                targetIndex = endIndex;
+            else
+            {
+                var choiceIndex = choices.IndexOf(position);
+                if (choiceIndex < 0 || choiceIndex >= validTargets.Count) return;
+                targetIndex = validTargets[choiceIndex].Index;
+            }
+
             var offset = targetIndex - currentIndex;
             if (offset != 0)
                 await _viewModel.MoveFieldAsync(sourceBlock, field, offset);
