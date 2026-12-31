@@ -7,6 +7,18 @@ namespace UltimateManager.Views;
 public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 {
     private bool _isEditing = false;
+    private bool _isSummaryUnlocked;
+
+    public bool IsSummaryUnlocked
+    {
+        get => _isSummaryUnlocked;
+        private set
+        {
+            if (_isSummaryUnlocked == value) return;
+            _isSummaryUnlocked = value;
+            OnPropertyChanged();
+        }
+    }
     private bool _isDirty;
     private string _statusText = string.Empty;
     private Dictionary<AgendaHistoryDisplayCell, string> _originalValues = [];
@@ -109,6 +121,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
     {
         CaptureOriginalValues();
         IsEditing = true;
+        IsSummaryUnlocked = false;
         StatusText = "Modifications en cours…";
     }
 
@@ -127,6 +140,14 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         block.IsUnlocked = !block.IsUnlocked;
         foreach (var field in block.Fields)
             field.IsUnlocked = block.IsUnlocked;
+
+        // Summary is rendered in its own header card, but its permission belongs
+        // to the block that owns the Summary field. Never unlock it globally.
+        IsSummaryUnlocked = _item!.Blocks
+            .Where(item => item.IsUnlocked)
+            .SelectMany(item => item.Fields)
+            .Any(field => string.Equals(field.Label, "Summary", StringComparison.OrdinalIgnoreCase) ||
+                          string.Equals(field.Label, "Compte rendu", StringComparison.OrdinalIgnoreCase));
 
         // Closing the last lock without changing data must return to read-only
         // immediately; a real pending edit keeps the save/cancel bar available.
@@ -266,6 +287,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
             _item.Report = _originalReport;
             _item.Comments = _originalComments;
             _item.Url = _originalUrl;
+            IsSummaryUnlocked = false;
             foreach (var block in _item.Blocks)
             {
                 block.IsUnlocked = false;
@@ -275,6 +297,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         }
 
         IsEditing = false;
+        IsSummaryUnlocked = false;
         IsDirty = false;
         StatusText = string.Empty;
     }
