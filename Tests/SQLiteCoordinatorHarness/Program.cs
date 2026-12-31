@@ -6269,20 +6269,25 @@ static Task TestTemplateAppliesOnlyToSelectedClientsAsync() => WithDynamicServic
 {
     var source = await service.CreateTemplateAsync("Modèle ciblé");
     var sourceBlock = await service.AddBlockAsync(source.Template.Id, "Informations");
-    await service.AddFieldAsync(sourceBlock.Id, "Email", FieldType.Email);
-
-    var previous = await service.CreateTemplateAsync("Ancien modèle");
-    var previousBlock = await service.AddBlockAsync(previous.Template.Id, "Anciennes données");
-    var previousField = await service.AddFieldAsync(previousBlock.Id, "Note", FieldType.ShortText);
-    var previousDefinition = await service.GetTemplateAsync(previous.Template.Id)
-        ?? throw new InvalidOperationException("L’ancien modèle est introuvable.");
+    var sourceField = await service.AddFieldAsync(sourceBlock.Id, "Email", FieldType.Email);
+    var sourceDefinition = await service.GetTemplateAsync(source.Template.Id)
+        ?? throw new InvalidOperationException("Le modèle cible est introuvable.");
 
     var first = CreateClient("Premier", "Ciblé");
     var second = CreateClient("Deuxième", "Ciblé");
     var third = CreateClient("Troisième", "Ciblé");
+    var clientEmails = new Dictionary<Guid, string>
+    {
+        [first.Id] = "first@example.test",
+        [second.Id] = "second@example.test",
+        [third.Id] = "third@example.test"
+    };
     foreach (var client in new[] { first, second, third })
-        await service.CreateClientWithDraftAsync(client, previousDefinition,
-            new Dictionary<Guid, string> { [previousField.Id] = "\"valeur\"" });
+    {
+        var value = JsonSerializer.Serialize(new { text = clientEmails[client.Id] });
+        await service.CreateClientWithDraftAsync(client, sourceDefinition,
+            new Dictionary<Guid, string> { [sourceField.Id] = value });
+    }
 
     var secondOriginalRecord = await service.GetRecordForExternalEntityAsync(second.Id)
         ?? throw new InvalidOperationException("La fiche initiale du deuxième contact est introuvable.");
@@ -6305,6 +6310,10 @@ static Task TestTemplateAppliesOnlyToSelectedClientsAsync() => WithDynamicServic
         "Les contacts sélectionnés doivent recevoir une nouvelle structure privée dérivée du modèle.");
     Assert(secondRecord.Record.TemplateId == secondOriginalRecord.Record.TemplateId,
         "Un contact non sélectionné ne doit pas être modifié.");
+    Assert(firstRecord.Blocks.SelectMany(item => item.Values).Single().ValueJson.Contains("first@example.test") &&
+           thirdRecord.Blocks.SelectMany(item => item.Values).Single().ValueJson.Contains("third@example.test") &&
+           secondRecord.Blocks.SelectMany(item => item.Values).Single().ValueJson.Contains("second@example.test"),
+        "Les valeurs des contacts sélectionnés et non sélectionnés doivent rester liées à leur identité source.");
 });
 
 static Task TestTemplatePropagationHandlesAmbiguousAndOrphanedValuesAsync() =>
