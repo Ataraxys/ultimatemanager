@@ -201,7 +201,7 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
             ErrorMessage = null;
             IsLoading = true;
             var loadVersion = Volatile.Read(ref _directoryInvalidationVersion);
-            _sourceClients = await _clientService.GetAllAsync();
+            _sourceClients = await _clientService.GetDirectoryAsync();
             RebuildTagCache();
             RefreshTagOptions();
             ApplyDirectoryView();
