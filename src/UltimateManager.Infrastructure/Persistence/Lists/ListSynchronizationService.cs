@@ -80,6 +80,7 @@ public sealed class ListSynchronizationService : IListSynchronizationService
 
             var created = 0;
             var updated = 0;
+            var pendingLinks = new List<ListRecordSourceLink>();
             foreach (var occurrence in occurrences)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -129,13 +130,13 @@ public sealed class ListSynchronizationService : IListSynchronizationService
 
                     if (changedValues.Count > 0 || linkStateChanged || recordId != existingLink.EntityRecordId)
                     {
-                        await _listRepository.SaveSourceLinkAsync(existingLink with
+                        pendingLinks.Add(existingLink with
                         {
                             EntityRecordId = recordId,
                             IsInCriteria = true,
                             SourceMissing = false,
                             LastSynchronizedAt = DateTime.UtcNow
-                        }, cancellationToken);
+                        });
                         updated++;
                     }
                 }
@@ -145,7 +146,7 @@ public sealed class ListSynchronizationService : IListSynchronizationService
                     if (values.Count > 0)
                         await _recordRepository.SaveFieldValuesAsync(record.Id, values, cancellationToken);
 
-                    await _listRepository.SaveSourceLinkAsync(new ListRecordSourceLink(
+                    pendingLinks.Add(new ListRecordSourceLink(
                         Guid.Empty,
                         list.WorkspaceId,
                         list.Id,
@@ -154,7 +155,7 @@ public sealed class ListSynchronizationService : IListSynchronizationService
                         record.Id,
                         true,
                         false,
-                        DateTime.UtcNow), cancellationToken);
+                        DateTime.UtcNow));
                     created++;
                 }
             }
@@ -164,14 +165,17 @@ public sealed class ListSynchronizationService : IListSynchronizationService
                          !currentOccurrenceKeys.Contains(link.DataSourceKey.Trim().ToLowerInvariant() + "|" + link.SourceOccurrenceId) &&
                          link.IsInCriteria))
             {
-                await _listRepository.SaveSourceLinkAsync(oldLink with
+                pendingLinks.Add(oldLink with
                 {
                     IsInCriteria = false,
                     SourceMissing = !allSourceKeys.Contains(oldLink.DataSourceKey.Trim().ToLowerInvariant() + "|" + oldLink.SourceOccurrenceId),
                     LastSynchronizedAt = DateTime.UtcNow
-                }, cancellationToken);
+                });
                 markedOutOfCriteria++;
             }
+
+            if (pendingLinks.Count > 0)
+                await _listRepository.SaveSourceLinksAsync(pendingLinks, cancellationToken);
 
             return new ListSynchronizationResult(list.Id, created, updated, markedOutOfCriteria, occurrences.Count);
         }
