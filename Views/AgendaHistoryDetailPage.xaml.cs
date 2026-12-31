@@ -325,6 +325,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         _editingSession.RestoreValues((id, value) =>
         {
             foreach (var cell in _item.Blocks.SelectMany(block => block.Fields)
+                         .Concat(_item.DisplayCells)
                          .Where(cell => cell.FieldDefinitionId == id))
                 cell.Value = value;
 
