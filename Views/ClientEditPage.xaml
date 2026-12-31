@@ -79,7 +79,7 @@
             </Border>
             </VerticalStackLayout>
 
-            <Label Text="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsExternalRecord, Converter={StaticResource ExternalRecordSectionTitleConverter}, ConverterParameter=Pages}" Style="{StaticResource SectionTitle}" />
+            <Label Text="{Binding PagesSectionTitle}" Style="{StaticResource SectionTitle}" />
 
             <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
                 <ScrollView x:Name="PageTabsScrollView" Orientation="Horizontal" HorizontalScrollBarVisibility="Never" HorizontalOptions="Fill">
@@ -133,7 +133,7 @@
             </HorizontalStackLayout>
             <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsStructureEditing}"><Button Text=" " ImageSource="more_vertical.svg" Clicked="OnPageOptionsClicked" HorizontalOptions="End" Padding="8,4" WidthRequest="48" HeightRequest="48" BackgroundColor="Transparent" TextColor="{DynamicResource Primary}" FontSize="20" SemanticProperties.Description="Options de la page" /></Grid>
 
-            <Label Text="Contenu de la fiche" Style="{StaticResource SectionTitle}" />
+            <Label Text="{Binding ContentSectionTitle}" Style="{StaticResource SectionTitle}" />
 
             <Border Padding="10,8"
                     Stroke="{DynamicResource Primary}"
