@@ -122,3 +122,28 @@ Les points « synchronisation Liste » et « chargement Agenda » restent des re
 - Ces contrôles renforcent l'intégrité, mais ne résolvent pas encore l'atomicité création de fiche + valeurs + liaison. Les tests dédiés de reprise/idempotence restent à ajouter.
 
 - Validation des fiches dans `SaveSourceLinksAsync` : la requête ne charge plus toutes les fiches du modèle pour filtrer ensuite en mémoire. Les identifiants demandés sont dédupliqués puis vérifiés par lots de 500, avec le filtre workspace + modèle conservé dans SQLite.
+
+
+## Plan suivi — performances à l'ouverture du répertoire Contacts (31 décembre 2026)
+
+### Objectif
+Réduire le temps d'affichage du répertoire et des fiches en supprimant les relectures SQLite, conversions et rafraîchissements qui ne sont pas nécessaires, sans sacrifier la fraîcheur des données ni l'isolation par espace de travail.
+
+### Ordre d'implémentation
+1. **Cache du répertoire avec invalidation explicite** : ne pas relancer `GetAllAsync` à chaque `ClientsPage.OnAppearing`; invalider avant les parcours susceptibles de modifier un contact (création, import, ouverture du détail qui peut modifier le contact) et après les mutations locales. En cas d'échec de chargement, conserver le cache comme invalide afin que Retry retente réellement.
+2. **Projection SQLite légère pour la liste** : introduire un modèle de lecture contenant uniquement ID, identité/nom, ville, tags et coordonnées d'action nécessaires; garder le chargement complet pour le détail. Mesurer l'impact avant de complexifier avec pagination/FTS.
+3. **Tags** : éviter les aller-retours JSON -> liste -> JSON -> liste entre repository, mapper et ViewModel; choisir une représentation de lecture unique et conserver le comportement de tags existant.
+4. **Agenda de la fiche** : rafraîchir rendez-vous et historique uniquement après mutation ou invalidation, pas à chaque retour sans changement.
+5. **Formulaire dynamique** : profiler les lectures template/record/valeurs et regrouper les accès redondants sans altérer les IDs stables, les champs autonomes, les valeurs et les données de l'utilisateur.
+6. **Mesure** : comparer les temps et le nombre d'accès pour 100, 1 000 et 10 000 contacts; ne pas annoncer de gain non mesuré.
+
+### État
+- [x] Étape 1 — le ViewModel conserve son répertoire chargé; `LoadAsync` ne relit plus la base tant que le cache est valide. Retry invalide explicitement le cache. Les parcours de création, import et ouverture d'une fiche invalident le cache avant navigation pour garantir une relecture au retour.
+- [ ] Étape 2 — projection SQLite de liste à implémenter.
+- [ ] Étape 3 — supprimer les conversions redondantes de tags.
+- [ ] Étape 4 — rafraîchissement conditionnel des rendez-vous et de l'historique.
+- [ ] Étape 5 — optimisation des lectures du formulaire dynamique après profilage.
+- [ ] Étape 6 — mesures reproductibles avant/après.
+
+### Garde-fous
+Ne jamais servir une liste périmée après une mutation connue; une erreur de chargement ne valide pas le cache; garder les opérations de détail complètes et l'isolation workspace; ne pas introduire de cache global non invalidable.
