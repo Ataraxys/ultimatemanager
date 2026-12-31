@@ -856,13 +856,18 @@ public partial class ClientEditViewModel(
                          .Concat(_dynamicRecordViewModel.StandaloneFields))
             {
                 field.IsEditing = false;
+                field.IsBlockEditing = false;
             }
         }
 
         if (_editingSession.IsActive)
             _editingSession.SetUnlocked(_editingSession.UnlockedElementIds.ToArray(), false);
         foreach (var block in _dynamicRecordViewModel.Blocks)
+        {
             block.IsUnlocked = false;
+            foreach (var field in block.Fields)
+                field.IsBlockEditing = false;
+        }
 
         HasPendingChanges = false;
         AutoSaveStatus = "Modifications annulées";
