@@ -320,12 +320,18 @@ public sealed class SqliteListRepository : IListRepository
         var savedRows = new List<ListRecordSourceLinkRow>(normalized.Length);
         await _database.ExecuteTransactionAsync(connection =>
         {
-            var records = connection.Table<EntityRecordRow>()
-                .Where(record => record.WorkspaceId == workspaceId && record.TemplateId == list.RecordTemplateId)
-                .ToList()
-                .Where(record => normalized.Any(link => link.EntityRecordId == record.Id))
-                .Select(record => record.Id)
-                .ToHashSet();
+            var requestedRecordIds = normalized.Select(link => link.EntityRecordId).ToHashSet();
+            var records = new HashSet<Guid>();
+            foreach (var recordIdBatch in requestedRecordIds.Chunk(500))
+            {
+                var batchIds = recordIdBatch.ToArray();
+                var batchRecords = connection.Table<EntityRecordRow>()
+                    .Where(record => record.WorkspaceId == workspaceId &&
+                                     record.TemplateId == list.RecordTemplateId &&
+                                     batchIds.Contains(record.Id))
+                    .ToList();
+                records.UnionWith(batchRecords.Select(record => record.Id));
+            }
             if (normalized.Any(link => !records.Contains(link.EntityRecordId)))
                 throw new InvalidOperationException("Une fiche associée n’appartient pas à la liste ou à l’espace de travail actif.");
 
