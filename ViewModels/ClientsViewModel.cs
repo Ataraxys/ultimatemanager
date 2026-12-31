@@ -201,10 +201,12 @@ public partial class ClientsViewModel(IClientService clientService) : Observable
         try
         {
             var updated = await _clientService.UpdateAsync(client, cancellationToken);
-            var index = _sourceClients.ToList().FindIndex(item => item.Id == updated.Id);
+            // Materialize the immutable source snapshot once. The previous code
+            // copied the full directory twice for a single tag update.
+            var source = _sourceClients.ToList();
+            var index = source.FindIndex(item => item.Id == updated.Id);
             if (index >= 0)
             {
-                var source = _sourceClients.ToList();
                 source[index] = updated;
                 _sourceClients = source;
             }
