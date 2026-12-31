@@ -46,15 +46,16 @@ Static review of the MAUI XAML and ViewModels for Contacts, Client Details/Edit,
 
 ## Static inventory — 31 December 2026
 
-This inventory is static XAML inspection only; it is not a runtime performance or usability measurement.
+This inventory is static XAML inspection only; it is not a runtime performance or usability measurement. Counts use actual control tags (attached-property elements such as ScrollView.GestureRecognizers are not counted as additional controls).
 
 | Screen | ScrollView | BindableLayout | CollectionView | Buttons | Gesture recognizers |
 |---|---:|---:|---:|---:|---:|
-| ClientEditPage | 6 | 8 | 0 | 35 | 53 |
-| ClientDetailsPage | 2 | 8 | 0 | 19 | 15 |
-| TemplateEditorPage | 2 | 5 | 0 | 25 | 19 |
-| AgendaHistoryDetailPage | 1 | 2 | 0 | 12 | 5 |
-| AgendaPage | — | — | 6 | — | — |
+| ClientEditPage | 4 | 8 | 0 | 35 | 17 |
+| ClientDetailsPage | 2 | 8 | 0 | 22 | 5 |
+| TemplateEditorPage | 2 | 5 | 0 | 25 | 9 |
+| AgendaHistoryDetailPage | 1 | 2 | 0 | 4 | 2 |
+| AgendaPage | 0 | 0 | 2 | 5 | 2 |
+| ClientsPage | 0 | 1 | 1 | 4 | 1 |
 
 - The inspected DataTemplates in the nine principal screens all declare `x:DataType`. `MauiStrictXamlCompilation` is now enabled in `UltimateManager.csproj`; the Android build on the current code SHA is still running, so compiler diagnostics must be reviewed before considering this control complete.
 - Icon-only controls in `TemplateEditorPage`, `ListDisplayEditorPage`, `ClientEditPage`, `AgendaHistoryPage` and the main contact/agenda screens now have semantic descriptions where inspected. Text-only template actions remain self-describing. A complete XAML-wide scan and TalkBack/Voice Access review are still required.
