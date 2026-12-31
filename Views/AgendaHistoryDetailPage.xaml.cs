@@ -7,18 +7,16 @@ namespace UltimateManager.Views;
 public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
 {
     private bool _isEditing = false;
-    private bool _isSummaryUnlocked;
+    private AgendaHistoryDisplayCell? _summaryCell;
+    public bool IsSummaryUnlocked => _summaryCell?.IsUnlocked == true;
 
-    public bool IsSummaryUnlocked
+    private void SetSummaryUnlocked(bool value)
     {
-        get => _isSummaryUnlocked;
-        private set
-        {
-            if (_isSummaryUnlocked == value) return;
-            _isSummaryUnlocked = value;
-            OnPropertyChanged();
-        }
+        if (_summaryCell is null || _summaryCell.IsUnlocked == value) return;
+        _summaryCell.IsUnlocked = value;
+        OnPropertyChanged(nameof(IsSummaryUnlocked));
     }
+
     private bool _isDirty;
     private string _statusText = string.Empty;
     private readonly RecordEditingSession _editingSession = new();
@@ -118,7 +116,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
     {
         CaptureOriginalValues();
         IsEditing = true;
-        IsSummaryUnlocked = false;
+        SetSummaryUnlocked(false);
         StatusText = "Modifications en cours…";
     }
 
@@ -131,7 +129,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
             StatusText = "Modifications en cours…";
         }
 
-        IsSummaryUnlocked = !IsSummaryUnlocked;
+        SetSummaryUnlocked(!IsSummaryUnlocked);
         if (_item.ReportFieldId != Guid.Empty)
             _editingSession.SetUnlocked(_item.ReportFieldId, IsSummaryUnlocked);
         if (!IsSummaryUnlocked && !_item!.Blocks.Any(block => block.IsUnlocked))
@@ -162,10 +160,12 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         }
 
         block.IsUnlocked = !block.IsUnlocked;
-        if (block.Fields.Count > 0 && block.Fields[0].FieldDefinitionId != Guid.Empty)
-            _editingSession.SetUnlocked(block.Fields[0].FieldDefinitionId, block.IsUnlocked);
         foreach (var field in block.Fields)
+        {
             field.IsUnlocked = block.IsUnlocked;
+            if (field.FieldDefinitionId != Guid.Empty)
+                _editingSession.SetUnlocked(field.FieldDefinitionId, block.IsUnlocked);
+        }
 
         // Summary has an independent lock and is never changed by block locks.
 
@@ -204,10 +204,15 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         IServiceProvider services) : this(viewModel, services)
     {
         _item = item ?? throw new ArgumentNullException(nameof(item));
+        _summaryCell = FindSummaryCell(item);
         BindingContext = item;
         _isLoaded = true;
         CaptureOriginalValues();
     }
+
+    private static AgendaHistoryDisplayCell? FindSummaryCell(AgendaHistoryRecordItem item) =>
+        item.Blocks.SelectMany(block => block.Fields)
+            .FirstOrDefault(field => field.FieldDefinitionId == item.ReportFieldId);
 
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
@@ -231,6 +236,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
                 await Shell.Current.GoToAsync("..");
                 return;
             }
+            _summaryCell = FindSummaryCell(_item);
             BindingContext = _item;
             _isLoaded = true;
             CaptureOriginalValues();
@@ -290,7 +296,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
                 block.IsUnlocked = false;
                 foreach (var field in block.Fields) field.IsUnlocked = false;
             }
-            IsSummaryUnlocked = false;
+            SetSummaryUnlocked(false);
             CaptureOriginalValues();
             _editingSession.Complete();
             StatusText = "Modification sauvegardée";
@@ -316,7 +322,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
             if (baseline.TryGetValue(_item.ReportFieldId, out var report)) _item.Report = report;
             if (baseline.TryGetValue(_item.CommentsFieldId, out var comments)) _item.Comments = comments;
             if (baseline.TryGetValue(_item.UrlFieldId, out var url)) _item.Url = url;
-            IsSummaryUnlocked = false;
+            SetSummaryUnlocked(false);
             foreach (var block in _item.Blocks)
             {
                 block.IsUnlocked = false;
@@ -325,7 +331,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         }
 
         IsEditing = false;
-        IsSummaryUnlocked = false;
+        SetSummaryUnlocked(false);
         _editingSession.Complete();
         IsDirty = false;
         StatusText = string.Empty;
