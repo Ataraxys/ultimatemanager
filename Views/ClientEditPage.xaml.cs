@@ -1903,6 +1903,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                     block.IsDragSource = true;
                     IsBlockDragActive = true;
                     IsFieldDragActive = false;
+                    RefreshNoOpInsertionSlots();
                     IsReorderDragActive = true;
                     LogDrag("Session.Begin.VisualsActivated", sender);
                 }));
@@ -2235,8 +2236,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                     if (isStandalone)
                     {
                         block.IsDragSource = true;
-                        IsBlockDragActive = true;
-                        IsFieldDragActive = false;
+                        IsBlockDragActive = false;
+                        IsFieldDragActive = true;
                     }
                     else
                     {
@@ -2249,6 +2250,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                         IsFieldDragActive = true;
                     }
 
+                    RefreshNoOpInsertionSlots();
                     IsReorderDragActive = true;
                     LogDrag(isStandalone ? "StandaloneField.VisualsActivated" : "Field.VisualsActivated", sender);
                 }));
@@ -3102,12 +3104,87 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
+    private void RefreshNoOpInsertionSlots()
+    {
+        var blocks = _viewModel.EditableDynamicBlocks;
+        foreach (var block in blocks)
+        {
+            block.IsNoOpInsertionTarget = false;
+            foreach (var field in block.Fields)
+                field.IsNoOpInsertionTarget = false;
+        }
+
+        if (!_dragCoordinator.IsActive)
+            return;
+
+        if (_dragCoordinator.IsBlockDrag)
+        {
+            var siblings = blocks.Where(block => !block.IsStandaloneGroup).ToList();
+            var sourceIndex = siblings.FindIndex(block =>
+                block.BlockDefinitionId == _dragCoordinator.SourceId);
+            if (sourceIndex < 0)
+                return;
+
+            // The insertion slot before the source and the slot before its next
+            // sibling both resolve to the source's current position after removal.
+            siblings[sourceIndex].IsNoOpInsertionTarget = true;
+            if (sourceIndex + 1 < siblings.Count)
+                siblings[sourceIndex + 1].IsNoOpInsertionTarget = true;
+            return;
+        }
+
+        if (!_dragCoordinator.IsFieldDrag)
+            return;
+
+        if (_dragCoordinator.ParentBlockId == Guid.Empty)
+        {
+            var standaloneFields = blocks.Where(block => block.IsStandaloneGroup)
+                .SelectMany(block => block.Fields).ToList();
+            MarkNoOpFieldSlots(standaloneFields, _dragCoordinator.SourceId);
+            return;
+        }
+
+        var sourceBlock = blocks.FirstOrDefault(block =>
+            block.BlockDefinitionId == _dragCoordinator.ParentBlockId);
+        if (sourceBlock is null)
+            return;
+
+        MarkNoOpFieldSlots(sourceBlock.Fields.ToList(), _dragCoordinator.SourceId);
+        var sourceField = sourceBlock.Fields.FirstOrDefault(field => field.Id == _dragCoordinator.SourceId);
+        if (sourceField is not null &&
+            sourceBlock.Fields.IndexOf(sourceField) == sourceBlock.Fields.Count - 1)
+            sourceBlock.IsNoOpInsertionTarget = true;
+    }
+
+    private static void MarkNoOpFieldSlots(
+        IReadOnlyList<DynamicRecordFieldItem> siblings,
+        Guid sourceId)
+    {
+        var sourceIndex = -1;
+        for (var index = 0; index < siblings.Count; index++)
+        {
+            if (siblings[index].Id == sourceId)
+            {
+                sourceIndex = index;
+                break;
+            }
+        }
+
+        if (sourceIndex < 0)
+            return;
+
+        siblings[sourceIndex].IsNoOpInsertionTarget = true;
+        if (sourceIndex + 1 < siblings.Count)
+            siblings[sourceIndex + 1].IsNoOpInsertionTarget = true;
+    }
+
     private void ClearTrackedReorderTargets()
     {
         foreach (var block in _trackedReorderBlocks)
         {
             block.IsDropTargetEnabled = false;
             block.IsReorderTarget = false;
+            block.IsNoOpInsertionTarget = false;
         }
 
         // DragLeave is not guaranteed to run before DropCompleted. Clear the
@@ -3124,6 +3201,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         {
             field.IsDropTargetEnabled = false;
             field.IsReorderTarget = false;
+            field.IsNoOpInsertionTarget = false;
         }
         foreach (var field in _trackedFieldDropScopeItems)
             field.IsDropScopeActive = false;
