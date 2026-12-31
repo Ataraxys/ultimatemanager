@@ -614,17 +614,13 @@
 
         </VerticalStackLayout>
     </ScrollView>
-    <views:EditActionBar Grid.Row="1" IsVisible="{Binding CanUndoStructure}"
+    <views:EditActionBar Grid.Row="1" ShowAdd="True" AddClicked="OnFloatingAddClicked" IsVisible="{Binding CanUndoStructure}"
                          IsSaveVisible="True" ShowStatus="True"
                          StatusText="{Binding AutoSaveStatus}"
                          ShowPendingHint="{Binding HasAutoSaveError}"
                          IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}"
                          CancelClicked="OnCancelClicked" SaveClicked="OnSaveClicked" />
-    <views:FloatingStructureAddButton Grid.Row="0"
-                                      HorizontalOptions="Start" VerticalOptions="Start"
-                                      Margin="18,16" ZIndex="10"
-                                      IsVisible="{Binding IsStructureEditing}"
-                                      Clicked="OnFloatingAddClicked" />
+
         <Grid x:Name="AddElementSheet" IsVisible="False" ZIndex="20" BackgroundColor="#66000000">
             <BoxView BackgroundColor="Transparent"><BoxView.GestureRecognizers><TapGestureRecognizer Tapped="OnCloseAddSheetClicked" /></BoxView.GestureRecognizers></BoxView>
             <Border VerticalOptions="End" Margin="10,0,10,10" Padding="18" MaximumHeightRequest="640" BackgroundColor="{DynamicResource Surface}" Stroke="{DynamicResource Gray200}" StrokeShape="RoundRectangle 24">
