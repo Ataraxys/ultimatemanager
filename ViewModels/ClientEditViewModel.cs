@@ -377,13 +377,28 @@ public partial class ClientEditViewModel(
     partial void OnLongitudeChanged(string? value) => MarkPendingChanges();
     partial void OnCommentChanged(string value) => MarkPendingChanges();
 
+    private IEnumerable<KeyValuePair<Guid, string>> CaptureDynamicFieldValues() =>
+        EditableDynamicBlocks.SelectMany(block => block.Fields)
+            .Concat(_dynamicRecordViewModel.StandaloneFields)
+            .Where(field => field.Id != Guid.Empty)
+            .GroupBy(field => field.Id)
+            .Select(group => new KeyValuePair<Guid, string>(group.Key, group.First().SerializeValue()));
+
+    private void RefreshEditingSession()
+    {
+        if (!_editingSession.IsActive)
+            return;
+        HasPendingChanges = _editingSession.RefreshDirty(CaptureDynamicFieldValues());
+        OnPropertyChanged(nameof(HasPendingEdits));
+    }
+
     private void MarkPendingChanges()
     {
-        if (!_isExistingClient || _isLoadingClient)
+        if ((!_isExistingClient && !_isExternalRecord) || _isLoadingClient)
             return;
 
-        HasPendingChanges = true;
-        AutoSaveStatus = "Modifications en attente";
+        RefreshEditingSession();
+        AutoSaveStatus = HasPendingChanges ? "Modifications en attente" : string.Empty;
         OnPropertyChanged(nameof(AutoSaveStatus));
         OnPropertyChanged(nameof(HasAutoSaveError));
         OnPropertyChanged(nameof(HasPendingEdits));
@@ -833,6 +848,32 @@ public partial class ClientEditViewModel(
             OnPropertyChanged(nameof(HasAutoSaveError));
     }
 
+    /// <summary>Restores dynamic values to the baseline captured when editing began.</summary>
+    public void CancelValueEditing()
+    {
+        if (_editingSession.IsActive)
+        {
+            var baseline = _editingSession.GetValuesToRestore();
+            foreach (var field in EditableDynamicBlocks.SelectMany(block => block.Fields)
+                         .Concat(_dynamicRecordViewModel.StandaloneFields))
+            {
+                if (baseline.TryGetValue(field.Id, out var value))
+                    field.RestoreSerializedValue(value);
+                field.IsEditing = false;
+            }
+        }
+
+        foreach (var block in EditableDynamicBlocks)
+            block.IsUnlocked = false;
+
+        _editingSession.Complete();
+        HasPendingChanges = false;
+        AutoSaveStatus = string.Empty;
+        OnPropertyChanged(nameof(AutoSaveStatus));
+        OnPropertyChanged(nameof(HasPendingEdits));
+        OnPropertyChanged(nameof(CanEditFieldValues));
+    }
+
     // Kept for compatibility with existing navigation callers. It deliberately
     // performs no persistence: only the explicit Validate action may save edits.
     public Task FlushAutoSaveAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
@@ -856,7 +897,7 @@ public partial class ClientEditViewModel(
 
     private void OnDynamicFieldPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (!_isExistingClient ||
+        if ((!_isExistingClient && !_isExternalRecord) ||
             IsStructureEditing ||
             sender is not DynamicRecordFieldItem field ||
             !field.IsEditing ||
