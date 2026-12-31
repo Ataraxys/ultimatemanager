@@ -151,11 +151,18 @@ public sealed class SqliteContactTemplateDistributionRepository : IContactTempla
                             "La propagation est refusée : plusieurs valeurs historiques revendiquent le même FieldDefinitionId source.");
                 }
 
-                // Preserve values for source fields still present. Values for fields explicitly
-                // removed from the reusable template are not attached to unrelated fields.
-                var valuesToApply = oldValuesBySourceId
-                    .Where(pair => targetSourceFieldIds.Contains(pair.Key))
-                    .ToDictionary(pair => pair.Key, pair => pair.Value);
+                // Never discard a populated field just because the new template omits it.
+                // Until an explicit archive/removal workflow exists, fail the whole transaction
+                // and leave the old template and all values untouched.
+                var removedPopulatedFields = oldValuesBySourceId.Keys
+                    .Where(sourceFieldId => !targetSourceFieldIds.Contains(sourceFieldId))
+                    .ToArray();
+                if (removedPopulatedFields.Length > 0)
+                    throw new InvalidOperationException(
+                        $"La propagation est refusée : {removedPopulatedFields.Length} champ(s) contenant des valeurs ne figurent pas dans le nouveau modèle. " +
+                        "Aucune donnée n’a été supprimée ; archivez ou migrez explicitement ces champs avant de réessayer.");
+
+                var valuesToApply = oldValuesBySourceId;
 
                 // Dynamic values matching stable source IDs have been copied to the replacement record.
                 connection.Execute("DELETE FROM FieldValues WHERE EntityRecordId = ?", record.Id);

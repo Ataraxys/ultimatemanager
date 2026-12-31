@@ -125,6 +125,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("88_APPLICATION_CONTACT_DIRECTORY_REJECTS_INVALID_IDS", ContactDirectoryTests.RejectsInvalidIdentifiersBeforePersistenceAsync),
     ("89_CLIENT_BACKUP_SNAPSHOT_PIPELINE_IS_SERIALIZED", TestClientBackupSnapshotPipelineIsSerializedAsync),
     ("90_TEMPLATE_PROPAGATION_HANDLES_AMBIGUOUS_AND_ORPHANED_VALUES", TestTemplatePropagationHandlesAmbiguousAndOrphanedValuesAsync),
+    ("90A_TEMPLATE_PROPAGATION_REFUSES_REMOVING_POPULATED_FIELDS", TestTemplatePropagationRefusesRemovingPopulatedFieldsAsync),
     ("91_CONTACT_DETAILS_REJECTS_NON_CLIENT_RECORD", TestContactDetailsRejectsNonClientRecordAsync),
     ("92_CONTACT_TEMPLATE_AND_PROVISIONING_REJECT_NON_CLIENT_RECORD", TestContactTemplateRepairRejectsNonClientRecordAsync),
     ("93_DYNAMIC_RECORDS_ARE_SCOPED_BY_ENTITY_TYPE", TestDynamicRecordsAreScopedByEntityTypeAsync),
@@ -6368,6 +6369,39 @@ static Task TestTemplatePropagationHandlesAmbiguousAndOrphanedValuesAsync() =>
            unchanged.Values.Any(value => value.Id == orphanValue.Id),
         "Toutes les valeurs historiques doivent rester intactes lorsque la migration est ambiguë.");
 });
+static Task TestTemplatePropagationRefusesRemovingPopulatedFieldsAsync() =>
+    WithDynamicServiceAndDatabaseAsync(async (service, database) =>
+{
+    var target = await service.CreateTemplateAsync("Nouveau modèle");
+    var targetBlock = await service.AddBlockAsync(target.Template.Id, "Informations");
+    await service.AddFieldAsync(targetBlock.Id, "Note", FieldType.ShortText);
+
+    var previous = await service.CreateTemplateAsync("Ancien modèle");
+    var previousBlock = await service.AddBlockAsync(previous.Template.Id, "Informations");
+    var previousField = await service.AddFieldAsync(previousBlock.Id, "Note", FieldType.ShortText);
+    var previousDefinition = await service.GetTemplateAsync(previous.Template.Id)
+        ?? throw new InvalidOperationException("L’ancien modèle est introuvable.");
+
+    var client = CreateClient("Valeur", "À préserver");
+    await service.CreateClientWithDraftAsync(client, previousDefinition,
+        new Dictionary<Guid, string> { [previousField.Id] = "\"valeur à préserver\"" });
+    var before = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche source est introuvable.");
+    var previousPrivateTemplateId = before.Record.TemplateId;
+
+    var failure = await CaptureExceptionAsync(() =>
+        service.ApplyTemplateToAllClientsAsync(target.Template.Id));
+    Assert(failure is InvalidOperationException,
+        "La propagation doit refuser de supprimer une valeur dont le champ source n'existe pas dans le nouveau modèle, même si les libellés sont identiques.");
+
+    var after = await service.GetRecordForExternalEntityAsync(client.Id)
+        ?? throw new InvalidOperationException("La fiche a disparu après le refus de propagation.");
+    Assert(after.Record.TemplateId == previousPrivateTemplateId,
+        "Une propagation qui supprimerait une valeur doit conserver le template privé d’origine.");
+    Assert(after.Blocks.SelectMany(block => block.Values).Single().ValueJson == "\"valeur à préserver\"",
+        "Une propagation refusée doit conserver intégralement la valeur du champ retiré.");
+});
+
 static Task TestClientIdentityAndTags()
 {
     var client = new Client
