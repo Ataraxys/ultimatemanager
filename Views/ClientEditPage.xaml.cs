@@ -3370,17 +3370,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        try
+        // Existing contact and appointment records use Cancel as a value rollback,
+        // not as navigation. Structure-edit cancellation is handled above.
+        if (!_viewModel.IsNewClient)
         {
-            await _viewModel.FlushAutoSaveAsync();
-        }
-        catch (Exception exception)
-        {
-            if (!await DisplayAlertAsync("Modifications non sauvegardées", exception.Message, "Quitter quand même", "Rester"))
-                return;
+            _viewModel.CancelValueEditing();
+            return;
         }
 
-        _viewModel.CancelValueEditing();
         _viewModel.CancelDraft();
         await Shell.Current.GoToAsync("..");
     }
