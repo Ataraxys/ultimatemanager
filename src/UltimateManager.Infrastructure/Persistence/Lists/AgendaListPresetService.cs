@@ -72,14 +72,6 @@ public sealed class AgendaListPresetService : IListPresetService
                     ?.Id ?? Guid.Empty;
             if (requiredBlockId == Guid.Empty)
                 throw new InvalidOperationException("La section obligatoire du rendez-vous est introuvable.");
-            if (existingCriteria.RequiredBlockId != requiredBlockId)
-            {
-                existing = await _listRepository.SaveAsync(existing with
-                {
-                    CriteriaJson = JsonSerializer.Serialize(existingCriteria with { RequiredBlockId = requiredBlockId }, JsonOptions),
-                    UpdatedAt = DateTime.UtcNow
-                }, cancellationToken);
-            }
             var existingFields = existingTemplateReady.Blocks.SelectMany(block => block.Fields)
                 .Concat(existingTemplateReady.StandaloneFields ?? [])
                 .GroupBy(field => field.Label, StringComparer.OrdinalIgnoreCase)
@@ -191,6 +183,40 @@ public sealed class AgendaListPresetService : IListPresetService
             }
 
             var existingMappings = DeserializeFieldMappings(existing.FieldMappingsJson);
+            var mappedSummaryId = existingMappings.FirstOrDefault(mapping =>
+                string.Equals(mapping.SourceFieldKey, "agenda.notes", StringComparison.OrdinalIgnoreCase))
+                ?.FieldDefinitionId;
+            var summaryFieldId = mappedSummaryId is Guid mappedId &&
+                                 existingTemplateReady.Blocks.SelectMany(block => block.Fields)
+                                     .Concat(existingTemplateReady.StandaloneFields ?? [])
+                                     .Any(field => field.Id == mappedId)
+                ? mappedId
+                : existingCriteria.SummaryFieldId is Guid configuredSummaryId &&
+                  existingTemplateReady.Blocks.SelectMany(block => block.Fields)
+                      .Concat(existingTemplateReady.StandaloneFields ?? [])
+                      .Any(field => field.Id == configuredSummaryId)
+                    ? configuredSummaryId
+                    : existingFields.GetValueOrDefault("Summary")?.Id;
+            var commentsFieldId = existingCriteria.CommentsFieldId is Guid configuredCommentsId &&
+                                  existingTemplateReady.Blocks.SelectMany(block => block.Fields)
+                                      .Concat(existingTemplateReady.StandaloneFields ?? [])
+                                      .Any(field => field.Id == configuredCommentsId)
+                ? configuredCommentsId
+                : existingFields.GetValueOrDefault("Commentaires")?.Id ??
+                  existingFields.GetValueOrDefault("Commentaire")?.Id;
+            var documentsFieldId = existingCriteria.DocumentsFieldId is Guid configuredDocumentsId &&
+                                   existingTemplateReady.Blocks.SelectMany(block => block.Fields)
+                                       .Concat(existingTemplateReady.StandaloneFields ?? [])
+                                       .Any(field => field.Id == configuredDocumentsId)
+                ? configuredDocumentsId
+                : existingFields.GetValueOrDefault("Documents")?.Id;
+            var upgradedCriteria = existingCriteria with
+            {
+                RequiredBlockId = requiredBlockId,
+                SummaryFieldId = summaryFieldId,
+                CommentsFieldId = commentsFieldId,
+                DocumentsFieldId = documentsFieldId
+            };
             var mappingsChanged = false;
             if (existingFields.TryGetValue("Heure fin", out var existingEndTimeField) &&
                 !existingMappings.Any(mapping => mapping.FieldDefinitionId == existingEndTimeField.Id))
@@ -204,11 +230,17 @@ public sealed class AgendaListPresetService : IListPresetService
                 existingMappings.Add(new ListFieldSourceMapping(existingSummaryField.Id, "agenda.notes", false));
                 mappingsChanged = true;
             }
-            if (mappingsChanged)
+            var criteriaChanged = existingCriteria != upgradedCriteria;
+            if (mappingsChanged || criteriaChanged)
             {
                 existing = await _listRepository.SaveAsync(existing with
                 {
-                    FieldMappingsJson = JsonSerializer.Serialize(existingMappings, JsonOptions),
+                    FieldMappingsJson = mappingsChanged
+                        ? JsonSerializer.Serialize(existingMappings, JsonOptions)
+                        : existing.FieldMappingsJson,
+                    CriteriaJson = criteriaChanged
+                        ? JsonSerializer.Serialize(upgradedCriteria, JsonOptions)
+                        : existing.CriteriaJson,
                     UpdatedAt = DateTime.UtcNow
                 }, cancellationToken);
             }
