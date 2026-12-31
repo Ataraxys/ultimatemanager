@@ -793,8 +793,13 @@ public partial class ClientEditViewModel(
     public Task OpenDynamicMapAsync(DynamicRecordFieldItem field) =>
         _dynamicRecordViewModel.OpenInMapAsync(field);
 
-    public Task<bool> SaveDynamicAsync(CancellationToken cancellationToken = default) =>
-        _dynamicRecordViewModel.SaveAsync(cancellationToken, persistAllValues: true);
+    public async Task<bool> SaveDynamicAsync(CancellationToken cancellationToken = default)
+    {
+        var saved = await _dynamicRecordViewModel.SaveAsync(cancellationToken, persistAllValues: true);
+        if (saved)
+            _editingSession.Complete();
+        return saved;
+    }
 
     public async Task ToggleBlockLockAsync(DynamicRecordBlockItem block, CancellationToken cancellationToken = default)
     {
