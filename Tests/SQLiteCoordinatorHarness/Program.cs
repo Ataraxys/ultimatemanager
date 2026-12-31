@@ -282,8 +282,8 @@ static Task TestSharedEditingSession()
     });
 
     Assert(!session.IsDirty, "A new editing session must start clean.");
-    Assert(session.SetUnlocked(blockId, true), "A block must unlock independently.");
-    Assert(!session.IsUnlocked(summaryId), "Unlocking a block must not unlock an independent field.");
+    Assert(!session.IsUnlocked(blockId), "A new block must start locked.");
+    Assert(!session.IsUnlocked(summaryId), "A new independent field must start locked.");
     Assert(session.SetUnlocked(summaryId, true), "An independent field must unlock separately.");
     Assert(session.IsUnlocked(summaryId), "The independent field lock state must be tracked.");
 
@@ -296,8 +296,7 @@ static Task TestSharedEditingSession()
     Assert(!session.IsUnlocked(commentId), "Relocking a group must clear every field lock state.");
     Assert(session.SetUnlocked(summaryId, false), "Relocking an unlocked field must change its state.");
     Assert(!session.SetUnlocked(summaryId, false), "Relocking an already locked field must be a no-op.");
-    Assert(session.SetUnlocked(blockId, false), "Relocking an unlocked block must change its state.");
-    Assert(!session.SetUnlocked(blockId, false), "Relocking an already locked block must be a no-op.");
+    Assert(!session.SetUnlocked(blockId, false), "Relocking an already locked group must be a no-op.");
 
     var changed = new Dictionary<Guid, string>
     {
