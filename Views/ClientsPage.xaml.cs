@@ -84,13 +84,23 @@ public partial class ClientsPage : ContentPage
             "Importer depuis le téléphone");
 
         if (action == "Créer un contact")
+        {
+            _viewModel.InvalidateDirectoryCache();
             await Shell.Current.GoToAsync(nameof(ClientEditPage));
+        }
         else if (action == "Importer depuis le téléphone")
+        {
+            _viewModel.InvalidateDirectoryCache();
             await Shell.Current.GoToAsync(nameof(ContactImportPage));
+        }
     }
 
-    private async void OnClientSelected(object? sender, Client client) =>
+    private async void OnClientSelected(object? sender, Client client)
+    {
+        // The details workflow can edit contact-level fields; refresh the directory on return.
+        _viewModel.InvalidateDirectoryCache();
         await Shell.Current.GoToAsync($"ClientDetailsPage?id={client.Id}");
+    }
 
     private async void OnClientTapped(object? sender, TappedEventArgs e)
     {
