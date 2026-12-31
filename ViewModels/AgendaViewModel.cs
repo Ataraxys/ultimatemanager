@@ -52,7 +52,12 @@ public partial class AgendaViewModel(
                 IsLoading = true;
                 var monthEnd = monthStart.AddMonths(1);
                 var meetings = await _meetingService.GetBetweenAsync(monthStart, monthEnd, cancellationToken);
-                var contacts = await _clientService.GetAllAsync(cancellationToken);
+                var contactIds = meetings
+                    .Where(meeting => meeting.ContactId.HasValue)
+                    .Select(meeting => meeting.ContactId!.Value)
+                    .Distinct()
+                    .ToArray();
+                var contacts = await _clientService.GetByIdsAsync(contactIds, cancellationToken);
                 var names = contacts.ToDictionary(contact => contact.Id, contact => contact.FullName);
 
                 _monthMeetings = meetings
