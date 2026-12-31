@@ -64,18 +64,36 @@ public sealed class AgendaListPresetService : IListPresetService
                 existing.RecordTemplateId, cancellationToken);
             var existingCriteria = JsonSerializer.Deserialize<AgendaListCriteria>(existing.CriteriaJson, JsonOptions)
                 ?? new AgendaListCriteria(ContactId: contactId);
-            var requiredBlockId = existingCriteria.RequiredBlockId is Guid configuredBlockId &&
-                                  existingTemplateReady.Blocks.Any(block => block.Id == configuredBlockId)
-                ? configuredBlockId
-                : existingTemplateReady.Blocks
-                    .FirstOrDefault(block => string.Equals(block.Name, "Informations obligatoires", StringComparison.OrdinalIgnoreCase))
-                    ?.Id ?? Guid.Empty;
-            if (requiredBlockId == Guid.Empty)
-                throw new InvalidOperationException("La section obligatoire du rendez-vous est introuvable.");
-            var existingFields = existingTemplateReady.Blocks.SelectMany(block => block.Fields)
+            var requiredBlockId = ResolveConfiguredBlockId(
+                existingCriteria.RequiredBlockId,
+                existingTemplateReady.Blocks,
+                "Informations obligatoires");
+            var existingFieldDefinitions = existingTemplateReady.Blocks.SelectMany(block => block.Fields)
                 .Concat(existingTemplateReady.StandaloneFields ?? [])
-                .GroupBy(field => field.Label, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+                .ToDictionary(field => field.Id);
+            DynamicFormTemplateField? ResolveLegacyField(string legacyLabel)
+            {
+                var matches = existingFieldDefinitions.Values
+                    .Where(field => string.Equals(field.Label, legacyLabel, StringComparison.OrdinalIgnoreCase))
+                    .ToArray();
+                if (matches.Length > 1)
+                    throw new InvalidOperationException(
+                        $"Migration de la fiche rendez-vous impossible : {matches.Length} champs portent le libellé « {legacyLabel} ». " +
+                        "Aucun champ n'a été choisi automatiquement ; les données sont conservées.");
+                return matches.SingleOrDefault();
+            }
+            var existingFields = new Dictionary<string, DynamicFormTemplateField>(StringComparer.OrdinalIgnoreCase);
+            foreach (var legacyLabel in new[]
+                     {
+                         "Client", "Date rendez-vous", "Heure début", "Heure fin", "Heure",
+                         "Objet", "Statut", "Lieu", "Summary", "Compte rendu", "Commentaires",
+                         "Commentaire", "Documents", "URL"
+                     })
+            {
+                var match = ResolveLegacyField(legacyLabel);
+                if (match is not null)
+                    existingFields[legacyLabel] = match;
+            }
 
             // Upgrade only known untouched built-in layouts. Custom user selections
             // are preserved exactly; only the defaults gain Location and Summary.
@@ -186,30 +204,22 @@ public sealed class AgendaListPresetService : IListPresetService
             var mappedSummaryId = existingMappings.FirstOrDefault(mapping =>
                 string.Equals(mapping.SourceFieldKey, "agenda.notes", StringComparison.OrdinalIgnoreCase))
                 ?.FieldDefinitionId;
-            var summaryFieldId = mappedSummaryId is Guid mappedId &&
-                                 existingTemplateReady.Blocks.SelectMany(block => block.Fields)
-                                     .Concat(existingTemplateReady.StandaloneFields ?? [])
-                                     .Any(field => field.Id == mappedId)
+            Guid? ResolveConfiguredFieldId(Guid? configuredId, string legacyLabel)
+            {
+                if (configuredId is Guid id)
+                {
+                    if (!existingFieldDefinitions.ContainsKey(id))
+                        throw new InvalidOperationException(
+                            $"Le champ système « {legacyLabel} » référence l'identifiant {id}, absent du modèle. Aucune substitution automatique n'a été effectuée.");
+                    return id;
+                }
+                return ResolveLegacyField(legacyLabel)?.Id;
+            }
+            var summaryFieldId = mappedSummaryId is Guid mappedId && existingFieldDefinitions.ContainsKey(mappedId)
                 ? mappedId
-                : existingCriteria.SummaryFieldId is Guid configuredSummaryId &&
-                  existingTemplateReady.Blocks.SelectMany(block => block.Fields)
-                      .Concat(existingTemplateReady.StandaloneFields ?? [])
-                      .Any(field => field.Id == configuredSummaryId)
-                    ? configuredSummaryId
-                    : existingFields.GetValueOrDefault("Summary")?.Id;
-            var commentsFieldId = existingCriteria.CommentsFieldId is Guid configuredCommentsId &&
-                                  existingTemplateReady.Blocks.SelectMany(block => block.Fields)
-                                      .Concat(existingTemplateReady.StandaloneFields ?? [])
-                                      .Any(field => field.Id == configuredCommentsId)
-                ? configuredCommentsId
-                : existingFields.GetValueOrDefault("Commentaires")?.Id ??
-                  existingFields.GetValueOrDefault("Commentaire")?.Id;
-            var documentsFieldId = existingCriteria.DocumentsFieldId is Guid configuredDocumentsId &&
-                                   existingTemplateReady.Blocks.SelectMany(block => block.Fields)
-                                       .Concat(existingTemplateReady.StandaloneFields ?? [])
-                                       .Any(field => field.Id == configuredDocumentsId)
-                ? configuredDocumentsId
-                : existingFields.GetValueOrDefault("Documents")?.Id;
+                : ResolveConfiguredFieldId(existingCriteria.SummaryFieldId, "Summary");
+            var commentsFieldId = ResolveConfiguredFieldId(existingCriteria.CommentsFieldId, "Commentaires");
+            var documentsFieldId = ResolveConfiguredFieldId(existingCriteria.DocumentsFieldId, "Documents");
             var upgradedCriteria = existingCriteria with
             {
                 RequiredBlockId = requiredBlockId,
@@ -257,15 +267,20 @@ public sealed class AgendaListPresetService : IListPresetService
 
         recordTemplate = await EnsureAgendaRecordTemplateStructureAsync(recordTemplate.Id, cancellationToken);
 
-        var fields = recordTemplate.Blocks.SelectMany(block => block.Fields)
+        var fieldsById = recordTemplate.Blocks.SelectMany(block => block.Fields)
             .Concat(recordTemplate.StandaloneFields ?? [])
-            .GroupBy(field => field.Label, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
-
-        DynamicFormTemplateField RequiredField(string label) =>
-            fields.TryGetValue(label, out var field)
-                ? field
-                : throw new InvalidOperationException($"Le champ « {label} » est absent du modèle Fiche rendez-vous.");
+            .ToDictionary(field => field.Id);
+        DynamicFormTemplateField RequiredField(string label)
+        {
+            var matches = fieldsById.Values
+                .Where(field => string.Equals(field.Label, label, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            if (matches.Length != 1)
+                throw new InvalidOperationException(matches.Length == 0
+                    ? $"Le champ système « {label} » est absent du modèle Fiche rendez-vous."
+                    : $"Le modèle Fiche rendez-vous contient plusieurs champs « {label} ». La création de la liste est arrêtée pour éviter une association arbitraire.");
+            return matches[0];
+        }
 
         var clientField = RequiredField("Client");
         var dateField = RequiredField("Date rendez-vous");
@@ -331,6 +346,39 @@ public sealed class AgendaListPresetService : IListPresetService
         {
             _creationGate.Release();
         }
+    }
+
+    private static Guid ResolveConfiguredBlockId(
+        Guid? configuredId,
+        IReadOnlyList<DynamicFormTemplateBlock> blocks,
+        string legacyName)
+    {
+        if (configuredId is Guid id)
+        {
+            if (blocks.Any(block => block.Id == id))
+                return id;
+            throw new InvalidOperationException(
+                $"La section système « {legacyName} » référence un identifiant absent du modèle. Aucune substitution automatique n'a été effectuée.");
+        }
+
+        var matches = blocks.Where(block =>
+            string.Equals(block.Name, legacyName, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (matches.Length != 1)
+            throw new InvalidOperationException(
+                $"Migration impossible : {matches.Length} sections correspondent à « {legacyName} ». " +
+                "Aucune section n'a été sélectionnée automatiquement.");
+        return matches[0].Id;
+    }
+
+    private static Guid? FindUniqueFieldId(IEnumerable<DynamicFormTemplateField> fields, params string[] legacyLabels)
+    {
+        var matches = fields.Where(field => legacyLabels.Any(label =>
+            string.Equals(field.Label, label, StringComparison.OrdinalIgnoreCase))).ToArray();
+        if (matches.Length > 1)
+            throw new InvalidOperationException(
+                $"Migration impossible : plusieurs champs correspondent aux rôles système ({string.Join(", ", legacyLabels)}). " +
+                "Aucune association automatique n'a été effectuée.");
+        return matches.SingleOrDefault()?.Id;
     }
 
     private static List<ListFieldSourceMapping> DeserializeFieldMappings(string? json)
