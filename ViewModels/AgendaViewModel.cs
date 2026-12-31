@@ -105,9 +105,16 @@ public partial class AgendaViewModel(
         var counts = _monthMeetings.GroupBy(meeting => meeting.StartAt.Date)
             .ToDictionary(group => group.Key, group => group.Count());
 
-        for (var dayNumber = 1; dayNumber <= DateTime.DaysInMonth(selectedDay.Year, selectedDay.Month); dayNumber++)
+        // Render a complete Monday-first month grid. Adjacent-month dates fill the
+        // first and last weeks so weekday columns remain stable from month to month.
+        var leadingDays = ((int)monthStart.DayOfWeek + 6) % 7;
+        var gridStart = monthStart.AddDays(-leadingDays);
+        var dayCount = DateTime.DaysInMonth(selectedDay.Year, selectedDay.Month);
+        var cellCount = ((leadingDays + dayCount + 6) / 7) * 7;
+
+        for (var offset = 0; offset < cellCount; offset++)
         {
-            var date = monthStart.AddDays(dayNumber - 1);
+            var date = gridStart.AddDays(offset);
             var count = counts.GetValueOrDefault(date.Date);
             MonthDays.Add(new CalendarDayItem
             {
@@ -117,7 +124,7 @@ public partial class AgendaViewModel(
                 MeetingCountText = count == 0 ? string.Empty : count.ToString(),
                 HasMeetings = count > 0,
                 IsSelected = date.Date == selectedDay.Date,
-                IsCurrentMonth = true,
+                IsCurrentMonth = date.Month == selectedDay.Month && date.Year == selectedDay.Year,
                 IsToday = date.Date == DateTime.Today
             });
         }
