@@ -1,8 +1,9 @@
 # Audit global UltimateManager — 31 décembre 2026
 
 **Branche auditée :** `feature/pre-playstore-hardening`  
-**SHA du code observé pendant l'audit :** `05ab2a4`  
-**Statut :** audit statique approfondi et corrections de fond engagées ; harness SQLite et build Android Release verts sur `05ab2a4` (run #52899932460) ; aucun test tactile Android déclaré.
+**Baseline historique :** `05ab2a4` (sections initiales).  
+**Ré-audit courant :** code SHA `24ef4d641835bac0ffd2109fb901379a3133f523`, décrit en section 11.  
+**Validation de ce code SHA :** workflow #52920975927 — harness 158 PASS / 0 FAIL ; Android Release PASS, 0 warning, 0 error. Aucun test runtime Android déclaré. Les commits ultérieurs sur cette branche mettent à jour la documentation uniquement.
 
 ## 1. Synthèse exécutive
 
