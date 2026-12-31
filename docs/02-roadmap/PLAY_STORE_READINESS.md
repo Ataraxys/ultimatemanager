@@ -392,3 +392,11 @@ La grille est figée pour les prochains rapports. Un point n'est acquis que lors
 - La CI contient des tests négatifs explicites pour les configurations non valides. Une clé de test non factice n'est utilisée que pour atteindre les autres contrôles ; aucune clé réelle n'est nécessaire dans la CI de validation.
 - Ces contrôles ne remplacent pas la configuration du package ID permanent, des secrets de signature, ni la restriction de la vraie clé Google Maps.
 - Le dernier harness détaillé consulté (run #51134405308, HEAD `16fa27b`) a exécuté 117 scénarios : 117 PASS, 0 échec. Le build Android Release de ce run a terminé avec 0 avertissement et 0 erreur. Cela ne constitue pas un test sur appareil ni une validation de publication.
+
+
+## Vérification courante — 31 décembre 2026
+
+- Branche `feature/pre-playstore-hardening`, SHA `24f9ce33d5690e267697ff15dbc11d5dfbed0c2`.
+- Workflow #52906127886 : harness SQLite/formulaires **PASS (133 scénarios/assertions, 0 échec)** ; build Android Release **PASS (0 avertissement, 0 erreur)**.
+- Cette validation confirme la compilation et les garde-fous automatisés. Elle n'ajoute aucun point au score de publication et ne valide ni signature réelle, ni installation/mise à jour sur appareil, ni déclaration Play Console.
+- Les blocages de publication restent ceux listés dans la checklist : identifiant permanent, version de première livraison, keystore/signature, clé Google Maps restreinte, restauration, chiffrement au repos, confidentialité/Data safety et permissions.

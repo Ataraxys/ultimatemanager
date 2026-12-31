@@ -1,8 +1,13 @@
 # État d’implémentation — UltimateManager
 
-État de référence : photographie fonctionnelle issue de `develop` au démarrage du lot de préparation Play Store. Les corrections de durcissement sont suivies sur une branche dédiée dérivée de `develop`. Les résultats techniques historiques ci-dessous conservent leur SHA d'origine ; ils ne valent pas validation du HEAD courant.
+État de référence : photographie fonctionnelle issue de `develop` au démarrage du lot de préparation Play Store. Mise à jour courante : `feature/pre-playstore-hardening`, SHA `24f9ce33d5690e267697ff15dbc11d5dfbed0c2`, workflow #52906127886 — harness 133 PASS, Android Release PASS (0 warning, 0 error). Les corrections de durcissement sont suivies sur une branche dédiée dérivée de `develop`. Les résultats techniques historiques ci-dessous conservent leur SHA d'origine ; ils ne valent pas validation du HEAD courant.
 
 ## Mise à jour de l'audit global — 31 décembre 2026
+
+- Dernier SHA validé : `24f9ce33d5690e267697ff15dbc11d5dfbed0c2`.
+- Workflow #52906127886 : harness SQLite/formulaires **133 PASS, 0 échec** ; build Android Release **PASS, 0 avertissement, 0 erreur**.
+- Aperçu de propagation disponible pour l'application à tous les contacts et à une sélection ; les cas non sûrs bloquent avant mutation et sont revalidés dans la transaction d'application.
+- Le cycle de session Contact/Rendez-vous, les essais tactiles/accessibilité et les autres éléments Play Store restent ouverts.
 
 - Branche auditée : `feature/pre-playstore-hardening`.
 - SHA de code observé : `03616c5`.

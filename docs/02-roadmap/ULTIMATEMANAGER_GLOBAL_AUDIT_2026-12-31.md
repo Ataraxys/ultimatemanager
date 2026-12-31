@@ -219,3 +219,45 @@ Le code et la documentation sont plus cohérents après ces corrections, mais **
 ### Vérification CI complémentaire
 
 Le workflow #52902570244 sur `1748a5a` avait échoué uniquement à cause de doublons `WidthRequest`/`HeightRequest` sur les boutons de déplacement de colonnes. Ces attributs redondants ont été supprimés. Le workflow #52902940903 sur `03616c5` confirme ensuite le harness SQLite et le build Android Release verts.
+
+
+## 10. Vérification consolidée après le lot de propagation — 31 décembre 2026
+
+**SHA exact :** `24f9ce33d5690e267697ff15cdbc11d5dfbed0c2` (`feature/pre-playstore-hardening`).  
+**Workflow GitHub Actions :** [#52906127886](https://github.com/Ataraxys/ultimatemanager/actions/runs/52906127886) — terminé avec succès sur ce SHA.
+
+- Harness SQLite et formulaires dynamiques : **PASS**, 133 scénarios/assertions, zéro échec.
+- Build Android Release : **PASS**, 0 avertissement et 0 erreur.
+- Ces résultats valident compilation et scénarios automatisés ; ils ne valident pas les interactions tactiles, l'accessibilité réelle, la performance sur appareil ni la publication Play Store.
+
+### 10.1 Propagation des modèles — aperçu désormais livré
+
+L'aperçu non destructif est implémenté dans le repository Application/Infrastructure et branché dans les deux parcours UI (propagation à tous les contacts et sélection de contacts). Il affiche la structure cible, les contacts concernés/introuvables, les contacts ayant des valeurs, le nombre de valeurs conservables et les motifs de blocage. Les décisions sont calculées par identité source persistée et compatibilité de type. Une valeur non mappable, un champ renseigné retiré ou un changement de type sans conversion bloque la propagation. L'application réelle reste transactionnelle et revalide les invariants au moment de l'écriture : l'aperçu n'est pas une garantie contre un changement concurrent, il ne remplace donc pas les contrôles du repository.
+
+Les anciennes fiches sans provenance sont toujours refusées en mode fermé. L'aperçu explique le blocage et évite une perte silencieuse ; un parcours d'association/migration assistée reste à concevoir si l'on souhaite les rendre propagables.
+
+### 10.2 Statut global mis à jour
+
+| Domaine | État observé au SHA 24f9ce3 | Suite nécessaire |
+|---|---|---|
+| Architecture | Domain/Application/Infrastructure et plusieurs ports/adaptateurs présents ; sens des dépendances contrôlé | Extraire progressivement Presentation/App et les derniers modèles/services MAUI |
+| SQLite | Coordinateur, migrations centralisées, transactions et tests Workspace présents | Inventaire des orphelins et stratégie de clés étrangères avant activation |
+| Templates/données | Provenance source, refus des pertes et conversions implicites, aperçu tous/sélection | Parcours assisté pour anciens clones sans provenance et tests UI runtime |
+| Édition Contact/Agenda | IDs de blocs agenda, synchronisation de cellules et dirty state corrigés | Session commune baseline/dirty/locks/annulation/autosave à extraire et tester |
+| UX éditeur | Bloc/Champ/Liste, aperçu propagation, contrôles sémantiques ciblés | Revue de simplicité, modes Consultation/Édition/Réorganisation et tests utilisateurs |
+| Drag/drop | Correctifs structurels et garde-fous présents | Validation tactile de toutes les cibles, annulations, auto-scroll, navigation et alternative accessible |
+| Performance | Risque de matérialisation BindableLayout documenté | Mesures sur appareil et prototype CollectionView à 50/100/250 champs avant décision |
+| Accessibilité/responsive | Compilation XAML stricte, sémantique et tailles cibles principales renforcées | TalkBack/Voice Access, clavier, grandes polices, contraste, tablette/orientation |
+| Backup/restore | Export ZIP et validation renforcés ; provenance incluse à l'export | Restauration complète toujours indisponible ; chiffrement au repos à décider |
+| Play Store | Build Release vert et garde-fous MSBuild | Identifiant permanent, version, signature, clé Google restreinte, confidentialité, permissions, chiffrement et tests de publication |
+
+### 10.3 Priorités de travail
+
+1. **P0 — cycle d'édition unifié Contact/Rendez-vous** : concevoir une session commune indépendante des ViewModels, sans mélanger les règles métier spécifiques ; couvrir baseline, modifications multiples, sauvegarde, échec, annulation après autosave, verrouillage, navigation et rechargement.
+2. **P0 — validation runtime Android** : dès que le lot UX correspondant est prêt, valider drag/drop, autosave, Agenda, navigation et reprise d'erreur sur appareil réel ; ne pas assimiler le build à ces tests.
+3. **P1 — accessibilité et responsive** : tests TalkBack/Voice Access, focus, taille de police, contraste, orientation et tailles tactiles réelles.
+4. **P1 — performance** : établir des mesures de référence, puis comparer un prototype virtualisé sans régression de drag/drop ni de saisie.
+5. **P1 — intégrité SQLite** : inventaire des relations et orphelins, migrations et tests de rollback avant activation des clés étrangères.
+6. **P1 — Play Store** : traiter séparément chaque prérequis de publication listé dans `PLAY_STORE_READINESS.md`; un build Release vert ne signifie pas que l'application est publiable.
+
+**Conclusion :** le lot P0 de propagation est livré et validé automatiquement. L'audit global reste ouvert, principalement sur le cycle d'édition partagé, l'UX runtime, l'accessibilité, les performances, la restauration et les prérequis Play Store.

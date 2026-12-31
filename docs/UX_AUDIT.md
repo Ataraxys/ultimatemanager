@@ -84,3 +84,11 @@ This inventory is static XAML inspection only; it is not a runtime performance o
 
 
 - CI revalidation: workflow #52902940903 on code SHA `03616c5` passed both the SQLite regression harness and MAUI Android Release build with strict XAML compilation enabled. This does not replace on-device accessibility or interaction tests.
+
+
+## Mise à jour — 31 décembre 2026, SHA 24f9ce3
+
+- L'aperçu de propagation est branché dans les parcours « tous les contacts » et « contacts sélectionnés ». Il présente structure cible, volumes, valeurs conservables et raisons de blocage avant confirmation.
+- Les fiches historiques sans provenance source, les champs renseignés supprimés et les changements de type non convertis sont bloqués sans mutation ; le repository réexécute les contrôles dans la transaction d'application.
+- CI sur le SHA exact : harness 133 PASS, 0 échec ; build Android Release PASS, 0 avertissement, 0 erreur (workflow #52906127886).
+- Les points UX non validés restent inchangés : session commune Contact/Rendez-vous, drag/drop tactile, auto-scroll, TalkBack/Voice Access, grandes polices, responsive, performance mesurée et parcours utilisateur débutant.
