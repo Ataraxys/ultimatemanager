@@ -2492,6 +2492,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             if (IsNoOpInsertionTarget(sender, e))
             {
                 e.AcceptedOperation = DataPackageOperation.None;
+                if (GetDropTargetElement(sender) is Grid invalidZone)
+                {
+                    if (ReferenceEquals(_activeInsertionZone, invalidZone))
+                        ResetInsertionZoneVisual();
+                    invalidZone.Opacity = 0.18;
+                }
+                if (targetContext is DynamicRecordBlockItem invalidBlock)
+                    invalidBlock.IsReorderTarget = false;
                 return;
             }
             if (IsBlockDragActive &&
@@ -2519,6 +2527,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             }
 
             e.AcceptedOperation = DataPackageOperation.Copy;
+            if (GetDropTargetElement(sender) is Grid validZone)
+                validZone.Opacity = 1;
             if (targetContext is DynamicRecordBlockItem activeBlock)
             {
                 if (!ReferenceEquals(_activeBlockInsertionTarget, activeBlock))
@@ -2583,9 +2593,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 _activeFieldInsertionTarget = null;
             }
             SetDropTargetVisual(sender, false, false);
-            if (GetDropTargetElement(sender) is Grid zone &&
-                ReferenceEquals(_activeInsertionZone, zone))
-                ResetInsertionZoneVisual();
+            if (GetDropTargetElement(sender) is Grid zone)
+            {
+                zone.Opacity = 1;
+                if (ReferenceEquals(_activeInsertionZone, zone))
+                    ResetInsertionZoneVisual();
+            }
         }
         catch (Exception exception)
         {
