@@ -41,14 +41,17 @@ internal sealed class SystemTemplateRoleIdentityMigration : ISqliteMigration
             ["Commentaires"] = "contact.comments",
             ["Documents"] = "contact.documents"
         };
-        foreach (var group in blocks.Where(item => string.IsNullOrWhiteSpace(item.SystemRole))
-                     .Where(item => blockRoles.ContainsKey(item.Name))
-                     .GroupBy(item => blockRoles[item.Name]))
+        foreach (var templateGroup in blocks.GroupBy(item => item.TemplateId))
         {
-            var candidates = group.ToList();
-            if (candidates.Count != 1) continue;
-            candidates[0].SystemRole = group.Key;
-            connection.Update(candidates[0]);
+            foreach (var group in templateGroup.Where(item => string.IsNullOrWhiteSpace(item.SystemRole))
+                         .Where(item => blockRoles.ContainsKey(item.Name))
+                         .GroupBy(item => blockRoles[item.Name]))
+            {
+                var candidates = group.ToList();
+                if (candidates.Count != 1) continue;
+                candidates[0].SystemRole = group.Key;
+                connection.Update(candidates[0]);
+            }
         }
 
         var fields = connection.Table<FieldDefinitionRow>()
@@ -63,15 +66,18 @@ internal sealed class SystemTemplateRoleIdentityMigration : ISqliteMigration
             [("Commentaire", (int)FieldType.Comment)] = "contact.comment",
             [("Document", (int)FieldType.Document)] = "contact.document"
         };
-        var roleCandidates = fields.Where(item => string.IsNullOrWhiteSpace(item.SystemRole))
-            .Where(item => fieldRoles.ContainsKey((item.Label, item.FieldType)))
-            .GroupBy(item => fieldRoles[(item.Label, item.FieldType)]);
-        foreach (var group in roleCandidates)
+        foreach (var templateGroup in fields.GroupBy(item => item.TemplateId))
         {
-            var candidates = group.ToList();
-            if (candidates.Count != 1) continue;
-            candidates[0].SystemRole = group.Key;
-            connection.Update(candidates[0]);
+            var roleCandidates = templateGroup.Where(item => string.IsNullOrWhiteSpace(item.SystemRole))
+                .Where(item => fieldRoles.ContainsKey((item.Label.Trim(), item.FieldType)))
+                .GroupBy(item => fieldRoles[(item.Label.Trim(), item.FieldType)]);
+            foreach (var group in roleCandidates)
+            {
+                var candidates = group.ToList();
+                if (candidates.Count != 1) continue;
+                candidates[0].SystemRole = group.Key;
+                connection.Update(candidates[0]);
+            }
         }
     }
 
