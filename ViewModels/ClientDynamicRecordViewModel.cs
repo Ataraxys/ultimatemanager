@@ -1494,9 +1494,10 @@ public sealed class ClientDynamicRecordViewModel(
     {
         ArgumentNullException.ThrowIfNull(block);
         ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
         if (!_isDraft)
             throw new InvalidOperationException("La copie doit être effectuée dans une transaction de structure.");
-        if (block.IsStandaloneGroup || block.IsSystemRequired || block.IsAgendaWidget || block.IsAgendaHistoryList ||
+        if (!Blocks.Contains(block) || block.IsStandaloneGroup || block.IsSystemRequired || block.IsAgendaWidget || block.IsAgendaHistoryList ||
             source.IsStructureProtected || source.IsMeetings || source.IsAgendaHistory ||
             !block.Fields.Contains(source))
             throw new InvalidOperationException("Ce champ ne peut pas être copié.");
@@ -1525,6 +1526,7 @@ public sealed class ClientDynamicRecordViewModel(
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
         if (!_isDraft)
             throw new InvalidOperationException("La copie doit être effectuée dans une transaction de structure.");
         if (!StandaloneFields.Contains(source) || source.IsStructureProtected ||
@@ -1573,9 +1575,10 @@ public sealed class ClientDynamicRecordViewModel(
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
         if (!_isDraft)
             throw new InvalidOperationException("La copie doit être effectuée dans une transaction de structure.");
-        if (source.IsStandaloneGroup || source.IsSystemRequired || source.IsAgendaWidget || source.IsAgendaHistoryList ||
+        if (!Blocks.Contains(source) || source.IsStandaloneGroup || source.IsSystemRequired || source.IsAgendaWidget || source.IsAgendaHistoryList ||
             source.Fields.Any(field => field.IsStructureProtected || field.IsMeetings || field.IsAgendaHistory))
             throw new InvalidOperationException("Ce bloc contient des éléments système et ne peut pas être copié.");
 
