@@ -5235,12 +5235,13 @@ static async Task TestClientDetailsLoadLatestRequestWinsAsync()
         new DynamicFieldValueSerializer(),
         mapProvider,
         new AutomaticBackupStub());
+    var persistence = new NoopClientDetailsPersistenceService();
     var viewModel = new UltimateManager.ViewModels.ClientDetailsViewModel(
         clientService,
         formService,
         dynamicRecordViewModel,
         mapProvider,
-        new NoopClientDetailsPersistenceService());
+        persistence);
 
     var firstLoad = viewModel.LoadAsync(firstClient.Id);
     await firstRequested.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -5254,6 +5255,15 @@ static async Task TestClientDetailsLoadLatestRequestWinsAsync()
         "Les champs d’identité affichés doivent provenir du dernier contact demandé.");
     Assert(!viewModel.IsLoading,
         "Le chargement remplacé ne doit pas réactiver IsLoading après la fin du chargement courant.");
+
+    await viewModel.BeginEditingAsync();
+    Assert(!viewModel.RefreshPendingChangesState(),
+        "Ouvrir une session d’édition sans toucher aux valeurs ne doit pas créer de modifications.");
+    viewModel.EndEditingWithoutChanges();
+    Assert(!viewModel.IsEditing && !viewModel.HasPendingChanges,
+        "Une session propre doit se fermer sans confirmation ni état de modification en attente.");
+    Assert(persistence.SaveCallCount == 0,
+        "Fermer une session propre ne doit déclencher aucune écriture SQLite.");
 }
 
 static TemplateDefinition CreateDraftTemplate(string name, params (string Label, FieldType Type)[] fields)
