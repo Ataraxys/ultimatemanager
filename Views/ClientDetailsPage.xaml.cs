@@ -295,10 +295,40 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         try
         {
             const string addBlock = "Ajouter un bloc";
-            if (await DisplayActionSheetAsync("Page", "Annuler", null, addBlock) != addBlock) return;
-            var name = await DisplayPromptAsync(addBlock, "Nom du bloc", "Ajouter", "Annuler");
-            if (string.IsNullOrWhiteSpace(name)) return;
-            await _viewModel.AddBlockFromMenuAsync(name.Trim());
+            const string addStandalone = "Ajouter un champ autonome…";
+            var action = await DisplayActionSheetAsync("Page", "Annuler", null, addBlock, addStandalone);
+            if (action == addBlock)
+            {
+                var name = await DisplayPromptAsync(addBlock, "Nom du bloc", "Ajouter", "Annuler");
+                if (!string.IsNullOrWhiteSpace(name))
+                    await _viewModel.AddBlockFromMenuAsync(name.Trim());
+                return;
+            }
+            if (action != addStandalone)
+                return;
+
+            var fieldTypes = new Dictionary<string, FieldType>
+            {
+                ["Texte court"] = FieldType.ShortText,
+                ["Texte long"] = FieldType.LongText,
+                ["Nombre"] = FieldType.Number,
+                ["Date"] = FieldType.Date,
+                ["Téléphone"] = FieldType.Phone,
+                ["Adresse"] = FieldType.Address,
+                ["Email"] = FieldType.Email,
+                ["URL"] = FieldType.Url,
+                ["Case à cocher"] = FieldType.Checkbox,
+                ["Liste déroulante"] = FieldType.Dropdown,
+                ["Commentaire"] = FieldType.Comment,
+                ["Document"] = FieldType.Document
+            };
+            var selectedType = await DisplayActionSheetAsync("Type de champ", "Annuler", null, fieldTypes.Keys.ToArray());
+            if (selectedType is null || !fieldTypes.TryGetValue(selectedType, out var fieldType))
+                return;
+            var label = await DisplayPromptAsync("Nouveau champ", "Libellé (facultatif)", "Ajouter", "Annuler", initialValue: string.Empty);
+            if (label is null)
+                return;
+            await _viewModel.AddStandaloneFieldFromMenuAsync(fieldType, label.Trim());
         }
         catch (Exception exception)
         {
