@@ -60,7 +60,7 @@ internal static class ExplicitMoveTests
     public static Task DestinationsExcludeSelfAndKeepCompatibleContainers()
     {
         var layout = Sample(out var page1, out var page2, out var block1, out var block2, out var fields);
-        var source = StructureElementRef.Field(fields[1]);
+        var source = StructureElementRef.Field(fields[2]);
         var destinations = StructureMoveOperations.GetDestinations(layout, source);
 
         Check(destinations.All(destination => destination.BlockId is not null),
