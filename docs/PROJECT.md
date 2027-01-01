@@ -438,3 +438,13 @@ Ces règles expriment le comportement attendu du produit. Elles ne signifient pa
 - Distinguer identité de marque et apparence système : aucune galerie de thèmes de marque. Une adaptation claire/sombre ou le suivi du système peut être conservé, mais doit décliner la même identité multicolore avec des contrastes adaptés.
 - Respecter WCAG 2.2 AA pour les contrastes applicables ; ne jamais transmettre une information uniquement par la couleur ; vérifier focus, sélection, erreur, succès, désactivation et lisibilité des tags.
 - Valider la palette et les associations sur les écrans réels (répertoire, fiche, éditeur, agenda, navigation) avant de figer les hexadécimaux et de généraliser.
+
+## UX de référence — actions contextuelles et couleurs globales
+
+L'utilisateur accède aux actions de structure directement depuis la consultation au moyen d'un menu discret « … » sur chaque élément compatible. Il n'existe pas de mode global distinct d'édition de structure. La modification des valeurs reste séparée et suit le contrat explicite brouillon / Enregistrer / Annuler.
+
+Les menus contextuels proposent les actions adaptées à l'élément. Le déplacement propose les emplacements compatibles dans la page courante et dans les autres pages, avec insertion avant/après un élément ou à la fin. Les champs appartenant à un bloc restent soumis aux règles de compatibilité de leur type.
+
+Cette expérience est identique dans Contacts et Agenda. Les données historiques des rendez-vous sont conservées ; les éléments système obligatoires restent protégés.
+
+La palette de modules est globale : Contact bleu, Group violet, Activity corail, Agenda turquoise, Documents ocre, Statistics rose. Elle s'applique à la navigation, aux icônes, accents, états sélectionnés et surfaces de chaque module, y compris toutes les pages Agenda. Les couleurs de feedback et les dix couleurs de tags restent indépendantes.
