@@ -348,6 +348,11 @@
                                                                FontSize="13"
                                                                TextColor="{DynamicResource Gray500}"
                                                                VerticalOptions="Center" />
+                                                        <Button Grid.Column="2" Text="⋯" Padding="5,0"
+                                                                MinimumWidthRequest="34" MinimumHeightRequest="34"
+                                                                Clicked="OnFieldMenuClicked"
+                                                                IsVisible="{Binding IsAgendaHistory, Converter={StaticResource InverseBooleanConverter}}"
+                                                                SemanticProperties.Description="Actions du champ" />
                                                     </Grid>
                                                     <Label Text="{Binding DisplayValue}"
                                                            IsVisible="{Binding IsValueReadOnly}"
