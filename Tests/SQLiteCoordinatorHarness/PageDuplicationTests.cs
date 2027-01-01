@@ -83,6 +83,51 @@ internal static class PageDuplicationTests
         return Task.CompletedTask;
     }
 
+    public static Task DeletesPageByTransferringItemsToAdjacentPage()
+    {
+        var retainedPageId = Guid.NewGuid();
+        var removedPageId = Guid.NewGuid();
+        var retainedBlock = Guid.NewGuid();
+        var removedField = Guid.NewGuid();
+        var pages = new[]
+        {
+            new DynamicFormTemplatePage(retainedPageId, "Cible", 0,
+            [
+                new("Block", retainedBlock, null, 0)
+            ]),
+            new DynamicFormTemplatePage(removedPageId, "À supprimer", 1,
+            [
+                new("Field", null, removedField, 0)
+            ])
+        };
+
+        var result = DynamicFormPageLayoutOperations.DeletePageAndTransferItems(pages, removedPageId);
+        Check(result.Pages.Count == 1 && result.TargetPageId == retainedPageId,
+            "Page deletion did not select the adjacent surviving page.");
+        Check(result.Pages[0].Items.Count == 2 &&
+              result.Pages[0].Items[0].BlockId == retainedBlock &&
+              result.Pages[0].Items[1].FieldId == removedField,
+            "Page deletion did not preserve target-first content order and item identity.");
+        Check(result.Pages[0].Items.Select(item => item.DisplayOrder).SequenceEqual([0, 1]),
+            "Transferred page items were not renumbered.");
+        Check(pages.Length == 2 && pages[1].Id == removedPageId,
+            "Page deletion mutated the source collection.");
+
+        bool ThrowsLastPage()
+        {
+            try
+            {
+                DynamicFormPageLayoutOperations.DeletePageAndTransferItems(
+                    [pages[0]], retainedPageId);
+                return false;
+            }
+            catch (InvalidOperationException) { return true; }
+        }
+
+        Check(ThrowsLastPage(), "The last page was allowed to be deleted.");
+        return Task.CompletedTask;
+    }
+
     public static Task MovesPagesWithoutChangingIdentityOrContents()
     {
         var firstId = Guid.NewGuid();
