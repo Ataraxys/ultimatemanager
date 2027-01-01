@@ -462,6 +462,41 @@ public partial class ClientDetailsViewModel(
     }
 
     /// <summary>Deletes a field from consultation through an isolated structural transaction.</summary>
+    /// <summary>Adds a standalone field to the selected page and persists the structural transaction.</summary>
+    public async Task AddStandaloneFieldFromMenuAsync(FieldType fieldType, string? label, CancellationToken cancellationToken = default)
+    {
+        if (CurrentClient is null)
+            throw new InvalidOperationException("La fiche n’est pas chargée.");
+        if (IsEditing)
+            throw new InvalidOperationException("Enregistrez ou annulez les valeurs avant de modifier la structure.");
+        if (SelectedPageId == Guid.Empty)
+            throw new InvalidOperationException("Sélectionnez d’abord une page.");
+
+        var clientId = CurrentClient.Id;
+        var pageId = SelectedPageId;
+        var record = await _dynamicFormService.GetRecordForExternalEntityAsync(clientId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche est introuvable.");
+        var template = await _dynamicFormService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("La structure de la fiche est introuvable.");
+
+        try
+        {
+            await _dynamicRecordViewModel.LoadStructureDraftAsync(record, template, cancellationToken);
+            _dynamicRecordViewModel.SelectPage(pageId);
+            await _dynamicRecordViewModel.ApplyStructureActionAsync(
+                async () => { await _dynamicRecordViewModel.AddStandaloneFieldAsync(fieldType, label ?? string.Empty, cancellationToken); },
+                cancellationToken);
+        }
+        finally
+        {
+            await LoadAsync(clientId, cancellationToken);
+            _dynamicRecordViewModel.SelectPage(pageId);
+            OnPropertyChanged(nameof(SelectedPageId));
+            OnPropertyChanged(nameof(EditableDynamicBlocks));
+            OnPropertyChanged(nameof(EditableStandaloneFields));
+        }
+    }
+
     public async Task DeleteFieldFromMenuAsync(Guid blockDefinitionId, Guid fieldId, CancellationToken cancellationToken = default)
     {
         if (CurrentClient is null)
