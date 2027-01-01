@@ -968,6 +968,46 @@ public partial class ClientDetailsViewModel(
         }
     }
 
+    public async Task DeleteStandaloneFieldFromMenuAsync(Guid fieldId, CancellationToken cancellationToken = default)
+    {
+        if (CurrentClient is null)
+            throw new InvalidOperationException("La fiche n’est pas chargée.");
+        if (IsEditing)
+            throw new InvalidOperationException("Enregistrez ou annulez les valeurs avant de modifier la structure.");
+        if (fieldId == Guid.Empty)
+            throw new ArgumentException("Identifiant de champ invalide.", nameof(fieldId));
+
+        var clientId = CurrentClient.Id;
+        var pageId = SelectedPageId;
+        var record = await _dynamicFormService.GetRecordForExternalEntityAsync(clientId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche est introuvable.");
+        var template = await _dynamicFormService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("La structure de la fiche est introuvable.");
+
+        try
+        {
+            await _dynamicRecordViewModel.LoadStructureDraftAsync(record, template, cancellationToken);
+            _dynamicRecordViewModel.SelectPage(pageId);
+            var field = _dynamicRecordViewModel.StandaloneFields.FirstOrDefault(item => item.Id == fieldId)
+                ?? throw new InvalidOperationException("Le champ autonome n’existe plus.");
+            if (field.IsStructureProtected || field.IsMeetings || field.IsAgendaHistory)
+                throw new InvalidOperationException("Ce champ système est protégé.");
+
+            await _dynamicRecordViewModel.ApplyStructureActionAsync(
+                async () => { await _dynamicRecordViewModel.DeleteStandaloneFieldAsync(field, cancellationToken); },
+                cancellationToken);
+        }
+        finally
+        {
+            await LoadAsync(clientId, cancellationToken);
+            if (_dynamicRecordViewModel.Pages.Any(page => page.Id == pageId))
+                _dynamicRecordViewModel.SelectPage(pageId);
+            OnPropertyChanged(nameof(SelectedPageId));
+            OnPropertyChanged(nameof(EditableStandaloneFields));
+            OnPropertyChanged(nameof(Pages));
+        }
+    }
+
     public async Task DeleteFieldFromMenuAsync(Guid blockDefinitionId, Guid fieldId, CancellationToken cancellationToken = default)
     {
         if (CurrentClient is null)
