@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using Microsoft.Maui.Graphics;
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
@@ -722,30 +722,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (selected != "Déplacer vers une autre page…")
             return;
 
-        var sourcePage = _viewModel.Pages.FirstOrDefault(page => page.Items.Any(entry =>
-            string.Equals(entry.Type, "List", StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(entry.ObjectKey, item.ListKey, StringComparison.OrdinalIgnoreCase)));
-        if (sourcePage is null)
-            return;
-
-        var targets = _viewModel.Pages
-            .Where(page => page.Id != sourcePage.Id)
-            .OrderBy(page => page.DisplayOrder)
-            .ToList();
-        if (targets.Count == 0)
-        {
-            await DisplayAlertAsync("Déplacement impossible", "Ajoutez une autre page avant de déplacer cet objet.", "OK");
-            return;
-        }
-
-        var choices = targets.Select((page, index) => $"{index + 1}. {page.Title}").ToArray();
-        var choice = await DisplayActionSheetAsync("Déplacer vers quelle page ?", "Annuler", null, choices);
-        var targetIndex = Array.IndexOf(choices, choice);
-        if (targetIndex < 0)
-            return;
-
-        await _viewModel.MovePageItemToPageAsync(
-            "List", Guid.Empty, targets[targetIndex].Id, objectKey: item.ListKey);
+        await ShowMoveAsync(StructureElementRef.List(item.ListKey));
     }
 
     private async void OnBlockOptionsClicked(object? sender, EventArgs e)
@@ -771,28 +748,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             IsCopyModeActive = true;
         }
         else if (selected == "Déplacer vers…")
-        {
-            var orderedBlocks = _viewModel.EditableDynamicBlocks
-                .Where(item => !item.IsStandaloneGroup)
-                .ToList();
-            var sourceIndex = orderedBlocks.FindIndex(item => item.BlockDefinitionId == block.BlockDefinitionId);
-            var others = orderedBlocks
-                .Where((item, index) => index != sourceIndex &&
-                    (sourceIndex < 0 || index != sourceIndex + 1))
-                .ToList();
-            if (others.Count == 0) return;
-            // Numbered choices distinguish duplicate or empty labels. The actual
-            // destination is resolved from the snapshot by its stable definition ID.
-            var choices = others.Select((item, index) => $"{index + 1}. {item.Name}").ToArray();
-            var selectedTarget = await DisplayActionSheetAsync(
-                "Placer avant quel bloc ?",
-                "Annuler",
-                null,
-                choices);
-            var targetIndex = Array.IndexOf(choices, selectedTarget);
-            if (targetIndex >= 0)
-                await _viewModel.MoveBlockOnSelectedPageAsync(block.BlockDefinitionId, others[targetIndex].BlockDefinitionId);
-        }
+			await ShowMoveAsync(StructureElementRef.Block(block.BlockDefinitionId));
         else if (selected == "Enregistrer comme modèle")
             OnSaveBlockAsTemplateClicked(sender, e);
         else if (selected == "Supprimer le bloc")
@@ -820,7 +776,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             if (standaloneChoice == "Copier")
                 ActivateFieldClipboard(field);
             else if (standaloneChoice == "Déplacer vers…")
-                await MovePageItemAsync("Field", field.Id, field.Label);
+                await ShowMoveAsync(StructureElementRef.Field(field.Id));
             else if (standaloneChoice == "Supprimer le champ")
                 OnDeleteFieldClicked(sender, e);
             return;
@@ -838,42 +794,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (selected == "Copier")
             ActivateFieldClipboard(field);
         else if (selected == "Déplacer vers…")
-        {
-            var currentIndex = sourceBlock.Fields.IndexOf(field);
-            var validTargets = sourceBlock.Fields
-                .Select((item, index) => (Item: item, Index: index))
-                .Where(entry => entry.Item.Id != field.Id &&
-                    (entry.Index != currentIndex + 1))
-                .ToList();
-            // Labels are presentation only and may be empty or duplicated. Numbered
-            // options keep the user choice unambiguous; mutations still resolve to IDs.
-            var choices = validTargets
-                .Select((entry, index) => $"{index + 1}. Avant : {entry.Item.Label}")
-                .ToList();
-            var endIndex = sourceBlock.Fields.Count - 1;
-            var hasEndOption = currentIndex != endIndex;
-            if (hasEndOption)
-                choices.Add($"{choices.Count + 1}. À la fin du bloc");
-            if (choices.Count == 0) return;
-
-            var position = await DisplayActionSheetAsync("Nouvelle position", "Annuler", null, choices.ToArray());
-            if (string.IsNullOrWhiteSpace(position) || position == "Annuler") return;
-            var choiceIndex = choices.IndexOf(position);
-            if (choiceIndex < 0) return;
-            int targetIndex;
-            if (hasEndOption && choiceIndex == validTargets.Count)
-                targetIndex = endIndex;
-            else if (choiceIndex < validTargets.Count)
-                targetIndex = validTargets[choiceIndex].Index;
-            else
-                return;
-
-            var offset = targetIndex - currentIndex;
-            if (offset != 0)
-                await _viewModel.MoveFieldAsync(sourceBlock, field, offset);
-        }
-        else if (selected == "Supprimer le champ")
-            OnDeleteFieldClicked(sender, e);
+			await ShowMoveAsync(StructureElementRef.Field(field.Id));
     }
 
     private async void OnMovePageClicked(object? sender, EventArgs e)
@@ -1634,88 +1555,18 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
     private async void OnMoveBlockClicked(object? sender, EventArgs e)
-    {
-        if (sender is Button { BindingContext: DynamicRecordBlockItem block } && !block.IsStandaloneGroup)
-            await MovePageItemAsync("Block", block.BlockDefinitionId, block.Name);
-    }
+	{
+		if (sender is Button { BindingContext: DynamicRecordBlockItem block } && !block.IsStandaloneGroup)
+			await ShowMoveAsync(StructureElementRef.Block(block.BlockDefinitionId));
+	}
 
-    private async void OnMoveFieldClicked(object? sender, EventArgs e)
-    {
-        if (sender is not Button { BindingContext: DynamicRecordFieldItem field }) return;
-        var parent = _viewModel.FindBlock(field);
-        if (parent is null) return;
-        if (parent.IsStandaloneGroup)
-        {
-            await MovePageItemAsync("Field", field.Id, field.Label);
-            return;
-        }
+	private async void OnMoveFieldClicked(object? sender, EventArgs e)
+	{
+		if (sender is Button { BindingContext: DynamicRecordFieldItem field })
+			await ShowMoveAsync(StructureElementRef.Field(field.Id));
+	}
 
-        var otherFields = parent.Fields.Where(item => item.Id != field.Id).ToList();
-        var choices = otherFields.Select((item, index) => $"Avant : {item.Label} ({index + 1})").Append("À la fin du bloc").ToArray();
-        var selected = await DisplayActionSheetAsync($"Déplacer « {field.Label} »", "Annuler", null, choices);
-        if (string.IsNullOrWhiteSpace(selected) || selected == "Annuler") return;
-        var selectedIndex = Array.IndexOf(choices, selected);
-        if (selectedIndex < 0) return;
-        var currentIndex = parent.Fields.IndexOf(field);
-        var targetIndex = selected == "À la fin du bloc" ? parent.Fields.Count - 1 : selectedIndex;
-        var offset = targetIndex - currentIndex;
-        if (offset == 0) return;
-        try { await _viewModel.MoveFieldAsync(parent, field, offset); }
-        catch (Exception exception) { await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK"); }
-    }
-
-    private async Task MovePageItemAsync(string itemType, Guid itemId, string label)
-    {
-        var sourcePage = _viewModel.Pages.FirstOrDefault(page => page.Items.Any(item =>
-            string.Equals(item.Type, itemType, StringComparison.OrdinalIgnoreCase) &&
-            (itemType == "Block" ? item.BlockId == itemId : item.FieldId == itemId)));
-        if (sourcePage is null) return;
-        var pageChoices = _viewModel.Pages.OrderBy(page => page.DisplayOrder).ToList();
-        var pageOptions = pageChoices.Select((page, index) => $"{index + 1}. {page.Title}").ToArray();
-        var selectedPageOption = await DisplayActionSheetAsync("Déplacer vers quelle page ?", "Annuler", null, pageOptions);
-        var selectedPageIndex = Array.IndexOf(pageOptions, selectedPageOption);
-        if (selectedPageIndex < 0) return;
-        var targetPage = pageChoices[selectedPageIndex];
-        var targetItems = targetPage.Items.OrderBy(item => item.DisplayOrder).Where(item =>
-            !(targetPage.Id == sourcePage.Id &&
-              string.Equals(item.Type, itemType, StringComparison.OrdinalIgnoreCase) &&
-              (itemType == "Block" ? item.BlockId == itemId : item.FieldId == itemId))).ToList();
-        var choices = targetItems.Select((item, index) =>
-        {
-            var title = item.Type == "Block"
-                ? _viewModel.EditableDynamicBlocks.FirstOrDefault(block => block.BlockDefinitionId == item.BlockId)?.Name ?? "Bloc"
-                : _viewModel.EditableDynamicBlocks.SelectMany(block => block.Fields).FirstOrDefault(field => field.Id == item.FieldId)?.Label ?? "Champ";
-            return $"{index + 1}. Avant : {title}";
-        }).Append($"{targetItems.Count + 1}. À la fin de la page").ToArray();
-
-        // Collect the complete destination before changing anything. Cancelling either
-        // picker therefore leaves the original layout untouched.
-        var position = await DisplayActionSheetAsync($"Position de « {label} »", "Annuler", null, choices);
-        if (string.IsNullOrWhiteSpace(position) || position == "Annuler") return;
-        var selectedIndex = Array.IndexOf(choices, position);
-        if (selectedIndex < 0) return;
-
-        if (selectedIndex == targetItems.Count)
-        {
-            if (targetPage.Id == sourcePage.Id)
-                await _viewModel.MovePageItemToEndAsync(itemType, itemId);
-            else
-                await _viewModel.MovePageItemToPageAtAsync(itemType, itemId, targetPage.Id);
-        }
-        else
-        {
-            var target = targetItems[selectedIndex];
-            var targetId = target.Type == "Block" ? target.BlockId : target.FieldId;
-            if (targetId is not Guid id || id == Guid.Empty) return;
-            if (targetPage.Id == sourcePage.Id)
-                await _viewModel.MovePageItemOnSelectedPageAsync(itemType, itemId, target.Type, id);
-            else
-                await _viewModel.MovePageItemToPageAtAsync(itemType, itemId, targetPage.Id, target.Type, id);
-        }
-
-        _viewModel.SelectPage(targetPage.Id);
-    }
-    private async void OnAddBlockFromTemplateSheetClicked(object? sender, EventArgs e)
+private async void OnAddBlockFromTemplateSheetClicked(object? sender, EventArgs e)
     {
         try
         {

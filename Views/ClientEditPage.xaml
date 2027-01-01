@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:views="clr-namespace:UltimateManager.Views"
@@ -645,12 +645,18 @@
 
         </VerticalStackLayout>
     </ScrollView>
-    <views:EditActionBar Grid.Row="1" ShowAdd="True" AddClicked="OnFloatingAddClicked" IsVisible="{Binding IsStructureEditing}"
-                         IsSaveVisible="True" IsSaveEnabled="{Binding HasPendingEdits}" ShowStatus="{Binding HasPendingEdits}"
-                         StatusText="{Binding AutoSaveStatus}"
-                         ShowPendingHint="{Binding HasAutoSaveError}"
-                         IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}"
-                         CancelClicked="OnCancelClicked" SaveClicked="OnSaveClicked" />
+    <VerticalStackLayout Grid.Row="1" IsVisible="{Binding IsStructureEditing}">
+		<HorizontalStackLayout HorizontalOptions="Center" Spacing="12" Padding="0,4">
+			<Button Text="Annuler l'action" Clicked="OnUndoStructureClicked" IsEnabled="{Binding CanUndoStructure}" MinimumHeightRequest="48" />
+			<Button Text="Refaire" Clicked="OnRedoStructureClicked" IsEnabled="{Binding CanRedoStructure}" MinimumHeightRequest="48" />
+		</HorizontalStackLayout>
+		<views:EditActionBar ShowAdd="True" AddClicked="OnFloatingAddClicked"
+							 IsSaveVisible="True" IsSaveEnabled="{Binding HasPendingEdits}" ShowStatus="{Binding HasPendingEdits}"
+							 StatusText="{Binding AutoSaveStatus}"
+							 ShowPendingHint="{Binding HasAutoSaveError}"
+							 IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}"
+							 CancelClicked="OnCancelClicked" SaveClicked="OnSaveClicked" />
+	</VerticalStackLayout>
 
         <Grid x:Name="AddElementSheet" IsVisible="False" ZIndex="20" BackgroundColor="#66000000">
             <BoxView BackgroundColor="Transparent"><BoxView.GestureRecognizers><TapGestureRecognizer Tapped="OnCloseAddSheetClicked" /></BoxView.GestureRecognizers></BoxView>
