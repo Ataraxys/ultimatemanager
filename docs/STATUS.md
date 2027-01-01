@@ -4,8 +4,8 @@
 
 ## État de référence — 1er janvier 2027
 
-- Branche de travail active : `develop`. La branche `feature/pre-playstore-hardening` a été intégrée en remplaçant l'ancien pointeur `develop`, à la demande du propriétaire.
-- HEAD courant : `11ec5e979c1e84afe392add61c7de51f61ec8d3e` — première tranche de l'identité visuelle multicolore ; **validation CI non encore observée**.
+- Branche de travail active : `feature/pre-playstore-hardening`. `develop` reste la branche d'intégration uniquement.
+- HEAD de départ de la passe : `6144a020e1d4a91e9cc5b654cf27b283d3bd4ee2` — reprend en avance rapide les trois commits de la première tranche graphique et de gouvernance précédemment poussés par erreur sur `develop`. Les changements supplémentaires de cette passe ne sont pas encore validés par CI.
 - CI sur ce SHA : **NOT RUN / aucun workflow retourné** par les lectures GitHub Actions disponibles.
 - Build MAUI Android Release et harness SQLite/Dynamic Forms du HEAD courant : **NOT RUN**.
 - Tests Android runtime, gestes tactiles, TalkBack, Voice Access, grandes polices et profilage sur appareil réel : **NOT RUN**.
