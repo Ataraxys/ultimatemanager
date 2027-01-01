@@ -2,10 +2,6 @@ using UltimateManager.Application.Abstractions;
 
 namespace UltimateManager.ViewModels;
 
-public sealed record MoveChoice(string Label, StructureMoveRequest Request);
-
-public sealed record MoveContainer(string Label, IReadOnlyList<MoveChoice> Choices);
-
 public partial class ClientEditViewModel
 {
     private StructureLayout CaptureLayout() => new(
