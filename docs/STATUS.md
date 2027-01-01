@@ -71,6 +71,15 @@ Ne pas recopier ici l'historique complet des commits, les anciens plans de missi
 - Une palette catégorielle de 8 couleurs est ajoutée pour distinguer des séries dans les graphiques et visualisations. Elle ne doit pas servir à recolorer les modules, statuts ou boutons d’action.
 - Éviter les cartes entièrement colorées et les accents simultanés concurrents ; privilégier un seul accent dominant par composant.
 
+## Duplication des blocs et champs — implémentation en validation
+
+- Le menu contextuel des blocs propose maintenant `Dupliquer le bloc`.
+- Le menu contextuel des champs propose maintenant `Dupliquer le champ`.
+- Chaque copie reçoit un nouvel ID GUID pour le bloc et chacun de ses champs ; les valeurs sérialisées et options sont copiées pour les champs métier compatibles.
+- Les éléments Agenda/AgendaHistory et les structures protégées sont explicitement exclus de la duplication pour éviter de cloner des intégrations ou historiques système.
+- La copie est exécutée dans le brouillon de structure et persistée via `ApplyStructureActionAsync`, avec rollback et Undo atomique.
+- À confirmer par CI (build Android et harness) avant de déclarer ce lot validé ou de demander des tests manuels.
+
 ## UX — état courant et prochain lot
 
 - [x] Décision : palette sémantique globale par module, couleurs d’état et palette des tags indépendantes.
