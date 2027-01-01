@@ -7,7 +7,8 @@
 - Branche de travail : `feature/pre-playstore-hardening`. Ne pas travailler sur `develop`, ne pas créer de branche supplémentaire sans demande explicite.
 - Dernier SHA validé : `ccfdac75dec63470098ad4ddf05f95caa4f0352f`.
 - Validation CI de ce SHA : workflow [#53066206110](https://github.com/Ataraxys/ultimatemanager/actions/runs/53066206110) — harness SQLite/Dynamic Forms **PASS**, build MAUI Android Release **PASS**.
-- HEAD de travail après optimisation des sauvegardes : `ebfdbc6719c7cd06bce9ee1d3638eb2218c13f21` — **validation CI en attente**.
+- SHA validé : `f1f72d10faecd59bba8b532cfc69429d13faf313` — optimisation des lectures de sauvegarde validée par le workflow [#53067276143](https://github.com/Ataraxys/ultimatemanager/actions/runs/53067276143), harness et build Android **PASS**.
+- HEAD de travail après protections de cycle de vie et nouveaux tests : `ecd4c3b216b4010822b370f12a78515847d8023f` — **validation CI en attente**.
 - La CI valide la compilation et les tests automatisés du workflow, pas les interactions natives ni les performances sur appareil.
 - Tests Android runtime, gestes tactiles, TalkBack, Voice Access, grandes polices et profilage sur appareil réel : **NOT RUN**.
 - Pas de chantier Play Store ni de génération/signature d'APK par l'agent. Le propriétaire génère et signe localement depuis Visual Studio.
@@ -36,8 +37,8 @@
 
 ## Priorités suivantes
 
-1. **P1 — Cycle de vie page** : lier les lectures de détail/historique à l'identité de la requête et à la durée de vie de la page; ne jamais annuler une transaction d'écriture après son démarrage sans preuve de rollback atomique.
-2. **P1 — Tests de session** : étendre les tests de concurrence aux changements rapides de page, autosave/flush/rollback et navigation pendant une lecture ou une écriture.
+1. **P1 — Cycle de vie page** : chargement du détail « latest request wins »; `OnDisappearing` annule les lectures de détail et d'historique, sans annuler autosave ni écriture engagée. Vérifier encore sur appareil les transitions Shell et les sélecteurs natifs.
+2. **P1 — Tests de session** : tests latest-request-wins du ViewModel dynamique et du détail client ajoutés; étendre aux changements rapides de page, autosave/flush/rollback et navigation pendant une écriture.
 3. **P2 — Persistance dynamique** : éviter la transaction de réparation lorsqu'aucune instance de bloc ne manque; indexer les définitions de champs par bloc; préserver isolation Workspace et réparation legacy.
 4. **P2 — Mesurer et réduire les requêtes de sauvegarde** : les définitions et valeurs dynamiques sont maintenant chargées une fois par sauvegarde de fiche, au lieu de trois recherches par champ; confirmer par CI et garder le round-trip multi-types comme régression.
 4. **P2 — Contrats de lecture** : remplacer la projection partielle de ContactRow par un read model dédié, après vérification de tous ses consommateurs.
