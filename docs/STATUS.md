@@ -71,6 +71,15 @@ Ne pas recopier ici l'historique complet des commits, les anciens plans de missi
 - Une palette catégorielle de 8 couleurs est ajoutée pour distinguer des séries dans les graphiques et visualisations. Elle ne doit pas servir à recolorer les modules, statuts ou boutons d’action.
 - Éviter les cartes entièrement colorées et les accents simultanés concurrents ; privilégier un seul accent dominant par composant.
 
+## Gestion des pages depuis la consultation
+
+- Ajout des actions `Déplacer cette page…` et `Dupliquer cette page` dans le menu contextuel de page.
+- Le déplacement réordonne les pages par ID stable, sans recréer les identifiants ni déplacer les données hors de leur page.
+- La duplication crée un nouvel ID de page, de nouveaux IDs de blocs et de champs, et copie les valeurs/options des champs métier compatibles.
+- Les éléments Agenda, historique et éléments structurels protégés sont exclus de la duplication.
+- Le renommage et la suppression étaient déjà disponibles ; la suppression conserve les éléments en les transférant vers une page voisine et interdit la suppression de la dernière page.
+- Ce lot attend la CI avant validation complète.
+
 ## Cohérence visuelle des destinations et sélections
 
 - Les onglets de page de `ClientDetailsPage` utilisent maintenant le même gabarit et les mêmes converters d'état que `ClientEditPage` (fond, texte sélectionné, bordure, rayon et padding).
