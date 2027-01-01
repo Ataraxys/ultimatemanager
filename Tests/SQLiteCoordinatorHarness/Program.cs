@@ -91,6 +91,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("53_CONCURRENT_CLIENT_TEMPLATE_CREATION_SINGLE_RECORD", TestConcurrentClientTemplateCreationSingleRecordAsync),
     ("54_EXISTING_CLIENT_DYNAMIC_RECORD_LOADS_AND_SAVES", TestExistingClientDynamicRecordLoadsAndSavesAsync),
     ("54A_DYNAMIC_RECORD_LOAD_LATEST_REQUEST_WINS", TestDynamicRecordLoadLatestRequestWinsAsync),
+    ("54B_CLIENT_DETAILS_LOAD_LATEST_REQUEST_WINS", TestClientDetailsLoadLatestRequestWinsAsync),
     ("55_CLIENT_DETAILS_MAP_LOCATION_SAVES_TO_CLIENT", TestClientDetailsMapLocationSavesToClientAsync),
     ("56_CLIENT_DETAILS_DYNAMIC_FIELD_TYPES_ROUND_TRIP", TestClientDetailsDynamicFieldTypesRoundTripAsync),
     ("57_CLIENT_DETAILS_COMMENT_TEST_REOPEN", TestClientDetailsCommentTestReopenAsync),
@@ -5204,6 +5205,55 @@ static async Task TestDynamicRecordLoadLatestRequestWinsAsync()
         "Un chargement ancien ne doit pas remplacer le modèle du contact actuellement affiché.");
     Assert(viewModel.Blocks.SelectMany(block => block.Fields).Single().Label == "Email",
         "Les collections de champs doivent provenir uniquement du dernier chargement demandé.");
+}
+
+static async Task TestClientDetailsLoadLatestRequestWinsAsync()
+{
+    var firstClient = new Client { Id = Guid.NewGuid(), Identity = "Ancien contact" };
+    var secondClient = new Client { Id = Guid.NewGuid(), Identity = "Contact actuel" };
+    var firstRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var clientService = new ClientServiceStub
+    {
+        ClientResolver = async (id, _) =>
+        {
+            if (id == firstClient.Id)
+            {
+                firstRequested.SetResult();
+                // Simulate a repository call that completes even after its token is cancelled.
+                await Task.Delay(100);
+                return firstClient;
+            }
+
+            await Task.Delay(5);
+            return secondClient;
+        }
+    };
+    var formService = new DynamicFormServiceStub();
+    var mapProvider = new MapProviderStub();
+    var dynamicRecordViewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+        formService,
+        new DynamicFieldValueSerializer(),
+        mapProvider,
+        new AutomaticBackupStub());
+    var viewModel = new UltimateManager.ViewModels.ClientDetailsViewModel(
+        clientService,
+        formService,
+        dynamicRecordViewModel,
+        mapProvider,
+        new NoopClientDetailsPersistenceService());
+
+    var firstLoad = viewModel.LoadAsync(firstClient.Id);
+    await firstRequested.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    var secondLoad = viewModel.LoadAsync(secondClient.Id);
+    await secondLoad.WaitAsync(TimeSpan.FromSeconds(5));
+    await firstLoad.WaitAsync(TimeSpan.FromSeconds(5));
+
+    Assert(viewModel.CurrentClient?.Id == secondClient.Id,
+        "Un ancien chargement de détail ne doit pas remplacer le contact demandé le plus récemment.");
+    Assert(viewModel.Identity == secondClient.Identity,
+        "Les champs d’identité affichés doivent provenir du dernier contact demandé.");
+    Assert(!viewModel.IsLoading,
+        "Le chargement remplacé ne doit pas réactiver IsLoading après la fin du chargement courant.");
 }
 
 static TemplateDefinition CreateDraftTemplate(string name, params (string Label, FieldType Type)[] fields)
