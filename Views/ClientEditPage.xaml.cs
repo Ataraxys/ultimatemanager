@@ -278,7 +278,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnPageOptionsClicked(object? sender, EventArgs e)
     {
-        var actions = new List<string> { "Copier la page", "Renommer", "Déplacer", "Supprimer", "Enregistrer la fiche comme modèle" };
+        var actions = new List<string> { "Ajouter un élément…", "Copier la page", "Renommer", "Déplacer", "Supprimer", "Enregistrer la fiche comme modèle" };
         if (_clipboardBlock is not null || _clipboardField is not null)
         {
             actions.Insert(0, "Coller ici");
@@ -290,6 +290,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         {
             case "Coller ici": await PasteClipboardAsync(); break;
             case "Annuler la copie": _clipboardBlock = null; _clipboardField = null; IsCopyModeActive = false; break;
+            case "Ajouter un élément…": ShowAddElementSheet(null); break;
             case "Copier la page":
                 try { await _viewModel.CopySelectedPageAsync(); }
                 catch (Exception exception) { await DisplayAlertAsync("Copie impossible", exception.Message, "OK"); }
@@ -357,15 +358,20 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         // The required agenda section is movable/copyable, but cannot be deleted:
         // it anchors every appointment record and its custom detail fields.
         var actions = block.IsSystemRequired
-            ? new[] { "Déplacer vers…", "Copier", "Enregistrer comme modèle" }
-            : new[] { "Déplacer vers…", "Copier", "Enregistrer comme modèle", "Supprimer le bloc" };
+            ? new[] { "Ajouter un champ…", "Déplacer vers…", "Copier", "Enregistrer comme modèle" }
+            : new[] { "Ajouter un champ…", "Déplacer vers…", "Copier", "Enregistrer comme modèle", "Supprimer le bloc" };
         var selected = await DisplayActionSheetAsync(
             block.IsStandaloneGroup ? "Champ autonome" : $"Bloc « {block.Name} »",
             "Annuler",
             null,
             actions);
 
-        if (selected == "Copier")
+        if (selected == "Ajouter un champ…")
+        {
+            if (!block.IsSystemRequired)
+                ShowAddElementSheet(block);
+        }
+        else if (selected == "Copier")
         {
             _clipboardBlock = new ClipboardBlockSnapshot(block.Name, block.Fields.Select(CaptureField).ToList());
             _clipboardField = null;
