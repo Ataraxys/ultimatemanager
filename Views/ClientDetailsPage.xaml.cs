@@ -370,18 +370,36 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
 
     private async Task ShowMoveMenuAsync(StructureElementRef element)
     {
-        var containers = await _viewModel.GetMoveContainersFromMenuAsync(element);
-        if (containers.Count == 0)
+        try
         {
-            await DisplayAlertAsync("Déplacement impossible", "Aucune destination compatible n’est disponible.", "OK");
-            return;
+            var containers = await _viewModel.GetMoveContainersFromMenuAsync(element);
+            if (containers.Count == 0)
+            {
+                await DisplayAlertAsync("Déplacement", "Aucune autre position n’est disponible.", "OK");
+                return;
+            }
+
+            var container = containers[0];
+            if (containers.Count > 1)
+            {
+                var labels = containers.Select(item => item.Label).ToArray();
+                var selected = await DisplayActionSheetAsync("Déplacer vers…", "Annuler", null, labels);
+                var index = Array.IndexOf(labels, selected);
+                if (index < 0) return;
+                container = containers[index];
+            }
+
+            var positions = container.Choices.Select(item => item.Label).ToArray();
+            var position = await DisplayActionSheetAsync("Nouvelle position", "Annuler", null, positions);
+            var positionIndex = Array.IndexOf(positions, position);
+            if (positionIndex < 0) return;
+
+            await _viewModel.MoveStructureElementFromMenuAsync(container.Choices[positionIndex].Request);
         }
-        var selectedContainer = await DisplayActionSheetAsync("Destination", "Annuler", null, containers.Select(item => item.Label).ToArray());
-        var container = containers.FirstOrDefault(item => item.Label == selectedContainer);
-        if (container is null) return;
-        var selectedChoice = await DisplayActionSheetAsync("Position", "Annuler", null, container.Choices.Select(item => item.Label).ToArray());
-        var choice = container.Choices.FirstOrDefault(item => item.Label == selectedChoice);
-        if (choice is not null) await _viewModel.MoveStructureElementFromMenuAsync(choice.Request);
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Déplacement impossible", exception.Message, "OK");
+        }
     }
 
     private async void OnBlockMenuClicked(object? sender, EventArgs e)
