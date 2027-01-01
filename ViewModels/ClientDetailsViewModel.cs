@@ -25,6 +25,9 @@ public partial class ClientDetailsViewModel(
     private readonly IClientDetailsPersistenceService _detailsPersistenceService = detailsPersistenceService;
     private readonly IAgendaHistoryPreviewService? _agendaHistoryPreviewService = agendaHistoryPreviewService;
     private readonly SemaphoreSlim _saveGate = new(1, 1);
+    private readonly object _loadSync = new();
+    private CancellationTokenSource? _loadCts;
+    private long _loadVersion;
     private readonly object _agendaHistoryRefreshSync = new();
     private CancellationTokenSource? _agendaHistoryRefreshCts;
     private long _agendaHistoryRefreshVersion;
@@ -243,16 +246,53 @@ public partial class ClientDetailsViewModel(
         await RefreshAgendaHistoryAsync(cancellationToken);
     }
 
-    public async Task LoadAsync(Guid id)
+    public async Task LoadAsync(Guid id, CancellationToken cancellationToken = default)
     {
+        if (id == Guid.Empty)
+            throw new ArgumentException("Un identifiant de contact est requis.", nameof(id));
+
+        CancellationTokenSource requestCts;
+        CancellationTokenSource? previous;
+        long requestVersion;
+        lock (_loadSync)
+        {
+            previous = _loadCts;
+            requestCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            _loadCts = requestCts;
+            requestVersion = ++_loadVersion;
+        }
+        try { previous?.Cancel(); } catch (ObjectDisposedException) { }
+        previous?.Dispose();
+
+        bool IsCurrentRequest() => requestVersion == Volatile.Read(ref _loadVersion) &&
+                                   !requestCts.IsCancellationRequested;
+
         try
         {
-            IsLoading = true;
-            CurrentClient = await _clientService.GetByIdAsync(id);
+            if (IsCurrentRequest())
+                IsLoading = true;
+
+            var client = await _clientService.GetByIdAsync(id, requestCts.Token);
+            requestCts.Token.ThrowIfCancellationRequested();
+            if (!IsCurrentRequest())
+                return;
+
+            if (client is null)
+                throw new InvalidOperationException("Le contact demandé n’existe plus.");
+
+            CurrentClient = client;
             LoadEditableClientFields();
-            await EnsureDynamicRecordLoadedAsync();
+            await EnsureDynamicRecordLoadedAsync(requestCts.Token, id);
+            requestCts.Token.ThrowIfCancellationRequested();
+            if (!IsCurrentRequest())
+                return;
+
             if (_dynamicRecordViewModel.DisplayBlocks.Any(item => item.IsAgendaHistoryList))
-            await RefreshAgendaHistoryAsync();
+                await RefreshAgendaHistoryAsync(requestCts.Token);
+            requestCts.Token.ThrowIfCancellationRequested();
+            if (!IsCurrentRequest())
+                return;
+
             ObserveDynamicFields();
             OnPropertyChanged(nameof(EditableDynamicBlocks));
             OnPropertyChanged(nameof(Pages));
@@ -260,9 +300,20 @@ public partial class ClientDetailsViewModel(
             OnPropertyChanged(nameof(HasDynamicBlocks));
             NotifyComputedProperties();
         }
+        catch (OperationCanceledException) when (requestCts.IsCancellationRequested)
+        {
+            // A newer contact load or caller cancellation superseded this request.
+        }
         finally
         {
-            IsLoading = false;
+            lock (_loadSync)
+            {
+                if (requestVersion == _loadVersion && ReferenceEquals(_loadCts, requestCts))
+                    _loadCts = null;
+            }
+            if (IsCurrentRequest())
+                IsLoading = false;
+            requestCts.Dispose();
         }
     }
 
@@ -946,27 +997,32 @@ public partial class ClientDetailsViewModel(
         OnPropertyChanged(nameof(FullAddress));
     }
 
-    private async Task EnsureDynamicRecordLoadedAsync(CancellationToken cancellationToken = default)
+    private async Task EnsureDynamicRecordLoadedAsync(
+        CancellationToken cancellationToken = default,
+        Guid? requestedClientId = null)
     {
-        if (CurrentClient is null)
-        {
+        var clientId = requestedClientId ?? CurrentClient?.Id ?? Guid.Empty;
+        if (clientId == Guid.Empty)
             return;
-        }
 
-        var record = await _dynamicFormService.GetRecordForExternalEntityAsync(CurrentClient.Id, cancellationToken);
+        var record = await _dynamicFormService.GetRecordForExternalEntityAsync(clientId, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         if (record is null)
         {
-            await _dynamicFormService.EnsureClientTemplateAsync(CurrentClient.Id, Guid.Empty, cancellationToken);
-            record = await _dynamicFormService.GetRecordForExternalEntityAsync(CurrentClient.Id, cancellationToken);
+            await _dynamicFormService.EnsureClientTemplateAsync(clientId, Guid.Empty, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            record = await _dynamicFormService.GetRecordForExternalEntityAsync(clientId, cancellationToken);
         }
 
         if (record is null)
-        {
             return;
-        }
 
         await _dynamicRecordViewModel.LoadAsync(record, cancellationToken);
-        OnPropertyChanged(nameof(TemplateName));
-        OnPropertyChanged(nameof(TemplateId));
+        cancellationToken.ThrowIfCancellationRequested();
+        if (requestedClientId is null || CurrentClient?.Id == clientId)
+        {
+            OnPropertyChanged(nameof(TemplateName));
+            OnPropertyChanged(nameof(TemplateId));
+        }
     }
 }
