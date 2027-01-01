@@ -110,6 +110,36 @@ public static class DynamicFormPageLayoutOperations
             items);
     }
 
+    /// <summary>Deletes a page and transfers its items to the adjacent page without changing item identities.</summary>
+    public static (IReadOnlyList<DynamicFormTemplatePage> Pages, Guid TargetPageId) DeletePageAndTransferItems(
+        IReadOnlyList<DynamicFormTemplatePage> pages,
+        Guid pageId)
+    {
+        ArgumentNullException.ThrowIfNull(pages);
+        if (pageId == Guid.Empty)
+            throw new ArgumentException("A non-empty page ID is required.", nameof(pageId));
+
+        var ordered = pages.OrderBy(page => page.DisplayOrder).ToList();
+        if (ordered.Count <= 1)
+            throw new InvalidOperationException("The last page cannot be deleted.");
+
+        var removedIndex = ordered.FindIndex(page => page.Id == pageId);
+        if (removedIndex < 0)
+            throw new ArgumentException("The page to delete does not exist.", nameof(pageId));
+
+        var removed = ordered[removedIndex];
+        ordered.RemoveAt(removedIndex);
+        var targetIndex = Math.Min(removedIndex, ordered.Count - 1);
+        var target = ordered[targetIndex];
+        var mergedItems = target.Items.Concat(removed.Items)
+            .OrderBy(item => item.DisplayOrder)
+            .Select((item, index) => item with { DisplayOrder = index })
+            .ToArray();
+        ordered[targetIndex] = target with { Items = mergedItems };
+        var normalized = ordered.Select((page, index) => page with { DisplayOrder = index }).ToArray();
+        return (normalized, target.Id);
+    }
+
     /// <summary>Removes a block reference from every page and normalizes item order.</summary>
     public static IReadOnlyList<DynamicFormTemplatePage> RemoveBlockReference(
         IReadOnlyList<DynamicFormTemplatePage> pages,
