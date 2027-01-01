@@ -424,15 +424,17 @@ Ces règles expriment le comportement attendu du produit. Elles ne signifient pa
 - Toute action importante doit avoir un état de chargement, succès, erreur et annulation compréhensible.
 
 
-## Décision produit — identité visuelle unique et minimaliste
+## Décision produit — identité visuelle multicolore, joyeuse et accessible
 
-**Statut : direction validée, palette détaillée et implémentation à réaliser.**
+**Statut : direction produit validée ; palette et affectations proposées à prototyper avant gel ; implémentation à réaliser.**
 
-- UltimateManager possède une seule identité graphique de marque. L'utilisateur ne choisit plus entre plusieurs palettes de couleurs (Neon, Atlantic, Nature ou équivalents).
-- Direction privilégiée : **minimaliste, professionnelle, contemporaine et légèrement technologique**, avec une base graphite/noir doux, des surfaces neutres et un accent vert profond/émeraude utilisé avec parcimonie. Le vert guide l'attention sans transformer l'interface en néon/cyberpunk.
-- Préférer la sobriété à l'effet futuriste décoratif : typographie lisible, espaces réguliers, hiérarchie nette, icônes cohérentes, contours subtils, peu d'ombres, animations limitées et aucun dégradé décoratif systématique.
-- Définir un système de design centralisé : tokens sémantiques pour surfaces, textes, bordures, accent, états, espacements, rayons, typographie et élévation. Les écrans ne doivent pas introduire de couleurs arbitraires ou leurs propres variantes.
-- Distinguer identité de marque et apparence système : les palettes alternatives ne sont pas proposées. La prise en charge d'une apparence claire/sombre ou du suivi du système, si elle est conservée, doit être une adaptation cohérente de la même identité et non un choix de thème de couleur. Le mode final doit être confirmé par prototype et tests de contraste.
-- Respecter au minimum WCAG 2.2 AA pour les contrastes applicables ; ne jamais transmettre une information uniquement par la couleur ; vérifier focus, sélection, erreur, succès et désactivation.
-- L'écran « Apparence » ne doit plus proposer de galerie de palettes ; retirer aussi les réglages et états techniques devenus inutiles sans casser les préférences ni les données utilisateur.
-- Valider la direction graphique sur les écrans réels (répertoire, fiche, éditeur, agenda, outils) avant généralisation.
+- UltimateManager possède une seule identité graphique de marque, accueillante, facile à comprendre, joyeuse et ludique avec une finition professionnelle. L'utilisateur ne choisit pas entre plusieurs thèmes/palettes de marque.
+- La direction privilégie des couleurs vives et expressives, presque enfantines dans leur énergie, associées à des fonds doux et des surfaces neutres. Le résultat doit être chaleureux et vivant sans devenir criard, confus ou infantilisant.
+- Chaque grande fonctionnalité métier possède une couleur d'identification stable, réutilisée dans la navigation, les icônes, les repères et les accents de ses écrans. Première proposition à prototyper : Contacts bleu vif, Groupes violet, Activités corail/orange, Agenda turquoise/menthe, Documents ambre, Statistiques rose. Les modules non encore livrés ne doivent pas être présentés comme disponibles.
+- Les fonctionnalités utilisent des variantes coordonnées de leur couleur (accent vif, fond teinté doux, variante lisible) ; les écrans restent majoritairement neutres afin de préserver la lisibilité et d'éviter de colorer chaque surface.
+- Les tags disposent d'un système indépendant : palette initiale de 10 couleurs distinctes, réutilisables et attribuables par l'utilisateur. Le nombre de tags n'est pas limité par le nombre de couleurs ; plusieurs tags peuvent partager une couleur. Un tag conserve la même couleur partout dans l'application.
+- Les couleurs des fonctionnalités et des tags ne remplacent jamais les couleurs sémantiques système. Succès, erreur, avertissement, information et neutralité ont des tokens dédiés et une signification stable dans tous les modules.
+- Définir un système de design centralisé avec tokens sémantiques pour couleurs de fonctionnalités, couleurs de tags, états, surfaces, textes, bordures, espacements, rayons, typographie et élévation. Aucun code couleur arbitraire ne doit être dispersé dans les pages.
+- Distinguer identité de marque et apparence système : aucune galerie de thèmes de marque. Une adaptation claire/sombre ou le suivi du système peut être conservé, mais doit décliner la même identité multicolore avec des contrastes adaptés.
+- Respecter WCAG 2.2 AA pour les contrastes applicables ; ne jamais transmettre une information uniquement par la couleur ; vérifier focus, sélection, erreur, succès, désactivation et lisibilité des tags.
+- Valider la palette et les associations sur les écrans réels (répertoire, fiche, éditeur, agenda, navigation) avant de figer les hexadécimaux et de généraliser.
