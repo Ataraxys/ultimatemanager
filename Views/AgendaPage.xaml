@@ -69,13 +69,13 @@
                                            TextColor="{DynamicResource TextPrimary}" />
                                     <BoxView Grid.Row="1" HeightRequest="3" WidthRequest="3"
                                              CornerRadius="1.5" HorizontalOptions="Center"
-                                             Color="{DynamicResource Accent}"
+                                             Color="{DynamicResource Agenda}"
                                              IsVisible="{Binding HasMeetings}" />
                                 </Grid>
                                 <Border.Triggers>
                                     <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
-                                        <Setter Property="BackgroundColor" Value="{DynamicResource Accent}" />
-                                        <Setter Property="Stroke" Value="{DynamicResource Accent}" />
+                                        <Setter Property="BackgroundColor" Value="{DynamicResource Agenda}" />
+                                        <Setter Property="Stroke" Value="{DynamicResource Agenda}" />
                                     </DataTrigger>
                                     <DataTrigger TargetType="Border" Binding="{Binding IsCurrentMonth}" Value="False">
                                         <Setter Property="Opacity" Value="0.38" />
@@ -102,7 +102,7 @@
                            FontSize="11" TextColor="{DynamicResource TextSecondary}" />
                 </VerticalStackLayout>
                 <ActivityIndicator Grid.Column="1" IsRunning="{Binding IsLoading}"
-                                   IsVisible="{Binding IsLoading}" Color="{DynamicResource Accent}" />
+                                   IsVisible="{Binding IsLoading}" Color="{DynamicResource Agenda}" />
             </Grid>
             <CollectionView Grid.Row="1" ItemsSource="{Binding Meetings}" SelectionMode="None">
                 <CollectionView.EmptyView>
@@ -145,7 +145,7 @@
                                     <VerticalStackLayout Spacing="3">
                                         <Label Text="{Binding StartAt, StringFormat='{0:HH:mm}'}"
                                                FontSize="13" FontAttributes="Bold"
-                                               TextColor="{DynamicResource Primary}"
+                                               TextColor="{DynamicResource Agenda}"
                                                HorizontalTextAlignment="Center">
                                             <Label.Triggers>
                                                 <DataTrigger TargetType="Label" Binding="{Binding IsAllDay}" Value="True">
@@ -154,7 +154,7 @@
                                                 </DataTrigger>
                                             </Label.Triggers>
                                         </Label>
-                                        <BoxView HeightRequest="1" Color="{DynamicResource Primary}" Opacity="0.35">
+                                        <BoxView HeightRequest="1" Color="{DynamicResource Agenda}" Opacity="0.35">
                                             <BoxView.Triggers>
                                                 <DataTrigger TargetType="BoxView" Binding="{Binding IsAllDay}" Value="True">
                                                     <Setter Property="IsVisible" Value="False" />
@@ -162,7 +162,7 @@
                                             </BoxView.Triggers>
                                         </BoxView>
                                         <Label Text="{Binding EndAt, StringFormat='{0:HH:mm}'}"
-                                               FontSize="11" TextColor="{DynamicResource Primary}"
+                                               FontSize="11" TextColor="{DynamicResource Agenda}"
                                                HorizontalTextAlignment="Center">
                                             <Label.Triggers>
                                                 <DataTrigger TargetType="Label" Binding="{Binding IsAllDay}" Value="True">
@@ -178,10 +178,10 @@
                                                FontAttributes="Bold" LineBreakMode="TailTruncation"
                                                TextColor="{DynamicResource TextPrimary}" />
                                         <Border Grid.Column="1" Padding="7,3" StrokeThickness="0"
-                                                BackgroundColor="{DynamicResource AccentSoft}"
+                                                BackgroundColor="{DynamicResource AgendaSoft}"
                                                 StrokeShape="RoundRectangle 9">
                                             <Label Text="{Binding StatusDisplay}" FontSize="10"
-                                                   FontAttributes="Bold" TextColor="{DynamicResource Accent}" />
+                                                   FontAttributes="Bold" TextColor="{DynamicResource Agenda}" />
                                             <Border.Triggers>
                                                 <DataTrigger TargetType="Border" Binding="{Binding StatusDisplay}" Value="Annulé">
                                                     <Setter Property="BackgroundColor" Value="#FCE8E8" />
@@ -203,7 +203,7 @@
                                            IsVisible="{Binding Notes, Converter={StaticResource StringNotEmptyConverter}}" />
                                     <Grid ColumnDefinitions="*,Auto">
                                         <Label Text="Ouvrir le détail" FontSize="11"
-                                               FontAttributes="Bold" TextColor="{DynamicResource Accent}"
+                                               FontAttributes="Bold" TextColor="{DynamicResource Agenda}"
                                                VerticalTextAlignment="Center" />
                                         <ImageButton Grid.Column="1" Source="map_pin.svg"
                                                      WidthRequest="48" HeightRequest="48" Padding="6"
