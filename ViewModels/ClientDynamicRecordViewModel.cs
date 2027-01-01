@@ -1489,6 +1489,93 @@ public sealed class ClientDynamicRecordViewModel(
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
+    public async Task<DynamicRecordFieldItem> CopyFieldAsync(
+        DynamicRecordBlockItem block,
+        DynamicRecordFieldItem source,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+        ArgumentNullException.ThrowIfNull(source);
+        if (!_isDraft)
+            throw new InvalidOperationException("La copie doit être effectuée dans une transaction de structure.");
+        if (block.IsStandaloneGroup || block.IsSystemRequired || block.IsAgendaWidget || block.IsAgendaHistoryList ||
+            source.IsStructureProtected || source.IsMeetings || source.IsAgendaHistory ||
+            !block.Fields.Contains(source))
+            throw new InvalidOperationException("Ce champ ne peut pas être copié.");
+
+        var definition = new FieldDefinition
+        {
+            Id = Guid.NewGuid(),
+            BlockDefinitionId = block.BlockDefinitionId,
+            Label = source.Label,
+            FieldType = source.FieldType,
+            DisplayOrder = block.Fields.Count,
+            OptionsJson = source.Definition.OptionsJson
+        };
+        var copy = new DynamicRecordFieldItem(definition, null, _serializer)
+        {
+            MeetingsContactId = _externalEntityId,
+            IsEditing = false
+        };
+        copy.RestoreSerializedValue(source.SerializeValue());
+        block.Fields.Add(copy);
+        return copy;
+    }
+
+    public async Task<DynamicRecordBlockItem> CopyBlockAsync(
+        DynamicRecordBlockItem source,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (!_isDraft)
+            throw new InvalidOperationException("La copie doit être effectuée dans une transaction de structure.");
+        if (source.IsStandaloneGroup || source.IsSystemRequired || source.IsAgendaWidget || source.IsAgendaHistoryList ||
+            source.Fields.Any(field => field.IsStructureProtected || field.IsMeetings || field.IsAgendaHistory))
+            throw new InvalidOperationException("Ce bloc contient des éléments système et ne peut pas être copié.");
+
+        var blockId = Guid.NewGuid();
+        var copy = new DynamicRecordBlockItem(blockId, source.Name, []);
+        foreach (var original in source.Fields)
+        {
+            var definition = new FieldDefinition
+            {
+                Id = Guid.NewGuid(),
+                BlockDefinitionId = blockId,
+                Label = original.Label,
+                FieldType = original.FieldType,
+                DisplayOrder = copy.Fields.Count,
+                OptionsJson = original.Definition.OptionsJson
+            };
+            var field = new DynamicRecordFieldItem(definition, null, _serializer)
+            {
+                MeetingsContactId = _externalEntityId,
+                IsEditing = false
+            };
+            field.RestoreSerializedValue(original.SerializeValue());
+            copy.Fields.Add(field);
+        }
+
+        Blocks.Add(copy);
+        var pageIndex = _pages.FindIndex(page => page.Id == SelectedPageId);
+        if (pageIndex >= 0)
+        {
+            var page = _pages[pageIndex];
+            var sourceIndex = page.Items.ToList().FindIndex(item =>
+                string.Equals(item.Kind, "Block", StringComparison.OrdinalIgnoreCase) &&
+                item.ElementId == source.BlockDefinitionId);
+            var items = page.Items.ToList();
+            var insertAt = sourceIndex >= 0 ? sourceIndex + 1 : items.Count;
+            items.Insert(insertAt, new DynamicFormTemplatePageItem("Block", blockId, null, insertAt));
+            _pages[pageIndex] = page with
+            {
+                Items = items.Select((item, index) => item with { DisplayOrder = index }).ToArray()
+            };
+            OnPropertyChanged(nameof(Pages));
+            OnPropertyChanged(nameof(DisplayBlocks));
+        }
+        return copy;
+    }
+
     public async Task DeleteBlockAsync(
         DynamicRecordBlockItem block,
         CancellationToken cancellationToken = default)
