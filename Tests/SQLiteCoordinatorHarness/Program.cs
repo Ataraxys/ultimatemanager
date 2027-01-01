@@ -90,6 +90,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("52_MISSING_CLIENT_RECORD_CREATES_CLIENT_TEMPLATE", TestMissingClientRecordCreatesClientTemplateAsync),
     ("53_CONCURRENT_CLIENT_TEMPLATE_CREATION_SINGLE_RECORD", TestConcurrentClientTemplateCreationSingleRecordAsync),
     ("54_EXISTING_CLIENT_DYNAMIC_RECORD_LOADS_AND_SAVES", TestExistingClientDynamicRecordLoadsAndSavesAsync),
+    ("54A_DYNAMIC_RECORD_LOAD_LATEST_REQUEST_WINS", TestDynamicRecordLoadLatestRequestWinsAsync),
     ("55_CLIENT_DETAILS_MAP_LOCATION_SAVES_TO_CLIENT", TestClientDetailsMapLocationSavesToClientAsync),
     ("56_CLIENT_DETAILS_DYNAMIC_FIELD_TYPES_ROUND_TRIP", TestClientDetailsDynamicFieldTypesRoundTripAsync),
     ("57_CLIENT_DETAILS_COMMENT_TEST_REOPEN", TestClientDetailsCommentTestReopenAsync),
@@ -5141,6 +5142,68 @@ static async Task TestCompleteBackupFailureCleansTempAsync()
         FileSystem.AppDataDirectory = previous;
         DeleteTemporaryDirectory(root);
     }
+}
+
+static async Task TestDynamicRecordLoadLatestRequestWinsAsync()
+{
+    var firstTemplate = CreateDraftTemplate("Ancien contact", ("Nom", FieldType.ShortText));
+    var secondTemplate = CreateDraftTemplate("Contact actuel", ("Email", FieldType.Email));
+    var firstRecord = new EntityRecordModel
+    {
+        Record = new EntityRecord
+        {
+            Id = Guid.NewGuid(),
+            TemplateId = firstTemplate.Template.Id,
+            ExternalEntityId = Guid.NewGuid(),
+            EntityType = "Client"
+        }
+    };
+    var secondRecord = new EntityRecordModel
+    {
+        Record = new EntityRecord
+        {
+            Id = Guid.NewGuid(),
+            TemplateId = secondTemplate.Template.Id,
+            ExternalEntityId = Guid.NewGuid(),
+            EntityType = "Client"
+        }
+    };
+
+    var firstTemplateRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var service = new DynamicFormServiceStub
+    {
+        TemplateResolver = async (templateId, _) =>
+        {
+            if (templateId == firstTemplate.Template.Id)
+            {
+                firstTemplateRequested.SetResult();
+                // Simulate an underlying service that completes despite cancellation.
+                await Task.Delay(100);
+                return firstTemplate;
+            }
+
+            await Task.Delay(5);
+            return secondTemplate;
+        }
+    };
+    var viewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+        service,
+        new DynamicFieldValueSerializer(),
+        new MapProviderStub(),
+        new AutomaticBackupStub());
+
+    var firstLoad = viewModel.LoadAsync(firstRecord);
+    await firstTemplateRequested.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    var secondLoad = viewModel.LoadAsync(secondRecord);
+    await secondLoad.WaitAsync(TimeSpan.FromSeconds(5));
+    await firstLoad.WaitAsync(TimeSpan.FromSeconds(5));
+
+    Assert(viewModel.RecordId == secondRecord.Record.Id,
+        "Un chargement ancien qui termine après le plus récent ne doit pas remplacer l'identifiant de la fiche affichée.");
+    Assert(viewModel.TemplateName == secondTemplate.Template.Name,
+        "Un chargement ancien ne doit pas remplacer le modèle du contact actuellement affiché.");
+    Assert(viewModel.Blocks.SelectMany(block => block.Fields).Single().Label == "Email",
+        "Les collections de champs doivent provenir uniquement du dernier chargement demandé.");
 }
 
 static TemplateDefinition CreateDraftTemplate(string name, params (string Label, FieldType Type)[] fields)
