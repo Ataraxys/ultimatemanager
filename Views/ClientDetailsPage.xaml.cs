@@ -496,7 +496,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         }
         catch (Exception exception)
         {
-            await DisplayAlertAsync("Ajout impossible", exception.Message, "OK");
+            await DisplayAlertAsync("Action impossible", exception.Message, "OK");
         }
     }
 
@@ -548,7 +548,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         }
         catch (Exception exception)
         {
-            await DisplayAlertAsync("Suppression impossible", exception.Message, "OK");
+            await DisplayAlertAsync("Action impossible", exception.Message, "OK");
         }
     }
 
