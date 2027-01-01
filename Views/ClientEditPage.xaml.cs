@@ -1686,31 +1686,44 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         var selectedPageIndex = Array.IndexOf(pageOptions, selectedPageOption);
         if (selectedPageIndex < 0) return;
         var targetPage = pageChoices[selectedPageIndex];
-        if (targetPage.Id != sourcePage.Id)
-            await _viewModel.MovePageItemToPageAsync(itemType, itemId, targetPage.Id);
-        _viewModel.SelectPage(targetPage.Id);
         var targetItems = targetPage.Items.OrderBy(item => item.DisplayOrder).Where(item =>
-            !(string.Equals(item.Type, itemType, StringComparison.OrdinalIgnoreCase) &&
+            !(targetPage.Id == sourcePage.Id &&
+              string.Equals(item.Type, itemType, StringComparison.OrdinalIgnoreCase) &&
               (itemType == "Block" ? item.BlockId == itemId : item.FieldId == itemId))).ToList();
-        var labels = targetItems.Select(item =>
+        var choices = targetItems.Select((item, index) =>
         {
-            if (item.Type == "Block") return _viewModel.EditableDynamicBlocks.FirstOrDefault(block => block.BlockDefinitionId == item.BlockId)?.Name ?? "Bloc";
-            return _viewModel.EditableDynamicBlocks.SelectMany(block => block.Fields).FirstOrDefault(field => field.Id == item.FieldId)?.Label ?? "Champ";
-        }).ToList();
-        var choices = labels.Select((title, index) => $"Avant : {title} ({index + 1})").Append("À la fin de la page").ToArray();
+            var title = item.Type == "Block"
+                ? _viewModel.EditableDynamicBlocks.FirstOrDefault(block => block.BlockDefinitionId == item.BlockId)?.Name ?? "Bloc"
+                : _viewModel.EditableDynamicBlocks.SelectMany(block => block.Fields).FirstOrDefault(field => field.Id == item.FieldId)?.Label ?? "Champ";
+            return $"{index + 1}. Avant : {title}";
+        }).Append($"{targetItems.Count + 1}. À la fin de la page").ToArray();
+
+        // Collect the complete destination before changing anything. Cancelling either
+        // picker therefore leaves the original layout untouched.
         var position = await DisplayActionSheetAsync($"Position de « {label} »", "Annuler", null, choices);
         if (string.IsNullOrWhiteSpace(position) || position == "Annuler") return;
-        if (position == "À la fin de la page")
-        {
-            await _viewModel.MovePageItemToEndAsync(itemType, itemId);
-            return;
-        }
         var selectedIndex = Array.IndexOf(choices, position);
-        if (selectedIndex < 0 || selectedIndex >= targetItems.Count) return;
-        var target = targetItems[selectedIndex];
-        var targetId = target.Type == "Block" ? target.BlockId : target.FieldId;
-        if (targetId is Guid id && id != Guid.Empty)
-            await _viewModel.MovePageItemOnSelectedPageAsync(itemType, itemId, target.Type, id);
+        if (selectedIndex < 0) return;
+
+        if (selectedIndex == targetItems.Count)
+        {
+            if (targetPage.Id == sourcePage.Id)
+                await _viewModel.MovePageItemToEndAsync(itemType, itemId);
+            else
+                await _viewModel.MovePageItemToPageAtAsync(itemType, itemId, targetPage.Id);
+        }
+        else
+        {
+            var target = targetItems[selectedIndex];
+            var targetId = target.Type == "Block" ? target.BlockId : target.FieldId;
+            if (targetId is not Guid id || id == Guid.Empty) return;
+            if (targetPage.Id == sourcePage.Id)
+                await _viewModel.MovePageItemOnSelectedPageAsync(itemType, itemId, target.Type, id);
+            else
+                await _viewModel.MovePageItemToPageAtAsync(itemType, itemId, targetPage.Id, target.Type, id);
+        }
+
+        _viewModel.SelectPage(targetPage.Id);
     }
     private async void OnAddBlockFromTemplateSheetClicked(object? sender, EventArgs e)
     {
