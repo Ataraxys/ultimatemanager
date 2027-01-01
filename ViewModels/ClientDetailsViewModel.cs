@@ -261,8 +261,9 @@ public partial class ClientDetailsViewModel(
             _loadCts = requestCts;
             requestVersion = ++_loadVersion;
         }
+        // The previous request owns and disposes its CTS in its own finally block.
+        // Disposing it here races with continuations that still need its Token.
         try { previous?.Cancel(); } catch (ObjectDisposedException) { }
-        previous?.Dispose();
 
         bool IsCurrentRequest() => requestVersion == Volatile.Read(ref _loadVersion) &&
                                    !requestCts.IsCancellationRequested;
