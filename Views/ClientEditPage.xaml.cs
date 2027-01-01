@@ -422,16 +422,6 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
         finally
         {
-            try
-            {
-                if (_dragCoordinator.IsActive || IsReorderDragActive)
-                    EndReorderDrag();
-            }
-            catch (Exception exception)
-            {
-                LogDragException("Page.Disappearing.Cleanup", exception);
-            }
-
             base.OnDisappearing();
         }
     }
