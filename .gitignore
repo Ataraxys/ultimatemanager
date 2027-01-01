@@ -25,6 +25,16 @@ android-signing.properties
 # Mono auto generated files
 mono_crash.*
 
+# Local agent/editor scratch space and temporary automation scripts.
+# Durable, reusable scripts belong in scripts/ or tools/ and should be committed.
+.agent-work/
+.agent-tmp/
+.tmp/
+*.tmp.ps1
+*.tmp.sh
+*.scratch.ps1
+*.scratch.sh
+
 # Build results
 [Dd]ebug/
 [Dd]ebugPublic/
