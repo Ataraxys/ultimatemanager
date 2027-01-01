@@ -359,7 +359,9 @@ public partial class ClientEditViewModel(
         Country = client?.Country ?? string.Empty;
         Latitude = client?.Latitude?.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Longitude = client?.Longitude?.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        Comment = client?.Comment ?? string.Empty;
+		Comment = client?.Comment ?? string.Empty;
+		_savedCoreValues = CaptureCoreValues();
+		_newDraftValuesTouched = false;
         ClearErrors();
         OnPropertyChanged(nameof(IsEditing));
         OnPropertyChanged(nameof(IsNewClient));
@@ -836,7 +838,6 @@ public partial class ClientEditViewModel(
         EnsureEditingSession();
         if (block.IsUnlocked)
         {
-            await FlushAutoSaveAsync(cancellationToken);
             foreach (var field in block.Fields)
                 field.IsEditing = false;
             _editingSession.SetGroupUnlocked(
@@ -891,16 +892,46 @@ public partial class ClientEditViewModel(
                 field.IsBlockEditing = false;
         }
 
-        HasPendingChanges = false;
+		RestoreCoreValues();
+		_newDraftValuesTouched = false;
+		HasPendingChanges = false;
         AutoSaveStatus = "Modifications annulées";
         OnPropertyChanged(nameof(AutoSaveStatus));
         OnPropertyChanged(nameof(HasPendingEdits));
         OnPropertyChanged(nameof(CanEditFieldValues));
     }
 
-    // Kept for compatibility with existing navigation callers. It deliberately
-    // performs no persistence: only the explicit Validate action may save edits.
-    public Task FlushAutoSaveAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    /// <summary>True when leaving the editor would lose something the user entered.</summary>
+	public bool HasUnsavedChanges => HasPendingChanges || _hasUnsavedStructureChanges ||
+		_newDraftValuesTouched || !CaptureCoreValues().SequenceEqual(_savedCoreValues);
+
+	private bool _newDraftValuesTouched;
+	private string[] _savedCoreValues = [];
+
+	private string[] CaptureCoreValues() =>
+	[
+		Identity, TagsText, PhoneNumber, Email ?? string.Empty, Address, PostalCode,
+		City, Country, Latitude ?? string.Empty, Longitude ?? string.Empty, Comment
+	];
+
+	private void RestoreCoreValues()
+	{
+		if (_savedCoreValues.Length == 0)
+			return;
+
+		var saved = _savedCoreValues;
+		Identity = saved[0];
+		TagsText = saved[1];
+		PhoneNumber = saved[2];
+		Email = saved[3];
+		Address = saved[4];
+		PostalCode = saved[5];
+		City = saved[6];
+		Country = saved[7];
+		Latitude = saved[8];
+		Longitude = saved[9];
+		Comment = saved[10];
+	}
 
     private void ObserveDynamicFields()
     {
@@ -921,7 +952,11 @@ public partial class ClientEditViewModel(
 
     private void OnDynamicFieldPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if ((!_isExistingClient && !_isExternalRecord) ||
+		if (IsNewClient && sender is DynamicRecordFieldItem && e.PropertyName is not null &&
+			AutoSaveProperties.Contains(e.PropertyName))
+			_newDraftValuesTouched = true;
+
+		if ((!_isExistingClient && !_isExternalRecord) ||
             IsStructureEditing ||
             sender is not DynamicRecordFieldItem field ||
             !field.IsEditing ||
@@ -929,11 +964,6 @@ public partial class ClientEditViewModel(
             !AutoSaveProperties.Contains(e.PropertyName))
             return;
 
-        MarkPendingChanges();
-    }
-
-    private void ScheduleAutoSave()
-    {
         MarkPendingChanges();
     }
 
@@ -1380,7 +1410,8 @@ public partial class ClientEditViewModel(
         {
             IsBusy = true;
             var client = CreateClient(latitudeValue, longitudeValue);
-            await _clientService.UpdateAsync(client);
+			await _clientService.UpdateAsync(client);
+			_savedCoreValues = CaptureCoreValues();
             _editingSession.Complete();
             HasPendingChanges = false;
             _hasUnsavedStructureChanges = false;

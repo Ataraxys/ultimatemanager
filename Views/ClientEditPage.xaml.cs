@@ -404,25 +404,47 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
-    protected override async void OnDisappearing()
+    protected override void OnDisappearing()
     {
         _isPageActive = false;
+        base.OnDisappearing();
+    }
+
+    private bool _allowLeave;
+
+    protected override void OnNavigatedTo(NavigatedToEventArgs args)
+    {
+        base.OnNavigatedTo(args);
+        _allowLeave = false;
+        Shell.Current.Navigating -= OnShellNavigating;
+        Shell.Current.Navigating += OnShellNavigating;
+    }
+
+    private async void OnShellNavigating(object? sender, ShellNavigatingEventArgs e)
+    {
+        // Pushing a picker or a modal keeps the draft; only leaving the editor discards it.
+        if (e.Source is ShellNavigationSource.Push or ShellNavigationSource.Insert ||
+            Shell.Current.CurrentPage != this || Navigation.ModalStack.Count > 0)
+            return;
+
+        if (_allowLeave || !_viewModel.HasUnsavedChanges || !e.CanCancel)
+        {
+            Shell.Current.Navigating -= OnShellNavigating;
+            return;
+        }
+
+        var deferral = e.GetDeferral();
         try
         {
-            // Opening an in-app modal (Google Maps location picker, agenda editor,
-            // document picker, etc.) temporarily hides this page; it is not leaving
-            // the contact editor. Keep the current autosave session alive and avoid
-            // presenting a false "unsaved changes" warning.
-            if (!_isOpeningLocationPicker && Navigation.ModalStack.Count == 0)
-                await _viewModel.FlushAutoSaveAsync();
-        }
-        catch (Exception exception)
-        {
-            await DisplayAlertAsync("Modifications non sauvegardées", exception.Message, "OK");
+            if (await DisplayAlertAsync("Modifications non enregistrées",
+                    "Quitter sans enregistrer ? Les modifications seront perdues.", "Quitter", "Rester"))
+                Shell.Current.Navigating -= OnShellNavigating;
+            else
+                e.Cancel();
         }
         finally
         {
-            base.OnDisappearing();
+            deferral.Complete();
         }
     }
 
@@ -434,27 +456,21 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         }
     }
 
-    private async void OnPageSwiped(object? sender, SwipedEventArgs e)
+    private void OnPageSwiped(object? sender, SwipedEventArgs e)
     {
         var pages = _viewModel.Pages.OrderBy(page => page.DisplayOrder).ToList();
         var index = pages.FindIndex(page => page.Id == _viewModel.SelectedPageId);
         var target = index + (e.Direction == SwipeDirection.Left ? 1 : -1);
         if (index >= 0 && target >= 0 && target < pages.Count)
         {
-            await _viewModel.FlushAutoSaveAsync();
             _viewModel.SelectPage(pages[target].Id);
         }
     }
 
-    private async void OnPageSelected(object? sender, EventArgs e)
+    private void OnPageSelected(object? sender, EventArgs e)
     {
         if ((sender as BindableObject)?.BindingContext is not DynamicFormTemplatePage page)
             return;
-
-        // A structure draft is in-memory only. Flushing field autosave here can
-        // contend with the record load and make page navigation appear frozen.
-        if (!_viewModel.IsStructureEditing)
-            await _viewModel.FlushAutoSaveAsync();
 
         _viewModel.SelectPage(page.Id);
     }
@@ -3263,18 +3279,6 @@ private async void OnAddBlockFromTemplateSheetClicked(object? sender, EventArgs 
         }
     }
 
-    private async void OnRetryAutoSaveClicked(object? sender, EventArgs e)
-    {
-        try
-        {
-            await _viewModel.FlushAutoSaveAsync();
-        }
-        catch (Exception exception)
-        {
-            await DisplayAlertAsync("Sauvegarde impossible", exception.Message, "OK");
-        }
-    }
-
     private void OnUndoStructureClicked(object? sender, EventArgs e)
     {
         _viewModel.UndoStructure();
@@ -3323,6 +3327,7 @@ private async void OnAddBlockFromTemplateSheetClicked(object? sender, EventArgs 
 
             await _automaticBackupService.SaveAfterChangeAsync();
 
+            _allowLeave = true;
             if (_viewModel.IsExternalRecord)
                 await Navigation.PopAsync();
             else
@@ -3338,7 +3343,7 @@ private async void OnAddBlockFromTemplateSheetClicked(object? sender, EventArgs 
     {
         if (_viewModel.IsExistingStructureEditing)
         {
-            if (!await DisplayAlertAsync(
+            if (_viewModel.HasUnsavedChanges && !await DisplayAlertAsync(
                     "Abandonner les changements de structure",
                     "Les modifications de structure non validées seront abandonnées. Les données déjà enregistrées du contact seront conservées.",
                     "Abandonner",
@@ -3348,6 +3353,7 @@ private async void OnAddBlockFromTemplateSheetClicked(object? sender, EventArgs 
             try
             {
                 await _viewModel.CancelStructureEditingAsync();
+                _allowLeave = true;
                 if (_viewModel.IsExternalRecord)
                     await Navigation.PopAsync();
                 else
@@ -3360,7 +3366,7 @@ private async void OnAddBlockFromTemplateSheetClicked(object? sender, EventArgs 
             return;
         }
 
-        if (_viewModel.IsNewClient && !await DisplayAlertAsync(
+        if (_viewModel.IsNewClient && _viewModel.HasUnsavedChanges && !await DisplayAlertAsync(
                 "Abandonner la fiche",
                 "Cette nouvelle fiche n’a pas encore été créée. Les informations saisies seront perdues. Continuer ?",
                 "Abandonner",
@@ -3378,6 +3384,7 @@ private async void OnAddBlockFromTemplateSheetClicked(object? sender, EventArgs 
         }
 
         _viewModel.CancelDraft();
+        _allowLeave = true;
         await Shell.Current.GoToAsync("..");
     }
 

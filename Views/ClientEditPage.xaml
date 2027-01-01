@@ -635,12 +635,6 @@
                        VerticalOptions="Center"
                        HorizontalOptions="End"
                        IsVisible="False" />
-                <Button Grid.Column="1"
-                        Text="Réessayer"
-                        Clicked="OnRetryAutoSaveClicked"
-                        Padding="10,6"
-                        FontSize="12"
-                        IsVisible="{Binding HasAutoSaveError}" />
             </Grid>
 
         </VerticalStackLayout>
