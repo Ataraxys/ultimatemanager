@@ -131,8 +131,8 @@ public static class DynamicFormPageLayoutOperations
         ordered.RemoveAt(removedIndex);
         var targetIndex = Math.Min(removedIndex, ordered.Count - 1);
         var target = ordered[targetIndex];
-        var mergedItems = target.Items.Concat(removed.Items)
-            .OrderBy(item => item.DisplayOrder)
+        var mergedItems = target.Items.OrderBy(item => item.DisplayOrder)
+            .Concat(removed.Items.OrderBy(item => item.DisplayOrder))
             .Select((item, index) => item with { DisplayOrder = index })
             .ToArray();
         ordered[targetIndex] = target with { Items = mergedItems };
