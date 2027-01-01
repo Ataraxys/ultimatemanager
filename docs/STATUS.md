@@ -75,6 +75,7 @@ Ne pas recopier ici l'historique complet des commits, les anciens plans de missi
 
 - Ajout des actions `Déplacer cette page…` et `Dupliquer cette page` dans le menu contextuel de page.
 - Le déplacement réordonne les pages par ID stable, sans recréer les identifiants ni déplacer les données hors de leur page.
+- Correction complémentaire : la suppression d'un bloc retire aussi sa référence de toutes les pages du layout (pas seulement de la collection des blocs) ; les blocs contenant des champs système/protégés sont refusés au niveau du ViewModel transactionnel.
 - La duplication crée un nouvel ID de page, de nouveaux IDs de blocs et de champs, et copie les valeurs/options des champs métier compatibles.
 - Les blocs contenant des champs système/protégés sont exclus intégralement de la duplication pour éviter une copie partielle ou une erreur transactionnelle.
 - Les éléments Agenda, historique et listes métier système ne sont pas dupliqués ; leurs données restent intactes sur la page source.
