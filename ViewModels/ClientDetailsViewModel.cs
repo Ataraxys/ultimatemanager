@@ -25,6 +25,7 @@ public partial class ClientDetailsViewModel(
     private readonly IClientDetailsPersistenceService _detailsPersistenceService = detailsPersistenceService;
     private readonly IAgendaHistoryPreviewService? _agendaHistoryPreviewService = agendaHistoryPreviewService;
     private readonly SemaphoreSlim _saveGate = new(1, 1);
+    private readonly object _agendaHistoryRefreshSync = new();
     private CancellationTokenSource? _agendaHistoryRefreshCts;
     private long _agendaHistoryRefreshVersion;
     private readonly DebouncedAsyncOperation _autoSave = new();
@@ -178,11 +179,15 @@ public partial class ClientDetailsViewModel(
             !_dynamicRecordViewModel.DisplayBlocks.Any(item => item.IsAgendaHistoryList))
             return;
 
-        var refreshVersion = Interlocked.Increment(ref _agendaHistoryRefreshVersion);
-        var previousRefresh = _agendaHistoryRefreshCts;
-        var refreshCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        _agendaHistoryRefreshCts = refreshCts;
-        previousRefresh?.Cancel();
+        CancellationTokenSource refreshCts;
+        long refreshVersion;
+        lock (_agendaHistoryRefreshSync)
+        {
+            refreshVersion = ++_agendaHistoryRefreshVersion;
+            _agendaHistoryRefreshCts?.Cancel();
+            refreshCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            _agendaHistoryRefreshCts = refreshCts;
+        }
 
         try
         {
@@ -216,11 +221,14 @@ public partial class ClientDetailsViewModel(
         }
         finally
         {
-            if (refreshVersion == Volatile.Read(ref _agendaHistoryRefreshVersion))
+            lock (_agendaHistoryRefreshSync)
             {
-                IsAgendaHistoryLoading = false;
-                if (ReferenceEquals(_agendaHistoryRefreshCts, refreshCts))
-                    _agendaHistoryRefreshCts = null;
+                if (refreshVersion == _agendaHistoryRefreshVersion)
+                {
+                    IsAgendaHistoryLoading = false;
+                    if (ReferenceEquals(_agendaHistoryRefreshCts, refreshCts))
+                        _agendaHistoryRefreshCts = null;
+                }
             }
             refreshCts.Dispose();
         }
