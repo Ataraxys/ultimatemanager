@@ -1522,6 +1522,54 @@ public sealed class ClientDynamicRecordViewModel(
         return copy;
     }
 
+    public async Task<DynamicRecordFieldItem> CopyStandaloneFieldAsync(
+        DynamicRecordFieldItem source,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (!_isDraft)
+            throw new InvalidOperationException("La copie doit être effectuée dans une transaction de structure.");
+        if (!StandaloneFields.Contains(source) || source.IsStructureProtected ||
+            source.IsMeetings || source.IsAgendaHistory)
+            throw new InvalidOperationException("Ce champ autonome ne peut pas être copié.");
+
+        var definition = new FieldDefinition
+        {
+            Id = Guid.NewGuid(),
+            BlockDefinitionId = Guid.Empty,
+            Label = source.Label,
+            FieldType = source.FieldType,
+            DisplayOrder = StandaloneFields.Count,
+            OptionsJson = source.Definition.OptionsJson
+        };
+        var copy = new DynamicRecordFieldItem(definition, null, _serializer)
+        {
+            MeetingsContactId = _externalEntityId,
+            IsEditing = false
+        };
+        copy.RestoreSerializedValue(source.SerializeValue());
+        StandaloneFields.Add(copy);
+
+        var pageIndex = _pages.FindIndex(page => page.Id == SelectedPageId);
+        if (pageIndex >= 0)
+        {
+            var page = _pages[pageIndex];
+            var items = page.Items.ToList();
+            var sourceIndex = items.FindIndex(item =>
+                string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) &&
+                item.FieldId == source.Id);
+            var insertionIndex = sourceIndex >= 0 ? sourceIndex + 1 : items.Count;
+            items.Insert(insertionIndex, new DynamicFormTemplatePageItem("Field", null, copy.Id, insertionIndex));
+            _pages[pageIndex] = page with
+            {
+                Items = items.Select((item, index) => item with { DisplayOrder = index }).ToArray()
+            };
+        }
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(DisplayBlocks));
+        return copy;
+    }
+
     public async Task<DynamicRecordBlockItem> CopyBlockAsync(
         DynamicRecordBlockItem source,
         CancellationToken cancellationToken = default)
