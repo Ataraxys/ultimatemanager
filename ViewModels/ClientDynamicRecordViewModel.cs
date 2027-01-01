@@ -1630,8 +1630,20 @@ public sealed class ClientDynamicRecordViewModel(
     {
         if (_isDraft)
         {
+            if (block.IsSystemRequired || block.IsAgendaWidget || block.IsAgendaHistoryList ||
+                block.Fields.Any(field => field.IsStructureProtected || field.IsMeetings || field.IsAgendaHistory))
+                throw new InvalidOperationException("Ce bloc contient des éléments système protégés.");
+
             PushStructureUndo();
             Blocks.Remove(block);
+            _pages = _pages.Select(page => page with
+            {
+                Items = page.Items.Where(item =>
+                    !string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) ||
+                    item.BlockId != block.BlockDefinitionId).ToArray()
+            }).ToList();
+            OnPropertyChanged(nameof(Pages));
+            OnPropertyChanged(nameof(DisplayBlocks));
             return;
         }
 
