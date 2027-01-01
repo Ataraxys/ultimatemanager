@@ -317,6 +317,32 @@ public partial class ClientDetailsViewModel(
         }
     }
 
+    /// <summary>
+    /// Cancels reads owned by the detail page. Persisted writes are deliberately
+    /// not cancelled here: an edit already being committed must finish atomically.
+    /// </summary>
+    public void CancelPendingReads()
+    {
+        CancellationTokenSource? load;
+        CancellationTokenSource? history;
+        lock (_loadSync)
+        {
+            Interlocked.Increment(ref _loadVersion);
+            load = _loadCts;
+            _loadCts = null;
+        }
+        lock (_agendaHistoryRefreshSync)
+        {
+            Interlocked.Increment(ref _agendaHistoryRefreshVersion);
+            history = _agendaHistoryRefreshCts;
+            _agendaHistoryRefreshCts = null;
+            IsAgendaHistoryLoading = false;
+        }
+
+        try { load?.Cancel(); } catch (ObjectDisposedException) { }
+        try { history?.Cancel(); } catch (ObjectDisposedException) { }
+    }
+
     public Task BeginEditingAsync()
     {
         if (CurrentClient is null || IsEditing)
