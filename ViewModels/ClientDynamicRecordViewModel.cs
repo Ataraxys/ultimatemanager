@@ -1586,6 +1586,7 @@ public sealed class ClientDynamicRecordViewModel(
         var copy = new DynamicRecordBlockItem(blockId, source.Name, []);
         foreach (var original in source.Fields)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var definition = new FieldDefinition
             {
                 Id = Guid.NewGuid(),
