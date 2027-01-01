@@ -84,6 +84,8 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
 
     protected override void OnDisappearing()
     {
+        // Stop obsolete reads without interrupting an autosave or committed write.
+        _viewModel.CancelPendingReads();
         if (Shell.Current is { } shell)
             shell.Navigating -= OnShellNavigating;
         base.OnDisappearing();
