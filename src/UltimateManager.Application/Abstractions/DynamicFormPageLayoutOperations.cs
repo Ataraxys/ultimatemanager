@@ -110,6 +110,44 @@ public static class DynamicFormPageLayoutOperations
             items);
     }
 
+    /// <summary>Removes a block reference from every page and normalizes item order.</summary>
+    public static IReadOnlyList<DynamicFormTemplatePage> RemoveBlockReference(
+        IReadOnlyList<DynamicFormTemplatePage> pages,
+        Guid blockId)
+    {
+        ArgumentNullException.ThrowIfNull(pages);
+        if (blockId == Guid.Empty)
+            throw new ArgumentException("A non-empty block ID is required.", nameof(blockId));
+
+        return pages.Select(page => page with
+        {
+            Items = page.Items
+                .Where(item => !SameType(item.Type, "Block") || item.BlockId != blockId)
+                .OrderBy(item => item.DisplayOrder)
+                .Select((item, index) => item with { DisplayOrder = index })
+                .ToArray()
+        }).ToArray();
+    }
+
+    /// <summary>Removes a standalone field reference from every page and normalizes item order.</summary>
+    public static IReadOnlyList<DynamicFormTemplatePage> RemoveStandaloneFieldReference(
+        IReadOnlyList<DynamicFormTemplatePage> pages,
+        Guid fieldId)
+    {
+        ArgumentNullException.ThrowIfNull(pages);
+        if (fieldId == Guid.Empty)
+            throw new ArgumentException("A non-empty field ID is required.", nameof(fieldId));
+
+        return pages.Select(page => page with
+        {
+            Items = page.Items
+                .Where(item => !SameType(item.Type, "Field") || item.FieldId != fieldId)
+                .OrderBy(item => item.DisplayOrder)
+                .Select((item, index) => item with { DisplayOrder = index })
+                .ToArray()
+        }).ToArray();
+    }
+
     public static IReadOnlyList<DynamicFormTemplatePage>? MoveItemWithinPage(
         IReadOnlyList<DynamicFormTemplatePage> pages,
         Guid pageId,
