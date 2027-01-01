@@ -92,6 +92,7 @@ Ne pas recopier ici l'historique complet des commits, les anciens plans de missi
 - Audit des copies : les méthodes vérifient maintenant que la source appartient bien au brouillon chargé (bloc/champ) et honorent l'annulation avant de commencer, ainsi qu'entre chaque champ lors de la copie d'un bloc. Les valeurs sont recopiées par sérialisation vers de nouvelles instances et de nouveaux GUID, sans réutiliser les objets source.
 - Le ViewModel de consultation utilise maintenant `CreateDuplicatedPage` pour créer la page copiée (au lieu de reconstruire le record manuellement), afin que le helper couvert par les tests soit aussi utilisé par le parcours applicatif.
 - Prévalidation ajoutée au parcours réel de duplication : les éléments de type liste ou tout type inconnu provoquent l'annulation complète de la transaction avec un message explicite, plutôt qu'une page copiée partiellement.
+- La duplication ne saute plus silencieusement les blocs/champs introuvables ou protégés : elle lève une erreur explicite dans la transaction afin d'éviter une copie partielle. Les seules listes actuellement exposées dans le layout sont les composants Agenda et historique ; elles restent volontairement non duplicables tant qu'un contrat de clonage métier n'existe pas.
 
 ## Cohérence visuelle des destinations et sélections
 
