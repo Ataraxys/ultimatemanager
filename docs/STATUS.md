@@ -11,6 +11,12 @@
 - CI du nouveau HEAD : aucun workflow associé retourné au contrôle ; les changements de renommage/suppression de page restent **NOT RUN**.
 - Les validations CI ne couvrent pas les interactions runtime Android, TalkBack, Voice Access ni les tests tactiles sur appareil.
 
+## Charte graphique — décision validée
+
+- Source canonique : [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md), référencée depuis AGENTS.md, PROJECT.md et ARCHITECTURE.md.
+- Six accents de module, palette d'état indépendante, huit couleurs de séries de visualisation, dix couleurs de tags et surfaces neutres documentés.
+- Tokens MAUI correspondants présents dans `Resources/Styles/Colors.xaml`. L'application complète sur tous les écrans, SVG et contrôles reste un chantier d'audit ; ne pas la déclarer terminée sans vérification.
+
 ## Fondations confirmées
 
 - Identité métier des blocs, champs, listes et éléments par IDs stables ; libellés facultatifs, modifiables et dupliqués.
