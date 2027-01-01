@@ -1201,3 +1201,14 @@ Not yet implemented:
 - Android emulator/device validation of the new flows.
 
 
+
+
+## Contrat UX — actions structurelles contextuelles
+
+Les vues exposent les actions structurelles via des menus contextuels et ne dépendent pas d'un état global IsStructureEditing. La couche de présentation demande au moteur une opération explicite (move/copy/delete/insert) en transmettant les IDs stables et la destination. Le moteur valide les compatibilités, l'appartenance au Workspace, les éléments protégés et l'ordre cible ; la persistance doit être atomique. Undo/Redo s'applique aux opérations validées et ne crée pas d'entrée lors d'un échec.
+
+Le contrat de déplacement comprend une destination (page/zone), un ancrage stable facultatif et une position relative (before/after/end). Les destinations sont filtrées par type d'élément. Le copier-coller crée de nouveaux IDs pour les nouvelles instances et préserve les références métier requises.
+
+Les vues Agenda réutilisent les mêmes composants de menu et services de structure que les Contacts. Les éléments système du rendez-vous sont protégés ; les opérations sur le modèle ne doivent pas altérer les valeurs historiques des rendez-vous existants.
+
+Les couleurs de module sont des ressources sémantiques centralisées dans Resources/Styles/Colors.xaml. Les vues Agenda utilisent Agenda/AgendaSoft ; aucune vue ne doit coder en dur une couleur de module. Success/Warning/Danger/Information et Tag01..Tag10 sont des palettes séparées.
