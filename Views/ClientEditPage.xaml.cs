@@ -398,9 +398,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         var sourceBlock = _viewModel.FindBlock(field);
         if (sourceBlock is null || sourceBlock.IsStandaloneGroup)
         {
-            var standaloneActions = isProtectedAgendaField
-                ? new[] { "Copier" }
-                : new[] { "Déplacer vers…", "Copier", "Supprimer le champ" };
+            var standaloneActions = new[] { "Déplacer vers…", "Copier", "Supprimer le champ" };
             var standaloneChoice = await DisplayActionSheetAsync(
                 $"Champ autonome « {field.Label} »",
                 "Annuler",
@@ -415,9 +413,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
             return;
         }
 
-        var fieldActions = isProtectedAgendaField
-            ? new[] { "Déplacer vers…", "Copier" }
-            : new[] { "Déplacer vers…", "Copier", "Supprimer le champ" };
+        var fieldActions = new[] { "Déplacer vers…", "Copier", "Supprimer le champ" };
         var selected = await DisplayActionSheetAsync(
             $"Champ « {field.Label} »",
             "Annuler",
