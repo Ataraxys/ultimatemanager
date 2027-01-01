@@ -89,6 +89,7 @@ Ne pas recopier ici l'historique complet des commits, les anciens plans de missi
 - Les suppressions de blocs et de champs autonomes utilisent désormais les helpers purs partagés de `DynamicFormPageLayoutOperations`, qui retirent les références sur toutes les pages et renormalisent les ordres. Un troisième test de régression couvre la suppression des références sans toucher aux éléments voisins.
 - Ajout d'un quatrième test : le déplacement de page conserve les IDs et le contenu des pages, normalise les ordres et traite un déplacement hors limites comme un no-op.
 - Le transfert du contenu lors de la suppression d'une page est maintenant centralisé dans `DynamicFormPageLayoutOperations` et utilisé par le ViewModel réel. Un cinquième test vérifie l'ordre cible puis contenu transféré, la conservation des GUID, la renormalisation et la protection de la dernière page.
+- Audit des copies : les méthodes vérifient maintenant que la source appartient bien au brouillon chargé (bloc/champ) et honorent l'annulation avant de commencer, ainsi qu'entre chaque champ lors de la copie d'un bloc. Les valeurs sont recopiées par sérialisation vers de nouvelles instances et de nouveaux GUID, sans réutiliser les objets source.
 
 ## Cohérence visuelle des destinations et sélections
 
