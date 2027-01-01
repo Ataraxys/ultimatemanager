@@ -127,11 +127,14 @@ internal sealed class ClientServiceStub : IClientService
 {
     public Client? ExistingClient { get; set; }
     public Client? UpdatedClient { get; private set; }
+    public Func<Guid, CancellationToken, Task<Client?>>? ClientResolver { get; set; }
 
     public Task<IReadOnlyList<Client>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<Client>>([]);
     public Task<IReadOnlyList<Client>> GetDirectoryAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<Client>>([]);
     public Task<Client?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-        Task.FromResult(ExistingClient?.Id == id ? ExistingClient : null);
+        ClientResolver is not null
+            ? ClientResolver(id, cancellationToken)
+            : Task.FromResult(ExistingClient?.Id == id ? ExistingClient : null);
     public Task<IReadOnlyList<Client>> GetByIdsAsync(
         IReadOnlyCollection<Guid> ids,
         CancellationToken cancellationToken = default) =>
