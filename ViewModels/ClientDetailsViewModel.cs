@@ -400,6 +400,46 @@ public partial class ClientDetailsViewModel(
         }
     }
 
+    /// <summary>Adds a field from the consultation context menu and commits the structural change immediately.</summary>
+    public async Task AddFieldFromMenuAsync(Guid blockDefinitionId, FieldType fieldType, string? label, CancellationToken cancellationToken = default)
+    {
+        if (CurrentClient is null)
+            throw new InvalidOperationException("La fiche n’est pas chargée.");
+        if (IsEditing)
+            throw new InvalidOperationException("Enregistrez ou annulez les valeurs avant de modifier la structure.");
+        if (blockDefinitionId == Guid.Empty)
+            throw new ArgumentException("Identifiant de bloc invalide.", nameof(blockDefinitionId));
+
+        var clientId = CurrentClient.Id;
+        var pageId = SelectedPageId;
+        var record = await _dynamicFormService.GetRecordForExternalEntityAsync(clientId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche est introuvable.");
+        var template = await _dynamicFormService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("La structure de la fiche est introuvable.");
+
+        try
+        {
+            await _dynamicRecordViewModel.LoadStructureDraftAsync(record, template, cancellationToken);
+            _dynamicRecordViewModel.SelectPage(pageId);
+            var target = _dynamicRecordViewModel.EditableDynamicBlocks
+                .FirstOrDefault(item => item.BlockDefinitionId == blockDefinitionId && !item.IsStandaloneGroup)
+                ?? throw new InvalidOperationException("Le bloc n’existe plus dans cette fiche.");
+            if (target.IsSystemRequired)
+                throw new InvalidOperationException("Ce bloc système ne peut pas être modifié.");
+
+            await _dynamicRecordViewModel.ApplyStructureActionAsync(
+                async () => { await _dynamicRecordViewModel.AddFieldAsync(target, fieldType, label ?? string.Empty, cancellationToken); },
+                cancellationToken);
+        }
+        finally
+        {
+            await LoadAsync(clientId, cancellationToken);
+            _dynamicRecordViewModel.SelectPage(pageId);
+            OnPropertyChanged(nameof(SelectedPageId));
+            OnPropertyChanged(nameof(EditableDynamicBlocks));
+        }
+    }
+
     public async Task AddFieldToBlockAsync(DynamicRecordBlockItem block, FieldType fieldType, string? label, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(block);
