@@ -448,3 +448,7 @@ Les menus contextuels proposent les actions adaptées à l'élément. Le déplac
 Cette expérience est identique dans Contacts et Agenda. Les données historiques des rendez-vous sont conservées ; les éléments système obligatoires restent protégés.
 
 La palette de modules est globale : Contact bleu, Group violet, Activity corail, Agenda turquoise, Documents ocre, Statistics rose. Elle s'applique à la navigation, aux icônes, accents, états sélectionnés et surfaces de chaque module, y compris toutes les pages Agenda. Les couleurs de feedback et les dix couleurs de tags restent indépendantes.
+
+## Menu principal unique pour la structure
+
+Tous les actes de structure sont regroupés dans les menus contextuels disponibles en consultation. Le menu principal de la page permet d'ajouter page/bloc/champ autonome et de gérer la page. Le menu d'un bloc permet notamment d'ajouter un champ dans ce bloc, de déplacer/copier/enregistrer comme modèle/supprimer. Le menu d'un champ ou objet permet notamment déplacer/copier/supprimer selon ses protections. Les commandes d'ajout et de suppression ne sont pas cachées derrière un mode global d'édition. Les valeurs des champs restent modifiables selon leur propre mécanisme de verrouillage et d'enregistrement.
