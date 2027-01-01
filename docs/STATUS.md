@@ -5,7 +5,7 @@
 ## État de référence — 1er janvier 2027
 
 - Branche de travail active : `feature/pre-playstore-hardening`. `develop` reste la branche d'intégration uniquement.
-- Dernier changement sur la branche : `44824aafc8814339ddd1340a7b8d2214efd9faa3` (mise à jour de ce tableau de bord après restauration du code-behind et suppression des scripts temporaires).
+- Dernier commit de documentation : `3ff62cf9a6d3f080b65d564aec99f860d6b05f54`. Dernier commit de code validé par les deux jobs CI : `44824aafc8814339ddd1340a7b8d2214efd9faa3`.
 - CI sur le HEAD `44824aafc8814339ddd1340a7b8d2214efd9faa3` : workflow `53083750087` — harness SQLite/Dynamic Forms **PASS** et build MAUI Android Release **PASS**. Les deux jobs sont terminés avec succès. Ne pas déclarer le build vert avant son résultat.
 - Le build précédent `53083252160` sur `26f6d3d2ade7939556ac7d5f523e1a4b5ae77e00` échouait avec 327 erreurs C# dues à des références résiduelles au sous-système drag-and-drop dans `ClientEditPage.xaml.cs`. Le XAML de cette page ne contient plus de `DragGestureRecognizer` ni de `DropGestureRecognizer`, mais le code-behind restauré conserve encore l'ancien moteur d'interaction et doit faire l'objet d'un retrait complet, contrôlé et compilable.
 - Tests Android runtime, gestes tactiles, TalkBack, Voice Access, grandes polices et profilage sur appareil réel : **NOT RUN**.
