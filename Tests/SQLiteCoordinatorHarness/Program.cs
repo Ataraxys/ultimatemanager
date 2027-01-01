@@ -17,6 +17,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("EDIT_02_DRAFT_VALUES_USE_FIELD_IDS_ONLY", TestDraftValuesUseStableFieldIds),
     ("MOVE_01_BEFORE_AFTER_END_AND_NO_OP", ExplicitMoveTests.Order),
     ("MOVE_02_ACROSS_CONTAINERS_AND_REJECTIONS", ExplicitMoveTests.Containers),
+    ("MOVE_03_COMPATIBLE_DESTINATIONS_EXCLUDE_SELF_AND_NO_OPS", ExplicitMoveTests.DestinationsExcludeSelfAndKeepCompatibleContainers),
     ("PAGE_01_DUPLICATION_PRESERVES_NEW_IDENTITY_AND_NORMALIZES_ITEMS", PageDuplicationTests.CreatesDistinctPageAndNormalizesItems),
     ("PAGE_02_DUPLICATION_REJECTS_INVALID_OR_REPEATED_REFERENCES", PageDuplicationTests.RejectsInvalidOrRepeatedReferences),
     ("PAGE_03_DELETION_REMOVES_REFERENCES_AND_NORMALIZES_ORDER", PageDuplicationTests.RemovesDeletedReferencesAndNormalizesPageItems),
