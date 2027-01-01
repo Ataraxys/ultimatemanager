@@ -63,6 +63,8 @@ Ne pas recopier ici l'historique complet des commits, les anciens plans de missi
 - [x] Agenda : menu contextuel avec ouverture/modification, copie au même créneau et suppression avec confirmation.
 - [x] ClientDetailsPage : menu contextuel ajouté sur chaque bloc non autonome ; l’action « Ajouter un champ… » propose un type et un libellé facultatif.
 - [x] ClientDetailsViewModel : nouveau use case `AddFieldFromMenuAsync` charge un brouillon structurel frais, résout le bloc par son GUID, applique l’ajout via `ApplyStructureActionAsync`, puis recharge la consultation depuis la persistance.
+- [x] ClientDetailsPage : menu `…` sur les champs non système, avec suppression et confirmation explicite.
+- [x] ClientDetailsViewModel : `DeleteFieldFromMenuAsync` résout bloc/champ par GUID dans un brouillon frais, refuse les éléments Agenda protégés, applique la suppression transactionnelle et recharge la fiche.
 - [ ] Confirmer par CI le dernier SHA `e5949cbf609eed3c6ba63bfbbe6d0d0069b861aa` ; aucun résultat CI n'était encore visible au dernier contrôle.
 - [ ] ClientDetailsPage : menu page limité à l’ajout d’un bloc ; ajouter page/champ autonome/liste, puis copier/déplacer/supprimer.
 - [ ] ClientDetailsPage : menus de champs et d’objets, avec suppressions protégées et opérations atomiques.
