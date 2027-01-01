@@ -31,6 +31,8 @@ public sealed class ClientDynamicRecordViewModel(
     private Guid _recordId;
     private Guid _templateId;
     private Guid _externalEntityId;
+    private CancellationTokenSource? _meetingsRefreshCts;
+    private long _meetingsRefreshVersion;
     private bool _isDraft;
     private bool _structureOnlyExternalDraft;
     private List<DynamicFormTemplatePage> _pages = [];
@@ -839,32 +841,56 @@ public sealed class ClientDynamicRecordViewModel(
 
     private async Task RefreshMeetingsAsync(Guid contactId, CancellationToken cancellationToken)
     {
-        var fields = AllFields.Where(field => field.IsMeetings).ToList();
-        var listObjects = DisplayBlocks.Where(item => item.IsAgendaWidget || item.IsAgendaHistoryList).ToList();
-        if (fields.Count == 0 && listObjects.Count == 0) return;
+        var refreshVersion = Interlocked.Increment(ref _meetingsRefreshVersion);
+        var previousRefresh = _meetingsRefreshCts;
+        var refreshCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        _meetingsRefreshCts = refreshCts;
+        previousRefresh?.Cancel();
 
-        IReadOnlyList<Meeting> meetings = _meetingService is null || contactId == Guid.Empty
-            ? []
-            : await _meetingService.GetForContactAsync(contactId, cancellationToken);
-        foreach (var field in fields)
+        try
         {
-            field.MeetingsContactId = contactId;
-            field.Meetings.Clear();
-            foreach (var meeting in meetings.OrderBy(item => item.StartAt))
-                field.Meetings.Add(meeting);
-            field.OnMeetingsChanged();
+            var fields = AllFields.Where(field => field.IsMeetings).ToList();
+            var listObjects = DisplayBlocks.Where(item => item.IsAgendaWidget || item.IsAgendaHistoryList).ToList();
+            if (fields.Count == 0 && listObjects.Count == 0) return;
+
+            IReadOnlyList<Meeting> meetings = _meetingService is null || contactId == Guid.Empty
+                ? []
+                : await _meetingService.GetForContactAsync(contactId, refreshCts.Token);
+            if (refreshVersion != Volatile.Read(ref _meetingsRefreshVersion) ||
+                contactId != _externalEntityId)
+                return;
+
+            foreach (var field in fields)
+            {
+                field.MeetingsContactId = contactId;
+                field.Meetings.Clear();
+                foreach (var meeting in meetings.OrderBy(item => item.StartAt))
+                    field.Meetings.Add(meeting);
+                field.OnMeetingsChanged();
+            }
+            foreach (var listObject in listObjects)
+            {
+                listObject.Meetings.Clear();
+                // Agenda shows all appointments linked to this contact, not only future ones.
+                // The dedicated history list presents the same records in reverse order.
+                var orderedMeetings = listObject.IsAgendaHistoryList
+                    ? meetings.OrderByDescending(item => item.StartAt)
+                    : meetings.OrderBy(item => item.StartAt);
+                foreach (var meeting in orderedMeetings)
+                    listObject.Meetings.Add(meeting);
+                listObject.OnMeetingsChanged();
+            }
         }
-        foreach (var listObject in listObjects)
+        catch (OperationCanceledException) when (refreshCts.IsCancellationRequested)
         {
-            listObject.Meetings.Clear();
-            // Agenda shows all appointments linked to this contact, not only future ones.
-            // The dedicated history list presents the same records in reverse order.
-            var orderedMeetings = listObject.IsAgendaHistoryList
-                ? meetings.OrderByDescending(item => item.StartAt)
-                : meetings.OrderBy(item => item.StartAt);
-            foreach (var meeting in orderedMeetings)
-                listObject.Meetings.Add(meeting);
-            listObject.OnMeetingsChanged();
+            // A newer contact/page request superseded this refresh.
+        }
+        finally
+        {
+            if (refreshVersion == Volatile.Read(ref _meetingsRefreshVersion) &&
+                ReferenceEquals(_meetingsRefreshCts, refreshCts))
+                _meetingsRefreshCts = null;
+            refreshCts.Dispose();
         }
     }
 
