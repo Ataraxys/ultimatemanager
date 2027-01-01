@@ -601,13 +601,13 @@ static Task TestDragListPageItemOrder()
 
     var unchangedList = DynamicFormPageLayoutOperations.MoveItemWithinPage(
         [page], pageId, "List", Guid.Empty, "Block", lastBlockId,
-        sourceObjectKey: "agenda-widget");
+        objectKey: "agenda-widget");
     Assert(unchangedList is null,
         "Déposer une liste juste avant son successeur ne doit pas créer une modification.");
 
     var listBeforeBlock = DynamicFormPageLayoutOperations.MoveItemWithinPage(
         [page], pageId, "List", Guid.Empty, "Block", firstBlockId,
-        sourceObjectKey: "agenda-widget");
+        objectKey: "agenda-widget");
     Assert(listBeforeBlock is not null &&
            listBeforeBlock[0].Items.Select(item => item.ObjectKey ?? item.BlockId?.ToString())
                .SequenceEqual(["agenda-widget", firstBlockId.ToString(), lastBlockId.ToString()]),
@@ -634,7 +634,7 @@ static Task TestDragListPageItemOrder()
     ]);
     var movedBeforeAnchor = DynamicFormPageLayoutOperations.MoveItemToPageAt(
         [page, otherPageWithAnchor], "List", Guid.Empty, otherPageId,
-        "Block", secondBlockId, sourceObjectKey: "agenda-widget");
+        "Block", secondBlockId, objectKey: "agenda-widget");
     Assert(movedBeforeAnchor is not null &&
            movedBeforeAnchor[0].Items.All(item => item.ObjectKey != "agenda-widget") &&
            movedBeforeAnchor[1].Items.Select(item => item.Type == "List" ? item.ObjectKey : item.BlockId?.ToString())
@@ -642,7 +642,7 @@ static Task TestDragListPageItemOrder()
         "Un déplacement inter-page avec position doit déplacer l'élément et l'insérer avant l'ancre en une transformation.");
     var cancelledMove = DynamicFormPageLayoutOperations.MoveItemToPageAt(
         [page, otherPageWithAnchor], "List", Guid.Empty, otherPageId,
-        "Block", Guid.NewGuid(), sourceObjectKey: "agenda-widget");
+        "Block", Guid.NewGuid(), objectKey: "agenda-widget");
     Assert(cancelledMove is null &&
            page.Items.Any(item => item.ObjectKey == "agenda-widget") &&
            otherPageWithAnchor.Items.Count == 1,
