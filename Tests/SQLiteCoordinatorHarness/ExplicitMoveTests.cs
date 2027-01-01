@@ -78,9 +78,6 @@ internal static class ExplicitMoveTests
         Check(endNoOp.Status == StructureMoveStatus.Unchanged,
             "Moving the last field to the end should not create a change.");
 
-        var duplicateNames = new[] { "Coordonnées", "Coordonnées" };
-        Check(duplicateNames.Distinct(StringComparer.Ordinal).Count() == 1,
-            "The test fixture no longer represents duplicate display labels.");
         return Task.CompletedTask;
     }
 
