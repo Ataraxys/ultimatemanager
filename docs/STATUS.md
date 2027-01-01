@@ -91,6 +91,7 @@ Ne pas recopier ici l'historique complet des commits, les anciens plans de missi
 - Le transfert du contenu lors de la suppression d'une page est maintenant centralisé dans `DynamicFormPageLayoutOperations` et utilisé par le ViewModel réel. Un cinquième test vérifie l'ordre cible puis contenu transféré, la conservation des GUID, la renormalisation et la protection de la dernière page.
 - Audit des copies : les méthodes vérifient maintenant que la source appartient bien au brouillon chargé (bloc/champ) et honorent l'annulation avant de commencer, ainsi qu'entre chaque champ lors de la copie d'un bloc. Les valeurs sont recopiées par sérialisation vers de nouvelles instances et de nouveaux GUID, sans réutiliser les objets source.
 - Le ViewModel de consultation utilise maintenant `CreateDuplicatedPage` pour créer la page copiée (au lieu de reconstruire le record manuellement), afin que le helper couvert par les tests soit aussi utilisé par le parcours applicatif.
+- Prévalidation ajoutée au parcours réel de duplication : les éléments de type liste ou tout type inconnu provoquent l'annulation complète de la transaction avec un message explicite, plutôt qu'une page copiée partiellement.
 
 ## Cohérence visuelle des destinations et sélections
 
