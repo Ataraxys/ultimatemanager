@@ -634,7 +634,7 @@ static Task TestDragListPageItemOrder()
     ]);
     var movedBeforeAnchor = DynamicFormPageLayoutOperations.MoveItemToPageAt(
         [page, otherPageWithAnchor], "List", Guid.Empty, otherPageId,
-        "Block", secondBlockId, sourceObjectKey: "agenda-widget");
+        "Block", secondBlockId, objectKey: "agenda-widget");
     Assert(movedBeforeAnchor is not null &&
            movedBeforeAnchor[0].Items.All(item => item.ObjectKey != "agenda-widget") &&
            movedBeforeAnchor[1].Items.Select(item => item.Type == "List" ? item.ObjectKey : item.BlockId?.ToString())
