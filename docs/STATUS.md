@@ -38,7 +38,7 @@
 
 ## Priorités suivantes
 
-1. **P0 — Nouvelle direction UX validée, code non modifié** : supprimer complètement le drag-and-drop et remplacer le sélecteur de palettes de couleurs par une identité graphique unique, minimaliste, graphite/noir doux avec accent vert profond. La mise à jour documentaire est faite ; l'implémentation et ses tests restent à planifier. Voir `PROJECT.md` et la décision correspondante dans `ARCHITECTURE.md`.
+1. **P0 — Direction UX et identité multicolore documentées, code non modifié** : remplacer complètement le drag-and-drop par le parcours explicite « Déplacer » (source → destination compatible → position → aperçu → confirmation atomique) ; remplacer les palettes de marque sélectionnables par une identité joyeuse et multicolore, avec une couleur stable par fonctionnalité, 10 couleurs de tags réutilisables et des couleurs sémantiques système séparées. Les documents sont mis à jour ; prototype UI, implémentation et tests restent à planifier. Voir `PROJECT.md` et `ARCHITECTURE.md`.
 2. **P1 — Cycle de vie page** : chargement du détail « latest request wins »; `OnDisappearing` annule les lectures de détail et d'historique, sans annuler autosave ni écriture engagée. Vérifier encore sur appareil les transitions Shell et les sélecteurs natifs.
 3. **P1 — Tests de session** : tests latest-request-wins du ViewModel dynamique et du détail client ajoutés; test ajouté pour fermer une session propre sans écriture; étendre aux changements rapides de page, autosave/flush/rollback et navigation pendant une écriture.
 4. **P2 — Persistance dynamique** : éviter la transaction de réparation lorsqu'aucune instance de bloc ne manque; indexer les définitions de champs par bloc; préserver isolation Workspace et réparation legacy.
