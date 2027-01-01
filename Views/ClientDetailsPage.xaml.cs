@@ -173,9 +173,11 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         if (!_viewModel.IsEditing)
             return true;
 
-        if (!_viewModel.HasPendingChanges)
+        // Recompute from the actual baseline before prompting. Unlocking a block
+        // alone must never be treated as a content change.
+        if (!_viewModel.RefreshPendingChangesState())
         {
-            await _viewModel.CancelEditingAsync();
+            _viewModel.EndEditingWithoutChanges();
             return true;
         }
 
@@ -307,7 +309,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
     {
         try
         {
-            if (_viewModel.HasPendingChanges)
+            if (_viewModel.RefreshPendingChangesState())
             {
                 var discard = await DisplayAlertAsync(
                     "Annuler les modifications",
@@ -318,7 +320,10 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
                     return;
             }
 
-            await _viewModel.CancelEditingAsync();
+            if (_viewModel.IsEditing && !_viewModel.HasPendingChanges)
+                _viewModel.EndEditingWithoutChanges();
+            else
+                await _viewModel.CancelEditingAsync();
         }
         catch (Exception exception)
         {
