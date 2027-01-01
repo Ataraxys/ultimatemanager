@@ -109,11 +109,34 @@ public partial class AgendaPage : ContentPage
             "Annuler",
             null,
             "Déplacer / modifier",
-            "Copier le rendez-vous");
+            "Copier le rendez-vous",
+            "Supprimer le rendez-vous");
 
         if (action == "Déplacer / modifier")
         {
             await OpenMeetingEditorAsync(meeting.Id);
+            return;
+        }
+
+        if (action == "Supprimer le rendez-vous")
+        {
+            if (!await DisplayAlertAsync(
+                    "Supprimer le rendez-vous",
+                    $"Supprimer « {meeting.Title} » ? Cette action est définitive.",
+                    "Supprimer",
+                    "Annuler"))
+                return;
+
+            try
+            {
+                await _meetingService.DeleteAsync(meeting.Id);
+                await RefreshAgendaAsync();
+            }
+            catch (Exception exception)
+            {
+                await DisplayAlertAsync("Suppression impossible", exception.Message, "OK");
+            }
+
             return;
         }
 
