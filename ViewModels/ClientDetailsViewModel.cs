@@ -745,8 +745,8 @@ public partial class ClientDetailsViewModel(
                     ?? throw new InvalidOperationException("La page n’existe plus.");
                 var pages = _dynamicRecordViewModel.Pages.OrderBy(page => page.DisplayOrder).ToList();
                 copiedPageId = Guid.NewGuid();
-                var copiedPage = new UltimateManager.Application.Abstractions.DynamicFormTemplatePage(
-                    copiedPageId, $"{sourcePage.Title} (copie)", sourcePage.DisplayOrder + 1, []);
+                var copiedPage = DynamicFormPageLayoutOperations.CreateDuplicatedPage(
+                    sourcePage, copiedPageId, [], sourcePage.DisplayOrder + 1);
                 var insertAt = sourcePage.DisplayOrder + 1;
                 pages.Insert(insertAt, copiedPage);
                 pages = pages.Select((page, index) => page with { DisplayOrder = index }).ToList();
