@@ -776,8 +776,13 @@ public sealed class ClientDynamicRecordViewModel(
     public async Task LoadDraftAsync(TemplateDefinition template, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(template);
+        var request = BeginLoadRequest(cancellationToken);
+        try
+        {
         _structureOnlyExternalDraft = false;
-        cancellationToken.ThrowIfCancellationRequested();
+        request.Token.ThrowIfCancellationRequested();
+        if (request.Version != Volatile.Read(ref _loadRequestVersion))
+            return;
         IsBusy = true;
         OnPropertyChanged(nameof(IsBusy));
         try
@@ -856,12 +861,24 @@ public sealed class ClientDynamicRecordViewModel(
 
             // Notify only after the draft collections are fully materialized.
             OnPropertyChanged(nameof(DisplayBlocks));
-            await RefreshListDropdownsAsync(cancellationToken);
+            await RefreshListDropdownsAsync(request.Token);
+            request.Token.ThrowIfCancellationRequested();
+            if (request.Version != Volatile.Read(ref _loadRequestVersion))
+                return;
+        }
+        catch (OperationCanceledException) when (request.Version != Volatile.Read(ref _loadRequestVersion))
+        {
+            // A newer record or draft load superseded this request.
         }
         finally
         {
-            IsBusy = false;
-            OnPropertyChanged(nameof(IsBusy));
+            if (request.Version == Volatile.Read(ref _loadRequestVersion))
+            {
+                IsBusy = false;
+                OnPropertyChanged(nameof(IsBusy));
+            }
+            EndLoadRequest(request);
+        }
         }
     }
 
