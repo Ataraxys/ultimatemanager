@@ -5,10 +5,9 @@
 ## État de référence — 1er janvier 2027
 
 - Branche de travail active : `feature/pre-playstore-hardening`. `develop` reste la branche d'intégration uniquement.
-- HEAD de référence vérifié : `c512576e9de400fef16bad2d756c43da19876e2a` sur `feature/pre-playstore-hardening`.
-- Workflow GitHub Actions `53077728509` sur ce SHA : **harness SQLite/Dynamic Forms PASS** ; **build MAUI Android Release FAIL**.
-- Cause exacte du build Android : `Views/TagChip.xaml.cs` — résolution ambiguë de `Application.Current` vers le namespace `UltimateManager.Application` (CS0234), puis variables `backgroundColor` et `foregroundColor` considérées non assignées (CS0165). Le log CI est la preuve ; ne pas présenter le build comme vert.
-- Les validations du commit précédent ont été annulées lors de l'arrivée d'un commit plus récent ; seuls les résultats du SHA ci-dessus font foi.
+- Dernier changement de code : `2979c4de025fc98812ea5d8372ef73aec55b60a7` sur `feature/pre-playstore-hardening` (correction de compilation dans `Views/TagChip.xaml.cs`).
+- Dernier résultat CI complet avant ce correctif : workflow `53077728509` sur `c512576e9de400fef16bad2d756c43da19876e2a` — harness SQLite/Dynamic Forms **PASS**, build MAUI Android Release **FAIL**.
+- Erreurs précédentes du build Android sur `TagChip.xaml.cs` : résolution ambiguë de `Application.Current` (CS0234) et variables `backgroundColor` / `foregroundColor` non assignées (CS0165). Le code a été corrigé dans `2979c4d`; le résultat de validation de ce correctif doit être confirmé par le workflow déclenché sur ce SHA. Ne pas déclarer le build vert avant le résultat.
 - Tests Android runtime, gestes tactiles, TalkBack, Voice Access, grandes polices et profilage sur appareil réel : **NOT RUN**.
 - Pas de chantier Play Store ni de génération/signature d'APK par l'agent. Le propriétaire génère et signe localement depuis Visual Studio.
 
@@ -19,7 +18,7 @@
 - Propagation de templates avec aperçu, contrôles d'identité et revalidation transactionnelle.
 - Projets Domain, Application et Infrastructure ; coordinateur SQLite, migrations centralisées et transactions.
 - Sauvegardes complètes exportables, mais restauration complète non disponible.
-- Le harness automatisé SQLite/Dynamic Forms passe sur le SHA de référence ci-dessus. Le build Android Release est en échec pour les trois erreurs de compilation listées plus haut.
+- Le harness automatisé SQLite/Dynamic Forms a passé sur `c512576`. La compilation Android sur ce SHA a révélé les erreurs `TagChip.xaml.cs` décrites plus haut ; le correctif est poussé dans `2979c4d` et attend sa validation CI.
 
 ## P0 — état après correction et revue du code
 
