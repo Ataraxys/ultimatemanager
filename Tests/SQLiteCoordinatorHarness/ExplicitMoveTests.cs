@@ -1,0 +1,60 @@
+internal static class ExplicitMoveTests
+{
+    private static void Check(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+
+    private static StructureLayout Sample(out Guid page1, out Guid page2, out Guid block1, out Guid block2, out Guid[] f)
+    {
+        page1 = Guid.NewGuid(); page2 = Guid.NewGuid(); block1 = Guid.NewGuid(); block2 = Guid.NewGuid();
+        f = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
+        return new StructureLayout(
+            [
+                new(page1, "", 0, [new("Block", block1, null, 0), new("List", null, null, 1, ObjectKey: "meetings")]),
+                new(page2, "", 1, [new("Block", block2, null, 0)])
+            ],
+            new Dictionary<Guid, IReadOnlyList<Guid>> { [block1] = f, [block2] = [] });
+    }
+
+    public static Task Order()
+    {
+        var layout = Sample(out var page, out _, out var block, out _, out var f);
+        StructureMoveResult Run(int source, MovePosition position, int? anchor = null) =>
+            StructureMoveOperations.Move(layout, new(StructureElementRef.Field(f[source]), page, block, page, block,
+                position, anchor is int a ? StructureElementRef.Field(f[a]) : null));
+        bool Is(StructureMoveResult result, params int[] order) => result.Status == StructureMoveStatus.Moved &&
+            result.Layout.BlockFieldIds[block].SequenceEqual(order.Select(i => f[i]));
+
+        Check(Is(Run(0, MovePosition.Before, 2), 1, 0, 2), "Moving down before an anchor landed at the wrong index.");
+        Check(Is(Run(0, MovePosition.After, 2), 1, 2, 0), "Moving down after an anchor failed.");
+        Check(Is(Run(2, MovePosition.Before, 0), 2, 0, 1), "Moving up before an anchor failed.");
+        Check(Is(Run(0, MovePosition.End), 1, 2, 0), "Moving to the end failed.");
+        Check(Run(0, MovePosition.Before, 1).Status == StructureMoveStatus.Unchanged &&
+            Run(2, MovePosition.End).Status == StructureMoveStatus.Unchanged &&
+            Run(1, MovePosition.Before, 1).Status == StructureMoveStatus.Unchanged, "A move without effect was reported as a change.");
+        return Task.CompletedTask;
+    }
+
+    public static Task Containers()
+    {
+        var layout = Sample(out var page1, out var page2, out var block1, out var block2, out var f);
+        var field = StructureElementRef.Field(f[1]);
+        var moved = StructureMoveOperations.Move(layout, new(field, page1, block1, page2, block2, MovePosition.End));
+        Check(moved.Status == StructureMoveStatus.Moved && moved.Layout.BlockFieldIds[block2].SequenceEqual([f[1]]) &&
+            moved.Layout.BlockFieldIds[block1].SequenceEqual([f[0], f[2]]), "Cross-block move lost or duplicated a field.");
+
+        var list = StructureMoveOperations.Move(layout, new(StructureElementRef.List("meetings"), page1, null, page2, null,
+            MovePosition.Before, StructureElementRef.Block(block2)));
+        Check(list.Status == StructureMoveStatus.Moved && list.Layout.Pages[0].Items.Count == 1 &&
+            list.Layout.Pages[1].Items[0].ObjectKey == "meetings", "Cross-page list move failed.");
+
+        Check(StructureMoveOperations.Move(layout, new(field, page1, block1, page2, null, MovePosition.End)).Status ==
+            StructureMoveStatus.Rejected, "A block field must not leave blocks.");
+        Check(StructureMoveOperations.Move(layout, new(field, page2, block1, page2, block2, MovePosition.End)).Status ==
+            StructureMoveStatus.Rejected, "A stale source was accepted.");
+        Check(StructureMoveOperations.GetDestinations(layout, field).All(item => item.BlockId is not null),
+            "A page was offered to a block field.");
+        return Task.CompletedTask;
+    }
+}

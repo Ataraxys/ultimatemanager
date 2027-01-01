@@ -22,6 +22,8 @@ var tests = new (string Name, Func<Task> Test)[]
     ("DRAG_04_END_RESETS_SESSION", TestDragEndResetsSession),
     ("DRAG_05_PAGE_TARGET_RULES", TestDragPageTargetRules),
     ("DRAG_06_CONCURRENT_SESSION_REJECTED", TestDragConcurrentSessionRejected),
+    ("MOVE_01_BEFORE_AFTER_END_AND_NO_OP", ExplicitMoveTests.Order),
+    ("MOVE_02_ACROSS_CONTAINERS_AND_REJECTIONS", ExplicitMoveTests.Containers),
     ("DRAG_07_PAGE_LAYOUT_MOVE_ORDER", TestDragPageLayoutMoveOrder),
     ("DRAG_08_PAGE_ITEM_INSERTION_ORDER", TestDragPageItemInsertionOrder),
     ("DRAG_09_PAYLOAD_KIND_GUARD", TestDragPayloadKindGuard),
