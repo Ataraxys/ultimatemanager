@@ -394,10 +394,23 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         {
             const string addField = "Ajouter un champ…";
             const string moveBlock = "Déplacer vers…";
-            var action = await DisplayActionSheetAsync($"Bloc « {block.Name} »", "Annuler", null, addField, moveBlock);
+            const string deleteBlock = "Supprimer le bloc";
+            var action = await DisplayActionSheetAsync($"Bloc « {block.Name} »", "Annuler", null, addField, moveBlock, deleteBlock);
             if (action == moveBlock)
             {
                 await ShowMoveMenuAsync(StructureElementRef.Block(block.BlockDefinitionId));
+                return;
+            }
+            if (action == deleteBlock)
+            {
+                if (!await DisplayAlertAsync(
+                    "Supprimer ce bloc ?",
+                    "Le bloc, ses champs et les valeurs associées seront retirés de cette fiche. Cette action est irréversible.",
+                    "Supprimer",
+                    "Annuler"))
+                    return;
+
+                await _viewModel.DeleteBlockFromMenuAsync(block.BlockDefinitionId);
                 return;
             }
             if (action != addField) return;
