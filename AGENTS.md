@@ -34,7 +34,7 @@ UltimateManager est une application professionnelle .NET MAUI .NET 10, local-fir
 - Un seul contrat de source de vérité, dirty tracking, sauvegarde, erreur et rollback par session. Pas d'autosave et de sauvegarde explicite concurrents.
 - L'éditeur propose explicitement **Bloc / Champ / Liste**. Agenda est un type de Liste sélectionné par l'utilisateur, jamais un champ ajouté automatiquement.
 - Réutiliser les mêmes objets, menus et comportements dans les parcours équivalents.
-- Actions discrètes, interface sobre, cadenas discrets, cibles tactiles de 48 dp, alternatives accessibles aux gestes. Les gestes ne doivent jamais être le seul moyen d'agir.
+- Actions discrètes, interface sobre, cibles tactiles de 48 dp et parcours accessibles. Le déplacement structurel s'effectue uniquement par sélection de l'élément puis de sa destination ; aucun drag-and-drop natif ou simulé n'est utilisé.
 - Les rendez-vous utilisent un format horaire 24 h (HH:mm).
 
 ### Architecture
@@ -51,7 +51,7 @@ UltimateManager est une application professionnelle .NET MAUI .NET 10, local-fir
 4. Identifier la cause racine. Séparer faits confirmés, risques déduits et éléments non vérifiés. Pour les sujets non triviaux, comparer les options et consulter d'abord les documentations officielles à jour.
 5. Définir les transitions et critères d'acceptation observables : initial, changement, sauvegarde, succès, échec, annulation, navigation, rechargement et Workspace.
 6. Corriger le problème complètement dans le périmètre : tous les appelants, bindings, ressources, tests et chemins concernés. Corriger les régressions révélées au lieu de seulement les documenter.
-7. Relire le diff complet, rechercher les chemins concurrents/legacy et vérifier les trois thèmes, erreurs, états vides/chargement, focus, accessibilité et conservation des données.
+7. Relire le diff complet, rechercher les chemins concurrents/legacy et vérifier l'identité visuelle unique, les variantes d'apparence prises en charge, les erreurs, états vides/chargement, focus, accessibilité et conservation des données.
 8. Exécuter les tests et builds pertinents. Vérifier la CI sur le SHA exact du code final. Récupérer les logs d'échec avant de diagnostiquer.
 9. Mettre à jour uniquement la documentation canonique si une règle durable, une décision ou l'état courant change.
 
