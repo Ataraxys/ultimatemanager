@@ -767,6 +767,38 @@ public partial class ClientDetailsViewModel(
         }
     }
 
+    public async Task CopyStandaloneFieldFromMenuAsync(Guid fieldId, CancellationToken cancellationToken = default)
+    {
+        if (CurrentClient is null || IsEditing)
+            throw new InvalidOperationException("Terminez d’abord la modification des valeurs.");
+        if (fieldId == Guid.Empty)
+            throw new ArgumentException("Identifiant de champ invalide.", nameof(fieldId));
+
+        var clientId = CurrentClient.Id;
+        var pageId = SelectedPageId;
+        var record = await _dynamicFormService.GetRecordForExternalEntityAsync(clientId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche est introuvable.");
+        var template = await _dynamicFormService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("La structure de la fiche est introuvable.");
+        try
+        {
+            await _dynamicRecordViewModel.LoadStructureDraftAsync(record, template, cancellationToken);
+            _dynamicRecordViewModel.SelectPage(pageId);
+            var field = _dynamicRecordViewModel.StandaloneFields.FirstOrDefault(item => item.Id == fieldId)
+                ?? throw new InvalidOperationException("Le champ autonome n’existe plus.");
+            await _dynamicRecordViewModel.ApplyStructureActionAsync(
+                async () => { await _dynamicRecordViewModel.CopyStandaloneFieldAsync(field, cancellationToken); },
+                cancellationToken);
+        }
+        finally
+        {
+            await LoadAsync(clientId, cancellationToken);
+            OnPropertyChanged(nameof(EditableDynamicBlocks));
+            OnPropertyChanged(nameof(EditableStandaloneFields));
+            OnPropertyChanged(nameof(Pages));
+        }
+    }
+
     public async Task CopyFieldFromMenuAsync(Guid blockDefinitionId, Guid fieldId, CancellationToken cancellationToken = default)
     {
         if (CurrentClient is null || IsEditing)
