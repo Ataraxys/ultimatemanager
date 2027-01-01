@@ -94,6 +94,7 @@ Ne pas recopier ici l'historique complet des commits, les anciens plans de missi
 - Prévalidation ajoutée au parcours réel de duplication : les éléments de type liste ou tout type inconnu provoquent l'annulation complète de la transaction avec un message explicite, plutôt qu'une page copiée partiellement.
 - La duplication ne saute plus silencieusement les blocs/champs introuvables ou protégés : elle lève une erreur explicite dans la transaction afin d'éviter une copie partielle. Les seules listes actuellement exposées dans le layout sont les composants Agenda et historique ; elles restent volontairement non duplicables tant qu'un contrat de clonage métier n'existe pas.
 - Les menus contextuels de bloc et de champ utilisent maintenant un intitulé d'erreur neutre (« Action impossible »), car leurs actions incluent ajout, copie, déplacement et suppression ; le message n'annonce plus à tort un ajout/suppression quand une autre action échoue.
+- Le bouton de menu de bloc est masqué pour les conteneurs de champs autonomes, dont le gestionnaire de bloc refuse volontairement l'action. Le menu de chaque champ autonome reste disponible.
 - CI validée sur `e8fd03be96330b80a312782a6f8ebf1565bd0527` : build Android Release et harness SQLite/Dynamic Forms réussis. Le correctif de libellé des erreurs attend sa propre CI.
 
 ## Cohérence visuelle des destinations et sélections
