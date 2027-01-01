@@ -48,6 +48,10 @@ Elle doit pouvoir être utilisée :
 
 Le code actuel contient un modèle `Client`, un Workspace local, un moteur de templates/blocs/champs et des sauvegardes locales. Les utilisateurs, groupes, permissions, projets, tâches, événements, documents métier, workflows et synchronisation cloud ne sont pas encore implémentés comme sous-systèmes cibles.
 
+## Charte graphique
+
+La charte graphique, les six couleurs d'identité des modules, les couleurs fonctionnelles, la palette des visualisations, les tags, les surfaces neutres et les règles d'accessibilité sont définis dans [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). Cette charte est une règle UX validée et doit être respectée par tous les écrans et agents.
+
 ## Références
 
 - [Architecture](ARCHITECTURE.md)
