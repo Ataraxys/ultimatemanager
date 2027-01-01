@@ -42,6 +42,47 @@ internal static class PageDuplicationTests
         return Task.CompletedTask;
     }
 
+    public static Task RemovesDeletedReferencesAndNormalizesPageItems()
+    {
+        var blockToRemove = Guid.NewGuid();
+        var fieldToRemove = Guid.NewGuid();
+        var retainedBlock = Guid.NewGuid();
+        var retainedField = Guid.NewGuid();
+        var pages = new[]
+        {
+            new DynamicFormTemplatePage(Guid.NewGuid(), "Page A", 0,
+            [
+                new("Block", blockToRemove, null, 0),
+                new("Field", null, fieldToRemove, 1),
+                new("Block", retainedBlock, null, 2)
+            ]),
+            new DynamicFormTemplatePage(Guid.NewGuid(), "Page B", 1,
+            [
+                new("Field", null, fieldToRemove, 0),
+                new("Block", blockToRemove, null, 1),
+                new("Field", null, retainedField, 2)
+            ])
+        };
+
+        var withoutBlock = DynamicFormPageLayoutOperations.RemoveBlockReference(pages, blockToRemove);
+        Check(withoutBlock.All(page => page.Items.All(item => item.BlockId != blockToRemove)),
+            "A deleted block reference remained in a page.");
+        Check(withoutBlock.All(page => page.Items.Select(item => item.DisplayOrder)
+            .SequenceEqual(Enumerable.Range(0, page.Items.Count))),
+            "Block removal did not normalize item order.");
+
+        var withoutField = DynamicFormPageLayoutOperations.RemoveStandaloneFieldReference(withoutBlock, fieldToRemove);
+        Check(withoutField.All(page => page.Items.All(item => item.FieldId != fieldToRemove)),
+            "A deleted standalone field reference remained in a page.");
+        Check(withoutField[0].Items.Single().BlockId == retainedBlock &&
+              withoutField[1].Items.Single().FieldId == retainedField,
+            "Reference removal removed unrelated page items.");
+        Check(withoutField.All(page => page.Items.Select(item => item.DisplayOrder)
+            .SequenceEqual(Enumerable.Range(0, page.Items.Count))),
+            "Field removal did not normalize item order.");
+        return Task.CompletedTask;
+    }
+
     public static Task RejectsInvalidOrRepeatedReferences()
     {
         var source = new DynamicFormTemplatePage(Guid.NewGuid(), "Source", 0, []);
