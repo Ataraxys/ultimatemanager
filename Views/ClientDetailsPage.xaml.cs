@@ -485,7 +485,10 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
             }
             if (action == copy)
             {
-                await _viewModel.CopyFieldFromMenuAsync(block.BlockDefinitionId, field.Id);
+                if (block.IsStandaloneGroup)
+                    await _viewModel.CopyStandaloneFieldFromMenuAsync(field.Id);
+                else
+                    await _viewModel.CopyFieldFromMenuAsync(block.BlockDefinitionId, field.Id);
                 return;
             }
             if (action != delete) return;
