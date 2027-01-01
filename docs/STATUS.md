@@ -100,6 +100,7 @@ Ne pas recopier ici l'historique complet des commits, les anciens plans de missi
 - Défense en profondeur : les handlers C# des menus de blocs/champs répètent désormais les contrôles de protection (Agenda, historique, champs protégés, rendez-vous), même si un événement est déclenché sans passer par la visibilité XAML.
 - Harmonisation du déplacement de page : la consultation utilise maintenant les mêmes choix explicites « Avant : … » / « À la fin » que l'édition. Correction d'un décalage d'index qui pouvait déplacer une page à la mauvaise position dans le parcours consultation.
 - Le parcours édition utilise désormais exactement les mêmes libellés de destination sans numérotation variable et le même calcul de position que la consultation. Les deux écrans ne divergent plus dans le choix d'une page cible.
+- Audit des menus édition : les blocs système ne proposent plus des actions d'ajout/copie impossibles (seul le déplacement reste proposé) ; les widgets Agenda/historique et conteneurs protégés sont bloqués. Les champs Agenda/protégés n'affichent plus d'actions impossibles ; les boutons correspondants sont masqués dans le XAML et les handlers répètent les gardes.
 - CI validée sur `e8fd03be96330b80a312782a6f8ebf1565bd0527` : build Android Release et harness SQLite/Dynamic Forms réussis. Le correctif de libellé des erreurs attend sa propre CI.
 
 ## Cohérence visuelle des destinations et sélections
