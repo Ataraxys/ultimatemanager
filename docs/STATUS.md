@@ -84,6 +84,8 @@ Ne pas recopier ici l'historique complet des commits, les anciens plans de missi
 - Le parcours UI complet et la transaction ViewModel restent à confirmer par la CI ; les tests ajoutés ne remplacent pas un test runtime Android.
 
 
+- Correction du menu de consultation : la suppression d'un champ autonome passe maintenant par son use case dédié (GUID seul), au lieu d'appeler la suppression d'un champ de bloc avec un identifiant de bloc vide. Le champ est retiré de la collection et du layout de page dans la transaction.
+
 ## Cohérence visuelle des destinations et sélections
 
 - Les onglets de page de `ClientDetailsPage` utilisent maintenant le même gabarit et les mêmes converters d'état que `ClientEditPage` (fond, texte sélectionné, bordure, rayon et padding).
