@@ -394,11 +394,17 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         {
             const string addField = "Ajouter un champ…";
             const string moveBlock = "Déplacer vers…";
+            const string copyBlock = "Dupliquer le bloc";
             const string deleteBlock = "Supprimer le bloc";
-            var action = await DisplayActionSheetAsync($"Bloc « {block.Name} »", "Annuler", null, addField, moveBlock, deleteBlock);
+            var action = await DisplayActionSheetAsync($"Bloc « {block.Name} »", "Annuler", null, addField, moveBlock, copyBlock, deleteBlock);
             if (action == moveBlock)
             {
                 await ShowMoveMenuAsync(StructureElementRef.Block(block.BlockDefinitionId));
+                return;
+            }
+            if (action == copyBlock)
+            {
+                await _viewModel.CopyBlockFromMenuAsync(block.BlockDefinitionId);
                 return;
             }
             if (action == deleteBlock)
@@ -469,11 +475,17 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         try
         {
             const string move = "Déplacer vers…";
+            const string copy = "Dupliquer le champ";
             const string delete = "Supprimer le champ";
-            var action = await DisplayActionSheetAsync($"Champ « {field.Label} »", "Annuler", null, move, delete);
+            var action = await DisplayActionSheetAsync($"Champ « {field.Label} »", "Annuler", null, move, copy, delete);
             if (action == move)
             {
                 await ShowMoveMenuAsync(StructureElementRef.Field(field.Id));
+                return;
+            }
+            if (action == copy)
+            {
+                await _viewModel.CopyFieldFromMenuAsync(block.BlockDefinitionId, field.Id);
                 return;
             }
             if (action != delete) return;
