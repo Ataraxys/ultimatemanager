@@ -8,6 +8,7 @@ Ce fichier est le **contrat de travail commun** du dépôt pour Codex, ChatGPT, 
 - **Vision produit et UX :** [docs/PROJECT.md](docs/PROJECT.md).
 - **Architecture et décisions techniques :** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - **État livré, preuves et prochain lot :** [docs/STATUS.md](docs/STATUS.md).
+- **Charte graphique et tokens de couleur :** [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) — source de vérité obligatoire pour toute UI, icône, palette, graphique et nouvel écran.
 - **Configuration Google Maps :** [docs/GOOGLE_MAPS_API_KEY_SETUP.md](docs/GOOGLE_MAPS_API_KEY_SETUP.md), uniquement pour ce périmètre.
 
 Lire ce fichier et STATUS au début de chaque session. Lire dans PROJECT/ARCHITECTURE uniquement les sections utiles au changement. Le code et les tests du HEAD courant déterminent l'état réel ; si la documentation est en retard, signaler puis corriger la source canonique dans le même lot.
