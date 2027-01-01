@@ -74,9 +74,11 @@ Ne pas recopier ici l'historique complet des commits, les anciens plans de missi
 ## Cohérence visuelle des destinations et sélections
 
 - Les onglets de page de `ClientDetailsPage` utilisent maintenant le même gabarit et les mêmes converters d'état que `ClientEditPage` (fond, texte sélectionné, bordure, rayon et padding).
+- Les flux de déplacement dans consultation et édition utilisent maintenant le même enchaînement, les mêmes intitulés et les mêmes règles : choix de destination seulement si plusieurs destinations existent, puis choix de nouvelle position.
 - La charte `docs/DESIGN_SYSTEM.md` section 10 fixe le contrat commun pour toutes les zones de destination, sélecteurs, états disponibles/actifs/incompatibles et menus.
 - `AGENTS.md` rend cette cohérence obligatoire pour toute modification d'interface.
-- L'harmonisation des onglets est implémentée ; l'audit visuel complet des autres zones de destination et composants interactifs reste à poursuivre.
+- L'harmonisation des onglets et du flux de déplacement est implémentée ; l'audit visuel complet des autres zones de destination et composants interactifs reste à poursuivre.
+
 
 ## Duplication des blocs et champs — implémentation en validation
 
