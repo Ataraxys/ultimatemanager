@@ -76,3 +76,15 @@ Ne pas recopier ici l'historique complet des commits, les anciens plans de missi
 - [ ] Tests de non-régression, build Android Debug/Release et validation tactile sur émulateur/appareil.
 
 Aucun élément de cette liste n'est déclaré livré par la seule mise à jour documentaire. Mettre à jour chaque case uniquement après modification effective et preuve de test sur le SHA concerné.
+
+
+## Avancement — menus contextuels Agenda (lot partiel)
+
+- [x] Les cartes de rendez-vous de l'Agenda disposent d'un menu contextuel discret.
+- [x] L'action « Déplacer / modifier » ouvre l'éditeur existant du rendez-vous, où la date et les horaires peuvent être changés. Ce n'est pas encore un sélecteur de destination dédié.
+- [x] L'action « Copier le rendez-vous » crée un nouvel ID et reprend les informations du rendez-vous ; la copie est créée au même créneau, avec le statut « Prévu ».
+- [ ] Ajouter un vrai parcours « Déplacer » avec choix de date/créneau et retour direct à l'agenda.
+- [ ] Ajouter le menu contextuel partagé aux vues de consultation Contact et aux éléments structurels des fiches.
+- [ ] Remplacer l'action de copie Agenda par un parcours permettant de choisir la date/créneau de destination avant validation.
+- [ ] Exécuter build Android et tests automatisés après ce lot.
+
