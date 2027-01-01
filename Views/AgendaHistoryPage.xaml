@@ -5,7 +5,8 @@
              x:Class="UltimateManager.Views.AgendaHistoryPage"
              x:DataType="viewModels:AgendaHistoryViewModel"
              Title="Historique agenda">
-    <Grid Padding="18,16" RowDefinitions="Auto,Auto,*" RowSpacing="14">
+    <Grid Padding="18,16" RowDefinitions="Auto,Auto,*" RowSpacing="14"
+          BackgroundColor="{DynamicResource AgendaSoft}">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
             <VerticalStackLayout Spacing="3" VerticalOptions="Center">
                 <Label Text="Historique agenda" FontSize="24" FontAttributes="Bold"
@@ -23,7 +24,7 @@
             </HorizontalStackLayout>
         </Grid>
         <ActivityIndicator Grid.Row="1" IsRunning="{Binding IsLoading}"
-                           IsVisible="{Binding IsLoading}" Color="{DynamicResource Accent}" />
+                           IsVisible="{Binding IsLoading}" Color="{DynamicResource Agenda}" />
         <CollectionView Grid.Row="2" ItemsSource="{Binding Records}" SelectionMode="None"
                         VerticalScrollBarVisibility="Never">
             <CollectionView.EmptyView>
