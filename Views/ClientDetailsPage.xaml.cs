@@ -332,18 +332,23 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
                 var currentPage = _viewModel.Pages.FirstOrDefault(page => page.Id == _viewModel.SelectedPageId);
                 if (currentPage is null) return;
                 var ordered = _viewModel.Pages.OrderBy(page => page.DisplayOrder).ToList();
-                var destinations = ordered.Where(page => page.Id != currentPage.Id)
-                    .Select((page, index) => (Page: page, Index: index))
-                    .ToArray();
-                var labels = destinations.Select(item => $"Position {item.Index + 1} — {item.Page.Title}").ToArray();
-                if (labels.Length == 0) return;
-                var selected = await DisplayActionSheetAsync("Déplacer la page vers…", "Annuler", null, labels);
-                var targetIndex = Array.IndexOf(labels, selected);
-                if (targetIndex < 0) return;
                 var currentIndex = ordered.FindIndex(page => page.Id == currentPage.Id);
-                var finalIndex = destinations[targetIndex].Index;
-                if (finalIndex > currentIndex) finalIndex++;
-                await _viewModel.MovePageFromMenuAsync(currentPage.Id, finalIndex - currentIndex);
+                if (currentIndex < 0) return;
+                var otherPages = ordered.Where(page => page.Id != currentPage.Id).ToList();
+                var choices = otherPages
+                    .Select(page => $"Avant : {page.Title}")
+                    .Append("À la fin")
+                    .ToArray();
+                var selected = await DisplayActionSheetAsync($"Déplacer « {currentPage.Title} »", "Annuler", null, choices);
+                var selectedIndex = Array.IndexOf(choices, selected);
+                if (selectedIndex < 0) return;
+                var targetIndex = selectedIndex == otherPages.Count
+                    ? ordered.Count - 1
+                    : ordered.FindIndex(page => page.Id == otherPages[selectedIndex].Id);
+                if (selectedIndex < otherPages.Count && currentIndex < targetIndex)
+                    targetIndex--;
+                if (targetIndex < 0 || targetIndex == currentIndex) return;
+                await _viewModel.MovePageFromMenuAsync(currentPage.Id, targetIndex - currentIndex);
                 return;
             }
             if (action == copyPage)
