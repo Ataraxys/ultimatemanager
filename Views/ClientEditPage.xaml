@@ -106,14 +106,7 @@
                                         </MultiBinding>
                                     </Border.BackgroundColor>
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="3">
-                                        <Image Grid.Column="0" Source="grip_vertical.svg" WidthRequest="16" HeightRequest="20"
-                                               VerticalOptions="Center" Margin="4,0">
-                                            <Image.GestureRecognizers>
-                                                <DragGestureRecognizer BindingContext="{Binding .}"
-                                                                        DragStarting="OnPageDragStarting"
-                                                                        DropCompleted="OnReorderDropCompleted" />
-                                            </Image.GestureRecognizers>
-                                        </Image>
+
                                         <Label Grid.Column="1" Text="{Binding Title}" Padding="12,9"
                                                FontFamily="OpenSansSemibold" VerticalTextAlignment="Center">
                                             <Label.TextColor>
@@ -252,11 +245,7 @@
                                             StrokeShape="RoundRectangle 10"
                                             IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
                                             SemanticProperties.Description="Maintenir pour déplacer la liste">
-                                        <Border.GestureRecognizers>
-                                            <DragGestureRecognizer BindingContext="{Binding .}"
-                                                                    DragStarting="OnListDragStarting"
-                                                                    DropCompleted="OnReorderDropCompleted" />
-                                        </Border.GestureRecognizers>
+
                                         <Image Source="grip_vertical.svg" WidthRequest="24" HeightRequest="28"
                                                HorizontalOptions="Center" VerticalOptions="Center"
                                                InputTransparent="True" />
