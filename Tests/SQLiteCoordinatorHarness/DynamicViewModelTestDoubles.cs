@@ -183,3 +183,13 @@ internal sealed class AgendaHistoryPreviewStub : IAgendaHistoryPreviewService
         CancellationToken cancellationToken = default) =>
         Task.FromResult(new AgendaHistoryPreviewResult([], 0, 3));
 }
+
+
+internal sealed class NoopClientDetailsPersistenceService : IClientDetailsPersistenceService
+{
+    public Task SaveAsync(
+        Client client,
+        Guid recordId,
+        IReadOnlyDictionary<Guid, string> fieldValues,
+        CancellationToken cancellationToken = default) => Task.CompletedTask;
+}
