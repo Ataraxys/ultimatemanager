@@ -743,6 +743,13 @@ public partial class ClientDetailsViewModel(
             {
                 var sourcePage = _dynamicRecordViewModel.Pages.FirstOrDefault(page => page.Id == pageId)
                     ?? throw new InvalidOperationException("La page n’existe plus.");
+                var unsupportedItems = sourcePage.Items.Where(item =>
+                    !string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase)).ToArray();
+                if (unsupportedItems.Length > 0)
+                    throw new InvalidOperationException(
+                        "Cette page contient un élément de liste ou un type non pris en charge. La duplication est annulée pour éviter une copie incomplète.");
+
                 var pages = _dynamicRecordViewModel.Pages.OrderBy(page => page.DisplayOrder).ToList();
                 copiedPageId = Guid.NewGuid();
                 var copiedPage = DynamicFormPageLayoutOperations.CreateDuplicatedPage(
