@@ -306,6 +306,51 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         }
     }
 
+    private async void OnBlockMenuClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: DynamicRecordBlockItem block } ||
+            block.IsStandaloneGroup || block.IsSystemRequired)
+            return;
+
+        try
+        {
+            const string addField = "Ajouter un champ…";
+            if (await DisplayActionSheetAsync($"Bloc « {block.Name} »", "Annuler", null, addField) != addField)
+                return;
+
+            var fieldTypes = new Dictionary<string, FieldType>
+            {
+                ["Texte court"] = FieldType.ShortText,
+                ["Texte long"] = FieldType.LongText,
+                ["Nombre"] = FieldType.Number,
+                ["Date"] = FieldType.Date,
+                ["Téléphone"] = FieldType.Phone,
+                ["Adresse"] = FieldType.Address,
+                ["Email"] = FieldType.Email,
+                ["URL"] = FieldType.Url,
+                ["Case à cocher"] = FieldType.Checkbox,
+                ["Liste déroulante"] = FieldType.Dropdown,
+                ["Commentaire"] = FieldType.Comment,
+                ["Document"] = FieldType.Document
+            };
+            var selectedType = await DisplayActionSheetAsync(
+                "Type de champ", "Annuler", null, fieldTypes.Keys.ToArray());
+            if (selectedType is null || !fieldTypes.TryGetValue(selectedType, out var fieldType))
+                return;
+
+            var label = await DisplayPromptAsync(
+                "Nouveau champ", "Libellé (facultatif)", "Ajouter", "Annuler", initialValue: string.Empty);
+            if (label is null)
+                return;
+
+            await _viewModel.AddFieldFromMenuAsync(block.BlockDefinitionId, fieldType, label.Trim());
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Ajout impossible", exception.Message, "OK");
+        }
+    }
+
     private async void OnEditClicked(object? sender, EventArgs e)
     {
         _reloadOnAppearing = true;
