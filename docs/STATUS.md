@@ -38,15 +38,16 @@
 
 ## Priorités suivantes
 
-1. **P1 — Cycle de vie page** : chargement du détail « latest request wins »; `OnDisappearing` annule les lectures de détail et d'historique, sans annuler autosave ni écriture engagée. Vérifier encore sur appareil les transitions Shell et les sélecteurs natifs.
-2. **P1 — Tests de session** : tests latest-request-wins du ViewModel dynamique et du détail client ajoutés; test ajouté pour fermer une session propre sans écriture; étendre aux changements rapides de page, autosave/flush/rollback et navigation pendant une écriture.
-3. **P2 — Persistance dynamique** : éviter la transaction de réparation lorsqu'aucune instance de bloc ne manque; indexer les définitions de champs par bloc; préserver isolation Workspace et réparation legacy.
-4. **P2 — Mesurer et réduire les requêtes de sauvegarde** : les définitions et valeurs dynamiques sont maintenant chargées une fois par sauvegarde de fiche, au lieu de trois recherches par champ; confirmer par CI et garder le round-trip multi-types comme régression.
-4. **P2 — Contrats de lecture** : remplacer la projection partielle de ContactRow par un read model dédié, après vérification de tous ses consommateurs.
-5. **P2 — Synchronisation de listes** : compléter les tests d'idempotence/reprise et étudier l'atomicité fiche + valeurs + liaison sans élargir inutilement les transactions.
-6. **P2 — Mesures Android** : mesurer ouverture de fiche, rendu de modèles volumineux, recherche, autosave et mémoire sur appareil réel.
-7. Valider les cibles tactiles 48 dp, les libellés sémantiques et les parcours TalkBack/Voice Access.
-8. Conserver les chantiers de restauration complète, contraintes SQLite et cartographie derrière les priorités de fiabilité; ne pas lancer de refonte sans preuve ou besoin produit.
+1. **P0 — Nouvelle direction UX validée, code non modifié** : supprimer complètement le drag-and-drop et remplacer le sélecteur de palettes de couleurs par une identité graphique unique, minimaliste, graphite/noir doux avec accent vert profond. La mise à jour documentaire est faite ; l'implémentation et ses tests restent à planifier. Voir `PROJECT.md` et la décision correspondante dans `ARCHITECTURE.md`.
+2. **P1 — Cycle de vie page** : chargement du détail « latest request wins »; `OnDisappearing` annule les lectures de détail et d'historique, sans annuler autosave ni écriture engagée. Vérifier encore sur appareil les transitions Shell et les sélecteurs natifs.
+3. **P1 — Tests de session** : tests latest-request-wins du ViewModel dynamique et du détail client ajoutés; test ajouté pour fermer une session propre sans écriture; étendre aux changements rapides de page, autosave/flush/rollback et navigation pendant une écriture.
+4. **P2 — Persistance dynamique** : éviter la transaction de réparation lorsqu'aucune instance de bloc ne manque; indexer les définitions de champs par bloc; préserver isolation Workspace et réparation legacy.
+5. **P2 — Mesurer et réduire les requêtes de sauvegarde** : les définitions et valeurs dynamiques sont maintenant chargées une fois par sauvegarde de fiche, au lieu de trois recherches par champ; confirmer par CI et garder le round-trip multi-types comme régression.
+6. **P2 — Contrats de lecture** : remplacer la projection partielle de ContactRow par un read model dédié, après vérification de tous ses consommateurs.
+7. **P2 — Synchronisation de listes** : compléter les tests d'idempotence/reprise et étudier l'atomicité fiche + valeurs + liaison sans élargir inutilement les transactions.
+8. **P2 — Mesures Android** : mesurer ouverture de fiche, rendu de modèles volumineux, recherche, autosave et mémoire sur appareil réel.
+9. Valider les cibles tactiles 48 dp, les libellés sémantiques et les parcours TalkBack/Voice Access.
+10. Conserver les chantiers de restauration complète, contraintes SQLite et cartographie derrière les priorités de fiabilité; ne pas lancer de refonte sans preuve ou besoin produit.
 
 ## Règle de mise à jour
 
