@@ -5,10 +5,10 @@
 ## État de référence — 1er janvier 2027
 
 - Branche active : `feature/pre-playstore-hardening`.
-- HEAD audité avant le dernier lot : `31f57b3ee3af34c9d455883e6d92f804fa9c6f17`.
-- CI sur ce SHA : workflow `53103239891` — harness SQLite/Dynamic Forms **PASS**, build MAUI Android Release **PASS**.
-- Dernier changement UX : `Views/AgendaPage.xaml.cs` ajoute « Supprimer le rendez-vous » au menu contextuel, avec confirmation, appel à `IMeetingService.DeleteAsync` et rafraîchissement de l’agenda. SHA du commit : à confirmer par CI.
-- Ces validations ne couvrent pas les interactions runtime Android, TalkBack, Voice Access ni les tests tactiles sur appareil.
+- HEAD du lot de menus de page : `0c4b3b2c6bc112a9efe7bda351e1b25785fb815f`.
+- CI précédente sur `f094a0d3c84153efcb94b1af6239c5c92e8792e2` : workflow `53113961658` — harness SQLite/Dynamic Forms **PASS**, build MAUI Android Release **PASS**.
+- CI du nouveau HEAD : aucun workflow associé retourné au contrôle ; les changements de renommage/suppression de page restent **NOT RUN**.
+- Les validations CI ne couvrent pas les interactions runtime Android, TalkBack, Voice Access ni les tests tactiles sur appareil.
 
 ## Fondations confirmées
 
