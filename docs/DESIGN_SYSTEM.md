@@ -120,7 +120,22 @@ Hiérarchie recommandée :
 - Avant de déclarer la charte complètement appliquée, rechercher les couleurs codées en dur, les icônes SVG aux couleurs embarquées, les styles locaux concurrents et les écrans oubliés.
 - Toute modification de charte doit mettre à jour ce document, le dictionnaire de tokens et les références dans AGENTS.md/PROJECT.md si nécessaire.
 
-## 10. Checklist obligatoire pour tout nouvel écran
+## 10. Cohérence des zones, destinations et composants interactifs
+
+Les zones de destination (page, bloc, emplacement avant/après/fin), les onglets, les cartes et les panneaux de sélection doivent appartenir à un même langage visuel. Une même fonction ne doit jamais changer de forme, de dimensions, de rayon, d'espacement ou de hiérarchie selon l'écran qui l'affiche.
+
+Règles :
+- Réutiliser le même composant ou le même style partagé pour les mêmes concepts dans ClientDetailsPage, ClientEditPage, les éditeurs de modèles et les autres modules.
+- Les onglets de page ont le même gabarit, la même hauteur tactile, le même rayon, le même espacement, les mêmes états sélectionné/non sélectionné et les mêmes règles de texte dans les modes consultation et édition.
+- Les zones de destination affichent une géométrie stable : dimensions et marges constantes, rayon identique, bordure et fond issus de tokens partagés. Ne pas créer un style spécifique par type d'élément déplacé.
+- États visuels à définir une seule fois : normal, survol/focus, sélectionné, destination disponible, destination active, destination incompatible/désactivée et erreur. Un état identique doit avoir la même apparence partout.
+- Destination disponible : fond doux du contexte ou surface neutre, bordure discrète. Destination active : accent du module/context, contraste texte suffisant et indication non uniquement chromatique. Destination incompatible : désactivée et explicitement non interactive, jamais présentée comme une cible valide.
+- Les libellés, icônes, alignements, espacements, zones tactiles et animations doivent rester cohérents entre les différents parcours.
+- Les boîtes de dialogue et menus de choix de destination doivent utiliser le même ordre de choix, le même vocabulaire et les mêmes niveaux de confirmation. Ne pas demander une confirmation supplémentaire pour une action non destructive.
+- Ne pas réintroduire du drag-and-drop : le déplacement structurel s'effectue par sélection explicite de l'élément, destination et position.
+- Si une zone visuelle représente le même concept qu'une autre, extraire un composant/style partagé plutôt que recopier un XAML divergent.
+
+## 11. Checklist obligatoire pour tout nouvel écran
 
 - [ ] Le module propriétaire est identifié et utilise son accent stable.
 - [ ] Les surfaces, textes et bordures utilisent les tokens neutres.
