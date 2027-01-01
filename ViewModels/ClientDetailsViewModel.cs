@@ -737,6 +737,67 @@ public partial class ClientDetailsViewModel(
         }
     }
 
+    public async Task CopyBlockFromMenuAsync(Guid blockDefinitionId, CancellationToken cancellationToken = default)
+    {
+        if (CurrentClient is null || IsEditing)
+            throw new InvalidOperationException("Terminez d’abord la modification des valeurs.");
+        var clientId = CurrentClient.Id;
+        var pageId = SelectedPageId;
+        var record = await _dynamicFormService.GetRecordForExternalEntityAsync(clientId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche est introuvable.");
+        var template = await _dynamicFormService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("La structure de la fiche est introuvable.");
+        try
+        {
+            await _dynamicRecordViewModel.LoadStructureDraftAsync(record, template, cancellationToken);
+            _dynamicRecordViewModel.SelectPage(pageId);
+            var source = _dynamicRecordViewModel.DisplayBlocks.FirstOrDefault(item =>
+                item.BlockDefinitionId == blockDefinitionId && !item.IsStandaloneGroup)
+                ?? throw new InvalidOperationException("Le bloc n’existe plus.");
+            await _dynamicRecordViewModel.ApplyStructureActionAsync(
+                async () => { await _dynamicRecordViewModel.CopyBlockAsync(source, cancellationToken); },
+                cancellationToken);
+        }
+        finally
+        {
+            await LoadAsync(clientId, cancellationToken);
+            OnPropertyChanged(nameof(EditableDynamicBlocks));
+            OnPropertyChanged(nameof(EditableStandaloneFields));
+            OnPropertyChanged(nameof(Pages));
+        }
+    }
+
+    public async Task CopyFieldFromMenuAsync(Guid blockDefinitionId, Guid fieldId, CancellationToken cancellationToken = default)
+    {
+        if (CurrentClient is null || IsEditing)
+            throw new InvalidOperationException("Terminez d’abord la modification des valeurs.");
+        var clientId = CurrentClient.Id;
+        var pageId = SelectedPageId;
+        var record = await _dynamicFormService.GetRecordForExternalEntityAsync(clientId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche est introuvable.");
+        var template = await _dynamicFormService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("La structure de la fiche est introuvable.");
+        try
+        {
+            await _dynamicRecordViewModel.LoadStructureDraftAsync(record, template, cancellationToken);
+            _dynamicRecordViewModel.SelectPage(pageId);
+            var block = _dynamicRecordViewModel.DisplayBlocks.FirstOrDefault(item =>
+                item.BlockDefinitionId == blockDefinitionId && !item.IsStandaloneGroup)
+                ?? throw new InvalidOperationException("Le bloc n’existe plus.");
+            var field = block.Fields.FirstOrDefault(item => item.Id == fieldId)
+                ?? throw new InvalidOperationException("Le champ n’existe plus.");
+            await _dynamicRecordViewModel.ApplyStructureActionAsync(
+                async () => { await _dynamicRecordViewModel.CopyFieldAsync(block, field, cancellationToken); },
+                cancellationToken);
+        }
+        finally
+        {
+            await LoadAsync(clientId, cancellationToken);
+            OnPropertyChanged(nameof(EditableDynamicBlocks));
+            OnPropertyChanged(nameof(EditableStandaloneFields));
+        }
+    }
+
     public async Task DeleteBlockFromMenuAsync(Guid blockDefinitionId, CancellationToken cancellationToken = default)
     {
         if (CurrentClient is null)
