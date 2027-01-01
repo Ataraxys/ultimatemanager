@@ -31,6 +31,7 @@ public sealed class ClientDynamicRecordViewModel(
     private Guid _recordId;
     private Guid _templateId;
     private Guid _externalEntityId;
+    private readonly object _meetingsRefreshSync = new();
     private CancellationTokenSource? _meetingsRefreshCts;
     private long _meetingsRefreshVersion;
     private bool _isDraft;
@@ -841,11 +842,15 @@ public sealed class ClientDynamicRecordViewModel(
 
     private async Task RefreshMeetingsAsync(Guid contactId, CancellationToken cancellationToken)
     {
-        var refreshVersion = Interlocked.Increment(ref _meetingsRefreshVersion);
-        var previousRefresh = _meetingsRefreshCts;
-        var refreshCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        _meetingsRefreshCts = refreshCts;
-        previousRefresh?.Cancel();
+        CancellationTokenSource refreshCts;
+        long refreshVersion;
+        lock (_meetingsRefreshSync)
+        {
+            refreshVersion = ++_meetingsRefreshVersion;
+            _meetingsRefreshCts?.Cancel();
+            refreshCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            _meetingsRefreshCts = refreshCts;
+        }
 
         try
         {
@@ -885,11 +890,18 @@ public sealed class ClientDynamicRecordViewModel(
         {
             // A newer contact/page request superseded this refresh.
         }
+        catch (Exception exception)
+        {
+            DiagnosticSink?.Invoke($"ClientDynamicRecord.Meetings.RefreshFailed; {exception.GetType().Name}: {exception.Message}");
+        }
         finally
         {
-            if (refreshVersion == Volatile.Read(ref _meetingsRefreshVersion) &&
-                ReferenceEquals(_meetingsRefreshCts, refreshCts))
-                _meetingsRefreshCts = null;
+            lock (_meetingsRefreshSync)
+            {
+                if (refreshVersion == _meetingsRefreshVersion &&
+                    ReferenceEquals(_meetingsRefreshCts, refreshCts))
+                    _meetingsRefreshCts = null;
+            }
             refreshCts.Dispose();
         }
     }
