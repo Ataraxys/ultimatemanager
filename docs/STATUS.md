@@ -101,11 +101,17 @@ Aucun élément de cette liste n'est déclaré livré par la seule mise à jour 
 État observé sur la branche au dernier audit : le mode global est toujours présent dans ClientEditPage.xaml et ClientEditViewModel ; plusieurs menus « … » sont encore masqués ou refusés hors de ce mode. Ce chantier n'est donc pas terminé.
 
 
-## Avancement — centralisation des commandes d'ajout (étape intermédiaire)
+## État actuel — menus structurels hors du mode global (partiel)
 
-- [x] Le menu contextuel de page propose maintenant « Ajouter un élément… » et réutilise le panneau d'ajout existant (page/bloc/champ autonome/objet).
-- [x] Le menu contextuel de bloc propose maintenant « Ajouter un champ… » et transmet le bloc cible au panneau d'ajout.
-- [ ] Ces commandes restent encore conditionnées par le mode structure global : cette étape centralise l'accès dans les menus, mais ne supprime pas encore le mode.
-- [ ] Migrer la gestion de brouillon/enregistrement/annulation vers des opérations structurelles explicites avant d'enlever IsStructureEditing et les routes mode=structure.
-- [ ] Rendre les menus et suppressions accessibles en consultation, avec sauvegarde atomique et annulation cohérente.
-- [ ] Build Android et tests automatisés requis ; aucun résultat de build n'est revendiqué pour ce changement.
+- [x] Le menu de page est désormais affiché lorsque le modèle est chargé, sans conditionner sa visibilité à IsStructureEditing.
+- [x] Les menus contextuels de bloc et de champ sont affichés sans dépendre de CanShowStructureOptions.
+- [x] Les gestionnaires de menus de page, bloc, champ et objet Liste ne refusent plus l'action uniquement parce que IsStructureEditing est faux.
+- [x] Le menu de page propose « Ajouter un élément… » ; le menu de bloc propose « Ajouter un champ… ».
+- [ ] Le panneau d'ajout et plusieurs opérations de structure dépendent encore de la façon dont le ViewModel charge et persiste le modèle. Vérifier les opérations une par une en mode consultation avant d'élargir davantage.
+- [ ] Le vrai écran ClientDetailsPage n'a pas encore reçu le système de menus structurels partagé ; le parcours actuel passe par ClientEditPage en mode contenu.
+- [ ] Ajouter les actions d'ajout/suppression explicites dans les menus, notamment champ autonome/bloc/page, puis retirer la barre globale et l'état IsStructureEditing sans casser la création d'un nouveau contact.
+- [ ] Unifier le déplacement dans la page courante et entre pages ; vérifier les compatibilités et les IDs stables.
+- [ ] Ajouter tests automatisés couvrant les actions structurelles en mode consultation, échec de persistance, annulation et éléments protégés.
+- [ ] Build Android Debug/Release et validation sur émulateur/appareil non exécutés pour ces changements.
+
+Les changements de visibilité et de gardes sont une étape d'accessibilité, pas une preuve que chaque opération de structure est persistée correctement en consultation. Ne pas déclarer le parcours livré avant les validations ci-dessus.
