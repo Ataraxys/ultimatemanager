@@ -1,4 +1,4 @@
-using UltimateManager.ViewModels;
+﻿using UltimateManager.ViewModels;
 using UltimateManager.Services;
 using System.ComponentModel;
 
@@ -20,10 +20,6 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
     private bool _isDirty;
     private string _statusText = string.Empty;
     private readonly RecordEditingSession _editingSession = new();
-    private readonly DebouncedAsyncOperation _autoSave = new();
-    private long _changeVersion;
-    private bool _hasUnsavedChanges;
-    private bool _hasPersistedSessionChanges;
     private bool _isRestoringSession;
  
     public bool IsEditing
@@ -97,9 +93,6 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         _item.PropertyChanged -= OnAppointmentPropertyChanged;
         _item.PropertyChanged += OnAppointmentPropertyChanged;
         _editingSession.Begin(CaptureSessionValues());
-        _changeVersion = 0;
-        _hasUnsavedChanges = false;
-        _hasPersistedSessionChanges = false;
         IsDirty = false;
     }
 
@@ -132,68 +125,8 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
             return;
 
         IsDirty = _editingSession.RefreshDirty(CaptureSessionValues());
-        if ((IsDirty || _hasPersistedSessionChanges) && IsEditing)
-        {
-            Interlocked.Increment(ref _changeVersion);
-            _hasUnsavedChanges = true;
-            StatusText = IsDirty ? "Modifications en attente" : "Enregistrement…";
-            ScheduleAutoSave();
-        }
-        else if (!IsDirty)
-        {
-            _autoSave.Cancel();
-            _hasUnsavedChanges = false;
-            if (IsEditing)
-                StatusText = "Modifications annulées";
-        }
-    }
-
-    private void ScheduleAutoSave()
-    {
-        _ = _autoSave.ScheduleAsync(async token =>
-        {
-            var version = Volatile.Read(ref _changeVersion);
-            try
-            {
-                if (_item is null)
-                    return;
-
-                StatusText = "Enregistrement…";
-                await _viewModel.SaveDetailsAsync(_item, token);
-                if (version == Volatile.Read(ref _changeVersion))
-                {
-                    _hasUnsavedChanges = false;
-                    _hasPersistedSessionChanges = IsDirty;
-                    StatusText = "Enregistré";
-                }
-                else
-                {
-                    _hasUnsavedChanges = true;
-                    ScheduleAutoSave();
-                }
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
-            {
-                // A newer edit, explicit save or rollback superseded this save.
-            }
-            catch (Exception exception)
-            {
-                _hasUnsavedChanges = true;
-                StatusText = $"Échec de sauvegarde — {exception.Message}";
-            }
-        }, TimeSpan.FromMilliseconds(650));
-    }
-
-    private async Task FlushAutoSaveAsync(CancellationToken cancellationToken = default)
-    {
-        await _autoSave.CancelAsync();
-        if (_hasUnsavedChanges && _item is not null)
-        {
-            await _viewModel.SaveDetailsAsync(_item, cancellationToken);
-            _hasUnsavedChanges = false;
-            _hasPersistedSessionChanges = IsDirty;
-            StatusText = "Enregistré";
-        }
+        if (IsEditing)
+            StatusText = IsDirty ? "Modifications non enregistrées" : string.Empty;
     }
 
     private void OnEditModeClicked(object? sender, EventArgs e)
@@ -497,8 +430,7 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         if (_item is null)
             throw new InvalidOperationException("Le rendez-vous n’est pas chargé.");
 
-        await FlushAutoSaveAsync();
-        if (_hasUnsavedChanges)
+        if (IsDirty)
             await _viewModel.SaveDetailsAsync(_item);
         foreach (var block in _item.Blocks)
         {
@@ -507,7 +439,6 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         }
         SetSummaryUnlocked(false);
         _editingSession.Complete();
-        _hasUnsavedChanges = false;
         IsDirty = false;
         StatusText = "Modification sauvegardée";
         IsEditing = false;
@@ -518,7 +449,6 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         if (_item is null || !_editingSession.IsActive)
             return;
 
-        await _autoSave.CancelAsync();
         _isRestoringSession = true;
         try
         {
@@ -539,14 +469,6 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
             _isRestoringSession = false;
         }
 
-        // Intermediate autosaves may already be durable. Cancel therefore
-        // writes the session baseline back rather than only changing the UI.
-        // A previous autosave may have persisted an intermediate value. If the
-        // user then returns the UI to its baseline, IsDirty and _hasUnsavedChanges
-        // become false even though SQLite still contains that intermediate value.
-        // The persisted-session flag is therefore part of the rollback condition.
-        if (IsDirty || _hasUnsavedChanges || _hasPersistedSessionChanges)
-            await _viewModel.SaveDetailsAsync(_item, CancellationToken.None, validateRequired: false);
 
         _editingSession.SetUnlocked(_editingSession.UnlockedElementIds.ToArray(), false);
         foreach (var block in _item.Blocks)
@@ -556,8 +478,6 @@ public partial class AgendaHistoryDetailPage : ContentPage, IQueryAttributable
         }
         SetSummaryUnlocked(false);
         _editingSession.Complete();
-        _hasUnsavedChanges = false;
-        _hasPersistedSessionChanges = false;
         IsDirty = false;
         StatusText = "Modifications annulées";
         IsEditing = false;
