@@ -433,15 +433,14 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         var ordered = _viewModel.Pages.OrderBy(item => item.DisplayOrder).ToList();
         var currentIndex = ordered.FindIndex(item => item.Id == page.Id);
         var otherPages = ordered.Where(item => item.Id != page.Id).ToList();
-        var choices = otherPages.Select((item, index) => $"Avant : {item.Title} ({index + 1})").Append("À la fin").ToArray();
+        var choices = otherPages.Select(item => $"Avant : {item.Title}").Append("À la fin").ToArray();
         var selected = await DisplayActionSheetAsync($"Déplacer « {page.Title} »", "Annuler", null, choices);
-        if (string.IsNullOrWhiteSpace(selected) || selected == "Annuler") return;
         var selectedIndex = Array.IndexOf(choices, selected);
         if (selectedIndex < 0) return;
-        var targetIndex = selected == "À la fin"
+        var targetIndex = selectedIndex == otherPages.Count
             ? ordered.Count - 1
             : ordered.FindIndex(item => item.Id == otherPages[selectedIndex].Id);
-        if (selected != "À la fin" && currentIndex < targetIndex) targetIndex--;
+        if (selectedIndex < otherPages.Count && currentIndex < targetIndex) targetIndex--;
         if (targetIndex < 0 || targetIndex == currentIndex) return;
         await _viewModel.MovePageAsync(page.Id, targetIndex - currentIndex);
     }
