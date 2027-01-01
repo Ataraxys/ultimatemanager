@@ -66,4 +66,5 @@ public partial class TagChip : ContentView
 
         Bubble.BackgroundColor = backgroundColor;
         TagLabel.TextColor = foregroundColor;
-    }}
+    }
+}

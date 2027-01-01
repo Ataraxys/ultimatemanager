@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:views="clr-namespace:UltimateManager.Views"
              x:Class="UltimateManager.Views.AppearancePage"
              Title="Identité visuelle"
              BackgroundColor="{DynamicResource PageBackground}">
@@ -37,11 +38,11 @@
                     <Label Text="Les tags" FontFamily="OpenSansSemibold" FontSize="16" />
                     <Label Text="Dix couleurs réutilisables. Chaque tag conserve automatiquement la même couleur partout dans l’application ; plusieurs tags peuvent partager une couleur." Style="{StaticResource MutedText}" />
                     <FlexLayout Direction="Row" Wrap="Wrap" AlignItems="Center" AlignContent="Start">
-                        <views:TagChip xmlns:views="clr-namespace:UltimateManager.Views" Tag="Prioritaire" />
-                        <views:TagChip xmlns:views="clr-namespace:UltimateManager.Views" Tag="À rappeler" />
-                        <views:TagChip xmlns:views="clr-namespace:UltimateManager.Views" Tag="Partenaire" />
-                        <views:TagChip xmlns:views="clr-namespace:UltimateManager.Views" Tag="Projet" />
-                        <views:TagChip xmlns:views="clr-namespace:UltimateManager.Views" Tag="Personnel" />
+                        <views:TagChip Tag="Prioritaire" />
+                        <views:TagChip Tag="À rappeler" />
+                        <views:TagChip Tag="Partenaire" />
+                        <views:TagChip Tag="Projet" />
+                        <views:TagChip Tag="Personnel" />
                     </FlexLayout>
                 </VerticalStackLayout>
             </Border>

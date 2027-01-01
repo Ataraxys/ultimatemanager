@@ -4,13 +4,10 @@
 
 ## État de référence — 1er janvier 2027
 
-- Branche de travail : `feature/pre-playstore-hardening`. Ne pas travailler sur `develop`, ne pas créer de branche supplémentaire sans demande explicite.
-- Dernier SHA validé : `ccfdac75dec63470098ad4ddf05f95caa4f0352f`.
-- Validation CI de ce SHA : workflow [#53066206110](https://github.com/Ataraxys/ultimatemanager/actions/runs/53066206110) — harness SQLite/Dynamic Forms **PASS**, build MAUI Android Release **PASS**.
-- SHA validé : `f1f72d10faecd59bba8b532cfc69429d13faf313` — optimisation des lectures de sauvegarde validée par le workflow [#53067276143](https://github.com/Ataraxys/ultimatemanager/actions/runs/53067276143), harness et build Android **PASS**.
-- SHA validé : `3ccad31bebd81561a74ae0b8f9dd0f437ac9bf89` — workflow [#53071072459](https://github.com/Ataraxys/ultimatemanager/actions/runs/53071072459), build Android Release et harness **PASS**.
-- HEAD de travail : `ad160c5f9348e4325651217df921da6c1965e383` — session d’édition propre fermée sans confirmation ni écriture, test ajouté; **validation CI en attente**.
-- La CI valide la compilation et les tests automatisés du workflow, pas les interactions natives ni les performances sur appareil.
+- Branche de travail active : `develop`. La branche `feature/pre-playstore-hardening` a été intégrée en remplaçant l'ancien pointeur `develop`, à la demande du propriétaire.
+- HEAD courant : `11ec5e979c1e84afe392add61c7de51f61ec8d3e` — première tranche de l'identité visuelle multicolore ; **validation CI non encore observée**.
+- CI sur ce SHA : **NOT RUN / aucun workflow retourné** par les lectures GitHub Actions disponibles.
+- Build MAUI Android Release et harness SQLite/Dynamic Forms du HEAD courant : **NOT RUN**.
 - Tests Android runtime, gestes tactiles, TalkBack, Voice Access, grandes polices et profilage sur appareil réel : **NOT RUN**.
 - Pas de chantier Play Store ni de génération/signature d'APK par l'agent. Le propriétaire génère et signe localement depuis Visual Studio.
 
@@ -38,7 +35,7 @@
 
 ## Priorités suivantes
 
-1. **P0 — Direction UX et identité multicolore documentées, code non modifié** : remplacer complètement le drag-and-drop par le parcours explicite « Déplacer » (source → destination compatible → position → aperçu → confirmation atomique) ; remplacer les palettes de marque sélectionnables par une identité joyeuse et multicolore, avec une couleur stable par fonctionnalité, 10 couleurs de tags réutilisables et des couleurs sémantiques système séparées. Les documents sont mis à jour ; prototype UI, implémentation et tests restent à planifier. Voir `PROJECT.md` et `ARCHITECTURE.md`.
+1. **P0 — Identité multicolore, première tranche implémentée** : suppression du sélecteur de palettes Nature/Neon/Atlantic et de son ThemeService ; ajout des tokens stables Contacts/Groupes/Activités/Agenda/Documents/Statistiques, des couleurs d'état séparées et d'une palette de 10 couleurs de tags déterministe ; aperçu de l'identité dans Apparence. **Non terminé** : appliquer les accents à tous les écrans, vérifier les contrastes WCAG 2.2 AA et ajouter des tests de palette. Le drag-and-drop est encore présent dans l'éditeur ; son remplacement complet par le parcours explicite « Déplacer » reste P0. Voir `PROJECT.md` et `ARCHITECTURE.md`.
 2. **P1 — Cycle de vie page** : chargement du détail « latest request wins »; `OnDisappearing` annule les lectures de détail et d'historique, sans annuler autosave ni écriture engagée. Vérifier encore sur appareil les transitions Shell et les sélecteurs natifs.
 3. **P1 — Tests de session** : tests latest-request-wins du ViewModel dynamique et du détail client ajoutés; test ajouté pour fermer une session propre sans écriture; étendre aux changements rapides de page, autosave/flush/rollback et navigation pendant une écriture.
 4. **P2 — Persistance dynamique** : éviter la transaction de réparation lorsqu'aucune instance de bloc ne manque; indexer les définitions de champs par bloc; préserver isolation Workspace et réparation legacy.
