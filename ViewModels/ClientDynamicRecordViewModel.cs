@@ -765,6 +765,10 @@ public sealed class ClientDynamicRecordViewModel(
     {
         _structureOnlyExternalDraft = true;
         await LoadAsync(record, template, cancellationToken, loadRelatedData: false);
+        // LoadAsync may have been superseded by navigation to another record.
+        // Never turn that newer record into a structure draft by accident.
+        if (_recordId != record.Record.Id || _templateId != template.Template.Id)
+            return;
         _isDraft = true;
         _structureHistory.Clear();
         NotifyStructureHistoryChanged();
