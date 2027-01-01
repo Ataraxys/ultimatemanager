@@ -781,8 +781,6 @@ public sealed class ClientDynamicRecordViewModel(
     {
         ArgumentNullException.ThrowIfNull(template);
         var request = BeginLoadRequest(cancellationToken);
-        try
-        {
         _structureOnlyExternalDraft = false;
         request.Token.ThrowIfCancellationRequested();
         if (request.Version != Volatile.Read(ref _loadRequestVersion))
@@ -882,7 +880,6 @@ public sealed class ClientDynamicRecordViewModel(
                 OnPropertyChanged(nameof(IsBusy));
             }
             EndLoadRequest(request);
-        }
         }
     }
 
