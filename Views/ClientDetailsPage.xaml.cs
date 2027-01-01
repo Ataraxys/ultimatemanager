@@ -541,7 +541,10 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
             if (!await DisplayAlertAsync("Supprimer ce champ ?", "Cette action retire le champ et sa valeur de la fiche.", "Supprimer", "Annuler"))
                 return;
 
-            await _viewModel.DeleteFieldFromMenuAsync(block.BlockDefinitionId, field.Id);
+            if (block.IsStandaloneGroup)
+                await _viewModel.DeleteStandaloneFieldFromMenuAsync(field.Id);
+            else
+                await _viewModel.DeleteFieldFromMenuAsync(block.BlockDefinitionId, field.Id);
         }
         catch (Exception exception)
         {
