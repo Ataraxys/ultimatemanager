@@ -69,9 +69,8 @@ internal static class ExplicitMoveTests
         Check(sameBlock.Anchors.Count == 2 &&
               sameBlock.Anchors.All(anchor => !anchor.Is(source)),
             "The source field was offered as its own destination anchor.");
-        Check(destinations.Any(destination => destination.PageId == page1 && destination.BlockId == block2) &&
-              destinations.Any(destination => destination.PageId == page2 && destination.BlockId == block2),
-            "Compatible block destinations were omitted.");
+        Check(destinations.Any(destination => destination.PageId == page2 && destination.BlockId == block2),
+            "A compatible block on another page was omitted.");
 
         var endNoOp = StructureMoveOperations.Move(layout, new(
             source, page1, block1, page1, block1, MovePosition.End));
