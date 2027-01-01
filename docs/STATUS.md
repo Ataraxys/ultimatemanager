@@ -99,3 +99,13 @@ Aucun élément de cette liste n'est déclaré livré par la seule mise à jour 
 - [ ] Vérifier qu'aucune commande de structure ne reste uniquement accessible dans EditActionBar ou une feuille globale d'édition.
 
 État observé sur la branche au dernier audit : le mode global est toujours présent dans ClientEditPage.xaml et ClientEditViewModel ; plusieurs menus « … » sont encore masqués ou refusés hors de ce mode. Ce chantier n'est donc pas terminé.
+
+
+## Avancement — centralisation des commandes d'ajout (étape intermédiaire)
+
+- [x] Le menu contextuel de page propose maintenant « Ajouter un élément… » et réutilise le panneau d'ajout existant (page/bloc/champ autonome/objet).
+- [x] Le menu contextuel de bloc propose maintenant « Ajouter un champ… » et transmet le bloc cible au panneau d'ajout.
+- [ ] Ces commandes restent encore conditionnées par le mode structure global : cette étape centralise l'accès dans les menus, mais ne supprime pas encore le mode.
+- [ ] Migrer la gestion de brouillon/enregistrement/annulation vers des opérations structurelles explicites avant d'enlever IsStructureEditing et les routes mode=structure.
+- [ ] Rendre les menus et suppressions accessibles en consultation, avec sauvegarde atomique et annulation cohérente.
+- [ ] Build Android et tests automatisés requis ; aucun résultat de build n'est revendiqué pour ce changement.
