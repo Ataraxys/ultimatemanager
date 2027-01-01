@@ -322,7 +322,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private async void OnListObjectOptionsClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: DynamicRecordBlockItem { IsListObject: true } item } ||
-            !_viewModel.IsStructureEditing || string.IsNullOrWhiteSpace(item.ListKey))
+            string.IsNullOrWhiteSpace(item.ListKey))
             return;
 
         var actions = new[] { "Déplacer vers une autre page…", "Retirer de cette page" };
@@ -353,7 +353,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private async void OnBlockOptionsClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: DynamicRecordBlockItem block } ||
-            block.IsStandaloneGroup || !_viewModel.IsStructureEditing)
+            block.IsStandaloneGroup)
             return;
         // The required agenda section is movable/copyable, but cannot be deleted:
         // it anchors every appointment record and its custom detail fields.
@@ -387,8 +387,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private async void OnFieldOptionsClicked(object? sender, EventArgs e)
     {
-        if (sender is not Button { BindingContext: DynamicRecordFieldItem field } ||
-            !_viewModel.IsStructureEditing)
+        if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
             return;
 
         var isProtectedAgendaField = _viewModel.IsExternalRecord && field.IsStructureProtected;
@@ -501,7 +500,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void ShowAddElementSheet(DynamicRecordBlockItem? targetBlock)
     {
-        if (!_viewModel.IsStructureEditing || _isAddingStructureItem)
+        if (_isAddingStructureItem)
             return;
 
         _insertTargetBlock = targetBlock;
