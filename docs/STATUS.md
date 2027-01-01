@@ -87,6 +87,7 @@ Ne pas recopier ici l'historique complet des commits, les anciens plans de missi
 - Correction du menu de consultation : la suppression d'un champ autonome passe maintenant par son use case dédié (GUID seul), au lieu d'appeler la suppression d'un champ de bloc avec un identifiant de bloc vide. Le champ est retiré de la collection et du layout de page dans la transaction.
 
 - Les suppressions de blocs et de champs autonomes utilisent désormais les helpers purs partagés de `DynamicFormPageLayoutOperations`, qui retirent les références sur toutes les pages et renormalisent les ordres. Un troisième test de régression couvre la suppression des références sans toucher aux éléments voisins.
+- Ajout d'un quatrième test : le déplacement de page conserve les IDs et le contenu des pages, normalise les ordres et traite un déplacement hors limites comme un no-op.
 
 ## Cohérence visuelle des destinations et sélections
 
