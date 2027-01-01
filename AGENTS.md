@@ -72,16 +72,30 @@ UltimateManager est une application professionnelle .NET MAUI .NET 10, local-fir
 - Ne pas modifier/supprimer les données, secrets, clés, configurations de signature ou fichiers locaux. Ne jamais committer de secret.
 - Pas de chantier Play Store ni de génération/signature d'APK par l'agent, sauf demande explicite. Le propriétaire gère l'APK signé dans Visual Studio.
 
-## 7. Documentation — éviter la prolifération
+## 7. Documentation — gouvernance stricte, sans prolifération
 
-Les seuls documents permanents de référence sont README.md, AGENTS.md et les quatre fichiers sous docs/PROJECT.md, docs/ARCHITECTURE.md, docs/STATUS.md et docs/GOOGLE_MAPS_API_KEY_SETUP.md.
+Les références permanentes sont README.md, AGENTS.md et les quatre documents canoniques : docs/PROJECT.md, docs/ARCHITECTURE.md, docs/STATUS.md et docs/GOOGLE_MAPS_API_KEY_SETUP.md. Aucun autre document Markdown de suivi ne doit être créé sans décision explicite du propriétaire.
 
-- Vision, parcours et règles UX durables → PROJECT.md.
-- Décisions, architecture réelle/cible, données et contrats → ARCHITECTURE.md.
-- État, preuves, risques et prochaine priorité → STATUS.md.
-- Ne pas créer un nouvel audit, journal de session, plan de mission ou compte rendu Markdown pour une tâche ponctuelle. Le rapport final va dans la conversation.
-- Ne pas recopier une règle dans plusieurs fichiers. Les définitions d'agents ne contiennent que leur rôle spécialisé et renvoient à AGENTS.md.
-- Conserver les détails historiques dans Git, pas dans les instructions chargées à chaque tâche.
+### Choisir la bonne source
+- Vision produit, exigences fonctionnelles et règles UX durables → PROJECT.md.
+- Architecture réellement présente, frontières, contrats, décisions techniques durables et migrations → ARCHITECTURE.md.
+- État livré, preuves exactes, validations, risques ouverts et prochaine priorité → STATUS.md.
+- Configuration Google Maps uniquement → GOOGLE_MAPS_API_KEY_SETUP.md.
+- Règles de collaboration, méthode et gouvernance documentaire → AGENTS.md.
+- README reste une porte d'entrée courte : présentation, prérequis et liens vers les sources canoniques; ne pas en faire un journal de développement.
+
+### Procédure obligatoire à chaque lot
+1. Avant de modifier la documentation, relire la section concernée et vérifier le code/test au HEAD courant. Ne pas recopier une conclusion issue d'un ancien audit sans la revalider.
+2. Identifier si l'information est durable (PROJECT/ARCHITECTURE) ou temporaire/opérationnelle (STATUS). Une règle ne doit avoir qu'une seule source canonique; les autres documents peuvent uniquement y renvoyer.
+3. Mettre à jour le document existant le plus proche, dans sa section existante. Ne pas créer de fichier, dossier, journal, rapport de revue ou plan daté pour une tâche ponctuelle.
+4. Dans STATUS, conserver uniquement le dernier état utile : SHA exact du code validé, workflow et résultats, validations non exécutées, risques actifs et prochain lot. Remplacer les anciens états devenus obsolètes au lieu d'empiler des comptes rendus.
+5. Dans ARCHITECTURE, distinguer explicitement « présent et vérifié », « cible décidée » et « proposition ». Ajouter une décision seulement si elle change durablement un contrat, une frontière ou un invariant; documenter le pourquoi, les conséquences et les alternatives écartées.
+6. Dans PROJECT, conserver des exigences observables et durables; ne pas y mettre l'état d'implémentation, les commits ou les détails de code.
+7. Supprimer les documents devenus redondants, obsolètes ou hors gouvernance après avoir transféré les seules informations encore valides vers la source canonique. Vérifier et corriger leurs liens entrants avant suppression.
+8. Relire les liens Markdown, les dates, les SHA et les statuts. Ne jamais présenter une recommandation, une compilation ou un commit comme une validation fonctionnelle.
+9. Mettre à jour la documentation dans le même lot logique que le code, puis vérifier le diff final. Ne pas ajouter de compte rendu détaillé de session : le rapport final est dans la conversation.
+
+Ne pas dupliquer une règle dans plusieurs fichiers. Les définitions d'agents ne contiennent que leur rôle spécialisé et renvoient à AGENTS.md. Conserver les détails historiques dans Git, pas dans les instructions chargées à chaque tâche.
 
 ## 8. Rapport final obligatoire
 
