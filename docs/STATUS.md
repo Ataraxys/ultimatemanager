@@ -105,6 +105,7 @@ Ne pas recopier ici l'historique complet des commits, les anciens plans de missi
 - Les sélecteurs de destination de déplacement sont maintenant mutualisés dans `Views/MoveMenuSelection.cs`. Consultation et édition passent par la même séquence de sélection de conteneur puis de position, avec les mêmes libellés, index explicites pour distinguer les destinations aux noms identiques et annulation sans mutation.
 - Correction complémentaire : les ViewModels ne préfixent plus eux-mêmes les choix avec des numéros. Le composant partagé est l'unique propriétaire de la numérotation, ce qui évite les doublons `1. 1. …` et garantit une présentation identique dans les deux modes.
 - Ajout du test `MOVE_03_COMPATIBLE_DESTINATIONS_EXCLUDE_SELF_AND_NO_OPS` : il vérifie qu'un champ ne reçoit que des destinations de bloc compatibles, que le champ source n'est jamais proposé comme repère et qu'un déplacement sans effet reste un no-op.
+- Ajout du test `MOVE_04_BLOCKS_STAY_AT_PAGE_LEVEL_AND_PRESERVE_IDENTITY` : il vérifie qu'un bloc ne peut rester qu'au niveau page, qu'un déplacement inter-page conserve son GUID et ses champs enfants, et qu'un repère absent est refusé.
 - CI validée sur `e8fd03be96330b80a312782a6f8ebf1565bd0527` : build Android Release et harness SQLite/Dynamic Forms réussis. Le correctif de libellé des erreurs attend sa propre CI.
 
 ## Cohérence visuelle des destinations et sélections
