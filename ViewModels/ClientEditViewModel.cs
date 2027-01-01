@@ -1187,6 +1187,22 @@ public partial class ClientEditViewModel(
         await SavePageLayoutAsync(updatedPages, targetPageId, cancellationToken);
     }
 
+    public async Task MovePageItemToPageAtAsync(
+        string itemType,
+        Guid itemId,
+        Guid targetPageId,
+        string? anchorType = null,
+        Guid anchorId = default,
+        bool placeAfter = false,
+        CancellationToken cancellationToken = default)
+    {
+        var updatedPages = DynamicFormPageLayoutOperations.MoveItemToPageAt(
+            Pages, itemType, itemId, targetPageId, anchorType, anchorId, placeAfter);
+        if (updatedPages is null) return;
+
+        await SavePageLayoutAsync(updatedPages, targetPageId, cancellationToken);
+    }
+
     public Task MoveFieldToIndexAsync(
         DynamicRecordBlockItem block,
         DynamicRecordFieldItem field,
