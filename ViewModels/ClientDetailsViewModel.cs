@@ -462,6 +462,46 @@ public partial class ClientDetailsViewModel(
     }
 
     /// <summary>Deletes a field from consultation through an isolated structural transaction.</summary>
+    /// <summary>Creates a page in the current contact's private structure and commits it atomically.</summary>
+    public async Task AddPageFromMenuAsync(string? title, CancellationToken cancellationToken = default)
+    {
+        if (CurrentClient is null)
+            throw new InvalidOperationException("La fiche n’est pas chargée.");
+        if (IsEditing)
+            throw new InvalidOperationException("Enregistrez ou annulez les valeurs avant de modifier la structure.");
+
+        var clientId = CurrentClient.Id;
+        var record = await _dynamicFormService.GetRecordForExternalEntityAsync(clientId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche est introuvable.");
+        var template = await _dynamicFormService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("La structure de la fiche est introuvable.");
+        Guid newPageId = Guid.Empty;
+
+        try
+        {
+            await _dynamicRecordViewModel.LoadStructureDraftAsync(record, template, cancellationToken);
+            await _dynamicRecordViewModel.ApplyStructureActionAsync(() =>
+            {
+                var pages = _dynamicRecordViewModel.Pages.ToList();
+                newPageId = Guid.NewGuid();
+                var pageTitle = string.IsNullOrWhiteSpace(title) ? $"Page {pages.Count + 1}" : title.Trim();
+                pages.Add(new UltimateManager.Application.Abstractions.DynamicFormTemplatePage(
+                    newPageId, pageTitle, pages.Count, []));
+                _dynamicRecordViewModel.SetPages(pages, newPageId);
+                return Task.CompletedTask;
+            }, cancellationToken);
+        }
+        finally
+        {
+            await LoadAsync(clientId, cancellationToken);
+            if (newPageId != Guid.Empty)
+                _dynamicRecordViewModel.SelectPage(newPageId);
+            OnPropertyChanged(nameof(SelectedPageId));
+            OnPropertyChanged(nameof(Pages));
+            OnPropertyChanged(nameof(EditableDynamicBlocks));
+        }
+    }
+
     /// <summary>Adds a standalone field to the selected page and persists the structural transaction.</summary>
     public async Task AddStandaloneFieldFromMenuAsync(FieldType fieldType, string? label, CancellationToken cancellationToken = default)
     {
