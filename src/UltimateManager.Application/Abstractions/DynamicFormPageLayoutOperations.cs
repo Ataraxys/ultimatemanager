@@ -255,6 +255,79 @@ public static class DynamicFormPageLayoutOperations
         return NormalizePageOrder(orderedPages);
     }
 
+    /// <summary>
+    /// Moves an item to a target page and position as one pure transformation.
+    /// A null anchor means append. Source removal and target insertion are returned
+    /// together so callers can persist the layout atomically after user confirmation.
+    /// </summary>
+    public static IReadOnlyList<DynamicFormTemplatePage>? MoveItemToPageAt(
+        IReadOnlyList<DynamicFormTemplatePage> pages,
+        string itemType,
+        Guid itemId,
+        Guid targetPageId,
+        string? anchorType = null,
+        Guid anchorId = default,
+        bool placeAfter = false,
+        string? objectKey = null,
+        string? anchorObjectKey = null)
+    {
+        ArgumentNullException.ThrowIfNull(pages);
+        if (!IsValidItem(itemType, itemId, objectKey) || targetPageId == Guid.Empty)
+            return null;
+
+        var orderedPages = pages.OrderBy(page => page.DisplayOrder).ToList();
+        var sourcePageIndex = orderedPages.FindIndex(page =>
+            page.Items.Any(item => Matches(item, itemType, itemId, objectKey)));
+        var targetPageIndex = orderedPages.FindIndex(page => page.Id == targetPageId);
+        if (sourcePageIndex < 0 || targetPageIndex < 0)
+            return null;
+
+        if (anchorType is not null &&
+            (!IsValidItem(anchorType, anchorId, anchorObjectKey) ||
+             SameItem(itemType, itemId, objectKey, anchorType, anchorId, anchorObjectKey)))
+            return null;
+
+        var sourcePage = orderedPages[sourcePageIndex];
+        var sourceItems = sourcePage.Items.OrderBy(item => item.DisplayOrder).ToList();
+        var sourceItemIndex = sourceItems.FindIndex(item => Matches(item, itemType, itemId, objectKey));
+        if (sourceItemIndex < 0) return null;
+        var moving = sourceItems[sourceItemIndex];
+
+        if (sourcePageIndex == targetPageIndex)
+        {
+            if (anchorType is null)
+                return MoveItemToEnd(pages, itemType, itemId, objectKey);
+            return MoveItemWithinPage(
+                pages, targetPageId, itemType, itemId, anchorType, anchorId,
+                placeAfter, objectKey, anchorObjectKey);
+        }
+
+        sourceItems.RemoveAt(sourceItemIndex);
+        var targetPage = orderedPages[targetPageIndex];
+        var targetItems = targetPage.Items.OrderBy(item => item.DisplayOrder).ToList();
+        if (targetItems.Any(item => Matches(item, itemType, itemId, objectKey)))
+            return null;
+
+        var insertionIndex = targetItems.Count;
+        if (anchorType is not null)
+        {
+            insertionIndex = targetItems.FindIndex(item => Matches(item, anchorType, anchorId, anchorObjectKey));
+            if (insertionIndex < 0) return null;
+            if (placeAfter) insertionIndex++;
+        }
+        targetItems.Insert(insertionIndex, moving);
+
+        orderedPages[sourcePageIndex] = sourcePage with
+        {
+            Items = sourceItems.Select((item, index) => item with { DisplayOrder = index }).ToArray()
+        };
+        orderedPages[targetPageIndex] = targetPage with
+        {
+            Items = targetItems.Select((item, index) => item with { DisplayOrder = index }).ToArray()
+        };
+        return NormalizePageOrder(orderedPages);
+    }
+
     public static IReadOnlyList<DynamicFormTemplatePage>? MovePage(
         IReadOnlyList<DynamicFormTemplatePage> pages,
         Guid sourcePageId,
