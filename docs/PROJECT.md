@@ -351,7 +351,7 @@ Ne pas imposer une navigation latérale ni une vue en deux panneaux sur tous les
 
 ## 5. Performance
 
-Audit détaillé de l'éditeur et des options de virtualisation : `docs/02-roadmap/EDITOR_PERFORMANCE_AUDIT.md`. Ce document décrit l'arbre visuel actuel, les références Microsoft, les options de migration et le protocole de mesure. Le diagnostic reste une hypothèse tant qu'il n'a pas été mesuré sur Android.
+Les choix de virtualisation et de rendu doivent être guidés par les principes ci-dessous et par des mesures reproductibles sur Android réel. L'état des mesures, les risques actifs et la prochaine priorité sont maintenus dans [STATUS.md](STATUS.md) ; les décisions d'architecture durables sont consignées dans [ARCHITECTURE.md](ARCHITECTURE.md).
 
 
 - Utiliser `CollectionView` pour les collections longues qui nécessitent défilement/virtualisation.
