@@ -58,14 +58,17 @@ Ne pas recopier ici l'historique complet des commits, les anciens plans de missi
 ## UX — état courant et prochain lot
 
 - [x] Décision : palette sémantique globale par module, couleurs d’état et palette des tags indépendantes.
-- [x] Décision : les actions structurelles doivent être accessibles depuis des menus contextuels « … » en consultation, sans mode global de structure.
-- [x] Décision : déplacement explicite par sélection d’un élément puis destination et ancrage ; aucun drag-and-drop.
-- [x] Agenda : menu contextuel avec ouverture/modification, copie au même créneau et suppression avec confirmation. La suppression utilise le service métier et rafraîchit la liste.
-- [ ] Agenda : remplacer « Déplacer / modifier » par un parcours de déplacement explicite avec destination date/créneau.
-- [ ] Contacts : le menu de page de `ClientDetailsPage` ne propose actuellement que l’ajout d’un bloc. Les menus de blocs/champs et les actions ajouter page/champ autonome/liste, copier, déplacer et supprimer ne sont pas unifiés dans cet écran.
-- [ ] Contacts : `ClientEditPage` conserve encore le mode global `IsStructureEditing`, une route `mode=structure` et des commandes d’ajout/édition qui en dépendent. Les menus affichés hors mode ne suffisent pas à prouver que toutes les opérations sont persistées en consultation.
-- [ ] Déplacement : vérifier le sélecteur commun de destinations et d’ancrages, y compris déplacement dans la page courante, compatibilités et IDs stables.
-- [ ] Tests : couvrir ajout/suppression/copie/déplacement, erreurs de persistance, éléments protégés, Workspace et réouverture ; build Android Debug/Release sur le SHA final.
+- [x] Décision : actions structurelles via menus contextuels « … » en consultation, sans mode global de structure.
+- [x] Décision : déplacement explicite, sans drag-and-drop.
+- [x] Agenda : menu contextuel avec ouverture/modification, copie au même créneau et suppression avec confirmation.
+- [x] ClientDetailsPage : menu contextuel ajouté sur chaque bloc non autonome ; l’action « Ajouter un champ… » propose un type et un libellé facultatif.
+- [x] ClientDetailsViewModel : nouveau use case `AddFieldFromMenuAsync` charge un brouillon structurel frais, résout le bloc par son GUID, applique l’ajout via `ApplyStructureActionAsync`, puis recharge la consultation depuis la persistance.
+- [ ] Confirmer par CI le dernier SHA `e5949cbf609eed3c6ba63bfbbe6d0d0069b861aa` ; aucun résultat CI n'était encore visible au dernier contrôle.
+- [ ] ClientDetailsPage : menu page limité à l’ajout d’un bloc ; ajouter page/champ autonome/liste, puis copier/déplacer/supprimer.
+- [ ] ClientDetailsPage : menus de champs et d’objets, avec suppressions protégées et opérations atomiques.
+- [ ] ClientEditPage : retirer les routes et l’état global `IsStructureEditing` après migration de toutes les actions vers les use cases transactionnels ; ne pas le supprimer avant.
+- [ ] Déplacement : unifier destination dans la page courante et entre pages, avec ancrage explicite et compatibilité.
+- [ ] Tests : ajout/suppression/copie/déplacement, erreurs de persistance, éléments protégés, Workspace et réouverture.
 - [ ] Validation runtime tactile, accessibilité et appareil réel : **NOT RUN**.
 
-Ne pas déclarer le parcours structurel Contacts livré avant d’avoir supprimé les chemins globaux legacy, branché les actions de consultation sur une persistance transactionnelle vérifiée et exécuté les tests correspondants.
+Le menu de bloc et l’ajout de champ sont implémentés dans l’écran de consultation ; cela ne signifie pas que le système de menus Contacts est complet. Les anciens contrôles d’ajout de champ intégrés au bloc restent masqués et doivent être retirés lors du nettoyage UI.
