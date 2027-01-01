@@ -97,9 +97,9 @@ internal static class PageDuplicationTests
             new DynamicFormTemplatePage(lastId, "C", 2, [])
         };
 
-        var moved = DynamicFormPageLayoutOperations.MovePageByOffset(pages, firstId, 2);
-        Check(moved is not null, "A valid page move returned no result.");
-        Check(moved!.Select(page => page.Id).SequenceEqual([middleId, lastId, firstId]),
+        var moved = DynamicFormPageLayoutOperations.MovePageByOffset(pages, firstId, 2)
+            ?? throw new InvalidOperationException("A valid page move returned no result.");
+        Check(moved.Select(page => page.Id).SequenceEqual([middleId, lastId, firstId]),
             "Page move produced an unexpected order.");
         Check(moved.Select(page => page.DisplayOrder).SequenceEqual([0, 1, 2]),
             "Page move did not normalize display order.");
