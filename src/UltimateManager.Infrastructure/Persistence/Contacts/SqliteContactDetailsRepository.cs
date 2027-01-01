@@ -56,35 +56,48 @@ public sealed class SqliteContactDetailsRepository : IContactDetailsRepository
                 throw new InvalidOperationException("La mise à jour du contact n’a modifié aucune ligne SQLite.");
             savedContact = candidate;
 
-            foreach (var (fieldDefinitionId, valueJson) in fieldValues)
+            if (fieldValues.Count > 0)
             {
-                var field = connection.Find<FieldDefinitionRow>(fieldDefinitionId);
-                var template = field is null ? null : connection.Find<EntityTemplateRow>(field.TemplateId);
-                if (template is null ||
-                    template.WorkspaceId != _workspaceContext.WorkspaceId ||
-                    template.Id != record.TemplateId)
+                // Resolve the template and its field definitions once per save instead
+                // of issuing field/template/value lookups for every edited field.
+                var template = connection.Find<EntityTemplateRow>(record.TemplateId);
+                if (template is null || template.WorkspaceId != _workspaceContext.WorkspaceId)
+                    throw new InvalidOperationException("Le modèle de la fiche n’existe pas dans l’espace actif.");
+
+                var fieldDefinitions = connection.Table<FieldDefinitionRow>()
+                    .Where(item => item.TemplateId == record.TemplateId)
+                    .ToList()
+                    .Where(item => fieldValues.ContainsKey(item.Id))
+                    .ToDictionary(item => item.Id);
+                if (fieldDefinitions.Count != fieldValues.Count)
                     throw new InvalidOperationException("La fiche ou l’un de ses champs n’existe pas dans l’espace actif.");
 
-                var existingValue = connection.Table<FieldValueRow>()
-                    .Where(item => item.EntityRecordId == recordId && item.FieldDefinitionId == fieldDefinitionId)
-                    .FirstOrDefault();
-                if (existingValue is null)
+                var existingValues = connection.Table<FieldValueRow>()
+                    .Where(item => item.EntityRecordId == recordId)
+                    .ToList()
+                    .Where(item => fieldValues.ContainsKey(item.FieldDefinitionId))
+                    .ToDictionary(item => item.FieldDefinitionId);
+
+                foreach (var (fieldDefinitionId, valueJson) in fieldValues)
                 {
-                    connection.Insert(new FieldValueRow
+                    if (existingValues.TryGetValue(fieldDefinitionId, out var existingValue))
                     {
-                        Id = Guid.NewGuid(),
-                        EntityRecordId = recordId,
-                        FieldDefinitionId = fieldDefinitionId,
-                        ValueJson = valueJson,
-                        UpdatedAt = now
-                    });
-                }
-                else
-                {
-                    existingValue.ValueJson = valueJson;
-                    existingValue.UpdatedAt = now;
-                    if (connection.Update(existingValue) != 1)
-                        throw new InvalidOperationException("La mise à jour de la valeur du champ n’a modifié aucune ligne SQLite.");
+                        existingValue.ValueJson = valueJson;
+                        existingValue.UpdatedAt = now;
+                        if (connection.Update(existingValue) != 1)
+                            throw new InvalidOperationException("La mise à jour de la valeur du champ n’a modifié aucune ligne SQLite.");
+                    }
+                    else
+                    {
+                        connection.Insert(new FieldValueRow
+                        {
+                            Id = Guid.NewGuid(),
+                            EntityRecordId = recordId,
+                            FieldDefinitionId = fieldDefinitionId,
+                            ValueJson = valueJson,
+                            UpdatedAt = now
+                        });
+                    }
                 }
             }
 
