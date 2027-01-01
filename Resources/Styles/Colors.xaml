@@ -26,6 +26,12 @@
     <Color x:Key="Information">#245FC4</Color><Color x:Key="Danger">#B42318</Color>
     <Color x:Key="NeutralState">#64748B</Color>
 
+    <!-- Categorical visualization palette: reserved for charts and multi-series data, never for module identity or status. -->
+    <Color x:Key="DataSeries01">#2878F0</Color><Color x:Key="DataSeries02">#8B5CF6</Color>
+    <Color x:Key="DataSeries03">#0F9F91</Color><Color x:Key="DataSeries04">#D97706</Color>
+    <Color x:Key="DataSeries05">#DB4B91</Color><Color x:Key="DataSeries06">#64748B</Color>
+    <Color x:Key="DataSeries07">#16A34A</Color><Color x:Key="DataSeries08">#0E7490</Color>
+
     <!-- Reusable tag palette: deterministic assignment is based on the tag identity/text, not the current screen. -->
     <Color x:Key="Tag01Background">#E5F0FF</Color><Color x:Key="Tag01Foreground">#174A91</Color>
     <Color x:Key="Tag02Background">#F0E9FF</Color><Color x:Key="Tag02Foreground">#5932A5</Color>
