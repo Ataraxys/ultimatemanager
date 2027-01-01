@@ -2,12 +2,12 @@
 
 > Ce fichier est le tableau de bord opérationnel unique. Il doit rester court et être mis à jour lorsqu'un lot est livré. La vision produit est dans [PROJECT.md](PROJECT.md), les décisions et l'architecture dans [ARCHITECTURE.md](ARCHITECTURE.md). Les anciens audits détaillés ont été consolidés ici et dans ces deux références ; l'historique Git reste disponible.
 
-## État de référence — 31 décembre 2026
+## État de référence — 1er janvier 2027
 
 - Branche de travail : `feature/pre-playstore-hardening`. Ne pas travailler sur `develop`, ne pas créer de branche supplémentaire sans demande explicite.
-- SHA de code validé : `84630dd1f77de97417c4384b00dd821dd179f503` (le HEAD courant peut inclure des commits documentaires uniquement).
-- Validation de ce SHA : workflow [#52932680840](https://github.com/Ataraxys/ultimatemanager/actions/runs/52932680840) — harness SQLite/Dynamic Forms **159 PASS / 0 FAIL**, build Android Release **PASS, 0 warning, 0 error**.
-- Les validations précédentes sur des SHA différents ne remplacent pas cette preuve.
+- SHA validé : `1769039da8cc0084e61e8c2473876eac3e217ae7`.
+- Validation CI de ce SHA : workflow [#53054253304](https://github.com/Ataraxys/ultimatemanager/actions/runs/53054253304) — harness SQLite/Dynamic Forms **PASS**, build MAUI Android Release **PASS**.
+- La CI valide la compilation et les tests automatisés du workflow, pas les interactions natives ni les performances sur appareil.
 - Tests Android runtime, gestes tactiles, TalkBack, Voice Access, grandes polices et profilage sur appareil réel : **NOT RUN**.
 - Pas de chantier Play Store ni de génération/signature d'APK par l'agent. Le propriétaire génère et signe localement depuis Visual Studio.
 
@@ -35,14 +35,14 @@
 
 ## Priorités suivantes
 
-1. Valider sur appareil Android réel les parcours de contenu Contact et AgendaHistory : plusieurs blocs déverrouillés, autosave, perte de focus, sauvegarde, abandon, retour système, PopToRoot, changement d'onglet et navigation vers carte/sélecteur.
-2. Vérifier le format horaire `HH:mm` sur saisie, affichage, sauvegarde et relecture.
-3. Porter les cibles tactiles réelles à 48 dp ; compléter les libellés sémantiques et les tests d'accessibilité.
-4. Coalescer les sauvegardes ZIP complètes pour éviter plusieurs snapshots sur une seule action utilisateur.
-5. Découpler le fournisseur cartographique de la navigation MAUI ; clarifier la décision Google/OSM et les conditions du fournisseur.
-6. Auditer les relations SQLite, les orphelins et les clés étrangères avant d'activer les contraintes.
-7. Prototyper CollectionView uniquement après profilage et validation des gestes, du focus et du drag/drop.
-8. Concevoir une restauration complète transactionnelle avant de présenter l'export comme une solution de reprise.
+1. **P1 — Concurrence et cycle de vie MAUI** : rendre les rafraîchissements de page/historique « latest request wins »; protéger les chargements dynamiques contre deux appels concurrents; annuler les lectures devenues inutiles à la navigation sans interrompre une sauvegarde utilisateur déjà engagée.
+2. **P1 — Tests de session** : couvrir concurrence de chargement, changement rapide de page, historique, autosave/flush/rollback et navigation pendant une lecture.
+3. **P2 — Persistance dynamique** : éviter la transaction de réparation lorsqu'aucune instance de bloc ne manque; indexer les définitions de champs par bloc dans le batch; préserver isolation Workspace et réparation legacy.
+4. **P2 — Contrats de lecture** : remplacer la projection partielle de ContactRow par un read model dédié, après vérification de tous ses consommateurs.
+5. **P2 — Synchronisation de listes** : compléter les tests d'idempotence/reprise et étudier l'atomicité fiche + valeurs + liaison sans élargir inutilement les transactions.
+6. **P2 — Mesures Android** : mesurer ouverture de fiche, rendu de modèles volumineux, recherche, autosave et mémoire sur appareil réel.
+7. Valider les cibles tactiles 48 dp, les libellés sémantiques et les parcours TalkBack/Voice Access.
+8. Conserver les chantiers de restauration complète, contraintes SQLite et cartographie derrière les priorités de fiabilité; ne pas lancer de refonte sans preuve ou besoin produit.
 
 ## Règle de mise à jour
 
