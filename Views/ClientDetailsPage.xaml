@@ -261,6 +261,7 @@
                                         <Button Grid.Column="1" Text="⋯" Padding="8,2"
                                                 MinimumWidthRequest="40" MinimumHeightRequest="40"
                                                 Clicked="OnBlockMenuClicked"
+                                                IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}"
                                                 SemanticProperties.Description="Actions du bloc" />
                                         <Grid Grid.Column="2" WidthRequest="48" HeightRequest="48"
                                               BackgroundColor="Transparent"
