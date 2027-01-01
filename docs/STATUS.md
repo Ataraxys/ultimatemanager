@@ -76,9 +76,12 @@ Ne pas recopier ici l'historique complet des commits, les anciens plans de missi
 - Ajout des actions `Déplacer cette page…` et `Dupliquer cette page` dans le menu contextuel de page.
 - Le déplacement réordonne les pages par ID stable, sans recréer les identifiants ni déplacer les données hors de leur page.
 - La duplication crée un nouvel ID de page, de nouveaux IDs de blocs et de champs, et copie les valeurs/options des champs métier compatibles.
-- Les éléments Agenda, historique et éléments structurels protégés sont exclus de la duplication.
+- Les blocs contenant des champs système/protégés sont exclus intégralement de la duplication pour éviter une copie partielle ou une erreur transactionnelle.
+- Les éléments Agenda, historique et listes métier système ne sont pas dupliqués ; leurs données restent intactes sur la page source.
 - Le renommage et la suppression étaient déjà disponibles ; la suppression conserve les éléments en les transférant vers une page voisine et interdit la suppression de la dernière page.
-- Ce lot attend la CI avant validation complète.
+- Ajout de deux tests de régression du helper de duplication : nouvel ID + ordre normalisé + non-mutation de la source, et rejet des références invalides/dupliquées.
+- Le parcours UI complet et la transaction ViewModel restent à confirmer par la CI ; les tests ajoutés ne remplacent pas un test runtime Android.
+
 
 ## Cohérence visuelle des destinations et sélections
 
