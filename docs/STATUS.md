@@ -62,3 +62,17 @@
 - les risques restants et le prochain lot prioritaire.
 
 Ne pas recopier ici l'historique complet des commits, les anciens plans de mission ou les rapports d'agents. Ces éléments appartiennent à l'historique Git, pas au contexte permanent des agents.
+
+
+## Lot UX — spécification validée, implémentation à terminer
+
+- [x] Décision produit : palette sémantique globale par module, incluant Agenda ; couleurs de feedback et tags indépendantes.
+- [x] Décision produit : accès aux actions de structure via menus contextuels « … » en consultation, sans mode global d'édition de structure.
+- [x] Décision produit : déplacement dans la page ou vers une autre page, avec insertion avant/après/fin et destinations filtrées selon le type.
+- [ ] Implémenter et brancher les menus contextuels sur tous les éléments Contacts et Agenda.
+- [ ] Remplacer les parcours de déplacement limités à une autre page par le sélecteur commun de zones et d'ancrages.
+- [ ] Ajouter copier/déplacer à l'Agenda en préservant les données historiques et les éléments système.
+- [ ] Auditer toutes les vues et ressources pour supprimer les anciennes couleurs de module, sans altérer feedback ni tags.
+- [ ] Tests de non-régression, build Android Debug/Release et validation tactile sur émulateur/appareil.
+
+Aucun élément de cette liste n'est déclaré livré par la seule mise à jour documentaire. Mettre à jour chaque case uniquement après modification effective et preuve de test sur le SHA concerné.
