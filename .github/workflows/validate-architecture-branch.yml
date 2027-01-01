@@ -4,10 +4,10 @@ on:
   push:
     branches:
       - develop
+      - 'feature/pre-playstore-hardening'
   pull_request:
     branches:
       - develop
-      - 'feature/pre-playstore-hardening'
 
 permissions:
   contents: read
