@@ -71,6 +71,13 @@ Ne pas recopier ici l'historique complet des commits, les anciens plans de missi
 - Une palette catégorielle de 8 couleurs est ajoutée pour distinguer des séries dans les graphiques et visualisations. Elle ne doit pas servir à recolorer les modules, statuts ou boutons d’action.
 - Éviter les cartes entièrement colorées et les accents simultanés concurrents ; privilégier un seul accent dominant par composant.
 
+## Cohérence visuelle des destinations et sélections
+
+- Les onglets de page de `ClientDetailsPage` utilisent maintenant le même gabarit et les mêmes converters d'état que `ClientEditPage` (fond, texte sélectionné, bordure, rayon et padding).
+- La charte `docs/DESIGN_SYSTEM.md` section 10 fixe le contrat commun pour toutes les zones de destination, sélecteurs, états disponibles/actifs/incompatibles et menus.
+- `AGENTS.md` rend cette cohérence obligatoire pour toute modification d'interface.
+- L'harmonisation des onglets est implémentée ; l'audit visuel complet des autres zones de destination et composants interactifs reste à poursuivre.
+
 ## Duplication des blocs et champs — implémentation en validation
 
 - Le menu contextuel des blocs propose maintenant `Dupliquer le bloc`.
