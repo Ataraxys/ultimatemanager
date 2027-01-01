@@ -294,9 +294,17 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
     {
         try
         {
+            const string addPage = "Ajouter une page…";
             const string addBlock = "Ajouter un bloc";
             const string addStandalone = "Ajouter un champ autonome…";
-            var action = await DisplayActionSheetAsync("Page", "Annuler", null, addBlock, addStandalone);
+            var action = await DisplayActionSheetAsync("Page", "Annuler", null, addPage, addBlock, addStandalone);
+            if (action == addPage)
+            {
+                var title = await DisplayPromptAsync(addPage, "Nom de la page (facultatif)", "Ajouter", "Annuler", initialValue: string.Empty);
+                if (title is not null)
+                    await _viewModel.AddPageFromMenuAsync(title.Trim());
+                return;
+            }
             if (action == addBlock)
             {
                 var name = await DisplayPromptAsync(addBlock, "Nom du bloc", "Ajouter", "Annuler");
