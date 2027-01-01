@@ -461,6 +461,50 @@ public partial class ClientDetailsViewModel(
         OnPropertyChanged(nameof(AutoSaveStatus));
     }
 
+    /// <summary>Deletes a field from consultation through an isolated structural transaction.</summary>
+    public async Task DeleteFieldFromMenuAsync(Guid blockDefinitionId, Guid fieldId, CancellationToken cancellationToken = default)
+    {
+        if (CurrentClient is null)
+            throw new InvalidOperationException("La fiche n’est pas chargée.");
+        if (IsEditing)
+            throw new InvalidOperationException("Enregistrez ou annulez les valeurs avant de modifier la structure.");
+        if (blockDefinitionId == Guid.Empty || fieldId == Guid.Empty)
+            throw new ArgumentException("Identifiant de bloc ou de champ invalide.");
+
+        var clientId = CurrentClient.Id;
+        var pageId = SelectedPageId;
+        var record = await _dynamicFormService.GetRecordForExternalEntityAsync(clientId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche est introuvable.");
+        var template = await _dynamicFormService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("La structure de la fiche est introuvable.");
+
+        try
+        {
+            await _dynamicRecordViewModel.LoadStructureDraftAsync(record, template, cancellationToken);
+            _dynamicRecordViewModel.SelectPage(pageId);
+            var block = _dynamicRecordViewModel.EditableDynamicBlocks
+                .FirstOrDefault(item => item.BlockDefinitionId == blockDefinitionId && !item.IsStandaloneGroup)
+                ?? throw new InvalidOperationException("Le bloc n’existe plus dans cette fiche.");
+            if (block.IsSystemRequired || block.IsAgendaWidget || block.IsAgendaHistoryList)
+                throw new InvalidOperationException("Ce bloc système est protégé.");
+            var field = block.Fields.FirstOrDefault(item => item.Id == fieldId)
+                ?? throw new InvalidOperationException("Le champ n’existe plus dans ce bloc.");
+            if (field.IsAgendaHistory || field.IsLegacyAgendaField)
+                throw new InvalidOperationException("Ce champ système est protégé.");
+
+            await _dynamicRecordViewModel.ApplyStructureActionAsync(
+                async () => { await _dynamicRecordViewModel.DeleteFieldAsync(block, field, cancellationToken); },
+                cancellationToken);
+        }
+        finally
+        {
+            await LoadAsync(clientId, cancellationToken);
+            _dynamicRecordViewModel.SelectPage(pageId);
+            OnPropertyChanged(nameof(SelectedPageId));
+            OnPropertyChanged(nameof(EditableDynamicBlocks));
+        }
+    }
+
     public async Task DeleteFieldFromBlockAsync(DynamicRecordBlockItem block, DynamicRecordFieldItem field, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(block);
