@@ -1212,3 +1212,7 @@ Le contrat de déplacement comprend une destination (page/zone), un ancrage stab
 Les vues Agenda réutilisent les mêmes composants de menu et services de structure que les Contacts. Les éléments système du rendez-vous sont protégés ; les opérations sur le modèle ne doivent pas altérer les valeurs historiques des rendez-vous existants.
 
 Les couleurs de module sont des ressources sémantiques centralisées dans Resources/Styles/Colors.xaml. Les vues Agenda utilisent Agenda/AgendaSoft ; aucune vue ne doit coder en dur une couleur de module. Success/Warning/Danger/Information et Tag01..Tag10 sont des palettes séparées.
+
+## Contrat du menu de structure
+
+Le menu contextuel de page est le point d'entrée principal des créations : nouvelle page, nouveau bloc, champ autonome. Le menu contextuel d'un bloc expose l'ajout d'un champ enfant ainsi que déplacer/copier/sauvegarder comme modèle/supprimer selon les protections. Les menus de champs et d'objets exposent déplacer/copier/supprimer selon les règles de compatibilité et de protection. Ces actions sont des use cases explicites et ne doivent pas dépendre d'un booléen global IsStructureEditing. Les actions modifiant les valeurs métier restent séparées de la structure.
