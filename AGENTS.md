@@ -35,6 +35,7 @@ UltimateManager est une application professionnelle .NET MAUI .NET 10, local-fir
 - Un seul contrat de source de vérité, dirty tracking, sauvegarde, erreur et rollback par session. Pas d'autosave et de sauvegarde explicite concurrents.
 - L'éditeur propose explicitement **Bloc / Champ / Liste**. Agenda est un type de Liste sélectionné par l'utilisateur, jamais un champ ajouté automatiquement.
 - Réutiliser les mêmes objets, menus et comportements dans les parcours équivalents.
+- Cohérence graphique obligatoire : les onglets, zones de destination, sélecteurs de position, cartes et états interactifs équivalents réutilisent les mêmes composants/styles/tokens dans tous les écrans. Ne jamais laisser diverger dimensions, marges, rayons, couleurs, libellés ou états entre consultation et édition ; appliquer [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md), section 10.
 - Actions discrètes, interface sobre, cibles tactiles de 48 dp et parcours accessibles. Le déplacement structurel s'effectue uniquement par sélection de l'élément puis de sa destination ; aucun drag-and-drop natif ou simulé n'est utilisé.
 - UltimateManager possède une identité graphique unique, joyeuse, multicolore et accessible ; aucune galerie de thèmes de marque sélectionnables. Chaque grande fonctionnalité utilise une couleur stable, les tags utilisent une palette indépendante de 10 couleurs réutilisables, et les couleurs d'état système restent séparées. Voir PROJECT.md pour la direction cible et les règles de contraste.
 - Les rendez-vous utilisent un format horaire 24 h (HH:mm).
