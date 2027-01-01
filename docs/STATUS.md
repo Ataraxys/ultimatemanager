@@ -68,8 +68,9 @@ Ne pas recopier ici l'historique complet des commits, les anciens plans de missi
 - [x] ClientDetailsPage : menu de page enrichi avec « Ajouter un champ autonome… » et choix du type/libellé.
 - [x] ClientDetailsViewModel : `AddStandaloneFieldFromMenuAsync` crée le champ autonome dans un brouillon structurel, applique l’opération et recharge la fiche.
 - [x] ClientDetailsViewModel : `AddPageFromMenuAsync` crée une page dans la structure privée du contact via `ApplyStructureActionAsync`, sélectionne la nouvelle page après rechargement.
-- [ ] Confirmer par CI le dernier SHA `e5949cbf609eed3c6ba63bfbbe6d0d0069b861aa` ; aucun résultat CI n'était encore visible au dernier contrôle.
-- [ ] ClientDetailsPage : menu page limité à l’ajout d’un bloc ; ajouter page/champ autonome/liste, puis copier/déplacer/supprimer.
+- [x] CI workflow `53113961658` sur SHA `f094a0d3c84153efcb94b1af6239c5c92e8792e2` : build Android Release **PASS**, harness SQLite/Dynamic Forms **PASS**.
+- [x] ClientDetailsPage : menu de page avec ajout, renommage et suppression ; la suppression conserve les éléments en les transférant sur une page voisine et interdit la suppression de la dernière page.
+- [ ] ClientDetailsPage : compléter les menus de blocs/champs avec copie et déplacement explicite, puis suppression des blocs selon les protections système.
 - [ ] ClientDetailsPage : menus de champs et d’objets, avec suppressions protégées et opérations atomiques.
 - [ ] ClientEditPage : retirer les routes et l’état global `IsStructureEditing` après migration de toutes les actions vers les use cases transactionnels ; ne pas le supprimer avant.
 - [ ] Déplacement : unifier destination dans la page courante et entre pages, avec ancrage explicite et compatibilité.
