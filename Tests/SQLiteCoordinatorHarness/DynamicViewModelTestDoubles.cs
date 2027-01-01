@@ -14,13 +14,16 @@ internal sealed class DynamicFormServiceStub : IClientTemplateCatalogManagementS
     public EntityRecordModel? ExistingRecord { get; set; }
     public Guid? LastSavedRecordId { get; private set; }
     public IReadOnlyDictionary<Guid, string>? LastSavedFieldValues { get; private set; }
+    public Func<Guid, CancellationToken, Task<TemplateDefinition?>>? TemplateResolver { get; set; }
 
     public Task<IReadOnlyList<TemplateDefinition>> GetTemplatesAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<TemplateDefinition>>(TemplateDefinitions);
 
     public Task<TemplateDefinition?> GetTemplateAsync(Guid templateId, CancellationToken cancellationToken = default) =>
-        Task.FromResult<TemplateDefinition?>(TemplateDefinitions.FirstOrDefault(template => template.Template.Id == templateId)
-            ?? new TemplateDefinition { Template = new EntityTemplate { Id = templateId, Name = "Persisté", EntityType = "Client" } });
+        TemplateResolver is not null
+            ? TemplateResolver(templateId, cancellationToken)
+            : Task.FromResult<TemplateDefinition?>(TemplateDefinitions.FirstOrDefault(template => template.Template.Id == templateId)
+                ?? new TemplateDefinition { Template = new EntityTemplate { Id = templateId, Name = "Persisté", EntityType = "Client" } });
 
     public Task<EntityRecordModel?> GetRecordForExternalEntityAsync(Guid externalEntityId, CancellationToken cancellationToken = default) =>
         Task.FromResult(ExistingRecord);
