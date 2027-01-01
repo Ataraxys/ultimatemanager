@@ -81,7 +81,7 @@ Ne pas recopier ici l'historique complet des commits, les anciens plans de missi
 - Les éléments Agenda, historique et listes métier système ne sont pas dupliqués ; leurs données restent intactes sur la page source.
 - Le renommage et la suppression étaient déjà disponibles ; la suppression conserve les éléments en les transférant vers une page voisine et interdit la suppression de la dernière page.
 - Ajout de deux tests de régression du helper de duplication : nouvel ID + ordre normalisé + non-mutation de la source, et rejet des références invalides/dupliquées.
-- Le parcours UI complet et la transaction ViewModel restent à confirmer par la CI ; les tests ajoutés ne remplacent pas un test runtime Android.
+- Les opérations de duplication, déplacement et suppression de pages sont couvertes par le harness et le build Android Release est vert sur le commit `ea1b69b5`. La validation runtime Android (gestes, rendu et navigation réelle) reste à faire manuellement avant diffusion.
 
 
 - Correction du menu de consultation : la suppression d'un champ autonome passe maintenant par son use case dédié (GUID seul), au lieu d'appeler la suppression d'un champ de bloc avec un identifiant de bloc vide. Le champ est retiré de la collection et du layout de page dans la transaction.
