@@ -774,7 +774,8 @@ public partial class ClientDetailsViewModel(
                     {
                         var block = _dynamicRecordViewModel.Blocks.FirstOrDefault(candidate => candidate.BlockDefinitionId == blockId);
                         if (block is null || block.IsStandaloneGroup || block.IsSystemRequired ||
-                            block.IsAgendaWidget || block.IsAgendaHistoryList)
+                            block.IsAgendaWidget || block.IsAgendaHistoryList ||
+                            block.Fields.Any(field => field.IsStructureProtected || field.IsMeetings || field.IsAgendaHistory))
                             continue;
                         await _dynamicRecordViewModel.CopyBlockAsync(block, cancellationToken);
                     }
