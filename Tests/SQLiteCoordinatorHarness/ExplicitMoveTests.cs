@@ -80,4 +80,27 @@ internal static class ExplicitMoveTests
         return Task.CompletedTask;
     }
 
+    public static Task BlockMovesStayAtPageLevelAndPreserveIdentity()
+    {
+        var layout = Sample(out var page1, out var page2, out var block1, out var block2, out var fields);
+        var source = StructureElementRef.Block(block1);
+        var destinations = StructureMoveOperations.GetDestinations(layout, source);
+        Check(destinations.All(destination => destination.BlockId is null),
+            "A block was offered a nested block destination.");
+
+        var moved = StructureMoveOperations.Move(layout, new(
+            source, page1, null, page2, null, MovePosition.Before, StructureElementRef.Block(block2)));
+        Check(moved.Status == StructureMoveStatus.Moved &&
+              moved.Layout.Pages.Single(page => page.Id == page1).Items.All(item => item.BlockId != block1) &&
+              moved.Layout.Pages.Single(page => page.Id == page2).Items[0].BlockId == block1 &&
+              moved.Layout.BlockFieldIds[block1].SequenceEqual(fields),
+            "Moving a block across pages changed its identity or child fields.");
+
+        var stale = StructureMoveOperations.Move(layout, new(
+            source, page1, null, page2, null, MovePosition.Before, StructureElementRef.Block(Guid.NewGuid())));
+        Check(stale.Status == StructureMoveStatus.Rejected,
+            "A block move accepted a missing anchor.");
+        return Task.CompletedTask;
+    }
+
 }
