@@ -25,6 +25,8 @@ public partial class ClientDetailsViewModel(
     private readonly IClientDetailsPersistenceService _detailsPersistenceService = detailsPersistenceService;
     private readonly IAgendaHistoryPreviewService? _agendaHistoryPreviewService = agendaHistoryPreviewService;
     private readonly SemaphoreSlim _saveGate = new(1, 1);
+    private CancellationTokenSource? _agendaHistoryRefreshCts;
+    private long _agendaHistoryRefreshVersion;
     private readonly DebouncedAsyncOperation _autoSave = new();
     private long _changeVersion;
     private bool _hasUnsavedChanges;
@@ -171,18 +173,29 @@ public partial class ClientDetailsViewModel(
 
     public async Task RefreshAgendaHistoryAsync(CancellationToken cancellationToken = default)
     {
-        if (CurrentClient is null || _agendaHistoryPreviewService is null ||
+        var clientId = CurrentClient?.Id ?? Guid.Empty;
+        if (clientId == Guid.Empty || _agendaHistoryPreviewService is null ||
             !_dynamicRecordViewModel.DisplayBlocks.Any(item => item.IsAgendaHistoryList))
             return;
+
+        var refreshVersion = Interlocked.Increment(ref _agendaHistoryRefreshVersion);
+        var previousRefresh = _agendaHistoryRefreshCts;
+        var refreshCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        _agendaHistoryRefreshCts = refreshCts;
+        previousRefresh?.Cancel();
 
         try
         {
             IsAgendaHistoryLoading = true;
             AgendaHistoryError = string.Empty;
             var preview = await _agendaHistoryPreviewService.GetPreviewAsync(
-                CurrentClient.Id,
+                clientId,
                 IsAgendaHistoryExpanded,
-                cancellationToken);
+                refreshCts.Token);
+            if (refreshVersion != Volatile.Read(ref _agendaHistoryRefreshVersion) ||
+                CurrentClient?.Id != clientId)
+                return;
+
             AgendaHistoryPreviewRecords.Clear();
             foreach (var item in preview.Items)
                 AgendaHistoryPreviewRecords.Add(item);
@@ -192,13 +205,24 @@ public partial class ClientDetailsViewModel(
             OnPropertyChanged(nameof(HasMoreAgendaHistory));
             OnPropertyChanged(nameof(AgendaHistoryToggleLabel));
         }
+        catch (OperationCanceledException) when (refreshCts.IsCancellationRequested)
+        {
+            // A newer page/client request superseded this preview.
+        }
         catch (Exception exception)
         {
-            AgendaHistoryError = exception.Message;
+            if (refreshVersion == Volatile.Read(ref _agendaHistoryRefreshVersion))
+                AgendaHistoryError = exception.Message;
         }
         finally
         {
-            IsAgendaHistoryLoading = false;
+            if (refreshVersion == Volatile.Read(ref _agendaHistoryRefreshVersion))
+            {
+                IsAgendaHistoryLoading = false;
+                if (ReferenceEquals(_agendaHistoryRefreshCts, refreshCts))
+                    _agendaHistoryRefreshCts = null;
+            }
+            refreshCts.Dispose();
         }
     }
 
