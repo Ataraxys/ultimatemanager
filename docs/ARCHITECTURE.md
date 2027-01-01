@@ -13,6 +13,10 @@
 
 La migration vers une Clean Architecture modulaire est engagée et partiellement validée. Cette branche stabilise l'application locale avant l'introduction des groupes et de la collaboration. Les projets séparés matérialisent déjà plusieurs frontières réelles, mais l'hôte MAUI conserve encore des modèles, ViewModels, façades et adaptateurs de compatibilité.
 
+## Système de design et ressources visuelles
+
+Les couleurs et styles partagés ne sont pas des décisions locales de chaque écran. Le dictionnaire MAUI `Resources/Styles/Colors.xaml` implémente les tokens décrits par la source canonique [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). Les vues doivent consommer ces ressources partagées et ne pas introduire de couleurs codées en dur. Les couleurs de module, les couleurs d'état, les tags et les séries de visualisation ont des rôles distincts.
+
 ## Architecture réellement présente
 
 ### Domain — `src/UltimateManager.Domain`
