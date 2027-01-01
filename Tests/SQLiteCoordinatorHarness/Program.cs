@@ -627,6 +627,27 @@ static Task TestDragListPageItemOrder()
            listAtEnd[0].Items[^1].ObjectKey == "agenda-widget",
         "Une liste doit pouvoir être déplacée en fin de page.");
 
+    var secondBlockId = Guid.NewGuid();
+    var otherPageWithAnchor = new DynamicFormTemplatePage(otherPageId, "Autre", 1,
+    [
+        new DynamicFormTemplatePageItem("Block", secondBlockId, null, 0)
+    ]);
+    var movedBeforeAnchor = DynamicFormPageLayoutOperations.MoveItemToPageAt(
+        [page, otherPageWithAnchor], "List", Guid.Empty, otherPageId,
+        "Block", secondBlockId, sourceObjectKey: "agenda-widget");
+    Assert(movedBeforeAnchor is not null &&
+           movedBeforeAnchor[0].Items.All(item => item.ObjectKey != "agenda-widget") &&
+           movedBeforeAnchor[1].Items.Select(item => item.Type == "List" ? item.ObjectKey : item.BlockId?.ToString())
+               .SequenceEqual(["agenda-widget", secondBlockId.ToString()]),
+        "Un déplacement inter-page avec position doit déplacer l'élément et l'insérer avant l'ancre en une transformation.");
+    var cancelledMove = DynamicFormPageLayoutOperations.MoveItemToPageAt(
+        [page, otherPageWithAnchor], "List", Guid.Empty, otherPageId,
+        "Block", Guid.NewGuid(), sourceObjectKey: "agenda-widget");
+    Assert(cancelledMove is null &&
+           page.Items.Any(item => item.ObjectKey == "agenda-widget") &&
+           otherPageWithAnchor.Items.Count == 1,
+        "Une destination invalide/annulée ne doit produire aucune mutation.");
+
     var otherPage = new DynamicFormTemplatePage(otherPageId, "Autre", 1, []);
     var movedToPage = DynamicFormPageLayoutOperations.MoveItemToPage(
         [page, otherPage], "List", Guid.Empty, otherPageId, "agenda-widget");
