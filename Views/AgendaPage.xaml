@@ -205,7 +205,10 @@
                                         <Label Text="Ouvrir le détail" FontSize="11"
                                                FontAttributes="Bold" TextColor="{DynamicResource Agenda}"
                                                VerticalTextAlignment="Center" />
-                                        <Button Grid.Column="1" Text="⋯" FontSize="20" Padding="4,0" WidthRequest="40" HeightRequest="40"\n                                                Style="{StaticResource QuietButton}" Clicked="OnMeetingOptionsClicked"\n                                                SemanticProperties.Description="Actions du rendez-vous" />\n                                        <ImageButton Grid.Column="2" Source="map_pin.svg"
+                                        <Button Grid.Column="1" Text="⋯" FontSize="20" Padding="4,0" WidthRequest="40" HeightRequest="40"
+                                                Style="{StaticResource QuietButton}" Clicked="OnMeetingOptionsClicked"
+                                                SemanticProperties.Description="Actions du rendez-vous" />
+                                        <ImageButton Grid.Column="2" Source="map_pin.svg"
                                                      WidthRequest="48" HeightRequest="48" Padding="6"
                                                      BackgroundColor="{DynamicResource SurfaceAlt}"
                                                      CornerRadius="9" Clicked="OnOpenMeetingMapClicked"
