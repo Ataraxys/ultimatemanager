@@ -421,7 +421,7 @@ public partial class ClientDetailsViewModel(
         {
             await _dynamicRecordViewModel.LoadStructureDraftAsync(record, template, cancellationToken);
             _dynamicRecordViewModel.SelectPage(pageId);
-            var target = _dynamicRecordViewModel.EditableDynamicBlocks
+            var target = _dynamicRecordViewModel.DisplayBlocks
                 .FirstOrDefault(item => item.BlockDefinitionId == blockDefinitionId && !item.IsStandaloneGroup)
                 ?? throw new InvalidOperationException("Le bloc n’existe plus dans cette fiche.");
             if (target.IsSystemRequired)
@@ -557,7 +557,7 @@ public partial class ClientDetailsViewModel(
         {
             await _dynamicRecordViewModel.LoadStructureDraftAsync(record, template, cancellationToken);
             _dynamicRecordViewModel.SelectPage(pageId);
-            var block = _dynamicRecordViewModel.EditableDynamicBlocks
+            var block = _dynamicRecordViewModel.DisplayBlocks
                 .FirstOrDefault(item => item.BlockDefinitionId == blockDefinitionId && !item.IsStandaloneGroup)
                 ?? throw new InvalidOperationException("Le bloc n’existe plus dans cette fiche.");
             if (block.IsSystemRequired || block.IsAgendaWidget || block.IsAgendaHistoryList)
