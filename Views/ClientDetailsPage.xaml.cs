@@ -290,6 +290,22 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
             _viewModel.SelectPage(page.Id);
     }
 
+    private async void OnPageMenuClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            const string addBlock = "Ajouter un bloc";
+            if (await DisplayActionSheetAsync("Page", "Annuler", null, addBlock) != addBlock) return;
+            var name = await DisplayPromptAsync(addBlock, "Nom du bloc", "Ajouter", "Annuler");
+            if (string.IsNullOrWhiteSpace(name)) return;
+            await _viewModel.AddBlockFromMenuAsync(name.Trim());
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Action impossible", exception.Message, "OK");
+        }
+    }
+
     private async void OnEditClicked(object? sender, EventArgs e)
     {
         _reloadOnAppearing = true;

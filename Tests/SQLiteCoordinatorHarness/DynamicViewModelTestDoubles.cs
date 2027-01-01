@@ -102,7 +102,15 @@ internal sealed class DynamicFormServiceStub : IClientTemplateCatalogManagementS
         IReadOnlyList<UltimateManager.Application.Abstractions.DynamicFormTemplateBlock> blocks,
         IReadOnlyList<UltimateManager.Application.Abstractions.DynamicFormTemplateField> standaloneFields,
         IReadOnlyList<UltimateManager.Application.Abstractions.DynamicFormTemplatePage> pages,
-        CancellationToken cancellationToken = default) => Task.CompletedTask;
+        CancellationToken cancellationToken = default)
+    {
+        if (FailStructureWrite) throw new InvalidOperationException("injected");
+        StructureWrites++;
+        return Task.CompletedTask;
+    }
+
+    public bool FailStructureWrite { get; set; }
+    public int StructureWrites { get; private set; }
 
     public Task UpdateBlockAsync(BlockDefinition block, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task UpdateFieldAsync(FieldDefinition field, CancellationToken cancellationToken = default) => Task.CompletedTask;

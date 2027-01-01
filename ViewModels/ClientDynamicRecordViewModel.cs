@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
@@ -102,6 +102,52 @@ public sealed class ClientDynamicRecordViewModel(
 
         _structureHistory.Push(before);
         NotifyStructureHistoryChanged();
+    }
+
+    // A menu action rewrites the template: it must belong to this record only.
+    private async Task EnsurePrivateStructureAsync(CancellationToken cancellationToken)
+    {
+        var template = _recordId == Guid.Empty || _externalEntityId == Guid.Empty
+            ? null
+            : await _formService.GetTemplateAsync(_templateId, cancellationToken);
+        if (template?.Template.OwnerEntityId != _externalEntityId)
+            throw new InvalidOperationException("La structure de cette fiche est partagée ou non enregistrée : elle ne peut pas être modifiée directement.");
+    }
+
+    /// <summary>Applies one structural action and writes it atomically; a failure restores the previous structure and adds no Undo step.</summary>
+    public async Task ApplyStructureActionAsync(Func<Task> mutation, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(mutation);
+        if (!_isDraft)
+            throw new InvalidOperationException("La structure de la fiche n’est pas chargée.");
+
+        await EnsurePrivateStructureAsync(cancellationToken);
+        await RunStructureTransactionAsync(async () =>
+        {
+            await mutation();
+            await WriteStructureAsync(cancellationToken);
+        });
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
+
+    public async Task<bool> UndoStructureActionAsync(CancellationToken cancellationToken = default)
+    {
+        await EnsurePrivateStructureAsync(cancellationToken);
+        if (!UndoStructure()) return false;
+        try { await WriteStructureAsync(cancellationToken); }
+        catch { RedoStructure(); throw; }
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<bool> RedoStructureActionAsync(CancellationToken cancellationToken = default)
+    {
+        await EnsurePrivateStructureAsync(cancellationToken);
+        if (!RedoStructure()) return false;
+        try { await WriteStructureAsync(cancellationToken); }
+        catch { UndoStructure(); throw; }
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+        return true;
     }
 
     public Action<string>? DiagnosticSink { get; set; }
@@ -1587,6 +1633,21 @@ public sealed class ClientDynamicRecordViewModel(
         if (!_isDraft)
             return;
 
+        await WriteStructureAsync(cancellationToken);
+
+        _isDraft = false;
+        _structureHistory.Clear();
+        NotifyStructureHistoryChanged();
+        OnPropertyChanged(nameof(IsDraft));
+        foreach (var field in AllFields)
+            field.IsEditing = false;
+        if (!_structureOnlyExternalDraft)
+            await RefreshMeetingsAsync(cancellationToken);
+        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
+    }
+
+    private async Task WriteStructureAsync(CancellationToken cancellationToken)
+    {
         var blocks = Blocks.Select((block, blockOrder) =>
             new DynamicFormTemplateBlock(
                 block.BlockDefinitionId,
@@ -1611,16 +1672,6 @@ public sealed class ClientDynamicRecordViewModel(
 
         await _formService.ReplaceStructureAsync(
             _templateId, blocks, standaloneFields, _pages, cancellationToken);
-
-        _isDraft = false;
-        _structureHistory.Clear();
-        NotifyStructureHistoryChanged();
-        OnPropertyChanged(nameof(IsDraft));
-        foreach (var field in AllFields)
-            field.IsEditing = false;
-        if (!_structureOnlyExternalDraft)
-            await RefreshMeetingsAsync(cancellationToken);
-        await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
     private static void MoveLocalItem<T>(ObservableCollection<T> items, T item, int offset)

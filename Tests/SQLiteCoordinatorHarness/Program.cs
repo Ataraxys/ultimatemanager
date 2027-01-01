@@ -18,6 +18,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("MOVE_01_BEFORE_AFTER_END_AND_NO_OP", ExplicitMoveTests.Order),
     ("MOVE_02_ACROSS_CONTAINERS_AND_REJECTIONS", ExplicitMoveTests.Containers),
     ("PASTE_01_FAILED_TRANSACTION_ROLLS_BACK", TestStructureTransactionRollbackAsync),
+    ("STRUCTURE_01_ACTION_PERSISTENCE", TestStructureActionPersistenceAsync),
     ("DRAG_07_PAGE_LAYOUT_MOVE_ORDER", TestDragPageLayoutMoveOrder),
     ("DRAG_08_PAGE_ITEM_INSERTION_ORDER", TestDragPageItemInsertionOrder),
     ("DRAG_12_LIST_PAGE_ITEM_ORDER", TestDragListPageItemOrder),
@@ -3504,6 +3505,54 @@ static async Task TestStructureBatchIsOneUndoStepAsync()
     Assert(viewModel.RedoStructure(), "La copie groupée doit pouvoir être rétablie.");
     Assert(viewModel.Blocks.Single(block => block.BlockDefinitionId == copiedBlockId).Fields.Count == 1,
         "Un seul Redo doit restaurer le bloc et ses champs.");
+}
+
+static async Task TestStructureActionPersistenceAsync()
+{
+    var service = new DynamicFormServiceStub();
+    var viewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+        service, new DynamicFieldValueSerializer(), new MapProviderStub(), new AutomaticBackupStub());
+    var template = CreateDraftTemplate("Action", ("Nom", FieldType.ShortText));
+    var ownerId = Guid.NewGuid();
+    template.Template.OwnerEntityId = ownerId;
+    service.TemplateDefinitions.Add(template);
+    var record = new EntityRecordModel
+    {
+        Record = new EntityRecord { Id = Guid.NewGuid(), TemplateId = template.Template.Id, ExternalEntityId = ownerId }
+    };
+    await viewModel.LoadStructureDraftAsync(record, template);
+    var count = viewModel.Blocks.Count;
+    Task AddBlock() => viewModel.ApplyStructureActionAsync(async () => { await viewModel.AddBlockAsync("Ajout"); });
+
+    template.Template.OwnerEntityId = null;
+    var refused = false;
+    try { await AddBlock(); }
+    catch (InvalidOperationException) { refused = true; }
+    Assert(refused && service.StructureWrites == 0 && viewModel.Blocks.Count == count,
+        "A shared template must never be rewritten by a menu action.");
+    template.Template.OwnerEntityId = ownerId;
+
+    service.FailStructureWrite = true;
+    var failed = false;
+    try { await AddBlock(); }
+    catch (InvalidOperationException) { failed = true; }
+    Assert(failed && viewModel.Blocks.Count == count && !viewModel.CanUndoStructure,
+        "A failed write must restore the structure without an Undo step.");
+
+    service.FailStructureWrite = false;
+    await AddBlock();
+    Assert(service.StructureWrites == 1 && viewModel.Blocks.Count == count + 1, "The action was not written.");
+
+    service.FailStructureWrite = true;
+    try { await viewModel.UndoStructureActionAsync(); }
+    catch (InvalidOperationException) { }
+    Assert(viewModel.Blocks.Count == count + 1 && viewModel.CanUndoStructure && !viewModel.CanRedoStructure,
+        "A failed Undo write must keep the current structure and history.");
+
+    service.FailStructureWrite = false;
+    Assert(await viewModel.UndoStructureActionAsync() && viewModel.Blocks.Count == count, "Undo failed.");
+    Assert(await viewModel.RedoStructureActionAsync() && viewModel.Blocks.Count == count + 1, "Redo failed.");
+    Assert(service.StructureWrites == 3, "Undo and Redo must be written.");
 }
 
 static async Task TestStructureTransactionRollbackAsync()

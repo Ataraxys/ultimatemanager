@@ -369,6 +369,37 @@ public partial class ClientDetailsViewModel(
         return Task.CompletedTask;
     }
 
+    /// <summary>Adds a block to the selected page and persists it immediately, outside any content editing session.</summary>
+    public async Task AddBlockFromMenuAsync(string name, CancellationToken cancellationToken = default)
+    {
+        if (CurrentClient is null) return;
+        if (IsEditing)
+            throw new InvalidOperationException("Enregistrez ou annulez les valeurs avant de modifier la structure.");
+
+        var clientId = CurrentClient.Id;
+        var pageId = SelectedPageId;
+        var record = await _dynamicFormService.GetRecordForExternalEntityAsync(clientId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche est introuvable.");
+        var template = await _dynamicFormService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("La structure de la fiche est introuvable.");
+        try
+        {
+            await _dynamicRecordViewModel.LoadStructureDraftAsync(record, template, cancellationToken);
+            _dynamicRecordViewModel.SelectPage(pageId);
+            await _dynamicRecordViewModel.ApplyStructureActionAsync(
+                async () => { await _dynamicRecordViewModel.AddBlockAsync(name, cancellationToken); },
+                cancellationToken);
+        }
+        finally
+        {
+            // Leaves the temporary draft: consultation always shows what is persisted.
+            await LoadAsync(clientId, cancellationToken);
+            _dynamicRecordViewModel.SelectPage(pageId);
+            OnPropertyChanged(nameof(SelectedPageId));
+            OnPropertyChanged(nameof(EditableDynamicBlocks));
+        }
+    }
+
     public async Task AddFieldToBlockAsync(DynamicRecordBlockItem block, FieldType fieldType, string? label, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(block);

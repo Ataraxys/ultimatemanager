@@ -78,6 +78,12 @@
                 </HorizontalStackLayout>
             </ScrollView>
 
+            <Button Text="⋯ Page" Clicked="OnPageMenuClicked" HorizontalOptions="End"
+                    MinimumHeightRequest="48" MinimumWidthRequest="48"
+                    IsVisible="{Binding CurrentClient, Converter={StaticResource NullToFalseConverter}}"
+                    IsEnabled="{Binding IsEditing, Converter={StaticResource InverseBooleanConverter}}"
+                    SemanticProperties.Description="Actions de la page sélectionnée" />
+
             <VerticalStackLayout Spacing="14" IsVisible="{Binding HasDynamicBlocks}">
                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding EditableDynamicBlocks}" Spacing="12">
                     <BindableLayout.ItemTemplate>
