@@ -7,12 +7,14 @@ public partial class AgendaPage : ContentPage
 {
     private readonly AgendaViewModel _viewModel;
     private readonly MeetingEditorPageFactory _meetingEditorPageFactory;
+    private readonly IMeetingService _meetingService;
 
-    public AgendaPage(AgendaViewModel viewModel, MeetingEditorPageFactory meetingEditorPageFactory)
+    public AgendaPage(AgendaViewModel viewModel, MeetingEditorPageFactory meetingEditorPageFactory, IMeetingService meetingService)
     {
         InitializeComponent();
         _viewModel = viewModel;
         _meetingEditorPageFactory = meetingEditorPageFactory;
+        _meetingService = meetingService;
         BindingContext = viewModel;
     }
 
@@ -96,6 +98,65 @@ public partial class AgendaPage : ContentPage
             await DisplayAlertAsync("Agenda indisponible", exception.Message, "OK");
         }
     }
+
+    private async void OnMeetingOptionsClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: Meeting meeting }) return;
+
+        var action = await DisplayActionSheetAsync(
+            meeting.Title,
+            "Annuler",
+            null,
+            "Déplacer / modifier",
+            "Copier le rendez-vous");
+
+        if (action == "Déplacer / modifier")
+        {
+            await OpenMeetingEditorAsync(meeting.Id);
+            return;
+        }
+
+        if (action == "Copier le rendez-vous")
+        {
+            try
+            {
+                var source = await _meetingService.GetByIdAsync(meeting.Id);
+                if (source is null)
+                {
+                    await DisplayAlertAsync("Copie impossible", "Ce rendez-vous n’existe plus.", "OK");
+                    return;
+                }
+
+                var now = DateTime.UtcNow;
+                await _meetingService.SaveAsync(new Meeting
+                {
+                    Id = Guid.NewGuid(),
+                    WorkspaceId = source.WorkspaceId,
+                    ContactId = source.ContactId,
+                    StartAt = source.StartAt,
+                    EndAt = source.EndAt,
+                    Title = string.IsNullOrWhiteSpace(source.Title) ? "Copie du rendez-vous" : $"{source.Title} (copie)",
+                    IsAllDay = source.IsAllDay,
+                    ReminderEnabled = source.ReminderEnabled,
+                    ReminderMinutesBefore = source.ReminderMinutesBefore,
+                    MeetingAddress = source.MeetingAddress,
+                    Location = source.Location,
+                    Notes = source.Notes,
+                    Status = UltimateManager.Domain.Enums.MeetingStatus.Planned,
+                    CreatedAt = now,
+                    UpdatedAt = now
+                });
+
+                await RefreshAgendaAsync();
+                await DisplayAlertAsync("Rendez-vous copié", "La copie a été créée au même créneau. Vous pouvez ensuite la déplacer ou la modifier.", "OK");
+            }
+            catch (Exception exception)
+            {
+                await DisplayAlertAsync("Copie impossible", exception.Message, "OK");
+            }
+        }
+    }
+
     private async void OnOpenMeetingMapClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: Meeting meeting }) return;
