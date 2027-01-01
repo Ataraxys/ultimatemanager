@@ -5,8 +5,9 @@
 ## État de référence — 1er janvier 2027
 
 - Branche de travail : `feature/pre-playstore-hardening`. Ne pas travailler sur `develop`, ne pas créer de branche supplémentaire sans demande explicite.
-- SHA validé : `1769039da8cc0084e61e8c2473876eac3e217ae7`.
-- Validation CI de ce SHA : workflow [#53054253304](https://github.com/Ataraxys/ultimatemanager/actions/runs/53054253304) — harness SQLite/Dynamic Forms **PASS**, build MAUI Android Release **PASS**.
+- Dernier SHA validé : `ccfdac75dec63470098ad4ddf05f95caa4f0352f`.
+- Validation CI de ce SHA : workflow [#53066206110](https://github.com/Ataraxys/ultimatemanager/actions/runs/53066206110) — harness SQLite/Dynamic Forms **PASS**, build MAUI Android Release **PASS**.
+- HEAD de travail après optimisation des sauvegardes : `ebfdbc6719c7cd06bce9ee1d3638eb2218c13f21` — **validation CI en attente**.
 - La CI valide la compilation et les tests automatisés du workflow, pas les interactions natives ni les performances sur appareil.
 - Tests Android runtime, gestes tactiles, TalkBack, Voice Access, grandes polices et profilage sur appareil réel : **NOT RUN**.
 - Pas de chantier Play Store ni de génération/signature d'APK par l'agent. Le propriétaire génère et signe localement depuis Visual Studio.
@@ -35,9 +36,10 @@
 
 ## Priorités suivantes
 
-1. **P1 — Concurrence et cycle de vie MAUI** : rendre les rafraîchissements de page/historique « latest request wins »; protéger les chargements dynamiques contre deux appels concurrents; annuler les lectures devenues inutiles à la navigation sans interrompre une sauvegarde utilisateur déjà engagée.
-2. **P1 — Tests de session** : couvrir concurrence de chargement, changement rapide de page, historique, autosave/flush/rollback et navigation pendant une lecture.
-3. **P2 — Persistance dynamique** : éviter la transaction de réparation lorsqu'aucune instance de bloc ne manque; indexer les définitions de champs par bloc dans le batch; préserver isolation Workspace et réparation legacy.
+1. **P1 — Cycle de vie page** : lier les lectures de détail/historique à l'identité de la requête et à la durée de vie de la page; ne jamais annuler une transaction d'écriture après son démarrage sans preuve de rollback atomique.
+2. **P1 — Tests de session** : étendre les tests de concurrence aux changements rapides de page, autosave/flush/rollback et navigation pendant une lecture ou une écriture.
+3. **P2 — Persistance dynamique** : éviter la transaction de réparation lorsqu'aucune instance de bloc ne manque; indexer les définitions de champs par bloc; préserver isolation Workspace et réparation legacy.
+4. **P2 — Mesurer et réduire les requêtes de sauvegarde** : les définitions et valeurs dynamiques sont maintenant chargées une fois par sauvegarde de fiche, au lieu de trois recherches par champ; confirmer par CI et garder le round-trip multi-types comme régression.
 4. **P2 — Contrats de lecture** : remplacer la projection partielle de ContactRow par un read model dédié, après vérification de tous ses consommateurs.
 5. **P2 — Synchronisation de listes** : compléter les tests d'idempotence/reprise et étudier l'atomicité fiche + valeurs + liaison sans élargir inutilement les transactions.
 6. **P2 — Mesures Android** : mesurer ouverture de fiche, rendu de modèles volumineux, recherche, autosave et mémoire sur appareil réel.
