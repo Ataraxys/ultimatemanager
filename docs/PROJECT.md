@@ -206,7 +206,7 @@ Lorsqu'un audit est validé par le propriétaire :
 
 ## Décision complémentaire validée — refonte de l'éditeur tactile (19 décembre 2026)
 
-Le propriétaire a validé le nouvel audit UX après constat que le drag-and-drop de l'éditeur ne fonctionne pas sur l'émulateur et que la palette horizontale placée en haut de la fiche est mal positionnée. Cette décision précise et remplace les critères d'interaction du Lot 4 qui reposaient sur le drag-and-drop obligatoire ; les anciens critères restent conservés dans l'historique Git. La décision complémentaire du 25 décembre 2026 privilégie le modèle « lift → hover → place » décrit dans le référentiel officiel, sans obligation de grandes zones d'insertion visibles.
+Le propriétaire confirme maintenant le retrait complet du drag-and-drop. Cette décision remplace les recommandations historiques de réordonnancement gestuel ; celles-ci sont conservées dans l'historique Git mais ne constituent plus une cible produit.
 
 ### Objectifs complémentaires obligatoires
 
@@ -214,7 +214,7 @@ Le propriétaire a validé le nouvel audit UX après constat que le drag-and-dro
 - [ ] Fournir un point d'insertion contextuel après chaque bloc et après le dernier élément visible.
 - [ ] Ouvrir un panneau inférieur depuis ce point d'insertion, avec les types de champs et la création de bloc.
 - [ ] Conserver le contexte d'insertion : ajouter un champ dans le bloc choisi, créer un champ indépendant ou insérer un bloc à cet emplacement.
-- [ ] Permettre le déplacement sans drag-and-drop obligatoire : menu « Déplacer », choix de la page, puis position d'insertion.
+- [ ] Utiliser exclusivement le parcours « Déplacer » : sélection de l'élément, destination compatible, position d'insertion et validation.
 - [ ] Réutiliser les mêmes principes et comportements dans l'éditeur de modèles.
 - [ ] Supprimer ou désactiver les anciens gestes obligatoires et les contrôles redondants lorsque le nouveau parcours les remplace.
 - [ ] Vérifier sur Android tactile l'ajout au milieu et en fin de fiche, l'ajout de champ dans un bloc, le déplacement intra-page et inter-pages, puis la conservation des données après fermeture/réouverture.
@@ -283,7 +283,7 @@ Ces recommandations complètent les lots précédents. Elles s'appliquent à l'e
 
 UltimateManager est un espace de travail professionnel local-first permettant de gérer des contacts et de construire librement leurs fiches : pages, blocs, champs autonomes et listes. La personnalisation doit être puissante mais simple à comprendre. Les recommandations de navigation, de responsive et de design ne doivent pas transformer l'application en CRM standard ni introduire des modules hors périmètre.
 
-## 1. Drag-and-drop et réorganisation
+## 1. Déplacement et réorganisation sans glisser-déposer
 
 ### Fondations natives
 
@@ -384,10 +384,6 @@ Ces propositions ne sont pas des exigences pour la première livraison Android.
 
 ## 8. Références officielles
 
-- Microsoft .NET MAUI — Drag and drop : https://learn.microsoft.com/dotnet/maui/fundamentals/gestures/drag-and-drop
-- Android — Drag and drop : https://developer.android.com/develop/ui/views/touch-and-input/drag-drop
-- Android — View.DragShadowBuilder : https://developer.android.com/reference/android/view/View.DragShadowBuilder
-- Apple — Drag and drop HIG : https://developer.apple.com/design/human-interface-guidelines/drag-and-drop
 - Android — Window size classes : https://developer.android.com/develop/ui/compose/layouts/adaptive/window-size-classes
 - Microsoft Fluent 2 — Design principles : https://fluent2.microsoft.design/design-principles
 - Microsoft .NET MAUI — CollectionView : https://learn.microsoft.com/dotnet/maui/user-interface/controls/collectionview
