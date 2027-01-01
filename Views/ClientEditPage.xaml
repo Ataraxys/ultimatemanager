@@ -274,7 +274,13 @@
                                             </Ellipse>
                                         </Grid>
                                     </Grid>
-                                    <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnBlockOptionsClicked" Padding="8,2" WidthRequest="48" HeightRequest="48" FontSize="20" BackgroundColor="Transparent" TextColor="{DynamicResource Contact}" IsVisible="True" SemanticProperties.Description="Options du bloc" />
+                                    <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnBlockOptionsClicked" Padding="8,2" WidthRequest="48" HeightRequest="48" FontSize="20" BackgroundColor="Transparent" TextColor="{DynamicResource Contact}" IsVisible="True" SemanticProperties.Description="Options du bloc">
+                                        <Button.Triggers>
+                                            <DataTrigger TargetType="Button" Binding="{Binding IsStandaloneGroup}" Value="True"><Setter Property="IsVisible" Value="False" /></DataTrigger>
+                                            <DataTrigger TargetType="Button" Binding="{Binding IsAgendaWidget}" Value="True"><Setter Property="IsVisible" Value="False" /></DataTrigger>
+                                            <DataTrigger TargetType="Button" Binding="{Binding IsAgendaHistoryList}" Value="True"><Setter Property="IsVisible" Value="False" /></DataTrigger>
+                                        </Button.Triggers>
+                                    </Button>
                                 </Grid>
                                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
                                     <BindableLayout.ItemTemplate>
@@ -339,7 +345,14 @@
                                                       <Entry Grid.Column="1" Text="{Binding Label}" Placeholder="Nom du champ"
                                                              IsEnabled="{Binding IsStructureProtected, Converter={StaticResource InverseBooleanConverter}}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                                      
-                                                     <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnFieldOptionsClicked" Padding="8,2" WidthRequest="48" HeightRequest="48" FontSize="20" BackgroundColor="Transparent" TextColor="{DynamicResource Contact}" IsVisible="True" SemanticProperties.Description="Options du champ" />
+                                                     <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnFieldOptionsClicked" Padding="8,2" WidthRequest="48" HeightRequest="48" FontSize="20" BackgroundColor="Transparent" TextColor="{DynamicResource Contact}" IsVisible="True" SemanticProperties.Description="Options du champ">
+                                                         <Button.Triggers>
+                                                             <DataTrigger TargetType="Button" Binding="{Binding IsStructureProtected}" Value="True"><Setter Property="IsVisible" Value="False" /></DataTrigger>
+                                                             <DataTrigger TargetType="Button" Binding="{Binding IsMeetings}" Value="True"><Setter Property="IsVisible" Value="False" /></DataTrigger>
+                                                             <DataTrigger TargetType="Button" Binding="{Binding IsAgendaHistory}" Value="True"><Setter Property="IsVisible" Value="False" /></DataTrigger>
+                                                             <DataTrigger TargetType="Button" Binding="{Binding IsLegacyAgendaField}" Value="True"><Setter Property="IsVisible" Value="False" /></DataTrigger>
+                                                         </Button.Triggers>
+                                                     </Button>
                                                 </Grid>
                                                 <VerticalStackLayout IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
                                                                      Spacing="3">
