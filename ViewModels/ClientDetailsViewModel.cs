@@ -493,7 +493,7 @@ public partial class ClientDetailsViewModel(
                     element, source.PageId, source.BlockId, destination.PageId, destination.BlockId,
                     candidate.Position, candidate.Anchor)))
                 .Where(candidate => StructureMoveOperations.Move(layout, candidate.Request).Status == StructureMoveStatus.Moved)
-                .Select((candidate, index) => new MoveChoice($"{index + 1}. {candidate.Label}", candidate.Request)).ToArray();
+                .Select(candidate => new MoveChoice(candidate.Label, candidate.Request)).ToArray();
             if (choices.Length == 0) continue;
             var pageIndex = pages.FindIndex(item => item.Id == destination.PageId);
             var label = $"Page {pageIndex + 1} {pages[pageIndex].Title}".TrimEnd();
