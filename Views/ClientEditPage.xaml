@@ -534,7 +534,7 @@
 
         </VerticalStackLayout>
     </ScrollView>
-    <VerticalStackLayout Grid.Row="1" IsVisible="{Binding IsNewClient}">
+    <VerticalStackLayout Grid.Row="1" IsVisible="{Binding IsStructureEditing}">
 		<HorizontalStackLayout HorizontalOptions="Center" Spacing="12" Padding="0,4">
 			<Button Text="Annuler l'action" Clicked="OnUndoStructureClicked" IsEnabled="{Binding CanUndoStructure}" MinimumHeightRequest="48" />
 			<Button Text="Refaire" Clicked="OnRedoStructureClicked" IsEnabled="{Binding CanRedoStructure}" MinimumHeightRequest="48" />
