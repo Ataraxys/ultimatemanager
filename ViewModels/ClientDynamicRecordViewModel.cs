@@ -1561,8 +1561,8 @@ public sealed class ClientDynamicRecordViewModel(
         {
             var page = _pages[pageIndex];
             var sourceIndex = page.Items.ToList().FindIndex(item =>
-                string.Equals(item.Kind, "Block", StringComparison.OrdinalIgnoreCase) &&
-                item.ElementId == source.BlockDefinitionId);
+                string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) &&
+                item.BlockId == source.BlockDefinitionId);
             var items = page.Items.ToList();
             var insertAt = sourceIndex >= 0 ? sourceIndex + 1 : items.Count;
             items.Insert(insertAt, new DynamicFormTemplatePageItem("Block", blockId, null, insertAt));
