@@ -3,7 +3,7 @@ name: Validate architecture branch
 on:
   push:
     branches:
-      - 'feature/pre-playstore-hardening'
+      - develop
   pull_request:
     branches:
       - develop
