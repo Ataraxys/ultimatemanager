@@ -781,14 +781,14 @@ public sealed class ClientDynamicRecordViewModel(
     {
         ArgumentNullException.ThrowIfNull(template);
         var request = BeginLoadRequest(cancellationToken);
-        _structureOnlyExternalDraft = false;
-        request.Token.ThrowIfCancellationRequested();
-        if (request.Version != Volatile.Read(ref _loadRequestVersion))
-            return;
-        IsBusy = true;
-        OnPropertyChanged(nameof(IsBusy));
         try
         {
+            request.Token.ThrowIfCancellationRequested();
+            if (request.Version != Volatile.Read(ref _loadRequestVersion))
+                return;
+            _structureOnlyExternalDraft = false;
+            IsBusy = true;
+            OnPropertyChanged(nameof(IsBusy));
             _structureHistory.Clear();
             NotifyStructureHistoryChanged();
             if (_isDraft)
