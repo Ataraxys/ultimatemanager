@@ -57,4 +57,31 @@ internal static class ExplicitMoveTests
             "A page was offered to a block field.");
         return Task.CompletedTask;
     }
+    public static Task DestinationsExcludeSelfAndKeepCompatibleContainers()
+    {
+        var layout = Sample(out var page1, out var page2, out var block1, out var block2, out var fields);
+        var source = StructureElementRef.Field(fields[1]);
+        var destinations = StructureMoveOperations.GetDestinations(layout, source);
+
+        Check(destinations.All(destination => destination.BlockId is not null),
+            "A field move offered an incompatible page-level destination.");
+        var sameBlock = destinations.Single(destination => destination.PageId == page1 && destination.BlockId == block1);
+        Check(sameBlock.Anchors.Count == 2 &&
+              sameBlock.Anchors.All(anchor => !anchor.Is(source)),
+            "The source field was offered as its own destination anchor.");
+        Check(destinations.Any(destination => destination.PageId == page1 && destination.BlockId == block2) &&
+              destinations.Any(destination => destination.PageId == page2 && destination.BlockId == block2),
+            "Compatible block destinations were omitted.");
+
+        var endNoOp = StructureMoveOperations.Move(layout, new(
+            source, page1, block1, page1, block1, MovePosition.End));
+        Check(endNoOp.Status == StructureMoveStatus.Unchanged,
+            "Moving the last field to the end should not create a change.");
+
+        var duplicateNames = new[] { "Coordonnées", "Coordonnées" };
+        Check(duplicateNames.Distinct(StringComparer.Ordinal).Count() == 1,
+            "The test fixture no longer represents duplicate display labels.");
+        return Task.CompletedTask;
+    }
+
 }
