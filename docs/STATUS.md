@@ -5,6 +5,7 @@
 ## État de référence — 1er janvier 2027
 
 - Branche active : `feature/pre-playstore-hardening`.
+- CI du commit `8b99e837` : build Android Release **PASS**, harness SQLite/Dynamic Forms **PASS** (workflow `53134079208`).
 - HEAD du lot de menus de page : `0c4b3b2c6bc112a9efe7bda351e1b25785fb815f`.
 - CI précédente sur `f094a0d3c84153efcb94b1af6239c5c92e8792e2` : workflow `53113961658` — harness SQLite/Dynamic Forms **PASS**, build MAUI Android Release **PASS**.
 - CI du nouveau HEAD : aucun workflow associé retourné au contrôle ; les changements de renommage/suppression de page restent **NOT RUN**.
@@ -54,6 +55,15 @@
 
 Ne pas recopier ici l'historique complet des commits, les anciens plans de mission ou les rapports d'agents. Ces éléments appartiennent à l'historique Git, pas au contexte permanent des agents.
 
+
+## Couleurs — règle d’usage
+
+- Six accents de module restent stables : Contact bleu, Groupe violet, Activité corail, Agenda turquoise, Documents ambre, Statistiques rose. Ils identifient les zones produit, pas chaque composant de l’écran.
+- Les surfaces, cartes, fonds et textes restent majoritairement neutres ; un accent de module sert aux repères, titres, icônes de navigation et états sélectionnés, avec sa teinte douce pour les fonds légers.
+- Les couleurs d’état (succès, avertissement, information, danger, neutre) sont réservées au sens de l’état et ne changent jamais selon le module.
+- Les tags gardent leur palette indépendante de 10 couleurs.
+- Une palette catégorielle de 8 couleurs est ajoutée pour distinguer des séries dans les graphiques et visualisations. Elle ne doit pas servir à recolorer les modules, statuts ou boutons d’action.
+- Éviter les cartes entièrement colorées et les accents simultanés concurrents ; privilégier un seul accent dominant par composant.
 
 ## UX — état courant et prochain lot
 
