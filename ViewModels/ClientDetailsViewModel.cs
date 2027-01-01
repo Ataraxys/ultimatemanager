@@ -330,6 +330,7 @@ public partial class ClientDetailsViewModel(
             Interlocked.Increment(ref _loadVersion);
             load = _loadCts;
             _loadCts = null;
+            IsLoading = false;
         }
         lock (_agendaHistoryRefreshSync)
         {
