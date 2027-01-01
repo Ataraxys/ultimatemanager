@@ -97,6 +97,7 @@ Ne pas recopier ici l'historique complet des commits, les anciens plans de missi
 - Le bouton de menu de bloc est masqué pour les conteneurs de champs autonomes, dont le gestionnaire de bloc refuse volontairement l'action. Le menu de chaque champ autonome reste disponible.
 - Le menu de bloc est également masqué pour les blocs système, le widget Agenda et l'historique Agenda ; leurs actions structurelles sont protégées et ne doivent pas être proposées dans l'interface.
 - Les menus de champs sont également masqués pour les champs protégés, les champs de rendez-vous système et les champs Agenda legacy ; cela aligne la visibilité UI avec les refus du gestionnaire.
+- Défense en profondeur : les handlers C# des menus de blocs/champs répètent désormais les contrôles de protection (Agenda, historique, champs protégés, rendez-vous), même si un événement est déclenché sans passer par la visibilité XAML.
 - CI validée sur `e8fd03be96330b80a312782a6f8ebf1565bd0527` : build Android Release et harness SQLite/Dynamic Forms réussis. Le correctif de libellé des erreurs attend sa propre CI.
 
 ## Cohérence visuelle des destinations et sélections
