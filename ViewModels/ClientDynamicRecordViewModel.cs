@@ -1283,20 +1283,18 @@ public sealed class ClientDynamicRecordViewModel(
             PushStructureUndo();
             StandaloneFields.Remove(field);
             _standaloneDisplayItems.Remove(field.Id);
-            _pages = _pages.Select(page => page with
-            {
-                Items = page.Items.Where(item => item.FieldId != field.Id).ToArray()
-            }).ToList();
+            _pages = DynamicFormPageLayoutOperations.RemoveStandaloneFieldReference(_pages, field.Id).ToList();
+            OnPropertyChanged(nameof(Pages));
+            OnPropertyChanged(nameof(DisplayBlocks));
             return;
         }
 
         await _formService.DeleteFieldAsync(field.Id, cancellationToken);
         StandaloneFields.Remove(field);
         _standaloneDisplayItems.Remove(field.Id);
-        _pages = _pages.Select(page => page with
-        {
-            Items = page.Items.Where(item => item.FieldId != field.Id).ToArray()
-        }).ToList();
+        _pages = DynamicFormPageLayoutOperations.RemoveStandaloneFieldReference(_pages, field.Id).ToList();
+        OnPropertyChanged(nameof(Pages));
+        OnPropertyChanged(nameof(DisplayBlocks));
         await _automaticBackupService.SaveAfterChangeAsync(cancellationToken);
     }
 
@@ -1636,12 +1634,7 @@ public sealed class ClientDynamicRecordViewModel(
 
             PushStructureUndo();
             Blocks.Remove(block);
-            _pages = _pages.Select(page => page with
-            {
-                Items = page.Items.Where(item =>
-                    !string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) ||
-                    item.BlockId != block.BlockDefinitionId).ToArray()
-            }).ToList();
+            _pages = DynamicFormPageLayoutOperations.RemoveBlockReference(_pages, block.BlockDefinitionId).ToList();
             OnPropertyChanged(nameof(Pages));
             OnPropertyChanged(nameof(DisplayBlocks));
             return;
