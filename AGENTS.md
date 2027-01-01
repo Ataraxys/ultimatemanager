@@ -122,3 +122,6 @@ Ne donne pas de pourcentage d'avancement sans critères de calcul explicites. Di
 - Déplacer doit permettre une destination dans la page courante ou dans une autre page, avec position avant/après/fin, selon les compatibilités du type. Ne jamais identifier un élément par son libellé.
 - Contacts et Agenda partagent les mêmes composants et règles de menus, copie, déplacement et confirmation. Protéger les éléments système et préserver l'historique métier.
 - Ne pas déclarer ce parcours livré tant que les actions sont réellement branchées, les tests passent et le build Android est validé.
+## Règle UX — menu principal unique de structure
+
+L'ajout et la suppression de structure font partie du même système contextuel que déplacer/copier. Depuis la consultation, le menu principal « … » de la page donne accès à Ajouter une page, Ajouter un bloc, Ajouter un champ autonome, et aux actions de page. Le menu « … » d'un bloc donne Ajouter un champ dans ce bloc, déplacer, copier, enregistrer comme modèle et supprimer si autorisé. Le menu « … » d'un champ ou objet donne les actions valides, dont supprimer si autorisé. Aucun bouton d'ajout ou de suppression structurelle ne doit dépendre d'un mode global Edit/StructureEditing. La modification des valeurs reste distincte.
