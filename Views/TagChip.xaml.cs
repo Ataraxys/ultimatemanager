@@ -52,19 +52,28 @@ public partial class TagChip : ContentView
 
         var paletteIndex = (hash % 10) + 1;
         var prefix = $"Tag{paletteIndex:00}";
-        var resources = Application.Current?.Resources;
+        var resources = Microsoft.Maui.Controls.Application.Current?.Resources;
         if (resources is null ||
             !resources.TryGetValue(prefix + "Background", out var background) ||
-            !resources.TryGetValue(prefix + "Foreground", out var foreground) ||
-            background is not Color backgroundColor ||
-            foreground is not Color foregroundColor)
+            !resources.TryGetValue(prefix + "Foreground", out var foreground))
         {
-            Bubble.BackgroundColor = Color.FromArgb("#E5F0FF");
-            TagLabel.TextColor = Color.FromArgb("#174A91");
+            ApplyFallbackTagColors();
+            return;
+        }
+
+        if (background is not Color backgroundColor || foreground is not Color foregroundColor)
+        {
+            ApplyFallbackTagColors();
             return;
         }
 
         Bubble.BackgroundColor = backgroundColor;
         TagLabel.TextColor = foregroundColor;
+    }
+
+    private void ApplyFallbackTagColors()
+    {
+        Bubble.BackgroundColor = Color.FromArgb("#E5F0FF");
+        TagLabel.TextColor = Color.FromArgb("#174A91");
     }
 }
