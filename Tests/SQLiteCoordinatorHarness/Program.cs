@@ -99,7 +99,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("55_CLIENT_DETAILS_MAP_LOCATION_SAVES_TO_CLIENT", TestClientDetailsMapLocationSavesToClientAsync),
     ("56_CLIENT_DETAILS_DYNAMIC_FIELD_TYPES_ROUND_TRIP", TestClientDetailsDynamicFieldTypesRoundTripAsync),
     ("57_CLIENT_DETAILS_COMMENT_TEST_REOPEN", TestClientDetailsCommentTestReopenAsync),
-    ("57A_CLIENT_DETAILS_AUTOSAVE_AND_ROLLBACK", TestClientDetailsAutosaveAndRollbackAsync),
+    ("57A_CLIENT_DETAILS_EXPLICIT_SAVE_AND_CANCEL", TestClientDetailsAutosaveAndRollbackAsync),
     ("58_CLIENT_ADDED_BLOCK_FIELDS_SAVE_AND_REOPEN", TestClientAddedBlockFieldsSaveAndReopenAsync),
     ("59_CLIENT_STARTER_TEMPLATE_ADDRESS_AND_DELETE", TestClientStarterTemplateAddressAndDeleteAsync),
     ("60_DELETE_BLOCK_REMOVES_FIELD_VALUES_BY_ID", TestDeleteBlockRemovesFieldValuesByIdAsync),
@@ -4130,12 +4130,14 @@ static async Task TestClientDetailsMapLocationSavesToClientAsync()
                serializer.DeserializeTextValue(savedValues[emptyDefinition.Id]) == string.Empty,
             "La sauvegarde n’a pas persisté toutes les valeurs du record chargé.");
 
-        // Une annulation doit restaurer l’instantané initial même après une autosauvegarde SQLite.
+        // Une annulation doit restaurer l’instantané initial même sans aucune écriture SQLite préalable.
         await viewModel.BeginEditingAsync();
         viewModel.Identity = "Modification temporaire";
         viewModel.TagsText = "tag temporaire";
         dynamicNote.Value = "valeur temporaire";
-        await viewModel.FlushAutoSaveAsync();
+        Assert(viewModel.HasPendingChanges, "Le brouillon modifié doit être signalé.");
+        Assert((await clientService.GetByIdAsync(client.Id))!.Identity == "Client Carte",
+            "Le brouillon ne doit pas être écrit dans SQLite avant Enregistrer.");
         await viewModel.CancelEditingAsync();
 
         var cancelledClient = await clientService.GetByIdAsync(client.Id)
@@ -4699,33 +4701,42 @@ static async Task TestClientDetailsAutosaveAndRollbackAsync()
         await viewModel.ToggleBlockLockAsync(editableBlock);
         var field = editableBlock.Fields.Single(item => item.Id == fieldDefinition.Id);
 
-        field.UpdateTextValue("autosaved");
-        await Task.Delay(TimeSpan.FromMilliseconds(1100));
-        var afterFirstSave = await formService.GetRecordAsync(record.Record.Id)
-            ?? throw new InvalidOperationException("The record could not be reloaded after autosave.");
-        var firstValue = afterFirstSave.Blocks.SelectMany(item => item.Values)
-            .Single(item => item.FieldDefinitionId == fieldDefinition.Id).ValueJson;
-        Assert(serializer.DeserializeTextValue(firstValue) == "autosaved",
-            "A changed field must be persisted automatically after the debounce interval.");
+		async Task<string> ReadStoredNoteAsync()
+		{
+			var stored = await formService.GetRecordAsync(record.Record.Id)
+				?? throw new InvalidOperationException("The record could not be reloaded.");
+			return serializer.DeserializeTextValue(stored.Blocks.SelectMany(item => item.Values)
+				.Single(item => item.FieldDefinitionId == fieldDefinition.Id).ValueJson);
+		}
 
-        field.UpdateTextValue("initial");
-        await Task.Delay(TimeSpan.FromMilliseconds(1100));
-        var afterRevert = await formService.GetRecordAsync(record.Record.Id)
-            ?? throw new InvalidOperationException("The record could not be reloaded after reverting.");
-        var revertedValue = afterRevert.Blocks.SelectMany(item => item.Values)
-            .Single(item => item.FieldDefinitionId == fieldDefinition.Id).ValueJson;
-        Assert(serializer.DeserializeTextValue(revertedValue) == "initial",
-            "Reverting to the session baseline after an autosave must persist the baseline again.");
+		field.UpdateTextValue("draft");
+		await Task.Delay(TimeSpan.FromMilliseconds(1100));
+		Assert(viewModel.HasPendingChanges && await ReadStoredNoteAsync() == "initial",
+			"A changed field must stay in the draft until Save.");
 
-        field.UpdateTextValue("autosaved again");
-        await Task.Delay(TimeSpan.FromMilliseconds(1100));
-        await viewModel.CancelEditingAsync();
-        var afterCancel = await formService.GetRecordAsync(record.Record.Id)
-            ?? throw new InvalidOperationException("The record could not be reloaded after cancellation.");
-        var cancelledValue = afterCancel.Blocks.SelectMany(item => item.Values)
-            .Single(item => item.FieldDefinitionId == fieldDefinition.Id).ValueJson;
-        Assert(serializer.DeserializeTextValue(cancelledValue) == "initial",
-            "Cancel must restore the session baseline in SQLite even after intermediate autosaves.");
+		field.UpdateTextValue("initial");
+		Assert(!viewModel.RefreshPendingChangesState(),
+			"Reverting to the session baseline must clear the pending state.");
+
+		field.UpdateTextValue("draft again");
+		var originalAddress = viewModel.Address;
+		viewModel.Address = "Adresse temporaire";
+		await viewModel.CancelEditingAsync();
+		Assert(viewModel.Address == originalAddress && !viewModel.IsEditing && await ReadStoredNoteAsync() == "initial",
+			"Cancel must restore the address and field baseline without writing.");
+		Assert(((await clientService.GetByIdAsync(client.Id))!.Address ?? string.Empty) == originalAddress,
+			"A cancelled address must never reach SQLite.");
+
+		await viewModel.BeginEditingAsync();
+		editableBlock = viewModel.EditableDynamicBlocks.Single(item => item.BlockDefinitionId == block.Id);
+		await viewModel.ToggleBlockLockAsync(editableBlock);
+		field = editableBlock.Fields.Single(item => item.Id == fieldDefinition.Id);
+		field.UpdateTextValue("saved");
+		viewModel.Address = "Nouvelle adresse";
+		Assert(await viewModel.SaveEditingAsync(), "Explicit Save must succeed.");
+		Assert(await ReadStoredNoteAsync() == "saved" &&
+			   (await clientService.GetByIdAsync(client.Id))!.Address == "Nouvelle adresse",
+			"Explicit Save must persist the field and the address.");
     }
     finally
     {

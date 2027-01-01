@@ -31,10 +31,6 @@ public partial class ClientDetailsViewModel(
     private readonly object _agendaHistoryRefreshSync = new();
     private CancellationTokenSource? _agendaHistoryRefreshCts;
     private long _agendaHistoryRefreshVersion;
-    private readonly DebouncedAsyncOperation _autoSave = new();
-    private long _changeVersion;
-    private bool _hasUnsavedChanges;
-    private bool _hasPersistedSessionChanges;
     private Client? _editingClientSnapshot;
     private readonly RecordEditingSession _editingSession = new();
     private bool _isRestoringSession;
@@ -354,9 +350,6 @@ public partial class ClientDetailsViewModel(
 
         _editingClientSnapshot = CloneClient(CurrentClient);
         _editingSession.Begin(_dynamicRecordViewModel.CaptureFieldValues());
-        _changeVersion = 0;
-        _hasUnsavedChanges = false;
-        _hasPersistedSessionChanges = false;
         _dynamicRecordViewModel.BeginEditing();
         foreach (var block in EditableDynamicBlocks)
         {
@@ -406,7 +399,6 @@ public partial class ClientDetailsViewModel(
         if (!block.IsUnlocked || !block.Fields.Contains(field))
             throw new InvalidOperationException("Ce champ ne peut pas être supprimé dans l’état actuel.");
 
-        await FlushAutoSaveAsync(cancellationToken);
         await _dynamicRecordViewModel.DeleteFieldAsync(block, field, cancellationToken);
         ObserveDynamicFields();
         OnPropertyChanged(nameof(EditableDynamicBlocks));
@@ -473,62 +465,10 @@ public partial class ClientDetailsViewModel(
     private void MarkPendingChanges()
     {
         if (!IsEditing || CurrentClient is null || _isRestoringSession) return;
-        var dynamicFieldsChanged = _editingSession.RefreshDirty(_dynamicRecordViewModel.CaptureFieldValues());
-        HasPendingChanges = dynamicFieldsChanged || HasCoreClientChanges();
-        if (HasPendingChanges || _hasPersistedSessionChanges)
-        {
-            Interlocked.Increment(ref _changeVersion);
-            _hasUnsavedChanges = true;
-            ScheduleAutoSave();
-        }
-        else
-        {
-            _autoSave.Cancel();
-            _hasUnsavedChanges = false;
-        }
-        AutoSaveStatus = HasPendingChanges
-            ? (_hasUnsavedChanges ? "Modifications en attente" : "Enregistré")
-            : string.Empty;
+        AutoSaveStatus = RefreshPendingChangesState() ? "Modifications non enregistrées" : string.Empty;
         OnPropertyChanged(nameof(AutoSaveStatus));
         OnPropertyChanged(nameof(HasAutoSaveError));
     }
-
-    private void ScheduleAutoSave()
-    {
-        _ = _autoSave.ScheduleAsync(async token =>
-        {
-            var version = Volatile.Read(ref _changeVersion);
-            try
-            {
-                await SavePendingChangesAsync(token);
-                if (version == Volatile.Read(ref _changeVersion))
-                {
-                    _hasUnsavedChanges = false;
-                    _hasPersistedSessionChanges = HasPendingChanges;
-                    AutoSaveStatus = "Enregistré";
-                    OnPropertyChanged(nameof(AutoSaveStatus));
-                    OnPropertyChanged(nameof(HasAutoSaveError));
-                }
-                else
-                {
-                    _hasUnsavedChanges = true;
-                    ScheduleAutoSave();
-                }
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
-            {
-                // A newer edit, explicit save or rollback superseded this save.
-            }
-            catch (Exception exception)
-            {
-                _hasUnsavedChanges = true;
-                AutoSaveStatus = $"Échec de sauvegarde — {exception.Message}";
-                OnPropertyChanged(nameof(AutoSaveStatus));
-                OnPropertyChanged(nameof(HasAutoSaveError));
-            }
-        }, TimeSpan.FromMilliseconds(650));
-    }
-
     private bool HasCoreClientChanges()
     {
         if (CurrentClient is null || _editingClientSnapshot is null)
@@ -558,9 +498,10 @@ public partial class ClientDetailsViewModel(
                latitudeChanged || longitudeChanged;
     }
 
-    private async Task SavePendingChangesAsync(CancellationToken cancellationToken)
+    // Only reached from the explicit Save action. The client is edited on a copy so a
+    // failed write leaves both the loaded contact and the draft untouched.
+    private async Task PersistDraftAsync(CancellationToken cancellationToken)
     {
-        if (CurrentClient is null || !IsEditing) return;
         await _saveGate.WaitAsync(cancellationToken);
         try
         {
@@ -570,46 +511,20 @@ public partial class ClientDetailsViewModel(
             var recordId = _dynamicRecordViewModel.RecordId;
             if (recordId == Guid.Empty || _dynamicRecordViewModel.IsDraft)
                 throw new InvalidOperationException("La fiche n’est pas encore persistée.");
-            ApplyEditableClientFields(CurrentClient);
-            var values = _dynamicRecordViewModel.CaptureFieldValues();
-            await _detailsPersistenceService.SaveAsync(CurrentClient, recordId, values, cancellationToken);
+            var client = CloneClient(CurrentClient!);
+            ApplyEditableClientFields(client);
+            await _detailsPersistenceService.SaveAsync(
+                client, recordId, _dynamicRecordViewModel.CaptureFieldValues(), cancellationToken);
+            CurrentClient = client;
             AutoSaveStatus = "Enregistré";
             OnPropertyChanged(nameof(AutoSaveStatus));
             OnPropertyChanged(nameof(HasAutoSaveError));
-            NotifyComputedProperties();
         }
         finally
         {
             _saveGate.Release();
         }
     }
-
-    /// <summary>
-    /// Cancels the debounce window and waits for the final value snapshot to be
-    /// persisted. Navigation and explicit completion must never race a delayed save.
-    /// </summary>
-    public async Task FlushAutoSaveAsync(CancellationToken cancellationToken = default)
-    {
-        await _autoSave.CancelAsync();
-        if (_hasUnsavedChanges)
-            await SavePendingChangesAsync(cancellationToken);
-        _hasUnsavedChanges = false;
-        _hasPersistedSessionChanges = HasPendingChanges;
-    }
-
-    public async Task FinishEditingAsync(CancellationToken cancellationToken = default)
-    {
-        await FlushAutoSaveAsync(cancellationToken);
-        _dynamicRecordViewModel.EndEditing();
-        foreach (var block in EditableDynamicBlocks)
-            block.IsUnlocked = false;
-        IsEditing = false;
-        HasPendingChanges = false;
-        _editingSession.Complete();
-        ClearEditingSnapshot();
-        NotifyComputedProperties();
-    }
-
     public Task BeginContentEditingAsync() => BeginEditingAsync();
 
     public async Task<Guid> GetTemplateIdAsync(CancellationToken cancellationToken = default)
@@ -631,7 +546,8 @@ public partial class ClientDetailsViewModel(
         IsSaving = true;
         try
         {
-            await FlushAutoSaveAsync(cancellationToken);
+            if (RefreshPendingChangesState())
+                await PersistDraftAsync(cancellationToken);
             _dynamicRecordViewModel.EndEditing();
             foreach (var block in EditableDynamicBlocks)
                 block.IsUnlocked = false;
@@ -643,61 +559,6 @@ public partial class ClientDetailsViewModel(
             return true;
         }
         finally { IsSaving = false; }
-    }
-
-    /// <summary>
-    /// Rolls back the current value changes but keeps the editor open, matching
-    /// the explicit Cancel action in all dynamic record sheets.
-    /// </summary>
-    public async Task RollbackEditingAsync(CancellationToken cancellationToken = default)
-    {
-        if (CurrentClient is null || !IsEditing)
-            return;
-
-        var clientSnapshot = _editingClientSnapshot
-            ?? throw new InvalidOperationException("L’état initial de la session d’édition est indisponible.");
-        await _autoSave.CancelAsync();
-        await _saveGate.WaitAsync(cancellationToken);
-        _isRestoringSession = true;
-        try
-        {
-            CurrentClient = CloneClient(clientSnapshot);
-            LoadEditableClientFields();
-            _dynamicRecordViewModel.RestoreFieldValues(_editingSession.GetValuesToRestore());
-            var recordId = _dynamicRecordViewModel.RecordId;
-            if (recordId == Guid.Empty || _dynamicRecordViewModel.IsDraft)
-                throw new InvalidOperationException("La fiche n’est pas encore persistée ; les valeurs initiales ne peuvent pas être restaurées en base.");
-            await _detailsPersistenceService.SaveAsync(
-                CurrentClient,
-                recordId,
-                _dynamicRecordViewModel.CaptureFieldValues(),
-                cancellationToken);
-            _hasUnsavedChanges = false;
-            _hasPersistedSessionChanges = false;
-            _editingSession.RefreshDirty(_dynamicRecordViewModel.CaptureFieldValues());
-            _dynamicRecordViewModel.EndEditing();
-            _editingSession.SetUnlocked(_editingSession.UnlockedElementIds.ToArray(), false);
-            foreach (var block in EditableDynamicBlocks)
-            {
-                block.IsUnlocked = false;
-                foreach (var field in block.Fields)
-                {
-                    field.IsEditing = false;
-                    field.IsBlockEditing = false;
-                }
-            }
-
-            HasPendingChanges = false;
-            AutoSaveStatus = "Modifications annulées";
-            OnPropertyChanged(nameof(AutoSaveStatus));
-            OnPropertyChanged(nameof(HasAutoSaveError));
-            NotifyComputedProperties();
-        }
-        finally
-        {
-            _isRestoringSession = false;
-            _saveGate.Release();
-        }
     }
 
     /// <summary>
@@ -736,8 +597,6 @@ public partial class ClientDetailsViewModel(
 
         _editingSession.Complete();
         ClearEditingSnapshot();
-        _hasUnsavedChanges = false;
-        _hasPersistedSessionChanges = false;
         IsEditing = false;
         HasPendingChanges = false;
         AutoSaveStatus = string.Empty;
@@ -746,36 +605,32 @@ public partial class ClientDetailsViewModel(
         NotifyComputedProperties();
     }
 
-    public async Task CancelEditingAsync(CancellationToken cancellationToken = default)
+    /// <summary>Discards the draft in memory. Nothing is written to SQLite.</summary>
+    public Task CancelEditingAsync(CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (CurrentClient is null || !IsEditing)
-            return;
+            return Task.CompletedTask;
 
         var clientSnapshot = _editingClientSnapshot
             ?? throw new InvalidOperationException("L’état initial de la session d’édition est indisponible.");
-        await _autoSave.CancelAsync();
-        await _saveGate.WaitAsync(cancellationToken);
         _isRestoringSession = true;
         try
         {
-            // No content autosave occurs in this session; restore the original in-memory values.
-            var restoredClient = CloneClient(clientSnapshot);
-            CurrentClient = restoredClient;
+            CurrentClient = CloneClient(clientSnapshot);
             LoadEditableClientFields();
             _dynamicRecordViewModel.RestoreFieldValues(_editingSession.GetValuesToRestore());
-            var recordId = _dynamicRecordViewModel.RecordId;
-            if (recordId == Guid.Empty || _dynamicRecordViewModel.IsDraft)
-                throw new InvalidOperationException("La fiche n’est pas encore persistée ; les valeurs initiales ne peuvent pas être restaurées en base.");
-            await _detailsPersistenceService.SaveAsync(
-                CurrentClient,
-                recordId,
-                _dynamicRecordViewModel.CaptureFieldValues(),
-                cancellationToken);
-            _hasUnsavedChanges = false;
-            _hasPersistedSessionChanges = false;
             _dynamicRecordViewModel.EndEditing();
             foreach (var block in EditableDynamicBlocks)
+            {
                 block.IsUnlocked = false;
+                foreach (var field in block.Fields)
+                {
+                    field.IsEditing = false;
+                    field.IsBlockEditing = false;
+                }
+            }
+
             IsEditing = false;
             HasPendingChanges = false;
             _editingSession.Complete();
@@ -785,22 +640,13 @@ public partial class ClientDetailsViewModel(
             OnPropertyChanged(nameof(HasAutoSaveError));
             NotifyComputedProperties();
         }
-        catch
-        {
-            // Garder la session ouverte et l’instantané restauré à l’écran : l’utilisateur
-            // peut relancer la sauvegarde plutôt que perdre silencieusement son annulation.
-            AutoSaveStatus = "Échec de l’annulation — réessayez";
-            OnPropertyChanged(nameof(AutoSaveStatus));
-            OnPropertyChanged(nameof(HasAutoSaveError));
-            throw;
-        }
         finally
         {
             _isRestoringSession = false;
-            _saveGate.Release();
         }
-    }
 
+        return Task.CompletedTask;
+    }
     private static Client CloneClient(Client source) => new()
     {
         Id = source.Id,
