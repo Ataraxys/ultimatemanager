@@ -765,17 +765,23 @@ public partial class ClientDetailsViewModel(
                     if (string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) && item.BlockId is Guid blockId)
                     {
                         var block = _dynamicRecordViewModel.Blocks.FirstOrDefault(candidate => candidate.BlockDefinitionId == blockId);
-                        if (block is null || block.IsStandaloneGroup || block.IsSystemRequired ||
+                        if (block is null)
+                            throw new InvalidOperationException("Un bloc de la page source est introuvable. La duplication est annulée.");
+                        if (block.IsStandaloneGroup || block.IsSystemRequired ||
                             block.IsAgendaWidget || block.IsAgendaHistoryList ||
                             block.Fields.Any(field => field.IsStructureProtected || field.IsMeetings || field.IsAgendaHistory))
-                            continue;
+                            throw new InvalidOperationException(
+                                $"Le bloc « {block.Name} » contient des éléments système protégés. La duplication est annulée.");
                         await _dynamicRecordViewModel.CopyBlockAsync(block, cancellationToken);
                     }
                     else if (string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) && item.FieldId is Guid fieldId)
                     {
-                        var field = _dynamicRecordViewModel.StandaloneFields.FirstOrDefault(candidate => candidate.Id == fieldId);
-                        if (field is not null && !field.IsStructureProtected && !field.IsMeetings && !field.IsAgendaHistory)
-                            await _dynamicRecordViewModel.CopyStandaloneFieldAsync(field, cancellationToken);
+                        var field = _dynamicRecordViewModel.StandaloneFields.FirstOrDefault(candidate => candidate.Id == fieldId)
+                            ?? throw new InvalidOperationException("Un champ autonome de la page source est introuvable. La duplication est annulée.");
+                        if (field.IsStructureProtected || field.IsMeetings || field.IsAgendaHistory)
+                            throw new InvalidOperationException(
+                                $"Le champ « {field.Label} » est un élément système protégé. La duplication est annulée.");
+                        await _dynamicRecordViewModel.CopyStandaloneFieldAsync(field, cancellationToken);
                     }
                 }
             }, cancellationToken);
