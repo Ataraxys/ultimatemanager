@@ -310,7 +310,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     /// <summary>
     /// Opens an existing dynamic record in the same editor surface and interaction
-    /// pipeline used by contact sheets (drag/drop, insertion zones, locks and history).
+    /// pipeline used by contact sheets (locks and history).
     /// </summary>
     public void PrepareExternalRecordLoad()
     {
@@ -1380,7 +1380,7 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void ShowAddElementSheet(DynamicRecordBlockItem? targetBlock)
     {
-        if (!_viewModel.IsStructureEditing || IsReorderDragActive || _isAddingStructureItem)
+        if (!_viewModel.IsStructureEditing || _isAddingStructureItem)
             return;
 
         _insertTargetBlock = targetBlock;
@@ -3581,14 +3581,12 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
 
     private void OnUndoStructureClicked(object? sender, EventArgs e)
     {
-        if (_viewModel.UndoStructure())
-            EndReorderDrag();
+        _viewModel.UndoStructure();
     }
 
     private void OnRedoStructureClicked(object? sender, EventArgs e)
     {
-        if (_viewModel.RedoStructure())
-            EndReorderDrag();
+        _viewModel.RedoStructure();
     }
 
     private async void OnSaveClicked(object? sender, EventArgs e)
