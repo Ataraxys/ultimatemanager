@@ -69,7 +69,7 @@ UltimateManager est une application professionnelle .NET MAUI .NET 10, local-fir
 
 ## 6. Git et collaboration
 
-- Branche de travail actuelle : `develop`. Le propriétaire a explicitement demandé d'y intégrer la branche de travail et d'y poursuivre l'implémentation. Continuer sur `develop` ; ne pas créer de branche, changer de branche ou lancer un worktree sans autorisation explicite.
+- Branche de travail : `feature/pre-playstore-hardening`. Tous les audits, modifications et commits quotidiens sont réalisés sur cette branche. `develop` est uniquement la branche d'intégration : ne jamais y développer directement. Après validations automatisées réussies et revue du lot, proposer/intégrer les changements via une pull request vers `develop`. Ne pas créer de branche supplémentaire sans autorisation explicite.
 - Garder un seul flux de travail cohérent. Éviter les commits intermédiaires qui déclenchent des CI concurrentes ; regrouper les changements logiques, valider, puis committer/pousser selon les autorisations disponibles.
 - Un seul agent est propriétaire des écritures sur un même fichier à un instant donné. Les agents parallèles peuvent rechercher ou auditer ; répartir les modifications sur des fichiers disjoints et faire une revue d'intégration.
 - Ne pas modifier/supprimer les données, secrets, clés, configurations de signature ou fichiers locaux. Ne jamais committer de secret.
