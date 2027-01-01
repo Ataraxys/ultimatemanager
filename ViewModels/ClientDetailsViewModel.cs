@@ -737,6 +737,46 @@ public partial class ClientDetailsViewModel(
         }
     }
 
+    public async Task DeleteBlockFromMenuAsync(Guid blockDefinitionId, CancellationToken cancellationToken = default)
+    {
+        if (CurrentClient is null)
+            throw new InvalidOperationException("La fiche n’est pas chargée.");
+        if (IsEditing)
+            throw new InvalidOperationException("Enregistrez ou annulez les valeurs avant de modifier la structure.");
+        if (blockDefinitionId == Guid.Empty)
+            throw new ArgumentException("Identifiant de bloc invalide.", nameof(blockDefinitionId));
+
+        var clientId = CurrentClient.Id;
+        var pageId = SelectedPageId;
+        var record = await _dynamicFormService.GetRecordForExternalEntityAsync(clientId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche est introuvable.");
+        var template = await _dynamicFormService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("La structure de la fiche est introuvable.");
+
+        try
+        {
+            await _dynamicRecordViewModel.LoadStructureDraftAsync(record, template, cancellationToken);
+            _dynamicRecordViewModel.SelectPage(pageId);
+            var block = _dynamicRecordViewModel.DisplayBlocks
+                .FirstOrDefault(item => item.BlockDefinitionId == blockDefinitionId && !item.IsStandaloneGroup)
+                ?? throw new InvalidOperationException("Le bloc n’existe plus dans cette fiche.");
+            if (block.IsSystemRequired || block.IsAgendaWidget || block.IsAgendaHistoryList)
+                throw new InvalidOperationException("Ce bloc système est protégé.");
+
+            await _dynamicRecordViewModel.ApplyStructureActionAsync(
+                async () => { await _dynamicRecordViewModel.DeleteBlockAsync(block, cancellationToken); },
+                cancellationToken);
+        }
+        finally
+        {
+            await LoadAsync(clientId, cancellationToken);
+            _dynamicRecordViewModel.SelectPage(pageId);
+            OnPropertyChanged(nameof(SelectedPageId));
+            OnPropertyChanged(nameof(EditableDynamicBlocks));
+            OnPropertyChanged(nameof(EditableStandaloneFields));
+        }
+    }
+
     public async Task DeleteFieldFromMenuAsync(Guid blockDefinitionId, Guid fieldId, CancellationToken cancellationToken = default)
     {
         if (CurrentClient is null)
