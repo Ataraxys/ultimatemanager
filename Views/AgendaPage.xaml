@@ -7,7 +7,7 @@
              x:Class="UltimateManager.Views.AgendaPage"
              x:DataType="viewModels:AgendaViewModel"
              Title="Agenda"
-             BackgroundColor="{DynamicResource PageBackground}">
+             BackgroundColor="{DynamicResource AgendaSoft}">
     <Grid Padding="18,16,18,22" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="14">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
             <VerticalStackLayout Spacing="3" VerticalOptions="Center">
@@ -112,7 +112,7 @@
                         <VerticalStackLayout Spacing="8" HorizontalOptions="Center"
                                              VerticalOptions="Center">
                             <Border WidthRequest="52" HeightRequest="52" StrokeThickness="0"
-                                    BackgroundColor="{DynamicResource Secondary}"
+                                    BackgroundColor="{DynamicResource AgendaSoft}"
                                     StrokeShape="RoundRectangle 17" HorizontalOptions="Center">
                                 <Image Source="calendar_days.svg" WidthRequest="25" HeightRequest="25"
                                        HorizontalOptions="Center" VerticalOptions="Center" />
@@ -139,7 +139,7 @@
                             </Border.GestureRecognizers>
                             <Grid ColumnDefinitions="58,*" ColumnSpacing="12">
                                 <Border Grid.Column="0" Padding="5,9" StrokeThickness="0"
-                                        BackgroundColor="{DynamicResource Secondary}"
+                                        BackgroundColor="{DynamicResource AgendaSoft}"
                                         StrokeShape="RoundRectangle 12"
                                         VerticalOptions="Start">
                                     <VerticalStackLayout Spacing="3">
@@ -201,11 +201,11 @@
                                            TextColor="{DynamicResource TextSecondary}"
                                            MaxLines="2" LineBreakMode="TailTruncation"
                                            IsVisible="{Binding Notes, Converter={StaticResource StringNotEmptyConverter}}" />
-                                    <Grid ColumnDefinitions="*,Auto">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
                                         <Label Text="Ouvrir le détail" FontSize="11"
                                                FontAttributes="Bold" TextColor="{DynamicResource Agenda}"
                                                VerticalTextAlignment="Center" />
-                                        <ImageButton Grid.Column="1" Source="map_pin.svg"
+                                        <ImageButton Grid.Column="1" Source="more_horizontal.svg"\n                                                     WidthRequest="40" HeightRequest="40" Padding="8"\n                                                     BackgroundColor="Transparent" Clicked="OnMeetingOptionsClicked"\n                                                     SemanticProperties.Description="Actions du rendez-vous" />\n                                        <ImageButton Grid.Column="2" Source="map_pin.svg"
                                                      WidthRequest="48" HeightRequest="48" Padding="6"
                                                      BackgroundColor="{DynamicResource SurfaceAlt}"
                                                      CornerRadius="9" Clicked="OnOpenMeetingMapClicked"
