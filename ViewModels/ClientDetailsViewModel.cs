@@ -669,25 +669,10 @@ public partial class ClientDetailsViewModel(
             await _dynamicRecordViewModel.LoadStructureDraftAsync(record, template, cancellationToken);
             await _dynamicRecordViewModel.ApplyStructureActionAsync(() =>
             {
-                var pages = _dynamicRecordViewModel.Pages.OrderBy(page => page.DisplayOrder).ToList();
-                if (pages.Count <= 1)
-                    throw new InvalidOperationException("La dernière page ne peut pas être supprimée.");
-                var removedIndex = pages.FindIndex(page => page.Id == pageId);
-                if (removedIndex < 0)
-                    throw new InvalidOperationException("La page n’existe plus.");
-
-                var removed = pages[removedIndex];
-                pages.RemoveAt(removedIndex);
-                var targetIndex = Math.Min(removedIndex, pages.Count - 1);
-                var target = pages[targetIndex];
-                pages[targetIndex] = target with
-                {
-                    Items = target.Items.Concat(removed.Items.Select((item, index) =>
-                        item with { DisplayOrder = target.Items.Count + index })).ToArray()
-                };
-                pages = pages.Select((page, index) => page with { DisplayOrder = index }).ToList();
-                targetPageId = pages[targetIndex].Id;
-                _dynamicRecordViewModel.SetPages(pages, targetPageId);
+                var result = DynamicFormPageLayoutOperations.DeletePageAndTransferItems(
+                    _dynamicRecordViewModel.Pages, pageId);
+                targetPageId = result.TargetPageId;
+                _dynamicRecordViewModel.SetPages(result.Pages, targetPageId);
                 return Task.CompletedTask;
             }, cancellationToken);
         }
