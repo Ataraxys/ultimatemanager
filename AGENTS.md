@@ -112,3 +112,13 @@ Répondre en français, avec un rapport copiable et concis :
 - **Suite** : prochaine action utile.
 
 Ne donne pas de pourcentage d'avancement sans critères de calcul explicites. Distingue toujours code implémenté, buildé, testé automatiquement et validé sur appareil.
+
+
+## UX obligatoire — menus contextuels et identité visuelle
+
+- L'identité visuelle des modules est globale et doit être appliquée à tous les écrans, y compris toutes les pages Agenda : Contact (bleu), Group (violet), Activity (corail), Agenda (turquoise), Documents (ocre), Statistics (rose). Utiliser les ressources sémantiques de Colors.xaml, jamais des couleurs littérales dans les vues.
+- Les couleurs de feedback (Success, Warning, Danger, Information) et la palette indépendante des tags ne sont pas des couleurs de module et ne doivent pas être remplacées.
+- Les actions de structure sont accessibles directement depuis des menus contextuels « … » en consultation. Ne pas imposer un mode global « édition de structure ». La modification du contenu reste indépendante et conserve son contrat brouillon/enregistrement/annulation.
+- Déplacer doit permettre une destination dans la page courante ou dans une autre page, avec position avant/après/fin, selon les compatibilités du type. Ne jamais identifier un élément par son libellé.
+- Contacts et Agenda partagent les mêmes composants et règles de menus, copie, déplacement et confirmation. Protéger les éléments système et préserver l'historique métier.
+- Ne pas déclarer ce parcours livré tant que les actions sont réellement branchées, les tests passent et le build Android est validé.
