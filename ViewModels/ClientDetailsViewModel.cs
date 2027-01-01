@@ -502,6 +502,104 @@ public partial class ClientDetailsViewModel(
         }
     }
 
+    /// <summary>Renames a page by its stable identifier and commits the change immediately.</summary>
+    public async Task RenamePageFromMenuAsync(Guid pageId, string title, CancellationToken cancellationToken = default)
+    {
+        if (CurrentClient is null)
+            throw new InvalidOperationException("La fiche n’est pas chargée.");
+        if (IsEditing)
+            throw new InvalidOperationException("Enregistrez ou annulez les valeurs avant de modifier la structure.");
+        if (pageId == Guid.Empty)
+            throw new ArgumentException("Identifiant de page invalide.", nameof(pageId));
+        if (string.IsNullOrWhiteSpace(title))
+            throw new ArgumentException("Le nom de la page ne peut pas être vide.", nameof(title));
+
+        var clientId = CurrentClient.Id;
+        var selectedPageId = SelectedPageId;
+        var record = await _dynamicFormService.GetRecordForExternalEntityAsync(clientId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche est introuvable.");
+        var template = await _dynamicFormService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("La structure de la fiche est introuvable.");
+
+        try
+        {
+            await _dynamicRecordViewModel.LoadStructureDraftAsync(record, template, cancellationToken);
+            await _dynamicRecordViewModel.ApplyStructureActionAsync(() =>
+            {
+                var pages = _dynamicRecordViewModel.Pages.ToList();
+                var index = pages.FindIndex(page => page.Id == pageId);
+                if (index < 0)
+                    throw new InvalidOperationException("La page n’existe plus.");
+                pages[index] = pages[index] with { Title = title.Trim() };
+                _dynamicRecordViewModel.SetPages(pages, selectedPageId);
+                return Task.CompletedTask;
+            }, cancellationToken);
+        }
+        finally
+        {
+            await LoadAsync(clientId, cancellationToken);
+            if (_dynamicRecordViewModel.Pages.Any(page => page.Id == selectedPageId))
+                _dynamicRecordViewModel.SelectPage(selectedPageId);
+            OnPropertyChanged(nameof(Pages));
+            OnPropertyChanged(nameof(SelectedPageId));
+        }
+    }
+
+    /// <summary>Deletes a page by ID, preserving its items on the adjacent page.</summary>
+    public async Task DeletePageFromMenuAsync(Guid pageId, CancellationToken cancellationToken = default)
+    {
+        if (CurrentClient is null)
+            throw new InvalidOperationException("La fiche n’est pas chargée.");
+        if (IsEditing)
+            throw new InvalidOperationException("Enregistrez ou annulez les valeurs avant de modifier la structure.");
+        if (pageId == Guid.Empty)
+            throw new ArgumentException("Identifiant de page invalide.", nameof(pageId));
+
+        var clientId = CurrentClient.Id;
+        var record = await _dynamicFormService.GetRecordForExternalEntityAsync(clientId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche est introuvable.");
+        var template = await _dynamicFormService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("La structure de la fiche est introuvable.");
+        var targetPageId = Guid.Empty;
+
+        try
+        {
+            await _dynamicRecordViewModel.LoadStructureDraftAsync(record, template, cancellationToken);
+            await _dynamicRecordViewModel.ApplyStructureActionAsync(() =>
+            {
+                var pages = _dynamicRecordViewModel.Pages.OrderBy(page => page.DisplayOrder).ToList();
+                if (pages.Count <= 1)
+                    throw new InvalidOperationException("La dernière page ne peut pas être supprimée.");
+                var removedIndex = pages.FindIndex(page => page.Id == pageId);
+                if (removedIndex < 0)
+                    throw new InvalidOperationException("La page n’existe plus.");
+
+                var removed = pages[removedIndex];
+                pages.RemoveAt(removedIndex);
+                var targetIndex = Math.Min(removedIndex, pages.Count - 1);
+                var target = pages[targetIndex];
+                pages[targetIndex] = target with
+                {
+                    Items = target.Items.Concat(removed.Items.Select((item, index) =>
+                        item with { DisplayOrder = target.Items.Count + index })).ToArray()
+                };
+                pages = pages.Select((page, index) => page with { DisplayOrder = index }).ToList();
+                targetPageId = pages[targetIndex].Id;
+                _dynamicRecordViewModel.SetPages(pages, targetPageId);
+                return Task.CompletedTask;
+            }, cancellationToken);
+        }
+        finally
+        {
+            await LoadAsync(clientId, cancellationToken);
+            if (targetPageId != Guid.Empty)
+                _dynamicRecordViewModel.SelectPage(targetPageId);
+            OnPropertyChanged(nameof(Pages));
+            OnPropertyChanged(nameof(SelectedPageId));
+            OnPropertyChanged(nameof(EditableDynamicBlocks));
+        }
+    }
+
     /// <summary>Adds a standalone field to the selected page and persists the structural transaction.</summary>
     public async Task AddStandaloneFieldFromMenuAsync(FieldType fieldType, string? label, CancellationToken cancellationToken = default)
     {
