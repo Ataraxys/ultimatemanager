@@ -351,6 +351,40 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         }
     }
 
+    private async void OnFieldMenuClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { BindingContext: DynamicRecordFieldItem field } ||
+            field.IsAgendaHistory || field.IsLegacyAgendaField)
+            return;
+
+        DynamicRecordBlockItem? block = null;
+        for (var element = (sender as Element)?.Parent; element is not null; element = element.Parent)
+        {
+            if (element is BindableObject { BindingContext: DynamicRecordBlockItem parentBlock })
+            {
+                block = parentBlock;
+                break;
+            }
+        }
+        if (block is null || block.IsSystemRequired || block.IsAgendaWidget || block.IsAgendaHistoryList)
+            return;
+
+        try
+        {
+            const string delete = "Supprimer le champ";
+            if (await DisplayActionSheetAsync($"Champ « {field.Label} »", "Annuler", null, delete) != delete)
+                return;
+            if (!await DisplayAlertAsync("Supprimer ce champ ?", "Cette action retire le champ et sa valeur de la fiche.", "Supprimer", "Annuler"))
+                return;
+
+            await _viewModel.DeleteFieldFromMenuAsync(block.BlockDefinitionId, field.Id);
+        }
+        catch (Exception exception)
+        {
+            await DisplayAlertAsync("Suppression impossible", exception.Message, "OK");
+        }
+    }
+
     private async void OnEditClicked(object? sender, EventArgs e)
     {
         _reloadOnAppearing = true;
