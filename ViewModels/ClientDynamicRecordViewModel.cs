@@ -34,6 +34,9 @@ public sealed class ClientDynamicRecordViewModel(
     private readonly object _meetingsRefreshSync = new();
     private CancellationTokenSource? _meetingsRefreshCts;
     private long _meetingsRefreshVersion;
+    private readonly object _loadRequestSync = new();
+    private CancellationTokenSource? _loadRequestCts;
+    private long _loadRequestVersion;
     private bool _isDraft;
     private bool _structureOnlyExternalDraft;
     private List<DynamicFormTemplatePage> _pages = [];
@@ -543,16 +546,34 @@ public sealed class ClientDynamicRecordViewModel(
 
     public async Task LoadAsync(Guid clientId, Guid templateId, CancellationToken cancellationToken = default)
     {
-        var record = await _formService.GetOrCreateRecordAsync(clientId, templateId, cancellationToken);
-        await LoadAsync(record, cancellationToken);
+        var request = BeginLoadRequest(cancellationToken);
+        try
+        {
+            var record = await _formService.GetOrCreateRecordAsync(clientId, templateId, request.Token);
+            var template = await _formService.GetTemplateAsync(record.Record.TemplateId, request.Token)
+                ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
+            await LoadCoreAsync(record, template, request.Version, request.Token, loadRelatedData: true);
+        }
+        finally
+        {
+            EndLoadRequest(request);
+        }
     }
 
     public async Task LoadAsync(EntityRecordModel record, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(record);
-        var template = await _formService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
-            ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
-        await LoadAsync(record, template, cancellationToken);
+        var request = BeginLoadRequest(cancellationToken);
+        try
+        {
+            var template = await _formService.GetTemplateAsync(record.Record.TemplateId, request.Token)
+                ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
+            await LoadCoreAsync(record, template, request.Version, request.Token, loadRelatedData: true);
+        }
+        finally
+        {
+            EndLoadRequest(request);
+        }
     }
 
     public async Task LoadAsync(
@@ -563,6 +584,50 @@ public sealed class ClientDynamicRecordViewModel(
     {
         ArgumentNullException.ThrowIfNull(record);
         ArgumentNullException.ThrowIfNull(template);
+        var request = BeginLoadRequest(cancellationToken);
+        try
+        {
+            await LoadCoreAsync(record, template, request.Version, request.Token, loadRelatedData);
+        }
+        finally
+        {
+            EndLoadRequest(request);
+        }
+    }
+
+    private (long Version, CancellationToken Token, CancellationTokenSource Source) BeginLoadRequest(
+        CancellationToken cancellationToken)
+    {
+        lock (_loadRequestSync)
+        {
+            _loadRequestCts?.Cancel();
+            var source = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            _loadRequestCts = source;
+            return (++_loadRequestVersion, source.Token, source);
+        }
+    }
+
+    private void EndLoadRequest((long Version, CancellationToken Token, CancellationTokenSource Source) request)
+    {
+        lock (_loadRequestSync)
+        {
+            if (request.Version == _loadRequestVersion &&
+                ReferenceEquals(_loadRequestCts, request.Source))
+                _loadRequestCts = null;
+            request.Source.Dispose();
+        }
+    }
+
+    private async Task LoadCoreAsync(
+        EntityRecordModel record,
+        TemplateDefinition template,
+        long requestVersion,
+        CancellationToken cancellationToken,
+        bool loadRelatedData)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (requestVersion != Volatile.Read(ref _loadRequestVersion))
+            return;
         if (loadRelatedData)
             _structureOnlyExternalDraft = false;
         if (record.Record.TemplateId != template.Template.Id)
@@ -645,10 +710,16 @@ public sealed class ClientDynamicRecordViewModel(
             {
                 stageTimer.Restart();
                 await RefreshMeetingsAsync(record.Record.ExternalEntityId, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (requestVersion != Volatile.Read(ref _loadRequestVersion))
+                    return;
                 DiagnosticSink?.Invoke(
                     $"ClientDynamicRecord.Load.MeetingsCompleted; ElapsedMs={stageTimer.ElapsedMilliseconds}");
                 stageTimer.Restart();
                 await RefreshListDropdownsAsync(cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (requestVersion != Volatile.Read(ref _loadRequestVersion))
+                    return;
                 DiagnosticSink?.Invoke(
                     $"ClientDynamicRecord.Load.ListsCompleted; ElapsedMs={stageTimer.ElapsedMilliseconds}");
             }
@@ -661,8 +732,11 @@ public sealed class ClientDynamicRecordViewModel(
         }
         finally
         {
-            IsBusy = false;
-            OnPropertyChanged(nameof(IsBusy));
+            if (requestVersion == Volatile.Read(ref _loadRequestVersion))
+            {
+                IsBusy = false;
+                OnPropertyChanged(nameof(IsBusy));
+            }
         }
     }
 
