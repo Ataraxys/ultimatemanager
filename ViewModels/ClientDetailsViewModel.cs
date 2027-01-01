@@ -700,6 +700,52 @@ public partial class ClientDetailsViewModel(
         }
     }
 
+    /// <summary>
+    /// Re-evaluates actual content differences against the editing baseline.
+    /// Unlocking a block is an editing affordance, not a data modification.
+    /// </summary>
+    public bool RefreshPendingChangesState()
+    {
+        if (!IsEditing || CurrentClient is null)
+        {
+            HasPendingChanges = false;
+            return false;
+        }
+
+        var dynamicFieldsChanged = _editingSession.RefreshDirty(_dynamicRecordViewModel.CaptureFieldValues());
+        HasPendingChanges = dynamicFieldsChanged || HasCoreClientChanges();
+        return HasPendingChanges;
+    }
+
+    /// <summary>Ends a clean editing session without writing unchanged data to SQLite.</summary>
+    public void EndEditingWithoutChanges()
+    {
+        if (!IsEditing || RefreshPendingChangesState())
+            throw new InvalidOperationException("La session contient des modifications.");
+
+        _dynamicRecordViewModel.EndEditing();
+        foreach (var block in EditableDynamicBlocks)
+        {
+            block.IsUnlocked = false;
+            foreach (var field in block.Fields)
+            {
+                field.IsEditing = false;
+                field.IsBlockEditing = false;
+            }
+        }
+
+        _editingSession.Complete();
+        ClearEditingSnapshot();
+        _hasUnsavedChanges = false;
+        _hasPersistedSessionChanges = false;
+        IsEditing = false;
+        HasPendingChanges = false;
+        AutoSaveStatus = string.Empty;
+        OnPropertyChanged(nameof(AutoSaveStatus));
+        OnPropertyChanged(nameof(HasAutoSaveError));
+        NotifyComputedProperties();
+    }
+
     public async Task CancelEditingAsync(CancellationToken cancellationToken = default)
     {
         if (CurrentClient is null || !IsEditing)
