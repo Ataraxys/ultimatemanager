@@ -76,7 +76,7 @@ Le problème principal identifié par l'audit n'est pas un bouton isolé : c'est
 1. **Une action principale claire par écran.** Les actions secondaires sont discrètes et contextuelles.
 2. **Pas de sauvegarde manuelle répétitive.** Les modifications du contenu sont enregistrées automatiquement, avec un état de sauvegarde compréhensible et une possibilité de récupération/annulation.
 3. **Contenu et structure sont deux responsabilités distinctes.** Modifier les valeurs d'un contact ne modifie jamais son modèle ; modifier le modèle ne doit jamais écraser les valeurs des contacts.
-4. **La structure est manipulable au doigt.** Toute insertion et tout déplacement essentiel sont accessibles par des commandes tactiles explicites et contextuelles. Le glisser-déposer peut exister comme raccourci facultatif, jamais comme unique moyen d'agir.
+4. **La structure est manipulable simplement.** Toute insertion et tout déplacement sont accessibles par des commandes explicites et contextuelles. Le glisser-déposer est retiré ; l'utilisateur sélectionne l'élément puis sa destination.
 5. **Ne pas réinventer ce qui fonctionne.** L'agenda et les rendez-vous sont confirmés fonctionnels : améliorer leur lisibilité sans réécrire leur logique métier ni casser les parcours existants.
 6. **Préserver les données et les fonctions existantes.** Exports, sauvegardes externes, import, rendez-vous, templates et données historiques doivent rester compatibles.
 7. **Les outils sont secondaires.** Ils ne doivent pas concurrencer les parcours métier principaux.
@@ -130,10 +130,10 @@ Le problème principal identifié par l'audit n'est pas un bouton isolé : c'est
 - [ ] Ajouter un bloc à la position choisie, y compris après un bloc existant, et non systématiquement en fin de page.
 - [ ] Déplacer un bloc ou un champ par une action « Déplacer » accessible depuis son menu contextuel ; choisir la page et la position cible avec des commandes tactiles explicites.
 - [ ] Permettre de déplacer un bloc ou un champ indépendant entre pages sans modifier ses identifiants ni les valeurs du contact ; les champs appartenant à un bloc restent dans leur bloc.
-- [ ] Le glisser-déposer peut être conservé comme raccourci facultatif uniquement après validation tactile Android et iOS ; aucune opération essentielle ne doit en dépendre.
+- [ ] Supprimer complètement le glisser-déposer de l'éditeur de structure et de l'éditeur de modèles ; le déplacement par sélection de destination est l'unique interaction de déplacement proposée.
 - [ ] Placer un bouton + d'ajout de page directement à côté des onglets de pages.
 - [ ] Supprimer la palette horizontale permanente située au-dessus du formulaire : les outils d'ajout apparaissent à l'endroit où l'utilisateur souhaite agir.
-- [ ] Corriger le contraste de la page sélectionnée : l'onglet actif doit être immédiatement reconnaissable dans tous les thèmes.
+- [ ] Corriger le contraste de la page sélectionnée : l'onglet actif doit être immédiatement reconnaissable dans toutes les surfaces et variantes d'apparence prises en charge.
 - [ ] Clarifier visuellement la différence entre un bloc (groupe de champs) et un champ indépendant.
 - [ ] Réduire les actions visibles en permanence ; afficher modifier, supprimer, enregistrer comme modèle et autres actions dans le contexte de l'élément.
 - [ ] Permettre de modifier un champ directement depuis son crayon (nom, type, options et propriétés pertinentes), sans mode global ambigu.
@@ -142,7 +142,7 @@ Le problème principal identifié par l'audit n'est pas un bouton isolé : c'est
 - [ ] Autoriser les champs et blocs sans libellé ; leur identité repose sur un ID stable. Les libellés vides ou dupliqués ne doivent jamais bloquer création, déplacement, sauvegarde, rechargement, duplication ou application de template.
 - [ ] Préserver les valeurs des contacts lors de toute évolution de structure, avec règles explicites pour les changements de type et suppressions.
 
-**Acceptation :** un utilisateur peut créer une fiche complète, ajouter pages/blocs/champs à la position voulue, déplacer les éléments par commandes tactiles explicites, prévisualiser le résultat, enregistrer un template et appliquer le template sans perdre les valeurs existantes. Le glisser-déposer n'est qu'un raccourci optionnel. Chaque action a un résultat visuel évident.
+**Acceptation :** un utilisateur peut créer une fiche complète, ajouter pages/blocs/champs à la position voulue, déplacer les éléments par commandes tactiles explicites, prévisualiser le résultat, enregistrer un template et appliquer le template sans perdre les valeurs existantes. Le glisser-déposer est absent ; le déplacement par sélection de destination est le seul parcours de déplacement. Chaque action a un résultat visuel évident.
 
 ### Lot 5 — Cohérence visuelle et réduction de la charge cognitive
 
@@ -152,7 +152,7 @@ Le problème principal identifié par l'audit n'est pas un bouton isolé : c'est
 - [ ] Éviter les champs qui ressemblent à des zones éditables lorsqu'ils sont en consultation.
 - [ ] Rendre les zones tactiles confortables et les gestes découvrables ; ne pas dépendre d'un geste caché pour une action essentielle.
 - [ ] Ajouter des confirmations uniquement là où elles protègent réellement contre une perte ou une action irréversible.
-- [ ] Vérifier les thèmes clair/sombre et les thèmes de couleur existants.
+- [ ] Remplacer les thèmes de couleurs sélectionnables par une identité visuelle unique, cohérente et documentée ; vérifier ses variantes d'apparence et de contraste.
 
 **Acceptation :** chaque écran expose une hiérarchie visuelle stable, les éléments interactifs sont identifiables, les états sont perceptibles et les actions essentielles restent accessibles sans geste caché.
 
@@ -173,8 +173,8 @@ Le problème principal identifié par l'audit n'est pas un bouton isolé : c'est
 - [ ] Ajouter des tests de régression pour recherche, filtres, tri, navigation, modes d'édition, autosave, annulation/récupération, structure, templates et agenda.
 - [ ] Tester les migrations et la conservation des valeurs sur des données historiques représentatives.
 - [ ] Exécuter le harness SQLite et le build Android Release sur le HEAD exact de la branche.
-- [ ] Tester les parcours tactiles sur Android réel ou émulateur : glisser-déposer pages/blocs/champs, édition, navigation pendant une sauvegarde et reprise après erreur.
-- [ ] Vérifier les thèmes clair/sombre et les différentes tailles d'écran.
+- [ ] Tester sur Android réel ou émulateur le déplacement par sélection de destination des pages/blocs/champs, l'édition, la navigation pendant une sauvegarde et la reprise après erreur.
+- [ ] Vérifier l'identité visuelle unique, ses variantes d'apparence prises en charge, les contrastes et les différentes tailles d'écran.
 - [ ] Ne déclarer un lot terminé qu'avec les preuves de test correspondantes et une revue UX du parcours complet.
 
 **Acceptation :** aucun lot n'est « terminé » sur la seule base d'une compilation ou de la présence de contrôles XAML. Les scénarios utilisateur et la conservation des données sont vérifiés.
@@ -206,7 +206,7 @@ Lorsqu'un audit est validé par le propriétaire :
 
 ## Décision complémentaire validée — refonte de l'éditeur tactile (19 décembre 2026)
 
-Le propriétaire confirme maintenant le retrait complet du drag-and-drop. Cette décision remplace les recommandations historiques de réordonnancement gestuel ; celles-ci sont conservées dans l'historique Git mais ne constituent plus une cible produit.
+Le propriétaire confirme le retrait complet du drag-and-drop. Cette décision remplace les recommandations historiques de réordonnancement gestuel ; celles-ci sont conservées dans l'historique Git mais ne constituent plus une cible produit.
 
 ### Objectifs complémentaires obligatoires
 
@@ -228,8 +228,8 @@ Ces recommandations complètent les lots précédents. Elles s'appliquent à l'e
 
 ### Interaction et réorganisation
 
-- [ ] Privilégier un réordonnancement moderne « lift → hover → place » : carte entière soulevée et flottante, espace/placeholder dynamique, voisins animés, hit targets discrètes, auto-scroll maîtrisé et retour animé sans mutation en cas d'annulation. Ne pas imposer de grandes zones d'insertion visibles si un feedback spatial plus naturel est plus clair.
-- [ ] Fournir une alternative accessible « Déplacer vers… » avec choix de page et position. Le drag-and-drop n'est pas l'unique moyen d'effectuer une opération structurelle.
+- [ ] Ne pas implémenter de réordonnancement par glisser-déposer. Utiliser une commande explicite « Déplacer » avec sélection de destination et d'emplacement, aperçu clair et validation atomique.
+- [ ] Faire de « Déplacer vers… » le parcours unique de réorganisation, avec choix de page/conteneur et position. Le parcours doit être utilisable au tactile, au clavier et avec TalkBack.
 - [ ] Le dépôt est une opération atomique ; la structure et les valeurs restent intactes en cas d'échec.
 - [ ] Valider les interactions natives sur appareils Android réels ; ne pas conclure sur la seule compilation.
 
@@ -257,7 +257,7 @@ Ces recommandations complètent les lots précédents. Elles s'appliquent à l'e
 
 - [ ] Utiliser CollectionView pour les collections longues qui nécessitent virtualisation ; réserver BindableLayout aux petites collections adaptées.
 - [ ] Activer les bindings compilés là où ils sont compatibles.
-- [ ] Mesurer démarrage, ouverture de fiche, recherche, autosave, mémoire et fluidité du drag sur appareil réel avant de déclarer un gain.
+- [ ] Mesurer démarrage, ouverture de fiche, recherche, autosave et mémoire sur appareil réel avant de déclarer un gain.
 - [ ] Préserver le fonctionnement local-first hors ligne pour les opérations essentielles.
 
 ### Évolutions produit proposées, non bloquantes pour la première livraison
@@ -285,35 +285,24 @@ UltimateManager est un espace de travail professionnel local-first permettant de
 
 ## 1. Déplacement et réorganisation sans glisser-déposer
 
-### Fondations natives
+### Contrat d'interaction
 
-- MAUI fournit `DragGestureRecognizer`, `DropGestureRecognizer`, `DragStarting`, `DragOver`, `DragLeave`, `Drop` et `DropCompleted`.
-- Android fournit `View.DragShadowBuilder` pour personnaliser l'aperçu natif. Quand cela fonctionne sur appareil, utiliser la vue native correspondant à la carte entière plutôt que la poignée seule.
-- Conserver un coordinateur de session unique, les identifiants stables de source et les règles métier de destination.
+- Le glisser-déposer est retiré des éditeurs de fiches et de modèles. Ne pas utiliser les API natives MAUI/Android/iOS de drag-and-drop pour déplacer des éléments.
+- Le parcours unique est : sélectionner « Déplacer » sur la source → choisir une destination compatible → choisir une position → prévisualiser si nécessaire → confirmer.
+- La sélection conserve l'identité stable de la source (Guid), son type et son parent. La destination est exprimée par des identifiants stables de page/conteneur et d'ancrage (avant/après un élément ou fin de collection), pas par le libellé ni un index UI conservé.
+- Les règles de compatibilité sont centralisées dans Application : bloc au niveau page, champ autonome au niveau page, champ de bloc dans son bloc uniquement, page entre pages. Aucun déplacement inter-blocs implicite.
+- Une seule session de déplacement est active. L'annulation avant confirmation n'effectue aucune mutation. La commande confirmée applique une seule mutation transactionnelle ; en cas d'échec, la structure et les valeurs précédentes sont conservées/restaurées.
+- Les destinations incompatibles ne sont pas proposées comme choix. L'interface explique les destinations possibles avec des libellés compréhensibles.
+- Le parcours est accessible au tactile, au clavier et avec TalkBack. Aucun geste caché n'est requis.
 
-### Critères UX
-
-- L'aperçu doit montrer la carte entière, être distinct du fond et rester lisible.
-- **Ne pas afficher de grandes bandes ou cases de dépôt permanentes.** Le modèle visuel cible est un réordonnancement « lift, hover, place » : la carte saisie se détache du flux, suit le doigt sous forme de carte flottante/ghost, et la liste réorganise visuellement l'espace pour montrer où elle va se placer.
-- L'emplacement cible est indiqué par un marqueur d'insertion fin et animé (ligne/repère avec accent visuel), accompagné d'un léger déplacement des éléments voisins pour ouvrir l'espace. Le marqueur peut prendre la forme d'un placeholder de carte lorsque cela rend l'emplacement plus clair.
-- Les hit targets peuvent être invisibles et plus larges que le marqueur visuel : la précision visuelle ne doit pas réduire la facilité tactile. La détection choisit l'intervalle avant/après le centre de la carte la plus proche.
-- Ne montrer qu'une destination valide à la fois. Une cible invalide ne doit pas ressembler à un emplacement accepté.
-- Au relâchement, animer la carte vers sa position finale ; en cas d'annulation, la ramener à sa position de départ.
-- L'auto-scroll est progressif, déclenché par proximité des bords et ne fait pas sauter les cibles.
-- Les animations doivent rester sobres, rapides et désactivables si l'utilisateur préfère la réduction des animations.
-- Un dépôt invalide ou une annulation ne modifie pas la structure.
-- Le dépôt accepté constitue une seule opération structurelle atomique.
-- La persistance est confirmée avant d'afficher un état de succès ; en cas d'échec, l'ordre précédent est conservé ou restauré.
-- Le drag-and-drop reste un moyen direct de réorganisation, mais une alternative accessible « Déplacer vers… » doit permettre de choisir la page et la position. Ne pas remplacer le geste principal par des flèches haut/bas.
-
-### Règles produit actuelles
+### Règles métier de déplacement
 
 - Bloc : déplacement au niveau page, entre blocs.
 - Champ autonome : déplacement au niveau page, entre éléments autonomes.
 - Champ appartenant à un bloc : déplacement dans son bloc uniquement.
-- Aucun dépôt sur le corps d'une carte.
-- Aucun déplacement inter-blocs sans nouvelle décision explicite.
-- Pendant la réorganisation, les contrôles d'édition ne doivent pas intercepter le geste.
+- Page : déplacement entre pages.
+- Un bloc déplacé entraîne tout le bloc. Les champs appartenant à un bloc restent dans leur bloc ; aucun déplacement inter-blocs implicite.
+- Les positions sont calculées à partir d'identifiants d'ancrage stables ; les index ne sont que des valeurs transitoires de présentation/persistance normalisée.
 
 ## 2. Éditeur de structure et templates
 
@@ -356,9 +345,9 @@ Les choix de virtualisation et de rendu doivent être guidés par les principes 
 
 - Utiliser `CollectionView` pour les collections longues qui nécessitent défilement/virtualisation.
 - Réserver `BindableLayout` aux petites collections adaptées et non virtualisées.
-- Ne pas remplacer aveuglément les collections de l'éditeur : les cibles de drag doivent rester stables.
+- Concevoir les listes de destinations sans dépendance à des cibles de drag ; préserver des identifiants d'ancrage stables et des commandes métier testables.
 - Utiliser les bindings compilés lorsque les types et templates le permettent.
-- Mesurer sur appareils réels : démarrage, ouverture de fiche, recherche, autosave, mémoire, fluidité du drag.
+- Mesurer sur appareils réels : démarrage, ouverture de fiche, recherche, autosave et mémoire.
 - Ne déclarer un gain que sur la base de mesures comparables avant/après.
 
 ## 6. Local-first, données et sécurité
@@ -424,7 +413,7 @@ Ces règles expriment le comportement attendu du produit. Elles ne signifient pa
 - Modification du contenu : seules les valeurs des champs déverrouillés changent ; les définitions, l'ordre et les blocs ne changent pas.
 - Modification de structure : création, suppression, déplacement et configuration des pages, blocs, champs et listes.
 - Le cadenas de bloc reste discret : fermé coloré, ouvert neutre, sans popup décorative. Un bloc déverrouillé expose les mêmes actions d'ajout et les mêmes objets que l'éditeur de structure, sans contourner le brouillon structurel.
-- En mode réorganisation, les champs ne sont pas éditables ; une seule session de déplacement est active. Les zones de dépôt ne s'affichent que pendant le geste, les cibles invalides sont refusées, l'auto-scroll est maîtrisé et une alternative accessible « Déplacer vers… » est disponible.
+- Pendant une session « Déplacer », les champs ne sont pas éditables ; une seule session est active et seules les destinations compatibles sont proposées.
 - Un bloc déplacé entraîne tout le bloc. Un champ appartenant à un bloc reste dans ce bloc ; les champs autonomes restent au niveau de la page. Aucun déplacement inter-blocs implicite.
 - L'heure des rendez-vous est toujours présentée et saisie en format 24 heures.
 
@@ -433,3 +422,17 @@ Ces règles expriment le comportement attendu du produit. Elles ne signifient pa
 - Éviter la saturation de commandes ; présenter les actions selon le contexte et l'élément sélectionné.
 - Consultation et édition conservent la même hiérarchie visuelle. Ne pas simuler un champ de saisie avec un contrôle désactivé ou en lecture seule.
 - Toute action importante doit avoir un état de chargement, succès, erreur et annulation compréhensible.
+
+
+## Décision produit — identité visuelle unique et minimaliste
+
+**Statut : direction validée, palette détaillée et implémentation à réaliser.**
+
+- UltimateManager possède une seule identité graphique de marque. L'utilisateur ne choisit plus entre plusieurs palettes de couleurs (Neon, Atlantic, Nature ou équivalents).
+- Direction privilégiée : **minimaliste, professionnelle, contemporaine et légèrement technologique**, avec une base graphite/noir doux, des surfaces neutres et un accent vert profond/émeraude utilisé avec parcimonie. Le vert guide l'attention sans transformer l'interface en néon/cyberpunk.
+- Préférer la sobriété à l'effet futuriste décoratif : typographie lisible, espaces réguliers, hiérarchie nette, icônes cohérentes, contours subtils, peu d'ombres, animations limitées et aucun dégradé décoratif systématique.
+- Définir un système de design centralisé : tokens sémantiques pour surfaces, textes, bordures, accent, états, espacements, rayons, typographie et élévation. Les écrans ne doivent pas introduire de couleurs arbitraires ou leurs propres variantes.
+- Distinguer identité de marque et apparence système : les palettes alternatives ne sont pas proposées. La prise en charge d'une apparence claire/sombre ou du suivi du système, si elle est conservée, doit être une adaptation cohérente de la même identité et non un choix de thème de couleur. Le mode final doit être confirmé par prototype et tests de contraste.
+- Respecter au minimum WCAG 2.2 AA pour les contrastes applicables ; ne jamais transmettre une information uniquement par la couleur ; vérifier focus, sélection, erreur, succès et désactivation.
+- L'écran « Apparence » ne doit plus proposer de galerie de palettes ; retirer aussi les réglages et états techniques devenus inutiles sans casser les préférences ni les données utilisateur.
+- Valider la direction graphique sur les écrans réels (répertoire, fiche, éditeur, agenda, outils) avant généralisation.
