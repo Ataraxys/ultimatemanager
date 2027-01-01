@@ -435,7 +435,7 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 
 ## Décision — déplacement explicite sans drag-and-drop
 
-**Statut : décision produit et architecture validée ; implémentation à réaliser.**
+**Statut : décision produit et architecture validée ; implémentation partielle observée au 1er janvier 2027.** Les `DragGestureRecognizer` et `DropGestureRecognizer` ont été retirés de `Views/ClientEditPage.xaml`, mais le code-behind conserve encore des gestionnaires, états et mécanismes de drag/auto-scroll ainsi que des reliquats visuels/bindings. Le retrait n'est donc pas considéré comme achevé ; consulter `STATUS.md` pour les preuves de validation et le prochain lot.
 
 - Le glisser-déposer est retiré des éditeurs de fiches et de modèles. Ne pas utiliser `DragGestureRecognizer`, `DropGestureRecognizer` ni les API natives Android/iOS pour déplacer pages, blocs, champs ou éléments de liste.
 - Le parcours unique est : sélectionner « Déplacer » sur la source → choisir une destination compatible → choisir une position → prévisualiser si nécessaire → confirmer.
