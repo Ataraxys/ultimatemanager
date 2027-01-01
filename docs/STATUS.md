@@ -5,9 +5,10 @@
 ## État de référence — 1er janvier 2027
 
 - Branche de travail active : `feature/pre-playstore-hardening`. `develop` reste la branche d'intégration uniquement.
-- HEAD de départ de la passe : `6144a020e1d4a91e9cc5b654cf27b283d3bd4ee2` — reprend en avance rapide les trois commits de la première tranche graphique et de gouvernance précédemment poussés par erreur sur `develop`. Les changements supplémentaires de cette passe ne sont pas encore validés par CI.
-- CI sur ce SHA : **NOT RUN / aucun workflow retourné** par les lectures GitHub Actions disponibles.
-- Build MAUI Android Release et harness SQLite/Dynamic Forms du HEAD courant : **NOT RUN**.
+- HEAD de référence vérifié : `c512576e9de400fef16bad2d756c43da19876e2a` sur `feature/pre-playstore-hardening`.
+- Workflow GitHub Actions `53077728509` sur ce SHA : **harness SQLite/Dynamic Forms PASS** ; **build MAUI Android Release FAIL**.
+- Cause exacte du build Android : `Views/TagChip.xaml.cs` — résolution ambiguë de `Application.Current` vers le namespace `UltimateManager.Application` (CS0234), puis variables `backgroundColor` et `foregroundColor` considérées non assignées (CS0165). Le log CI est la preuve ; ne pas présenter le build comme vert.
+- Les validations du commit précédent ont été annulées lors de l'arrivée d'un commit plus récent ; seuls les résultats du SHA ci-dessus font foi.
 - Tests Android runtime, gestes tactiles, TalkBack, Voice Access, grandes polices et profilage sur appareil réel : **NOT RUN**.
 - Pas de chantier Play Store ni de génération/signature d'APK par l'agent. Le propriétaire génère et signe localement depuis Visual Studio.
 
@@ -18,7 +19,7 @@
 - Propagation de templates avec aperçu, contrôles d'identité et revalidation transactionnelle.
 - Projets Domain, Application et Infrastructure ; coordinateur SQLite, migrations centralisées et transactions.
 - Sauvegardes complètes exportables, mais restauration complète non disponible.
-- Build XAML strict et harness automatisé verts sur le SHA indiqué ci-dessus.
+- Le harness automatisé SQLite/Dynamic Forms passe sur le SHA de référence ci-dessus. Le build Android Release est en échec pour les trois erreurs de compilation listées plus haut.
 
 ## P0 — état après correction et revue du code
 
@@ -35,7 +36,7 @@
 
 ## Priorités suivantes
 
-1. **P0 — Identité multicolore, première tranche implémentée** : suppression du sélecteur de palettes Nature/Neon/Atlantic et de son ThemeService ; ajout des tokens stables Contacts/Groupes/Activités/Agenda/Documents/Statistiques, des couleurs d'état séparées et d'une palette de 10 couleurs de tags déterministe ; aperçu de l'identité dans Apparence. **Non terminé** : les accents fonctionnels ont été appliqués aux écrans principaux Contacts, Agenda, fiche contact et éditeur, mais les autres écrans et les contrastes WCAG 2.2 AA restent à vérifier. Les déplacements explicites sont présents ; le déplacement inter-page recueille maintenant destination et position avant une transformation unique, avec tests de transformation ajoutés mais non exécutés. Les quatre poignées/gestes natifs de démarrage du drag (pages, listes, blocs et champs) et les sept `DropGestureRecognizer` ont été retirés de `ClientEditPage.xaml`. Les menus explicites « Déplacer vers… » et les boutons de collage avant/fin restent présents. **Nettoyage incomplet** : les états visuels et l'infrastructure/gestionnaires de session et d'auto-scroll subsistent encore dans le code-behind et certains bindings/éléments XAML doivent être supprimés. Le build et les tests restent à exécuter. L'attribution manuelle et persistée des couleurs de tags n'est pas implémentée ; la palette actuelle utilise une affectation déterministe automatique. Voir `PROJECT.md` et `ARCHITECTURE.md`.
+1. **P0 — Identité multicolore et éditeur** : les tokens fonctionnels et d'état, la palette déterministe de 10 couleurs de tags et les accents des écrans principaux Contacts/Agenda/fiche/éditeur sont présents. Les autres écrans, les contrastes WCAG 2.2 AA et l'attribution manuelle persistée des couleurs de tags ne sont pas terminés. Pour le déplacement, les quatre `DragGestureRecognizer` et les sept `DropGestureRecognizer` ont été retirés de `ClientEditPage.xaml` ; les menus explicites « Déplacer vers… » et les actions de collage sont conservés. **Le retrait complet du sous-système drag-and-drop n'est pas terminé** : code-behind, états, gestionnaires, auto-scroll et éléments/bindings visuels legacy subsistent et doivent être audités/supprimés sans casser copier/coller, déplacement explicite, Undo/Redo ni persistance. Le test de déplacement inter-page est présent mais doit être exécuté et renforcé. Le harness passe sur `c512576`; le build Android échoue actuellement sur `TagChip.xaml.cs` (voir les erreurs exactes ci-dessus). Voir `PROJECT.md` et `ARCHITECTURE.md`.
 2. **P1 — Cycle de vie page** : chargement du détail « latest request wins »; `OnDisappearing` annule les lectures de détail et d'historique, sans annuler autosave ni écriture engagée. Vérifier encore sur appareil les transitions Shell et les sélecteurs natifs.
 3. **P1 — Tests de session** : tests latest-request-wins du ViewModel dynamique et du détail client ajoutés; test ajouté pour fermer une session propre sans écriture; étendre aux changements rapides de page, autosave/flush/rollback et navigation pendant une écriture.
 4. **P2 — Persistance dynamique** : éviter la transaction de réparation lorsqu'aucune instance de bloc ne manque; indexer les définitions de champs par bloc; préserver isolation Workspace et réparation legacy.
