@@ -74,6 +74,36 @@ public sealed class ClientDynamicRecordViewModel(
 
     public event EventHandler? StructureHistoryChanged;
 
+    /// <summary>All-or-nothing draft change: one Undo step on success, previous draft restored on failure.</summary>
+    public async Task RunStructureTransactionAsync(Func<Task> mutation)
+    {
+        ArgumentNullException.ThrowIfNull(mutation);
+        if (!_isDraft || _structureChangeDepth > 0)
+        {
+            await mutation();
+            return;
+        }
+
+        var before = CreateStructureSnapshot();
+        _structureChangeDepth++;
+        try
+        {
+            await mutation();
+        }
+        catch
+        {
+            RestoreStructureSnapshot(before);
+            throw;
+        }
+        finally
+        {
+            _structureChangeDepth--;
+        }
+
+        _structureHistory.Push(before);
+        NotifyStructureHistoryChanged();
+    }
+
     public Action<string>? DiagnosticSink { get; set; }
 
     public bool CanUndoStructure => _isDraft && _structureHistory.CanUndo;

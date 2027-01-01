@@ -24,6 +24,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("DRAG_06_CONCURRENT_SESSION_REJECTED", TestDragConcurrentSessionRejected),
     ("MOVE_01_BEFORE_AFTER_END_AND_NO_OP", ExplicitMoveTests.Order),
     ("MOVE_02_ACROSS_CONTAINERS_AND_REJECTIONS", ExplicitMoveTests.Containers),
+    ("PASTE_01_FAILED_TRANSACTION_ROLLS_BACK", TestStructureTransactionRollbackAsync),
     ("DRAG_07_PAGE_LAYOUT_MOVE_ORDER", TestDragPageLayoutMoveOrder),
     ("DRAG_08_PAGE_ITEM_INSERTION_ORDER", TestDragPageItemInsertionOrder),
     ("DRAG_09_PAYLOAD_KIND_GUARD", TestDragPayloadKindGuard),
@@ -3894,6 +3895,32 @@ static async Task TestStructureBatchIsOneUndoStepAsync()
     Assert(viewModel.RedoStructure(), "La copie groupée doit pouvoir être rétablie.");
     Assert(viewModel.Blocks.Single(block => block.BlockDefinitionId == copiedBlockId).Fields.Count == 1,
         "Un seul Redo doit restaurer le bloc et ses champs.");
+}
+
+static async Task TestStructureTransactionRollbackAsync()
+{
+    var viewModel = new UltimateManager.ViewModels.ClientDynamicRecordViewModel(
+        new DynamicFormServiceStub(), new DynamicFieldValueSerializer(), new MapProviderStub(), new AutomaticBackupStub());
+    await viewModel.LoadDraftAsync(CreateDraftTemplate("Collage", ("Nom", FieldType.ShortText)));
+    var blockCount = viewModel.Blocks.Count;
+
+    var failed = false;
+    try
+    {
+        await viewModel.RunStructureTransactionAsync(async () =>
+        {
+            await viewModel.AddBlockAsync("Partiel");
+            throw new InvalidOperationException("injected");
+        });
+    }
+    catch (InvalidOperationException) { failed = true; }
+
+    Assert(failed && viewModel.Blocks.Count == blockCount, "A failed paste left a partial draft.");
+    Assert(!viewModel.CanUndoStructure, "A failed paste left an Undo step.");
+
+    await viewModel.RunStructureTransactionAsync(async () => { await viewModel.AddBlockAsync("Complet"); });
+    Assert(viewModel.UndoStructure() && viewModel.Blocks.Count == blockCount && !viewModel.CanUndoStructure,
+        "A successful paste must be exactly one Undo step.");
 }
 
 static async Task TestExistingClientDynamicRecordLoadsAndSavesAsync()

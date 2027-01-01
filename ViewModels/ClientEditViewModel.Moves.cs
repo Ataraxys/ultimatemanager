@@ -51,6 +51,31 @@ public partial class ClientEditViewModel
         return containers;
     }
 
+    public async Task RunStructureTransactionAsync(Func<Task> mutation)
+    {
+        try
+        {
+            await _dynamicRecordViewModel.RunStructureTransactionAsync(mutation);
+        }
+        finally
+        {
+            OnPropertyChanged(nameof(Pages));
+            OnPropertyChanged(nameof(SelectedPageId));
+            OnPropertyChanged(nameof(EditableDynamicBlocks));
+        }
+    }
+
+    public Task MoveBeforeAsync(StructureElementRef element, StructureElementRef anchor)
+    {
+        var layout = CaptureLayout();
+        if (StructureMoveOperations.Locate(layout, element) is not { } source ||
+            StructureMoveOperations.Locate(layout, anchor) is not { } target)
+            throw new InvalidOperationException("L’emplacement choisi n’existe plus.");
+
+        return MoveElementAsync(new StructureMoveRequest(
+            element, source.PageId, source.BlockId, target.PageId, target.BlockId, MovePosition.Before, anchor));
+    }
+
     /// <summary>Applies one logical move, which records at most one Undo step.</summary>
     public async Task MoveElementAsync(StructureMoveRequest request, CancellationToken cancellationToken = default)
     {
