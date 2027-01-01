@@ -367,6 +367,22 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         }
     }
 
+    private async Task ShowMoveMenuAsync(StructureElementRef element)
+    {
+        var containers = await _viewModel.GetMoveContainersFromMenuAsync(element);
+        if (containers.Count == 0)
+        {
+            await DisplayAlertAsync("Déplacement impossible", "Aucune destination compatible n’est disponible.", "OK");
+            return;
+        }
+        var selectedContainer = await DisplayActionSheetAsync("Destination", "Annuler", null, containers.Select(item => item.Label).ToArray());
+        var container = containers.FirstOrDefault(item => item.Label == selectedContainer);
+        if (container is null) return;
+        var selectedChoice = await DisplayActionSheetAsync("Position", "Annuler", null, container.Choices.Select(item => item.Label).ToArray());
+        var choice = container.Choices.FirstOrDefault(item => item.Label == selectedChoice);
+        if (choice is not null) await _viewModel.MoveStructureElementFromMenuAsync(choice.Request);
+    }
+
     private async void OnBlockMenuClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: DynamicRecordBlockItem block } ||
@@ -376,8 +392,14 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
         try
         {
             const string addField = "Ajouter un champ…";
-            if (await DisplayActionSheetAsync($"Bloc « {block.Name} »", "Annuler", null, addField) != addField)
+            const string moveBlock = "Déplacer vers…";
+            var action = await DisplayActionSheetAsync($"Bloc « {block.Name} »", "Annuler", null, addField, moveBlock);
+            if (action == moveBlock)
+            {
+                await ShowMoveMenuAsync(StructureElementRef.Block(block.BlockDefinitionId));
                 return;
+            }
+            if (action != addField) return;
 
             var fieldTypes = new Dictionary<string, FieldType>
             {
@@ -432,9 +454,15 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
 
         try
         {
+            const string move = "Déplacer vers…";
             const string delete = "Supprimer le champ";
-            if (await DisplayActionSheetAsync($"Champ « {field.Label} »", "Annuler", null, delete) != delete)
+            var action = await DisplayActionSheetAsync($"Champ « {field.Label} »", "Annuler", null, move, delete);
+            if (action == move)
+            {
+                await ShowMoveMenuAsync(StructureElementRef.Field(field.Id));
                 return;
+            }
+            if (action != delete) return;
             if (!await DisplayAlertAsync("Supprimer ce champ ?", "Cette action retire le champ et sa valeur de la fiche.", "Supprimer", "Annuler"))
                 return;
 
