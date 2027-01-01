@@ -432,6 +432,21 @@ Une clé mobile reste extractible du binaire. Restreindre la clé dans Google Cl
 - Cette vérification est statique. Elle ne prouve pas qu'une page et toutes ses dépendances peuvent être activées à l'exécution, ni que les routes fonctionnent sur Android. Un test runtime de navigation reste nécessaire ; il devra être ajouté dans un environnement MAUI capable d'initialiser le Shell.
 
 
+## Décision — déplacement explicite sans drag-and-drop
+
+**Statut : décision produit et architecture validée ; implémentation à réaliser.**
+
+- Le glisser-déposer est retiré des éditeurs de fiches et de modèles. Ne pas utiliser `DragGestureRecognizer`, `DropGestureRecognizer` ni les API natives Android/iOS pour déplacer pages, blocs, champs ou éléments de liste.
+- Le parcours unique est : sélectionner « Déplacer » sur la source → choisir une destination compatible → choisir une position → prévisualiser si nécessaire → confirmer.
+- La sélection conserve l'identité stable de la source (Guid), son type et son parent. La destination est exprimée par des identifiants stables de page/conteneur et d'ancrage (avant/après un élément ou fin de collection), pas par le libellé ni un index UI conservé.
+- Les règles de compatibilité sont centralisées dans Application : bloc au niveau page, champ autonome au niveau page, champ de bloc dans son bloc uniquement, page entre pages. Aucun déplacement inter-blocs implicite.
+- Une seule session de déplacement est active. L'annulation avant confirmation n'effectue aucune mutation. La commande confirmée applique une seule mutation transactionnelle ; en cas d'échec, la structure et les valeurs précédentes sont conservées/restaurées.
+- Les destinations incompatibles ne sont pas proposées comme choix. L'interface explique les destinations possibles avec des libellés compréhensibles.
+- Le parcours est accessible au tactile, au clavier et avec TalkBack. Aucun geste caché n'est requis.
+- Réutiliser les transformations pures de disposition déjà présentes dans Application après audit ; ne pas créer un second moteur ni une abstraction de drag/drop de remplacement.
+
+**Conséquence :** supprimer les gestionnaires, reconnaisseurs, états, temporisations, auto-scroll, aperçus et ressources visuelles exclusivement liés au drag/drop lorsqu'ils ne sont plus utilisés par aucun autre parcours. Conserver les opérations métier pures et les tests de disposition qui restent pertinents.
+
 ## Décision — transformations pures de disposition des pages
 
 - Les algorithmes de déplacement d'éléments entre positions/pages et de réordonnancement des pages sont centralisés dans `DynamicFormPageLayoutOperations`, dans le projet Application. Cette classe ne dépend ni de MAUI, ni de SQLite, ni des ViewModels.
