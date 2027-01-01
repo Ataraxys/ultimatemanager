@@ -187,9 +187,15 @@ internal sealed class AgendaHistoryPreviewStub : IAgendaHistoryPreviewService
 
 internal sealed class NoopClientDetailsPersistenceService : IClientDetailsPersistenceService
 {
+    public int SaveCallCount { get; private set; }
+
     public Task SaveAsync(
         Client client,
         Guid recordId,
         IReadOnlyDictionary<Guid, string> fieldValues,
-        CancellationToken cancellationToken = default) => Task.CompletedTask;
+        CancellationToken cancellationToken = default)
+    {
+        SaveCallCount++;
+        return Task.CompletedTask;
+    }
 }
