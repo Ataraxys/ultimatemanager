@@ -83,6 +83,36 @@ internal static class PageDuplicationTests
         return Task.CompletedTask;
     }
 
+    public static Task MovesPagesWithoutChangingIdentityOrContents()
+    {
+        var firstId = Guid.NewGuid();
+        var middleId = Guid.NewGuid();
+        var lastId = Guid.NewGuid();
+        var blockId = Guid.NewGuid();
+        var fieldId = Guid.NewGuid();
+        var pages = new[]
+        {
+            new DynamicFormTemplatePage(firstId, "A", 0, [new("Block", blockId, null, 0)]),
+            new DynamicFormTemplatePage(middleId, "B", 1, [new("Field", null, fieldId, 0)]),
+            new DynamicFormTemplatePage(lastId, "C", 2, [])
+        };
+
+        var moved = DynamicFormPageLayoutOperations.MovePageByOffset(pages, firstId, 2);
+        Check(moved is not null, "A valid page move returned no result.");
+        Check(moved!.Select(page => page.Id).SequenceEqual([middleId, lastId, firstId]),
+            "Page move produced an unexpected order.");
+        Check(moved.Select(page => page.DisplayOrder).SequenceEqual([0, 1, 2]),
+            "Page move did not normalize display order.");
+        Check(moved[2].Items.Single().BlockId == blockId &&
+              moved[0].Items.Single().FieldId == fieldId,
+            "Page move changed page contents or stable item references.");
+        Check(pages[0].Id == firstId && pages[0].Items.Single().BlockId == blockId,
+            "Page move mutated the original page collection.");
+        Check(DynamicFormPageLayoutOperations.MovePageByOffset(moved, firstId, 1) is null,
+            "Moving the last page beyond the boundary should be a no-op.");
+        return Task.CompletedTask;
+    }
+
     public static Task RejectsInvalidOrRepeatedReferences()
     {
         var source = new DynamicFormTemplatePage(Guid.NewGuid(), "Source", 0, []);
