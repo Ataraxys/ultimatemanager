@@ -103,4 +103,28 @@ internal static class ExplicitMoveTests
         return Task.CompletedTask;
     }
 
+    public static Task FieldMovesAcrossBlocksPreserveStableIdentityAndOrder()
+    {
+        var layout = Sample(out var page1, out var page2, out var block1, out var block2, out var fields);
+        var source = StructureElementRef.Field(fields[1]);
+        var moved = StructureMoveOperations.Move(layout, new(
+            source, page1, block1, page2, block2, MovePosition.Before,
+            StructureElementRef.Field(fields[0])));
+
+        Check(moved.Status == StructureMoveStatus.Moved,
+            "A compatible field move between blocks was rejected.");
+        Check(moved.Layout.BlockFieldIds[block1].SequenceEqual([fields[0], fields[2]]) &&
+              moved.Layout.BlockFieldIds[block2].SequenceEqual([fields[1]]),
+            "A cross-block field move lost, duplicated or reordered unrelated fields.");
+        Check(moved.Layout.BlockFieldIds.Values.Sum(items => items.Count(id => id == fields[1])) == 1,
+            "The moved field identity must occur exactly once.");
+
+        var stale = StructureMoveOperations.Move(layout, new(
+            source, page1, block1, page2, block2, MovePosition.Before,
+            StructureElementRef.Field(Guid.NewGuid())));
+        Check(stale.Status == StructureMoveStatus.Rejected,
+            "A cross-block field move accepted an anchor that does not exist.");
+        return Task.CompletedTask;
+    }
+
 }
