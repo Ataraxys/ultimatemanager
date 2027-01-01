@@ -33,7 +33,7 @@ public partial class ClientEditViewModel
                     element, source.PageId, source.BlockId, destination.PageId, destination.BlockId,
                     candidate.Position, candidate.Anchor)))
                 .Where(candidate => StructureMoveOperations.Move(layout, candidate.Request).Status == StructureMoveStatus.Moved)
-                .Select((candidate, index) => new MoveChoice($"{index + 1}. {candidate.Label}", candidate.Request))
+                .Select(candidate => new MoveChoice(candidate.Label, candidate.Request))
                 .ToArray();
             if (choices.Length == 0) continue;
 
@@ -41,7 +41,7 @@ public partial class ClientEditViewModel
             var label = $"Page {pageIndex + 1} {pages[pageIndex].Title}".TrimEnd();
             if (destination.BlockId is Guid blockId)
                 label += $" › {DescribeElement(StructureElementRef.Block(blockId))}";
-            containers.Add(new MoveContainer($"{containers.Count + 1}. {label}", choices));
+            containers.Add(new MoveContainer(label, choices));
         }
 
         return containers;
