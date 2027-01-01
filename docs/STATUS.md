@@ -2,22 +2,13 @@
 
 > Ce fichier est le tableau de bord opérationnel unique. Il doit rester court et être mis à jour lorsqu'un lot est livré. La vision produit est dans [PROJECT.md](PROJECT.md), les décisions et l'architecture dans [ARCHITECTURE.md](ARCHITECTURE.md). Les anciens audits détaillés ont été consolidés ici et dans ces deux références ; l'historique Git reste disponible.
 
-## Lot local non commité (au-dessus de `2cfb354f`)
-
-- Sauvegarde explicite (brouillon en mémoire, sans autosave) : fiche contact (`fe078d2d`) et détail de rendez-vous (`2cfb354f`). Cette règle remplace toute mention d'autosave plus bas.
-- Retrait du drag-and-drop de `ClientEditPage` : moteur, analyseur, états, visuels et tests dédiés supprimés. Ceci remplace les mentions de retrait inachevé plus bas.
-- Validé localement sur l'arbre non commité : harness SQLite/Dynamic Forms (`failed=0`), build Android Debug et Release (Release réussi au second essai, après un échec de signature ; moins de 1 Go libre sur C:).
-- Non validé : CI sur un SHA final, appareil ou émulateur.
-- Reste à faire : brouillon de l'éditeur de modèles, unification des sessions d'édition, persistance immédiate des pièces jointes de rendez-vous à examiner, tests d'intégrité complémentaires.
-
 ## État de référence — 1er janvier 2027
 
-- Branche de travail active : `feature/pre-playstore-hardening`. `develop` reste la branche d'intégration uniquement.
-- Dernier commit de documentation : `3ff62cf9a6d3f080b65d564aec99f860d6b05f54`. Dernier commit de code validé par les deux jobs CI : `44824aafc8814339ddd1340a7b8d2214efd9faa3`.
-- CI sur le HEAD `44824aafc8814339ddd1340a7b8d2214efd9faa3` : workflow `53083750087` — harness SQLite/Dynamic Forms **PASS** et build MAUI Android Release **PASS**. Les deux jobs sont terminés avec succès sur ce SHA.
-- Le build précédent `53083252160` sur `26f6d3d2ade7939556ac7d5f523e1a4b5ae77e00` échouait avec 327 erreurs C# dues à des références résiduelles au sous-système drag-and-drop dans `ClientEditPage.xaml.cs`. Le XAML de cette page ne contient plus de `DragGestureRecognizer` ni de `DropGestureRecognizer`, mais le code-behind restauré conserve encore l'ancien moteur d'interaction et doit faire l'objet d'un retrait complet, contrôlé et compilable.
-- Tests Android runtime, gestes tactiles, TalkBack, Voice Access, grandes polices et profilage sur appareil réel : **NOT RUN**.
-- Pas de chantier Play Store ni de génération/signature d'APK par l'agent. Le propriétaire génère et signe localement depuis Visual Studio.
+- Branche active : `feature/pre-playstore-hardening`.
+- HEAD audité avant le dernier lot : `31f57b3ee3af34c9d455883e6d92f804fa9c6f17`.
+- CI sur ce SHA : workflow `53103239891` — harness SQLite/Dynamic Forms **PASS**, build MAUI Android Release **PASS**.
+- Dernier changement UX : `Views/AgendaPage.xaml.cs` ajoute « Supprimer le rendez-vous » au menu contextuel, avec confirmation, appel à `IMeetingService.DeleteAsync` et rafraîchissement de l’agenda. SHA du commit : à confirmer par CI.
+- Ces validations ne couvrent pas les interactions runtime Android, TalkBack, Voice Access ni les tests tactiles sur appareil.
 
 ## Fondations confirmées
 
@@ -64,54 +55,17 @@
 Ne pas recopier ici l'historique complet des commits, les anciens plans de mission ou les rapports d'agents. Ces éléments appartiennent à l'historique Git, pas au contexte permanent des agents.
 
 
-## Lot UX — spécification validée, implémentation à terminer
+## UX — état courant et prochain lot
 
-- [x] Décision produit : palette sémantique globale par module, incluant Agenda ; couleurs de feedback et tags indépendantes.
-- [x] Décision produit : accès aux actions de structure via menus contextuels « … » en consultation, sans mode global d'édition de structure.
-- [x] Décision produit : déplacement dans la page ou vers une autre page, avec insertion avant/après/fin et destinations filtrées selon le type.
-- [ ] Implémenter et brancher les menus contextuels sur tous les éléments Contacts et Agenda.
-- [ ] Remplacer les parcours de déplacement limités à une autre page par le sélecteur commun de zones et d'ancrages.
-- [ ] Ajouter copier/déplacer à l'Agenda en préservant les données historiques et les éléments système.
-- [ ] Auditer toutes les vues et ressources pour supprimer les anciennes couleurs de module, sans altérer feedback ni tags.
-- [ ] Tests de non-régression, build Android Debug/Release et validation tactile sur émulateur/appareil.
+- [x] Décision : palette sémantique globale par module, couleurs d’état et palette des tags indépendantes.
+- [x] Décision : les actions structurelles doivent être accessibles depuis des menus contextuels « … » en consultation, sans mode global de structure.
+- [x] Décision : déplacement explicite par sélection d’un élément puis destination et ancrage ; aucun drag-and-drop.
+- [x] Agenda : menu contextuel avec ouverture/modification, copie au même créneau et suppression avec confirmation. La suppression utilise le service métier et rafraîchit la liste.
+- [ ] Agenda : remplacer « Déplacer / modifier » par un parcours de déplacement explicite avec destination date/créneau.
+- [ ] Contacts : le menu de page de `ClientDetailsPage` ne propose actuellement que l’ajout d’un bloc. Les menus de blocs/champs et les actions ajouter page/champ autonome/liste, copier, déplacer et supprimer ne sont pas unifiés dans cet écran.
+- [ ] Contacts : `ClientEditPage` conserve encore le mode global `IsStructureEditing`, une route `mode=structure` et des commandes d’ajout/édition qui en dépendent. Les menus affichés hors mode ne suffisent pas à prouver que toutes les opérations sont persistées en consultation.
+- [ ] Déplacement : vérifier le sélecteur commun de destinations et d’ancrages, y compris déplacement dans la page courante, compatibilités et IDs stables.
+- [ ] Tests : couvrir ajout/suppression/copie/déplacement, erreurs de persistance, éléments protégés, Workspace et réouverture ; build Android Debug/Release sur le SHA final.
+- [ ] Validation runtime tactile, accessibilité et appareil réel : **NOT RUN**.
 
-Aucun élément de cette liste n'est déclaré livré par la seule mise à jour documentaire. Mettre à jour chaque case uniquement après modification effective et preuve de test sur le SHA concerné.
-
-
-## Avancement — menus contextuels Agenda (lot partiel)
-
-- [x] Les cartes de rendez-vous de l'Agenda disposent d'un menu contextuel discret.
-- [x] L'action « Déplacer / modifier » ouvre l'éditeur existant du rendez-vous, où la date et les horaires peuvent être changés. Ce n'est pas encore un sélecteur de destination dédié.
-- [x] L'action « Copier le rendez-vous » crée un nouvel ID et reprend les informations du rendez-vous ; la copie est créée au même créneau, avec le statut « Prévu ».
-- [ ] Ajouter un vrai parcours « Déplacer » avec choix de date/créneau et retour direct à l'agenda.
-- [ ] Ajouter le menu contextuel partagé aux vues de consultation Contact et aux éléments structurels des fiches.
-- [ ] Remplacer l'action de copie Agenda par un parcours permettant de choisir la date/créneau de destination avant validation.
-- [ ] Exécuter build Android et tests automatisés après ce lot.
-
-
-## Clarification produit — ajout/suppression depuis les menus
-
-- [x] Décision produit : l'ajout de page, bloc et champ est accessible depuis le menu principal de structure ; l'ajout de champ enfant est dans le menu « … » du bloc.
-- [x] Décision produit : la suppression des pages, blocs, champs et objets est accessible depuis leurs menus « … », avec confirmation et respect des éléments protégés.
-- [ ] Déplacer les commandes d'ajout actuellement dans la barre/bouton flottant vers le menu principal de page et les menus de blocs.
-- [ ] Déplacer toutes les commandes de suppression vers les menus contextuels correspondants.
-- [ ] Retirer les gardes IsStructureEditing des actions contextuelles après migration, puis supprimer le mode global et son état ViewModel.
-- [ ] Vérifier qu'aucune commande de structure ne reste uniquement accessible dans EditActionBar ou une feuille globale d'édition.
-
-État observé sur la branche au dernier audit : le mode global est toujours présent dans ClientEditPage.xaml et ClientEditViewModel ; plusieurs menus « … » sont encore masqués ou refusés hors de ce mode. Ce chantier n'est donc pas terminé.
-
-
-## État actuel — menus structurels hors du mode global (partiel)
-
-- [x] Le menu de page est désormais affiché lorsque le modèle est chargé, sans conditionner sa visibilité à IsStructureEditing.
-- [x] Les menus contextuels de bloc et de champ sont affichés sans dépendre de CanShowStructureOptions.
-- [x] Les gestionnaires de menus de page, bloc, champ et objet Liste ne refusent plus l'action uniquement parce que IsStructureEditing est faux.
-- [x] Le menu de page propose « Ajouter un élément… » ; le menu de bloc propose « Ajouter un champ… ».
-- [ ] Le panneau d'ajout et plusieurs opérations de structure dépendent encore de la façon dont le ViewModel charge et persiste le modèle. Vérifier les opérations une par une en mode consultation avant d'élargir davantage.
-- [ ] Le vrai écran ClientDetailsPage n'a pas encore reçu le système de menus structurels partagé ; le parcours actuel passe par ClientEditPage en mode contenu.
-- [ ] Ajouter les actions d'ajout/suppression explicites dans les menus, notamment champ autonome/bloc/page, puis retirer la barre globale et l'état IsStructureEditing sans casser la création d'un nouveau contact.
-- [ ] Unifier le déplacement dans la page courante et entre pages ; vérifier les compatibilités et les IDs stables.
-- [ ] Ajouter tests automatisés couvrant les actions structurelles en mode consultation, échec de persistance, annulation et éléments protégés.
-- [ ] Build Android Debug/Release et validation sur émulateur/appareil non exécutés pour ces changements.
-
-Les changements de visibilité et de gardes sont une étape d'accessibilité, pas une preuve que chaque opération de structure est persistée correctement en consultation. Ne pas déclarer le parcours livré avant les validations ci-dessus.
+Ne pas déclarer le parcours structurel Contacts livré avant d’avoir supprimé les chemins globaux legacy, branché les actions de consultation sur une persistance transactionnelle vérifiée et exécuté les tests correspondants.
