@@ -88,3 +88,14 @@ Aucun élément de cette liste n'est déclaré livré par la seule mise à jour 
 - [ ] Remplacer l'action de copie Agenda par un parcours permettant de choisir la date/créneau de destination avant validation.
 - [ ] Exécuter build Android et tests automatisés après ce lot.
 
+
+## Clarification produit — ajout/suppression depuis les menus
+
+- [x] Décision produit : l'ajout de page, bloc et champ est accessible depuis le menu principal de structure ; l'ajout de champ enfant est dans le menu « … » du bloc.
+- [x] Décision produit : la suppression des pages, blocs, champs et objets est accessible depuis leurs menus « … », avec confirmation et respect des éléments protégés.
+- [ ] Déplacer les commandes d'ajout actuellement dans la barre/bouton flottant vers le menu principal de page et les menus de blocs.
+- [ ] Déplacer toutes les commandes de suppression vers les menus contextuels correspondants.
+- [ ] Retirer les gardes IsStructureEditing des actions contextuelles après migration, puis supprimer le mode global et son état ViewModel.
+- [ ] Vérifier qu'aucune commande de structure ne reste uniquement accessible dans EditActionBar ou une feuille globale d'édition.
+
+État observé sur la branche au dernier audit : le mode global est toujours présent dans ClientEditPage.xaml et ClientEditViewModel ; plusieurs menus « … » sont encore masqués ou refusés hors de ce mode. Ce chantier n'est donc pas terminé.
