@@ -386,7 +386,19 @@
                                                                 MinimumWidthRequest="34" MinimumHeightRequest="34"
                                                                 Clicked="OnFieldMenuClicked"
                                                                 IsVisible="{Binding IsAgendaHistory, Converter={StaticResource InverseBooleanConverter}}"
-                                                                SemanticProperties.Description="Actions du champ" />
+                                                                SemanticProperties.Description="Actions du champ">
+                                                            <Button.Triggers>
+                                                                <DataTrigger TargetType="Button" Binding="{Binding IsStructureProtected}" Value="True">
+                                                                    <Setter Property="IsVisible" Value="False" />
+                                                                </DataTrigger>
+                                                                <DataTrigger TargetType="Button" Binding="{Binding IsMeetings}" Value="True">
+                                                                    <Setter Property="IsVisible" Value="False" />
+                                                                </DataTrigger>
+                                                                <DataTrigger TargetType="Button" Binding="{Binding IsLegacyAgendaField}" Value="True">
+                                                                    <Setter Property="IsVisible" Value="False" />
+                                                                </DataTrigger>
+                                                            </Button.Triggers>
+                                                        </Button>
                                                     </Grid>
                                                     <Label Text="{Binding DisplayValue}"
                                                            IsVisible="{Binding IsValueReadOnly}"
