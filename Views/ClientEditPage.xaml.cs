@@ -353,12 +353,13 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
     private async void OnBlockOptionsClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: DynamicRecordBlockItem block } ||
-            block.IsStandaloneGroup)
+            block.IsStandaloneGroup || block.IsAgendaWidget || block.IsAgendaHistoryList ||
+            block.Fields.Any(field => field.IsStructureProtected || field.IsMeetings || field.IsAgendaHistory))
             return;
-        // The required agenda section is movable/copyable, but cannot be deleted:
-        // it anchors every appointment record and its custom detail fields.
+
+        // Required containers can be moved, but cannot be copied, edited structurally or deleted.
         var actions = block.IsSystemRequired
-            ? new[] { "Ajouter un champ…", "Déplacer vers…", "Copier", "Enregistrer comme modèle" }
+            ? new[] { "Déplacer vers…" }
             : new[] { "Ajouter un champ…", "Déplacer vers…", "Copier", "Enregistrer comme modèle", "Supprimer le bloc" };
         var selected = await DisplayActionSheetAsync(
             block.IsStandaloneGroup ? "Champ autonome" : $"Bloc « {block.Name} »",
@@ -390,7 +391,10 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
         if (sender is not Button { BindingContext: DynamicRecordFieldItem field })
             return;
 
-        var isProtectedAgendaField = _viewModel.IsExternalRecord && field.IsStructureProtected;
+        var isProtectedAgendaField = field.IsStructureProtected || field.IsMeetings ||
+            field.IsAgendaHistory || field.IsLegacyAgendaField;
+        if (isProtectedAgendaField)
+            return;
         var sourceBlock = _viewModel.FindBlock(field);
         if (sourceBlock is null || sourceBlock.IsStandaloneGroup)
         {
