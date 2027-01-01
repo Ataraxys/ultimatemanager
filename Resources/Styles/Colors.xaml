@@ -1,19 +1,48 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
-    <Color x:Key="Primary">#176B57</Color><Color x:Key="PrimaryDark">#A7D8C8</Color><Color x:Key="PrimaryDarkText">#102F28</Color>
-    <Color x:Key="Secondary">#E4F1EC</Color><Color x:Key="SecondaryDarkText">#B8DED1</Color><Color x:Key="Tertiary">#C47B55</Color>
-    <Color x:Key="White">#FFFFFF</Color><Color x:Key="Black">#18231F</Color><Color x:Key="Magenta">#176B57</Color>
-    <Color x:Key="MidnightBlue">#183B33</Color><Color x:Key="OffBlack">#F2F5F3</Color>
-    <Color x:Key="Gray100">#F2F5F3</Color><Color x:Key="Gray200">#E1E8E4</Color><Color x:Key="Gray300">#C4D0CA</Color>
-    <Color x:Key="Gray400">#94A39B</Color><Color x:Key="Gray500">#65746C</Color><Color x:Key="Gray600">#46544D</Color>
-    <Color x:Key="Gray900">#1D2A24</Color><Color x:Key="Gray950">#111A17</Color>
-    <Color x:Key="PageBackground">#F2F5F3</Color><Color x:Key="Surface">#FFFFFF</Color><Color x:Key="SurfaceAlt">#E4F1EC</Color>
-    <Color x:Key="TextPrimary">#18231F</Color><Color x:Key="TextSecondary">#65746C</Color><Color x:Key="TextDisabled">#94A39B</Color>
-    <Color x:Key="Border">#E1E8E4</Color><Color x:Key="Accent">#176B57</Color><Color x:Key="AccentSoft">#E4F1EC</Color>
-    <Color x:Key="OnAccent">#FFFFFF</Color><Color x:Key="Danger">#B84C4C</Color>
-    <Color x:Key="DragTargetBackground">#E4F1EC</Color><Color x:Key="DragTargetBorder">#176B57</Color>
-    <Color x:Key="DragSourceBackground">#E4F1EC</Color><Color x:Key="DragInactiveBackground">#E4F1EC</Color>
-    <Color x:Key="DragInactiveBorder">#E1E8E4</Color>
+    <!-- Surfaces and typography: neutral foundations keep the functional colors expressive without overwhelming content. -->
+    <Color x:Key="Primary">#2878F0</Color><Color x:Key="PrimaryDark">#DCEAFF</Color><Color x:Key="PrimaryDarkText">#164A9A</Color>
+    <Color x:Key="Secondary">#EAF2FF</Color><Color x:Key="SecondaryDarkText">#315B91</Color><Color x:Key="Tertiary">#F97360</Color>
+    <Color x:Key="White">#FFFFFF</Color><Color x:Key="Black">#182235</Color><Color x:Key="Magenta">#EC4899</Color>
+    <Color x:Key="MidnightBlue">#182235</Color><Color x:Key="OffBlack">#F6F8FC</Color>
+    <Color x:Key="Gray100">#F6F8FC</Color><Color x:Key="Gray200">#E8EDF5</Color><Color x:Key="Gray300">#D4DCE8</Color>
+    <Color x:Key="Gray400">#AAB6C7</Color><Color x:Key="Gray500">#66758B</Color><Color x:Key="Gray600">#4B5A70</Color>
+    <Color x:Key="Gray900">#263449</Color><Color x:Key="Gray950">#182235</Color>
+    <Color x:Key="PageBackground">#F6F8FC</Color><Color x:Key="Surface">#FFFFFF</Color><Color x:Key="SurfaceAlt">#F0F4FA</Color>
+    <Color x:Key="TextPrimary">#182235</Color><Color x:Key="TextSecondary">#66758B</Color><Color x:Key="TextDisabled">#8C98A9</Color>
+    <Color x:Key="Border">#E2E8F0</Color><Color x:Key="Accent">#2878F0</Color><Color x:Key="AccentSoft">#EAF2FF</Color>
+    <Color x:Key="OnAccent">#FFFFFF</Color>
+
+    <!-- Stable functional identity: one accent per major product area. -->
+    <Color x:Key="Contact">#2878F0</Color><Color x:Key="ContactSoft">#EAF2FF</Color>
+    <Color x:Key="Group">#8B5CF6</Color><Color x:Key="GroupSoft">#F1EBFF</Color>
+    <Color x:Key="Activity">#F97360</Color><Color x:Key="ActivitySoft">#FFF0EC</Color>
+    <Color x:Key="Agenda">#0F9F91</Color><Color x:Key="AgendaSoft">#E5F8F5</Color>
+    <Color x:Key="Documents">#C88708</Color><Color x:Key="DocumentsSoft">#FFF5DD</Color>
+    <Color x:Key="Statistics">#DB4B91</Color><Color x:Key="StatisticsSoft">#FCECF4</Color>
+
+    <!-- System feedback colors are independent from feature accents and user tags. -->
+    <Color x:Key="Success">#18794E</Color><Color x:Key="Warning">#A65A00</Color>
+    <Color x:Key="Information">#245FC4</Color><Color x:Key="Danger">#B42318</Color>
+    <Color x:Key="NeutralState">#64748B</Color>
+
+    <!-- Reusable tag palette: deterministic assignment is based on the tag identity/text, not the current screen. -->
+    <Color x:Key="Tag01Background">#E5F0FF</Color><Color x:Key="Tag01Foreground">#174A91</Color>
+    <Color x:Key="Tag02Background">#F0E9FF</Color><Color x:Key="Tag02Foreground">#5932A5</Color>
+    <Color x:Key="Tag03Background">#FFEAE5</Color><Color x:Key="Tag03Foreground">#9A3827</Color>
+    <Color x:Key="Tag04Background">#DFF6F0</Color><Color x:Key="Tag04Foreground">#12634F</Color>
+    <Color x:Key="Tag05Background">#FFF2D6</Color><Color x:Key="Tag05Foreground">#805000</Color>
+    <Color x:Key="Tag06Background">#FCE7F1</Color><Color x:Key="Tag06Foreground">#922653</Color>
+    <Color x:Key="Tag07Background">#E5F4E4</Color><Color x:Key="Tag07Foreground">#28602A</Color>
+    <Color x:Key="Tag08Background">#E1F2F8</Color><Color x:Key="Tag08Foreground">#15556B</Color>
+    <Color x:Key="Tag09Background">#F1EEE7</Color><Color x:Key="Tag09Foreground">#5F5140</Color>
+    <Color x:Key="Tag10Background">#E9ECF3</Color><Color x:Key="Tag10Foreground">#3F4A60</Color>
+
+    <!-- Legacy drag visuals remain temporarily until the explicit move workflow replaces them. -->
+    <Color x:Key="DragTargetBackground">#EAF2FF</Color><Color x:Key="DragTargetBorder">#2878F0</Color>
+    <Color x:Key="DragSourceBackground">#EAF2FF</Color><Color x:Key="DragInactiveBackground">#F0F4FA</Color>
+    <Color x:Key="DragInactiveBorder">#E2E8F0</Color>
+
     <SolidColorBrush x:Key="BorderBrush" Color="{DynamicResource Border}"/>
     <SolidColorBrush x:Key="DragTargetBorderBrush" Color="{DynamicResource DragTargetBorder}"/>
     <SolidColorBrush x:Key="PrimaryBrush" Color="{DynamicResource Primary}"/><SolidColorBrush x:Key="SecondaryBrush" Color="{DynamicResource Secondary}"/>

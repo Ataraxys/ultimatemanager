@@ -7,11 +7,7 @@
         public App(IServiceProvider services)
         {
             InitializeComponent();
-            // Apply the saved palette before creating the Shell. ThemeService updates
-            // application resources in place, so changing themes must not recreate
-            // the navigation root or discard the current navigation state.
-            var themeService = services.GetRequiredService<UltimateManager.Services.ThemeService>();
-            themeService.ApplySavedTheme();
+            UserAppTheme = AppTheme.Light;
 
             _appShell = services.GetRequiredService<AppShell>();
         }

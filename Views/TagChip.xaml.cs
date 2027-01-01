@@ -34,7 +34,15 @@ public partial class TagChip : ContentView
     {
         var tag = (Tag ?? string.Empty).Trim();
         TagLabel.Text = tag;
+        if (tag.Length == 0)
+        {
+            Bubble.BackgroundColor = Colors.Transparent;
+            TagLabel.TextColor = Colors.Transparent;
+            return;
+        }
 
+        // Stable FNV-1a hash: the same tag keeps the same one of ten palette colors
+        // regardless of the screen or the order in which tags are rendered.
         var hash = 2166136261u;
         foreach (var character in tag.ToUpperInvariant())
         {
@@ -42,13 +50,20 @@ public partial class TagChip : ContentView
             hash = unchecked(hash * 16777619u);
         }
 
-        var hue = (hash % 360) / 360d;
-        var lightBackground = Color.FromHsla(hue, 0.55, 0.91);
-        var darkBackground = Color.FromHsla(hue, 0.48, 0.25);
-        var lightForeground = Color.FromHsla(hue, 0.55, 0.30);
-        var darkForeground = Color.FromHsla(hue, 0.48, 0.84);
+        var paletteIndex = (hash % 10) + 1;
+        var prefix = $"Tag{paletteIndex:00}";
+        var resources = Application.Current?.Resources;
+        if (resources is null ||
+            !resources.TryGetValue(prefix + "Background", out var background) ||
+            !resources.TryGetValue(prefix + "Foreground", out var foreground) ||
+            background is not Color backgroundColor ||
+            foreground is not Color foregroundColor)
+        {
+            Bubble.BackgroundColor = Color.FromArgb("#E5F0FF");
+            TagLabel.TextColor = Color.FromArgb("#174A91");
+            return;
+        }
 
-        Bubble.SetAppThemeColor(BackgroundColorProperty, lightBackground, darkBackground);
-        TagLabel.SetAppThemeColor(Label.TextColorProperty, lightForeground, darkForeground);
-    }
-}
+        Bubble.BackgroundColor = backgroundColor;
+        TagLabel.TextColor = foregroundColor;
+    }}

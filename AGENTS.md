@@ -46,6 +46,8 @@ UltimateManager est une application professionnelle .NET MAUI .NET 10, local-fir
 
 ## 4. Méthode de travail obligatoire
 
+**Règle de continuité et d'exécution :** chaque demande du propriétaire « continue » signifie poursuivre directement l'implémentation sur le dépôt et la branche de travail active. Réaliser à chaque passage le plus grand lot cohérent et vérifiable possible ; ne pas se limiter à des recommandations, plans ou audits lorsque le code peut être modifié. Avant et après chaque lot, vérifier les frontières d'architecture, les contrats, les appelants, les invariants de données, l'accessibilité et les régressions. Exécuter les validations disponibles, corriger les échecs causés par le lot, mettre à jour les sources documentaires canoniques et fournir un rapport distinguant clairement réalisé, testé et non vérifié. Ne demander une décision que si un blocage réel ou un choix produit irréversible l'exige.
+
 1. Lire AGENTS.md et STATUS.md ; examiner les décisions pertinentes et les retours récents du propriétaire sur le même parcours.
 2. Inspecter le HEAD, la branche, le diff, les appelants, les tests et les chemins complets avant toute modification.
 3. Tracer le flux concerné de bout en bout : UI/binding → ViewModel → cas d'usage/service → repository/persistance → retour UI/navigation. Examiner les autres écrans qui réutilisent le contrat.
@@ -67,7 +69,7 @@ UltimateManager est une application professionnelle .NET MAUI .NET 10, local-fir
 
 ## 6. Git et collaboration
 
-- Branche de travail actuelle : feature/pre-playstore-hardening. Ne pas travailler sur develop, créer une branche, changer de branche ou lancer un worktree sans autorisation explicite.
+- Branche de travail actuelle : `develop`. Le propriétaire a explicitement demandé d'y intégrer la branche de travail et d'y poursuivre l'implémentation. Continuer sur `develop` ; ne pas créer de branche, changer de branche ou lancer un worktree sans autorisation explicite.
 - Garder un seul flux de travail cohérent. Éviter les commits intermédiaires qui déclenchent des CI concurrentes ; regrouper les changements logiques, valider, puis committer/pousser selon les autorisations disponibles.
 - Un seul agent est propriétaire des écritures sur un même fichier à un instant donné. Les agents parallèles peuvent rechercher ou auditer ; répartir les modifications sur des fichiers disjoints et faire une revue d'intégration.
 - Ne pas modifier/supprimer les données, secrets, clés, configurations de signature ou fichiers locaux. Ne jamais committer de secret.

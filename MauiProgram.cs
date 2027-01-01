@@ -98,7 +98,6 @@ namespace UltimateManager
             builder.Services.AddSingleton<IMeetingService, SqliteMeetingService>();
             builder.Services.AddSingleton<IMeetingReminderService, MeetingReminderService>();
             builder.Services.AddSingleton<DynamicFieldValueSerializer>();
-            builder.Services.AddSingleton<ThemeService>();
             builder.Services.AddSingleton(_ => new HttpClient
             {
                 Timeout = TimeSpan.FromSeconds(20)
