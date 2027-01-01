@@ -11,12 +11,7 @@
              Title="Client">
     <Grid RowDefinitions="*,Auto">
     <ScrollView x:Name="ClientEditScrollView" Grid.Row="0">
-        <ScrollView.GestureRecognizers>
-        </ScrollView.GestureRecognizers>
         <VerticalStackLayout Padding="20,16,20,28" Spacing="16">
-            <VerticalStackLayout.GestureRecognizers>
-                
-            </VerticalStackLayout.GestureRecognizers>
             <Border Padding="12,9" StrokeThickness="0" StrokeShape="RoundRectangle 12"
                     BackgroundColor="{DynamicResource Secondary}"
                     IsVisible="{Binding IsNewClient}">
@@ -35,7 +30,7 @@
                 <Label Text="MODE CONTENU  ·  Modifiez les informations. La structure de la fiche reste inchangée."
                        FontSize="12" TextColor="{DynamicResource Contact}" />
             </Border>
-            <VerticalStackLayout Spacing="8" IsVisible="{Binding IsContactContext}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}">
+            <VerticalStackLayout Spacing="8" IsVisible="{Binding IsContactContext}">
                 <Label Text="Identité" Style="{StaticResource SectionTitle}" />
                 <Entry Text="{Binding Identity}" Placeholder="Nom, prénom, entreprise…" ReturnType="Next"
                        IsReadOnly="{Binding IsIdentityEditable, Converter={StaticResource InverseBooleanConverter}}" />
@@ -65,11 +60,6 @@
                     StrokeShape="RoundRectangle 12"
                     IsVisible="{Binding SelectedTemplatePreview, Converter={StaticResource StringNotEmptyConverter}}">
                 <VerticalStackLayout Spacing="4">
-                                                        <VerticalStackLayout.Triggers>
-                                                            <DataTrigger TargetType="VerticalStackLayout" Binding="{Binding Source={x:Reference EditPage}, Path=IsFieldDragActive}" Value="True">
-                                                                <Setter Property="Opacity" Value="0.32" />
-                                                            </DataTrigger>
-                                                        </VerticalStackLayout.Triggers>
                     <Label Text="Aperçu" FontAttributes="Bold" />
                     <Label Text="{Binding SelectedTemplatePreview}" TextColor="{DynamicResource Gray500}" />
                 </VerticalStackLayout>
@@ -80,8 +70,6 @@
 
             <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
                 <ScrollView x:Name="PageTabsScrollView" Orientation="Horizontal" HorizontalScrollBarVisibility="Never" HorizontalOptions="Fill">
-                    <ScrollView.GestureRecognizers>
-                    </ScrollView.GestureRecognizers>
                     <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Pages}" Spacing="8">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="application:DynamicFormTemplatePage">
@@ -127,30 +115,17 @@
                 <Label Text="Déposez sur une zone bleue entre les éléments, sur un onglet ou en fin de page."
                        FontSize="12" FontAttributes="Bold"
                        TextColor="{DynamicResource Contact}">
-                    <Label.Triggers>
-                        <DataTrigger TargetType="Label" Binding="{Binding Source={x:Reference EditPage}, Path=IsFieldDragActive}" Value="True">
-                            <Setter Property="Text" Value="Déposez sur une zone bleue entre les champs ou en fin de bloc." />
-                        </DataTrigger>
-                    </Label.Triggers>
                 </Label>
             </Border>
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding EditableDynamicBlocks}" Spacing="12">
-                <VerticalStackLayout.GestureRecognizers>
-
-                </VerticalStackLayout.GestureRecognizers>
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="viewModels:DynamicRecordBlockItem">
                         <VerticalStackLayout Spacing="0"
                                              IsVisible="{Binding IsLegacyAgendaHistoryOnly, Converter={StaticResource InverseBooleanConverter}}">
                             <Grid AutomationId="InsertionBefore" HeightRequest="36" Margin="0,3" IsVisible="{Binding CanReceiveReorder}">
-                                <Grid.GestureRecognizers>
-                                </Grid.GestureRecognizers>
                                 <Grid.Triggers>
                                     <DataTrigger TargetType="Grid" Binding="{Binding Source={x:Reference EditPage}, Path=IsBlockDragActive}" Value="True">
                                         <Setter Property="IsVisible" Value="True" />
-                                    </DataTrigger>
-                                    <DataTrigger TargetType="Grid" Binding="{Binding IsDragSource}" Value="True">
-                                        <Setter Property="IsVisible" Value="False" />
                                     </DataTrigger>
                                     <DataTrigger TargetType="Grid" Binding="{Binding IsNoOpInsertionTarget}" Value="True">
                                         <Setter Property="IsVisible" Value="True" />
@@ -213,12 +188,6 @@
                                         <Setter Property="StrokeThickness" Value="2" />
                                         <Setter Property="Opacity" Value="1" />
                                     </DataTrigger>
-                                    <DataTrigger TargetType="Border" Binding="{Binding IsDragSource}" Value="True">
-                                        <Setter Property="BackgroundColor" Value="{DynamicResource DragSourceBackground}" />
-                                        <Setter Property="Stroke" Value="{DynamicResource Contact}" />
-                                        <Setter Property="StrokeThickness" Value="2.5" />
-                                        <Setter Property="Opacity" Value="1" />
-                                    </DataTrigger>
                                     <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EditPage}, Path=IsCopyModeActive}" Value="True">
                                         <Setter Property="BackgroundColor" Value="{DynamicResource DragInactiveBackground}" />
                                         <Setter Property="Stroke" Value="{DynamicResource DragInactiveBorder}" />
@@ -236,13 +205,8 @@
                                 </HorizontalStackLayout>
                                 <HorizontalStackLayout Spacing="4" IsVisible="{Binding IsStandaloneGroup}" HorizontalOptions="End"
                                                        >
-                                    <HorizontalStackLayout.Triggers>
-                                        <DataTrigger TargetType="HorizontalStackLayout" Binding="{Binding Source={x:Reference EditPage}, Path=IsFieldDragActive}" Value="True">
-                                            <Setter Property="Opacity" Value="0.32" />
-                                        </DataTrigger>
-                                    </HorizontalStackLayout.Triggers>
                                     
-                                    <Grid WidthRequest="48" HeightRequest="48" BackgroundColor="Transparent" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" SemanticProperties.Description="{Binding LockDescription}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}">
+                                    <Grid WidthRequest="48" HeightRequest="48" BackgroundColor="Transparent" SemanticProperties.Description="{Binding LockDescription}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}">
                                         <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnBlockLockIconClicked" /></Grid.GestureRecognizers>
                                         <Grid WidthRequest="22" HeightRequest="24" HorizontalOptions="Center" VerticalOptions="Center">
                                             <Path Data="M6,10 H18 A2,2 0 0 1 20,12 V20 A2,2 0 0 1 18,22 H6 A2,2 0 0 1 4,20 V12 A2,2 0 0 1 6,10 Z"
@@ -274,12 +238,10 @@
                                     </Grid>
                                 </HorizontalStackLayout>
                                 <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="2"
-                                      InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}"
                                       IsVisible="{Binding ShowBlockHeader}">
                                     
                                     <Entry Text="{Binding Name}" Placeholder="Nom du bloc" FontAttributes="Bold"
-                                           IsEnabled="{Binding IsSystemRequired, Converter={StaticResource InverseBooleanConverter}}"
-                                           InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsReadOnly="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
+                                           IsEnabled="{Binding IsSystemRequired, Converter={StaticResource InverseBooleanConverter}}" IsReadOnly="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
                                     
                                     <Grid Grid.Column="1" WidthRequest="48" HeightRequest="48" BackgroundColor="Transparent"
                                           SemanticProperties.Description="{Binding LockDescription}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}">
@@ -312,34 +274,16 @@
                                             </Ellipse>
                                         </Grid>
                                     </Grid>
-                                    <Border Grid.Column="2" Padding="0" BackgroundColor="{DynamicResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 10" WidthRequest="48" HeightRequest="48"
-                                            IsVisible="{Binding CanEditBlockStructure}"
-                                            SemanticProperties.Description="Maintenir pour déplacer le bloc">
-</Border>
-                                    <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnBlockOptionsClicked" Padding="8,2" WidthRequest="48" HeightRequest="48" FontSize="20" BackgroundColor="Transparent" TextColor="{DynamicResource Contact}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding CanShowStructureOptions}" SemanticProperties.Description="Options du bloc" />
+                                    <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnBlockOptionsClicked" Padding="8,2" WidthRequest="48" HeightRequest="48" FontSize="20" BackgroundColor="Transparent" TextColor="{DynamicResource Contact}" IsVisible="{Binding CanShowStructureOptions}" SemanticProperties.Description="Options du bloc" />
                                 </Grid>
                                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
                                     <BindableLayout.ItemTemplate>
                                         <DataTemplate x:DataType="viewModels:DynamicRecordFieldItem">
                                             <VerticalStackLayout Spacing="0"
                                                                  IsVisible="{Binding IsAgendaHistory, Converter={StaticResource InverseBooleanConverter}}">
-                                                <VerticalStackLayout.Triggers>
-                                                    <DataTrigger TargetType="VerticalStackLayout" Binding="{Binding IsDragSource}" Value="True">
-                                                        <Setter Property="BackgroundColor" Value="{DynamicResource DragSourceBackground}" />
-                                                        <Setter Property="Opacity" Value="1" />
-                                                    </DataTrigger>
-                                                </VerticalStackLayout.Triggers>
 <Grid AutomationId="InsertionBefore" IsVisible="{Binding CanReceiveReorder}"
                                                         HeightRequest="34" Margin="0,2">
-                                                        <Grid.GestureRecognizers>
-                                                        </Grid.GestureRecognizers>
                                                         <Grid.Triggers>
-                                                            <DataTrigger TargetType="Grid" Binding="{Binding IsDropScopeActive}" Value="True">
-                                                                <Setter Property="IsVisible" Value="True" />
-                                                            </DataTrigger>
-                                                            <DataTrigger TargetType="Grid" Binding="{Binding IsDragSource}" Value="True">
-                                                                <Setter Property="IsVisible" Value="False" />
-                                                            </DataTrigger>
                                                             <DataTrigger TargetType="Grid" Binding="{Binding IsNoOpInsertionTarget}" Value="True">
                                                                 <Setter Property="IsVisible" Value="True" />
                                                             </DataTrigger>
@@ -390,33 +334,19 @@
                                                     <VerticalStackLayout Spacing="4">
                                                         
                                                 <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
-                                                     <Grid.Triggers>
-                                                         <DataTrigger TargetType="Grid" Binding="{Binding Source={x:Reference EditPage}, Path=IsFieldDragActive}" Value="True">
-                                                             <Setter Property="Opacity" Value="0.32" />
-                                                         </DataTrigger>
-                                                         <DataTrigger TargetType="Grid" Binding="{Binding IsDragSource}" Value="True">
-                                                             <Setter Property="Opacity" Value="1" />
-                                                         </DataTrigger>
-                                                     </Grid.Triggers>
                                                      <Image Source="{Binding Icon}" WidthRequest="16" HeightRequest="16" VerticalOptions="Center" />
-                                                     <Label Grid.Column="1" Text="{Binding Label}" FontSize="13" TextColor="{DynamicResource Gray500}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
+                                                     <Label Grid.Column="1" Text="{Binding Label}" FontSize="13" TextColor="{DynamicResource Gray500}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing, Converter={StaticResource InverseBooleanConverter}}" />
                                                       <Entry Grid.Column="1" Text="{Binding Label}" Placeholder="Nom du champ"
-                                                             IsEnabled="{Binding IsStructureProtected, Converter={StaticResource InverseBooleanConverter}}"
-                                                             InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
-                                                      <Border Grid.Column="2" Padding="0" BackgroundColor="{DynamicResource Secondary}" StrokeThickness="0" StrokeShape="RoundRectangle 10" WidthRequest="48" HeightRequest="48"
-                                                              IsVisible="{Binding CanEditStructure}" SemanticProperties.Description="Maintenir pour déplacer le champ">
-</Border>
+                                                             IsEnabled="{Binding IsStructureProtected, Converter={StaticResource InverseBooleanConverter}}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                                      
-                                                     <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnFieldOptionsClicked" Padding="8,2" WidthRequest="48" HeightRequest="48" FontSize="20" BackgroundColor="Transparent" TextColor="{DynamicResource Contact}" InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}" IsVisible="{Binding CanShowStructureOptions}" SemanticProperties.Description="Options du champ" />
+                                                     <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnFieldOptionsClicked" Padding="8,2" WidthRequest="48" HeightRequest="48" FontSize="20" BackgroundColor="Transparent" TextColor="{DynamicResource Contact}" IsVisible="{Binding CanShowStructureOptions}" SemanticProperties.Description="Options du champ" />
                                                 </Grid>
                                                 <VerticalStackLayout IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
-                                                                     InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}"
                                                                      Spacing="3">
                                                     <Entry Text="{Binding OptionsText, Mode=TwoWay}" Placeholder="Options : option 1 ; option 2"
                                                            IsVisible="{Binding IsDropdown}" Unfocused="OnFieldOptionsUnfocused" />
                                                 </VerticalStackLayout>
                                                 <VerticalStackLayout IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.CanEditFieldValues}"
-                                                                     InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}"
                                                                      Spacing="8">
                                                 <Grid IsVisible="{Binding IsSimple}" ColumnDefinitions="*,Auto" ColumnSpacing="6">
                                                     <Entry Text="{Binding Value}" Placeholder="Saisir une valeur" Keyboard="{Binding InputKeyboard}" IsReadOnly="{Binding IsValueReadOnly}" />
@@ -559,40 +489,7 @@
                                             Clicked="OnOpenAgendaHistoryClicked" HorizontalOptions="Start"
                                             Padding="10,4" Style="{StaticResource QuietButton}" />
                                 </VerticalStackLayout>
-                                <VerticalStackLayout IsVisible="{Binding IsFieldEndDropTarget}">
-                                    <VerticalStackLayout.Triggers>
-                                        <!-- The per-block flag is only a target hint. The page-level
-                                             drag session is authoritative: a stale recycled item flag
-                                             must never leave the tail insertion zone visible. -->
-                                        <DataTrigger TargetType="VerticalStackLayout"
-                                                     Binding="{Binding Source={x:Reference EditPage}, Path=IsFieldDragActive}"
-                                                     Value="False">
-                                            <Setter Property="IsVisible" Value="False" />
-                                        </DataTrigger>
-                                    </VerticalStackLayout.Triggers>
-                                    <Border HeightRequest="38" Padding="4,2" Margin="0,4"
-                                            Stroke="{DynamicResource DragTargetBorder}" StrokeThickness="1" StrokeShape="RoundRectangle 10"
-                                            BackgroundColor="{DynamicResource DragTargetBackground}"
-                                            IsVisible="{Binding IsStandaloneGroup, Converter={StaticResource InverseBooleanConverter}}">
-                                        <Border.GestureRecognizers>
-                                        </Border.GestureRecognizers>
-                                        <Border AutomationId="TailInsertionIndicator" HeightRequest="30" Margin="6,0" Padding="8,3"
-                                                VerticalOptions="Center" Stroke="{DynamicResource DragTargetBorder}" StrokeThickness="1" StrokeShape="RoundRectangle 9"
-                                                BackgroundColor="{DynamicResource DragTargetBackground}">
-                                            <Border.Triggers>
-                                                <DataTrigger TargetType="Border" Binding="{Binding IsNoOpInsertionTarget}" Value="True">
-                                                    <Setter Property="BackgroundColor" Value="#E1E3E6" />
-                                                    <Setter Property="Stroke" Value="#9AA0A6" />
-                                                    <Setter Property="Opacity" Value="0.55" />
-                                                </DataTrigger>
-                                            </Border.Triggers>
-                                            <Label Text="↓" FontSize="18" FontAttributes="Bold"
-                                                   TextColor="{DynamicResource Contact}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
-                                        </Border>
-                                    </Border>
-                                </VerticalStackLayout>
                                 <Button Text="Ajouter ici" ImageSource="plus.svg" Clicked="OnInsertAfterBlockClicked"
-                                        InputTransparent="{Binding Source={x:Reference EditPage}, Path=IsReorderDragActive}"
                                         HorizontalOptions="Start" MinimumHeightRequest="44"
                                         Padding="12,8" CornerRadius="12" BackgroundColor="{DynamicResource Secondary}"
                                         TextColor="{DynamicResource Contact}"
@@ -608,8 +505,6 @@
                     HeightRequest="42" Padding="4,2" Stroke="{DynamicResource DragTargetBorder}" StrokeThickness="1"
                     StrokeShape="RoundRectangle 10" BackgroundColor="{DynamicResource DragTargetBackground}"
                     IsVisible="{Binding Source={x:Reference EditPage}, Path=IsPageEndDropZoneVisible}" >
-                <Border.GestureRecognizers>
-                </Border.GestureRecognizers>
                 <Grid>
                     <Border AutomationId="TailInsertionIndicator" HeightRequest="32" Margin="6,0" Padding="8,3"
                             VerticalOptions="Center" Stroke="{DynamicResource DragTargetBorder}" StrokeThickness="1" StrokeShape="RoundRectangle 9"

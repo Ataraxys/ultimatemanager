@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
 	<OutputType>Exe</OutputType>
 	<TargetFramework>net10.0</TargetFramework>
@@ -20,8 +20,6 @@
 	<ProjectReference Include="..\..\src\UltimateManager.Application\UltimateManager.Application.csproj" />
 	<ProjectReference Include="..\..\src\UltimateManager.Infrastructure\UltimateManager.Infrastructure.csproj" />
 	<Compile Include="..\..\ViewModels\RecordEditingSession.cs" Link="Production\RecordEditingSession.cs" />
-	<Compile Include="..\..\Views\StructureEditorEngine.cs" Link="Production\StructureEditorEngine.cs" />
-	<Compile Include="..\..\Views\DragPayloadParser.cs" Link="Production\DragPayloadParser.cs" />
 	<Compile Include="..\..\ViewModels\CalendarDayItem.cs" Link="Production\CalendarDayItem.cs" />
 	<Compile Include="..\..\Services\IClientService.cs" Link="Production\IClientService.cs" />
 	<Compile Include="..\..\Services\IClientBackupService.cs" Link="Production\IClientBackupService.cs" />

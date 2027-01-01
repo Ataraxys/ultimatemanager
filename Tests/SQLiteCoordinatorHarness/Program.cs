@@ -1,4 +1,4 @@
-using SQLitePCL;
+﻿using SQLitePCL;
 using UltimateManager.Application.Abstractions;
 using System.Text.Json;
 using System.IO.Compression;
@@ -8,7 +8,6 @@ using UltimateManager.Models.Backup;
 using UltimateManager.Services;
 using UltimateManager.Infrastructure.Persistence.Meetings;
 using UltimateManager.ViewModels;
-using UltimateManager.Views;
 
 raw.SetProvider(new SQLite3Provider_e_sqlite3());
 
@@ -16,28 +15,12 @@ var tests = new (string Name, Func<Task> Test)[]
 {
     ("EDIT_01_SHARED_SESSION_SNAPSHOT_LOCKS_ROLLBACK", TestSharedEditingSession),
     ("EDIT_02_DRAFT_VALUES_USE_FIELD_IDS_ONLY", TestDraftValuesUseStableFieldIds),
-    ("DRAG_01_BLOCK_TARGET_RULES", TestDragBlockTargetRules),
-    ("DRAG_02_FIELD_SIBLING_RULES", TestDragFieldSiblingRules),
-    ("DRAG_03_BLOCK_END_RULES", TestDragBlockEndRules),
-    ("DRAG_04_END_RESETS_SESSION", TestDragEndResetsSession),
-    ("DRAG_05_PAGE_TARGET_RULES", TestDragPageTargetRules),
-    ("DRAG_06_CONCURRENT_SESSION_REJECTED", TestDragConcurrentSessionRejected),
     ("MOVE_01_BEFORE_AFTER_END_AND_NO_OP", ExplicitMoveTests.Order),
     ("MOVE_02_ACROSS_CONTAINERS_AND_REJECTIONS", ExplicitMoveTests.Containers),
     ("PASTE_01_FAILED_TRANSACTION_ROLLS_BACK", TestStructureTransactionRollbackAsync),
     ("DRAG_07_PAGE_LAYOUT_MOVE_ORDER", TestDragPageLayoutMoveOrder),
     ("DRAG_08_PAGE_ITEM_INSERTION_ORDER", TestDragPageItemInsertionOrder),
-    ("DRAG_09_PAYLOAD_KIND_GUARD", TestDragPayloadKindGuard),
-    ("DRAG_10_EMPTY_SOURCE_REJECTED", TestDragEmptySourceRejected),
-    ("DRAG_11_LIST_TARGET_RULES", TestDragListTargetRules),
     ("DRAG_12_LIST_PAGE_ITEM_ORDER", TestDragListPageItemOrder),
-    ("DRAG_13_LIST_PAYLOAD_PARSER", TestDragListPayloadParser),
-    ("DRAG_14_LIST_EMPTY_KEY_REJECTED", TestDragListEmptyKeyRejected),
-    ("DRAG_15_EDGE_AUTO_SCROLL", TestDragEdgeAutoScroll),
-    ("DRAG_16_PALETTE_PAYLOAD_FALLBACK", TestDragPalettePayloadFallback),
-    ("DRAG_17_METADATA_CONSISTENCY", TestDragMetadataConsistency),
-    ("DRAG_18_NO_OP_SIBLING_INSERTION_EDGES_REJECTED", TestNoOpSiblingInsertionEdgesRejected),
-    ("DRAG_19_ADJACENT_NO_OP_INSERTION_SLOTS_IDENTIFIED", TestAdjacentNoOpInsertionSlotsIdentified),
     ("AGENDA_01_DAY_SELECTION_NOTIFIES_ACCESSIBILITY", TestAgendaDaySelectionNotifiesAccessibility),
     ("01_INIT_CONCURRENT", TestConcurrentInitializationAsync),
     ("02_CONCURRENT_WRITES", TestConcurrentWritesAsync),
@@ -284,45 +267,6 @@ static Task TestWorkspaceTagMigrationBackfillsStableIdsAsync() => WithCoordinato
 Console.WriteLine($"RESULT failed={failed}");
 return failed == 0 ? 0 : 1;
 
-static Task TestNoOpSiblingInsertionEdgesRejected()
-{
-    var engine = new StructureEditorEngine();
-
-    Assert(!engine.TryGetSiblingInsertionIndex(1, 2, 4, insertAfter: false, out _),
-        "The slot immediately after a source (before its next sibling) must be rejected as a no-op.");
-    Assert(!engine.TryGetSiblingInsertionIndex(1, 1, 4, insertAfter: true, out _),
-        "The slot immediately after a source itself must be rejected as a no-op.");
-    Assert(!engine.TryGetSiblingInsertionIndex(1, 1, 4, insertAfter: false, out _),
-        "The slot immediately before a source itself must be rejected as a no-op.");
-    Assert(engine.TryGetSiblingInsertionIndex(1, 3, 4, insertAfter: false, out var moveDown) && moveDown == 2,
-        "A real downward move must resolve to the index after source removal.");
-    Assert(engine.TryGetSiblingInsertionIndex(3, 1, 4, insertAfter: true, out var moveUp) && moveUp == 2,
-        "A real upward move after a sibling must resolve to the index after source removal.");
-
-    return Task.CompletedTask;
-}
-
-static Task TestAdjacentNoOpInsertionSlotsIdentified()
-{
-    var first = StructureEditorEngine.GetNoOpInsertionTargetIndices(0, 4);
-    Assert(first.SetEquals([0, 1]),
-        "Dragging the first sibling must disable the slot before itself and the slot before its next sibling.");
-
-    var middle = StructureEditorEngine.GetNoOpInsertionTargetIndices(2, 4);
-    Assert(middle.SetEquals([2, 3]),
-        "Dragging a middle sibling must disable both adjacent insertion slots.");
-
-    var last = StructureEditorEngine.GetNoOpInsertionTargetIndices(3, 4);
-    Assert(last.SetEquals([3]),
-        "Dragging the last sibling must disable its current slot without inventing a next sibling.");
-
-    Assert(StructureEditorEngine.GetNoOpInsertionTargetIndices(-1, 4).Count == 0 &&
-           StructureEditorEngine.GetNoOpInsertionTargetIndices(4, 4).Count == 0,
-        "Invalid source indices must not produce disabled insertion targets.");
-
-    return Task.CompletedTask;
-}
-
 static Task TestAgendaDaySelectionNotifiesAccessibility()
 {
     var day = new CalendarDayItem
@@ -457,126 +401,6 @@ static Task TestSharedEditingSession()
     return Task.CompletedTask;
 }
 
-static Task TestDragBlockTargetRules()
-{
-    var source = Guid.NewGuid();
-    var target = Guid.NewGuid();
-    var coordinator = new UltimateManager.Views.StructureEditorEngine();
-    coordinator.Begin(UltimateManager.Views.StructureEditorEngine.DragKind.Block, source);
-    Assert(!coordinator.CanTargetBlock(source, Guid.Empty, false), "Un bloc ne peut pas être sa propre cible.");
-    Assert(coordinator.CanTargetBlock(target, Guid.Empty, false), "Un autre bloc doit être une cible valide.");
-    Assert(coordinator.CanTargetBlock(Guid.Empty, Guid.NewGuid(), true), "Un champ autonome distinct doit être une cible de placement valide.");
-    Assert(!coordinator.CanTargetBlock(Guid.Empty, source, true), "Un champ autonome ne peut pas être sa propre cible.");
-    Assert(!coordinator.CanTargetBlock(Guid.Empty, Guid.Empty, false), "Un bloc sans identifiant ne peut pas être une cible.");
-    Assert(!coordinator.CanTargetBlock(Guid.Empty, Guid.Empty, true), "Un champ autonome sans identifiant ne peut pas être une cible.");
-    Assert(coordinator.CanTargetList("agenda-widget"),
-        "Un bloc doit pouvoir être déposé avant ou après une liste.");
-    return Task.CompletedTask;
-}
-
-static Task TestDragFieldSiblingRules()
-{
-    var source = Guid.NewGuid();
-    var sibling = Guid.NewGuid();
-    var parent = Guid.NewGuid();
-    var otherParent = Guid.NewGuid();
-    var coordinator = new UltimateManager.Views.StructureEditorEngine();
-    coordinator.Begin(UltimateManager.Views.StructureEditorEngine.DragKind.Field, source, parent);
-    Assert(!coordinator.CanTargetField(source, parent), "Un champ ne peut pas se cibler lui-même.");
-    Assert(coordinator.CanTargetField(sibling, parent), "Un champ frère doit être une cible valide.");
-    Assert(!coordinator.CanTargetField(Guid.NewGuid(), otherParent), "Un champ d'un autre bloc doit être refusé.");
-    Assert(!coordinator.CanTargetField(Guid.NewGuid(), Guid.Empty), "Un champ autonome ne peut pas entrer dans un bloc.");
-    Assert(!coordinator.CanTargetField(Guid.Empty, parent), "Un champ sans identifiant ne peut pas être une cible.");
-
-    Assert(coordinator.TryGetFieldInsertionIndex(0, 2, 4, out var movingDown) && movingDown == 1,
-        "Déplacer un champ vers le bas doit compenser le retrait de la source.");
-    Assert(coordinator.TryGetFieldInsertionIndex(3, 1, 4, out var movingUp) && movingUp == 1,
-        "Déplacer un champ vers le haut doit utiliser l'index cible.");
-    Assert(!coordinator.TryGetFieldInsertionIndex(1, 1, 4, out _),
-        "Déposer sur le champ source doit être refusé.");
-    Assert(!coordinator.TryGetFieldInsertionIndex(0, 1, 4, out _),
-        "Déposer immédiatement après la source ne doit pas créer un déplacement sans effet.");
-    Assert(!coordinator.TryGetFieldInsertionIndex(-1, 2, 4, out _),
-        "Un index source invalide doit être refusé.");
-    Assert(!coordinator.TryGetFieldInsertionIndex(0, 4, 4, out _),
-        "Un index cible invalide doit être refusé.");
-    return Task.CompletedTask;
-}
-
-static Task TestDragBlockEndRules()
-{
-    var parent = Guid.NewGuid();
-    var coordinator = new UltimateManager.Views.StructureEditorEngine();
-    coordinator.Begin(UltimateManager.Views.StructureEditorEngine.DragKind.Field, Guid.NewGuid(), parent);
-    Assert(coordinator.CanTargetBlockEnd(parent), "La fin du bloc parent doit être valide.");
-    Assert(!coordinator.CanTargetBlockEnd(Guid.NewGuid()), "La fin d'un autre bloc doit être refusée.");
-    coordinator.End();
-    var invalidParentRejected = false;
-    try
-    {
-        coordinator.Begin(UltimateManager.Views.StructureEditorEngine.DragKind.Field, Guid.NewGuid(), Guid.Empty);
-    }
-    catch (ArgumentException)
-    {
-        invalidParentRejected = true;
-    }
-
-    Assert(invalidParentRejected && !coordinator.IsActive,
-        "Un champ sans bloc parent ne peut pas démarrer une session de déplacement.");
-    Assert(!coordinator.CanTargetBlockEnd(parent),
-        "Une cible de fin de bloc doit être refusée après la fin de la session.");
-    return Task.CompletedTask;
-}
-
-static Task TestDragEndResetsSession()
-{
-    var coordinator = new UltimateManager.Views.StructureEditorEngine();
-    coordinator.Begin(UltimateManager.Views.StructureEditorEngine.DragKind.Block, Guid.NewGuid());
-    coordinator.End();
-    Assert(!coordinator.IsActive && coordinator.Kind == UltimateManager.Views.StructureEditorEngine.DragKind.None,
-        "La fin du drag doit réinitialiser complètement la session.");
-    Assert(!coordinator.CanTargetBlock(Guid.NewGuid(), Guid.NewGuid(), true),
-        "Aucune destination ne doit être acceptée après la fin du drag.");
-    return Task.CompletedTask;
-}
-
-static Task TestDragPageTargetRules()
-{
-    var source = Guid.NewGuid();
-    var target = Guid.NewGuid();
-    var coordinator = new UltimateManager.Views.StructureEditorEngine();
-    coordinator.Begin(UltimateManager.Views.StructureEditorEngine.DragKind.Page, source);
-    Assert(coordinator.IsPageDrag && coordinator.CanTargetPage(target),
-        "Un autre onglet doit être une cible valide pour déplacer une page.");
-    Assert(!coordinator.CanTargetPage(source),
-        "Une page ne peut pas être déposée sur son propre onglet.");
-    Assert(!coordinator.CanTargetPage(Guid.Empty),
-        "Une cible de page vide doit être refusée.");
-    Assert(!coordinator.CanTargetBlock(Guid.NewGuid(), Guid.Empty, false),
-        "Un déplacement de page ne doit pas accepter une cible de bloc.");
-    return Task.CompletedTask;
-}
-
-static Task TestDragConcurrentSessionRejected()
-{
-    var coordinator = new UltimateManager.Views.StructureEditorEngine();
-    coordinator.Begin(UltimateManager.Views.StructureEditorEngine.DragKind.Block, Guid.NewGuid());
-    var rejected = false;
-    try
-    {
-        coordinator.Begin(UltimateManager.Views.StructureEditorEngine.DragKind.Field, Guid.NewGuid(), Guid.NewGuid());
-    }
-    catch (InvalidOperationException)
-    {
-        rejected = true;
-    }
-
-    Assert(rejected, "Une seconde session ne doit pas écraser la source du glisser-déposer en cours.");
-    Assert(coordinator.IsBlockDrag, "La session initiale doit rester intacte après le rejet.");
-    coordinator.End();
-    return Task.CompletedTask;
-}
-
 static Task TestDragPageLayoutMoveOrder()
 {
     var firstId = Guid.NewGuid();
@@ -597,70 +421,6 @@ static Task TestDragPageLayoutMoveOrder()
         "Déposer la première page sur la troisième doit la placer à la position de la cible.");
     Assert(movedPages.OrderBy(page => page.DisplayOrder).Select(page => page.DisplayOrder).SequenceEqual([0, 1, 2]),
         "Les DisplayOrder des pages doivent être renumérotés sans trou.");
-    return Task.CompletedTask;
-}
-
-static Task TestDragEdgeAutoScroll()
-{
-    var top = UltimateManager.Views.StructureEditorEngine.GetEdgeScrollDelta(0, 400);
-    var nearTop = UltimateManager.Views.StructureEditorEngine.GetEdgeScrollDelta(18, 400);
-    var center = UltimateManager.Views.StructureEditorEngine.GetEdgeScrollDelta(200, 400);
-    var nearBottom = UltimateManager.Views.StructureEditorEngine.GetEdgeScrollDelta(382, 400);
-    var bottom = UltimateManager.Views.StructureEditorEngine.GetEdgeScrollDelta(400, 400);
-
-    Assert(top < 0 && nearTop < 0 && Math.Abs(nearTop) < Math.Abs(top),
-        "Le défilement doit accélérer progressivement en approchant du bord supérieur.");
-    Assert(center == 0,
-        "Aucun défilement automatique ne doit se produire au centre de la zone.");
-    Assert(nearBottom > 0 && bottom > 0 && nearBottom < bottom,
-        "Le défilement doit accélérer progressivement en approchant du bord inférieur.");
-    Assert(UltimateManager.Views.StructureEditorEngine.GetEdgeScrollDelta(10, 0) == 0 &&
-           UltimateManager.Views.StructureEditorEngine.GetEdgeScrollDelta(double.NaN, 400) == 0,
-        "Les dimensions ou positions invalides doivent désactiver le défilement automatique.");
-    return Task.CompletedTask;
-}
-
-static Task TestDragListEmptyKeyRejected()
-{
-    var coordinator = new UltimateManager.Views.StructureEditorEngine();
-    var rejected = false;
-    try
-    {
-        coordinator.Begin(UltimateManager.Views.StructureEditorEngine.DragKind.List, Guid.Empty);
-    }
-    catch (ArgumentException)
-    {
-        rejected = true;
-    }
-
-    Assert(rejected && !coordinator.IsActive,
-        "Une liste sans clé stable ne peut pas démarrer une session de déplacement.");
-    coordinator.Begin(UltimateManager.Views.StructureEditorEngine.DragKind.List, Guid.Empty, sourceKey: "agenda");
-    Assert(coordinator.IsListDrag && coordinator.SourceKey == "agenda",
-        "Une liste doit pouvoir démarrer avec une clé stable et sans identifiant GUID artificiel.");
-    coordinator.End();
-    return Task.CompletedTask;
-}
-
-static Task TestDragListTargetRules()
-{
-    var coordinator = new UltimateManager.Views.StructureEditorEngine();
-    var blockId = Guid.NewGuid();
-    var standaloneFieldId = Guid.NewGuid();
-    coordinator.Begin(UltimateManager.Views.StructureEditorEngine.DragKind.List, Guid.Empty, sourceKey: "agenda-widget");
-
-    Assert(coordinator.IsListDrag, "Une liste doit avoir son propre type de session.");
-    Assert(coordinator.CanTargetBlock(blockId, Guid.Empty, false),
-        "Une liste doit pouvoir être déposée avant ou après un bloc.");
-    Assert(coordinator.CanTargetBlock(Guid.Empty, standaloneFieldId, true),
-        "Une liste doit pouvoir être déposée avant ou après un champ autonome.");
-    Assert(coordinator.CanTargetList("agenda"),
-        "Une liste doit pouvoir être déposée avant ou après une autre liste.");
-    Assert(!coordinator.CanTargetList("agenda-widget"),
-        "Une liste ne peut pas être déposée sur elle-même.");
-    Assert(!coordinator.CanTargetList(" "),
-        "Une clé de liste vide ne peut pas être une cible.");
-    coordinator.End();
     return Task.CompletedTask;
 }
 
@@ -733,157 +493,6 @@ static Task TestDragListPageItemOrder()
            movedToPage[0].Items.All(item => item.ObjectKey != "agenda-widget") &&
            movedToPage[1].Items.Single().ObjectKey == "agenda-widget",
         "Une liste doit pouvoir être déplacée vers une autre page en conservant sa clé.");
-    return Task.CompletedTask;
-}
-
-static Task TestDragListPayloadParser()
-{
-    Assert(UltimateManager.Views.DragPayloadParser.TryGetString(
-            "UltimateManager|list|agenda-widget", "client-list-key", out var key) &&
-           key == "agenda-widget",
-        "Le payload texte doit restaurer la clé stable d'une liste.");
-    Assert(!UltimateManager.Views.DragPayloadParser.TryGetString(
-            "UltimateManager|block|agenda-widget", "client-list-key", out _),
-        "Un payload de bloc ne doit pas être interprété comme une clé de liste.");
-    Assert(!UltimateManager.Views.DragPayloadParser.TryGetString(
-            "UltimateManager|list| ", "client-list-key", out _),
-        "Une clé de liste vide doit être rejetée.");
-    return Task.CompletedTask;
-}
-
-static Task TestDragPalettePayloadFallback()
-{
-    Assert(UltimateManager.Views.DragPayloadParser.TryGetPalette(
-            "UltimateManager|palette|block", out var blockKind, out var blockType, out var blockLabel) &&
-           blockKind == "block" && blockType.Length == 0 && blockLabel.Length == 0,
-        "Le payload texte doit permettre d'ajouter un bloc sans propriétés personnalisées.");
-
-    var encodedLabel = Uri.EscapeDataString("Téléphone | professionnel");
-    Assert(UltimateManager.Views.DragPayloadParser.TryGetPalette(
-            $"UltimateManager|palette|field|Phone|{encodedLabel}",
-            out var fieldKind, out var fieldType, out var fieldLabel) &&
-           fieldKind == "field" && fieldType == "Phone" &&
-           fieldLabel == "Téléphone | professionnel",
-        "Le payload texte doit préserver le type et le libellé Unicode contenant un séparateur.");
-
-    Assert(UltimateManager.Views.DragPayloadParser.TryGetPalette(
-            "UltimateManager|palette|field|Text|", out _, out var emptyLabelType, out var emptyLabel) &&
-           emptyLabelType == "Text" && emptyLabel.Length == 0,
-        "Un champ de palette doit pouvoir être inséré avec un libellé vide.");
-
-    Assert(!UltimateManager.Views.DragPayloadParser.TryGetPalette(
-            "UltimateManager|block|not-a-palette", out _, out _, out _),
-        "Un payload de bloc existant ne doit pas être interprété comme un élément de palette.");
-    Assert(!UltimateManager.Views.DragPayloadParser.TryGetPalette(
-            "UltimateManager|palette|field|", out _, out _, out _),
-        "Un payload de champ incomplet doit être rejeté.");
-    Assert(!UltimateManager.Views.DragPayloadParser.TryGetPalette(
-            "OtherApp|palette|block", out _, out _, out _),
-        "Un payload provenant d'une autre application doit être rejeté.");
-
-    var partialPayload = $"UltimateManager|palette|field|Phone|{encodedLabel}";
-    Assert(UltimateManager.Views.DragPayloadParser.TryGetPalette(
-            partialPayload, true, "field", false, null, false, null,
-            out var partialKind, out var partialType, out var partialLabel) &&
-           partialKind == "field" && partialType == "Phone" &&
-           partialLabel == "Téléphone | professionnel",
-        "Les propriétés absentes doivent être complétées par le payload texte validé.");
-    Assert(UltimateManager.Views.DragPayloadParser.TryGetPalette(
-            partialPayload, true, "field", true, "Phone", false, null,
-            out _, out var typeFallback, out var labelFallback) &&
-           typeFallback == "Phone" && labelFallback == "Téléphone | professionnel",
-        "Un libellé absent doit être restauré sans perdre les autres propriétés présentes.");
-    Assert(!UltimateManager.Views.DragPayloadParser.TryGetPalette(
-            partialPayload, true, "field", true, "Email", true, "Autre",
-            out _, out _, out _),
-        "Des propriétés de palette contradictoires avec le payload doivent être rejetées.");
-    Assert(UltimateManager.Views.DragPayloadParser.TryGetPalette(
-            null, true, "field", true, "Text", true, string.Empty,
-            out _, out var propertyOnlyType, out var propertyOnlyLabel) &&
-           propertyOnlyType == "Text" && propertyOnlyLabel.Length == 0,
-        "Les propriétés seules doivent rester valides, y compris avec un libellé vide.");
-
-    return Task.CompletedTask;
-}
-
-static Task TestDragMetadataConsistency()
-{
-    var blockId = Guid.NewGuid();
-    var blockPayload = $"UltimateManager|block|{blockId}";
-
-    Assert(UltimateManager.Views.DragPayloadParser.TryGetGuid(
-            blockPayload, "client-block-id", true, blockId.ToString(), out var parsedBlock) &&
-           parsedBlock == blockId,
-        "Les propriétés et le payload texte cohérents doivent être acceptés.");
-    Assert(!UltimateManager.Views.DragPayloadParser.TryGetGuid(
-            blockPayload, "client-block-id", true, Guid.NewGuid().ToString(), out _),
-        "Un identifiant de propriété différent du payload doit être rejeté.");
-    Assert(!UltimateManager.Views.DragPayloadParser.TryGetGuid(
-            blockPayload, "client-block-id", true, "not-a-guid", out _),
-        "Une propriété d'identifiant mal formée ne doit pas être ignorée au profit du texte.");
-    Assert(UltimateManager.Views.DragPayloadParser.TryGetGuid(
-            null, "client-block-id", true, blockId.ToString(), out var propertyOnly) &&
-           propertyOnly == blockId,
-        "Une propriété valide doit rester utilisable lorsque la plateforme omet le texte.");
-
-    const string listPayload = "UltimateManager|list|agenda-widget";
-    Assert(UltimateManager.Views.DragPayloadParser.TryGetString(
-            listPayload, "client-list-key", true, "agenda-widget", out var listKey) &&
-           listKey == "agenda-widget",
-        "Une clé de liste identique dans les deux représentations doit être acceptée.");
-    Assert(!UltimateManager.Views.DragPayloadParser.TryGetString(
-            listPayload, "client-list-key", true, "agenda", out _),
-        "Une clé de liste contradictoire doit être rejetée.");
-    Assert(!UltimateManager.Views.DragPayloadParser.TryGetString(
-            listPayload, "client-list-key", true, " ", out _),
-        "Une propriété de clé vide ne doit pas être remplacée silencieusement par le payload.");
-
-    return Task.CompletedTask;
-}
-
-static Task TestDragEmptySourceRejected()
-{
-    var coordinator = new UltimateManager.Views.StructureEditorEngine();
-    var rejected = false;
-    try
-    {
-        coordinator.Begin(UltimateManager.Views.StructureEditorEngine.DragKind.Block, Guid.Empty);
-    }
-    catch (ArgumentException)
-    {
-        rejected = true;
-    }
-
-    Assert(rejected, "Une session ne peut pas démarrer avec une source sans identifiant.");
-    Assert(!coordinator.IsActive, "Un démarrage invalide ne doit pas laisser une session active.");
-    return Task.CompletedTask;
-}
-
-static Task TestDragPayloadKindGuard()
-{
-    var id = Guid.NewGuid();
-    var pagePayload = $"UltimateManager|page|{id}";
-    var blockPayload = $"UltimateManager|block|{id}";
-    var fieldPayload = $"UltimateManager|field|{id}|{Guid.Empty}";
-
-    Assert(UltimateManager.Views.DragPayloadParser.TryGetGuid(pagePayload, "client-page-id", out var parsedPage) &&
-           parsedPage == id,
-        "Le secours texte doit reconnaître un identifiant de page.");
-    Assert(!UltimateManager.Views.DragPayloadParser.TryGetGuid(pagePayload, "client-block-id", out _),
-        "Un identifiant de page ne doit jamais être interprété comme un identifiant de bloc.");
-    Assert(!UltimateManager.Views.DragPayloadParser.TryGetGuid(pagePayload, "client-field-id", out _),
-        "Un identifiant de page ne doit jamais être interprété comme un identifiant de champ.");
-    Assert(UltimateManager.Views.DragPayloadParser.TryGetGuid(blockPayload, "client-block-id", out var parsedBlock) &&
-           parsedBlock == id,
-        "Le secours texte doit reconnaître un identifiant de bloc.");
-    Assert(UltimateManager.Views.DragPayloadParser.TryGetGuid(fieldPayload, "client-field-id", out var parsedField) &&
-           parsedField == id,
-        "Le secours texte doit reconnaître un identifiant de champ.");
-    Assert(UltimateManager.Views.DragPayloadParser.TryGetGuid(fieldPayload, "client-field-block-id", out var parentId) &&
-           parentId == Guid.Empty,
-        "Le secours texte doit préserver le parent vide d'un champ autonome.");
-    Assert(!UltimateManager.Views.DragPayloadParser.TryGetGuid(blockPayload, "client-field-block-id", out _),
-        "Un payload de bloc ne doit pas fournir de parent de champ.");
     return Task.CompletedTask;
 }
 

@@ -2,6 +2,14 @@
 
 > Ce fichier est le tableau de bord opérationnel unique. Il doit rester court et être mis à jour lorsqu'un lot est livré. La vision produit est dans [PROJECT.md](PROJECT.md), les décisions et l'architecture dans [ARCHITECTURE.md](ARCHITECTURE.md). Les anciens audits détaillés ont été consolidés ici et dans ces deux références ; l'historique Git reste disponible.
 
+## Lot local non commité (au-dessus de `2cfb354f`)
+
+- Sauvegarde explicite (brouillon en mémoire, sans autosave) : fiche contact (`fe078d2d`) et détail de rendez-vous (`2cfb354f`). Cette règle remplace toute mention d'autosave plus bas.
+- Retrait du drag-and-drop de `ClientEditPage` : moteur, analyseur, états, visuels et tests dédiés supprimés. Ceci remplace les mentions de retrait inachevé plus bas.
+- Validé localement sur l'arbre non commité : harness SQLite/Dynamic Forms (`failed=0`), build Android Debug et Release (Release réussi au second essai, après un échec de signature ; moins de 1 Go libre sur C:).
+- Non validé : CI sur un SHA final, appareil ou émulateur.
+- Reste à faire : brouillon de l'éditeur de modèles, unification des sessions d'édition, persistance immédiate des pièces jointes de rendez-vous à examiner, tests d'intégrité complémentaires.
+
 ## État de référence — 1er janvier 2027
 
 - Branche de travail active : `feature/pre-playstore-hardening`. `develop` reste la branche d'intégration uniquement.

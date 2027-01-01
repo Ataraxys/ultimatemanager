@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -59,12 +59,6 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
             }
         }
     }
-    private bool isDragSource;
-    public bool IsDragSource
-    {
-        get => isDragSource;
-        set => SetProperty(ref isDragSource, value);
-    }
     private bool isReorderTarget;
     public bool IsReorderTarget
     {
@@ -80,12 +74,6 @@ public sealed class DynamicRecordBlockItem(Guid blockDefinitionId, string name, 
     {
         get => isDropTargetEnabled;
         set => SetProperty(ref isDropTargetEnabled, value);
-    }
-    private bool isFieldEndDropTarget;
-    public bool IsFieldEndDropTarget
-    {
-        get => isFieldEndDropTarget;
-        set => SetProperty(ref isFieldEndDropTarget, value);
     }
     private bool isNoOpInsertionTarget;
     public bool IsNoOpInsertionTarget
@@ -190,14 +178,8 @@ public sealed partial class DynamicRecordFieldItem : ObservableObject
     private bool isBlockEditing;
     private bool isReorderTarget;
     private bool isDropTargetEnabled;
-    private bool isDragSource;
     private bool hasSavedValue;
 
-    public bool IsDragSource
-    {
-        get => isDragSource;
-        set => SetProperty(ref isDragSource, value);
-    }
     public bool IsReorderTarget
     {
         get => isReorderTarget;
@@ -207,12 +189,6 @@ public sealed partial class DynamicRecordFieldItem : ObservableObject
     {
         get => isDropTargetEnabled;
         set => SetProperty(ref isDropTargetEnabled, value);
-    }
-    private bool isDropScopeActive;
-    public bool IsDropScopeActive
-    {
-        get => isDropScopeActive;
-        set => SetProperty(ref isDropScopeActive, value);
     }
     private bool isNoOpInsertionTarget;
     public bool IsNoOpInsertionTarget
