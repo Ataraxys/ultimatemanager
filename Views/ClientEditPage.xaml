@@ -102,7 +102,7 @@
                 </ScrollView>
 
             </HorizontalStackLayout>
-            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsStructureEditing}"><Button Text=" " ImageSource="more_vertical.svg" Clicked="OnPageOptionsClicked" HorizontalOptions="End" Padding="8,4" WidthRequest="48" HeightRequest="48" BackgroundColor="Transparent" TextColor="{DynamicResource Contact}" FontSize="20" SemanticProperties.Description="Options de la page" /></Grid>
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsTemplateSelectionLoaded}"><Button Text=" " ImageSource="more_vertical.svg" Clicked="OnPageOptionsClicked" HorizontalOptions="End" Padding="8,4" WidthRequest="48" HeightRequest="48" BackgroundColor="Transparent" TextColor="{DynamicResource Contact}" FontSize="20" SemanticProperties.Description="Options de la page" /></Grid>
 
             <Label Text="{Binding ContentSectionTitle}" Style="{StaticResource SectionTitle}" />
 
@@ -274,7 +274,7 @@
                                             </Ellipse>
                                         </Grid>
                                     </Grid>
-                                    <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnBlockOptionsClicked" Padding="8,2" WidthRequest="48" HeightRequest="48" FontSize="20" BackgroundColor="Transparent" TextColor="{DynamicResource Contact}" IsVisible="{Binding CanShowStructureOptions}" SemanticProperties.Description="Options du bloc" />
+                                    <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnBlockOptionsClicked" Padding="8,2" WidthRequest="48" HeightRequest="48" FontSize="20" BackgroundColor="Transparent" TextColor="{DynamicResource Contact}" IsVisible="True" SemanticProperties.Description="Options du bloc" />
                                 </Grid>
                                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
                                     <BindableLayout.ItemTemplate>
@@ -339,7 +339,7 @@
                                                       <Entry Grid.Column="1" Text="{Binding Label}" Placeholder="Nom du champ"
                                                              IsEnabled="{Binding IsStructureProtected, Converter={StaticResource InverseBooleanConverter}}" IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}" />
                                                      
-                                                     <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnFieldOptionsClicked" Padding="8,2" WidthRequest="48" HeightRequest="48" FontSize="20" BackgroundColor="Transparent" TextColor="{DynamicResource Contact}" IsVisible="{Binding CanShowStructureOptions}" SemanticProperties.Description="Options du champ" />
+                                                     <Button Grid.Column="3" Text=" " ImageSource="more_vertical.svg" Clicked="OnFieldOptionsClicked" Padding="8,2" WidthRequest="48" HeightRequest="48" FontSize="20" BackgroundColor="Transparent" TextColor="{DynamicResource Contact}" IsVisible="True" SemanticProperties.Description="Options du champ" />
                                                 </Grid>
                                                 <VerticalStackLayout IsVisible="{Binding Source={x:Reference EditPage}, Path=BindingContext.IsStructureEditing}"
                                                                      Spacing="3">
@@ -534,7 +534,7 @@
 
         </VerticalStackLayout>
     </ScrollView>
-    <VerticalStackLayout Grid.Row="1" IsVisible="{Binding IsStructureEditing}">
+    <VerticalStackLayout Grid.Row="1" IsVisible="{Binding IsNewClient}">
 		<HorizontalStackLayout HorizontalOptions="Center" Spacing="12" Padding="0,4">
 			<Button Text="Annuler l'action" Clicked="OnUndoStructureClicked" IsEnabled="{Binding CanUndoStructure}" MinimumHeightRequest="48" />
 			<Button Text="Refaire" Clicked="OnRedoStructureClicked" IsEnabled="{Binding CanRedoStructure}" MinimumHeightRequest="48" />
