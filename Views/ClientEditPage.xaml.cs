@@ -791,6 +791,8 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                     (sourceIndex < 0 || index != sourceIndex + 1))
                 .ToList();
             if (others.Count == 0) return;
+            // Numbered choices distinguish duplicate or empty labels. The actual
+            // destination is resolved from the snapshot by its stable definition ID.
             var choices = others.Select((item, index) => $"{index + 1}. {item.Name}").ToArray();
             var selectedTarget = await DisplayActionSheetAsync(
                 "Placer avant quel bloc ?",
@@ -853,25 +855,28 @@ public partial class ClientEditPage : ContentPage, IQueryAttributable
                 .Where(entry => entry.Item.Id != field.Id &&
                     (entry.Index != currentIndex + 1))
                 .ToList();
+            // Labels are presentation only and may be empty or duplicated. Numbered
+            // options keep the user choice unambiguous; mutations still resolve to IDs.
             var choices = validTargets
-                .Select(entry => $"Avant : {entry.Item.Label}")
+                .Select((entry, index) => $"{index + 1}. Avant : {entry.Item.Label}")
                 .ToList();
             var endIndex = sourceBlock.Fields.Count - 1;
-            if (currentIndex != endIndex)
-                choices.Add("À la fin du bloc");
+            var hasEndOption = currentIndex != endIndex;
+            if (hasEndOption)
+                choices.Add($"{choices.Count + 1}. À la fin du bloc");
             if (choices.Count == 0) return;
 
             var position = await DisplayActionSheetAsync("Nouvelle position", "Annuler", null, choices.ToArray());
             if (string.IsNullOrWhiteSpace(position) || position == "Annuler") return;
+            var choiceIndex = choices.IndexOf(position);
+            if (choiceIndex < 0) return;
             int targetIndex;
-            if (position == "À la fin du bloc")
+            if (hasEndOption && choiceIndex == validTargets.Count)
                 targetIndex = endIndex;
-            else
-            {
-                var choiceIndex = choices.IndexOf(position);
-                if (choiceIndex < 0 || choiceIndex >= validTargets.Count) return;
+            else if (choiceIndex < validTargets.Count)
                 targetIndex = validTargets[choiceIndex].Index;
-            }
+            else
+                return;
 
             var offset = targetIndex - currentIndex;
             if (offset != 0)
