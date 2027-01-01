@@ -15,22 +15,9 @@ public partial class ClientEditPage
                 return;
             }
 
-            var container = containers[0];
-            if (containers.Count > 1)
-            {
-                var labels = containers.Select(item => item.Label).ToArray();
-                var selected = await DisplayActionSheetAsync("Déplacer vers…", "Annuler", null, labels);
-                var index = Array.IndexOf(labels, selected);
-                if (index < 0) return;
-                container = containers[index];
-            }
-
-            var positions = container.Choices.Select(item => item.Label).ToArray();
-            var position = await DisplayActionSheetAsync("Nouvelle position", "Annuler", null, positions);
-            var positionIndex = Array.IndexOf(positions, position);
-            if (positionIndex < 0) return;
-
-            await _viewModel.MoveElementAsync(container.Choices[positionIndex].Request);
+            var request = await MoveMenuSelection.SelectAsync(this, containers);
+            if (request is not null)
+                await _viewModel.MoveElementAsync(request);
         }
         catch (Exception exception)
         {
