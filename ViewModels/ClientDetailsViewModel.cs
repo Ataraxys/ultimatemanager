@@ -461,6 +461,107 @@ public partial class ClientDetailsViewModel(
         OnPropertyChanged(nameof(AutoSaveStatus));
     }
 
+    /// <summary>Builds compatible move destinations from stable IDs for the current contact structure.</summary>
+    public async Task<IReadOnlyList<MoveContainer>> GetMoveContainersFromMenuAsync(
+        StructureElementRef element, CancellationToken cancellationToken = default)
+    {
+        if (CurrentClient is null) throw new InvalidOperationException("La fiche n’est pas chargée.");
+        if (IsEditing) throw new InvalidOperationException("Enregistrez ou annulez les valeurs avant de modifier la structure.");
+        var record = await _dynamicFormService.GetRecordForExternalEntityAsync(CurrentClient.Id, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche est introuvable.");
+        var template = await _dynamicFormService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("La structure de la fiche est introuvable.");
+        await _dynamicRecordViewModel.LoadStructureDraftAsync(record, template, cancellationToken);
+
+        var layout = new StructureLayout(_dynamicRecordViewModel.Pages.ToList(),
+            _dynamicRecordViewModel.Blocks.ToDictionary(item => item.BlockDefinitionId,
+                item => (IReadOnlyList<Guid>)item.Fields.Select(field => field.Id).ToArray()));
+        if (StructureMoveOperations.Locate(layout, element) is not { } source)
+            throw new InvalidOperationException("L’élément n’existe plus.");
+
+        var pages = layout.Pages.OrderBy(item => item.DisplayOrder).ToList();
+        var containers = new List<MoveContainer>();
+        foreach (var destination in StructureMoveOperations.GetDestinations(layout, element))
+        {
+            var candidates = destination.Anchors.SelectMany(anchor => new[]
+                {
+                    (Label: $"Avant : {DescribeMoveElement(anchor)}", Position: MovePosition.Before, Anchor: (StructureElementRef?)anchor),
+                    (Label: $"Après : {DescribeMoveElement(anchor)}", Position: MovePosition.After, Anchor: (StructureElementRef?)anchor)
+                }).Append((Label: "À la fin", Position: MovePosition.End, Anchor: null));
+            var choices = candidates.Select(candidate => (candidate.Label, Request: new StructureMoveRequest(
+                    element, source.PageId, source.BlockId, destination.PageId, destination.BlockId,
+                    candidate.Position, candidate.Anchor)))
+                .Where(candidate => StructureMoveOperations.Move(layout, candidate.Request).Status == StructureMoveStatus.Moved)
+                .Select((candidate, index) => new MoveChoice($"{index + 1}. {candidate.Label}", candidate.Request)).ToArray();
+            if (choices.Length == 0) continue;
+            var pageIndex = pages.FindIndex(item => item.Id == destination.PageId);
+            var label = $"Page {pageIndex + 1} {pages[pageIndex].Title}".TrimEnd();
+            if (destination.BlockId is Guid blockId) label += $" › {DescribeMoveElement(StructureElementRef.Block(blockId))}";
+            containers.Add(new MoveContainer(label, choices));
+        }
+        return containers;
+    }
+
+    private string DescribeMoveElement(StructureElementRef element)
+    {
+        var label = element.Kind switch
+        {
+            StructureElementKind.Block => _dynamicRecordViewModel.Blocks.FirstOrDefault(item => item.BlockDefinitionId == element.Id)?.Name,
+            StructureElementKind.Field => _dynamicRecordViewModel.Blocks.SelectMany(item => item.Fields)
+                .Concat(_dynamicRecordViewModel.StandaloneFields).FirstOrDefault(item => item.Id == element.Id)?.Label,
+            _ => element.ObjectKey
+        };
+        return string.IsNullOrWhiteSpace(label) ? "(sans nom)" : label;
+    }
+
+    /// <summary>Moves one block or field atomically using the shared compatibility rules.</summary>
+    public async Task MoveStructureElementFromMenuAsync(StructureMoveRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (CurrentClient is null) throw new InvalidOperationException("La fiche n’est pas chargée.");
+        if (IsEditing) throw new InvalidOperationException("Enregistrez ou annulez les valeurs avant de modifier la structure.");
+        var clientId = CurrentClient.Id;
+        var record = await _dynamicFormService.GetRecordForExternalEntityAsync(clientId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche est introuvable.");
+        var template = await _dynamicFormService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("La structure de la fiche est introuvable.");
+        try
+        {
+            await _dynamicRecordViewModel.LoadStructureDraftAsync(record, template, cancellationToken);
+            var layout = new StructureLayout(_dynamicRecordViewModel.Pages.ToList(),
+                _dynamicRecordViewModel.Blocks.ToDictionary(item => item.BlockDefinitionId,
+                    item => (IReadOnlyList<Guid>)item.Fields.Select(field => field.Id).ToArray()));
+            var result = StructureMoveOperations.Move(layout, request);
+            if (result.Status == StructureMoveStatus.Rejected) throw new InvalidOperationException(result.Error);
+            if (result.Status == StructureMoveStatus.Unchanged) return;
+
+            await _dynamicRecordViewModel.ApplyStructureActionAsync(async () =>
+            {
+                if (request.Element.Kind == StructureElementKind.Field && request.DestinationBlockId is Guid targetBlockId)
+                {
+                    if (request.SourceBlockId is not Guid sourceBlockId)
+                        throw new InvalidOperationException("Le champ autonome ne peut pas être déplacé dans un bloc.");
+                    var source = _dynamicRecordViewModel.Blocks.First(item => item.BlockDefinitionId == sourceBlockId);
+                    var target = _dynamicRecordViewModel.Blocks.First(item => item.BlockDefinitionId == targetBlockId);
+                    var field = source.Fields.First(item => item.Id == request.Element.Id);
+                    var targetIndex = result.Layout.BlockFieldIds[targetBlockId].ToList().IndexOf(field.Id);
+                    if (source == target) await _dynamicRecordViewModel.MoveFieldToIndexAsync(source, field, targetIndex, cancellationToken);
+                    else await _dynamicRecordViewModel.MoveFieldToBlockAsync(source, target, field, targetIndex, cancellationToken);
+                }
+                else _dynamicRecordViewModel.SetPages(result.Layout.Pages, request.DestinationPageId);
+            }, cancellationToken);
+        }
+        finally
+        {
+            await LoadAsync(clientId, cancellationToken);
+            if (_dynamicRecordViewModel.Pages.Any(item => item.Id == request.DestinationPageId))
+                _dynamicRecordViewModel.SelectPage(request.DestinationPageId);
+            OnPropertyChanged(nameof(Pages));
+            OnPropertyChanged(nameof(SelectedPageId));
+            OnPropertyChanged(nameof(EditableDynamicBlocks));
+        }
+    }
+
     /// <summary>Deletes a field from consultation through an isolated structural transaction.</summary>
     /// <summary>Creates a page in the current contact's private structure and commits it atomically.</summary>
     public async Task AddPageFromMenuAsync(string? title, CancellationToken cancellationToken = default)
