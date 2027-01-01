@@ -76,6 +76,7 @@ Ne pas recopier ici l'historique complet des commits, les anciens plans de missi
 - Le menu contextuel des blocs propose maintenant `Dupliquer le bloc`.
 - Le menu contextuel des champs propose maintenant `Dupliquer le champ`.
 - Chaque copie reçoit un nouvel ID GUID pour le bloc et chacun de ses champs ; les valeurs sérialisées et options sont copiées pour les champs métier compatibles.
+- La duplication des champs autonomes est également disponible depuis leur menu contextuel ; elle conserve options et valeur, avec un nouvel ID GUID et insertion juste après le champ source sur la page courante.
 - Les éléments Agenda/AgendaHistory et les structures protégées sont explicitement exclus de la duplication pour éviter de cloner des intégrations ou historiques système.
 - La copie est exécutée dans le brouillon de structure et persistée via `ApplyStructureActionAsync`, avec rollback et Undo atomique.
 - À confirmer par CI (build Android et harness) avant de déclarer ce lot validé ou de demander des tests manuels.
