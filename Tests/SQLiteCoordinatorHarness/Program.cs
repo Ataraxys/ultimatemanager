@@ -19,6 +19,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("MOVE_02_ACROSS_CONTAINERS_AND_REJECTIONS", ExplicitMoveTests.Containers),
     ("PAGE_01_DUPLICATION_PRESERVES_NEW_IDENTITY_AND_NORMALIZES_ITEMS", PageDuplicationTests.CreatesDistinctPageAndNormalizesItems),
     ("PAGE_02_DUPLICATION_REJECTS_INVALID_OR_REPEATED_REFERENCES", PageDuplicationTests.RejectsInvalidOrRepeatedReferences),
+    ("PAGE_03_DELETION_REMOVES_REFERENCES_AND_NORMALIZES_ORDER", PageDuplicationTests.RemovesDeletedReferencesAndNormalizesPageItems),
     ("PASTE_01_FAILED_TRANSACTION_ROLLS_BACK", TestStructureTransactionRollbackAsync),
     ("STRUCTURE_01_ACTION_PERSISTENCE", TestStructureActionPersistenceAsync),
     ("DRAG_07_PAGE_LAYOUT_MOVE_ORDER", TestDragPageLayoutMoveOrder),
