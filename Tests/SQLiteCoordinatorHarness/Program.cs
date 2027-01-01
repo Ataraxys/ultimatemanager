@@ -601,13 +601,13 @@ static Task TestDragListPageItemOrder()
 
     var unchangedList = DynamicFormPageLayoutOperations.MoveItemWithinPage(
         [page], pageId, "List", Guid.Empty, "Block", lastBlockId,
-        objectKey: "agenda-widget");
+        sourceObjectKey: "agenda-widget");
     Assert(unchangedList is null,
         "Déposer une liste juste avant son successeur ne doit pas créer une modification.");
 
     var listBeforeBlock = DynamicFormPageLayoutOperations.MoveItemWithinPage(
         [page], pageId, "List", Guid.Empty, "Block", firstBlockId,
-        objectKey: "agenda-widget");
+        sourceObjectKey: "agenda-widget");
     Assert(listBeforeBlock is not null &&
            listBeforeBlock[0].Items.Select(item => item.ObjectKey ?? item.BlockId?.ToString())
                .SequenceEqual(["agenda-widget", firstBlockId.ToString(), lastBlockId.ToString()]),
@@ -634,7 +634,7 @@ static Task TestDragListPageItemOrder()
     ]);
     var movedBeforeAnchor = DynamicFormPageLayoutOperations.MoveItemToPageAt(
         [page, otherPageWithAnchor], "List", Guid.Empty, otherPageId,
-        "Block", secondBlockId, objectKey: "agenda-widget");
+        "Block", secondBlockId, sourceObjectKey: "agenda-widget");
     Assert(movedBeforeAnchor is not null &&
            movedBeforeAnchor[0].Items.All(item => item.ObjectKey != "agenda-widget") &&
            movedBeforeAnchor[1].Items.Select(item => item.Type == "List" ? item.ObjectKey : item.BlockId?.ToString())
