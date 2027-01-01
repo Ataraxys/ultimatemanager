@@ -702,6 +702,103 @@ public partial class ClientDetailsViewModel(
         }
     }
 
+    /// <summary>Moves a page by a relative offset while preserving its stable identity and contents.</summary>
+    public async Task MovePageFromMenuAsync(Guid pageId, int offset, CancellationToken cancellationToken = default)
+    {
+        if (CurrentClient is null || IsEditing)
+            throw new InvalidOperationException("Terminez d’abord la modification des valeurs.");
+        if (pageId == Guid.Empty || offset == 0) return;
+
+        var clientId = CurrentClient.Id;
+        var selectedPageId = SelectedPageId;
+        var record = await _dynamicFormService.GetRecordForExternalEntityAsync(clientId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche est introuvable.");
+        var template = await _dynamicFormService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("La structure de la fiche est introuvable.");
+        try
+        {
+            await _dynamicRecordViewModel.LoadStructureDraftAsync(record, template, cancellationToken);
+            await _dynamicRecordViewModel.ApplyStructureActionAsync(() =>
+            {
+                var updated = DynamicFormPageLayoutOperations.MovePageByOffset(
+                    _dynamicRecordViewModel.Pages, pageId, offset);
+                if (updated is not null)
+                    _dynamicRecordViewModel.SetPages(updated, selectedPageId);
+                return Task.CompletedTask;
+            }, cancellationToken);
+        }
+        finally
+        {
+            await LoadAsync(clientId, cancellationToken);
+            if (selectedPageId != Guid.Empty)
+                _dynamicRecordViewModel.SelectPage(selectedPageId);
+            OnPropertyChanged(nameof(Pages));
+            OnPropertyChanged(nameof(SelectedPageId));
+        }
+    }
+
+    /// <summary>Duplicates a page and its compatible business content with fresh IDs.</summary>
+    public async Task CopyPageFromMenuAsync(Guid pageId, CancellationToken cancellationToken = default)
+    {
+        if (CurrentClient is null || IsEditing)
+            throw new InvalidOperationException("Terminez d’abord la modification des valeurs.");
+        if (pageId == Guid.Empty)
+            throw new ArgumentException("Identifiant de page invalide.", nameof(pageId));
+
+        var clientId = CurrentClient.Id;
+        var record = await _dynamicFormService.GetRecordForExternalEntityAsync(clientId, cancellationToken)
+            ?? throw new InvalidOperationException("La fiche est introuvable.");
+        var template = await _dynamicFormService.GetTemplateAsync(record.Record.TemplateId, cancellationToken)
+            ?? throw new InvalidOperationException("La structure de la fiche est introuvable.");
+        var copiedPageId = Guid.Empty;
+        try
+        {
+            await _dynamicRecordViewModel.LoadStructureDraftAsync(record, template, cancellationToken);
+            await _dynamicRecordViewModel.ApplyStructureActionAsync(async () =>
+            {
+                var sourcePage = _dynamicRecordViewModel.Pages.FirstOrDefault(page => page.Id == pageId)
+                    ?? throw new InvalidOperationException("La page n’existe plus.");
+                var pages = _dynamicRecordViewModel.Pages.OrderBy(page => page.DisplayOrder).ToList();
+                copiedPageId = Guid.NewGuid();
+                var copiedPage = new UltimateManager.Application.Abstractions.DynamicFormTemplatePage(
+                    copiedPageId, $"{sourcePage.Title} (copie)", sourcePage.DisplayOrder + 1, []);
+                var insertAt = sourcePage.DisplayOrder + 1;
+                pages.Insert(insertAt, copiedPage);
+                pages = pages.Select((page, index) => page with { DisplayOrder = index }).ToList();
+                _dynamicRecordViewModel.SetPages(pages, copiedPageId);
+
+                foreach (var item in sourcePage.Items.OrderBy(item => item.DisplayOrder))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (string.Equals(item.Type, "Block", StringComparison.OrdinalIgnoreCase) && item.BlockId is Guid blockId)
+                    {
+                        var block = _dynamicRecordViewModel.Blocks.FirstOrDefault(candidate => candidate.BlockDefinitionId == blockId);
+                        if (block is null || block.IsStandaloneGroup || block.IsSystemRequired ||
+                            block.IsAgendaWidget || block.IsAgendaHistoryList)
+                            continue;
+                        await _dynamicRecordViewModel.CopyBlockAsync(block, cancellationToken);
+                    }
+                    else if (string.Equals(item.Type, "Field", StringComparison.OrdinalIgnoreCase) && item.FieldId is Guid fieldId)
+                    {
+                        var field = _dynamicRecordViewModel.StandaloneFields.FirstOrDefault(candidate => candidate.Id == fieldId);
+                        if (field is not null && !field.IsStructureProtected && !field.IsMeetings && !field.IsAgendaHistory)
+                            await _dynamicRecordViewModel.CopyStandaloneFieldAsync(field, cancellationToken);
+                    }
+                }
+            }, cancellationToken);
+        }
+        finally
+        {
+            await LoadAsync(clientId, cancellationToken);
+            if (copiedPageId != Guid.Empty)
+                _dynamicRecordViewModel.SelectPage(copiedPageId);
+            OnPropertyChanged(nameof(Pages));
+            OnPropertyChanged(nameof(SelectedPageId));
+            OnPropertyChanged(nameof(EditableDynamicBlocks));
+            OnPropertyChanged(nameof(EditableStandaloneFields));
+        }
+    }
+
     /// <summary>Adds a standalone field to the selected page and persists the structural transaction.</summary>
     public async Task AddStandaloneFieldFromMenuAsync(FieldType fieldType, string? label, CancellationToken cancellationToken = default)
     {
