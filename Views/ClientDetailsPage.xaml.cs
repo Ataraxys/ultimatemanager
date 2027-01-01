@@ -299,9 +299,11 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
             const string addBlock = "Ajouter un bloc";
             const string addStandalone = "Ajouter un champ autonome…";
             const string renamePage = "Renommer cette page…";
+            const string movePage = "Déplacer cette page…";
+            const string copyPage = "Dupliquer cette page";
             const string deletePage = "Supprimer cette page";
             var action = await DisplayActionSheetAsync("Page", "Annuler", null,
-                addPage, addBlock, addStandalone, renamePage, deletePage);
+                addPage, addBlock, addStandalone, renamePage, movePage, copyPage, deletePage);
             if (action == addPage)
             {
                 var title = await DisplayPromptAsync(addPage, "Nom de la page (facultatif)", "Ajouter", "Annuler", initialValue: string.Empty);
@@ -323,6 +325,32 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
                 var title = await DisplayPromptAsync(renamePage, "Nom de la page", "Enregistrer", "Annuler", initialValue: currentPage.Title);
                 if (!string.IsNullOrWhiteSpace(title))
                     await _viewModel.RenamePageFromMenuAsync(currentPage.Id, title.Trim());
+                return;
+            }
+            if (action == movePage)
+            {
+                var currentPage = _viewModel.Pages.FirstOrDefault(page => page.Id == _viewModel.SelectedPageId);
+                if (currentPage is null) return;
+                var ordered = _viewModel.Pages.OrderBy(page => page.DisplayOrder).ToList();
+                var destinations = ordered.Where(page => page.Id != currentPage.Id)
+                    .Select((page, index) => (Page: page, Index: index))
+                    .ToArray();
+                var labels = destinations.Select(item => $"Position {item.Index + 1} — {item.Page.Title}").ToArray();
+                if (labels.Length == 0) return;
+                var selected = await DisplayActionSheetAsync("Déplacer la page vers…", "Annuler", null, labels);
+                var targetIndex = Array.IndexOf(labels, selected);
+                if (targetIndex < 0) return;
+                var currentIndex = ordered.FindIndex(page => page.Id == currentPage.Id);
+                var finalIndex = destinations[targetIndex].Index;
+                if (finalIndex > currentIndex) finalIndex++;
+                await _viewModel.MovePageFromMenuAsync(currentPage.Id, finalIndex - currentIndex);
+                return;
+            }
+            if (action == copyPage)
+            {
+                var currentPage = _viewModel.Pages.FirstOrDefault(page => page.Id == _viewModel.SelectedPageId);
+                if (currentPage is not null)
+                    await _viewModel.CopyPageFromMenuAsync(currentPage.Id);
                 return;
             }
             if (action == deletePage)
