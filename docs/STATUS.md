@@ -70,10 +70,12 @@ Ne pas recopier ici l'historique complet des commits, les anciens plans de missi
 - [x] ClientDetailsViewModel : `AddPageFromMenuAsync` crée une page dans la structure privée du contact via `ApplyStructureActionAsync`, sélectionne la nouvelle page après rechargement.
 - [x] CI workflow `53113961658` sur SHA `f094a0d3c84153efcb94b1af6239c5c92e8792e2` : build Android Release **PASS**, harness SQLite/Dynamic Forms **PASS**.
 - [x] ClientDetailsPage : menu de page avec ajout, renommage et suppression ; la suppression conserve les éléments en les transférant sur une page voisine et interdit la suppression de la dernière page.
-- [ ] ClientDetailsPage : compléter les menus de blocs/champs avec copie et déplacement explicite, puis suppression des blocs selon les protections système.
+- [x] ClientDetailsPage : menus de blocs/champs avec déplacement explicite et suppression de champ protégée.
+- [ ] ClientDetailsPage : copie de blocs/champs et suppression de blocs avec protections système.
 - [ ] ClientDetailsPage : menus de champs et d’objets, avec suppressions protégées et opérations atomiques.
 - [ ] ClientEditPage : retirer les routes et l’état global `IsStructureEditing` après migration de toutes les actions vers les use cases transactionnels ; ne pas le supprimer avant.
-- [ ] Déplacement : unifier destination dans la page courante et entre pages, avec ancrage explicite et compatibilité.
+- [x] Déplacement explicite depuis les menus de consultation : blocs entre pages et champs entre blocs, avec destinations et positions avant/après/fin filtrées par `StructureMoveOperations`; mutations transactionnelles et identité GUID conservée.
+- [ ] Déplacement : ajouter les tests dédiés aux menus de consultation et couvrir les champs autonomes, objets Agenda et cas de persistance en échec.
 - [ ] Tests : ajout/suppression/copie/déplacement, erreurs de persistance, éléments protégés, Workspace et réouverture.
 - [ ] Validation runtime tactile, accessibilité et appareil réel : **NOT RUN**.
 
