@@ -433,7 +433,9 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
     private async void OnBlockMenuClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: DynamicRecordBlockItem block } ||
-            block.IsStandaloneGroup || block.IsSystemRequired)
+            block.IsStandaloneGroup || block.IsSystemRequired || block.IsAgendaWidget ||
+            block.IsAgendaHistoryList ||
+            block.Fields.Any(field => field.IsStructureProtected || field.IsMeetings || field.IsAgendaHistory))
             return;
 
         try
@@ -503,7 +505,7 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
     private async void OnFieldMenuClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { BindingContext: DynamicRecordFieldItem field } ||
-            field.IsAgendaHistory || field.IsLegacyAgendaField)
+            field.IsStructureProtected || field.IsMeetings || field.IsAgendaHistory || field.IsLegacyAgendaField)
             return;
 
         DynamicRecordBlockItem? block = null;
