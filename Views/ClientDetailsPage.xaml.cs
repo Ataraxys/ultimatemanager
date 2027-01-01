@@ -297,7 +297,10 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
             const string addPage = "Ajouter une page…";
             const string addBlock = "Ajouter un bloc";
             const string addStandalone = "Ajouter un champ autonome…";
-            var action = await DisplayActionSheetAsync("Page", "Annuler", null, addPage, addBlock, addStandalone);
+            const string renamePage = "Renommer cette page…";
+            const string deletePage = "Supprimer cette page";
+            var action = await DisplayActionSheetAsync("Page", "Annuler", null,
+                addPage, addBlock, addStandalone, renamePage, deletePage);
             if (action == addPage)
             {
                 var title = await DisplayPromptAsync(addPage, "Nom de la page (facultatif)", "Ajouter", "Annuler", initialValue: string.Empty);
@@ -310,6 +313,26 @@ public partial class ClientDetailsPage : ContentPage, IQueryAttributable
                 var name = await DisplayPromptAsync(addBlock, "Nom du bloc", "Ajouter", "Annuler");
                 if (!string.IsNullOrWhiteSpace(name))
                     await _viewModel.AddBlockFromMenuAsync(name.Trim());
+                return;
+            }
+            if (action == renamePage)
+            {
+                var currentPage = _viewModel.Pages.FirstOrDefault(page => page.Id == _viewModel.SelectedPageId);
+                if (currentPage is null) return;
+                var title = await DisplayPromptAsync(renamePage, "Nom de la page", "Enregistrer", "Annuler", initialValue: currentPage.Title);
+                if (!string.IsNullOrWhiteSpace(title))
+                    await _viewModel.RenamePageFromMenuAsync(currentPage.Id, title.Trim());
+                return;
+            }
+            if (action == deletePage)
+            {
+                var currentPage = _viewModel.Pages.FirstOrDefault(page => page.Id == _viewModel.SelectedPageId);
+                if (currentPage is null) return;
+                var confirm = await DisplayAlertAsync(deletePage,
+                    "Les éléments de cette page seront conservés et déplacés sur une page voisine. Continuer ?",
+                    "Supprimer", "Annuler");
+                if (confirm)
+                    await _viewModel.DeletePageFromMenuAsync(currentPage.Id);
                 return;
             }
             if (action != addStandalone)
