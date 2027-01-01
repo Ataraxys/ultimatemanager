@@ -7,8 +7,9 @@
              x:Name="PageRoot"
              x:DataType="viewModels:AgendaHistoryRecordItem"
              Title="Détail du rendez-vous">
+    <!-- Shared semantic module accent for every Agenda detail surface. -->
     <Grid RowDefinitions="Auto,*,Auto" Padding="16" RowSpacing="12"
-          BackgroundColor="{DynamicResource PageBackground}">
+          BackgroundColor="{DynamicResource AgendaSoft}">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
 
             <VerticalStackLayout Grid.Column="0" Spacing="3" VerticalOptions="Center">
@@ -77,14 +78,14 @@
                                 </Grid.GestureRecognizers>
                                 <Grid WidthRequest="22" HeightRequest="24" HorizontalOptions="Center" VerticalOptions="Center">
                                     <Path Data="M6,10 H18 A2,2 0 0 1 20,12 V20 A2,2 0 0 1 18,22 H6 A2,2 0 0 1 4,20 V12 A2,2 0 0 1 6,10 Z"
-                                          Stroke="{DynamicResource Primary}" StrokeThickness="1.8" Fill="Transparent">
+                                          Stroke="{DynamicResource Agenda}" StrokeThickness="1.8" Fill="Transparent">
                                         <Path.Triggers>
                                             <DataTrigger TargetType="Path" Binding="{Binding Source={x:Reference PageRoot}, Path=IsSummaryUnlocked}" Value="True">
                                                 <Setter Property="Stroke" Value="{DynamicResource Gray400}" />
                                             </DataTrigger>
                                         </Path.Triggers>
                                     </Path>
-                                    <Path Data="M8,10 V7 A4,4 0 0 1 16,7 V10" Stroke="{DynamicResource Primary}"
+                                    <Path Data="M8,10 V7 A4,4 0 0 1 16,7 V10" Stroke="{DynamicResource Agenda}"
                                           StrokeThickness="1.8" Fill="Transparent" StrokeLineCap="Round" StrokeLineJoin="Round">
                                         <Path.Triggers>
                                             <DataTrigger TargetType="Path" Binding="{Binding Source={x:Reference PageRoot}, Path=IsSummaryUnlocked}" Value="True">
@@ -94,7 +95,7 @@
                                         </Path.Triggers>
                                     </Path>
                                     <Ellipse WidthRequest="2.8" HeightRequest="2.8"
-                                             Fill="{DynamicResource Primary}"
+                                             Fill="{DynamicResource Agenda}"
                                              VerticalOptions="Center" HorizontalOptions="Center"
                                              Margin="0,5,0,0">
                                         <Ellipse.Triggers>
@@ -131,7 +132,7 @@
                                              <Grid WidthRequest="22" HeightRequest="24"
                                                    HorizontalOptions="Center" VerticalOptions="Center">
                                                  <Path Data="M6,10 H18 A2,2 0 0 1 20,12 V20 A2,2 0 0 1 18,22 H6 A2,2 0 0 1 4,20 V12 A2,2 0 0 1 6,10 Z"
-                                                       Stroke="{DynamicResource Primary}" StrokeThickness="1.8" Fill="Transparent">
+                                                       Stroke="{DynamicResource Agenda}" StrokeThickness="1.8" Fill="Transparent">
                                                      <Path.Triggers>
                                                          <DataTrigger TargetType="Path" Binding="{Binding IsUnlocked}" Value="True">
                                                              <Setter Property="Stroke" Value="{DynamicResource Gray400}" />
@@ -139,7 +140,7 @@
                                                      </Path.Triggers>
                                                  </Path>
                                                  <Path Data="M8,10 V7 A4,4 0 0 1 16,7 V10"
-                                                       Stroke="{DynamicResource Primary}" StrokeThickness="1.8" Fill="Transparent"
+                                                       Stroke="{DynamicResource Agenda}" StrokeThickness="1.8" Fill="Transparent"
                                                        StrokeLineCap="Round" StrokeLineJoin="Round">
                                                      <Path.Triggers>
                                                          <DataTrigger TargetType="Path" Binding="{Binding IsUnlocked}" Value="True">
@@ -149,7 +150,7 @@
                                                      </Path.Triggers>
                                                  </Path>
                                                  <Ellipse WidthRequest="2.8" HeightRequest="2.8"
-                                                          Fill="{DynamicResource Primary}"
+                                                          Fill="{DynamicResource Agenda}"
                                                           VerticalOptions="Center" HorizontalOptions="Center"
                                                           Margin="0,5,0,0">
                                                      <Ellipse.Triggers>
