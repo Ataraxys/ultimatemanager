@@ -554,6 +554,10 @@ public sealed class ClientDynamicRecordViewModel(
                 ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
             await LoadCoreAsync(record, template, request.Version, request.Token, loadRelatedData: true);
         }
+        catch (OperationCanceledException) when (request.Version != Volatile.Read(ref _loadRequestVersion))
+        {
+            // A newer load superseded this request; this is not a user-visible failure.
+        }
         finally
         {
             EndLoadRequest(request);
@@ -569,6 +573,10 @@ public sealed class ClientDynamicRecordViewModel(
             var template = await _formService.GetTemplateAsync(record.Record.TemplateId, request.Token)
                 ?? throw new InvalidOperationException("Le modèle demandé n’existe pas.");
             await LoadCoreAsync(record, template, request.Version, request.Token, loadRelatedData: true);
+        }
+        catch (OperationCanceledException) when (request.Version != Volatile.Read(ref _loadRequestVersion))
+        {
+            // A newer load superseded this request; this is not a user-visible failure.
         }
         finally
         {
@@ -588,6 +596,10 @@ public sealed class ClientDynamicRecordViewModel(
         try
         {
             await LoadCoreAsync(record, template, request.Version, request.Token, loadRelatedData);
+        }
+        catch (OperationCanceledException) when (request.Version != Volatile.Read(ref _loadRequestVersion))
+        {
+            // A newer load superseded this request; this is not a user-visible failure.
         }
         finally
         {
