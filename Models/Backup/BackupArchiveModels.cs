@@ -10,6 +10,27 @@ public sealed class BackupArchiveWorkspace
     public DateTime CreatedAt { get; set; }
 }
 
+/// <summary>Version-5 backup representation of a Workspace-owned tag definition.</summary>
+public sealed class BackupArchiveWorkspaceTag
+{
+    public Guid Id { get; set; }
+    public Guid WorkspaceId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int ColorIndex { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}
+
+/// <summary>Version-5 backup representation of a stable contact/tag relation.</summary>
+public sealed class BackupArchiveClientTag
+{
+    public Guid Id { get; set; }
+    public Guid WorkspaceId { get; set; }
+    public Guid ClientId { get; set; }
+    public Guid TagId { get; set; }
+    public int DisplayOrder { get; set; }
+}
+
 public sealed class BackupArchiveEntityTemplate
 {
     public Guid Id { get; set; }

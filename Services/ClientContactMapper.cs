@@ -46,6 +46,7 @@ internal static class ClientContactMapper
         FirstName = contact.FirstName,
         LastName = contact.LastName,
         TagsJson = JsonSerializer.Serialize(contact.Tags),
+        TagDefinitions = contact.TagDefinitions,
         PhoneNumber = contact.PhoneNumber,
         Email = contact.Email,
         Address = contact.Address,

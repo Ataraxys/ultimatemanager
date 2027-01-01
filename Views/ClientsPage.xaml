@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:views="clr-namespace:UltimateManager.Views"
+             xmlns:domain="clr-namespace:UltimateManager.Domain.Entities;assembly=UltimateManager.Domain"
  xmlns:models="clr-namespace:UltimateManager.Models" xmlns:viewModels="clr-namespace:UltimateManager.ViewModels"
  x:Name="ContactsPage" x:Class="UltimateManager.Views.ClientsPage" x:DataType="viewModels:ClientsViewModel" Title="Contacts"
  BackgroundColor="{DynamicResource PageBackground}">
@@ -58,9 +59,9 @@
          <Label Text="{Binding FullName, Converter={StaticResource ContactInitialsConverter}}" FontFamily="OpenSansSemibold" FontSize="13" TextColor="{DynamicResource Contact}" HorizontalOptions="Center" VerticalOptions="Center"/>
         </Border>
         <Label Grid.Column="1" Text="{Binding FullName}" FontFamily="OpenSansSemibold" FontSize="16" TextColor="{DynamicResource TextPrimary}" VerticalOptions="End"/>
-        <FlexLayout Grid.Column="1" Grid.Row="1" BindableLayout.ItemsSource="{Binding Tags}" Direction="Row" Wrap="Wrap" AlignItems="Start" AlignContent="Start">
+        <FlexLayout Grid.Column="1" Grid.Row="1" BindableLayout.ItemsSource="{Binding TagDefinitions}" Direction="Row" Wrap="Wrap" AlignItems="Start" AlignContent="Start">
          <BindableLayout.ItemTemplate>
-          <DataTemplate x:DataType="x:String"><views:TagChip Tag="{Binding .}" /></DataTemplate>
+          <DataTemplate x:DataType="domain:WorkspaceTag"><views:TagChip Tag="{Binding Name}" ColorIndex="{Binding ColorIndex}" /></DataTemplate>
          </BindableLayout.ItemTemplate>
         </FlexLayout>
         <Label Grid.Column="1" Grid.Row="2" Text="{Binding City}" FontSize="13" TextColor="{DynamicResource Gray500}" VerticalOptions="Start"/>

@@ -12,6 +12,7 @@ public sealed class Contact
     public string FirstName { get; init; } = string.Empty;
     public string LastName { get; init; } = string.Empty;
     public IReadOnlyList<string> Tags { get; init; } = Array.Empty<string>();
+    public IReadOnlyList<WorkspaceTag> TagDefinitions { get; init; } = Array.Empty<WorkspaceTag>();
     public string PhoneNumber { get; init; } = string.Empty;
     public string? Email { get; init; }
     public string Address { get; init; } = string.Empty;

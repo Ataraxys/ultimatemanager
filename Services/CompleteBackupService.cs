@@ -11,7 +11,7 @@ namespace UltimateManager.Services;
 
 public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDisposable
 {
-    private const int CurrentFormatVersion = 4;
+    private const int CurrentFormatVersion = 5;
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = true
@@ -74,6 +74,8 @@ public sealed class CompleteBackupService : ICompleteBackupService, IAsyncDispos
                 await WriteJsonAsync(archive, "meetings.json", meetings, cancellationToken);
                 await WriteJsonAsync(archive, "whatsapp-groups.json", whatsAppGroups, cancellationToken);
                 await WriteJsonAsync(archive, "contact-whatsapp-groups.json", contactWhatsAppGroups, cancellationToken);
+                await WriteJsonAsync(archive, "workspace-tags.json", Deserialize<JsonElement>(persisted.WorkspaceTagsJson), cancellationToken);
+                await WriteJsonAsync(archive, "client-tags.json", Deserialize<JsonElement>(persisted.ClientTagsJson), cancellationToken);
                 await WriteJsonAsync(archive, "list-definitions.json", Deserialize<JsonElement>(persisted.ListDefinitionsJson), cancellationToken);
                 await WriteJsonAsync(archive, "list-templates.json", Deserialize<JsonElement>(persisted.ListTemplatesJson), cancellationToken);
                 await WriteJsonAsync(archive, "list-record-source-links.json", Deserialize<JsonElement>(persisted.ListRecordSourceLinksJson), cancellationToken);

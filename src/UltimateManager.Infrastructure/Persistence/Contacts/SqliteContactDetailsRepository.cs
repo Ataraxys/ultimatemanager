@@ -35,6 +35,7 @@ public sealed class SqliteContactDetailsRepository : IContactDetailsRepository
         await _database.InitializeAsync(cancellationToken);
 
         ContactRow? savedContact = null;
+        IReadOnlyList<WorkspaceTag> savedTagDefinitions = [];
         await _database.ExecuteTransactionAsync(connection =>
         {
             var existingContact = connection.Find<ContactRow>(contact.Id);
@@ -52,9 +53,13 @@ public sealed class SqliteContactDetailsRepository : IContactDetailsRepository
             var candidate = Map(contact, existingContact.WorkspaceId);
             candidate.CreatedAt = existingContact.CreatedAt;
             candidate.UpdatedAt = now;
+            var tagDefinitions = ContactTagPersistence.ReplaceForContact(
+                connection, existingContact.WorkspaceId, existingContact.Id, contact.Tags, now);
+            candidate.TagsJson = JsonSerializer.Serialize(tagDefinitions.Select(tag => tag.Name));
             if (connection.Update(candidate) != 1)
                 throw new InvalidOperationException("La mise à jour du contact n’a modifié aucune ligne SQLite.");
             savedContact = candidate;
+            savedTagDefinitions = tagDefinitions;
 
             if (fieldValues.Count > 0)
             {
@@ -105,7 +110,9 @@ public sealed class SqliteContactDetailsRepository : IContactDetailsRepository
             connection.Update(record);
         }, cancellationToken);
 
-        return Map(savedContact ?? throw new InvalidOperationException("La sauvegarde du contact n’a pas été effectuée."));
+        return Map(
+            savedContact ?? throw new InvalidOperationException("La sauvegarde du contact n’a pas été effectuée."),
+            savedTagDefinitions);
     }
 
     private static ContactRow Map(Contact contact, Guid workspaceId) => new()
@@ -129,12 +136,8 @@ public sealed class SqliteContactDetailsRepository : IContactDetailsRepository
         UpdatedAt = contact.UpdatedAt
     };
 
-    private static Contact Map(ContactRow row)
+    private static Contact Map(ContactRow row, IReadOnlyList<WorkspaceTag> tagDefinitions)
     {
-        IReadOnlyList<string> tags;
-        try { tags = JsonSerializer.Deserialize<List<string>>(row.TagsJson) ?? []; }
-        catch (JsonException) { tags = []; }
-
         return new Contact
         {
             Id = row.Id,
@@ -142,7 +145,8 @@ public sealed class SqliteContactDetailsRepository : IContactDetailsRepository
             Identity = row.Identity,
             FirstName = row.FirstName,
             LastName = row.LastName,
-            Tags = tags,
+            Tags = tagDefinitions.Select(tag => tag.Name).ToArray(),
+            TagDefinitions = tagDefinitions,
             PhoneNumber = row.PhoneNumber,
             Email = row.Email,
             Address = row.Address,

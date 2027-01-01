@@ -106,7 +106,7 @@ public sealed class SqliteContactDraftRepository : IContactDraftRepository
             if (connection.Find<ContactRow>(contact.Id) is not null)
                 throw new InvalidOperationException("Un contact portant cet identifiant existe déjà.");
 
-            connection.Insert(new ContactRow
+            var contactRow = new ContactRow
             {
                 Id = contact.Id,
                 WorkspaceId = workspaceId,
@@ -125,7 +125,12 @@ public sealed class SqliteContactDraftRepository : IContactDraftRepository
                 Comment = contact.Comment,
                 CreatedAt = contact.CreatedAt == default ? now : contact.CreatedAt,
                 UpdatedAt = now
-            });
+            };
+            connection.Insert(contactRow);
+            var tagDefinitions = ContactTagPersistence.ReplaceForContact(
+                connection, workspaceId, contact.Id, contact.Tags, now);
+            contactRow.TagsJson = JsonSerializer.Serialize(tagDefinitions.Select(tag => tag.Name));
+            connection.Update(contactRow);
 
             var entityType = string.IsNullOrWhiteSpace(draft.EntityType) ? "Client" : draft.EntityType.Trim();
             if (!string.Equals(entityType, "Client", StringComparison.Ordinal))

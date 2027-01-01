@@ -2,7 +2,10 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:views="clr-namespace:UltimateManager.Views"
+             xmlns:viewModels="clr-namespace:UltimateManager.ViewModels"
+             xmlns:domain="clr-namespace:UltimateManager.Domain.Entities;assembly=UltimateManager.Domain"
              x:Class="UltimateManager.Views.AppearancePage"
+             x:DataType="viewModels:AppearanceViewModel"
              Title="Identité visuelle"
              BackgroundColor="{DynamicResource PageBackground}">
     <ScrollView>
@@ -36,14 +39,29 @@
             <Border Style="{StaticResource CardBorder}" Padding="16">
                 <VerticalStackLayout Spacing="10">
                     <Label Text="Les tags" FontFamily="OpenSansSemibold" FontSize="16" />
-                    <Label Text="Dix couleurs réutilisables. Chaque tag conserve automatiquement la même couleur partout dans l’application ; plusieurs tags peuvent partager une couleur." Style="{StaticResource MutedText}" />
-                    <FlexLayout Direction="Row" Wrap="Wrap" AlignItems="Center" AlignContent="Start">
-                        <views:TagChip Tag="Prioritaire" />
-                        <views:TagChip Tag="À rappeler" />
-                        <views:TagChip Tag="Partenaire" />
-                        <views:TagChip Tag="Projet" />
-                        <views:TagChip Tag="Personnel" />
-                    </FlexLayout>
+                    <Label Text="Choisissez la couleur de chaque tag. Le choix est partagé par tous les contacts de cet espace de travail." Style="{StaticResource MutedText}" />
+                    <ActivityIndicator IsRunning="{Binding IsLoading}" IsVisible="{Binding IsLoading}" HorizontalOptions="Center" />
+                    <Label Text="{Binding ErrorMessage}" TextColor="{DynamicResource Danger}" IsVisible="{Binding HasError}" />
+                    <Label Text="Aucun tag n’a encore été créé. Ajoutez-en depuis un contact pour les gérer ici." Style="{StaticResource MutedText}" IsVisible="{Binding HasTags, Converter={StaticResource InverseBooleanConverter}}" />
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Tags}" Spacing="12">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="domain:WorkspaceTag">
+                                <VerticalStackLayout Spacing="6">
+                                    <views:TagChip Tag="{Binding Name}" ColorIndex="{Binding ColorIndex}" />
+                    <FlexLayout BindableLayout.ItemsSource="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.Palette}" Direction="Row" Wrap="Wrap" AlignItems="Center" AlignContent="Start">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="viewModels:TagPaletteOption">
+                                                <Button Text=" " WidthRequest="44" HeightRequest="44" Padding="6" Margin="0,0,6,6"
+                                                        BackgroundColor="{Binding BackgroundColor}" TextColor="{Binding ForegroundColor}"
+                                                        CommandParameter="{Binding ColorIndex}" Clicked="OnTagColorSelected"
+                                                        SemanticProperties.Description="Choisir cette couleur pour le tag" />
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </FlexLayout>
+                                </VerticalStackLayout>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
                 </VerticalStackLayout>
             </Border>
 

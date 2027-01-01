@@ -28,6 +28,11 @@ public sealed class SqliteContactDeletionRepository : IContactDeletionRepository
             if (contact is null || contact.WorkspaceId != _workspaceContext.WorkspaceId)
                 return;
 
+            connection.Execute(
+                "DELETE FROM ClientTags WHERE WorkspaceId = ? AND ClientId = ?",
+                _workspaceContext.WorkspaceId,
+                contact.Id);
+
             var meetingsTableExists = connection.ExecuteScalar<int>(
                 "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Meetings'") > 0;
             if (meetingsTableExists)

@@ -12,10 +12,23 @@ public partial class TagChip : ContentView
         string.Empty,
         propertyChanged: OnTagChanged);
 
+    public static readonly BindableProperty ColorIndexProperty = BindableProperty.Create(
+        nameof(ColorIndex),
+        typeof(int),
+        typeof(TagChip),
+        0,
+        propertyChanged: OnTagChanged);
+
     public string Tag
     {
         get => (string)GetValue(TagProperty);
         set => SetValue(TagProperty, value);
+    }
+
+    public int ColorIndex
+    {
+        get => (int)GetValue(ColorIndexProperty);
+        set => SetValue(ColorIndexProperty, value);
     }
 
     public TagChip()
@@ -41,16 +54,19 @@ public partial class TagChip : ContentView
             return;
         }
 
-        // Stable FNV-1a hash: the same tag keeps the same one of ten palette colors
-        // regardless of the screen or the order in which tags are rendered.
-        var hash = 2166136261u;
-        foreach (var character in tag.ToUpperInvariant())
+        var paletteIndex = ColorIndex;
+        if (paletteIndex is < 1 or > 10)
         {
-            hash ^= character;
-            hash = unchecked(hash * 16777619u);
+            // Legacy preview-only tags use a deterministic fallback until the
+            // persisted Workspace definition is loaded by their editor.
+            var hash = 2166136261u;
+            foreach (var character in tag.ToUpperInvariant())
+            {
+                hash ^= character;
+                hash = unchecked(hash * 16777619u);
+            }
+            paletteIndex = (int)(hash % 10) + 1;
         }
-
-        var paletteIndex = (hash % 10) + 1;
         var prefix = $"Tag{paletteIndex:00}";
         var resources = Microsoft.Maui.Controls.Application.Current?.Resources;
         if (resources is null ||

@@ -86,6 +86,15 @@ public sealed class SqliteCompleteBackupSnapshotRepository : ICompleteBackupSnap
                 .Where(item => item.WorkspaceId == workspaceId).ToListAsync();
             var whatsAppGroupIds = whatsAppGroups.Select(item => item.Id).ToHashSet();
             var contactIds = contactRows.Select(item => item.Id).ToHashSet();
+            var workspaceTags = await connection.Table<WorkspaceTagRow>()
+                .Where(item => item.WorkspaceId == workspaceId)
+                .ToListAsync();
+            var clientTags = (await connection.Table<ClientTagRow>()
+                    .Where(item => item.WorkspaceId == workspaceId)
+                    .ToListAsync())
+                .Where(item => contactIds.Contains(item.ClientId) &&
+                               workspaceTags.Any(tag => tag.Id == item.TagId))
+                .ToList();
             var contactWhatsAppGroups = (await connection.Table<ContactWhatsAppGroupRow>()
                 .Where(item => item.WorkspaceId == workspaceId).ToListAsync())
                 .Where(item => whatsAppGroupIds.Contains(item.GroupId) && contactIds.Contains(item.ContactId)).ToList();
@@ -138,7 +147,17 @@ public sealed class SqliteCompleteBackupSnapshotRepository : ICompleteBackupSnap
             {
                 ListDefinitionsJson = JsonSerializer.Serialize(listDefinitions, SerializerOptions),
                 ListTemplatesJson = JsonSerializer.Serialize(listTemplates, SerializerOptions),
-                ListRecordSourceLinksJson = JsonSerializer.Serialize(listRecordSourceLinks, SerializerOptions)
+                ListRecordSourceLinksJson = JsonSerializer.Serialize(listRecordSourceLinks, SerializerOptions),
+                WorkspaceTagsJson = JsonSerializer.Serialize(
+                    workspaceTags.Select(ContactTagPersistence.ToDomain), SerializerOptions),
+                ClientTagsJson = JsonSerializer.Serialize(clientTags.Select(item => new
+                {
+                    Id = item.Id,
+                    WorkspaceId = item.WorkspaceId,
+                    ClientId = item.ClientId,
+                    TagId = item.TagId,
+                    DisplayOrder = item.DisplayOrder
+                }), SerializerOptions)
             };
         }, cancellationToken);
     }

@@ -29,7 +29,8 @@ public static class SqliteMigrationCatalog
             new GenericListsMigration(),
             new ListFieldMappingsMigration(),
             new SourceFieldIdentityMigration(),
-            new SystemTemplateRoleIdentityMigration()
+            new SystemTemplateRoleIdentityMigration(),
+            new WorkspaceTagsMigration()
         ];
     }
 }

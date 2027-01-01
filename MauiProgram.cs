@@ -44,6 +44,7 @@ namespace UltimateManager
             builder.Services.AddSingleton<IContactSchemaInitializer, SqliteContactSchemaInitializer>();
             builder.Services.AddSingleton<ContactDirectory>();
             builder.Services.AddSingleton<IContactRepository, SqliteContactRepository>();
+            builder.Services.AddSingleton<IWorkspaceTagCatalog, SqliteWorkspaceTagCatalog>();
             builder.Services.AddSingleton<ICompleteBackupSnapshotRepository, SqliteCompleteBackupSnapshotRepository>();
             builder.Services.AddSingleton<IContactDeletionRepository, SqliteContactDeletionRepository>();
             builder.Services.AddSingleton<IContactBackupRepository, SqliteContactBackupRepository>();
@@ -125,6 +126,7 @@ namespace UltimateManager
             builder.Services.AddTransient<TemplateEditorPage>();
 
             builder.Services.AddTransient<ClientsViewModel>();
+            builder.Services.AddTransient<AppearanceViewModel>();
             builder.Services.AddTransient<AgendaViewModel>();
             builder.Services.AddTransient<MeetingEditorViewModel>();
             builder.Services.AddTransient<ClientDetailsViewModel>();

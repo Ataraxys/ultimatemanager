@@ -1,5 +1,7 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using SQLite;
+using UltimateManager.Domain.Entities;
 
 namespace UltimateManager.Models;
 
@@ -66,6 +68,10 @@ public sealed class Client
 
     [Ignore]
     public string TagsDisplay => string.Join(" · ", Tags);
+
+    [Ignore]
+    [JsonIgnore]
+    public IReadOnlyList<WorkspaceTag> TagDefinitions { get; set; } = Array.Empty<WorkspaceTag>();
 
     public string PhoneNumber { get; set; } = string.Empty;
 

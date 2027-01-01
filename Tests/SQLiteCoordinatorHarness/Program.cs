@@ -81,6 +81,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("43_DRAFT_TEMPLATE_SWITCH_AND_CANCEL_NO_WRITES", TestDraftTemplateSwitchAndCancelNoWritesAsync),
     ("44_WORKSPACE_ISOLATION_AND_CLIENT_CASCADE_INCLUDING_STANDALONE_FIELDS", TestWorkspaceIsolationAndClientCascadeAsync),
     ("45_LEGACY_CLIENT_SCHEMA_MIGRATION_IDEMPOTENT", TestLegacyClientSchemaMigrationIdempotentAsync),
+    ("45A_WORKSPACE_TAG_MIGRATION_BACKFILLS_STABLE_IDS_AND_PRESERVES_LEGACY_JSON", TestWorkspaceTagMigrationBackfillsStableIdsAsync),
     ("46_COMPLETE_BACKUP_WORKSPACE_SCOPE_AND_TEMP_CLEANUP", TestCompleteBackupWorkspaceScopeAndTempCleanupAsync),
     ("47_CLIENT_EDIT_SAVE_CREATES_DRAFT_ONCE_AND_LOADS_PERSISTED_TEMPLATE", TestClientEditSaveCreatesDraftOnceAsync),
     ("48_DYNAMIC_BLOCK_FIELD_DELETE_CASCADE", TestDynamicBlockFieldDeleteCascadeAsync),
@@ -202,6 +203,80 @@ foreach (var (name, test) in tests)
         await TestCoordinatorRegistry.DisposeAllAsync();
     }
 }
+
+static Task TestWorkspaceTagMigrationBackfillsStableIdsAsync() => WithCoordinatorAsync(async coordinator =>
+{
+    var workspaceId = Guid.NewGuid();
+    var otherWorkspaceId = Guid.NewGuid();
+    var workspace = new WorkspaceContextStub(workspaceId);
+    var preTagMigrations = UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationCatalog
+        .Create(workspace)
+        .Where(migration => migration.Version <= 13)
+        .ToArray();
+    await new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
+        coordinator, preTagMigrations).EnsureAppliedAsync();
+
+    var firstContactId = Guid.NewGuid();
+    var secondContactId = Guid.NewGuid();
+    var otherWorkspaceContactId = Guid.NewGuid();
+    const string firstLegacyTags = "[\"Alpha\",\"Beta\",\"alpha\",\"\",\"   \"]";
+    await coordinator.ExecuteTransactionAsync(connection =>
+    {
+        connection.Insert(new Client
+        {
+            Id = firstContactId, WorkspaceId = workspaceId, Identity = "Premier", TagsJson = firstLegacyTags,
+            CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
+        });
+        connection.Insert(new Client
+        {
+            Id = secondContactId, WorkspaceId = workspaceId, Identity = "Second", TagsJson = "[\"aLPHa\",\"Gamma\"]",
+            CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
+        });
+        connection.Insert(new Client
+        {
+            Id = otherWorkspaceContactId, WorkspaceId = otherWorkspaceId, Identity = "Autre espace", TagsJson = "[\"Alpha\"]",
+            CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
+        });
+    });
+
+    await new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
+        coordinator,
+        UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationCatalog.Create(workspace))
+        .EnsureAppliedAsync();
+
+    var tagDefinitions = await coordinator.ReadAsync(connection => connection.QueryAsync<WorkspaceTagMigrationProbe>(
+        "SELECT Id, WorkspaceId, Name, NormalizedName, ColorIndex FROM WorkspaceTags"));
+    var assignments = await coordinator.ReadAsync(connection => connection.QueryAsync<ClientTagMigrationProbe>(
+        "SELECT Id, WorkspaceId, ClientId, TagId, DisplayOrder FROM ClientTags"));
+    Assert(tagDefinitions.Count == 4,
+        "La migration doit créer les trois tags uniques du premier Workspace et une définition indépendante dans le second.");
+    Assert(assignments.Count == 5,
+        "La migration doit créer une association par tag/contact non vide et dédupliquée.");
+
+    var firstWorkspaceAlpha = tagDefinitions.Single(item => item.WorkspaceId == workspaceId && item.NormalizedName == "ALPHA");
+    var secondWorkspaceAlpha = tagDefinitions.Single(item => item.WorkspaceId == otherWorkspaceId && item.NormalizedName == "ALPHA");
+    Assert(firstWorkspaceAlpha.Id != secondWorkspaceAlpha.Id,
+        "Un tag portant le même nom dans deux Workspaces doit conserver deux identités distinctes.");
+    Assert(assignments.Where(item => item.WorkspaceId == workspaceId && item.TagId == firstWorkspaceAlpha.Id).Count() == 2,
+        "Deux contacts du même Workspace doivent référencer la même définition par son GUID.");
+    Assert(tagDefinitions.All(item => item.ColorIndex is >= 1 and <= 10),
+        "Chaque définition migrée doit recevoir une couleur valide de la palette initiale.");
+
+    var unchangedLegacyTags = await coordinator.ReadAsync(connection => connection.FindAsync<Client>(firstContactId));
+    Assert(unchangedLegacyTags?.TagsJson == firstLegacyTags,
+        "La migration ne doit pas réécrire ni normaliser le JSON historique du contact.");
+
+    await new UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationRunner(
+        coordinator,
+        UltimateManager.Infrastructure.Persistence.Migrations.SqliteMigrationCatalog.Create(workspace))
+        .EnsureAppliedAsync();
+    var tagsAfterRerun = await coordinator.ReadAsync(connection => connection.QueryAsync<WorkspaceTagMigrationProbe>(
+        "SELECT Id, WorkspaceId, Name, NormalizedName, ColorIndex FROM WorkspaceTags"));
+    var linksAfterRerun = await coordinator.ReadAsync(connection => connection.QueryAsync<ClientTagMigrationProbe>(
+        "SELECT Id, WorkspaceId, ClientId, TagId, DisplayOrder FROM ClientTags"));
+    Assert(tagsAfterRerun.Count == tagDefinitions.Count && linksAfterRerun.Count == assignments.Count,
+        "La migration relancée ne doit ni dupliquer les définitions ni les associations.");
+});
 
 Console.WriteLine($"RESULT failed={failed}");
 return failed == 0 ? 0 : 1;
@@ -2051,7 +2126,7 @@ static async Task TestDynamicFormsMigrationAdoptsLegacySchemaAsync()
             "La migration doit conserver et convertir le propriétaire legacy du template.");
         Assert(recordColumns.Any(column => column.Name == "ExternalEntityId"),
             "La migration doit ajouter ExternalEntityId aux anciens EntityRecords.");
-        Assert(migrationCount == 13, "Les treize migrations globales doivent être journalisées une seule fois.");
+        Assert(migrationCount == 14, "Les quatorze migrations globales doivent être journalisées une seule fois.");
         Assert(template[0].PageLayoutJson.Contains("Général", StringComparison.Ordinal),
             "La migration doit créer une page par défaut pour chaque template historique.");
     });
@@ -2623,7 +2698,7 @@ static async Task TestWorkspaceContextReusesExistingSchemaAsync()
         var columns = await coordinator.ReadAsync(connection => connection.GetTableInfoAsync("Workspaces"));
         var migrationVersion = await coordinator.ReadAsync(connection =>
             connection.ExecuteScalarAsync<int>("SELECT MAX(Version) FROM SchemaMigrations"));
-        Assert(columns.Any(column => column.Name == "DefaultTemplateId") && migrationVersion == 13,
+        Assert(columns.Any(column => column.Name == "DefaultTemplateId") && migrationVersion == 14,
             "La colonne DefaultTemplateId doit être ajoutée par la migration Workspace versionnée.");
     }
     finally
@@ -3012,8 +3087,8 @@ static async Task TestClientInitializationIdempotentAsync()
             "(SELECT Id FROM EntityTemplates WHERE IsSystem = 1) AND BlockDefinitionId IS NULL");
         var pageLayout = raw.ExecuteScalar<string>(
             "SELECT PageLayoutJson FROM EntityTemplates WHERE IsSystem = 1");
-        Assert(version == 13 && name == "Initial contact schema compatibility",
-            "Les treize migrations globales doivent être enregistrées une seule fois.");
+        Assert(version == 14 && name == "Initial contact schema compatibility",
+            "Les quatorze migrations globales doivent être enregistrées une seule fois.");
         Assert(systemTemplates == 1 && systemBlocks == 4 && systemFields == 5 &&
                standaloneFields == 0 &&
                pageLayout.Contains("agenda-widget", StringComparison.Ordinal) &&
@@ -8282,6 +8357,28 @@ sealed class WorkspaceContextStub(Guid workspaceId) : IWorkspaceContext
     public Guid WorkspaceId { get; } = workspaceId;
 
     public Task EnsureInitializedAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+}
+
+[SQLite.Table("WorkspaceTags")]
+sealed class WorkspaceTagMigrationProbe
+{
+    [SQLite.PrimaryKey]
+    public Guid Id { get; set; }
+    public Guid WorkspaceId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string NormalizedName { get; set; } = string.Empty;
+    public int ColorIndex { get; set; }
+}
+
+[SQLite.Table("ClientTags")]
+sealed class ClientTagMigrationProbe
+{
+    [SQLite.PrimaryKey]
+    public Guid Id { get; set; }
+    public Guid WorkspaceId { get; set; }
+    public Guid ClientId { get; set; }
+    public Guid TagId { get; set; }
+    public int DisplayOrder { get; set; }
 }
 
 [SQLite.Table("Clients")]

@@ -35,4 +35,6 @@ public sealed record CompleteBackupSnapshot(
     public string ListDefinitionsJson { get; init; } = "[]";
     public string ListTemplatesJson { get; init; } = "[]";
     public string ListRecordSourceLinksJson { get; init; } = "[]";
+    public string WorkspaceTagsJson { get; init; } = "[]";
+    public string ClientTagsJson { get; init; } = "[]";
 }

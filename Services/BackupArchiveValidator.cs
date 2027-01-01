@@ -9,7 +9,7 @@ namespace UltimateManager.Services;
 /// </summary>
 internal static class BackupArchiveValidator
 {
-    private const int LatestSupportedFormatVersion = 4;
+    private const int LatestSupportedFormatVersion = 5;
     private const int MinimumSupportedFormatVersion = 3;
     private const int MaximumEntryCount = 20_000;
     internal const long MaximumExpandedEntryBytes = 512L * 1024 * 1024;
@@ -75,7 +75,8 @@ internal static class BackupArchiveValidator
                 "templates.json" or "blocks.json" or "block-templates.json" or "block-template-fields.json" or
                 "fields.json" or "records.json" or "record-blocks.json" or "values.json" or
                 "whatsapp-groups.json" or "contact-whatsapp-groups.json" or
-                "list-definitions.json" or "list-templates.json" or "list-record-source-links.json") &&
+                "list-definitions.json" or "list-templates.json" or "list-record-source-links.json" or
+                "workspace-tags.json" or "client-tags.json") &&
                 !entry.FullName.StartsWith("attachments/", StringComparison.Ordinal))
                 throw new InvalidDataException($"L’archive contient une entrée non reconnue : {entry.FullName}.");
             if (!entries.TryAdd(entry.FullName, entry))
@@ -132,8 +133,69 @@ internal static class BackupArchiveValidator
             }
         }
 
+        if (formatVersion >= 5)
+        {
+            foreach (var name in new[] { "workspace-tags.json", "client-tags.json" })
+            {
+                if (!entries.TryGetValue(name, out var tagEntry))
+                    throw new InvalidDataException($"L’archive est incomplète : entrée {name} absente.");
+                using var document = Parse(tagEntry);
+            }
+        }
+
         ValidateDocumentAttachments(entries["fields.json"], entries["values.json"], entries);
         ValidateRelationalIntegrity(entries, expectedWorkspaceId, formatVersion);
+        if (formatVersion >= 5)
+            ValidateTagRelationships(entries, expectedWorkspaceId);
+    }
+
+    private static void ValidateTagRelationships(
+        IReadOnlyDictionary<string, ZipArchiveEntry> entries,
+        Guid expectedWorkspaceId)
+    {
+        using var clientsDocument = Parse(entries["clients.json"]);
+        using var tagsDocument = Parse(entries["workspace-tags.json"]);
+        using var linksDocument = Parse(entries["client-tags.json"]);
+        var clientIds = ReadMap(clientsDocument.RootElement, "clients.json", item =>
+        {
+            var id = RequiredGuid(item, "id", "clients.json");
+            var workspaceId = RequiredGuid(item, "workspaceId", "clients.json");
+            if (workspaceId != expectedWorkspaceId)
+                throw new InvalidDataException("Un contact appartient à un autre espace de travail.");
+            return (id, true);
+        }).Keys.ToHashSet();
+
+        var tagIds = new HashSet<Guid>();
+        var normalizedNames = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var tag in ReadArray(tagsDocument.RootElement, "workspace-tags.json"))
+        {
+            var id = RequiredGuid(tag, "id", "workspace-tags.json");
+            if (!tagIds.Add(id) || RequiredGuid(tag, "workspaceId", "workspace-tags.json") != expectedWorkspaceId)
+                throw new InvalidDataException("Une définition de tag est dupliquée ou appartient à un autre Workspace.");
+            if (!tag.TryGetProperty("name", out var nameElement) || nameElement.ValueKind != JsonValueKind.String ||
+                string.IsNullOrWhiteSpace(nameElement.GetString()))
+                throw new InvalidDataException("Une définition de tag ne contient pas de nom valide.");
+            if (!tag.TryGetProperty("colorIndex", out var colorElement) ||
+                !colorElement.TryGetInt32(out var colorIndex) || colorIndex is < 1 or > 10)
+                throw new InvalidDataException("Une définition de tag ne contient pas une couleur de palette valide.");
+            var normalizedName = nameElement.GetString()!.Trim().ToUpperInvariant();
+            if (!normalizedNames.Add(normalizedName))
+                throw new InvalidDataException("L’archive contient deux définitions portant la même identité de tag dans un Workspace.");
+        }
+
+        var linkIds = new HashSet<Guid>();
+        var pairs = new HashSet<(Guid ClientId, Guid TagId)>();
+        foreach (var link in ReadArray(linksDocument.RootElement, "client-tags.json"))
+        {
+            var id = RequiredGuid(link, "id", "client-tags.json");
+            var clientId = RequiredGuid(link, "clientId", "client-tags.json");
+            var tagId = RequiredGuid(link, "tagId", "client-tags.json");
+            if (!linkIds.Add(id) || RequiredGuid(link, "workspaceId", "client-tags.json") != expectedWorkspaceId ||
+                !clientIds.Contains(clientId) || !tagIds.Contains(tagId) || !pairs.Add((clientId, tagId)) ||
+                !link.TryGetProperty("displayOrder", out var orderElement) ||
+                !orderElement.TryGetInt32(out var displayOrder) || displayOrder < 0)
+                throw new InvalidDataException("Une association Client/tag est invalide, dupliquée ou inter-Workspace.");
+        }
     }
 
     private static void ValidateRelationalIntegrity(
