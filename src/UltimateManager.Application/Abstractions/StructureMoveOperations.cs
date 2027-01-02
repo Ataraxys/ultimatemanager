@@ -39,7 +39,9 @@ public sealed record StructureDestination(
     IReadOnlyList<StructureElementRef> Anchors);
 
 /// <summary>One valid destination and its resulting positions, expressed using stable element IDs.</summary>
-public sealed record StructureMoveOptionGroup(string Label, IReadOnlyList<StructureMoveRequest> Requests);
+public sealed record StructureMoveOption(string Label, StructureMoveRequest Request);
+
+public sealed record StructureMoveOptionGroup(string Label, IReadOnlyList<StructureMoveOption> Options);
 
 public static class StructureMoveOperations
 {
@@ -108,7 +110,7 @@ public static class StructureMoveOperations
                     element, source.PageId, source.BlockId, destination.PageId, destination.BlockId,
                     candidate.Position, candidate.Anchor)))
                 .Where(candidate => Move(layout, candidate.Request).Status == StructureMoveStatus.Moved)
-                .Select(candidate => candidate.Request)
+                 .Select(candidate => new StructureMoveOption(candidate.Label, candidate.Request))
                 .ToArray();
 
             if (requests.Length == 0)
