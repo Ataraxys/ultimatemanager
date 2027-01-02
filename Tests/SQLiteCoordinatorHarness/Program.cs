@@ -19,6 +19,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("MOVE_02_ACROSS_CONTAINERS_AND_REJECTIONS", ExplicitMoveTests.Containers),
     ("MOVE_03_COMPATIBLE_DESTINATIONS_EXCLUDE_SELF_AND_NO_OPS", ExplicitMoveTests.DestinationsExcludeSelfAndKeepCompatibleContainers),
     ("MOVE_04_BLOCKS_STAY_AT_PAGE_LEVEL_AND_PRESERVE_IDENTITY", ExplicitMoveTests.BlockMovesStayAtPageLevelAndPreserveIdentity),
+    ("MOVE_05_CROSS_BLOCK_FIELD_MOVE_PRESERVES_IDENTITY_AND_ORDER", ExplicitMoveTests.FieldMovesAcrossBlocksPreserveStableIdentityAndOrder),
     ("PAGE_01_DUPLICATION_PRESERVES_NEW_IDENTITY_AND_NORMALIZES_ITEMS", PageDuplicationTests.CreatesDistinctPageAndNormalizesItems),
     ("PAGE_02_DUPLICATION_REJECTS_INVALID_OR_REPEATED_REFERENCES", PageDuplicationTests.RejectsInvalidOrRepeatedReferences),
     ("PAGE_03_DELETION_REMOVES_REFERENCES_AND_NORMALIZES_ORDER", PageDuplicationTests.RemovesDeletedReferencesAndNormalizesPageItems),
