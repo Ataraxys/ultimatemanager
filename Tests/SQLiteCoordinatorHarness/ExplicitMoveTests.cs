@@ -143,6 +143,15 @@ internal static class ExplicitMoveTests
         Check(groups.SelectMany(group => group.Options).All(option =>
                 StructureMoveOperations.Move(layout, option.Request).Status == StructureMoveStatus.Moved),
             "The shared builder returned an invalid or no-op move option.");
+
+        var resultingOrders = sameBlock.Options.Select(option =>
+                string.Join(",", StructureMoveOperations.Move(layout, option.Request)
+                    .Layout.BlockFieldIds[block1]))
+            .ToArray();
+        Check(resultingOrders.Distinct(StringComparer.Ordinal).Count() == resultingOrders.Length,
+            "The shared builder exposed multiple labels for the same resulting field order.");
+        Check(sameBlock.Options.Any(option => option.Label == "À la fin"),
+            "The terminal position should be presented as 'À la fin', not as an after-last duplicate.");
         return Task.CompletedTask;
     }
 
