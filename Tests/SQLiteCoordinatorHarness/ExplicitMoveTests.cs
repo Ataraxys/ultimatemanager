@@ -165,4 +165,47 @@ internal static class ExplicitMoveTests
         return Task.CompletedTask;
     }
 
+    public static Task DuplicateBlockNamesAndListMovesRemainUnambiguous()
+    {
+        var layout = Sample(out var page1, out var page2, out var block1, out var block2, out var fields);
+        var duplicateBlock = Guid.NewGuid();
+        var firstPage = layout.Pages.Single(page => page.Id == page1);
+        layout = layout with
+        {
+            Pages = layout.Pages.Select(page => page.Id != page1 ? page :
+                page with { Items = page.Items.Append(new DynamicFormTemplatePageItem(
+                    "Block", duplicateBlock, null, page.Items.Count)).ToArray() }).ToArray(),
+            BlockFieldIds = new Dictionary<Guid, IReadOnlyList<Guid>>
+            {
+                [block1] = fields,
+                [block2] = [],
+                [duplicateBlock] = []
+            }
+        };
+
+        var groups = StructureMoveOperations.BuildMoveOptions(
+            layout, StructureElementRef.Field(fields[0]),
+            element => element.Kind == StructureElementKind.Block ? "Coordonnées" : "Champ");
+        var samePageGroups = groups.Where(group => group.Label.StartsWith("Page 1", StringComparison.Ordinal)).ToArray();
+        Check(samePageGroups.Length == 2 &&
+              samePageGroups.Select(group => group.Label).Distinct(StringComparer.Ordinal).Count() == 2,
+            "Same-named blocks on one page must have distinct destination labels.");
+
+        var listOptions = StructureMoveOperations.BuildMoveOptions(
+            layout, StructureElementRef.List("meetings"), _ => "Agenda");
+        Check(listOptions.Count > 0 &&
+              listOptions.SelectMany(group => group.Options).All(option =>
+                  StructureMoveOperations.Move(layout, option.Request).Status == StructureMoveStatus.Moved),
+            "List items should expose only valid effective move positions.");
+        var movedList = StructureMoveOperations.Move(layout, new(
+            StructureElementRef.List("meetings"), page1, null, page2, null,
+            MovePosition.End));
+        Check(movedList.Status == StructureMoveStatus.Moved &&
+              movedList.Layout.Pages.Single(page => page.Id == page2).Items.Any(item =>
+                  item.Type == "List" && item.ObjectKey == "meetings"),
+            "Moving a list page item must preserve its stable object key.");
+
+        return Task.CompletedTask;
+    }
+
 }
