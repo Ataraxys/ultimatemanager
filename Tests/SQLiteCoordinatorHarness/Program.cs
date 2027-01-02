@@ -22,6 +22,7 @@ var tests = new (string Name, Func<Task> Test)[]
     ("MOVE_05_CROSS_BLOCK_FIELD_MOVE_PRESERVES_IDENTITY_AND_ORDER", ExplicitMoveTests.FieldMovesAcrossBlocksPreserveStableIdentityAndOrder),
     ("MOVE_06_SHARED_OPTIONS_KEEP_DUPLICATE_LABELS_DISTINCT_BY_ID", ExplicitMoveTests.SharedMoveOptionsKeepDuplicateLabelsDistinctByIdentity),
     ("MOVE_07_DUPLICATE_BLOCK_NAMES_AND_LIST_MOVES", ExplicitMoveTests.DuplicateBlockNamesAndListMovesRemainUnambiguous),
+    ("MOVE_08_STANDALONE_FIELD_MOVE_PRESERVES_IDENTITY", ExplicitMoveTests.StandaloneFieldMovesRemainAtPageLevelAndPreserveIdentity),
     ("PAGE_01_DUPLICATION_PRESERVES_NEW_IDENTITY_AND_NORMALIZES_ITEMS", PageDuplicationTests.CreatesDistinctPageAndNormalizesItems),
     ("PAGE_02_DUPLICATION_REJECTS_INVALID_OR_REPEATED_REFERENCES", PageDuplicationTests.RejectsInvalidOrRepeatedReferences),
     ("PAGE_03_DELETION_REMOVES_REFERENCES_AND_NORMALIZES_ORDER", PageDuplicationTests.RemovesDeletedReferencesAndNormalizesPageItems),
