@@ -112,6 +112,7 @@ Ne pas recopier ici l'historique complet des commits, les anciens plans de missi
 - Les positions produisant exactement le même ordre final sont désormais dédupliquées dans le générateur commun. Quand « Après le dernier élément » équivaut à « À la fin », seul « À la fin » est proposé. Le test MOVE_06 vérifie qu'aucun groupe n'expose deux options ayant le même ordre résultant.
 - Les destinations de blocs portent maintenant aussi leur rang dans la page (`Bloc 1`, `Bloc 2`, …), afin de distinguer deux blocs ayant le même libellé.
 - Ajout du test `MOVE_07_DUPLICATE_BLOCK_NAMES_AND_LIST_MOVES` : il couvre les blocs homonymes dans une même page, la génération d'options valides pour les éléments de liste et la conservation de leur clé stable lors d'un déplacement inter-page.
+- Ajout du test `MOVE_08_STANDALONE_FIELD_MOVE_PRESERVES_IDENTITY` : les champs autonomes restent au niveau page, ne reçoivent aucune destination de bloc et conservent leur GUID exactement une fois après déplacement inter-page.
 - Ajout du test `MOVE_06_SHARED_OPTIONS_KEEP_DUPLICATE_LABELS_DISTINCT_BY_ID` : les libellés identiques restent des choix distincts grâce aux GUID des repères, et chaque option exposée doit produire un déplacement effectif.
 - CI validée sur `e8fd03be96330b80a312782a6f8ebf1565bd0527` : build Android Release et harness SQLite/Dynamic Forms réussis. Le correctif de libellé des erreurs attend sa propre CI.
 
