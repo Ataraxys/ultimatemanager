@@ -108,8 +108,7 @@ internal static class ExplicitMoveTests
         var layout = Sample(out var page1, out var page2, out var block1, out var block2, out var fields);
         var source = StructureElementRef.Field(fields[1]);
         var moved = StructureMoveOperations.Move(layout, new(
-            source, page1, block1, page2, block2, MovePosition.Before,
-            StructureElementRef.Field(fields[0])));
+            source, page1, block1, page2, block2, MovePosition.End));
 
         Check(moved.Status == StructureMoveStatus.Moved,
             "A compatible field move between blocks was rejected.");
