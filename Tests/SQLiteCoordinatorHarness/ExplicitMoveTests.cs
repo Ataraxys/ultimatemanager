@@ -126,4 +126,24 @@ internal static class ExplicitMoveTests
         return Task.CompletedTask;
     }
 
+    public static Task SharedMoveOptionsKeepDuplicateLabelsDistinctByIdentity()
+    {
+        var layout = Sample(out var page1, out var page2, out var block1, out var block2, out var fields);
+        var source = StructureElementRef.Field(fields[1]);
+        var groups = StructureMoveOperations.BuildMoveOptions(layout, source, _ => "Coordonnées");
+
+        Check(groups.Count == 2, "The shared builder omitted a compatible destination block.");
+        Check(groups.Select(group => group.Label).Distinct(StringComparer.Ordinal).Count() == groups.Count,
+            "Destination labels must remain distinguishable even when page titles are identical.");
+        var sameBlock = groups.Single(group => group.Label.Contains("Page 1", StringComparison.Ordinal));
+        var anchors = sameBlock.Options.Where(option => option.Request.Anchor is not null)
+            .Select(option => option.Request.Anchor!).DistinctBy(anchor => anchor.Id).ToArray();
+        Check(anchors.Length == 2 && anchors.All(anchor => anchor.Id != source.Id),
+            "Duplicate display labels must retain distinct stable anchor identities.");
+        Check(groups.SelectMany(group => group.Options).All(option =>
+                StructureMoveOperations.Move(layout, option.Request).Status == StructureMoveStatus.Moved),
+            "The shared builder returned an invalid or no-op move option.");
+        return Task.CompletedTask;
+    }
+
 }
