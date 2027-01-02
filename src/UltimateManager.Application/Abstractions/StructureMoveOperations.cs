@@ -38,6 +38,9 @@ public sealed record StructureDestination(
     Guid? BlockId,
     IReadOnlyList<StructureElementRef> Anchors);
 
+/// <summary>One valid destination and its resulting positions, expressed using stable element IDs.</summary>
+public sealed record StructureMoveOptionGroup(string Label, IReadOnlyList<StructureMoveRequest> Requests);
+
 public static class StructureMoveOperations
 {
     public static (Guid PageId, Guid? BlockId)? Locate(StructureLayout layout, StructureElementRef element)
@@ -71,6 +74,58 @@ public static class StructureMoveOperations
 
         return pages.Select(page => new StructureDestination(page.Id, null,
             OrderedRefs(page).Where(item => !item.Is(element)).ToArray())).ToArray();
+    }
+
+    /// <summary>
+    /// Builds the same valid, non-no-op position choices for every UI. Labels are presentation-only;
+    /// requests retain stable IDs and are revalidated by Move when applied.
+    /// </summary>
+    public static IReadOnlyList<StructureMoveOptionGroup> BuildMoveOptions(
+        StructureLayout layout,
+        StructureElementRef element,
+        Func<StructureElementRef, string> describeElement)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        ArgumentNullException.ThrowIfNull(element);
+        ArgumentNullException.ThrowIfNull(describeElement);
+
+        if (Locate(layout, element) is not { } source)
+            return [];
+
+        var pages = layout.Pages.OrderBy(page => page.DisplayOrder).ToList();
+        var groups = new List<StructureMoveOptionGroup>();
+
+        foreach (var destination in GetDestinations(layout, element))
+        {
+            var candidates = destination.Anchors.SelectMany(anchor => new[]
+            {
+                (Label: $"Avant : {describeElement(anchor)}", Position: MovePosition.Before, Anchor: (StructureElementRef?)anchor),
+                (Label: $"Après : {describeElement(anchor)}", Position: MovePosition.After, Anchor: (StructureElementRef?)anchor)
+            }).Append((Label: "À la fin", Position: MovePosition.End, Anchor: null));
+
+            var requests = candidates
+                .Select(candidate => (candidate.Label, Request: new StructureMoveRequest(
+                    element, source.PageId, source.BlockId, destination.PageId, destination.BlockId,
+                    candidate.Position, candidate.Anchor)))
+                .Where(candidate => Move(layout, candidate.Request).Status == StructureMoveStatus.Moved)
+                .Select(candidate => candidate.Request)
+                .ToArray();
+
+            if (requests.Length == 0)
+                continue;
+
+            var pageIndex = pages.FindIndex(page => page.Id == destination.PageId);
+            if (pageIndex < 0)
+                continue;
+
+            var label = $"Page {pageIndex + 1} {pages[pageIndex].Title}".TrimEnd();
+            if (destination.BlockId is Guid blockId)
+                label += $" › {describeElement(StructureElementRef.Block(blockId))}";
+
+            groups.Add(new StructureMoveOptionGroup(label, requests));
+        }
+
+        return groups;
     }
 
     public static StructureMoveResult Move(StructureLayout layout, StructureMoveRequest request)
