@@ -109,6 +109,7 @@ Ne pas recopier ici l'historique complet des commits, les anciens plans de missi
 - Le scénario `MOVE_03` utilise désormais effectivement le dernier champ du bloc pour vérifier le no-op d'un déplacement vers la fin ; la première version du test utilisait par erreur un champ intermédiaire et signalait donc un faux échec.
 - Ajout du test `MOVE_05_CROSS_BLOCK_FIELD_MOVE_PRESERVES_IDENTITY_AND_ORDER` : il couvre le déplacement d'un champ vers un autre bloc, l'absence de perte/duplication, la conservation de l'ordre des champs restants et le refus d'un repère périmé.
 - La génération des groupes et positions de déplacement est mutualisée dans `StructureMoveOperations.BuildMoveOptions`, dans la couche Application indépendante de MAUI. Les deux ViewModels ne font plus que convertir ces options en modèles de présentation.
+- Les positions produisant exactement le même ordre final sont désormais dédupliquées dans le générateur commun. Quand « Après le dernier élément » équivaut à « À la fin », seul « À la fin » est proposé. Le test MOVE_06 vérifie qu'aucun groupe n'expose deux options ayant le même ordre résultant.
 - Ajout du test `MOVE_06_SHARED_OPTIONS_KEEP_DUPLICATE_LABELS_DISTINCT_BY_ID` : les libellés identiques restent des choix distincts grâce aux GUID des repères, et chaque option exposée doit produire un déplacement effectif.
 - CI validée sur `e8fd03be96330b80a312782a6f8ebf1565bd0527` : build Android Release et harness SQLite/Dynamic Forms réussis. Le correctif de libellé des erreurs attend sa propre CI.
 
