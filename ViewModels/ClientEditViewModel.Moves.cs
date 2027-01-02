@@ -14,37 +14,11 @@ public partial class ClientEditViewModel
     public IReadOnlyList<MoveContainer> GetMoveContainers(StructureElementRef element)
     {
         var layout = CaptureLayout();
-        if (StructureMoveOperations.Locate(layout, element) is not { } source) return [];
-        var pages = Pages.OrderBy(page => page.DisplayOrder).ToList();
-        var containers = new List<MoveContainer>();
-
-        foreach (var destination in StructureMoveOperations.GetDestinations(layout, element))
-        {
-            var candidates = destination.Anchors
-                .SelectMany(anchor => new[]
-                {
-                    (Label: $"Avant : {DescribeElement(anchor)}", Position: MovePosition.Before, Anchor: (StructureElementRef?)anchor),
-                    (Label: $"Après : {DescribeElement(anchor)}", Position: MovePosition.After, Anchor: (StructureElementRef?)anchor)
-                })
-                .Append((Label: "À la fin", Position: MovePosition.End, Anchor: null));
-
-            var choices = candidates
-                .Select(candidate => (candidate.Label, Request: new StructureMoveRequest(
-                    element, source.PageId, source.BlockId, destination.PageId, destination.BlockId,
-                    candidate.Position, candidate.Anchor)))
-                .Where(candidate => StructureMoveOperations.Move(layout, candidate.Request).Status == StructureMoveStatus.Moved)
-                .Select(candidate => new MoveChoice(candidate.Label, candidate.Request))
-                .ToArray();
-            if (choices.Length == 0) continue;
-
-            var pageIndex = pages.FindIndex(page => page.Id == destination.PageId);
-            var label = $"Page {pageIndex + 1} {pages[pageIndex].Title}".TrimEnd();
-            if (destination.BlockId is Guid blockId)
-                label += $" › {DescribeElement(StructureElementRef.Block(blockId))}";
-            containers.Add(new MoveContainer(label, choices));
-        }
-
-        return containers;
+        var groups = StructureMoveOperations.BuildMoveOptions(layout, element, DescribeElement);
+        return groups.Select(group => new MoveContainer(
+            group.Label,
+            group.Options.Select(option => new MoveChoice(option.Label, option.Request)).ToArray()))
+            .ToArray();
     }
 
     public async Task RunStructureTransactionAsync(Func<Task> mutation)
