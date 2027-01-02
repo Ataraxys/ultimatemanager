@@ -105,15 +105,30 @@ public static class StructureMoveOperations
                 (Label: $"Après : {describeElement(anchor)}", Position: MovePosition.After, Anchor: (StructureElementRef?)anchor)
             }).Append((Label: "À la fin", Position: MovePosition.End, Anchor: null));
 
-            var requests = candidates
-                .Select(candidate => (candidate.Label, Request: new StructureMoveRequest(
+            var options = new List<(StructureMoveOption Option, StructureLayout Result)>();
+            foreach (var candidate in candidates)
+            {
+                var request = new StructureMoveRequest(
                     element, source.PageId, source.BlockId, destination.PageId, destination.BlockId,
-                    candidate.Position, candidate.Anchor)))
-                .Where(candidate => Move(layout, candidate.Request).Status == StructureMoveStatus.Moved)
-                 .Select(candidate => new StructureMoveOption(candidate.Label, candidate.Request))
-                .ToArray();
+                    candidate.Position, candidate.Anchor);
+                var result = Move(layout, request);
+                if (result.Status != StructureMoveStatus.Moved)
+                    continue;
 
-            if (requests.Length == 0)
+                var duplicateIndex = options.FindIndex(existing => HasSameArrangement(existing.Result, result.Layout));
+                var option = new StructureMoveOption(candidate.Label, request);
+                if (duplicateIndex >= 0)
+                {
+                    // Prefer the concise terminal choice over "After: last item" when both mean the same thing.
+                    if (candidate.Position == MovePosition.End)
+                        options[duplicateIndex] = (option, result.Layout);
+                    continue;
+                }
+
+                options.Add((option, result.Layout));
+            }
+
+            if (options.Count == 0)
                 continue;
 
             var pageIndex = pages.FindIndex(page => page.Id == destination.PageId);
@@ -124,10 +139,30 @@ public static class StructureMoveOperations
             if (destination.BlockId is Guid blockId)
                 label += $" › {describeElement(StructureElementRef.Block(blockId))}";
 
-            groups.Add(new StructureMoveOptionGroup(label, requests));
+            groups.Add(new StructureMoveOptionGroup(label, options.Select(item => item.Option).ToArray()));
         }
 
         return groups;
+    }
+
+    private static bool HasSameArrangement(StructureLayout left, StructureLayout right)
+    {
+        if (left.Pages.Count != right.Pages.Count || left.BlockFieldIds.Count != right.BlockFieldIds.Count)
+            return false;
+
+        for (var index = 0; index < left.Pages.Count; index++)
+        {
+            var leftPage = left.Pages[index];
+            var rightPage = right.Pages.FirstOrDefault(page => page.Id == leftPage.Id);
+            if (rightPage is null || !OrderedRefs(leftPage).SequenceEqual(OrderedRefs(rightPage)))
+                return false;
+        }
+
+        foreach (var (blockId, fields) in left.BlockFieldIds)
+            if (!right.BlockFieldIds.TryGetValue(blockId, out var otherFields) || !fields.SequenceEqual(otherFields))
+                return false;
+
+        return true;
     }
 
     public static StructureMoveResult Move(StructureLayout layout, StructureMoveRequest request)
