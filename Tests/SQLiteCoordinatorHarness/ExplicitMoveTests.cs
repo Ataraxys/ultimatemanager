@@ -208,4 +208,41 @@ internal static class ExplicitMoveTests
         return Task.CompletedTask;
     }
 
+    public static Task StandaloneFieldMovesRemainAtPageLevelAndPreserveIdentity()
+    {
+        var layout = Sample(out var page1, out var page2, out _, out var block2, out _);
+        var standaloneId = Guid.NewGuid();
+        layout = layout with
+        {
+            Pages = layout.Pages.Select(page => page.Id != page1 ? page :
+                page with
+                {
+                    Items = page.Items.Append(new DynamicFormTemplatePageItem(
+                        "Field", null, standaloneId, page.Items.Count)).ToArray()
+                }).ToArray()
+        };
+
+        var source = StructureElementRef.Field(standaloneId);
+        var destinations = StructureMoveOperations.GetDestinations(layout, source);
+        Check(destinations.All(destination => destination.BlockId is null),
+            "A standalone field was offered a nested block destination.");
+
+        var groups = StructureMoveOperations.BuildMoveOptions(layout, source, _ => "Champ autonome");
+        Check(groups.Count == 2 &&
+              groups.SelectMany(group => group.Options).All(option =>
+                  StructureMoveOperations.Move(layout, option.Request).Status == StructureMoveStatus.Moved),
+            "Standalone field options must be valid and effective.");
+
+        var moved = StructureMoveOperations.Move(layout, new(
+            source, page1, null, page2, null, MovePosition.Before, StructureElementRef.Block(block2)));
+        var destinationItems = moved.Layout.Pages.Single(page => page.Id == page2).Items;
+        Check(moved.Status == StructureMoveStatus.Moved &&
+              destinationItems.Any(item => item.Type == "Field" && item.FieldId == standaloneId) &&
+              moved.Layout.Pages.SelectMany(page => page.Items)
+                  .Count(item => item.Type == "Field" && item.FieldId == standaloneId) == 1,
+            "Moving a standalone field must preserve its GUID exactly once.");
+
+        return Task.CompletedTask;
+    }
+
 }
