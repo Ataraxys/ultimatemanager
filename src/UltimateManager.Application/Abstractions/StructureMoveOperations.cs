@@ -137,7 +137,13 @@ public static class StructureMoveOperations
 
             var label = $"Page {pageIndex + 1} {pages[pageIndex].Title}".TrimEnd();
             if (destination.BlockId is Guid blockId)
-                label += $" › {describeElement(StructureElementRef.Block(blockId))}";
+            {
+                var blockOrder = OrderedRefs(pages[pageIndex])
+                    .Where(item => item.Kind == StructureElementKind.Block)
+                    .ToList();
+                var blockIndex = blockOrder.FindIndex(item => item.Id == blockId);
+                label += $" › Bloc {blockIndex + 1} {describeElement(StructureElementRef.Block(blockId))}";
+            }
 
             groups.Add(new StructureMoveOptionGroup(label, options.Select(item => item.Option).ToArray()));
         }
