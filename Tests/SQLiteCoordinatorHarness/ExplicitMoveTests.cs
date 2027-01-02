@@ -129,6 +129,16 @@ internal static class ExplicitMoveTests
     public static Task SharedMoveOptionsKeepDuplicateLabelsDistinctByIdentity()
     {
         var layout = Sample(out var page1, out var page2, out var block1, out var block2, out var fields);
+        var extraField = Guid.NewGuid();
+        var expandedFields = new[] { fields[0], fields[1], extraField, fields[2] };
+        layout = layout with
+        {
+            BlockFieldIds = new Dictionary<Guid, IReadOnlyList<Guid>>
+            {
+                [block1] = expandedFields,
+                [block2] = []
+            }
+        };
         var source = StructureElementRef.Field(fields[1]);
         var groups = StructureMoveOperations.BuildMoveOptions(layout, source, _ => "Coordonnées");
 
